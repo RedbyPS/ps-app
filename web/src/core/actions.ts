@@ -168,8 +168,9 @@ export function saveSettings(change: Partial<Settings> | ((current: Settings | u
     // can never put the real record's choices back to their defaults when that arrives (core/cardsync.ts settingsWrite).
     // PS 1.71 (core/keepunknown.ts): pages, sections, groups and fields this build cannot read stay as they are stored.
     const w = settingsWrite(s?.data, carrySettings(s?.data, patch), DEFAULT_SETTINGS, !!snap.lastSync);
-    // A no-op does not write a stale snapshot or mark an empty set of settings as changed.
-    if (s && !w.changed.length && !extraSettingsIds(snap).length) return;
+    // Normal no-ops do not rewrite settings. An account-bound authenticated alarm write must actually
+    // reach encrypted storage even if a failed earlier attempt already made the choice visible in memory.
+    if (s && !w.changed.length && !extraSettingsIds(snap).length && expectedAccount == null) return;
     // What was sent before is on the server: the list starts again with this change (a record not sent yet keeps adding).
     noteDirty(w.changed, !s?.pending, s?.data);
     await put<Settings>("settings", w.data, { id: s?.id, ws: null, expectedAccount });

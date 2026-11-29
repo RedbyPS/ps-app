@@ -758,6 +758,13 @@ await M.persistMacWake(9000, 1000, TB, async () => { throw new Error("fake write
 let recovered: import("../src/core/fitness.ts").OpenSleep | null = null;
 assert.equal(await M.persistMacWake(9000, 1000, TB, async change => { recovered = change(recovered); }), true, "replay durably recovers a missing open sleep");
 assert.equal(recovered?.paused, new Date(9000).toISOString());
+// A failed encrypted writer can have updated the visible snapshot already. The replay must write it again.
+let optimistic: import("../src/core/fitness.ts").OpenSleep | null = null;
+assert.equal(await M.persistMacWake(9000, 1000, TB, async change => { optimistic = change(optimistic); throw new Error("disk failure after local emit"); }), false);
+let savedAgain = false;
+assert.equal(await M.persistMacWake(9000, 1000, TB, async change => { const next = change(optimistic); assert.notEqual(next, null); savedAgain = true; }), true);
+assert.equal(savedAgain, true, "a matching optimistic wake is re-persisted before acknowledgement");
+
 assert.equal(await M.persistMacWake(9000, null, TB, async change => { assert.equal(change(null), null); }), false, "a wake lacking its start is not acknowledged");
 assert.equal(await M.persistMacWake(9000, 1000, TB, async change => { assert.equal(change({ at: new Date(2000).toISOString(), tz: TB }), null); }), true, "stale wake cannot pause another sleep");
 ok("native wake waits for durable main save rather than optimistic overlay write", () => {

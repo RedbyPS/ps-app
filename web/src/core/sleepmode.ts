@@ -609,7 +609,9 @@ export async function persistMacWake(at: number, since: number | null, tz: strin
   try {
     await save(current => {
       if (current && ((since != null && Date.parse(current.at) !== since) || current.woke || current.brk || current.breaks?.some(b => Date.parse(b.end) > at))) { durable = true; return null; }
-      if (current?.paused && Date.parse(current.paused) === at) { durable = true; return null; }
+      // The vault displays writes optimistically, before encryption/disk. A matching pause may be an
+      // earlier failed attempt in this page, so re-save it before acknowledging the native event.
+      if (current?.paused && Date.parse(current.paused) === at) { durable = true; return current; }
       const o = current ?? (since != null && since > 0 && since <= at ? { at: new Date(since).toISOString(), tz } : null);
       if (!o) return null; // no durable session; retain the native prompt
       durable = true;
