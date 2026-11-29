@@ -289,6 +289,15 @@ ok("continue: recent completed workout reopens without losing any sets or the or
     assert.equal(merged.note, "offline note");
     assert.equal(merged.stateAt, at(61));
   }
+  // An older client's merge may bring the stale end timestamp back onto the newer header.
+  const oldMerge = { ...reopened, endedAt: ended.endedAt, at: at(62) };
+  assert.equal(F.normalizeWorkoutState(oldMerge).endedAt, null);
+  assert.equal(F.mergeWorkout(oldMerge, reopened).endedAt, null);
+  assert.equal(F.mergeWorkout(reopened, oldMerge).endedAt, null);
+  // A genuine newer finish on an older client still wins.
+  const legacyFinish = { ...reopened, endedAt: at(64), at: at(64) };
+  assert.equal(F.mergeWorkout(reopened, legacyFinish).endedAt, at(64));
+  assert.equal(F.mergeWorkout(legacyFinish, reopened).endedAt, at(64));
   const finishedAgain = F.workoutState(reopened, at(63), true);
   assert.equal(F.mergeWorkout(reopened, finishedAgain).endedAt, at(63));
   assert.equal(F.mergeWorkout(finishedAgain, reopened).endedAt, at(63));

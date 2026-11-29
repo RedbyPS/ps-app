@@ -138,6 +138,7 @@ check("call back in 2h", { title: "call back", due: "2026-11-17", time: "12:00" 
 check("in 2h from now call back", { title: "call back", due: "2026-11-17", time: "12:00" });
 check("call back in 15m", { title: "call back", due: "2026-11-17", time: "10:15" });
 check("call back in 1h30m", { title: "call back", due: "2026-11-17", time: "11:30" });
+check("call back in 1h 30m from now", { title: "call back", due: "2026-11-17", time: "11:30" });
 check("call back in 1 hour and 30 minutes", { title: "call back", due: "2026-11-17", time: "11:30" });
 check("call back in 2h", { title: "call back", due: "2026-11-18", time: "01:30" }, Date.UTC(2026, 10, 17, 19, 30));
 check("call back 30 minutes from now", { title: "call back", due: "2026-11-17", time: "10:30" });

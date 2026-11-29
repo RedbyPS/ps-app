@@ -296,7 +296,7 @@ function gather(lower: string, c: Ctx, source: string): Cand[] {
     const base = m[3] === "now" || m[3] === "today" ? t : c.tomorrow;
     return { part: "date", date: addUnit(base, n, m[2]) };
   }, out);
-  scan(lower, rx(String.raw`in\s+(\d{1,3})\s*(?:hours?|hrs?|h)\s*(?:and\s+)?(\d{1,3})\s*(?:minutes?|mins?|m)`), (m) => {
+  scan(lower, rx(String.raw`in\s+(\d{1,3})\s*(?:hours?|hrs?|h)\s*(?:and\s+)?(\d{1,3})\s*(?:minutes?|mins?|m)(?:\s+from\s+now)?`), (m) => {
     const minutes = Number(m[1]) * 60 + Number(m[2]);
     return minutes > 0 ? amount(c, minutes, "minutes", false) : null;
   }, out);

@@ -10,7 +10,7 @@ import { put, remove, setMerger, vaultStore, type Snapshot } from "../core/vault
 import { useVault, todayISO } from "../ui/kit";
 import { fitPush } from "./sync";
 import {
-  addSet, canContinueWorkout, workoutIsFresh, workoutState, endExercise, extraSet, fitSetCount, mergePrefs, mergeProgram, mergeWorkout, nextDay, patchSet, removeSet, setComment, startWorkout, stampPrefs, uidF,
+  addSet, canContinueWorkout, normalizeWorkoutState, workoutIsFresh, workoutState, endExercise, extraSet, fitSetCount, mergePrefs, mergeProgram, mergeWorkout, nextDay, patchSet, removeSet, setComment, startWorkout, stampPrefs, uidF,
   type FitDay, type FitLogEx, type FitPrefs, type FitProgram, type FitSet, type FitWorkout, type NextDay,
 } from "../core/fitness";
 
@@ -36,7 +36,10 @@ function view(s: Snapshot): FitView {
   for (const d of s.docs.values()) {
     const k = d.kind as string;
     if (k === "fprog") programs.push(d as Doc<FitProgram>);
-    else if (k === "fwork") workouts.push(d as Doc<FitWorkout>);
+    else if (k === "fwork") {
+      const w = d as Doc<FitWorkout>;
+      workouts.push({ ...w, data: normalizeWorkoutState(w.data) });
+    }
     else if (k === "fit") prefsDocs.push(d as Doc<FitPrefs>);
   }
   programs.sort((a, b) => Number(!!a.data.archived) - Number(!!b.data.archived) || b.data.updatedAt.localeCompare(a.data.updatedAt));

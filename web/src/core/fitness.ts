@@ -466,20 +466,29 @@ export function workoutIsFresh(w: FitWorkout, now: number): boolean {
 }
 export function canContinueWorkout(id: string, workouts: Dated[], now: number): boolean {
   const candidate = workouts.find((w) => w.id === id);
-  return !!candidate?.data.endedAt && workoutIsFresh(candidate.data, now)
-    && !workouts.some((w) => w.id !== id && (!w.data.endedAt && workoutIsFresh(w.data, now) || w.data.startedAt > candidate.data.startedAt));
+  return !!candidate && !!effectiveWorkoutEnd(candidate.data) && workoutIsFresh(candidate.data, now)
+    && !workouts.some((w) => w.id !== id && (!effectiveWorkoutEnd(w.data) && workoutIsFresh(w.data, now) || w.data.startedAt > candidate.data.startedAt));
 }
 /** Update only the workout's open/finished state, not its sets or original start time. */
 export function workoutState(w: FitWorkout, at: string, finished: boolean): FitWorkout {
   return { ...w, endedAt: finished ? at : null, stateAt: at, at };
 }
-function stateStamp(w: FitWorkout): string { return w.stateAt ?? w.endedAt ?? w.startedAt; }
+// Older clients can copy an old end time back onto a reopened record. Its timestamp is older
+// than the explicit Continue action, so ignore it. A later genuine Finish on an older client wins.
+export function effectiveWorkoutEnd(w: FitWorkout): string | null {
+  return w.endedAt && (!w.stateAt || w.endedAt >= w.stateAt) ? w.endedAt : null;
+}
+function stateStamp(w: FitWorkout): string { return effectiveWorkoutEnd(w) ?? w.stateAt ?? w.startedAt; }
+export function normalizeWorkoutState(w: FitWorkout): FitWorkout {
+  const endedAt = effectiveWorkoutEnd(w);
+  return endedAt === (w.endedAt ?? null) ? w : { ...w, endedAt };
+}
 export function mergeWorkout(a: FitWorkout, b: FitWorkout): FitWorkout {
   const head = newer(a, b);
   // A stale offline set/note edit must neither re-finish a reopened workout nor reopen a finished one.
   // Legacy records use their real finish or start time, not the header timestamp.
   const sa = stateStamp(a), sb = stateStamp(b);
-  const state = sa > sb ? a : sb > sa ? b : (a.endedAt ?? "") >= (b.endedAt ?? "") ? a : b;
+  const state = sa > sb ? a : sb > sa ? b : (effectiveWorkoutEnd(a) ?? "") >= (effectiveWorkoutEnd(b) ?? "") ? a : b;
   const bm = new Map(b.exercises.map((e) => [e.id, e]));
   const seen = new Set<string>();
   const exercises: FitLogEx[] = [];
@@ -495,7 +504,7 @@ export function mergeWorkout(a: FitWorkout, b: FitWorkout): FitWorkout {
   const shown = [a.macShown, b.macShown].filter((x): x is string => !!x).sort()[0];
   return {
     ...head,
-    endedAt: state.endedAt ?? null,
+    endedAt: effectiveWorkoutEnd(state),
     stateAt: stateStamp(state),
     exercises,
     ...(shown ? { macShown: shown } : {}),
