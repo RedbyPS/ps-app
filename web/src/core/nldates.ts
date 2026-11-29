@@ -231,15 +231,17 @@ function gather(lower: string, c: Ctx, source: string): Cand[] {
   // ----- dates -----
   scan(lower, rx(String.raw`${PRE}today`), () => ({ part: "date", date: t }), out);
   scan(lower, rx(String.raw`${PRE}(?:${TOMORROW_RE})`), () => ({ part: "date", date: c.tomorrow }), out);
+  // Very short date words also spell names. Require a date-like suffix even after a preposition.
+  const shortEnd = (at: number) => /^\s*(?:$|[,.!?;)]\s*$|(?:at\s+|@\s*)?\d|(?:morning|afternoon|evening|night)\b)/.test(lower.slice(at));
   scan(lower, rx(String.raw`${PRE}(?:(?:the\s+)?day\s+)?after\s+(?:${TOMORROW_RE}|tom)|${PRE}overmorrow`), (m) => {
-    if (m[0].endsWith(" tom") && source.slice(m.index + m[0].length - 3, m.index + m[0].length) !== "tom") return null;
+    if (m[0].endsWith(" tom") && (source.slice(m.index + m[0].length - 3, m.index + m[0].length) !== "tom" || !shortEnd(m.index + m[0].length))) return null;
     return { part: "date", date: plusDays(c.tomorrow, 1) };
   }, out);
   // Short forms are useful at the end of a task but "Call Tom" is a name. Accept explicit date context or lowercase
   // suffixes, not these words in the middle of an ordinary title.
-  scan(lower, rx(String.raw`(on|by|due|for|until)\s+(tom|tod)|(tom|tod)(?=\s*(?:$|[,;!?)]|\.(?!\S)|(?:at\s+|@\s*)?\d|\s+(?:morning|afternoon|evening|night)\b))`), (m) => {
-    const word = m[2] ?? m[3];
-    if (source.slice(m.index + m[0].length - word.length, m.index + m[0].length) !== word && lower.trim() !== word) return null;
+  scan(lower, rx(String.raw`(?:(?:on|by|due|for|until)\s+)?(tom|tod)`), (m) => {
+    const word = m[1];
+    if (!shortEnd(m.index + m[0].length) || (source.slice(m.index + m[0].length - word.length, m.index + m[0].length) !== word && lower.trim() !== word)) return null;
     return { part: "date", date: word === "tod" ? t : c.tomorrow };
   }, out);
   // The space is optional in familiar short forms: "tommorning", "tomafternoon".

@@ -1153,7 +1153,7 @@ function SummaryCard({ id, s, label, onClose }: { id: string; s: Summary; label:
   }, []);
   const close = () => { setOut(true); window.setTimeout(() => closeRef.current(), 320); };
   const resume = async () => {
-    if (busy) return;
+    if (busy || out) return;
     setBusy(true);
     try { if (await continueWorkout(id)) closeRef.current(); else setError(true); }
     catch { setError(true); }
@@ -1172,7 +1172,7 @@ function SummaryCard({ id, s, label, onClose }: { id: string; s: Summary; label:
           <Stat n={fmtDur(s.minutes)} l="time" />
         </span>
         <span className="fg-sum-actions">
-          <button type="button" className="fg-second" onClick={() => { void resume(); }} disabled={busy}>Continue workout</button>
+          <button type="button" className="fg-second" onClick={() => { void resume(); }} disabled={busy || out}>Continue workout</button>
           <button type="button" className="fg-second" onClick={close}>Close</button>
         </span>
         {error && <span role="status" className="fg-sum-tap">Could not continue. Open History to edit.</span>}
