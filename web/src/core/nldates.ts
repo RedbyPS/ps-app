@@ -39,14 +39,16 @@
 // ---------------------------------------------------------------------------------------------------------------------
 //
 // The rules, in plain words (the tests hold the full list):
-// - "today", "tomorrow" (and tmrw, tmr, tomorow, tommorow), "the day after tomorrow".
+// - "today", "tomorrow" (and tmrw, tmr, tomorow, tommorow), "the day after tomorrow", "after tmrw".
+//   Short tom/tod also work with date context, or as lower-case words at the end of the title (not the name Tom).
 // - A day name: the next one, today counting ("Friday" on a Friday is today). "this Friday" the same. "next Friday" the
 //   next one after today (never today). "Friday after next" a week after that. "Friday next week" the Friday of next week.
 //   Short names that are also words (mon, wed, sat, sun) count only after on, by, due, this or next.
 // - "next week" next Monday, "next month" the 1st of next month, "next year" 1 January, "this weekend" or "the weekend"
 //   Saturday (today on a Saturday or Sunday), "next weekend" the Saturday of next week.
 // - "in 3 days", "in two weeks", "in a month", "in 2 hours", "in 30 min", "in half an hour", "in 3 working days",
-//   "3 days from now", "a week from today". Hours and minutes count real time, so they are right across a clock change.
+//   "3 days from now", "a week from today", "+5 days", "in 2h", "3 days after tomorrow", "2 weeks before 21 Jul".
+//   Hours and minutes count real time, so they are right across a clock change.
 // - "end of the week" Friday, "end of the month", "end of next month", "end of the year", "start of next month", eom, eow,
 //   eoy, "end of day" and eod (today).
 // - "on the 15th", "by the 3rd", "the 15th of next month": the next such day that exists ("on the 31st" in November is
@@ -81,7 +83,7 @@ export interface ParsedTask {
   key: string;
 }
 /** `numDates` (PS 1.75, only while "scheduled-tasks" is on, views/NlDates.tsx): also read dates typed in numbers with nothing
- *  around them ("25.11", "25/11", "25 11", "the 25th"). Off: exactly the 1.74 forms. */
+ *  around them ("25.11", "25/11", "25 11", "the 25th"). Off: these bare numeric forms are not read. */
 export interface NlOpts { dayEndsHour?: number; dayFirst?: boolean; hour12?: boolean; keep?: readonly string[]; today?: string; numDates?: boolean }
 
 /** A "tomorrow" typed before this hour (or the person's work day end, if earlier) means the day that is starting. */
@@ -213,7 +215,7 @@ function weekdayDate(c: Ctx, wd: number, mode: string | undefined, suffix: strin
   return d;
 }
 
-function gather(lower: string, c: Ctx): Cand[] {
+function gather(lower: string, c: Ctx, source: string): Cand[] {
   const out: Cand[] = [];
   const t = c.today;
 
@@ -224,12 +226,27 @@ function gather(lower: string, c: Ctx): Cand[] {
   scan(lower, rx(String.raw`(?:last|past|previous)\s+(?:${WD_RE}|week|month|year|night|weekend)`), () => ({ part: "block" }), out);
   scan(lower, rx(String.raw`yesterday`), () => ({ part: "block" }), out);
   scan(lower, rx(String.raw`(?:except|but\s+not|excluding|apart\s+from|not\s+on)\s+(?:on\s+)?(?:${WD_RE})s?`), () => ({ part: "block" }), out);
-  scan(lower, rx(String.raw`(?<!(?:every|each)\s+)(?:the\s+)?(?:first|1st|second|2nd|third|3rd|fourth|4th|last)\s+(?:${WD_RE})s?`), () => ({ part: "block" }), out);
+  scan(lower, rx(String.raw`(?<!(?:every|each)\s+)(?:the\s+)?(?:first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|last)\s+(?:${WD_RE})s?(?!\s+(?:(?:of|in)\s+)?(?:${MO_RE})(?![\p{L}\p{N}]))`), () => ({ part: "block" }), out);
 
   // ----- dates -----
   scan(lower, rx(String.raw`${PRE}today`), () => ({ part: "date", date: t }), out);
   scan(lower, rx(String.raw`${PRE}(?:${TOMORROW_RE})`), () => ({ part: "date", date: c.tomorrow }), out);
-  scan(lower, rx(String.raw`${PRE}(?:the\s+)?day\s+after\s+(?:${TOMORROW_RE})|overmorrow`), () => ({ part: "date", date: plusDays(c.tomorrow, 1) }), out);
+  scan(lower, rx(String.raw`${PRE}(?:(?:the\s+)?day\s+)?after\s+(?:${TOMORROW_RE}|tom)|${PRE}overmorrow`), (m) => {
+    if (m[0].endsWith(" tom") && source.slice(m.index + m[0].length - 3, m.index + m[0].length) !== "tom") return null;
+    return { part: "date", date: plusDays(c.tomorrow, 1) };
+  }, out);
+  // Short forms are useful at the end of a task but "Call Tom" is a name. Accept explicit date context or lowercase
+  // suffixes, not these words in the middle of an ordinary title.
+  scan(lower, rx(String.raw`(on|by|due|for|until)\s+(tom|tod)|(tom|tod)(?=\s*(?:$|[,;!?)]|\.(?!\S)|(?:at\s+|@\s*)?\d|\s+(?:morning|afternoon|evening|night)\b))`), (m) => {
+    const word = m[2] ?? m[3];
+    if (source.slice(m.index + m[0].length - word.length, m.index + m[0].length) !== word && lower.trim() !== word) return null;
+    return { part: "date", date: word === "tod" ? t : c.tomorrow };
+  }, out);
+  // The space is optional in familiar short forms: "tommorning", "tomafternoon".
+  scan(lower, rx(String.raw`tom(morning|afternoon|evening|night)`), (m) => {
+    const [h, mi] = PART_TIMES[m[1]];
+    return { part: "date", date: c.tomorrow, time: { h, mi, sure: true }, bias: m[1] === "morning" ? "am" : "pm" };
+  }, out);
   scan(lower, rx(String.raw`tonight|tonite`), () => ({ part: "date", date: t, bias: "pm" }), out);
   scan(lower, rx(String.raw`this\s+(morning|afternoon|evening)`), (m) => {
     const [h, mi] = PART_TIMES[m[1]];
@@ -244,6 +261,14 @@ function gather(lower: string, c: Ctx): Cand[] {
     if (m[1] === "the" && !m[3]) return null;                          // "the sun"
     return { part: "date", date: weekdayDate(c, w.d, m[1], m[3]) };
   }, out);
+  // The same week qualifier can come before its day ("next week on Friday"), not only after it.
+  scan(lower, rx(String.raw`${PRE}(next|this)\s+week[,]?\s+(?:on\s+)?(${WD_RE})`), (m) => {
+    const wd = WD.get(m[2])!.d;
+    return { part: "date", date: plusDays(mondayOf(t), (m[1] === "next" ? 7 : 0) + ((wd + 6) % 7)) };
+  }, out);
+  scan(lower, rx(String.raw`${PRE}(?:the\s+)?(week|month|year)\s+after\s+next`), (m) => ({
+    part: "date", date: m[1] === "week" ? plusDays(mondayOf(t), 14) : m[1] === "month" ? firstOfNextMonth(firstOfNextMonth(t)) : iso(ymd(t)[0] + 2, 1, 1),
+  }), out);
   scan(lower, rx(String.raw`${PRE}(?:the\s+)?(next|this|coming)\s+(week|weekend|month|year)`), (m) => {
     const [mode, what] = [m[1], m[2]];
     if (what === "week") return mode === "next" ? { part: "date", date: plusDays(mondayOf(t), 7) } : null;
@@ -256,17 +281,34 @@ function gather(lower: string, c: Ctx): Cand[] {
   }, out);
   scan(lower, rx(String.raw`(?:on|at|over|for|by)\s+(?:the\s+)?weekend`), () => ({ part: "date", date: weekdayOf(t) === 0 ? t : onOrAfter(t, 6) }), out);
   // In 3 days, in 2 hours.
-  scan(lower, rx(String.raw`(?:in|within)\s+${NUM_RE}\s+(?:(business|working|work)\s+)?(days?|weeks?|wks?|months?|mos?|years?|yrs?|hours?|hrs?|h|minutes?|mins?)`), (m) => {
+  scan(lower, rx(String.raw`(?:in|within)\s+${NUM_RE}\s*(?:(business|working|work)\s+)?(days?|d|weeks?|wks?|w|months?|mos?|years?|yrs?|y|hours?|hrs?|h|minutes?|mins?|m)`), (m) => {
     const n = numOf(m[1]);
     if (!Number.isFinite(n) || n < 1 || n > 999) return null;
+    // Single letters can also be units of measurement ("put in 3m cable", "render in 3D"). Require a compact
+    // suffix for these ambiguous forms; the spelled-out time units work anywhere in the task.
+    if (/^[mdwy]$/.test(m[3]) && (!/\d[mdwy]$/.test(source.slice(m.index, m.index + m[0].length)) || !/^\s*(?:$|[,;!?)]|\.(?!\S)|at\s+|@)/.test(lower.slice(m.index + m[0].length)))) return null;
     return amount(c, n, m[3], !!m[2]);
   }, out);
   scan(lower, rx(String.raw`in\s+(?:half\s+an\s+hour|a\s+half\s+hour|an\s+hour\s+and\s+a\s+half)`), (m) => amount(c, m[0].includes("and a half") ? 90 : 30, "minutes", false), out);
-  scan(lower, rx(String.raw`${NUM_RE}\s+(days?|weeks?|months?|years?)\s+from\s+(now|today|(?:${TOMORROW_RE}))`), (m) => {
+  scan(lower, rx(String.raw`(?:in\s+)?${NUM_RE}\s+(days?|weeks?|months?|years?)\s+from\s+(now|today|(?:${TOMORROW_RE}))`), (m) => {
     const n = numOf(m[1]);
     if (!Number.isFinite(n) || n < 1 || n > 999) return null;
     const base = m[3] === "now" || m[3] === "today" ? t : c.tomorrow;
     return { part: "date", date: addUnit(base, n, m[2]) };
+  }, out);
+  scan(lower, rx(String.raw`in\s+(\d{1,3})\s*(?:hours?|hrs?|h)\s*(?:and\s+)?(\d{1,3})\s*(?:minutes?|mins?|m)`), (m) => {
+    const minutes = Number(m[1]) * 60 + Number(m[2]);
+    return minutes > 0 ? amount(c, minutes, "minutes", false) : null;
+  }, out);
+  // An explicit plus sign is a date offset, not a bare quantity or duration in the task name.
+  scan(lower, rx(String.raw`\+(\d{1,3})\s*(days?|d|weeks?|wks?|w|months?|mos?|years?|yrs?|y|hours?|hrs?|h|minutes?|mins?|m)`), (m) => {
+    const n = Number(m[1]);
+    if (/^[mdwy]$/.test(m[2]) && (!/\d[mdwy]$/.test(source.slice(m.index, m.index + m[0].length)) || !/^\s*(?:$|[,;!?)]|\.(?!\S)|at\s+|@)/.test(lower.slice(m.index + m[0].length)))) return null;
+    return n >= 1 ? amount(c, n, m[2], false) : null;
+  }, out);
+  scan(lower, rx(String.raw`(?:in\s+)?${NUM_RE}\s*(hours?|hrs?|h|minutes?|mins?|m)\s+from\s+now`), (m) => {
+    const n = numOf(m[1]);
+    return Number.isFinite(n) && n >= 1 ? amount(c, n, m[2], false) : null;
   }, out);
   // End of, start of.
   scan(lower, rx(String.raw`(?:(?:by|at|on|before|until)\s+)?(?:the\s+)?end\s+of\s+(?:the\s+|this\s+)?(next\s+)?(day|week|month|year|quarter)|eod|eow|eom|eoy|cob|close\s+of\s+business`), (m) => {
@@ -290,6 +332,28 @@ function gather(lower: string, c: Ctx): Cand[] {
   scan(lower, rx(String.raw`(?:(?:by|at|on)\s+)?(?:the\s+)?(?:start|beginning)\s+of\s+(?:the\s+)?next\s+(week|month|year)`), (m) => ({
     part: "date", date: m[1] === "week" ? plusDays(mondayOf(t), 7) : m[1] === "month" ? firstOfNextMonth(t) : iso(ymd(t)[0] + 1, 1, 1),
   }), out);
+  // Mid-month and named month boundaries: next occurrence, unless a year was given.
+  scan(lower, rx(String.raw`${PRE}(mid(?:dle\s+of)?|start\s+of|end\s+of)[\s-]*(?:the\s+)?(${MO_RE})(?:\s+(\d{4}))?`), (m) => {
+    const mo = MO.get(m[2])!;
+    const y = m[3] ? Number(m[3]) : ymd(t)[0];
+    if (y < 1900 || y > 9999) return null;
+    const day = (yy: number) => iso(yy, mo, m[1].startsWith("mid") ? 15 : m[1].startsWith("start") ? 1 : daysIn(yy, mo));
+    const d = day(y);
+    return { part: "date", date: !m[3] && d < t ? day(y + 1) : d };
+  }, out);
+  // "3rd Friday Jan" is a one-off calendar date, not a monthly repeat. A fifth weekday may not exist in a
+  // particular month or year, so search for the next real occurrence (or reject an impossible explicit year).
+  scan(lower, rx(String.raw`${PRE}(?:the\s+)?(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th)\s+(${WD_RE})\s+(?:(?:of|in)\s+)?(${MO_RE})(?:,?\s+(\d{4}))?`), (m) => {
+    const n = /^\d/.test(m[1]) ? Number(m[1][0]) : ORD_WORDS[m[1]];
+    const wd = WD.get(m[2])!.d, mo = MO.get(m[3])!;
+    const year = m[4] ? Number(m[4]) : ymd(t)[0];
+    if (year < 1900 || year > 9999) return { part: "block" };
+    for (let y = year; y < year + (m[4] ? 1 : 9) && y <= 9999; y++) {
+      const first = onOrAfter(iso(y, mo, 1), wd), date = plusDays(first, 7 * (n - 1));
+      if (ymd(date)[1] === mo && (m[4] || date >= t)) return { part: "date", date };
+    }
+    return { part: "block" };
+  }, out);
   // Month and day.
   scan(lower, rx(String.raw`${PRE}(?:(${MO_RE})\.?\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?|(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(${MO_RE}))(?:,?\s+(\d{4}))?`), (m) => {
     const mo = MO.get(m[1] ?? m[4])!, d = Number(m[2] ?? m[3]);
@@ -307,8 +371,8 @@ function gather(lower: string, c: Ctx): Cand[] {
     return date ? { part: "date", date } : null;
   }, out);
   // 2026-12-01, on 4/12, 4/12/2027.
-  scan(lower, rx(String.raw`${PRE}(\d{4})-(\d{2})-(\d{2})`), (m) => {
-    const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  scan(lower, rx(String.raw`${PRE}(\d{4})([-/])(\d{2})\2(\d{2})`), (m) => {
+    const [y, mo, d] = [Number(m[1]), Number(m[3]), Number(m[4])];
     return mo >= 1 && mo <= 12 && d >= 1 && d <= daysIn(y, mo) ? { part: "date", date: iso(y, mo, d) } : null;
   }, out);
   const num = c.opts.numDates === true;
@@ -345,11 +409,30 @@ function gather(lower: string, c: Ctx): Cand[] {
     const date = nextMonthDay(t, mo, d);
     return date ? { part: "date", date } : null;
   }, out);
-  // "the 25th" alone, at the end or before a time or a comma ("pay rent the 25th", "the 3rd at 10"); "the 3rd floor" stays.
-  if (num) scan(lower, rx(String.raw`the\s+(\d{1,2})(?:st|nd|rd|th)(?=\s*(?:$|[,;!?)]|\.(?!\S)|(?:at\s+|@\s*)?\d))`), (m) => {
+  // "25th" or "the 25th" alone, at the end or before a time or a comma ("pay rent the 25th", "the 3rd at 10"); "the 3rd floor" stays.
+  if (num) scan(lower, rx(String.raw`${NOT_COUNT}(?:the\s+|(?<!\bthe\s+))(\d{1,2})(?:st|nd|rd|th)(?<!\b(?:finished|came|placed|ranked|arrived)\s+\d{1,2}(?:st|nd|rd|th))(?=\s*(?:$|[,;!?)]|\.(?!\S)|(?:at\s+|@\s*)?\d))`), (m) => {
     const date = nextDom(t, Number(m[1]));
     return date ? { part: "date", date } : null;
   }, out);
+
+  // A calendar offset relative to a specific calendar date, for example "3 days after tomorrow". Reuse the date
+  // candidates above (including invalid-date checks and the person's numeric-date settings), rather than interpreting
+  // the same anchor twice. A candidate may include "before" as a date prefix. The full offset wins over its anchor.
+  const baseDates = out.filter((x) => x.part === "date" && x.date && !x.time && !x.bias);
+  const relative = new RegExp(`${B}(?:in\\s+)?${NUM_RE.replace("\\d{1,3}", "\\d+")}\\s+(days?|weeks?|months?|years?)\\s+(before|after)\\s+`, "gu");
+  for (const m of lower.matchAll(relative)) {
+    const n = numOf(m[1]);
+    const start = m.index!, end = start + m[0].length;
+    const connector = start + m[0].lastIndexOf(m[3]);
+    const anchor = baseDates.filter((x) => x.start === end || (m[3] === "before" && x.start === connector))
+      .sort((a, b) => b.end - a.end)[0];
+    if (!anchor) continue;
+    if (!Number.isFinite(n) || n < 1 || n > 999) out.push({ part: "block", start, end: anchor.end });
+    else {
+      const date = addUnit(anchor.date!, m[3] === "before" ? -n : n, m[2]);
+      out.push(/^\d{4}-\d{2}-\d{2}$/.test(date) ? { part: "date", start, end: anchor.end, date } : { part: "block", start, end: anchor.end });
+    }
+  }
 
   // ----- times -----
   // A range ("3-4pm", "10am to 11am", "from 9 to 5"): its start.
@@ -469,7 +552,8 @@ function addUnit(base: string, n: number, unit: string): string {
   return plusMonths(base, 12 * n);
 }
 function amount(c: Ctx, n: number, unit: string, work: boolean): Omit<Cand, "start" | "end"> | null {
-  if (/^(h|min)/.test(unit)) {
+  if (/^(h|min)/.test(unit) || unit === "m") {
+    if (work) return null;
     const ms = n * (/^h/.test(unit) ? 3600_000 : 60_000);
     if (ms > 30 * 86400_000) return null;
     const w = wall(c.nowMs + ms, c.tz);
@@ -593,7 +677,7 @@ export function parseTaskText(text: string, now: number | Date = Date.now(), tz 
   const today = own ?? wallToday;
   const cut = Math.min(Math.max(0, Math.floor(opts.dayEndsHour ?? 0)), NIGHT_MAX);
   const c: Ctx = { today, tomorrow: own ? plusDays(own, 1) : w.h < cut ? today : plusDays(today, 1), nowH: w.h, nowMi: w.mi, nowMs, tz, opts };
-  const p = pick(lower, gather(lower, c), opts.keep ?? []);
+  const p = pick(lower, gather(lower, c, src), opts.keep ?? []);
   let { date, time, rep } = p;
   // An every day task has no start day in PS: a date beside it stays in the title.
   if (rep?.rep?.daily && date && !date.dt) date = undefined;
