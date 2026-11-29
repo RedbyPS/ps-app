@@ -746,4 +746,12 @@ ok("PS 1.68: an unanswered sleep is logged by itself (at the next Sleep press, o
   assert.match(e, /if \(live\(openSleep\(\)\)\) return;\n  await logUnsaved\(true\);/, "before a new sleep writes over it");
   assert.match(e, /void logUnsaved\(\); \}\);/, "and on every vault change");
 });
+ok("authenticated native wake retains the original sleep start after the clock goes down", () => {
+  assert.deepEqual(M.macWakeEvent({ stopped: "wake", woke: 9000, wakeSince: 1000 }, null), { at: 9000, since: 1000 });
+  assert.deepEqual(M.macWakeEvent({ stopped: "wake", woke: 9000 }, 1000), { at: 9000, since: 1000 });
+  assert.deepEqual(M.macWakeEvent({ stopped: "wake", woke: 9000, wakeSince: 10000 }, null), { at: 9000, since: null });
+  assert.equal(M.macWakeEvent({ stopped: "wake", woke: null }, 1000), null);
+  assert.equal(M.macWakeEvent({ stopped: "locked", woke: 9000 }, 1000), null);
+  assert.equal(M.macWakeEvent({ stopped: "esc", woke: 9000 }, 1000), null);
+});
 console.log(`\n${n} passed`);

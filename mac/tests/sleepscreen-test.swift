@@ -34,6 +34,15 @@ ok("the stopwatch keeps time from timestamps, pauses, starts again") {
 ok("the stopwatch words") {
   SleepRules.watchText(7_000) == "0:07" && SleepRules.watchText(754_000) == "12:34" && SleepRules.watchText(3_723_000) == "1:02:03"
 }
+ok("Sleep dim: hover darkens, input wakes until leaving, ring or authentication overrides hover") {
+  let idle = SleepRules.DimState()
+  let dark = SleepRules.dimNext(idle, onButton: true, input: false, allowed: true)
+  let woke = SleepRules.dimNext(dark, onButton: true, input: true, allowed: true)
+  return dark.dark && !dark.woke && !woke.dark && woke.woke
+    && SleepRules.dimNext(woke, onButton: true, input: false, allowed: true) == woke
+    && SleepRules.dimNext(woke, onButton: false, input: false, allowed: true) == idle
+    && SleepRules.dimNext(dark, onButton: true, input: false, allowed: false) == idle
+}
 ok("the pointer hides after the chosen seconds, never with 0") {
   !SleepRules.pointerHides(secs: 3, stillFor: 2_999) && SleepRules.pointerHides(secs: 3, stillFor: 3_000)
   && !SleepRules.pointerHides(secs: 0, stillFor: 9_999_999)

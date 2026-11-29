@@ -129,6 +129,11 @@ check("locked for Sentry's own reasons: the sleep screen's close", SleepSentryRu
       && SleepSentryRules.closeWhy(lockWhy: "battery") == "sentryBattery" && SleepSentryRules.closeWhy(lockWhy: "another app came to the front") == "locked")
 check("Sentry ended while the screen was up: Touch ID on the fallback is a wake", SleepSentryRules.endWhy("auth") == "wake" && SleepSentryRules.endWhy("unlock") == "wake" && SleepSentryRules.endWhy("battery") == "sentryBattery")
 check("Esc and a lock Sentry made for its own reason lock PS too; a wake does not", SleepSentryRules.locksPS("esc") && SleepSentryRules.locksPS("locked") && !SleepSentryRules.locksPS("wake") && !SleepSentryRules.locksPS("sentryBattery"))
+check("protected Just tomorrow uses real lock; only an authenticated end commits the edit", SleepSentryRules.lockWhy("once") == "unlock"
+      && !SentryRules.endCancelsRestart("locked") && !SentryRules.endCancelsRestart("battery")
+      && ss.contains("let accepted = authenticated && exit.why == \"once\"") && ss.contains("done(accepted)"))
+check("wake prompts are delivered from authenticated end, not the lock notification", ss.contains("afterLock = (why, at)")
+      && ss.contains("} else if authenticated, [\"wake\", \"customise\", \"settings\", \"security\"].contains(exit.why)"))
 check("a Wake up through the lock screen still cancels the restart (a real unlock ends Sentry)", SentryRules.endCancelsRestart("unlock") && !SentryRules.endCancelsRestart("esc"))
 
 // ---------- the battery rule swap ----------
@@ -161,7 +166,7 @@ check("Sentry tells Sleep mode: locked, ended, aside, let sleep", sentry.contain
 check("the end clears the host so nothing stays tied to a gone screen", sentry.contains("host = nil; hostDisplay = nil; underSleep = false"))
 check("leaving from Sleep mode only while covered, through lockMac", sentry.contains("guard underSleep, phase == .covered else { return }") && sentry.contains("lockMac(SleepSentryRules.lockWhy(sleepWhy))"))
 check("the normal AI button still refuses while Sleep mode is up", sentry.contains("if sleep == nil, SleepScreen.shared.isUp {"))
-check("the engage re-checks Sleep mode is still up after reading the power", sentry.contains("if let sleep, !SleepScreen.shared.isUp {"))
+check("the engage re-checks Sleep mode is still up after reading the power", sentry.contains("if let sleep, !sleep.current() {") && ss.contains("self?.autoGen == gen && SleepScreen.shared.isUp && !SleepScreen.shared.authInProgress"))
 check("the flag and the guard are untouched by the sleep path (same engage)", sentry.contains("Sentry.writeFlag(flag, url)\n      let g = sys.spawnGuard(url)"))
 check("protected means still covering (an alarm behind the lock screen is not held)", ss.contains("var isOn: Bool { Sentry.shared.underSleep && Sentry.shared.isUp }"))
 check("ScreenGuard: the button and panel live inside the sleep window (no window of their own)", !ss.contains("NSWindow(") && !ss.contains("NSPanel(") && !ss.contains("orderFront"))

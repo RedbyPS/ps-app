@@ -563,6 +563,13 @@ export function breakUntilLine(brk: { until: string }, clock: (ms: number) => st
 /** The card's data for a Wake up pressed on this device, shown at once from this device's own copy: the open sleep,
  *  or (Wake up pressed on the screen before the open sleep was saved) the time this screen went up. Null: nothing
  *  to ask about (a sleep already woke, or none at all). */
+/** An authenticated native Wake up, which may arrive after the down-state cleared the clock's local start. */
+export function macWakeEvent(m: { stopped?: unknown; woke?: unknown; wakeSince?: unknown }, previousSince: number | null): { at: number; since: number | null } | null {
+  if (m.stopped !== "wake" || typeof m.woke !== "number" || !Number.isFinite(m.woke) || m.woke <= 0) return null;
+  const valid = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0 && v <= (m.woke as number);
+  return { at: m.woke, since: valid(m.wakeSince) ? m.wakeSince : valid(previousSince) ? previousSince : null };
+}
+
 export function wakeCard(o: { at: string; tz: string; woke?: string | null; breaks?: SleepBreak[] | null } | null, at: number, since: number | null, tz: string)
   : { at: string; tz: string; woke: string; breaks?: SleepBreak[] | null } | null {
   const woke = new Date(at).toISOString();

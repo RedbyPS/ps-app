@@ -69,13 +69,14 @@ export async function changeOnce(choice: OnceChoice, auth: Authenticator, now = 
   return r.ok ? r.value : ONCE_NOTES[r.why];
 }
 /** A choice the Mac or phone screen already checked with its own Touch ID or unlock. Anything malformed is dropped. */
-export function onceFromShell(m: unknown) {
-  if (!onceOn() || !m || typeof m !== "object") return;
+export async function onceFromShell(m: unknown): Promise<string | null> {
+  if (!onceOn() || !m || typeof m !== "object") return ONCE_NOTES.no;
   const o = m as Record<string, unknown>;
   const c: OnceChoice | null = o.act === "skip" ? { kind: "skip" } : o.act === "undo" ? { kind: "undo" }
     : o.act === "later" && Number.isFinite(Number(o.mins)) ? { kind: "later", mins: Number(o.mins) }
     : o.act === "pick" && typeof o.at === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(o.at) ? { kind: "pick", at: o.at } : null;
-  if (c) void applyOnce(c).catch(() => {});
+  if (!c) return ONCE_NOTES.no;
+  try { return await applyOnce(c); } catch { return "Your alarm change could not be saved. Try again."; }
 }
 /** Clears a spent override (its morning is over), once, from the device that notices first. */
 let clearing = false;

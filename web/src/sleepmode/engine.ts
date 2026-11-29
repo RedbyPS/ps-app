@@ -18,7 +18,7 @@ import { GOS, gosPost, onShell } from "../gos/bridge";
 import { fitnessNow, savePrefs } from "../fitness/store";
 import { saveSleep, sleepNow } from "../fitness/sleep-store";
 import { usual, type SleepLog } from "../core/sleep";
-import { breakOpen, breakStage, buildPlan, moreOpen, pauseOpen, propose, resumeOpen, sleepModeOf, timeoutOpen, timerOpen, todayTasks, upOpen, wakeCard, wokeElsewhere,
+import { breakOpen, breakStage, buildPlan, moreOpen, pauseOpen, propose, resumeOpen, sleepModeOf, timeoutOpen, timerOpen, todayTasks, upOpen, wakeCard, wokeElsewhere, macWakeEvent,
   type SleepPlan, unsavedLog } from "../core/sleepmode";
 import { okWakeIn, wakeInAt, type SleepTimer } from "../core/sleepwake";
 import type { OpenSleep } from "../core/fitness";
@@ -179,13 +179,14 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).sli
  *  something?" (the chooser shows at once from this device's own copy, and any device can answer it).
  *  V1.41 (the developer, 7 Nov 2026: "The wake up button doesn't work"): the press always does something on screen at once,
  *  whether or not the vault write lands, and every step goes into the log. */
-export async function wokeUp(at = Date.now()) {
+export async function wokeUp(at = Date.now(), sinceHint: number | null = null) {
   const was = st.here;
+  const since = st.since ?? sinceHint;
   const o = openSleep();
   const live = !!o && !o.woke;
   sleepLog(`Wake up (${WHERE}, screen ${was ? "up here" : "elsewhere"}, ${o ? (o.woke ? "already woke" : "open sleep") : "no open sleep"})`);
-  set({ here: false, asking: false, since: null, choose: live || st.since != null ? { at, since: st.since } : null, breakAsk: 0,
-    woke: !live && st.since == null ? wakeCard(o, at, null, homeTz()) : null });
+  set({ here: false, asking: false, since: null, choose: live || since != null ? { at, since } : null, breakAsk: 0,
+    woke: !live && since == null ? wakeCard(o, at, null, homeTz()) : null });
   releaseWakeLock();
   if (was && WHERE !== "web") (WHERE === "mac" ? psPost : gosPost)({ type: "sleep:stop" });
   if (!live) return;
@@ -319,18 +320,18 @@ export async function discardSleep() {
 }
 
 // ---------- the shells' answers ----------
-type MacState = { authId?: unknown; authOk?: unknown; authNone?: unknown; once?: unknown; idleMs?: unknown; wakeIn?: unknown; wakeFrom?: unknown; alarmOnly?: unknown; running?: unknown; since?: unknown; onBattery?: unknown; pct?: unknown; stopped?: unknown; woke?: unknown; refused?: unknown };
+type MacState = { authId?: unknown; authOk?: unknown; authNone?: unknown; once?: unknown; resumeAfterOnce?: unknown; resumeSince?: unknown; wakeSince?: unknown; idleMs?: unknown; wakeIn?: unknown; wakeFrom?: unknown; alarmOnly?: unknown; running?: unknown; since?: unknown; onBattery?: unknown; pct?: unknown; stopped?: unknown; woke?: unknown; refused?: unknown };
 function fromMac(m: MacState) {
   // PS 1.65 Just tomorrow: the Mac's answer to a Touch ID ask from Settings, or a choice made on its clock (Touch ID already passed).
   if (typeof m.authId === "string") { onceAuthAnswer(m.authId, m.authOk, m.authNone); return; }
-  if (m.once && typeof m.once === "object") { sleepLog("Just tomorrow set on the clock"); onceFromShell(m.once); return; }
+  if (m.once && typeof m.once === "object") { sleepLog("Just tomorrow set on the clock"); pendingOnce = { choice: m.once, resume: m.resumeAfterOnce === true && typeof m.resumeSince === "number" ? m.resumeSince : null }; flushOnce(); return; }
   if (typeof m.idleMs === "number") { const f = idleWait; idleWait = null; f?.(m.idleMs); return; }   // V1.43: the Mac's idle time
   // V1.43: "Wake me up in" set on the Mac's clock (from the Mac's own moment, so both ring at the same minute).
   // V1.47: the Mac rang an alarm with Sleep mode off (its own screen, Stop closes it): no sleep to record or end.
   if (m.alarmOnly === true) { sleepLog(`alarm with Sleep mode off: ${m.running === true ? "ringing" : "over"}`); return; }
   if (typeof m.wakeIn === "number") { const f = Number(m.wakeFrom); void setWakeIn(m.wakeIn > 0 ? m.wakeIn : null, Number.isFinite(f) && Math.abs(f - Date.now()) < 60_000 ? f : Date.now()); return; }
   const running = m.running === true;
-  const since = Number(m.since);
+  const since = typeof m.since === "number" ? m.since : NaN;
   const pct = Number.isFinite(Number(m.pct)) && m.pct !== null ? Math.round(Number(m.pct)) : null;
   sleepLog(`shell says ${running ? "up" : "down"}${m.refused ? `, refused ${String(m.refused).slice(0, 20)}` : ""}${m.stopped ? `, stopped ${String(m.stopped).slice(0, 20)}` : ""}`);
   const patch: Partial<SleepState> = { here: running, asking: false, since: running && Number.isFinite(since) ? since : null, onBattery: m.onBattery === true, pct };
@@ -345,11 +346,13 @@ function fromMac(m: MacState) {
   if (m.stopped === "customise") patch.customising = true;
   // V1.47: the gear on the Mac's clock (after Touch ID): the sleep stays open, Sleep settings open in the Tab list.
   if (m.stopped === "settings") window.setTimeout(() => window.dispatchEvent(new Event("ps-sleep-settings")), 250);
+  const previousSince = st.since;
   const started = running && !st.here && patch.since != null;
   set(patch);
   if (started) void recordAsleep(patch.since!);
   // Wake up passed Touch ID (or the Mac password): the wake time comes with it.
-  if (m.stopped === "wake" && Number.isFinite(Number(m.woke))) void wokeUp(Number(m.woke));
+  const wake = macWakeEvent(m, previousSince);
+  if (wake) { pendingMacWake = wake; flushMacWake(); }
 }
 function fromPhone(m: Record<string, unknown>) {
   if (m.type === "sleep:auth") { onceAuthAnswer(m.id, m.ok, m.none); return; }   // PS 1.65 Just tomorrow: the phone's unlock answer
@@ -415,6 +418,30 @@ function flushWakeIn() {
 }
 // The phone's Wake up may arrive before the vault is open (the fingerprint comes first): kept until it is.
 let pendingWoke: number | null = null;
+let pendingMacWake: { at: number; since: number | null } | null = null;
+function flushMacWake() {
+  if (!pendingMacWake || vaultStore.get().status !== "unlocked") return;
+  const { at, since } = pendingMacWake;
+  pendingMacWake = null;
+  const o = openSleep();
+  if (o && since != null && Date.parse(o.at) !== since) return; // never end a different sleep with a delayed answer
+  void wokeUp(at, since);
+}
+let pendingOnce: { choice: unknown; resume: number | null } | null = null;
+function flushOnce() {
+  if (!pendingOnce || vaultStore.get().status !== "unlocked") return;
+  const { choice, resume } = pendingOnce;
+  pendingOnce = null;
+  void onceFromShell(choice).then(async note => {
+    if (note) {
+      set({ note });
+      if (resume != null) psPost({ type: "sleep:show" });
+    } else if (resume != null && !st.here && live(openSleep()) && Date.parse(openSleep()!.at) === resume) {
+      // The changed setting is saved before the clock comes back with its new alarm plan.
+      await goToSleep();
+    }
+  }).catch(() => set({ note: "Your alarm change could not be saved. Try again." }));
+}
 function flushWoke() {
   if (pendingWoke == null || vaultStore.get().status !== "unlocked") return;
   const at = pendingWoke;
@@ -493,7 +520,7 @@ export function startSleepEngine() {
     // The browser drops the wake lock when the page is hidden; it is asked for again when it comes back.
     document.addEventListener("visibilitychange", () => { if (st.here && document.visibilityState === "visible" && (!lock || lock.released)) void holdWakeLock(); });
   }
-  vaultStore.subscribe(() => { refreshPlan(); flushWoke(); flushBreak(); flushWakeIn(); endIfWokeElsewhere(); sendAlarms(); void logUnsaved(); });
+  vaultStore.subscribe(() => { refreshPlan(); flushWoke(); flushMacWake(); flushOnce(); flushBreak(); flushWakeIn(); endIfWokeElsewhere(); sendAlarms(); void logUnsaved(); });
   lpInterval("alarms", sendAlarms, 30_000);   // PS 1.65: Sleep mode alarms ring in Low power mode while Keep reminders ringing is on
   sendAlarms();
   // V1.43 breaks: checked every 10 seconds; a browser also notes the last touch or key (the last moment of activity).
