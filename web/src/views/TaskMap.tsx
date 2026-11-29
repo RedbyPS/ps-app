@@ -34,7 +34,7 @@ import { PrioInput, useTypedPrio } from "./TypedPrio";
 import { useNlDates } from "./NlDates";
 import { useVoiceCapture, VoiceMic, VoicePanel } from "./VoiceCapture";
 import type { ReviewRow } from "../core/voicecapture";
-import { nlAddOpts, nlRule } from "../core/nldates";
+import { nlAddOpts, nlEditDue, nlRule } from "../core/nldates";
 import { addDraftReminder, addTimeReminder, type TimeRemind } from "../core/nlremind";
 import { privatePatch } from "../core/privateends";
 import type { Reminder } from "../core/remind";
@@ -3895,7 +3895,7 @@ export function Editor({ d, clients, onDone, ranked }: { d: Doc<Todo>; clients: 
     const name = (typedP ? typedP.title : base).trim();
     if (!name) return;
     const r = patchOf(rule, todayISO(), t);
-    const dueNow = typedN?.due ?? due;
+    const dueNow = nlEditDue(typedN, due);
     const patch: TodoPatch = { title: name, notes: notes.trim() || null, type: r.type, repeat: r.repeat, due: r.type === "once" ? dueNow || null : r.due ?? null, clientId: clientId || null };
     if (est !== cleanEst(t.est)) { patch.est = est; patch.estBy = est === null ? "off" : null; }   // PS 1.77: No time set picked stays none (never learned over)
     if (every !== cleanCheckEvery(t.checkEvery)) patch.checkEvery = every;
@@ -3942,10 +3942,10 @@ export function Editor({ d, clients, onDone, ranked }: { d: Doc<Todo>; clients: 
           {type === "once" && (
             <>
               {schedOn && <span className="tm-ed-lab">Scheduled for</span>}
-              <input type="date" className="tm-ed-date" value={nl.offer?.due ?? due} onChange={(e) => pickDue(e.target.value)} aria-label={schedOn ? "Scheduled for" : "Due date"} />
+              <input type="date" className="tm-ed-date" value={nlEditDue(nl.offer, due)} onChange={(e) => pickDue(e.target.value)} aria-label={schedOn ? "Scheduled for" : "Due date"} />
               <button type="button" className="tm-ed-chip" onClick={() => pickDue(plus(0))}>Today</button>
               <button type="button" className="tm-ed-chip" onClick={() => pickDue(plus(1))}>Tomorrow</button>
-              {(nl.offer?.due ?? due) && <button type="button" className="tm-ed-chip" onClick={() => pickDue("")}>No date</button>}
+              {nlEditDue(nl.offer, due) && <button type="button" className="tm-ed-chip" onClick={() => pickDue("")}>No date</button>}
             </>
           )}
           {clients.length > 0 && (

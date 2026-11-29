@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  cleanTimeRemind, nlAddOpts, nlBackspace, nlDismiss, nlOnAdd, nlPicked, nlRule, nlStart, nlTyped, parseTaskText, reminderOf, settled, SETTLE_MS, stripHits, timeReminder, NL_REMIND_LEAD, type NlOpts,
+  cleanTimeRemind, nlAddOpts, nlEditDue, renamedDate, nlBackspace, nlDismiss, nlOnAdd, nlPicked, nlRule, nlStart, nlTyped, parseTaskText, reminderOf, settled, SETTLE_MS, stripHits, timeReminder, NL_REMIND_LEAD, type NlOpts,
 } from "../src/core/nldates.ts";
-import { quickDefaults } from "../src/core/quickadd.ts";
+import { addShape, quickDefaults } from "../src/core/quickadd.ts";
 import { cleanReminder, remNextRing } from "../src/core/remind.ts";
 import { cleanRepeat, daysLabel, nextAfter, repeatLabel, resetPatch, isDueNow, type Repeat } from "../src/core/repeat.ts";
 
@@ -181,6 +181,48 @@ ok("the extended date stays one hit and clicking the chip keeps all its words", 
   assert.equal(parseTaskText(text + " please", NOW, TZ, { keep: st.kept }), null);
   const next = parseTaskText("call bank 3 days after tomorrow", NOW, TZ)!;
   assert.deepEqual(next.hits.map((h) => h.raw), ["3 days after tomorrow"]);
+});
+// ---------- remaining one-off date expressions ----------
+check("write the plan someday", { title: "write the plan", due: "2027-01-17" });
+check("write someday", { title: "write", due: "2027-02-28" }, Date.UTC(2026, 11, 31, 6, 0));
+check("someday ideas", null);
+check("write the plan someday P1", { title: "write the plan P1", due: "2027-01-17" });
+check("party New Year's Eve", { title: "party", due: "2026-12-31" });
+check("walk on New Year’s Day", { title: "walk", due: "2027-01-01" });
+check("send greeting New Years Day", { title: "send greeting", due: "2027-01-01" });
+check("send gifts 50 days before New Year's Eve", { title: "send gifts", due: "2026-11-11" });
+check("check 3 days after New Year's Day", { title: "check", due: "2027-01-04" });
+check("New Year's party supplies", null);
+check("New Year's Eve's guest list", null);
+check("call bank no date", { title: "call bank", due: null, label: "No date" });
+check("call bank no due date", { title: "call bank", due: null, label: "No date" });
+check("call bank no date P1", { title: "call bank P1", due: null, label: "No date" });
+check("call bank no date P10", null);
+check("call bank tomorrow no date", { title: "call bank tomorrow", due: null, label: "No date" });
+check("call bank at 5pm no date", { title: "call bank at 5pm", due: null, label: "No date" });
+check("call bank no date tomorrow", { title: "call bank no date", due: "2026-11-18" });
+check("check why there is no date", null);
+check("read help about no date", null);
+check("find tasks with no due date", null);
+check("rename no date field", null);
+check("gym every day no date", { title: "gym no date", kind: "daily", due: null });
+ok("no date is an explicit one-off choice and the chip can be declined", () => {
+  const text = "call bank no due date";
+  const p = parseTaskText(text, NOW, TZ)!;
+  assert.equal(p.noDate, true);
+  assert.deepEqual(p.hits.map((h) => h.raw), ["no due date"]);
+  const initial = { ...quickDefaults("2026-11-17"), when: "tomorrow" as const };
+  assert.equal(nlAddOpts(initial, p).when, "none");
+  assert.equal(addShape(nlAddOpts(initial, p)).due, null);
+  assert.equal(nlEditDue(p, "2026-11-18"), "");
+  assert.equal(nlEditDue(null, "2026-11-18"), "2026-11-18");
+  assert.equal(reminderOf(p), null);
+  const state = nlTyped(nlStart(), text, p);
+  assert.ok(nlOnAdd(state, p));
+  assert.equal(nlOnAdd(nlPicked(state), p), null);
+  const dismissed = nlDismiss(state, p);
+  assert.equal(parseTaskText(text, NOW, TZ, { keep: dismissed.kept }), null);
+  assert.equal(renamedDate("call bank", text, NOW, TZ), null, "an inline rename without a chip does not clear an existing date");
 });
 // ---------- times ----------
 check("9am standup", { title: "standup", due: "2026-11-18", time: "09:00" });  // passed today: tomorrow

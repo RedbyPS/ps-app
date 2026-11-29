@@ -48,7 +48,9 @@
 //   Saturday (today on a Saturday or Sunday), "next weekend" the Saturday of next week.
 // - "in 3 days", "in two weeks", "in a month", "in 2 hours", "in 30 min", "in half an hour", "in 3 working days",
 //   "3 days from now", "a week from today", "+5 days", "in 2h", "3 days after tomorrow", "2 weeks before 21 Jul".
-//   Hours and minutes count real time, so they are right across a clock change.
+//   Hours and minutes count real time, so they are right across a clock change. "Someday" at the end of the name means
+//   two months from today. New Year's Eve and Day are calendar dates and can anchor offsets. "No date" or "no due date"
+//   at the end of the name explicitly clears a one-off date in the add box or editor, with a dismissible chip.
 // - "end of the week" Friday, "end of the month", "end of next month", "end of the year", "start of next month", eom, eow,
 //   eoy, "end of day" and eod (today).
 // - "on the 15th", "by the 3rd", "the 15th of next month": the next such day that exists ("on the 31st" in November is
@@ -64,7 +66,9 @@
 //   "every quarter", "every year", "yearly", "every March 3", "every morning" (and the rest with a time). "starting
 //   Monday" or another date sets when a repeat starts.
 // - Not taken, left as text: "every first Monday of the month", "every last Friday", "every hour", "last Friday",
-//   "every now and then", a bare number, a bare month name, "may", "1/2".
+//   "every now and then", a bare number, a bare month name, "may", "1/2". PS stores recurring tasks by whole days,
+//   weeks, months or years, with a start date and optional weekdays. It cannot store a repeat end date, monthly nth
+//   weekday recurrence, or hourly recurrence. Its Every day tasks have no start date. These are not modeled here.
 import { DEVICE_TZ, validTz, wall } from "./tz.ts";
 import { newTaskReminder, type Reminder } from "./remind.ts";
 import { daysLabel, nextAfter, plusDays, plusMonths, type Repeat, type RepeatDraft, type RepeatUnit } from "./repeat.ts";
@@ -77,6 +81,7 @@ export interface ParsedTask {
   hits: NlHit[];
   kind: NlKind;
   due: string | null;
+  noDate?: true;  // an explicit no-date command, not a missing date on a repeat
   time: string | null;
   repeat: Repeat | null;
   label: string;
@@ -185,6 +190,7 @@ type Cand = {
   start: number; end: number;
   part: "date" | "time" | "repeat" | "block";
   date?: string;                 // a date
+  noDate?: true;                 // explicit "no date" on a one-off task
   time?: Time;                   // a time
   bias?: "am" | "pm";            // morning or evening words: how to read a time with no am or pm
   ms?: number;                   // "in 2 hours": real time from now
@@ -249,6 +255,13 @@ function gather(lower: string, c: Ctx, source: string): Cand[] {
     const [h, mi] = PART_TIMES[m[1]];
     return { part: "date", date: c.tomorrow, time: { h, mi, sure: true }, bias: m[1] === "morning" ? "am" : "pm" };
   }, out);
+  // Vague or negative date words can occur in titles too. These two forms are commands at the end of the name only;
+  // phrases such as "check why it has no date" or "someday ideas" stay as task text.
+  scan(lower, rx(String.raw`(?<!\b(?:about|with|has|have|having|shows?|is|means?|for|if|when|why|says?|called|named|the)\s+)no\s+(?:due\s+)?date(?=\s*(?:[,;]\s*)?(?:p[123]\s*)?(?:$|[,.!?;)]\s*$))`), () => ({ part: "date", noDate: true }), out);
+  scan(lower, rx(String.raw`someday(?=\s*(?:$|[,.!?;)]\s*$|(?:[,;]\s*)?p[123]\s*(?:$|[,.!?;)]\s*$)|(?:at\s+|@\s*)?\d))`), () => ({ part: "date", date: plusMonths(t, 2) }), out);
+  scan(lower, rx(String.raw`${PRE}new\s+year(?:['’]s|s)?\s+(eve|day)`), (m) => ({
+    part: "date", date: nextMonthDay(t, m[1] === "eve" ? 12 : 1, m[1] === "eve" ? 31 : 1)!,
+  }), out);
   scan(lower, rx(String.raw`tonight|tonite`), () => ({ part: "date", date: t, bias: "pm" }), out);
   scan(lower, rx(String.raw`this\s+(morning|afternoon|evening)`), (m) => {
     const [h, mi] = PART_TIMES[m[1]];
@@ -681,6 +694,10 @@ export function parseTaskText(text: string, now: number | Date = Date.now(), tz 
   const c: Ctx = { today, tomorrow: own ? plusDays(own, 1) : w.h < cut ? today : plusDays(today, 1), nowH: w.h, nowMi: w.mi, nowMs, tz, opts };
   const p = pick(lower, gather(lower, c, src), opts.keep ?? []);
   let { date, time, rep } = p;
+  // A clear-date suffix is deliberately only a one-off operation: never remove or change a repeat because of it.
+  if (rep && date?.noDate) date = undefined;
+  // A task explicitly without a date cannot have a scheduled time either. Keep those time words in its name.
+  if (date?.noDate) { time = undefined; p.extra = []; }
   // An every day task has no start day in PS: a date beside it stays in the title.
   if (rep?.rep?.daily && date && !date.dt) date = undefined;
   if (!date && !time && !rep) return null;
@@ -729,11 +746,11 @@ export function parseTaskText(text: string, now: number | Date = Date.now(), tz 
     .filter((x): x is Cand => !!x)
     .map((x) => ({ start: x.start, end: x.end, raw: src.slice(x.start, x.end), part: x.part === "repeat" ? "repeat" as const : x.part === "time" ? "time" as const : "date" as const }))
     .sort((a, b) => a.start - b.start);
-  const when = kind === "once" ? (due ? dayLabel(due, today) : "") : repeatWords(repeat, kind);
+  const when = kind === "once" ? (date?.noDate ? "No date" : due ? dayLabel(due, today) : "") : repeatWords(repeat, kind);
   const label = [when, hm ? timeLabel(hm, opts.hour12) : ""].filter(Boolean).join(", ");
   return {
     title: stripHits(src, hits),
-    hits, kind, due, time: hm, repeat, label,
+    hits, kind, due, ...(date?.noDate ? { noDate: true as const } : {}), time: hm, repeat, label,
     key: hits.map((h) => lowerSame(h.raw).trim()).join("|"),
   };
 }
@@ -788,9 +805,14 @@ export function timeReminder(id: string, taskId: string, w: TimeRemind, now: num
 
 // ---------- the Add task window (core/quickadd.ts) ----------
 /** The window's options with the typed words filled in: How often, When and the date, for its Advanced part to show. */
-export function nlAddOpts(o: AddOpts, p: Pick<ParsedTask, "kind" | "due">): AddOpts {
+export function nlAddOpts(o: AddOpts, p: Pick<ParsedTask, "kind" | "due" | "noDate">): AddOpts {
   if (p.kind !== "once") return { ...o, kind: p.kind };
+  if (p.noDate) return { ...o, kind: "once", when: "none" };
   return p.due ? { ...o, kind: "once", when: "date", date: p.due } : { ...o, kind: "once" };
+}
+/** An editor uses the same explicit clear-date command in its date field and in Save. */
+export function nlEditDue(p: Pick<ParsedTask, "due" | "noDate"> | null, fallback: string): string {
+  return p?.noDate ? "" : p?.due ?? fallback;
 }
 /** The Repeats picker's rule for a typed repeat, or null for anything else. (A rule on several days shows as every week.) */
 export function nlRule(p: Pick<ParsedTask, "kind" | "repeat">): RepeatDraft | null {
