@@ -1413,6 +1413,7 @@ final class Island {
   /// about it depends on that, so nothing runs at all: no window is looked at and no line is written at that moment.
   func protectedChanged() {
     if Protected.front { StandIgnoreWindow.shared.close() }
+    IslandProgress.shared.protectedChanged()
     SquadIsland.shared.protectedChanged()
     if !BuildRules.now.islandOverProtected { place(); BigIslandWindow.shared.protectedChanged() }
   }
@@ -1622,6 +1623,10 @@ final class Island {
     let f = drag?.moving == true ? p.frame : frameFor(model.geo)
     let r = model.shapeRect()
     return NSRect(x: f.minX + r.minX, y: f.maxY - r.maxY, width: r.width, height: r.height)
+  }
+  var progressScreenAsleep: Bool {
+    let id = screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+    return CGDisplayIsAsleep(id?.uint32Value ?? CGMainDisplayID()) != 0
   }
   /// V1.59: where the timer bubble and the first stand-up's question hang from: the island's shape on screen, the
   /// bubble's bottom (centred on the pill, or on the menu bar's height beside the notch), the screen, and the window

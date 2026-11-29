@@ -16,6 +16,7 @@ import { hasOff, shownEvents, type CalInfo } from "./calpick";
 import { belongsTo, daysOf } from "./screentime";
 import { daysFromToday, todayISO } from "../ui/kit";
 import { journalByKey } from "./keepedits";
+import { mergeMailRules } from "./mailrules";
 
 function byKind<T>(s: Snapshot, kind: string, ws?: string | null): Doc<T>[] {
   const out: Doc<T>[] = [];
@@ -56,6 +57,9 @@ export function settings(s: Snapshot): Doc<Settings> | undefined {
   if (all.length > 1) {
     const keep = [...all].sort((a, b) => (a.id < b.id ? -1 : 1))[0];
     const data = Object.assign({}, ...[...all].sort((a, b) => when(a) - when(b)).map((d) => d.data)) as Settings;
+    // The same sender list may be present in two settings records made while offline.
+    const rules = all.reduce((rules, d) => mergeMailRules(rules, d.data.mailRules), undefined as Settings["mailRules"]);
+    if (rules) data.mailRules = rules;
     out = { ...keep, data };
   }
   merged.set(s.docs, out);
@@ -271,7 +275,9 @@ export function ithreads(s: Snapshot): Doc<IThread>[] {
  *  developer's calendar and everyone who never chose are exactly as before. */
 function shownDoc(d: Doc<CalendarSnap> | null, s: Snapshot): Doc<CalendarSnap> | null {
   if (!d) return d;
-  const choices = settingsData(s).calChoices;
+  const prefs = settingsData(s);
+  if (!s.red && prefs.macCalendar === false && d.data.account === "mac") return { ...d, data: { ...d.data, events: [] } };
+  const choices = prefs.calChoices;
   return hasOff(choices) ? { ...d, data: { ...d.data, events: shownEvents(d.data.events || [], choices) } } : d;
 }
 /** The latest calendar snapshot (Google for the developer, the Mac's Calendar for everyone else), if connected. Calendars set

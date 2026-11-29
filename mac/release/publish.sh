@@ -35,7 +35,7 @@ CHANNEL="${PS_UPDATE_CHANNEL:-gsquad}"
 if [ -z "${PS_RELEASE_DRIVE:-}" ] && [ ! -d "$MYDRIVE" ]; then
   echo "PS updates: Google Drive is not mounted, skipping the Drive update (the release itself is fine)"; exit 0
 fi
-[ -f "$KEY" ] || { echo "PS updates: no signing key at $KEY, skipping"; exit 0; }
+[ -f "$KEY" ] || { echo "STOP: the signing key for this update is missing."; exit 1; }
 mkdir -p "$OUT/updates"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 TOOL="$HERE/build/pstool"
@@ -45,6 +45,47 @@ put() {   # put <file> <name in OUT>: a .part copy, then one rename
   cp "$1" "$OUT/.$(basename "$2").part"
   mv -f "$OUT/.$(basename "$2").part" "$OUT/$2"
 }
+
+# Read the public trust anchors the installed updater uses. A signing identity
+# must already be trusted by the destination channel before we publish a note.
+pin() { awk -F '"' -v symbol="$1" '$1 == "let " symbol " = " { print $2 }' "$HERE/Sources/UpdateCore.swift"; }
+CHECK_PIN=1; PIN_KEY=""; PIN_CERT=""
+RESOURCES="$APP/Contents/Resources"
+if [ "$CHANNEL" = red ]; then
+  PIN_KEY="$(pin UPDATE_PUBLIC_KEY)"
+  PIN_CERT="$(pin PS_CERT_ROOT_RED)"
+  if [ "$KIND" = app ]; then
+    URL="$(node "$WEB/../scripts/own-channel.mjs" url "$WEB/../ps-layer/profile.json")"
+    BUNDLED="$(node "$WEB/../scripts/own-channel.mjs" installed "$APP")"
+    if [ -z "$URL" ] || [ "$BUNDLED" != "$URL" ] || [ -e "$RESOURCES/profile.json" ]; then
+      echo "STOP: the Mac app does not follow the private update folder."; exit 1
+    fi
+    NAME="$(node "$WEB/../scripts/own-channel.mjs" name "$RESOURCES/channel.json")"
+    [ "$NAME" = "$CHANNEL" ] || { echo "STOP: the app has the wrong update channel."; exit 1; }
+  fi
+elif [ "$CHANNEL" = gsquad ] && [ "$KIND" = app ] && [ -n "${PS_RELEASE_OUT:-}" ]; then
+  node -e 'const p=require(process.argv[1]); if(p.name !== "gsquad" || p.channel?.kind !== "gsquad") process.exit(1)' "$(cd "$RESOURCES" && pwd)/profile.json"
+  PIN_KEY="$(pin UPDATE_GSQUAD_PUBLIC_KEY)"
+  PIN_CERT="$(pin PS_CERT_ROOT_GSQUAD)"
+elif [ "$KIND" = app ] && [ "$CHANNEL" != gsquad ]; then
+  # A personal folder build carries its own public key and certificate. Match
+  # them to the signer used today, including for builds made by a watcher.
+  PROFILE="$(cd "$RESOURCES" && pwd)/profile.json"
+  node -e 'const p=require(process.argv[1]); if(p.name !== process.argv[2]) process.exit(1)' "$PROFILE" "$CHANNEL"
+  PIN_KEY="$(node -pe 'require(process.argv[1]).channel?.key || ""' "$PROFILE")"
+  PIN_CERT="$(node -pe 'require(process.argv[1]).channel?.certRoot || ""' "$PROFILE")"
+else
+  # An older generic web package has no bundled app/profile to validate.
+  CHECK_PIN=""
+fi
+if [ -n "$CHECK_PIN" ]; then
+  [[ "$PIN_CERT" =~ ^[a-f0-9]{40}$ ]] && [ -n "$PIN_KEY" ] && [ "$("$TOOL" pub "$KEY")" = "$PIN_KEY" ] || {
+    echo "STOP: the signing credentials do not match the destination update channel."; exit 1;
+  }
+  if [ "$KIND" = app ]; then
+    codesign --verify --strict --deep "-R=identifier \"com.cincee.ps\" and certificate root = H\"$PIN_CERT\"" "$APP"
+  fi
+fi
 
 # The web files (zip root = the dist-ps folder's contents, no extended attributes).
 BUILT="$(node -e 'process.stdout.write(require(process.argv[1]).built)' "$WEB/version.json")"

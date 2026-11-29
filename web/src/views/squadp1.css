@@ -63,3 +63,18 @@
 .sqp1-open:active { transform: scale(.92); }
 .sqp1-open:focus-visible { outline: 2px solid var(--k-acc, #EC4899); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .sqp1-open { transition: none; } .sqp1-open:active { transform: none; } }
+
+.sqp1 {
+  --sq-surface: color-mix(in srgb, #181b23 89%, var(--tm-theme-hue, var(--k-acc, #ec4e86)));
+  --k-fg: #fff;
+  --k-ia: 1;
+  --k-ok: #71edbd;
+  --k-warn: #ffd273;
+  --k-bad-t: #ffadae;
+  color: #fff;
+  background: color-mix(in srgb, var(--sq-surface) 90%, transparent);
+  backdrop-filter: blur(22px);
+  border-color: #ffffff38;
+}
+.sqp1-h, .sqp1-empty, .sqp1-s, .sqb-pl, .sqb-streak.none, .sqb-none, .sqb-all { color: #c0c7d5; }
+.sqb-list > li:first-child .sqb-pl:not(:empty) { color: var(--k-warn); }

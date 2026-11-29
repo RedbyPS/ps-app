@@ -1,7 +1,7 @@
 import AppKit
 import WebKit
 
-// PS Cake: the boot animation (every start) and the logo reveal (once, and from Settings). The rules: CakeCore.swift; the
+// PS Cake: the boot animation (every start) and the logo reveal (from Settings). The rules: CakeCore.swift; the
 // drawing: ui/cake.html (the approved demo's Mac view, ported 1 to 1 at 1710 x 1112, scaled to cover other screens).
 // One window over the island's screen, BELOW the menu bar and the island and above every app and the Dock, so PS's real
 // menu bar and real island float over the scene, as on the demo. It never becomes key and never activates PS; it takes a
@@ -43,17 +43,37 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private var safety: DispatchWorkItem?
   private var islandBack = true
   private var ending: CakeCore.Ending?
+  private var fromLaunch = false
   /// Run when the boot animation is over (main.swift: the "PS is active" pop-up of every start).
   private var after: (() -> Void)?
   static let queueId = "cake"
 
   // MARK: the boot animation
 
-  /// Every start of PS (main.swift, after the updater started, so a start after an update is known). True when it plays;
+  var launchOn: Bool {
+    get { HatchCore.launchOn(UserDefaults.standard.object(forKey: HatchCore.launchKey)) }
+    set { UserDefaults.standard.set(newValue, forKey: HatchCore.launchKey) }
+  }
+
+  /// Every start of PS (main.swift), including the relaunch after an update. True when it plays;
   /// `then` runs once it is over (never when it does not play: the caller does that itself).
   @discardableResult func atLaunch(app: App, then: (() -> Void)? = nil) -> Bool {
+    playBoot(app: app, on: launchOn, atStartup: true, then: then)
+  }
+
+  @discardableResult func afterWebUpdate(app: App) -> Bool {
+    playBoot(app: app, on: launchOn, atStartup: false)
+  }
+
+  func replayBoot(app: App) {
+    guard !Updater.shared.busy, !Protected.front else { return }
+    playBoot(app: app, on: true, atStartup: false)
+  }
+
+  @discardableResult private func playBoot(app: App, on: Bool, atStartup: Bool, then: (() -> Void)? = nil) -> Bool {
+    guard kind == nil, CakeCore.playBoot(on: on, test: test, install: INSTALL_MODE) else { return false }
     self.app = app
-    guard kind == nil, CakeCore.playBoot(on: Hatch.shared.launchOn, afterUpdate: Hatch.shared.holding, test: test, install: INSTALL_MODE) else { return false }
+    fromLaunch = atStartup
     let d = UserDefaults.standard
     let scene = CakeCore.pick(last: d.object(forKey: CakeCore.lastKey) as? Int, roll: Double.random(in: 0..<1))
     d.set(scene.rawValue, forKey: CakeCore.lastKey)   // kept before it plays: the next start picks another one, even after a crash
@@ -68,22 +88,10 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
   /// Settings > About and updates > Replay the logo reveal. Never while another scene is on screen, or over 1Password or Signal.
   func replayReveal() {
-    guard !test, kind == nil, Hatch.shared.mode == nil, HatchCore.mayShow(protectedFront: Protected.front) else { psLog("PS cake: reveal replay not started"); return }
+    guard !test, !INSTALL_MODE, kind == nil, !Protected.front else { return }
     psLog("PS cake: reveal replay")
-    kind = .reveal(replay: true)
+    kind = .reveal
     take()
-  }
-  /// The logo reveal by itself, once per Mac (CakeCore.revealDue). Marked as seen before it plays: never twice.
-  /// The developer's approved plan (21 Nov 2026): on the first launch after the update that ships it, the Hatch update scene plays
-  /// as always (watched to the end), then this (Esc skips it), then What's new. Updater.swift calls it only when the
-  /// update scene plays, so a fresh install never sees it by itself; Settings replays it any time.
-  @discardableResult func revealOnce() -> Bool {
-    let d = UserDefaults.standard
-    guard kind == nil, CakeCore.revealDue(seen: d.bool(forKey: CakeCore.revealKey), test: test, install: INSTALL_MODE) else { return false }
-    d.set(true, forKey: CakeCore.revealKey)
-    kind = .reveal(replay: false)
-    take()
-    return true
   }
 
   // MARK: the turn, 1Password and Signal
@@ -135,7 +143,7 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   // MARK: PS ready? (the boot animation's end)
 
   private func endingNow() -> CakeCore.Ending {
-    guard let a = app else { return .island }
+    guard fromLaunch, let a = app else { return .island }
     let st = a.popupStage()
     return CakeCore.ending(signedIn: a.vaultUnlocked, islandKnown: Island.shared.pageStates > 0, signedOut: st == .signedOut,
                            locked: st == .locked, held: startedAt.map { Date().timeIntervalSince($0) } ?? 0)
@@ -195,7 +203,6 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
   private func end() {
     if kind != nil { psLog("PS cake: scene over") }
-    if case .reveal = kind { UserDefaults.standard.set(true, forKey: CakeCore.revealKey) }
     let wasBoot: Bool = { if case .boot = kind { return true }; return false }()
     let pending = after; after = nil
     safety?.cancel(); safety = nil
@@ -205,7 +212,7 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     win?.orderOut(nil)
     releaseIsland()
     let had = kind != nil
-    kind = nil; playing = false; startedAt = nil; ending = nil
+    kind = nil; playing = false; startedAt = nil; ending = nil; fromLaunch = false
     if had { IslandQueue.shared.finish(Cake.queueId) }
     if wasBoot { pending?() }   // never shown (1Password, a stuck page): the pop-up of every start still comes
     let w = win, v = web
@@ -226,8 +233,9 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
   private func screenNow() -> NSScreen? { IslandGeo.read().1 ?? NSScreen.main ?? NSScreen.screens.first }
   private func opts(_ sc: NSScreen) -> [String: Any] {
+    let version = PSVersion.name
     var o: [String: Any] = ["reduce": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-                            "headline": CakeCore.headline, "ver": CakeCore.versionLine(PSVersion.name)]
+                            "headline": CakeCore.headline(version), "ver": CakeCore.versionLine(version)]
     for (k, v) in aimNow(sc) { o[k] = v }
     o["shown"] = Island.shared.shapeOnScreen() != nil   // the reveal: the bolts and the neon edge need the real island on screen
     return o
@@ -256,9 +264,8 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     p.backgroundColor = .clear
     p.hasShadow = false
     // The boot animation: over the apps and the Dock, under the menu bar and the island (nothing else of PS is up yet).
-    // The reveal is replayed from Settings in the Tab list (.statusBar): it goes on that level, ordered in front of the
-    // list, and stays under the island (mainMenu + 2), whose bolts and neon edge it draws round.
-    if case .reveal = kind { p.level = .statusBar } else { p.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1) }
+    // A scene at launch stays under the menu bar. A preview also sits above the Tab list when Settings is open.
+    p.level = fromLaunch ? NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1) : .statusBar
     p.hidesOnDeactivate = false
     p.isReleasedWhenClosed = false
     p.collectionBehavior = IslandPlace.spaces

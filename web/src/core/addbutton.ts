@@ -5,10 +5,10 @@
 import type { Settings } from "./model";
 import { contrast, p1Color } from "./prio.ts";
 
-/** Mint: stands out against the pink and dark default look, and reads as "add". */
-export const ADD_COLOR_DEFAULT = "#3ddc97";
+/** The default button uses a white highlight with dark ink. */
+export const ADD_COLOR_DEFAULT = "#ffffff";
 export const ADD_COLORS: { id: string; label: string }[] = [
-  { id: ADD_COLOR_DEFAULT, label: "Mint" }, { id: "#ec4e86", label: "Pink" }, { id: "#38bdf8", label: "Sky" },
+  { id: "#3ddc97", label: "Mint" }, { id: "#ec4e86", label: "Pink" }, { id: "#38bdf8", label: "Sky" },
   { id: "#ffc83d", label: "Gold" }, { id: "#a78bfa", label: "Violet" }, { id: "#ff7a45", label: "Coral" }, { id: "#ffffff", label: "White" },
 ];
 export type AddAnim = "spin" | "pop" | "bounce" | "pulse" | "none";
@@ -17,7 +17,7 @@ export const ADD_ANIMS: { id: AddAnim; label: string }[] = [
 ];
 const ANIM_IDS = new Set<string>(ADD_ANIMS.map((a) => a.id));
 
-/** The button's colour: the saved one if it reads as a colour, else Mint. */
+/** The button's colour: the saved one if it reads as a colour, else white. */
 export function addColorOf(s: Pick<Settings, "tmAddColor"> | null | undefined): string {
   return p1Color(s?.tmAddColor) ?? ADD_COLOR_DEFAULT;
 }

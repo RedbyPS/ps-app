@@ -555,6 +555,8 @@
 .fg .fg-stat b { font-size: calc(34px * var(--k-fs, 1)); }
 .fg .fg-stat small { margin-top: 6px; font-size: calc(13px * var(--k-fs, 1)); font-weight: 700; color: var(--f-ink-2); }
 .fg .fg-stat.gold b { color: var(--f-best); }
+.fg .fg-sum-actions { display: flex; width: 100%; gap: 8px; margin-top: 12px; }
+.fg .fg-sum-actions > button { flex: 1; }
 .fg .fg-sum-tap { margin-top: 12px; font-size: calc(13px * var(--k-fs, 1)); color: var(--f-ink-3); }
 
 /* ---------- motion (transform and opacity only) ---------- */

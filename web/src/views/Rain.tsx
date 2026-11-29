@@ -102,11 +102,14 @@ export function Rain({ kind, amount }: { kind: RainId; amount: number }) {
       const n = f.x.length;
       for (let i = 0; i < n; i++) {
         const dy = f.v[i] * H * dt;
-        f.y[i] += dy; f.x[i] += dy * slant;
+        f.y[i] += dy;
+        f.x[i] += dy * slant + (spec.snow ? Math.sin(t * (0.7 + f.z[i]) + i) * dt * 21 : 0);
+        if (f.x[i] > W + 18) f.x[i] = -18;
+        if (f.x[i] < -0.4 * H - 18) f.x[i] = W + 18;
         if (f.y[i] - f.len[i] > H) { f.y[i] = -rnd(0, H * 0.25); f.x[i] = rnd(-0.4 * H, W + 0.1 * H); }
       }
       ctx.lineCap = "round";
-      const [r, g, b] = rgb;
+      const [r, g, b] = spec.warm ? [255, 216, 147] : rgb;
       for (let layer = 0; layer < 3; layer++) {
         const lo = layer / 3, hi = (layer + 1) / 3, mid = (lo + hi) / 2;
         ctx.strokeStyle = `rgba(${r},${g},${b},${(spec.alpha[0] + (spec.alpha[1] - spec.alpha[0]) * mid).toFixed(3)})`;
@@ -116,9 +119,18 @@ export function Rain({ kind, amount }: { kind: RainId; amount: number }) {
           const z = f.z[i];
           if (z < lo || z >= hi) continue;
           const x = f.x[i], y = f.y[i], l = f.len[i];
-          ctx.moveTo(x, y); ctx.lineTo(x - l * slant, y - l);
+          if (spec.snow) {
+            ctx.moveTo(x + l, y);
+            ctx.arc(x, y, l, 0, Math.PI * 2);
+          } else {
+            ctx.moveTo(x, y);
+            ctx.lineTo(x - l * slant, y - l);
+          }
         }
-        ctx.stroke();
+        if (spec.snow) {
+          ctx.fillStyle = ctx.strokeStyle;
+          ctx.fill();
+        } else ctx.stroke();
       }
     };
     const drawGlass = (b: Beads, dt: number) => {

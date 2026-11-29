@@ -275,6 +275,43 @@ ok("merge: a finished workout stays finished; an exercise taken out stays out", 
   assert.equal(m.exercises[1].removed, true);
   assert.equal(F.mergeWorkout(ended, other).endedAt, at(60));
 });
+ok("continue: recent completed workout reopens without losing any sets or the original start", () => {
+  const base = F.startWorkout(prog, prog.data.days[0], 1, [], new Date(T0), "2026-11-02");
+  const ended = F.workoutState(base, at(60), true);
+  assert.equal(F.canContinueWorkout("w", [{ id: "w", data: ended }], Date.parse(at(61))), true);
+  const reopened = F.workoutState(ended, at(61), false);
+  assert.equal(reopened.endedAt, null);
+  assert.equal(reopened.startedAt, base.startedAt);
+  assert.deepEqual(reopened.exercises, base.exercises);
+  const stale = { ...ended, note: "offline note", at: at(62) };
+  for (const merged of [F.mergeWorkout(reopened, stale), F.mergeWorkout(stale, reopened)]) {
+    assert.equal(merged.endedAt, null);
+    assert.equal(merged.note, "offline note");
+    assert.equal(merged.stateAt, at(61));
+  }
+  // An older client's merge may bring the stale end timestamp back onto the newer header.
+  const oldMerge = { ...reopened, endedAt: ended.endedAt, at: at(62) };
+  assert.equal(F.normalizeWorkoutState(oldMerge).endedAt, null);
+  assert.equal(F.mergeWorkout(oldMerge, reopened).endedAt, null);
+  assert.equal(F.mergeWorkout(reopened, oldMerge).endedAt, null);
+  // A genuine newer finish on an older client still wins.
+  const legacyFinish = { ...reopened, endedAt: at(64), at: at(64) };
+  assert.equal(F.mergeWorkout(reopened, legacyFinish).endedAt, at(64));
+  assert.equal(F.mergeWorkout(legacyFinish, reopened).endedAt, at(64));
+  const finishedAgain = F.workoutState(reopened, at(63), true);
+  assert.equal(F.mergeWorkout(reopened, finishedAgain).endedAt, at(63));
+  assert.equal(F.mergeWorkout(finishedAgain, reopened).endedAt, at(63));
+});
+ok("continue: not a past session, future date, or while another workout exists", () => {
+  const base = F.startWorkout(prog, prog.data.days[0], 1, [], new Date(T0), "2026-11-02");
+  const w = { id: "w", data: F.workoutState(base, at(60), true) };
+  assert.equal(F.canContinueWorkout("w", [w], Date.parse(at(360))), false);
+  assert.equal(F.canContinueWorkout("w", [w], Date.parse(at(-1))), false);
+  const another = { id: "w2", data: { ...base, startedAt: at(62), endedAt: null } };
+  assert.equal(F.canContinueWorkout("w", [w, another], Date.parse(at(63))), false);
+  assert.equal(F.canContinueWorkout("w", [w, { ...another, data: F.workoutState(another.data, at(63), true) }], Date.parse(at(64))), false);
+  assert.equal(F.canContinueWorkout("w2", [w, another], Date.parse(at(63))), false);
+});
 ok("merge: settings merge field by field, the newer change of each wins", () => {
   const a = F.stampPrefs({}, { style: "chalk" }, at(1));
   const b = F.stampPrefs(F.stampPrefs({}, { restCompound: 150 }, at(2)), { style: "pulse" }, at(0));

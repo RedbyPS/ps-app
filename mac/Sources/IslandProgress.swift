@@ -8,7 +8,7 @@ import SwiftUI
 // (IslandModel.buzzOut), so it reads as the island itself. It shakes, flies to the middle of the screen, opens into the card
 // (the task as the headline, a line under it, how long, the time left or Time's up), waits, shrinks back to the island's size,
 // flies home, and the real island is there again with a small landing bulge. Reduce motion: no shake and no flight, the card fades
-// in just under the island and out again. Esc closes it at once (in PS's windows and, with Accessibility on, in any app), a click
+// in at the same destination and out again. Esc closes it at once (in PS's windows and, with Accessibility on, in any app), a click
 // on the card closes it, and it never takes the keyboard or the focus. It asks the shared island queue (IslandQueue) first, so
 // it is never on top of another card.
 //
@@ -242,10 +242,13 @@ final class IslandProgress {
 
   /** The page's part of the island state (nil: nothing to count). */
   func update(_ next: ProgressIn?) {
+    if let p, next?.id != p.id || next?.quiet == true { hideImmediately() }
     p = next
     if next == nil { timer?.invalidate(); timer = nil; return }
     if timer == nil {
-      timer = Timer.scheduledTimer(withTimeInterval: IslandProgressCore.poll, repeats: true) { [weak self] _ in self?.check() }
+      let poll = Timer(timeInterval: IslandProgressCore.poll, repeats: true) { [weak self] _ in self?.check() }
+      RunLoop.main.add(poll, forMode: .common)
+      timer = poll
     }
     check()
   }
@@ -269,11 +272,11 @@ final class IslandProgress {
                                        visible: { [weak self] in self?.isOpen == true },
                                        close: { [weak self] in self?.close(fast: true) },
                                        dropped: nil)
-    mark(b.keys)
     if o == .showNow { show(p, b, queue: id) }
   }
 
   private func blockNow(_ p: ProgressIn, now: Double) -> IslandProgressCore.Block {
+    if Protected.front { return IslandProgressCore.Block(hidden: true) }
     let isl = Island.shared, st = isl.model.st
     return IslandProgressCore.Block(
       islandOff: st.mode == "off",
@@ -281,14 +284,19 @@ final class IslandProgress {
       hidden: isl.shapeOnScreen() == nil,
       meeting: IslandAwayCore.current(st.meets, now: now)?.real == true,
       quiet: p.quiet || DND.shared.mutes("island"),
-      idle: MacState.idle() >= IslandProgressCore.idle || MacState.locked(),
+      idle: MacState.locked() || isl.progressScreenAsleep,
       takeover: isl.model.timerOn || isl.model.popping != nil || isl.model.dragging || isl.model.editing || BigIslandWindow.shared.isOpen,
       busy: IslandQueue.shared.activeId != nil)
   }
 
+  func protectedChanged() {
+    if Protected.front { hideImmediately() }
+    else { check() }
+  }
+
   /** Settings, Dynamic Island, Progress check-ins, Show me: one sample check-in now, on this Mac (never saved, nothing counted). */
   func test(look: String, title: String?) {
-    guard !isOpen else { return }
+    guard !isOpen, !Protected.front, !MacState.locked() else { return }
     let now = Date().timeIntervalSince1970
     let t = title ?? Island.shared.model.st.task.map { $0.title } ?? "Your task"
     let p = ProgressIn(id: "test", title: t, since: now - 30 * 60, roundMs: now * 1000, every: 30, est: 45,
@@ -334,7 +342,12 @@ final class IslandProgress {
 
   private func show(_ p: ProgressIn, _ b: IslandProgressCore.Buzz, queue: String) {
     let isl = Island.shared
-    guard let shape = isl.shapeOnScreen() else { IslandQueue.shared.finish(queue); return }
+    guard !Protected.front, !MacState.locked(), !isl.progressScreenAsleep,
+          let shape = isl.shapeOnScreen() else { IslandQueue.shared.finish(queue); return }
+    if !b.keys.isEmpty {
+      guard self.p?.id == p.id, self.p?.roundMs == p.roundMs else { IslandQueue.shared.finish(queue); return }
+      mark(b.keys)
+    }
     cancelAll(); closing = false; isOpen = true; queueId = queue
     let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     let plan = IslandProgressCore.plan(reduceMotion: reduce)
@@ -348,13 +361,14 @@ final class IslandProgress {
     if b.kind == .offer { UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: offerKey) }
     let card = IslandProgressCore.cardSize(showsChoice: p.ask)
     let screen = isl.timerAnchor()?.screen ?? NSScreen.main?.frame ?? shape
+    let middle = IslandProgressCore.middle(of: screen, size: card)
+    let destination = frame(centredOn: CGPoint(x: middle.midX, y: middle.midY))
     let w = ensure()
     m.inside = false; m.shake = 0
     if reduce {
-      // Calm: the card fades in just under the island, nothing flies or shakes, and the real island stays where it is.
-      let at = IslandProgressCore.under(shape, screen: screen, size: card)
+      // The card fades into the same spot without moving the real island.
       m.size = card; m.radius = 22; m.shown = 0
-      w.setFrame(frame(centredOn: CGPoint(x: at.midX, y: at.midY)), display: true)
+      w.setFrame(destination, display: true)
       w.ignoresMouseEvents = false
       w.orderFrontRegardless()
       withAnimation(.easeOut(duration: 0.22)) { m.shown = 1; m.inside = true }
@@ -370,8 +384,7 @@ final class IslandProgress {
       // 2. it flies to the middle of the screen (a soft overshoot as it arrives)
       after(plan.shake) { [weak self] in
         guard let self, let w = self.win else { return }
-        let mid = IslandProgressCore.middle(of: screen, size: card)
-        self.glide(w, to: self.frame(centredOn: CGPoint(x: mid.midX, y: mid.midY)), plan.fly, curve: [0.3, 1.25, 0.4, 1])
+        self.glide(w, to: destination, plan.fly, curve: [0.3, 1.25, 0.4, 1])
         withAnimation(.easeInOut(duration: plan.fly)) { self.m.size = CGSize(width: shape.width * 1.15, height: shape.height * 1.15) }
       }
       // 3. it opens into the card, then the words come in
@@ -395,13 +408,7 @@ final class IslandProgress {
     cancelAll(); stopEsc()
     w.ignoresMouseEvents = true
     let plan = IslandProgressCore.plan(reduceMotion: m.reduce)
-    let end: () -> Void = { [weak self] in
-      guard let self else { return }
-      self.win?.orderOut(nil)
-      self.isOpen = false; self.closing = false; self.m.inside = false; self.m.shake = 0
-      withAnimation(.easeOut(duration: 0.12)) { Island.shared.model.buzzOut = false }
-      if let q = self.queueId { self.queueId = nil; IslandQueue.shared.finish(q) }
-    }
+    let end: () -> Void = { [weak self] in self?.hideImmediately(animateIsland: true) }
     if fast || m.reduce {
       withAnimation(.easeIn(duration: fast ? 0.12 : 0.2)) { m.shown = 0; m.inside = false }
       after(fast ? 0.13 : plan.land) { end() }
@@ -418,6 +425,16 @@ final class IslandProgress {
       self.glide(w, to: self.home, plan.home, curve: [0.5, 0, 0.2, 1])
     }
     after(0.1 + plan.shrink + plan.home) { end(); Island.shared.moment(.cardBack) }
+  }
+
+  private func hideImmediately(animateIsland: Bool = false) {
+    guard isOpen else { return }
+    cancelAll(); stopEsc()
+    win?.orderOut(nil)
+    isOpen = false; closing = false; m.inside = false; m.shake = 0
+    if animateIsland { withAnimation(.easeOut(duration: 0.12)) { Island.shared.model.buzzOut = false } }
+    else { Island.shared.model.buzzOut = false }
+    if let q = queueId { queueId = nil; IslandQueue.shared.finish(q) }
   }
 
   private func startEsc() {

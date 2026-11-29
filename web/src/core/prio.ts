@@ -3,10 +3,12 @@
 // on from P2 in list order. Dragging a task to the very top (or into the P1 group) makes it P1,
 // dragging it out below the group drops P1, and the task editor has a Priority 1 switch. Nothing
 // ever makes a task P1 by itself.
-import type { Doc, Todo } from "./model";
+import type { Doc, Settings, Todo } from "./model";
 import { isColourBg } from "./bgcolour.ts";
 
 export const isP1 = (t: Todo) => t.p1 === true;
+const fixedLevel = (tag: string | null): number => /^fixed-[234]$/.test(tag ?? "") ? Number(tag!.slice(-1)) : 0;
+const fixedTag = (level: number): string | null => level >= 2 && level <= 4 ? `fixed-${level}` : null;
 
 /** The priority level a task shares with its neighbours (PS 1.73, the developer 21 Nov 2026: "if you have more than one priority
  *  two tasks, then I want it to group together in the same way as the priority one tasks"). Tasks next to each other in
@@ -38,11 +40,25 @@ export function prioNumbers(list: PrioItem[]): Map<string, number> {
     if (t.p1) { out.set(t.id, 1); continue; }
     if (t.unranked) continue;
     const g = levelTag(t);
-    if (!(g && g === last)) n++;
-    out.set(t.id, n);
+    const fixed = fixedLevel(g);
+    if (fixed) n = Math.max(n, fixed);
+    else if (!(g && g === last)) n++;
+    out.set(t.id, fixed || n);
     last = g;
   }
   return out;
+}
+
+/** The stored priority of a task that may be absent from the active list while completed or scheduled. */
+export function taskPriority(d: Doc<Todo>, ranked: Doc<Todo>[], numbers?: ReadonlyMap<string, number>): number | null {
+  if (d.data.p1) return 1;
+  if (d.data.unranked || d.data.group || d.data.aiInbox) return null;
+  if (d.data.type === "daily") return levelTag(d.data) ? 2 : null;
+  const fixed = fixedLevel(levelTag(d.data));
+  if (fixed) return fixed;
+  if (numbers?.has(d.id)) return numbers.get(d.id)!;
+  const withTask = ranked.some((row) => row.id === d.id) ? ranked : sortPrio([...ranked, d]);
+  return prioNumbers(withTask.map(({ id, data }) => ({ ...data, id, p1: !!data.p1 }))).get(d.id) ?? null;
 }
 
 /** The numbered tasks cut into their levels, top to bottom: P2 first. Each run is the ids that share a P number. */
@@ -99,15 +115,17 @@ export function placeInLevel(ranked: Placed[], level: number, tag: () => string 
   const runs = prioRuns(items);
   const between = (before?: number, after?: number) =>
     before != null && after != null && after > before ? (before + after) / 2 : before != null ? before + 1 : after != null ? after - 1 : 0;
-  const run = runs.find((r) => r.level === Math.max(2, Math.round(level)));
+  const target = Math.max(2, Math.round(level));
+  const run = runs.find((r) => r.level === target);
   if (!run) {
-    // Past the last level (or no numbered tasks yet): a level of its own after the numbered tasks (or after Priority 1).
-    const last = numbered[numbered.length - 1] ?? group[group.length - 1];
-    return { order: between(last?.order, firstFree), prioGroup: null };
+    const next = runs.find((r) => r.level > target);
+    const k = next ? items.findIndex((item) => item.id === next.ids[0]) : numbered.length;
+    const before = numbered[k - 1] ?? (numbered.length ? undefined : group[group.length - 1]);
+    return { order: between(before?.order, numbered[k]?.order ?? firstFree), prioGroup: fixedTag(target) };
   }
   const k = items.findIndex((x) => x.id === run.ids[run.ids.length - 1]);
   const order = between(numbered[k].order ?? 0, numbered[k + 1]?.order ?? firstFree);
-  if (run.ids.length >= LEVEL_GROUP_MIN) return { order, prioGroup: levelTag(numbered[k]) };
+  if (run.ids.length >= LEVEL_GROUP_MIN || fixedLevel(levelTag(numbered[k]))) return { order, prioGroup: levelTag(numbered[k]) };
   const g = tag(), only = numbered[k];
   return { order, prioGroup: g, ...(only.id ? { pair: { id: only.id, prioGroup: g } } : {}) };
 }
@@ -270,21 +288,25 @@ export function colorHue(hex: string): number {
 // any of the Priority 1 outlines, and its own colour. Saved in settings.tmLvLook by level ("2", "3", ...).
 export const LV_PLAIN = "plain";
 export const LV_LEVEL_MAX = 20;
-export type LvLook = { style: string; color: string | null };
+export type LvLook = { style: string; color: string | null; bubble?: boolean };
 /** The look of one level's box: the saved one, cleaned, or Plain with no colour. */
 export function lvLook(v: unknown, level: number): LvLook {
   const rec = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>)[String(level)] : undefined;
-  const r = (rec && typeof rec === "object" ? rec : {}) as { style?: unknown; color?: unknown };
+  const r = (rec && typeof rec === "object" ? rec : {}) as { style?: unknown; color?: unknown; bubble?: unknown };
   const style = typeof r.style === "string" && (r.style === LV_PLAIN || P1_DESIGNS.some((d) => d.id === r.style)) ? r.style : LV_PLAIN;
-  return { style, color: p1Color(r.color) };
+  return { style, color: p1Color(r.color), ...(r.bubble === false ? { bubble: false } : {}) };
 }
 /** Every level's look after one change, cleaned; a level back to Plain with no colour is left out. */
-export function lvLookPatch(v: unknown, level: number, change: Partial<LvLook>): Record<string, { style?: string; color?: string | null }> {
-  const out: Record<string, { style?: string; color?: string | null }> = {};
+export function lvLookPatch(v: unknown, level: number, change: Partial<LvLook>): NonNullable<Settings["tmLvLook"]> {
+  const out: NonNullable<Settings["tmLvLook"]> = {};
   for (let n = 2; n <= LV_LEVEL_MAX; n++) {
     const cur = lvLook(v, n);
     const next = n === level ? lvLook({ [n]: { ...cur, ...change } }, n) : cur;
-    if (next.style !== LV_PLAIN || next.color) out[String(n)] = { ...(next.style !== LV_PLAIN ? { style: next.style } : {}), ...(next.color ? { color: next.color } : {}) };
+    if (next.style !== LV_PLAIN || next.color || next.bubble === false) out[String(n)] = {
+      ...(next.style !== LV_PLAIN ? { style: next.style } : {}),
+      ...(next.color ? { color: next.color } : {}),
+      ...(next.bubble === false ? { bubble: false } : {}),
+    };
   }
   return out;
 }
@@ -300,17 +322,14 @@ export function levelMove(ranked: (Placed & { id: string })[], id: string, level
   if (nums.get(id) === level) return null;
   const rest = ranked.filter((x) => x.id !== id);
   const mate = prioRuns(items(ranked)).find((r) => r.level === level)?.ids.find((x) => x !== id);
-  const target = mate ? prioNumbers(items(rest)).get(mate) ?? Infinity : Infinity;
-  return placeInLevel(rest, target === Infinity ? Number.MAX_SAFE_INTEGER : target, tag);
+  const target = mate ? prioNumbers(items(rest)).get(mate) ?? level : level;
+  return placeInLevel(rest, target, tag);
 }
 
-/** What a new task's priority is when the caller did not say (PS 1.73, the developer 21 Nov 2026: "stop adding in priorities at
- *  random ... Just have them at the bottom"): a one-off task on the main list with no place (no order) and no Priority 1
- *  gets none (unranked: no P number, at the bottom). Every day, repeating, a task group, the AI Inbox, and any task the
- *  caller placed (a drag to a spot, a typed P2, a picked place) or ranked itself are left as they are. */
-export function newTaskRank(t: Partial<Todo>): Partial<Todo> {
-  if ((t.type ?? "once") === "daily" || t.p1 === true || t.unranked !== undefined || t.order !== undefined || t.group || t.aiInbox === true) return {};
-  return { unranked: true };
+/** Placement for a new main-list task with no explicit rank or group. */
+export function newTaskRank(t: Partial<Todo>, ranked: Placed[] = []): ReturnType<typeof placeInLevel> | null {
+  if ((t.type ?? "once") === "daily" || t.p1 === true || t.unranked !== undefined || t.order !== undefined || t.prioGroup || t.group || t.aiInbox === true) return null;
+  return placeInLevel(ranked, 2);
 }
 
 // ---------- PS 1.77: two tasks on Priority 2 make one Priority 2 group (the developer, 23 Nov 2026) ----------
@@ -329,7 +348,7 @@ export function levelPick(ranked: LevelItem[], id?: string | null): { current: n
   let top = 1;
   for (const [k, n] of nums) if (k !== id && n > top) top = n;
   const own = id ? nums.get(id) ?? null : null;
-  return { current: own != null && own >= 2 ? own : null, max: top + 1 };
+  return { current: own != null && own >= 2 ? own : null, max: Math.max(4, top + 1) };
 }
 
 /** A drag may let go ON row `over` to join its level: a numbered task that is alone on its level (no box yet), and not

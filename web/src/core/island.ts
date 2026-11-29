@@ -38,6 +38,14 @@ export const TASK_ONLY_FEATURE = "island-task-only";
 export interface IslandPrefs { mode: IslandMode; idle: "next" | "none"; pill: PillLook; notch: NotchLook; hide: number; cards: boolean; top: CardKind[]; fsMove: boolean; tickSide: TickSide; sounds: boolean;
   /** PS 1.77 progress check-ins and task timers (core/islandprogress.ts): on by default. */
   progress: ProgressPrefs }
+/** An editor sends only what the person touched, not the look it opened with. */
+export type IslandPrefsPatch = Omit<Partial<IslandPrefs>, "pill" | "notch" | "progress"> & {
+  pill?: Partial<PillLook>; notch?: Partial<NotchLook>; progress?: Partial<ProgressPrefs>;
+};
+export type IslandLookEdit = ["pill", Partial<PillLook>] | ["notch", Partial<NotchLook>];
+export function islandLookEdit(...[kind, look]: IslandLookEdit): IslandPrefsPatch {
+  return kind === "pill" ? { pill: look } : { notch: look };
+}
 /** The kinds of card, as ps-mac NoteDropCore.swift (NoteDrop.kinds, NoteDrop.kind) sorts them. red: only the developer's account
  *  ever gets them (his Gmail and Instantly feeds), so nobody else is shown the choice. */
 export type CardKind = "mail" | "chats" | "leads" | "meetings" | "network" | "mac" | "reminders" | "update" | "helper" | "notes" | "sound";
@@ -141,6 +149,32 @@ export function islandPrefs(v: unknown): IslandPrefs {
     sounds: o.sounds !== false,
     progress: progressPrefs(o.progress),
   };
+}
+
+/** Keep unrelated choices made on another device, even if a local edit was made from a partial or older copy. */
+export function mergeIslandPrefs(base: unknown, local: unknown, remote: unknown): IslandPrefs {
+  const b = islandPrefs(base), l = islandPrefs(local), r = islandPrefs(remote);
+  // The look and timer settings inside the island each have their own controls.
+  const fold = (old: unknown, mine: unknown, theirs: unknown): unknown => {
+    if (JSON.stringify(old) === JSON.stringify(mine)) return theirs;
+    if (old && mine && theirs && [old, mine, theirs].every((x) => typeof x === "object" && !Array.isArray(x))) {
+      const o = old as Record<string, unknown>, m = mine as Record<string, unknown>, t = theirs as Record<string, unknown>;
+      return Object.fromEntries([...new Set([...Object.keys(o), ...Object.keys(m), ...Object.keys(t)])].map((k) => [k, fold(o[k], m[k], t[k])]));
+    }
+    return mine;
+  };
+  return islandPrefs(fold(b, l, r));
+}
+
+/** A patch is applied to the latest island, not the copy a settings screen opened with. */
+export function patchIslandPrefs(current: unknown, patch: unknown): IslandPrefs {
+  const p = patch && typeof patch === "object" ? patch as Record<string, unknown> : {};
+  const cur = islandPrefs(current);
+  const next = { ...cur, ...p };
+  for (const k of ["pill", "notch", "progress"] as const) {
+    if (p[k] && typeof p[k] === "object") Object.assign(next, { [k]: { ...cur[k], ...p[k] } });
+  }
+  return islandPrefs(next);
 }
 
 const PRIVATE_EVENT: Record<IslandEvent["kind"], string> = { mail: "New client email", lead: "New lead reply", chat: "A Claude chat finished" };

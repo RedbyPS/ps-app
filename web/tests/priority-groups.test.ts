@@ -117,28 +117,31 @@ ok("looks are per level, cleaned, and a level back to Plain with no colour is no
   assert.deepEqual(v, { "3": { style: "purple" } });
   assert.deepEqual(lvLook({ "2": { style: "googly", color: "nope" } }, 2), { style: LV_PLAIN, color: null }, "junk reads as Plain");
   assert.equal(lvMoves("red-glisten"), true);
+  v = lvLookPatch(v, 4, { bubble: false });
+  assert.equal(lvLook(v, 4).bubble, false);
+  assert.deepEqual(lvLookPatch(v, 4, { bubble: true }), { "3": { style: "purple" } });
 });
 
-// ---------- no priority on add ----------
-ok("a new task with no place and no P1 gets no priority (at the bottom, no P number)", () => {
-  assert.deepEqual(newTaskRank({ title: "x" } as never), { unranked: true });
-  assert.deepEqual(newTaskRank({ type: "once" }), { unranked: true });
+// ---------- default priority on add ----------
+ok("a new task with no explicit rank defaults to Priority 2", () => {
+  assert.deepEqual(newTaskRank({ title: "x" }), { order: 0, prioGroup: "fixed-2" });
+  assert.deepEqual(newTaskRank({ type: "once" }), { order: 0, prioGroup: "fixed-2" });
 });
-ok("only an explicit choice gives a priority: P1, a place, the caller's own rank; other lists are left alone", () => {
-  assert.deepEqual(newTaskRank({ p1: true }), {});
-  assert.deepEqual(newTaskRank({ order: 3 }), {}, "a drag to a spot or a typed P2");
-  assert.deepEqual(newTaskRank({ unranked: false }), {});
-  assert.deepEqual(newTaskRank({ type: "daily" }), {});
-  assert.deepEqual(newTaskRank({ group: "abcd1" }), {});
-  assert.deepEqual(newTaskRank({ aiInbox: true }), {});
+ok("the default preserves explicit choices and tasks outside the numbered list", () => {
+  assert.equal(newTaskRank({ p1: true }), null);
+  assert.equal(newTaskRank({ order: 3 }), null, "a drag to a spot or a typed P2");
+  assert.equal(newTaskRank({ unranked: false }), null);
+  assert.equal(newTaskRank({ type: "daily" }), null);
+  assert.equal(newTaskRank({ group: "abcd1" }), null);
+  assert.equal(newTaskRank({ aiInbox: true }), null);
 });
 ok("an AI task sent to Priorities has no priority; only Priority 1 gives one", () => {
   const L = tabLists([d("a", 1), d("b", 2)], [], T);
   assert.deepEqual(intoSection("prio", L), { group: null, order: 3, p1: false, unranked: true, prioGroup: null });
   assert.equal(intoSection("p1", L).p1, true);
 });
-ok("every add path that is not a typed priority adds with no priority", () => {
-  assert.match(src("core/actions.ts"), /t = \{ \.\.\.t, \.\.\.newTaskRank\(t\) \};/, "addTodo");
+ok("the default is applied in the vault writer and special placement is preserved", () => {
+  assert.match(src("core/actions.ts"), /const rank = newTaskRank\(t, tabListsNow\(snap\)/, "addTodo");
   assert.match(src("views/DimensionX.tsx"), /order, unranked: true, \.\.\.r \}\);/, "Dimension X add box");
   assert.match(src("views/Todo.tsx"), /unranked: data\.unranked === true/, "Undo of a delete puts back exactly what was there");
 });

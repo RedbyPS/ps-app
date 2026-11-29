@@ -239,6 +239,61 @@ class GymClockTest {
         assertEquals(RingNow.DONE, GymClock.ringNow(r, night(alarms = JSONArray().put(alarm("al1", t("07:44")))), t("19:31"), emptySet()))
     }
 
+    private fun priorityAlarm(id: String, at: Long, d: String = day) =
+        alarm(id, at, d).put("one", true).put("word", "yes").put("text", "Unfinished task $id")
+
+    @Test fun sameTimePriorityOneTasksRingOnce() {
+        val at = t("11:00")
+        val a = priorityAlarm("pabcdefghijk", at)
+        val b = priorityAlarm("pabcdefghijl", at)
+        val c = priorityAlarm("pabcdefghijm", at)
+        val p = night(alarms = JSONArray().put(a).put(b).put(c))
+        val due = GymClock.alarmsDue(p, at + 1_000, emptySet())
+        assertEquals(listOf("pabcdefghijk", "pabcdefghijl", "pabcdefghijm"), due.map { it.id })
+        assertEquals(1, due.map { it.occurrenceKey }.toSet().size)
+        val ring = GymClock.alarmRing(due.first(), at + 1_000)
+        assertTrue(ring.priorityBatch)
+        assertEquals(due, GymClock.alarmMembers(p, ring))
+        assertTrue(due.all { GymClock.confirms(it, "yes") })
+        assertTrue(GymClock.alarmsDue(p, at + 2_000, setOf(due.first().occurrenceKey)).isEmpty())
+        val acked = due.map { it.ackKey }.toSet()
+        assertEquals(RingNow.DONE, GymClock.ringNow(ring, p, at + 2_000, emptySet(), acked))
+        val newTask = priorityAlarm("pabcdefghijn", at)
+        val refreshed = night(alarms = JSONArray().put(a).put(b).put(c).put(newTask))
+        assertTrue(GymClock.alarmsDue(refreshed, at + 4_000, setOf(due.first().occurrenceKey)).isEmpty())
+        assertEquals(setOf(due.first().occurrenceKey), GymClock.prune(setOf(due.first().occurrenceKey), day))
+    }
+
+    @Test fun batchSurvivesPlanRefreshAndPriorActivityFormat() {
+        val at = t("11:00")
+        val alarm = priorityAlarm("pabcdefghijk", at)
+        val other = priorityAlarm("pabcdefghijl", at)
+        val plan = night(alarms = JSONArray().put(alarm).put(other))
+        val old = GymRing(day, at, at + 500, key = "a:pabcdefghijk")
+        val ring = GymClock.adoptPriorityRing(plan, old)!!
+        assertEquals(old.start, ring.start)
+        assertTrue(ring.priorityBatch)
+        val onlyRemaining = night(alarms = JSONArray().put(other))
+        assertEquals(listOf("pabcdefghijl"), GymClock.alarmMembers(onlyRemaining, ring).map { it.id })
+        assertEquals(RingNow.RINGING, GymClock.ringNow(ring, onlyRemaining, at + 1_000, emptySet()))
+        assertEquals(RingNow.DONE, GymClock.ringNow(ring, night(), at + 1_000, emptySet()))
+    }
+
+    @Test fun otherTimesAndManualAlarmsStayIndependent() {
+        val at = t("11:00")
+        val p = night(alarms = JSONArray().put(priorityAlarm("pabcdefghijk", at))
+            .put(priorityAlarm("pabcdefghijl", at)).put(alarm("pabcdefghijm", at))
+            .put(priorityAlarm("pabcdefghijn", t("11:10"))))
+        val manual = GymClock.alarmsDue(p, at + 500, emptySet()).single()
+        assertEquals("pabcdefghijm", manual.id)
+        assertFalse(manual.priorityOne)
+        val batch = GymClock.alarmsDue(p, at + 500, setOf(manual.occurrenceKey))
+        assertEquals(setOf("pabcdefghijk", "pabcdefghijl"), batch.map { it.id }.toSet())
+        val fired = setOf(manual.occurrenceKey, batch.first().occurrenceKey)
+        assertEquals("pabcdefghijn", GymClock.nextAlarm(p, at + 500, fired)!!.id)
+        assertEquals("pabcdefghijn", GymClock.alarmsDue(p, t("11:10") + 500, fired).single().id)
+    }
+
     @Test fun alarmsRingOnTimeOnceAndNotLate() {
         val p = night(alarms = JSONArray().put(alarm("al1", t("07:44"))).put(alarm("al2", t("13:00"))))
         assertEquals(2, p.alarms.size)

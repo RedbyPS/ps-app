@@ -11,6 +11,7 @@ import { settingsData } from "./select";
 import { feature } from "./features";
 import { overdueZone } from "./overdue";
 import * as T from "./timeest";
+import { setWorkingOn } from "./actions";
 
 const can = (s: Snapshot) => s.status === "unlocked" && s.role === "owner" && !!s.userId && s.userId !== "ps-overlay";
 /** Time spent is being measured for this person here (the feature, and Settings, Your list, Time spent). */
@@ -39,10 +40,10 @@ async function writeLive(s: Snapshot, live: T.TLive, ids: string[]) {
   for (const old of ids) if (old !== id) await remove(old);   // a copy under another id (never expected, kept tidy)
 }
 /** Change the live record: `f` gets the newest one and gives back the new one, or null for no change. */
-function changeLive(f: (l: T.TLive, s: Snapshot) => T.TLive | null): Promise<void> {
+function changeLive(f: (l: T.TLive, s: Snapshot) => T.TLive | null, account = vaultStore.get().userId): Promise<void> {
   return inLane(async () => {
     const s = vaultStore.get();
-    if (!trackOn(s)) return;
+    if (s.userId !== account || !trackOn(s)) return;
     const { live, liveIds } = T.foldTime(docs(T.TE_KIND, null));
     const next = f(live, s);
     if (next) await writeLive(s, next, liveIds);
@@ -50,24 +51,24 @@ function changeLive(f: (l: T.TLive, s: Snapshot) => T.TLive | null): Promise<voi
 }
 
 /** Working on, or Start: the task's clock starts (already running: nothing). */
-export function clockStart(id: string, title?: string): Promise<void> {
+export function clockStart(id: string, title?: string, account?: string): Promise<void> {
   return changeLive((l, s) => {
     const d = s.docs.get(id);
-    if (!d || d.kind !== "todo" || (d.data as Todo).done) return null;
+    if (!d || d.kind !== "todo" || (d.data as Todo).done || (d.data as Todo).clearedAt) return null;
     return T.startClock(l, id, title ?? (d.data as Todo).title, Date.now());
-  });
+  }, account);
 }
 /** Working on taken off, or Stop. */
-export function clockStop(id: string): Promise<void> {
-  return changeLive((l) => T.stopClock(l, id, Date.now()));
+export function clockStop(id: string, account?: string): Promise<void> {
+  return changeLive((l) => T.stopClock(l, id, Date.now()), account);
 }
 /** Working on cleared for every task. */
-export function clockStopAll(): Promise<void> {
+export function clockStopAll(account?: string): Promise<void> {
   return changeLive((l) => {
     let out: T.TLive | null = null;
     for (const id of T.runningIds(l)) out = T.stopClock(out ?? l, id, Date.now()) ?? out;
     return out;
-  });
+  }, account);
 }
 
 /** A tick: what the round took goes into its month, the clock is cleared. A task never started records nothing. */
@@ -179,7 +180,7 @@ export function cleanTimeOp(v: unknown): TimeOp | null {
   const o = v && typeof v === "object" ? v as Record<string, unknown> : null;
   return o && (o.op === "start" || o.op === "stop") && typeof o.id === "string" && o.id.length <= 64 ? { op: o.op, id: o.id } : null;
 }
-export const runTimeOp = (o: TimeOp) => (o.op === "start" ? clockStart(o.id) : clockStop(o.id));
+export const runTimeOp = (o: TimeOp) => setWorkingOn(o.id, o.op === "start").catch(() => {});
 
 /** Learning, for a new task: the learned time of tasks with the same or a very similar name (PS 1.77: at least 5 clean finishes), or null. */
 export function learnedEst(title: string, s: Snapshot = vaultStore.get()): number | null {

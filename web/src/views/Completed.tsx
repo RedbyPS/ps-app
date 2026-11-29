@@ -303,6 +303,8 @@ export function AddButtonControls() {
   const typed = (v: string) => { setHex(v); const c = p1Color(v); if (c && c !== color) pickColor(c); };
   return (
     <div className="tm-addset">
+      <button type="button" className="tm-ed-chip" role="switch" aria-checked={st.tmAddAdvanced === true}
+        onClick={() => save({ tmAddAdvanced: st.tmAddAdvanced !== true })}>Open Advanced when adding a task</button>
       <div className="tm-addset-row">
         <div className="tm-addset-sw" role="radiogroup" aria-label="Add task button colour">
           {ADD_COLORS.map((c) => (
@@ -315,7 +317,7 @@ export function AddButtonControls() {
           <input type="text" className="tm-addset-hex" value={hex} maxLength={7} spellCheck={false} aria-label="Colour code"
             onChange={(e) => typed(e.target.value)} onBlur={() => setHex(color)} />
         </div>
-        <span className="tm-add tm-addset-sample" style={{ ["--tm-addc" as string]: color, ["--tm-addink" as string]: addInkOn(color) }}>
+        <span className={`tm-add tm-addset-sample${color === ADD_COLOR_DEFAULT ? " glisten" : ""}`} style={{ ["--tm-addc" as string]: color, ["--tm-addink" as string]: addInkOn(color) }}>
           <button ref={sample} type="button" className="tm-pill-btn icon" aria-label="Try the animation" title="Try it" onClick={() => { sfx.click(); play(anim); }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           </button>

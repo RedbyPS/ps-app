@@ -4,6 +4,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ScreenTimeApp, ScreenTimeDevice } from "../core/model";
 import { screenTimeDays } from "../core/select";
+import { belongsTo } from "../core/screentime";
+import { saveTextFile } from "../localfirst";
+import { gosPost } from "../gos/bridge";
 import { PS, askScreenTime, psPost, usePsSettings } from "../ps";
 import { addDays, todayISO, useVault } from "../ui/kit";
 import "./screentime.css";
@@ -21,6 +24,27 @@ export const totalSecs = (apps: ScreenTimeApp[]) => apps.reduce((n, a) => n + a.
 /** The device this page runs on: the phone build is PS GOS, everything else counts as the Mac. */
 export const ST_HERE: ScreenTimeDevice = import.meta.env.MODE === "gos" ? "gos" : "mac";
 export const ST_LABEL: Record<ScreenTimeDevice, string> = { mac: "Mac", gos: "Phone" };
+
+export function downloadScreenTime(device: ScreenTimeDevice, date: string, apps: ScreenTimeApp[]) {
+  apps = apps.filter(belongsTo(device));
+  const duration = (secs: number) => {
+    const seconds = Math.max(0, Math.round(secs));
+    const hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds / 60) % 60;
+    return [hours ? `${hours}h` : "", minutes ? `${minutes}m` : "", `${seconds % 60}s`].filter(Boolean).join(" ");
+  };
+  const lines = [
+    `${ST_LABEL[device]} screen time | ${date}`,
+    `Total: ${duration(totalSecs(apps))}`,
+    "",
+    "Most used apps",
+    ...[...apps].sort((a, b) => b.secs - a.secs || a.name.localeCompare(b.name))
+      .map((app) => `${app.name.replace(/[\r\n]+/g, " ")}: ${duration(app.secs)}`),
+  ];
+  const name = `ps-screen-time-${device}-${date}.txt`;
+  const text = lines.join("\n") + "\n";
+  if (ST_HERE === "gos") gosPost({ type: "screen:export", name, text });
+  else saveTextFile(text, name);
+}
 
 /** Mac | Phone: a two-way switch with a sliding thumb. Tap or click only. */
 export function StDeviceSwitch({ value, onPick }: { value: ScreenTimeDevice; onPick: (d: ScreenTimeDevice) => void }) {

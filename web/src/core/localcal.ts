@@ -50,6 +50,7 @@ export function localSnap(m: unknown): CalendarSnap | null {
   if (!at || !from || !to) return null;
   const events = o.events.slice(0, LOCAL_CAL.maxEvents).map(localEvent).filter((e): e is CalEvent => !!e)
     .sort((a, b) => (a.start || "").localeCompare(b.start || ""));
+  if (o.events.length && !events.length) return null;   // an invalid bridge answer is not an empty calendar
   const cals = cleanCals(o.cals);   // the Mac's calendars, names and colours only (core/calpick.ts); an older Mac sends none
   return { account: LOCAL_CAL.account, at, from, to, events, ...(cals.length ? { cals } : {}) };
 }
@@ -68,9 +69,10 @@ export const CAL_OFF_SNAP = (at: string): CalendarSnap => ({ account: LOCAL_CAL.
 export function localStatusPatch(m: unknown, now: number): Partial<CalStatus> {
   const o = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
   const st = localStatus(o.status);
-  if (st === "ok") return { connected: true, checkedAt: iso(o.at), error: null, busy: false, doneAt: now };
+  if (st === "ok" && localSnap(m)) return { connected: true, checkedAt: iso(o.at), error: null, busy: false, doneAt: now };
   if (st === "denied") return { connected: false, error: null, busy: false, doneAt: now };
-  if (st === "ask" || st === "test" || st === "red") return { connected: null, error: null, busy: false, doneAt: now };
+  if (st === "ask") return { connected: null, checkedAt: null, error: "Calendar access has not been granted", busy: false, doneAt: now };
+  if (st === "test" || st === "red") return { connected: null, checkedAt: null, error: null, busy: false, doneAt: now };
   return { error: "Could not read Calendar", busy: false, doneAt: now };
 }
 
@@ -80,10 +82,10 @@ export function localLine(st: Pick<CalStatus, "connected" | "checkedAt" | "error
   if (mode === "off") return { text: CAL_WORDS.off, tone: "warn", settings: false, turnOn: true };
   if (st.busy) return { text: "Updating...", tone: "ok", settings: false };
   if (st.connected === false) return { text: "Calendar access is off", tone: "bad", settings: true };
-  const at = st.checkedAt || copyAt;
-  if (st.error) return { text: st.error, tone: "warn", settings: false };
+  const at = [st.checkedAt, copyAt].filter((x): x is string => !!x).sort((a, b) => Date.parse(a) - Date.parse(b)).pop() ?? null;
+  if (st.error) return { text: st.error, tone: "warn", settings: false, ...(mode === "quiet" && st.connected === null ? { turnOn: true } : {}) };
   if (!at) return { text: "From your Mac's Calendar", tone: "ok", settings: false };
-  return { text: `From your Mac's Calendar · ${agoText(at, now)}`, tone: "ok", settings: false };
+  return { text: `From your Mac's Calendar · ${agoText(at, now)}`, tone: now - Date.parse(at) > 10 * 60_000 ? "warn" : "ok", settings: false };
 }
 
 /** Words for the switch (shown to other people: Rule Zero, gsquad-welcome-copy.md). */

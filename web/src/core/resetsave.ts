@@ -100,20 +100,21 @@ export function resetLane<T>(): (auto: boolean, run: () => Promise<T>) => Promis
  *  (yesterday's: its cleared one-offs came back) or none, and the Reset just asked for stayed. Now Undo waits for the Reset
  *  it belongs to and takes back that one only, once. */
 export function resetUndoSlot() {
-  let last: Promise<(() => Promise<void>) | null> | null = null;
+  const resets = new Map<string, Promise<(() => Promise<void>) | null>>();
   // Break-it 1.74 round 3: End day, Undo, End day. A Reset asked for after an Undo waits for that Undo to end: started at once
   // it joined the Reset still saving (resetLane gives a second one of the same kind that run), and the Undo then took it back,
   // so the last End day did nothing; started after its Reset ended it ran beside the Undo and the two split the tasks.
   let undoing: Promise<void> | null = null;
   return {
-    reset(run: () => Promise<() => Promise<void>>): Promise<void> {
+    reset(run: () => Promise<() => Promise<void>>, id = "latest"): Promise<void> {
       const r = undoing ? undoing.then(run) : run();
-      last = r.then((u) => u, () => null);
+      resets.set(id, r.then((u) => u, () => null));
+      if (resets.size > 10) resets.delete(resets.keys().next().value!);
       return r.then(() => {});
     },
-    undo(): Promise<void> {
-      const p = last;
-      last = null;
+    undo(id = "latest"): Promise<void> {
+      const p = resets.get(id);
+      resets.delete(id);
       const d = (async () => { const u = p ? await p : null; if (u) await u(); })();
       const me: Promise<void> = d.catch(() => {}).then(() => { if (undoing === me) undoing = null; });
       undoing = me;

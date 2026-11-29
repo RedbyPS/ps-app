@@ -7,12 +7,11 @@ import Foundation
 //     the Dynamic Island in neon at the island's real place.
 //  2. Fixed speed: never tied to how long PS takes to load. Ready early: it still plays at its own pace. Still loading at
 //     the end: it holds on its calm loop (the neon outline glowing, the scene slowed) until PS is ready, never slower or faster.
-//  3. Esc skips the boot animation and the logo reveal (a click too). The Hatch update scene keeps the developer's 'must be watched'.
+//  3. Esc or a click skips the animation.
 //  4. It ends on the REAL island: signed in, the neon outline settles into PS's real island (Island.hatchBorn) with the
 //     current task, no sign in box. Signed out: the same, then the Sign in window rises in.
-//  5. The logo reveal (the old white PS icon turns into the neon knight globe): once, and again from Settings, About and
-//     updates, 'Replay the logo reveal'.
-//  6. The boot animation replaces the Hatch START scene (same Settings switch, UserDefaults hatch.launch).
+//  5. The logo reveal is available on demand from Settings, About and updates.
+//  6. The three boot scenes play after updating too (same Settings switch, UserDefaults hatch.launch).
 //  7. Reduce Motion: a calm fade. No sound at all. Original art only.
 
 /// The three boot animations, numbered as on the approved demo page.
@@ -21,17 +20,17 @@ enum CakeScene: Int, CaseIterable {
   var name: String { ["", "Night drive", "Harbor lights", "City swarm"][rawValue] }
 }
 
-enum CakeKind: Equatable { case boot(CakeScene), reveal(replay: Bool) }
+enum CakeKind: Equatable { case boot(CakeScene), reveal }
 
 enum CakeCore {
-  /// The big word on every scene. The developer chose 'CAKE' (21 Nov 2026). A future release changes the look with this one line; the
-  /// line under it always reads the running version ('PS 1.73'), so it never needs changing.
-  static let headline = "CAKE"
+  /// The release name from the running version's metadata, with a fallback for unnamed builds.
+  static func headline(_ name: String) -> String {
+    guard let word = name.components(separatedBy: " · ").dropFirst().first,
+          word.range(of: #"^[A-Za-z]{1,20}$"#, options: .regularExpression) != nil else { return "PS" }
+    return word
+  }
   /// The boot animation played last on this Mac (UserDefaults), so the next start picks another one.
   static let lastKey = "cake.boot.last"
-  /// Set once the logo reveal has played (or was skipped) on this Mac: it never comes by itself again.
-  static let revealKey = "cake.reveal.seen"
-
   /// Each scene's own length on the animation clock, from the demo (the developer approved these). Nothing ever scales them.
   static func seconds(_ s: CakeScene) -> Double { s == .nightDrive ? 6.0 : 5.4 }
   static let revealSeconds = 6.4
@@ -50,9 +49,8 @@ enum CakeCore {
     return all[Int(r * Double(all.count))]
   }
 
-  /// The boot animation plays: the Start animation switch on, not a start that follows an update (that start plays the
-  /// update scene, never both), never in a test copy or the install screen.
-  static func playBoot(on: Bool, afterUpdate: Bool, test: Bool, install: Bool) -> Bool { on && !afterUpdate && !test && !install }
+  /// The same scene rules apply to regular starts and starts after updates.
+  static func playBoot(on: Bool, test: Bool, install: Bool) -> Bool { on && !test && !install }
 
   /// How the boot animation ends, asked once the island is built in neon (and again while it holds).
   enum Ending: Equatable { case island, signIn, hold }
@@ -81,9 +79,6 @@ enum CakeCore {
     let v = HatchCore.versionText(name)
     return v.isEmpty ? "PS" : "PS " + v
   }
-
-  /// The logo reveal comes by itself only once per Mac (replays from Settings are always allowed).
-  static func revealDue(seen: Bool, test: Bool, install: Bool) -> Bool { !seen && !test && !install }
 
   /// The island's place as the page sees it, and whether it is the notch shape (top edge) or a pill (moved, or a Mac with
   /// no notch). The outline is drawn a few points larger than it.

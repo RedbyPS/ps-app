@@ -14,7 +14,7 @@ type Row = { id: string; ct: string; deleted: boolean; updated_at: string | null
 type Doc = { id: string; kind: string; data: any; updatedAt: string | null; pending?: boolean };
 
 let FIXED = true;   // the reproduction pass at the end runs the loss cases on the first cut
-function vault(opt: { dec?: number; enc?: number; fixed?: boolean } = {}) {
+function vault(opt: { dec?: number; enc?: number; fixed?: boolean; mergeEncrypt?: () => void } = {}) {
   const fixed = opt.fixed ?? FIXED;
   let n = 0, clock = 1;
   const stamp = () => `2026-11-21T10:00:${String(clock++).padStart(2, "0")}.000000+00:00`;
@@ -74,6 +74,7 @@ function vault(opt: { dec?: number; enc?: number; fixed?: boolean } = {}) {
       const sent: unknown[] = [], seen: string[] = [];
       for (const ct of inDoubt) { const x = await decryptRow({ ...mine, ct }); if (x && x.kind === a.kind) { sent.push(x.data); if (K.landedIn(o.data, x.data, b.data)) seen.push(ct); } }
       const data = K.mergeStale(sent.length ? K.inDoubtBase(o.data, sent, b.data) : o.data, a.data, b.data);
+      opt.mergeEncrypt?.();
       const ct = await encrypt(a.kind, data);
       if (outbox.get(remote.id) !== mine) return;
       outbox.set(a.id, { ...mine, ct, updated_at: remote.updated_at, ...K.sentAfterMerge(mine, seen) });
@@ -92,6 +93,7 @@ function vault(opt: { dec?: number; enc?: number; fixed?: boolean } = {}) {
       const o = await decryptRow(base);
       if (!o || o.kind !== a.kind) return;
       const data = K.mergeStale(o.data, a.data, b.data);
+      opt.mergeEncrypt?.();
       const ct = await encrypt(a.kind, data);
       if (outbox.get(remote.id) !== mine) continue;
       outbox.set(a.id, { ...mine, ct, updated_at: remote.updated_at });
@@ -178,12 +180,14 @@ ok("A3 same for a note's text set back: an edit reverted to the old text must st
 
 // ---------- B. mergeInto and a put of the same record overlap ----------
 ok("B1 a put that starts while mergeInto encrypts overwrites the merge: the other device's note is lost", async () => {
-  const v = vault({ dec: 5, enc: 20 });
+  let mergeStarted!: () => void;
+  const merging = new Promise<void>((resolve) => { mergeStarted = resolve; });
+  const v = vault({ dec: 5, enc: 20, mergeEncrypt: mergeStarted });
   await v.seed("t", "todo", task());
   await v.put("todo", "t", { ...v.docs.get("t")!.data, title: "Night routine" });     // pending edit, base V1
   await v.remote("t", "todo", { ...task(), notes: "Phone away by 22:00" });            // the Mac wrote a note
-  const p = v.pull();                                  // mergeInto: 3 decrypts (15 ms), then encrypt (20 ms)
-  await wait(20);
+  const p = v.pull();                                  // wait for the actual encryption step, not a wall-clock guess
+  await merging;
   const q = v.put("todo", "t", { ...v.docs.get("t")!.data, done: true });             // ticked meanwhile
   await Promise.all([p, q]);
   await v.pull();                                      // nothing new on the server: no second chance to merge
@@ -286,7 +290,7 @@ ok("core/vault.ts has the fixed lines (mergeInto in the lane, own sends recognis
   const v = readFileSync(new URL("../src/core/vault.ts", import.meta.url), "utf8");
   for (const line of [
     "await putLane.run(remote.id, async () => {",
-    "if (!fn && own) {",
+    'if ((!fn || a.kind === "settings") && own) {',
     "const own = inDoubt.includes(remote.ct) || !!mine.past?.includes(remote.ct);",
     "inDoubtBase(o.data, sent, b.data)",
     "updated_at: remote.updated_at, ...sentAfterMerge(mine, seen) });",

@@ -1,15 +1,18 @@
 // The Tasks column of the Clients screen (PS 1.73): the project's tasks, which are ordinary to-do tasks with the client on them,
 // so ticking one here ticks it in the list too. Each lands in the normal list by itself on its day at the day end (the developer's rules,
 // core/clientwork.ts): weekday chips for repeating ones, a date for one day ones, a deadline with its own do date, P1.
-import { useMemo, useState, type CSSProperties } from "react";
-import type { CalEvent, Doc, Todo } from "../core/model";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
+import type { CalEvent, ClientRec, Doc, Todo } from "../core/model";
 import { addClientTodo, editClientTodo, removeClientTodo, tickClientTodo, type TaskInput } from "../core/clientsact";
 import {
   CHIPS, SECTION_WORDS, clampDoOn, comesInWords, dayWords, daysOf, daysWords, deadlineWords, doOnFor, gapOf, landWords, repeatPatch,
   sectionOf, toggleDay, type Deadline,
 } from "../core/clientwork";
-import { clientRanked } from "./clientsday";
-import { levelPick, prioNumbers } from "../core/prio";
+import { clientRanked, endHmOf, landDayNow, nextCallOf } from "./clientsday";
+import type { ClientTaskPatch } from "../core/clientsop";
+import "./clients.css";
+import { levelPick, prioNumbers, taskPriority } from "../core/prio";
+import { same } from "../core/keepedits";
 import type { Reminder } from "../core/remind";
 import { plusDays } from "../core/repeat";
 import { useVault } from "../ui/kit";
@@ -32,11 +35,11 @@ const callDeadline = (c: Call): Deadline => {
 interface Draft { title: string; kind: Kind; days: number[]; date: string; dl: Deadline; doOn: string; priority: number | null }
 const draftOf = (t: Todo, day: string, priority: number | null): Draft => ({
   title: t.title, kind: kindOf(t), days: daysOf(t).length ? daysOf(t) : [1, 2, 3, 4, 5], priority,
-  date: t.doOn || day, dl: t.deadline ?? { date: t.doOn || day }, doOn: t.doOn || t.deadline?.date || day,
+  date: t.doOn || (t.type === "once" && t.due ? t.due.slice(0, 10) : day), dl: t.deadline ?? { date: t.doOn || day }, doOn: t.doOn || t.deadline?.date || day,
 });
 function patchOf(d: Draft, day: string): TaskInput {
   const title = d.title.trim().slice(0, 500);
-  const priority = d.kind === "repeat" && d.priority !== 1 ? null : d.priority;
+  const priority = d.kind === "repeat" && d.priority !== 1 && d.priority !== 2 ? null : d.priority;
   if (d.kind === "repeat") return { title, priority, ...repeatPatch(d.days, day), doOn: null, deadline: null };
   if (d.kind === "date") return { title, priority, type: "once", repeat: null, due: null, doOn: d.date, deadline: null };
   return { title, priority, type: "once", repeat: null, due: null, deadline: d.dl, doOn: clampDoOn(d.doOn, d.dl.date) };
@@ -53,12 +56,13 @@ export function Tasks({ clientId, projectId, list, day, endHm, dayLine, call, sa
   prep: string | null; onPrepDone: () => void; colour?: string;
 }) {
   const s = useVault();
-  const ranked = useMemo(() => clientRanked(s).map((d) => ({ ...d.data, id: d.id, p1: d.data.p1 === true })), [s, day]);
+  const listRanked = useMemo(() => clientRanked(s), [s, day]);
+  const ranked = useMemo(() => listRanked.map((d) => ({ ...d.data, id: d.id, p1: d.data.p1 === true })), [listRanked]);
   const priorities = useMemo(() => prioNumbers(ranked), [ranked]);
   const max = useMemo(() => levelPick(ranked).max, [ranked]);
   const [open, setOpen] = useState<string | null>(null);
   const [title, setTitle] = useState("");
-  const [add, setAdd] = useState<Draft>({ title: "", kind: "repeat", days: [1, 2, 3, 4, 5], date: day, dl: { date: plusDays(day, 3) }, doOn: plusDays(day, 3), priority: null });
+  const [add, setAdd] = useState<Draft>({ title: "", kind: "repeat", days: [1, 2, 3, 4, 5], date: day, dl: { date: plusDays(day, 3) }, doOn: plusDays(day, 3), priority: 2 });
   const [advanced, setAdvanced] = useState(false);
   const [notes, setNotes] = useState("");
   const [rem, setRem] = useState<Reminder | null>(null);
@@ -78,7 +82,7 @@ export function Tasks({ clientId, projectId, list, day, endHm, dayLine, call, sa
         ...(every === null ? {} : { checkEvery: every }), ...(rem ? { reminder: rem } : {}),
       });
       setTitle(""); setNotes(""); setEst(null); setEvery(null); setRem(null); setAdvanced(false);
-      setAdd((d) => ({ ...d, priority: null }));
+      setAdd((d) => ({ ...d, priority: 2 }));
       say(addedWords(patch));
     } catch (e) {
       say(e instanceof Error ? e.message : "Could not add the task.");
@@ -93,8 +97,14 @@ export function Tasks({ clientId, projectId, list, day, endHm, dayLine, call, sa
       <div className="clw-dayline">{dayLine}</div>
       <div className="clw-rows">
         {!list.length && <div className="clw-empty">No tasks for this project yet.</div>}
-        {list.map((d) => <Row key={d.id} d={d} priority={d.data.p1 ? 1 : priorities.get(d.id) ?? null} max={openId === d.id ? levelPick(ranked, d.id).max : max}
-          onReminder={() => setRemTask(d.id)} day={day} endHm={endHm} call={call} open={openId === d.id} setOpen={(v) => { setOpen(v ? d.id : null); if (!v && prep) onPrepDone(); }} say={say} />)}
+        {list.map((d) => {
+          const priority = taskPriority(d, listRanked, priorities);
+          const editing = openId === d.id;
+          const maxPriority = Math.max(priority ?? 0, editing ? levelPick(ranked, d.id).max : max);
+          return <Row key={d.id} d={d} priority={priority} max={maxPriority}
+            onReminder={() => setRemTask(d.id)} day={day} endHm={endHm} call={call} open={editing}
+            setOpen={(v) => { setOpen(v ? d.id : null); if (!v && prep) onPrepDone(); }} say={say} />;
+        })}
       </div>
       <div className="clw-addrow">
         <div className="clw-addline">
@@ -127,7 +137,8 @@ function Priority({ d, set, max }: { d: Draft; set: (d: Draft) => void; max: num
   return (
     <div className="clw-adv-row">
       <button type="button" className={`clw-chipb${on ? " on" : ""}`} aria-pressed={on} onClick={() => setPriority(on ? null : 1)}>Priority 1</button>
-      {d.kind === "repeat" && !on && <span className="clw-small">Choose a date or deadline for P2 and higher.</span>}
+      <button type="button" className={`clw-chipb${d.priority === 2 ? " on" : ""}`} aria-pressed={d.priority === 2} onClick={() => setPriority(d.priority === 2 ? null : 2)}>Priority 2</button>
+      {d.kind === "repeat" && d.priority === null && <span className="clw-small">This task will appear in Every day.</span>}
       {d.kind !== "repeat" && !on && (d.priority === null
         ? <button type="button" className="clw-chipb" onClick={() => setPriority(max)}>Give it a priority</button>
         : <><PriorityPicker value={Math.min(d.priority, max)} max={max} onChange={setPriority} />
@@ -145,7 +156,7 @@ function Schedule({ d, set, call, compact }: { d: Draft; set: (d: Draft) => void
     <div className="clw-sched">
       <div className="clw-seg">
         {(["repeat", "date", "deadline"] as Kind[]).map((k) => (
-          <button key={k} type="button" className={d.kind === k ? "on" : ""} onClick={() => set({ ...d, kind: k, priority: k === "repeat" && d.priority !== 1 ? null : d.priority })}>{k === "repeat" ? "Repeats" : k === "date" ? "On a date" : "By a deadline"}</button>
+          <button key={k} type="button" className={d.kind === k ? "on" : ""} onClick={() => set({ ...d, kind: k, priority: k === "repeat" && (d.priority ?? 0) > 2 ? 2 : d.priority })}>{k === "repeat" ? "Repeats" : k === "date" ? "On a date" : "By a deadline"}</button>
         ))}
       </div>
       {d.kind === "repeat" && (
@@ -198,39 +209,106 @@ function Row({ d, priority, max, day, endHm, call, open, setOpen, say, onReminde
   );
 }
 
-function TaskBox({ d, priority, max, day, endHm, call, onClose, say, onReminder }: { d: Doc<Todo>; priority: number | null; max: number; day: string; endHm: string; call: Call | null; onClose: () => void; say: (t: string) => void; onReminder: () => void }) {
-  const [dr, setDr] = useState<Draft>(() => draftOf(d.data, day, priority));
+function TaskBox({ d, priority, max, day, endHm, call, onClose, say, onReminder, embedded, onEdit }: {
+  d: Doc<Todo>; priority: number | null; max: number; day: string; endHm: string; call: Call | null;
+  onClose: () => void; say: (t: string) => void; onReminder: () => void; embedded?: boolean;
+  onEdit?: (title: string, patch: ClientTaskPatch, before: ClientTaskPatch) => void;
+}) {
+  const initial = useRef({ task: d.data, draft: draftOf(d.data, day, priority) }).current;
+  const [dr, setDr] = useState<Draft>(initial.draft);
   const [notes, setNotes] = useState(d.data.notes ?? "");
   const [est, setEst] = useState<number | null>(d.data.est ?? null);
   const [every, setEvery] = useState<number | null>(d.data.checkEvery ?? null);
   const reminder = useTaskReminder(d.id);
   const { priority: picked, ...task } = patchOf(dr, day);
-  const preview = { ...d.data, ...task, p1: picked === 1 } as Todo;
-  const close = () => {
-    const patch = {
-      ...task, ...(picked !== priority ? { priority: picked } : {}),
-      ...(notes !== (d.data.notes ?? "") ? { notes: notes.trim() || null } : {}),
-      ...(est !== (d.data.est ?? null) ? { est } : {}), ...(every !== (d.data.checkEvery ?? null) ? { checkEvery: every } : {}),
+  const preview = { ...d.data, ...task, p1: picked === 1, prioGroup: picked === 2 ? d.data.prioGroup || "fixed-2" : null } as Todo;
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [error, setError] = useState("");
+  const close = async (after?: () => void) => {
+    if (savingRef.current || !task.title) return;
+    const before: ClientTaskPatch = {};
+    const patch: ClientTaskPatch = {};
+    const put = <K extends keyof ClientTaskPatch>(key: K, value: ClientTaskPatch[K], previous: ClientTaskPatch[K]) => {
+      if (same(value, previous)) return;
+      patch[key] = value;
+      before[key] = previous;
     };
-    if (patch.title && JSON.stringify({ ...d.data, ...patch }) !== JSON.stringify(d.data)) void editClientTodo(d.id, patch);
-    onClose();
+    const { title: originalTitle, priority: originalPriority, ...originalSchedule } = patchOf(initial.draft, day);
+    if (task.title !== originalTitle) put("title", task.title, d.data.title);
+    const { title: _newTitle, ...schedule } = task;
+    if (!same(schedule, originalSchedule)) {
+      put("type", task.type, d.data.type);
+      put("repeat", task.repeat, d.data.repeat ?? null);
+      put("due", task.due, d.data.due ?? null);
+      put("doOn", task.doOn, d.data.doOn ?? null);
+      put("deadline", task.deadline, d.data.deadline ?? null);
+    }
+    if (picked !== originalPriority) put("priority", picked, priority);
+    if (notes !== (initial.task.notes ?? "")) put("notes", notes.trim() || null, d.data.notes ?? null);
+    if (est !== (initial.task.est ?? null)) put("est", est, d.data.est ?? null);
+    if (every !== (initial.task.checkEvery ?? null)) put("checkEvery", every, d.data.checkEvery ?? null);
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      if (Object.keys(patch).length) {
+        await editClientTodo(d.id, patch);
+        onEdit?.(task.title, patch, before);
+      }
+      if (after) after();
+      else onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save this task.");
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
-  return (
-    <Pop className="clw-tpop" onClose={close}>
+  const content = (
+    <>
       <div className="h">Task</div>
-      <label>Name<input className="clw-inp" autoFocus value={dr.title} onChange={(e) => setDr({ ...dr, title: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") close(); }}
+      <label>Name<input className="clw-inp" autoFocus value={dr.title} onChange={(e) => setDr({ ...dr, title: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void close(); } }}
         onFocus={(e) => d.data.title.startsWith("Prep for the ") && e.target.select()} /></label>
       <Schedule d={dr} set={setDr} call={call} />
       <Priority d={dr} set={setDr} max={max} />
       <label>Notes<textarea className="clw-inp" rows={2} value={notes} maxLength={20_000} onChange={(e) => setNotes(e.target.value)} /></label>
       <AddTime title={dr.title} est={est} setEst={setEst} every={every} setEvery={setEvery} label="clw-adv-label" rowCls="clw-adv-row" />
-      <button type="button" className="clw-btn sm" onClick={() => { close(); onReminder(); }}>{reminderWords(!!reminder)}</button>
+      <button type="button" className="clw-btn sm" onClick={() => { if (embedded) onReminder(); else void close(() => { onClose(); onReminder(); }); }}>{reminderWords(!!reminder)}</button>
       <div className="clw-land">{comesInWords(preview, day, endHm)}</div>
       <div className="row">
         <button type="button" className="clw-btn sm danger" onClick={() => { void removeClientTodo(d.id).then(() => say(`${d.data.title} removed.`)); onClose(); }}>{I.trash}Remove</button>
         <span className="clw-sp" />
-        <button type="button" className="clw-btn sm pri" onClick={close}>Done</button>
+        {embedded && <button type="button" className="clw-btn sm" onClick={onClose}>Cancel</button>}
+        <button type="button" className="clw-btn sm pri" disabled={saving || !task.title} onClick={() => void close()}>Done</button>
       </div>
-    </Pop>
+      {error && <p role="alert">{error}</p>}
+    </>
   );
+  return embedded ? <div className="clw-tpop clw-embedded">{content}</div>
+    : <Pop className="clw-tpop" onClose={() => { if (task.title) void close(); else onClose(); }}>{content}</Pop>;
+}
+
+/** The same CRM task editor mounted in either task list. */
+export function ClientTodoEditor({ d, onClose, onEdit }: {
+  d: Doc<Todo>; onClose: () => void; onEdit?: (title: string, patch: ClientTaskPatch, before: ClientTaskPatch) => void;
+}) {
+  const s = useVault();
+  const [reminder, setReminder] = useState(false);
+  const [message, say] = useState("");
+  const ranked = clientRanked(s);
+  const priority = taskPriority(d, ranked);
+  const { max } = levelPick(ranked.map((row) => ({ ...row.data, id: row.id, p1: row.data.p1 === true })), d.id);
+  const client = d.data.clientId ? s.docs.get(d.data.clientId) as Doc<ClientRec> | undefined : undefined;
+  const next = client ? nextCallOf(s, client) : null;
+  const call = next?.ev?.start ? { ev: next.ev, who: next.who } : null;
+  const day = landDayNow(s);
+  return <div className="clw-screen clw-list-edit" onKeyDown={(e) => {
+    if (e.key === "Escape" && !reminder) { e.preventDefault(); e.stopPropagation(); onClose(); }
+  }}>
+    <TaskBox d={d} priority={priority} max={Math.max(max, priority ?? 0)} day={day} endHm={endHmOf(s)} call={call} onClose={onClose} say={say}
+      onReminder={() => setReminder(true)} embedded onEdit={onEdit} />
+    {reminder && <TaskReminderEditor task={d.id} onClose={() => setReminder(false)}
+      onMakeDaily={() => void editClientTodo(d.id, { ...repeatPatch(ALL_WEEKDAYS, day), priority: priority === 1 || priority === 2 ? priority : null, doOn: null, deadline: null })} />}
+    {message && <p role="status">{message}</p>}
+  </div>;
 }

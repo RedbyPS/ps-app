@@ -11,8 +11,8 @@ import { addStage, cleanTpl, fromTemplate, moveStage, removeStage, setDone, temp
 import { addCrmActivity, crmProjectDocs, removeCrmActivity, removeCrmDoc } from "./crmstore";
 import type { CrmActivity } from "./crmdata";
 import { addDraftReminder } from "./nlremind";
-import { levelMove, placeInLevel } from "./prio";
-import { OpLane, cleanClientSettings, cleanTaskPatch, clientProjects, stageAt, type ClientSettings, type ClientTaskInput, type ClientTaskPatch, type ClientsOp } from "./clientsop";
+import { levelMove, placeInLevel, taskPriority } from "./prio";
+import { OpLane, clientBridgeOps, cleanClientSettings, cleanTaskPatch, clientProjects, stageAt, type ClientSettings, type ClientTaskInput, type ClientTaskPatch, type ClientsOp } from "./clientsop";
 
 const key = () => uid().replace(/-/g, "").slice(0, 12);
 
@@ -146,7 +146,7 @@ export type TaskInput = ClientTaskInput & { ai?: boolean };
 async function priorityPatch(priority: number | null | undefined, type: Todo["type"], id?: string): Promise<Partial<Todo>> {
   if (priority === undefined) return {};
   if (priority === 1) return { p1: true, unranked: false, prioGroup: null };
-  if (priority === null || type === "daily") return { p1: false, unranked: type !== "daily", prioGroup: null };
+  if (priority === null || (type === "daily" && priority !== 2)) return { p1: false, unranked: type !== "daily", prioGroup: null };
   const ranked = tabListsNow().ranked.map((d) => ({ id: d.id, ...d.data }));
   const place = id ? levelMove(ranked, id, priority) : placeInLevel(ranked, priority);
   if (!place) return {};
@@ -177,16 +177,31 @@ export function addClientTodo(clientId: string, projectId: string, t: TaskInput,
     return made;
   });
 }
-export function editClientTodo(id: string, patch: ClientTaskPatch) {
-  if (relay) return sent({ op: "editTodo", id, patch: cleanTaskPatch(patch) });
+export function editClientTodo(id: string, patch: ClientTaskPatch, onlyIf?: ClientTaskPatch) {
+  if (relay) return sent({ op: "editTodo", id, patch: cleanTaskPatch(patch), onlyIf: onlyIf && cleanTaskPatch(onlyIf) });
   return taskLane.run(async () => {
     const before = doc<Todo>(id);
     if (!before || before.kind !== "todo" || before.ws !== null || !before.data.clientId || !before.data.projectId) return;
+    if (onlyIf) {
+      const save: ClientTaskPatch = {};
+      const expected = (Object.keys(patch) as (keyof ClientTaskPatch)[]).filter((key) => key in onlyIf);
+      const t = before.data;
+      const priority = taskPriority(before, tabListsNow().ranked);
+      const current = { ...t, priority };
+      const copy = <K extends keyof ClientTaskPatch>(key: K) => { save[key] = patch[key]; };
+      const schedule = new Set(["type", "repeat", "due", "doOn", "deadline"]);
+      const same = (key: keyof ClientTaskPatch) => JSON.stringify(current[key] ?? null) === JSON.stringify(onlyIf[key] ?? null);
+      const keepSchedule = expected.some((key) => schedule.has(key) && !same(key));
+      for (const key of expected) if (same(key) && !(keepSchedule && schedule.has(key))) copy(key);
+      patch = save;
+    }
     const { priority, ...fields } = patch;
     const normalized = fields.est === undefined ? fields : { ...fields, estBy: fields.est === null ? "off" as const : null };
     await updateTodo(id, { ...normalized, ...await priorityPatch(priority, fields.type ?? before.data.type, id) });
   });
 }
+export const undoClientTodoEdit = (id: string, applied: ClientTaskPatch, before: ClientTaskPatch) => editClientTodo(id, before, applied);
+
 /** The tick on a client task (the same tick as the list's). */
 export const tickClientTodo = (id: string, done?: boolean) => relay ? sent({ op: "tickTodo", id, ...(done === undefined ? {} : { done }) })
   : done === undefined ? toggleTodo(id) : setTodoDone(id, done);
@@ -223,10 +238,9 @@ export const removeTemplate = (id: string) => relay ? sent({ op: "removeTemplate
 
 // ---------- ops from the Tab list (the main window runs them, one at a time, on the newest copy) ----------
 
-const lane = new OpLane();
 /** ps.ts, the main window: one op from the Tab list (already checked by cleanClientsOp). */
 export function runClientsOp(o: ClientsOp): Promise<unknown> {
-  return lane.run(async () => {
+  return clientBridgeOps.run(async () => {
     if (relay) return;   // never on the Tab list itself
     // Each op only ever touches its own kind of record.
     const kind = (id: string) => doc(id)?.kind;
@@ -263,7 +277,7 @@ export function runClientsOp(o: ClientsOp): Promise<unknown> {
       case "addActivity": return addCrmActivity(o.id, o.activity);
       case "removeActivity": return removeClientActivity(o.id, o.item);
       case "addTodo": return addClientTodo(o.clientId, o.projectId, o.task, o.id);
-      case "editTodo": return doc<Todo>(o.id)?.kind === "todo" ? editClientTodo(o.id, o.patch) : undefined;
+      case "editTodo": return doc<Todo>(o.id)?.kind === "todo" ? editClientTodo(o.id, o.patch, o.onlyIf) : undefined;
       case "tickTodo": return doc<Todo>(o.id)?.kind === "todo" ? tickClientTodo(o.id, o.done) : undefined;
       case "removeTodo": return doc<Todo>(o.id)?.kind === "todo" ? removeClientTodo(o.id) : undefined;
       case "saveTemplate": {

@@ -3,12 +3,14 @@ import type { Approval, AwareItem, ClientRec, CTask, DimxZone, Doc, Draft, Meeti
 import { DEFAULT_SETTINGS, newProject, stagesFor, uid, workingIdsOf } from "./model";
 import { OLD_SCENES, movedId, newTaskRank, sortPrio, unrankedAfterMove } from "./prio";
 import { islandOnPatch } from "./islandon";
+import { patchIslandPrefs } from "./island";
 import { cleanGroups, cleanSecOrder, groupKey, planMove, planUngroup, tabLists, type TaskMove } from "./groups";
+import { clientBridgeOps } from "./clientsop";
 import { addPage, cleanPages, moveSec } from "./lists";
 import { moveLeftovers, taskToIdea } from "./dimxmove";
 import { createWorkspace, deleteBlob, doc, docs, put, putBlob, rematchMail, remove, roleConfirmed, setMerger, vaultStore } from "./vault";
 import { parseMatchEntry } from "./mail";
-import { agendas, dayLogs, extraSettingsIds, tzZonesDoc, journal, notes, projectViews, quotes, rawScreenTimeDays, settings, todos } from "./select";
+import { agendas, allTodos, dayLogs, extraSettingsIds, tzZonesDoc, journal, notes, projectViews, quotes, rawScreenTimeDays, settings, todos } from "./select";
 import { addDays, todayISO } from "../ui/kit";
 import { typedOrder } from "./typedprio";
 import { tickPatch } from "./repeat";
@@ -16,8 +18,8 @@ import { tickParentSubs, withSubOp, type SubOp } from "./subtasks";
 import { nextApps, planSplit } from "./screentime";
 import { planLines, toHours, type Timeline } from "./stline";
 import { isUnseen, mergeReply, remindPatch } from "./mailcards";
-import { mergeSettings, settingsWrite } from "./cardsync";
-import { LIST_KEYS, carrySettings } from "./keepunknown";
+import { mergeSettings, settingsWrite, settingsMergeBase, changedSettings } from "./cardsync";
+import { carrySettings } from "./keepunknown";
 import { cleanRuleEntry, mergeSender, setRule, type MailSender, type RuleList } from "./mailrules";
 import { addToLog, DAY_ENDS_DEFAULT, mergeDayLog, workDayOf, type DayLog } from "./daylog";
 import { addEvent, historyOn, type EvKind } from "./taskhist";
@@ -44,7 +46,14 @@ const now = () => new Date().toISOString();
 
 // Two devices writing the settings or a reply record join their copies, so a Dismiss on one is never undone
 // by the other's older copy (core/cardsync.ts).
-setMerger("settings", (a, b) => { const out = mergeSettings(a as Settings, b as Settings, settingsDirty(), settingsBase()); rebase(b as Settings); return out; });
+setMerger("settings", (a, b, original) => {
+  const local = a as Settings, remote = b as Settings, old = original as Settings | undefined;
+  const known = settingsDirty();
+  const changed = known?.size ? known : old ? changedSettings(old, local) : known;
+  const out = mergeSettings(local, remote, changed, settingsBase() ?? old as unknown as Record<string, unknown>);
+  rebase(remote);
+  return out;
+});
 setMerger("reply", (a, b) => mergeReply(a as Reply, b as Reply));
 setMerger("msender", (a, b) => mergeSender(a as MailSender, b as MailSender));
 setMerger("daylog", (a, b) => mergeDayLog(a as DayLog, b as DayLog));
@@ -116,7 +125,7 @@ function noteDirty(keys: string[], sentBefore: boolean, before?: Settings) {
   // core/keepunknown.ts mergeLists merges from, so a list changed on an old copy never drops what other devices made.
   const b = sentBefore ? {} : { ...(settingsBase() ?? {}) };
   for (const k of keys) {
-    if (LIST_KEYS.has(k) && !d.has(k)) b[k] = (before as unknown as Record<string, unknown> | undefined)?.[k] ?? null;
+    if (settingsMergeBase(k) && !d.has(k)) b[k] = (before as unknown as Record<string, unknown> | undefined)?.[k] ?? null;
     d.add(k);
   }
   dirty = d;
@@ -142,15 +151,17 @@ function rebase(remote: Settings) {
   setBase(n);
 }
 
-export function saveSettings(change: Partial<Settings> | ((current: Settings | undefined) => Partial<Settings> | null)): Promise<void> {
+export function saveSettings(change: Partial<Settings> | ((current: Settings | undefined) => Partial<Settings> | null), expectedAccount?: string): Promise<void> {
   const run = async () => {
     // No settings yet and nothing downloaded yet: wait for the first download instead of starting a
     // second settings record (that is how the phone got its own and lost the developer's rules).
     if (!settings(vaultStore.get())) await firstDownload();
     const snap = vaultStore.get();
+    if (expectedAccount != null && (snap.status !== "unlocked" || snap.userId !== expectedAccount)) throw new Error("Vault changed.");
     const s = settings(snap);
-    const next = typeof change === "function" ? change(s?.data) : change;
-    if (!next) return;
+    const raw = typeof change === "function" ? change(s?.data) : change;
+    if (!raw) return;
+    const next = { ...raw, ...(raw.island ? { island: patchIslandPrefs(s?.data.island, raw.island) } : {}) };
     const patch = next.crmAppearance
       ? { ...next, crmAppearance: { ...s?.data.crmAppearance, ...next.crmAppearance } }
       : next;
@@ -158,10 +169,16 @@ export function saveSettings(change: Partial<Settings> | ((current: Settings | u
     // can never put the real record's choices back to their defaults when that arrives (core/cardsync.ts settingsWrite).
     // PS 1.71 (core/keepunknown.ts): pages, sections, groups and fields this build cannot read stay as they are stored.
     const w = settingsWrite(s?.data, carrySettings(s?.data, patch), DEFAULT_SETTINGS, !!snap.lastSync);
+    // Normal no-ops do not rewrite settings. An account-bound authenticated alarm write must actually
+    // reach encrypted storage even if a failed earlier attempt already made the choice visible in memory.
+    if (s && !w.changed.length && !extraSettingsIds(snap).length && expectedAccount == null) return;
     // What was sent before is on the server: the list starts again with this change (a record not sent yet keeps adding).
     noteDirty(w.changed, !s?.pending, s?.data);
-    await put<Settings>("settings", w.data, { id: s?.id, ws: null });
-    for (const id of extraSettingsIds(vaultStore.get())) await remove(id);   // folded into the one kept
+    await put<Settings>("settings", w.data, { id: s?.id, ws: null, expectedAccount });
+    for (const id of extraSettingsIds(vaultStore.get())) {
+      if (expectedAccount != null && vaultStore.get().userId !== expectedAccount) throw new Error("Vault changed.");
+      await remove(id, expectedAccount);
+    }   // folded into the one kept
   };
   const p = settingsLane.then(run, run);
   settingsLane = p.catch(() => {});
@@ -309,14 +326,16 @@ export async function addClient(input: { name: string; contactName?: string; ema
 // Client edits run one at a time, so two quick saves (eg a field saved on blur, then the
 // modal's Save) never build on the same stale copy and drop each other's changes.
 let clientQueue: Promise<unknown> = Promise.resolve();
-export function updateClient(id: string, patch: Partial<ClientRec>, opts: { syncPortal?: boolean } = {}): Promise<void> {
+export function updateClient(id: string, patch: Partial<ClientRec> | ((current: ClientRec) => Partial<ClientRec> | null), opts: { syncPortal?: boolean } = {}): Promise<void> {
   const run = clientQueue.then(() => updateClientNow(id, patch, opts.syncPortal !== false));
   clientQueue = run.catch(() => undefined);
   return run;
 }
-async function updateClientNow(id: string, patch: Partial<ClientRec>, syncPortal: boolean) {
+async function updateClientNow(id: string, change: Partial<ClientRec> | ((current: ClientRec) => Partial<ClientRec> | null), syncPortal: boolean) {
   const c = doc<ClientRec>(id);
   if (!c) return;
+  const patch = typeof change === "function" ? change(c.data) : change;
+  if (!patch) return;
   const next = { ...c.data, ...patch };
   await put<ClientRec>("client", next, { id, ws: null });
   if (syncPortal && (patch.name !== undefined || patch.greetingName !== undefined)) {
@@ -352,7 +371,7 @@ export async function setReplyRemind(id: string, mins: number, at = Date.now()) 
 export async function setMailRule(entry: string, list: RuleList) {
   const e = cleanRuleEntry(entry);
   if ("error" in e) throw new Error(e.error);
-  await saveSettings({ mailRules: setRule(settings(vaultStore.get())?.data.mailRules, e.v, list) });
+  await saveSettings((current) => ({ mailRules: setRule(current?.mailRules, e.v, list) }));
   void rematchMail();
 }
 
@@ -361,8 +380,10 @@ export async function addMatchAddr(clientId: string, entry: string) {
   const c = doc<ClientRec>(clientId);
   const e = parseMatchEntry(entry);
   if (!c || !e) throw new Error("That is not an email address or domain.");
-  const list = c.data.matchAddrs || [];
-  if (!list.includes(e.v)) await updateClient(clientId, { matchAddrs: [...list, e.v] });
+  await updateClient(clientId, (current) => {
+    const list = current.matchAddrs || [];
+    return list.includes(e.v) ? null : { matchAddrs: [...list, e.v] };
+  });
 }
 
 // ---------- projects ----------
@@ -538,15 +559,20 @@ export async function approveStage(projectId: string, ws: string, stageKey: stri
 
 // ---------- to-do list ----------
 /** id (PS 1.68): an idea card that becomes a task gives the task its own id (core/dimxmove.ts). */
-export async function addTodo(t: Partial<Todo> & { title: string }, opts: { id?: string } = {}) {
-  // New tasks join the bottom of the list (drag them up to raise their priority).
-  const list = todos(vaultStore.get());
-  const order = t.order ?? (list.length ? Math.max(...list.map((x) => x.data.order ?? 0)) + 1 : 0);
-  // PS 1.73 (the developer, 21 Nov 2026: "stop adding in priorities at random ... Just have them at the bottom"): a one-off task
-  // added with no place and no priority picked has NO priority: no P number, at the bottom (core/prio.ts unranked).
-  // Only Priority 1, an explicit place (a drag to a spot, a typed P2, a picked place) or the caller's own "unranked"
-  // gives it one.
-  t = { ...t, ...newTaskRank(t) };
+let todoAddLane: Promise<unknown> = Promise.resolve();
+export function addTodo(t: Partial<Todo> & { title: string }, opts: { id?: string } = {}) {
+  const run = todoAddLane.then(() => addTodoNow(t, opts));
+  todoAddLane = run.catch(() => {});
+  return run;
+}
+async function addTodoNow(t: Partial<Todo> & { title: string }, opts: { id?: string }) {
+  const snap = vaultStore.get();
+  if (opts.id && snap.docs.has(opts.id)) return opts.id;
+  const list = todos(snap);
+  const rank = newTaskRank(t, tabListsNow(snap).ranked.map((row) => ({ id: row.id, ...row.data })));
+  const order = t.order ?? rank?.order ?? (list.length ? Math.max(...list.map((x) => x.data.order ?? 0)) + 1 : 0);
+  if (rank?.pair) await setLevelTag(rank.pair.id, rank.pair.prioGroup);
+  if (rank?.prioGroup) t = { ...t, prioGroup: rank.prioGroup };
   // Time estimates (PS 1.65, core/timeest.ts): a name used before gets the usual time, marked as learned ("Usually takes about").
   const usual = !t.example && t.est == null ? learnedEst(t.title) : null;
   const id = await put<Todo>("todo", {
@@ -647,12 +673,30 @@ export async function setLevelTag(id: string, prioGroup: string | null) {
   const d = doc<Todo>(id);
   if (d && (d.data.prioGroup ?? null) !== prioGroup) await put<Todo>("todo", { ...d.data, prioGroup }, { id, ws: null });
 }
-export async function updateTodo(id: string, patch: Partial<Todo>) {
+export async function updateTodo(id: string, patch: Partial<Todo>, onlyIf?: Partial<Todo>) {
   const d = doc<Todo>(id);
-  if (d) await put<Todo>("todo", { ...d.data, ...patch }, { id, ws: null });
+  if (!d || d.kind !== "todo" || d.ws !== null) return;
+  if (onlyIf) {
+    const safe: Partial<Todo> = {};
+    const copy = <K extends keyof Todo>(key: K) => { safe[key] = patch[key]; };
+    for (const key of Object.keys(patch) as (keyof Todo)[]) {
+      if (key in onlyIf && JSON.stringify(d.data[key] ?? null) === JSON.stringify(onlyIf[key] ?? null)) copy(key);
+    }
+    patch = safe;
+  }
+  if (Object.keys(patch).length) await put<Todo>("todo", { ...d.data, ...patch }, { id, ws: null });
 }
-export async function toggleTodo(id: string) {
+
+let taskCompletion = Promise.resolve();
+function afterTaskCompletion(run: () => Promise<void>) {
+  const next = taskCompletion.then(run);
+  taskCompletion = next.catch(() => {});
+  return next;
+}
+export const toggleTodo = (id: string) => afterTaskCompletion(() => tickTodoNow(id));
+async function tickTodoNow(id: string, done?: boolean) {
   const d = doc<Todo>(id);
+  if (!d || d.kind !== "todo" || (done !== undefined && !!d.data.done === done)) return;
   // Repeating tasks count their streak here (tick adds one, untick takes it back). Its mini tasks
   // are done with it; unticking it unticks the ones it ticked.
   if (d) {
@@ -668,21 +712,17 @@ export async function toggleTodo(id: string) {
 }
 /** A tick that says which way (V1.34): ticking a task already done (or unticking one already open) changes nothing,
  *  so a press sent twice, or a slow round trip from PS's Tab list, can never undo itself. */
-export async function setTodoDone(id: string, done: boolean) {
-  const d = doc<Todo>(id);
-  if (!d || !!d.data.done === done) return;
-  await toggleTodo(id);
-}
-/** Several tasks ticked or unticked at once (the Completed section's Resurrect and its Undo), one after another. */
-export async function setTodosDone(ids: string[], done: boolean) {
-  for (const id of ids) await setTodoDone(id, done);
+export const setTodoDone = (id: string, done: boolean) => afterTaskCompletion(() => tickTodoNow(id, done));
+/** Several tasks tick or untick as one list action. */
+export function setTodosDone(ids: string[], done: boolean) {
+  return afterTaskCompletion(async () => { for (const id of ids) await tickTodoNow(id, done); });
 }
 /** Clear in the Completed section: those finished one-offs are cleared as a Reset would (kept, so Undo works). */
 export async function clearTodos(ids: string[], on = true) {
   const t = new Date().toISOString();
   for (const id of ids) {
     const d = doc<Todo>(id);
-    if (!d || d.data.type !== "once" || (on ? !d.data.done || !!d.data.clearedAt : !d.data.clearedAt)) continue;
+    if (!d || (d.data.type !== "once" && !d.data.clientId) || (on ? !d.data.done || !!d.data.clearedAt : !d.data.clearedAt)) continue;
     await put<Todo>("todo", { ...d.data, clearedAt: on ? t : null }, { id, ws: null });
   }
 }
@@ -691,7 +731,7 @@ export async function clearTodos(ids: string[], on = true) {
 export async function reviveTodos(ids: string[]) {
   for (const id of ids) {
     const d = doc<Todo>(id);
-    if (!d || d.data.type !== "once") continue;
+    if (!d || (d.data.type !== "once" && !d.data.clientId)) continue;
     if (d.data.clearedAt) await put<Todo>("todo", { ...d.data, clearedAt: null }, { id, ws: null });
     await setTodoDone(id, false);
   }
@@ -775,6 +815,7 @@ async function tidyNow() {
 
 /** moved: the task is leaving for Dimension X, which is one move (noted by noteDimxMove), not also a delete. */
 export async function deleteTodo(id: string, o: { moved?: boolean } = {}) {
+  await todoAddLane;
   const d = doc<Todo>(id);
   await remove(id);
   if (d?.data && !d.data.example && !o.moved) void logTaskEvent("deleted", { id, title: d.data.title, p1: d.data.p1, clientId: d.data.clientId });
@@ -788,10 +829,16 @@ export async function deleteTodo(id: string, o: { moved?: boolean } = {}) {
 // Break-it 1.74 (core/resetsave.ts resetLane): one Reset at a time, a second one asked for meanwhile gets the same run and Undo.
 const resetOne = resetLane<() => Promise<void>>();
 export function resetTodos(opts: { auto?: boolean } = {}): Promise<() => Promise<void>> {
-  return resetOne(!!opts.auto, () => resetTodosNow(opts));
+  // A CRM tick can still be queued behind another overlay command before it reaches taskCompletion.
+  const beforeReset = Promise.all([taskCompletion, clientBridgeOps.settled()]);
+  return resetOne(!!opts.auto, async () => {
+    await beforeReset;
+    return resetTodosNow(opts);
+  });
 }
 async function resetTodosNow(opts: { auto?: boolean }): Promise<() => Promise<void>> {
-  const list = todos(vaultStore.get());
+  const list = allTodos(vaultStore.get()).filter(({ data }) => !data.clearedAt ||
+    (!opts.auto && data.type === "daily" && !!data.clientId && data.done));
   const t = now();
   const before = new Map(list.map((d) => [d.id, structuredClone(d.data)]));
   const st = settings(vaultStore.get())?.data;
@@ -1202,14 +1249,30 @@ export const purgeNote = (id: string) => remove(id);
 export function liveNotes() { return notes(vaultStore.get()).live; }
 
 // ---------- the task the developer is working on right now ----------
-/** Click a task: add it to (or take it off) the tasks you are working on. null clears them all. */
-export function setWorkingOn(id: string | null) {
-  // Time spent (core/timesave.ts): Working on starts a task's clock, taking it off stops it. Never awaited.
-  if (id === null) { void clockStopAll(); return saveSettings({ workingIds: [], workingOn: null }); }
-  const ids = workingIdsOf(settings(vaultStore.get())?.data || {});
-  const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
-  void (next.includes(id) ? clockStart(id) : clockStop(id));
-  return saveSettings({ workingIds: next, workingOn: next[0] ?? null });
+/** Toggle Working on, explicitly Start or Stop one task, or clear them all. */
+export async function setWorkingOn(id: string | null, active?: boolean) {
+  const account = vaultStore.get().userId;
+  if (!account) return;
+  let start: boolean | undefined;
+  await saveSettings((current) => {
+    const snapshot = vaultStore.get();
+    if (snapshot.status !== "unlocked" || snapshot.userId !== account) return null;
+    if (id === null) return { workingIds: [], workingOn: null };
+    const ids = workingIdsOf(current ?? {});
+    const task = snapshot.docs.get(id);
+    start = active ?? !ids.includes(id);
+    if (start && (task?.kind !== "todo" || (task.data as Todo).done || (task.data as Todo).clearedAt)) {
+      start = undefined;
+      return null;
+    }
+    const rest = ids.filter((x) => x !== id);
+    const next = start ? active === true ? [id, ...rest] : [...rest, id] : rest;
+    return { workingIds: next, workingOn: next[0] ?? null };
+  });
+  if (vaultStore.get().userId !== account) return;
+  if (id === null) await clockStopAll(account);
+  else if (start === true) await clockStart(id, undefined, account);
+  else if (start === false) await clockStop(id, account);
 }
 
 // ---------- example tasks (core/examples.ts, G Squad) ----------

@@ -12,7 +12,7 @@ import { pathToFileURL } from "node:url";
 
 const root = new URL("..", import.meta.url).pathname;
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "ps-zzb-tick-")));
-const vaultShim = join(dir, "vault.ts"), actShim = join(dir, "actions.ts"), entry = join(dir, "entry.ts"), out = join(dir, "out.mjs");
+const vaultShim = join(dir, "vault.ts"), actShim = join(dir, "actions.ts"), servicesShim = join(dir, "services.ts"), entry = join(dir, "entry.ts"), out = join(dir, "out.mjs");
 writeFileSync(vaultShim, `
 export const DB = new Map();
 export const STATE = { local: null };
@@ -30,17 +30,32 @@ export const privOf = (pid) => [...DB.values()].find((d) => d.kind === "pprivate
 export async function updatePrivate(pid, patch) { await later(); const d = privOf(pid); d.data = { ...d.data, ...patch }; }
 export async function toggleTodo(id) { await later(); const d = DB.get(id); d.data = { ...d.data, done: !d.data.done }; }
 export async function setTodoDone(id, done) { const d = DB.get(id); if (!d || !!d.data.done === done) return; await toggleTodo(id); }
-export async function updateTodo() {} export async function deleteTodo() {} export async function addTodo() { return "t"; }
+export async function updateTodo(id, patch) {
+  const d = DB.get(id);
+  if (d) d.data = { ...d.data, ...patch };
+}
+export async function setLevelTag(id, prioGroup) { await updateTodo(id, { prioGroup }); }
+export function tabListsNow() { return { ranked: [...DB.values()].filter((d) => d.kind === "todo" && !d.data.done) }; }
+export async function deleteTodo() {} export async function addTodo() { return "t"; }
 export async function addClient() { return "c"; } export async function addProject() { return "p"; }
 export async function updateClient() {} export async function updateProject() {}
+`);
+writeFileSync(servicesShim, `
+export async function addCrmActivity() {}
+export async function removeCrmActivity() {}
+export async function removeCrmDoc() {}
+export function crmProjectDocs() { return []; }
+export async function addDraftReminder() {}
 `);
 writeFileSync(entry, `export * from ${JSON.stringify(root + "src/core/clientsact.ts")}; export { DB, STATE } from ${JSON.stringify(vaultShim)};`);
 await build({
   plugins: [{ name: "shims", setup(b) {
     b.onResolve({ filter: /^\.\/vault$/ }, (a) => a.importer.endsWith("clientsact.ts") ? { path: vaultShim } : undefined);
     b.onResolve({ filter: /^\.\/actions$/ }, (a) => a.importer.endsWith("clientsact.ts") ? { path: actShim } : undefined);
+    b.onResolve({ filter: /^\.\/(?:crmstore|nlremind)$/ }, (a) => a.importer.endsWith("clientsact.ts") ? { path: servicesShim } : undefined);
   } }],
   entryPoints: [entry], outfile: out, bundle: true, format: "esm", platform: "node", logLevel: "silent",
+  define: { "import.meta.env": JSON.stringify({ MODE: "test", DEV: false }) },
 });
 const M = await import(pathToFileURL(out).href);
 const { cleanClientsOp } = await import("../src/core/clientsop.ts");
@@ -88,6 +103,20 @@ await ok("an untick still unticks", async () => {
   await tabList(() => { void M.tickClientTodo(T, false); void M.checkTick(P, "abcd1234ef56", false); });
   assert.equal(M.DB.get(T).data.done, false);
   assert.equal(stepDone(), false);
+});
+await ok("editing a CRM task from the Tab list keeps the linked record, schedule and later updates", async () => {
+  reset(false, false);
+  const task = M.DB.get(T);
+  task.ws = null;
+  task.data = { ...task.data, clientId: "fictional-client", projectId: P, doOn: "2026-11-26", notes: "Old notes" };
+  await tabList(() => M.editClientTodo(T, { title: "New title", notes: "Revised" }));
+  assert.equal(task.data.title, "New title");
+  assert.equal(task.data.projectId, P);
+  assert.equal(task.data.doOn, "2026-11-26");
+  task.data.notes = "Later sync";
+  await tabList(() => M.undoClientTodoEdit(T, { title: "New title", notes: "Revised" }, { title: "Send the draft", notes: "Old notes" }));
+  assert.equal(task.data.title, "Send the draft");
+  assert.equal(task.data.notes, "Later sync");
 });
 // Last check before the 1.74 release: the Tab list's + said nothing when a new client cannot be made.
 await ok("the Tab list's +: no sync or no internet says why and sends nothing, otherwise the op goes with its id", async () => {

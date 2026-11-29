@@ -41,7 +41,7 @@ export type ClientsOp =
   | { op: "addActivity"; id: string; activity: CrmActivity }
   | { op: "removeActivity"; id: string; item: string }
   | { op: "addTodo"; id: string; clientId: string; projectId: string; task: ClientTaskInput }
-  | { op: "editTodo"; id: string; patch: ClientTaskPatch }
+  | { op: "editTodo"; id: string; patch: ClientTaskPatch; onlyIf?: ClientTaskPatch }
   | { op: "tickTodo"; id: string; done?: boolean }
   | { op: "removeTodo"; id: string }
   | { op: "saveTemplate"; id: string; clientName: string; taskIds: string[]; today: string }
@@ -135,7 +135,11 @@ export function cleanClientsOp(v: unknown): ClientsOp | null {
       const reminder = isObj(v.task) ? cleanReminder(v.task.reminder, Date.now()) : null;
       return { op: "addTodo", id, clientId: v.clientId, projectId: v.projectId, task: { ...t, title: t.title, type: t.type ?? "once", ...(reminder ? { reminder } : {}) } };
     }
-    case "editTodo": { const patch = cleanTaskPatch(v.patch); return id && Object.keys(patch).length ? { op: "editTodo", id, patch } : null; }
+    case "editTodo": {
+      const patch = cleanTaskPatch(v.patch);
+      const onlyIf = v.onlyIf === undefined ? undefined : cleanTaskPatch(v.onlyIf);
+      return id && Object.keys(patch).length ? { op: "editTodo", id, patch, onlyIf } : null;
+    }
     case "saveTemplate": {
       const name = text(v.clientName, 80), ids = Array.isArray(v.taskIds) ? v.taskIds.filter(okId).slice(0, 300) : null;
       return id && name !== null && ids && today ? { op: "saveTemplate", id, clientName: name, taskIds: ids, today } : null;
@@ -166,12 +170,16 @@ export function clientProjects<T extends { ws: string | null; data: { clientWs?:
  *  other way round). */
 export class OpLane {
   private tail: Promise<unknown> = Promise.resolve();
+  settled(): Promise<unknown> { return this.tail; }
   run<T>(fn: () => Promise<T>): Promise<T> {
     const p = this.tail.then(fn, fn);
     this.tail = p.catch(() => {});
     return p;
   }
 }
+
+/** The main page applies CRM commands from the overlay in arrival order. */
+export const clientBridgeOps = new OpLane();
 
 /** Break-it 1.74 round 2: a stage edit, move or remove from the Tab list names its stage by key, so an out of date copy (a
  *  stage moved or removed meanwhile) never hits another stage. The place is found again on the newest copy; a stage that is

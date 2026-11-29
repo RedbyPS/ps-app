@@ -70,6 +70,8 @@ await ok("an auto reset and a click: the click waits for the auto one, then runs
 await ok("resetTodos goes through the lane", () => {
   const src = readFileSync(new URL("../src/core/actions.ts", import.meta.url), "utf8");
   assert.match(src, /resetLane/);
-  assert.match(src, /export function resetTodos\([^)]*\)[^{]*\{\s*return resetOne\(/);
+  const reset = src.slice(src.indexOf("export function resetTodos("), src.indexOf("async function resetTodosNow("));
+  assert.match(reset, /Promise\.all\(\[taskCompletion, clientBridgeOps\.settled\(\)\]\)/);
+  assert.match(reset, /return resetOne\([^]*await beforeReset;\s*return resetTodosNow\(opts\)/);
 });
 console.log(`${n} passed`);

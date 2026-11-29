@@ -16,12 +16,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ISLAND_COLORS, NOTCH_DEFAULT, NOTCH_STYLES, PILL_DEFAULT, PILL_STYLES, gripTones, mix, notchTones, pillTones,
   type NotchLook, type NotchStyle, type PillLook, type PillStyle } from "../core/islandlook";
+import type { IslandLookEdit } from "../core/island";
 import { colorHue, hueColor, p1Color } from "../core/prio";
 import { sfx } from "../ui/sfx";
 import "./islandlook.css";
 
 export type LookKind = "pill" | "notch";
-type Save = (kind: LookKind, look: PillLook | NotchLook) => void;
+type Save = (...edit: IslandLookEdit) => void;
 
 /** True on a Mac whose screen has no notch (the shell says so when the list opens; unknown on the web). */
 export const noNotch = () => (window as Window & { __psNotch?: boolean }).__psNotch === false;
@@ -55,24 +56,42 @@ export function IslandLookEditor({ kind, pill, notch, onSave, onBack }: { kind: 
   const [hue, setHue] = useState(() => colorHue(color ?? "#3d7bff"));
   const [shade, setShade] = useState(50);
   const [hex, setHex] = useState(color ?? "");
-  const sliding = useRef(false);
+  const sliding = useRef<{ target: Target; value: string } | null>(null);
+  const typedEdit = useRef(false);
   const latest = useRef({ p, n });
   latest.current = { p, n };
+  const source = useRef({ pill, notch });
+  // Another device can change the look while this editor is open. Update the preview with actual incoming
+  // changes, but do not discard an optimistic local edit while the server still holds the earlier value.
+  useEffect(() => {
+    const old = source.current;
+    source.current = { pill, notch };
+    const changed = <T extends PillLook | NotchLook>(before: T, after: T): Partial<T> =>
+      Object.fromEntries(Object.entries(after).filter(([k, v]) => v !== before[k as keyof T])) as Partial<T>;
+    const dp = changed(old.pill, pill), dn = changed(old.notch, notch);
+    if (Object.keys(dp).length) { const v = { ...latest.current.p, ...dp }; latest.current.p = v; setP(v); }
+    if (Object.keys(dn).length) { const v = { ...latest.current.n, ...dn }; latest.current.n = v; setN(v); }
+    const delta = kind === "pill" ? dp : dn;
+    if (target in delta && !typedEdit.current && !sliding.current) {
+      const c = (kind === "pill" ? latest.current.p : latest.current.n)[target];
+      setHex(c ?? ""); setShade(50); if (c) setHue(colorHue(c));
+    }
+  }, [kind, pill, notch, target]);
 
   const put = (x: { style?: string; fill?: string | null; color?: string | null; size?: PillLook["size"]; icon?: boolean }, save = true) => {
-    if (kind === "pill") { const v = { ...latest.current.p, ...x } as PillLook; setP(v); latest.current.p = v; if (save) onSave("pill", v); }
-    else { const v = { ...latest.current.n, ...x } as NotchLook; setN(v); latest.current.n = v; if (save) onSave("notch", v); }
+    if (kind === "pill") { const v = { ...latest.current.p, ...x } as PillLook; setP(v); latest.current.p = v; if (save) onSave("pill", x as Partial<PillLook>); }
+    else { const v = { ...latest.current.n, ...x } as NotchLook; setN(v); latest.current.n = v; if (save) onSave("notch", x as Partial<NotchLook>); }
   };
-  const pickColour = (c: string | null) => { sfx.click(); setHex(c ?? ""); if (c) { setHue(colorHue(c)); setShade(50); } put({ [target]: c }); };
-  const slideTo = (h: number, s: number) => { sliding.current = true; setHue(h); setShade(s); const c = shaded(h, s); setHex(c); put({ [target]: c }, false); };
-  const letGo = () => { if (!sliding.current) return; sliding.current = false; put({ [target]: shaded(hue, shade) }); };
-  const typed = (v: string) => { setHex(v); const c = p1Color(v); if (c) { setHue(colorHue(c)); put({ [target]: c }, false); } };
-  const enter = () => { const c = p1Color(hex); if (c) { sfx.click(); put({ [target]: c }); } else setHex(color ?? ""); };
-  const reset = () => { sfx.click(); const d: { style: string; fill: string | null; color: string | null; icon: boolean; size?: PillLook["size"] } = kind === "pill" ? PILL_DEFAULT : NOTCH_DEFAULT; setHex(""); put({ ...d }); };
+  const pickColour = (c: string | null) => { typedEdit.current = false; sliding.current = null; sfx.click(); setHex(c ?? ""); if (c) { setHue(colorHue(c)); setShade(50); } put({ [target]: c }); };
+  const slideTo = (h: number, s: number) => { typedEdit.current = false; setHue(h); setShade(s); const c = shaded(h, s); sliding.current = { target, value: c }; setHex(c); put({ [target]: c }, false); };
+  const letGo = () => { const draft = sliding.current; if (!draft) return; sliding.current = null; put({ [draft.target]: draft.value }); };
+  const typed = (v: string) => { typedEdit.current = true; setHex(v); const c = p1Color(v); if (c) { setHue(colorHue(c)); put({ [target]: c }, false); } };
+  const enter = () => { if (!typedEdit.current) return; typedEdit.current = false; const c = p1Color(hex); if (c) { sfx.click(); put({ [target]: c }); } else setHex(color ?? ""); };
+  const reset = () => { typedEdit.current = false; sliding.current = null; sfx.click(); const d: { style: string; fill: string | null; color: string | null; icon: boolean; size?: PillLook["size"] } = kind === "pill" ? PILL_DEFAULT : NOTCH_DEFAULT; setHex(""); put({ ...d }); };
   /** Switch what the picker edits; the sliders and the code follow that colour. */
   const aim = (t: Target) => {
     if (t === target) return;
-    sfx.click(); setTarget(t);
+    typedEdit.current = false; sliding.current = null; sfx.click(); setTarget(t);
     const c = (kind === "pill" ? latest.current.p : latest.current.n)[t];
     setHex(c ?? ""); setShade(50); if (c) setHue(colorHue(c));
   };

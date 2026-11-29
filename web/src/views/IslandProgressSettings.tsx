@@ -9,7 +9,7 @@ import type { Settings } from "../core/model";
 import { settingsData } from "../core/select";
 import { feature } from "../core/features";
 import { islandPrefs } from "../core/island";
-import { cleanTe, estLabel } from "../core/timeest";
+import { estLabel } from "../core/timeest";
 import * as P from "../core/islandprogress";
 import { PS, psInOverlay } from "../ps";
 import { useVault } from "../ui/kit";
@@ -32,7 +32,6 @@ export const PROGRESS_UI = {
   lookLine: "Only on a task with an expected time that you set.",
   showMe: "Show me",
   showing: "Look at your island",
-  needsTrack: "Check-ins count from Time spent, which is off. Turn it on in Settings, Your list, Time spent.",
   taskEvery: "Check in every",
   taskDefault: (m: number) => `As in Settings (${estLabel(m)})`,
   taskOff: "Off for this task",
@@ -43,8 +42,8 @@ function useProgress() {
   const v = useVault();
   const st = v.status === "unlocked" ? settingsData(v) : null;
   const isl = islandPrefs(st?.island);
-  const set = (patch: Partial<P.ProgressPrefs>) => { if (st) save({ island: { ...isl, progress: { ...isl.progress, ...patch } } } as Partial<Settings>); };
-  return { ready: !!st, p: isl.progress, set, track: cleanTe(st?.timeEst).track, st };
+  const set = (patch: Partial<P.ProgressPrefs>) => { if (st) save({ island: { progress: patch } } as Partial<Settings>); };
+  return { ready: !!st, p: isl.progress, set };
 }
 
 /** The row's On and Off. */
@@ -114,9 +113,9 @@ export function LookPreview({ look, title = PROGRESS_UI.sample }: { look: P.Prog
   );
 }
 
-/** Under the row: how often, the look, Show me, and the note about Time spent. */
+/** Under the row: how often, the look and Show me. */
 export function ProgressBody() {
-  const { ready, p, set, track, st } = useProgress();
+  const { ready, p, set } = useProgress();
   const [shown, setShown] = useState(false);
   const show = () => {
     sfx.click(); setShown(true); window.setTimeout(() => setShown(false), 6_000);
@@ -128,7 +127,6 @@ export function ProgressBody() {
   return (
     <div className="ip-body">
       {p.on === null && <p className="gs-set-note">{PROGRESS_UI.firstCard}</p>}
-      {ready && st && !track && <p className="gs-set-note ip-warn">{PROGRESS_UI.needsTrack}</p>}
       <div className="ip-part">
         <span className="te-label">{PROGRESS_UI.every}</span>
         <EveryChips value={p.every} onPick={(m) => m && set({ every: m })} label={PROGRESS_UI.every} />

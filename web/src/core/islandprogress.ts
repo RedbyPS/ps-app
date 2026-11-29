@@ -3,7 +3,7 @@
 // What it does:
 //  - Check-ins: while a task is being worked on, every 30 minutes (Settings, and per task) the island "buzzes": it shakes,
 //    comes to the middle of the screen, opens into a card ("You've been working on this for 30 minutes") and goes back to its
-//    spot. No sound, ever. Reduce motion: a calm card under the island, no flying and no shaking. Esc closes it at once.
+//    spot. No sound, ever. Reduce Motion fades the card in at the same destination. Esc closes it at once.
 //  - Timers: a task with a set or learned expected time gets a countdown from the time spent clock.
 //  - Check-ins are on by default. The first card offers Keep on or Turn off. A saved choice wins.
 //
@@ -119,28 +119,47 @@ export interface ProgressIsland {
 }
 export interface ProgressInput {
   prefs: ProgressPrefs;
-  /** feature(PROGRESS_FEATURE), and the time spent clock switched on (Settings, Your list, Time spent). */
+  /** feature(PROGRESS_FEATURE), and whether recorded Time spent is enabled. */
   featureOn: boolean;
   trackOn: boolean;
   /** The island's task (core/island.ts islandState): a dimmed next up task is not being worked on. */
   task: { id: string; title: string; dim: boolean } | null;
   todo: Pick<Todo, "done" | "est" | "estBy" | "checkEvery"> | undefined;
-  /** ms spent this round (core/timeest.ts spentMs); null: its clock is not running. */
+  /** Recorded milliseconds spent this round, or null when there is no running clock. */
   spent: number | null;
   round: number | null;
+  /** An active task's local clock, used for check-ins when Time spent is off or its clock is unavailable. */
+  session?: { since: number; spent: number };
   now: number;
   quiet: boolean;
 }
-/** null: nothing to count (switched off and answered, no task being worked on, its clock stopped, or nothing set to buzz). */
+/** null when check-ins are off, no task is active, or there is no time to count. */
 export function progressIsland(i: ProgressInput): ProgressIsland | null {
   const p = i.prefs;
-  if (!i.featureOn || !i.trackOn || !progressOn(p)) return null;
-  if (!i.task || i.task.dim || !i.todo || i.todo.done || i.spent === null || !Number.isFinite(i.spent)) return null;
-  const every = everyFor(p, i.todo), est = timerMin(i.todo);
+  if (!i.featureOn || !progressOn(p) || !i.task || i.task.dim || !i.todo || i.todo.done) return null;
+  const tracking = i.trackOn && i.spent !== null && Number.isFinite(i.spent);
+  const spent = tracking ? i.spent : i.session?.spent;
+  if (spent == null || !Number.isFinite(spent)) return null;
+  const every = everyFor(p, i.todo), est = tracking ? timerMin(i.todo) : 0;
   if (!every && !est) return null;
-  const since = Math.round(i.now - Math.max(0, i.spent));
-  return { id: i.task.id, title: i.task.title, since, round: Math.round(Math.min(since, i.round ?? since)), every, est, look: p.look,
+  const since = Math.round(i.now - Math.max(0, spent));
+  const round = tracking ? i.round : i.session?.since;
+  return { id: i.task.id, title: i.task.title, since, round: Math.round(round ?? since), every, est, look: p.look,
     on: progressOn(p), ask: offerDue(p), quiet: i.quiet, words: PROGRESS_WORDS };
+}
+
+/** Check-in clocks only, kept in memory and scoped to the open vault. No work history is written. */
+export function localProgressClock() {
+  const starts = new Map<string, number>();
+  let account: string | null = null;
+  return (current: string | null, working: readonly string[], now: number): ReadonlyMap<string, number> => {
+    if (account !== current || current === null) { starts.clear(); account = current; }
+    if (current === null) return starts;
+    const active = new Set(working);
+    for (const id of starts.keys()) if (!active.has(id)) starts.delete(id);
+    for (const id of active) if (!starts.has(id)) starts.set(id, now);
+    return starts;
+  };
 }
 
 // ---------- when it buzzes (the Mac runs the same rules, IslandProgressCore.swift) ----------
@@ -183,10 +202,9 @@ export interface BuzzBlock {
   hidden: boolean;         // not on screen: over a full screen app where it does not show, or behind a protected app
   takeover: boolean;       // a Pomodoro break, a stand-up or another island moment holds the island
   busy: boolean;           // another card is out of the island (the shared queue)
-  idle: boolean;           // no key or mouse for 5 minutes, or the screen is locked
+  idle: boolean;           // the screen is asleep or locked
   quiet: boolean;          // Do Not Disturb
 }
-export const IDLE_MS = 5 * 60_000;
 export function buzzBlocked(b: BuzzBlock): keyof BuzzBlock | null {
   const order: (keyof BuzzBlock)[] = ["islandOff", "away", "hidden", "meeting", "quiet", "idle", "takeover", "busy"];
   return order.find((k) => b[k]) ?? null;

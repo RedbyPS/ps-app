@@ -25,7 +25,7 @@ ok("every row the old menu had is still in it, saved the same way", () => {
   for (const r of [/ISLAND_MODES\.map/, /<LookEditButton kind=\{m\.id\} onEdit=\{setEdit\} \/>/, /<IslandLookEditor key=\{edit\}/, /\{PS && <IslandTickSideRow /,
     /save\(\{ idle: prefs\.idle === "next" \? "none" : "next" \}\)/, /\{PS && <IslandPosRow \/>\}/, /<IslandHideRow value=\{prefs\.hide\}[^\n]*save\(\{ hide \}\)/,
     /\{PS && <IslandFullScreenRow /, /\{PS && <IslandCardsRows prefs=\{prefs\}/]) assert.match(fn, r, String(r));
-  assert.match(tm, /<IslandSettingsWindow prefs=\{islandPrefs\(st\.island\)\} save=\{\(p\) => void taskMapActions\.looks\(\{ island: \{ \.\.\.islandPrefs\(st\.island\), \.\.\.p \} \}\)\} \/>/);
+  assert.match(tm, /<IslandSettingsWindow prefs=\{islandPrefs\(st\.island\)\} save=\{\(p\) => void taskMapActions\.looks\(\{ island: p \} as Partial<Settings>\)\} \/>/);
 });
 ok("a wide window in the middle, sections on the left", () => {
   assert.match(fn, /role="dialog" aria-modal="true"/);

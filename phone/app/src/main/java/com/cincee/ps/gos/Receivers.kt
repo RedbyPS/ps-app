@@ -118,8 +118,11 @@ object Receivers {
             val app = c.applicationContext
             val updated = i.action == Intent.ACTION_MY_PACKAGE_REPLACED
             val done = goAsync()
-            Work.post { try { Alarms.restore(app); if (updated) Updater.cleanup(app) } finally { done.finish() } }
-            Pulse.schedule(c); Quiet.sync(c); WatchService.sync(c); LiveService.sync(c); Reminds.restore(c); Fitness.restore(c); Gym.restore(c); Sleep.restore(c); Remind.restore(c); Soundboard.restore(c); DayEnd.restore(c)
+            Work.post {
+                try { Alarms.restore(app); if (updated) Updater.cleanup(app) }
+                finally { Gym.restore(app) { done.finish() } }
+            }
+            Pulse.schedule(c); Quiet.sync(c); WatchService.sync(c); LiveService.sync(c); Reminds.restore(c); Fitness.restore(c); Sleep.restore(c); Remind.restore(c); Soundboard.restore(c); DayEnd.restore(c)
             if (updated) {
                 Notifier.updated(c, BuildConfig.VERSION_NAME)
                 // PS 1.72 (the developer: a new icon must show everywhere at once): the notifications still showing, the Quick

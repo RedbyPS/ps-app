@@ -81,7 +81,7 @@ export function agoText(iso: string, now: number): string {
 export function calLine(st: CalStatus, copyAt: string | null, now: number): { text: string; tone: "ok" | "warn" | "bad" } {
   if (st.busy) return { text: "Updating...", tone: "ok" };
   if (st.connected === false) return { text: copyAt ? `Google not linked · copy from ${agoText(copyAt, now)}` : "Google not linked", tone: "bad" };
-  const at = [st.checkedAt, copyAt].filter((x): x is string => !!x).sort().pop() ?? null;
+  const at = [st.checkedAt, copyAt].filter((x): x is string => !!x).sort((a, b) => Date.parse(a) - Date.parse(b)).pop() ?? null;
   if (st.error) return { text: `${st.error}${at ? ` · updated ${agoText(at, now)}` : ""}`, tone: "warn" };
   if (!at) return { text: "Not updated yet", tone: "warn" };
   // Google is read every minute: anything over 10 minutes old means PS has not heard from it.

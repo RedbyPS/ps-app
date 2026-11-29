@@ -536,6 +536,7 @@ final class Sentry: NSObject {
 
   /// Sleep mode's host for an engage from its AI Sentry mode button (nil: the Tab list's AI button).
   struct SleepHost {
+    let current: () -> Bool
     let display: () -> CGDirectDisplayID?
     let event: (HostEvent) -> Void
     /// Nil: engaged. Else the refusal code (SentryRules.refusal, or "engaged" when it already was).
@@ -573,7 +574,7 @@ final class Sentry: NSObject {
           self.send(refused: r); sleep?.done(r); return
         }
         // From Sleep mode: it must still be up (Esc or Wake up may have come while the power was read).
-        if let sleep, !SleepScreen.shared.isUp { psLog("PS sentry: not engaged, Sleep mode went"); sleep.done("gone"); return }
+        if let sleep, !sleep.current() { psLog("PS sentry: not engaged, Sleep mode went"); sleep.done("gone"); return }
         self.engage(p, sleep: sleep)
         sleep?.done(nil)
       }
@@ -866,6 +867,7 @@ final class Sentry: NSObject {
   /// The developer's Esc rule: Esc leaves the PS cover and locks the Mac at once (the keep awake stays on).
   func escape() {
     dispatchPrecondition(condition: .onQueue(.main))
+    if underSleep, SleepScreen.shared.isUp { SleepScreen.shared.escape(); return }
     guard phase == .covered else { return }
     psLog("PS sentry: Esc, locking the Mac")
     lockMac("esc")
