@@ -13,7 +13,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, 
 import { createPortal } from "react-dom";
 import { PS, psPost, usePsSettings } from "../ps";
 import { sfx } from "../ui/sfx";
-import type { IslandPrefs } from "../core/island";
+import { islandLookEdit, type IslandPrefs, type IslandPrefsPatch } from "../core/island";
 import { feature } from "../core/features";
 import { PROGRESS_FEATURE } from "../core/islandprogress";
 import { ProgressBody, ProgressSwitch } from "./IslandProgressSettings";
@@ -25,7 +25,7 @@ import "./islandsettings.css";
 
 /** Saves a change to the island's settings (the caller's own save: the Tab list's or Settings'). Silent: the rows make
  *  their own click sound (the look editor saves while sliding, so it makes none). */
-export type IslandSave = (p: Partial<IslandPrefs>) => void;
+export type IslandSave = (p: IslandPrefsPatch) => void;
 
 export const ISLAND_MODES: { id: IslandPrefs["mode"]; label: string; hint: string }[] = [
   { id: "notch", label: "Around the notch", hint: "Grows out of the camera notch" },
@@ -94,7 +94,7 @@ export function IslandSectionRows({ id, prefs, save, edit, setEdit }: { id: IslS
   };
   if (id === "look") return edit ? (
     <IslandLookEditor key={edit} kind={edit} pill={prefs.pill} notch={prefs.notch} onBack={() => setEdit(null)}
-      onSave={(k, look) => save({ mode: k, [k]: look })} />
+      onSave={(...edit) => save(islandLookEdit(...edit))} />
   ) : (<>
     <div className="isw-shapes" role="radiogroup" aria-label="Shape">
       {ISLAND_MODES.map((m) => (

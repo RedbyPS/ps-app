@@ -26,7 +26,16 @@ export function feedOfAccount(account: unknown): string {
 export const isFeedSource = (src: unknown) => typeof src === "string" && /^calendar:[a-z0-9]{4,24}$/.test(src);
 
 type Doc = { data: CalendarSnap };
-const newest = <D extends Doc>(list: D[]) => [...list].sort((a, b) => (b.data.at || "").localeCompare(a.data.at || ""))[0] ?? null;
+const stamp = (at: unknown): number => {
+  const t = typeof at === "string" ? Date.parse(at) : NaN;
+  return Number.isFinite(t) ? t : -Infinity;
+};
+/** Fractional-second and whole-second ISO strings must compare as dates, never as strings. */
+export const calendarNewerFirst = (a: Doc, b: Doc): number => {
+  const x = stamp(a.data.at), y = stamp(b.data.at);
+  return x === y ? 0 : x > y ? -1 : 1;
+};
+const newest = <D extends Doc>(list: D[]) => [...list].sort(calendarNewerFirst)[0] ?? null;
 /** The usual calendar copy (never one linked to a single panel). */
 export function mainCalendar<D extends Doc>(list: D[]): D | null {
   return newest(list.filter((d) => feedOfAccount(d.data.account) === ""));

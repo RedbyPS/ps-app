@@ -27,7 +27,7 @@ import { noteDevice } from "./whatsnew";
 import { sealForPhone, type LinkPayload, type MacSide } from "./phonepair";
 import { forgetPhoneKeys, readPhoneKeys, savePhoneKeys } from "./phonekeys";
 import { checkDue, phoneVerdict, setStay, shouldKeep, stayOn } from "./phonestay";
-import { feedOfAccount, isFeedSource, okFeedId } from "./calfeeds";
+import { calendarNewerFirst, feedOfAccount, isFeedSource, okFeedId } from "./calfeeds";
 import { lowPower } from "./lowpower.ts";
 import { heldLog, heldWords, isQuotaRefusal, nextTry, refusedAgain, sendable, type Held } from "./refused.ts";
 
@@ -1648,9 +1648,9 @@ async function applyCalendar(p: CalendarSnap & { kind?: string }) {
   // V1.55: another Google calendar the developer linked to one Meetings panel (account "feed:<id>") keeps its own copy beside the
   // usual one; the usual one (his Google calendar, or the Mac's Calendar) replaces only the usual one (core/calfeeds.ts).
   const mine = feedOfAccount(p.account);
-  const all = docs<CalendarSnap>("calendar").filter((d) => feedOfAccount(d.data.account) === mine).sort((x, y) => (y.data.at || "").localeCompare(x.data.at || ""));
+  const all = docs<CalendarSnap>("calendar").filter((d) => feedOfAccount(d.data.account) === mine).sort(calendarNewerFirst);
   const ex = all[0];
-  if (ex && Date.parse(ex.data.at || "") > Date.parse(p.at || "")) return;
+  if (ex && calendarNewerFirst(ex, { data: p }) < 0) return;
   const { kind: _k, ...snap } = p;
   if (ex && JSON.stringify({ ...ex.data, at: "" }) === JSON.stringify({ ...snap, at: "" })) { for (const old of all.slice(1)) await remove(old.id); return; }
   const rid = await put<CalendarSnap>("calendar", snap, { id: ex?.id, ws: null });

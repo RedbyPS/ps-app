@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 const O = await import("../src/core/offswitches.ts");
 const Q = await import("../src/core/squadauto.ts");
 const I = await import("../src/core/settingsindex.ts");
+const L = await import("../src/core/island.ts");
 const rd = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 let n = 0;
@@ -68,7 +69,12 @@ ok("Dynamic Island: Settings has Off, the same settings.island.mode as the islan
   const p = rd("../src/views/IslandSettings.tsx");
   assert.match(p, /\{ id: "off", label: "Off", hint: "No island" \}/);
   assert.match(p, /save\(\{ mode: m\.id \}\)/);
-  assert.match(rd("../src/views/PsSettings.tsx"), /<IslandSettingsPage prefs=\{prefs\} save=\{\(p\) => save\(\{ island: \{ \.\.\.prefs, \.\.\.p \} \}\)\} \/>/);
+  const chosen = L.islandPrefs({ mode: "notch", notch: { fill: "#ffffff" } });
+  const off = L.patchIslandPrefs(chosen, { mode: "off" });
+  assert.equal(off.mode, "off");
+  assert.equal(off.notch.fill, "#ffffff", "turning the island off does not forget its colour");
+  assert.equal(L.patchIslandPrefs(off, { mode: "notch" }).notch.fill, "#ffffff");
+  assert.match(rd("../src/views/PsSettings.tsx"), /<IslandSettingsPage prefs=\{prefs\} save=\{\(p\) => save\(\{ island: p \} as Partial<Settings>\)\} \/>/);
 });
 
 ok("Claude Code hook: tools start Off and say what On does", () => {

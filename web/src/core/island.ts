@@ -38,6 +38,14 @@ export const TASK_ONLY_FEATURE = "island-task-only";
 export interface IslandPrefs { mode: IslandMode; idle: "next" | "none"; pill: PillLook; notch: NotchLook; hide: number; cards: boolean; top: CardKind[]; fsMove: boolean; tickSide: TickSide; sounds: boolean;
   /** PS 1.77 progress check-ins and task timers (core/islandprogress.ts): on by default. */
   progress: ProgressPrefs }
+/** An editor sends only what the person touched, not the look it opened with. */
+export type IslandPrefsPatch = Omit<Partial<IslandPrefs>, "pill" | "notch" | "progress"> & {
+  pill?: Partial<PillLook>; notch?: Partial<NotchLook>; progress?: Partial<ProgressPrefs>;
+};
+export type IslandLookEdit = ["pill", Partial<PillLook>] | ["notch", Partial<NotchLook>];
+export function islandLookEdit(...[kind, look]: IslandLookEdit): IslandPrefsPatch {
+  return kind === "pill" ? { pill: look } : { notch: look };
+}
 /** The kinds of card, as ps-mac NoteDropCore.swift (NoteDrop.kinds, NoteDrop.kind) sorts them. red: only the developer's account
  *  ever gets them (his Gmail and Instantly feeds), so nobody else is shown the choice. */
 export type CardKind = "mail" | "chats" | "leads" | "meetings" | "network" | "mac" | "reminders" | "update" | "helper" | "notes" | "sound";
