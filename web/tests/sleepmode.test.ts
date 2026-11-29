@@ -352,7 +352,7 @@ ok("every new sentence has no em or en dash", () => {
   }
 });
 ok("the settings are checked on the way in (ps.ts cleanLooks) and saved in the vault settings", () => {
-  assert.match(src("src/ps.ts"), /o\.sleepMode = cleanSleepMode\(p\.sleepMode\)/);
+  assert.match(src("src/ps.ts"), /o\.sleepMode = sleepLookPatch\(p\.sleepMode, settingsData\(vaultStore.get\(\)\)\)/);
   assert.match(src("src/core/model.ts"), /sleepMode\?: SleepModePrefs/);
 });
 ok("the button sits at the end of the list, next to Resurrect, and its settings show for everyone", () => {
@@ -753,5 +753,16 @@ ok("authenticated native wake retains the original sleep start after the clock g
   assert.equal(M.macWakeEvent({ stopped: "wake", woke: null }, 1000), null);
   assert.equal(M.macWakeEvent({ stopped: "locked", woke: 9000 }, 1000), null);
   assert.equal(M.macWakeEvent({ stopped: "esc", woke: 9000 }, 1000), null);
+});
+await M.persistMacWake(9000, 1000, TB, async () => { throw new Error("fake write failure"); }).then(ok => assert.equal(ok, false));
+let recovered: import("../src/core/fitness.ts").OpenSleep | null = null;
+assert.equal(await M.persistMacWake(9000, 1000, TB, async change => { recovered = change(recovered); }), true, "replay durably recovers a missing open sleep");
+assert.equal(recovered?.paused, new Date(9000).toISOString());
+assert.equal(await M.persistMacWake(9000, null, TB, async change => { assert.equal(change(null), null); }), false, "a wake lacking its start is not acknowledged");
+assert.equal(await M.persistMacWake(9000, 1000, TB, async change => { assert.equal(change({ at: new Date(2000).toISOString(), tz: TB }), null); }), true, "stale wake cannot pause another sleep");
+ok("native wake waits for durable main save rather than optimistic overlay write", () => {
+  assert.match(src("src/sleepmode/engine.ts"), /if \(id && durable\) psPost\(\{ type: "sleep:wakeSeen"/);
+  assert.match(src("../mac/Sources/SleepScreen.swift"), /if type == "sleep:wakeSeen", wakeResult.entry\?\.value.durable == true/);
+  assert.match(src("src/sleepmode/wake-relay.ts"), /persistMacWake\(wake.at, wake.since, homeTz\(\), change => savePrefs/);
 });
 console.log(`\n${n} passed`);

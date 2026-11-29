@@ -381,6 +381,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if MINECRAFT_ENABLED { PowerWatch.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"]) }   // off: no power watch at all (MinecraftSwitch.swift)
     // Sleep mode (Sources/SleepScreen.swift, V1.40): its state goes to both pages; the Tab list goes away while it is up,
     // and comes back pinned after Wake up (Touch ID or the Mac password) so the sleep can be confirmed there.
+    SleepScreen.shared.writeOnce = { [weak self] json in self?.sendToMain(json) }
     SleepScreen.shared.deliver = { [weak self] js in for w in [self?.overlay, self?.main] { w?.evaluateJavaScript(js, completionHandler: nil) } }
     SleepScreen.shared.onOpen = { [weak self] in self?.hideOverlay(force: true, giveBack: false) }
     // V1.41: Esc left Sleep mode without Touch ID, so PS locks. Tab is refused at once (vaultUnlocked off here too),
@@ -967,6 +968,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if why != updateWait { updateWait = why; psLog("PS update: newer web build, waiting (\(why))") }
     }
     if selfTest { return wait("self test") }
+    if sleepUp || Sentry.shared.engaged || SleepScreen.shared.hasPendingDelivery { return wait("Sleep or Sentry mode") }
     if let why = App.reloadBlocker(listUp: shown || kept, remembered: Remember.cachedExists,
                                    active: NSApp.isActive, sinceKey: Date().timeIntervalSince(lastKeyAt)) { return wait(why) }
     // Text typed into a box and not saved yet (only whether one exists, never what it says).
@@ -1264,8 +1266,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   ///    open the list goes and the keyboard goes back to the app you were in.
   ///  - The page busy or broken (no answer in EscRules.pageWait) or Esc pressed 3 times quickly: the list goes anyway.
   func escKey() {
-    if Sentry.shared.isUp { Sentry.shared.escape(); return }   // V1.48: Esc locks the Mac at once (Sentry.swift)
     if SleepScreen.shared.isUp { SleepScreen.shared.escape(); return }
+    if Sentry.shared.isUp { Sentry.shared.escape(); return }   // V1.48: Esc locks the Mac at once (Sentry.swift)
     if HelperAlert.shared.escape() { return }   // V1.49: the restart helper pop up closes (until the next check)
     if TabBlocked.shared.escape() { return }   // PS 1.70: the Tab blocked card closes
     if Soundboard.shared.escape() { return }   // V1.47: a timed Soundboard play ringing stops first
@@ -1302,8 +1304,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   /// (1Password and Signal included) is ever seen here. True: the Esc was PS's and is used up.
   func localEsc(_ e: NSEvent) -> Bool {
     guard e.type == .keyDown, e.keyCode == 53 else { return false }
-    if Sentry.shared.isUp { Sentry.shared.escape(); return true }   // V1.48 Sentry mode: Esc locks the Mac at once
     if SleepScreen.shared.isUp { SleepScreen.shared.escape(); return true }
+    if Sentry.shared.isUp { Sentry.shared.escape(); return true }   // V1.48 Sentry mode: Esc locks the Mac at once
     if HelperAlert.shared.escape() { return true }   // V1.49: the restart helper pop up
     if TabBlocked.shared.escape() { return true }   // PS 1.70: the Tab blocked card
     if Soundboard.shared.escape() { return true }   // V1.47: a timed Soundboard play ringing
@@ -1464,6 +1466,20 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if (fromMain || fromOverlay) && AlarmListStore.shared.handle(type, msg) { return }   // V1.47 alarm playlists
     if (fromMain || fromOverlay) && type.hasPrefix("rem:") && Reminders.shared.handle(type, msg) { return }    // reminders: own sounds, Test (Reminders.swift)    // V1.44 alarm sound: own sound, Test (SleepSound.swift)
     if fromMain && type.hasPrefix("posture:") && Posture.shared.handle(type, msg) { return }    // the Posture reminder: sensor on or off, show, hide (Sources/Posture.swift, PS 1.65)
+    // The authenticated alarm writer ACK can only come from the actual main page, not another view treated as main.
+    if type == "sleep:writeOnce" || type == "sleep:writeWake" { return } // native-only events, never forwarded from a webview
+    if type == "sleep:onceSaved" || type == "sleep:wakeSaved" || type == "sleep:writerReady" {
+      if message.webView === main {
+        if type == "sleep:onceSaved" { SleepScreen.shared.onceSaved(msg) }
+        else if type == "sleep:wakeSaved" { SleepScreen.shared.wakeSaved(msg) }
+        else { SleepScreen.shared.writerReady() }
+      }
+      return
+    }
+    if type == "sleep:onceSeen" || type == "sleep:wakeSeen" {
+      if fromOverlay { SleepScreen.shared.acknowledge(type, msg) }
+      return
+    }
     if (fromMain || fromOverlay) && SleepScreen.shared.handle(type, msg) { return }   // sleep:* Sleep mode (SleepScreen.swift, V1.40)
     if (fromMain || fromOverlay) && Sentry.shared.handle(type, msg) { return }   // sentry:* Sentry mode (Sentry.swift, V1.48)
     if (fromMain || fromOverlay) && ProtonBridge.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // proton:* Proton Mail through Bridge (ProtonBridge.swift, PS 1.65)

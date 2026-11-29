@@ -471,6 +471,76 @@ final class SleepScreen: NSObject {
   var sys: SleepSystem = UpdatePaths.test ? .test : .real
   /// Set by main.swift: hands a JS line to both pages. Main thread.
   var deliver: ((String) -> Void)?
+  /// Main page only, never relayed from the overlay. It owns the encrypted settings writer.
+  var writeOnce: ((String) -> Void)?
+  private struct OnceWrite { let json: String; let done: (String?, String?) -> Void }
+  private var onceWrite = SleepOnce.Replay<OnceWrite>()
+  private var onceResult = SleepOnce.Replay<String>()
+  private struct WakeDelivery { var event: String; let request: String; var durable: Bool }
+  private var wakeResult = SleepOnce.Replay<WakeDelivery>()
+  private var onceNote: (text: String, until: Double)?
+  var hasPendingDelivery: Bool { onceWrite.entry != nil || onceResult.entry != nil || wakeResult.entry != nil }
+  private func requestId() -> String { String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(24)) }
+  private func event(_ json: String) { deliver?("window.__psSleep && window.__psSleep(\(json))") }
+  private func json(_ value: [String: Any]) -> String? {
+    guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) else { return nil }
+    return String(data: data, encoding: .utf8)
+  }
+  private func replayResults() {
+    if let w = wakeResult.entry { event(w.value.event); if !w.value.durable { writeOnce?(w.value.request) } }
+    if let o = onceResult.entry { event(o.value) }
+  }
+  private func rememberWake(_ at: Double, since: Double?) {
+    let id = requestId()
+    var m: [String: Any] = ["wakeId": id, "stopped": "wake", "woke": at]
+    if let since { m["wakeSince"] = since }
+    m["wakeDurable"] = false
+    guard let j = json(m) else { return }
+    m["type"] = "sleep:writeWake"
+    guard let request = json(m) else { return }
+    wakeResult.keep(id, WakeDelivery(event: j, request: request, durable: false))
+    event(j); writeOnce?(request)
+  }
+  private func resultOnce(id: String, note: String?, expected: String?, resumeSince: Double?, remember: Bool = true) {
+    var m: [String: Any] = ["onceResultId": id, "onceNote": note.map { $0 as Any } ?? NSNull(), "onceExpected": expected.map { $0 as Any } ?? NSNull()]
+    if let resumeSince, note == nil { m["resumeSince"] = resumeSince; m["resumeUntil"] = Date().timeIntervalSince1970 * 1000 + 40_000 }
+    if let j = json(m) { if remember { onceResult.keep(id, j) }; event(j) }
+  }
+  private func saveAuthenticatedOnce(_ act: SleepOnce.Act, id: String, done: @escaping (String?, String?) -> Void) {
+    guard onceWrite.entry == nil, let value = SleepOnce.json(act), let data = value.data(using: .utf8),
+      var m = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { done("An alarm change is already being saved.", nil); return }
+    m["type"] = "sleep:writeOnce"; m["id"] = id; m["at"] = Date().timeIntervalSince1970 * 1000
+    guard let j = json(m) else { done("Your alarm change could not be saved. Try again.", nil); return }
+    onceWrite.keep(id, OnceWrite(json: j, done: done))
+    writeOnce?(j)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
+      self?.onceWrite.take(id)?.done("Could not confirm the alarm change. Check your alarm settings.", nil)
+    }
+  }
+  /// Main page ACK only (the native dispatcher checks the actual WKWebView instance).
+  func onceSaved(_ msg: [String: Any]) {
+    guard let id = SleepOnce.okAuthId(msg["id"]), let w = onceWrite.take(id) else { return }
+    let note = (msg["note"] as? String).map { String($0.prefix(180)) }
+    let expected = (msg["expected"] as? String).map { String($0.prefix(4096)) }
+    w.done(note ?? (expected == nil ? "Could not confirm the alarm change. Check your alarm settings." : nil), expected)
+  }
+  func writerReady() {
+    if let w = onceWrite.entry { writeOnce?(w.value.json) }
+    if let w = wakeResult.entry, !w.value.durable { writeOnce?(w.value.request) }
+  }
+  func wakeSaved(_ msg: [String: Any]) {
+    guard msg["ok"] as? Bool == true, let id = SleepOnce.okAuthId(msg["id"]), var w = wakeResult.entry?.value,
+      wakeResult.entry?.id == id, let data = w.event.data(using: .utf8),
+      var m = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+    m["wakeDurable"] = true
+    guard let j = json(m) else { return }
+    w.event = j; w.durable = true; wakeResult.keep(id, w); event(j)
+  }
+  func acknowledge(_ type: String, _ msg: [String: Any]) {
+    guard let id = SleepOnce.okAuthId(msg["id"]) else { return }
+    if type == "sleep:wakeSeen", wakeResult.entry?.value.durable == true { _ = wakeResult.take(id) }
+    if type == "sleep:onceSeen" { _ = onceResult.take(id) }
+  }
   /// Set by main.swift: Wake up passed Touch ID, show the Tab list (pinned) for the sleep to confirm.
   var onWoke: (() -> Void)?
   /// Set by main.swift: the Tab list goes away when Sleep mode opens.
@@ -582,7 +652,7 @@ final class SleepScreen: NSObject {
     case "sleep:stop":
       // V1.52: while Sentry mode protects it, the page (a Wake up on another device) never leaves the Mac open.
       if protected { psLog("PS sleep: the page asked to stop while protected, the lock screen opens"); guardian?.leave("page") } else { close(why: "page") }
-    case "sleep:get": send()
+    case "sleep:get": send(); replayResults()
     // V1.43 breaks: "Go back to sleep?" needs the Tab list up (pinned, like after Wake up), and the page asks how long
     // the Mac has been idle to end an unanswered break at the last moment of activity.
     case "sleep:show": if !isUp { onWoke?() }
@@ -592,6 +662,9 @@ final class SleepScreen: NSObject {
       psLog("PS sleep: alarms with Sleep mode off \(alarmPlan.map { "\($0.rings.count)" } ?? "off")")
       scheduleAlarm()
     // PS 1.65: the page (Settings) asks for Touch ID or the Mac password and gets authOk back.
+    case "sleep:editOnce":
+      guard let id = SleepOnce.okAuthId(msg["id"]), let act = SleepOnce.parseAct(msg["once"]) else { return true }
+      pageEditOnce(id, act: act)
     case "sleep:auth":
       guard let id = SleepOnce.okAuthId(msg["id"]) else { psLog("PS sleep: sleep:auth with a bad id"); return true }
       pageAuth(id: id, reason: SleepOnce.cleanReason((msg["reason"] as? String) ?? ""))
@@ -645,6 +718,7 @@ final class SleepScreen: NSObject {
   private func open(_ p: SleepPlanN) {
     guard let screen = sys.mouseScreen() else { psLog("PS sleep: no screen"); send(); return }
     screenGeneration &+= 1; pendingStart &+= 1
+    if !p.alarmOnly { wakeResult.clear() }
     authBehind = false; dimState = SleepRules.DimState()
     plan = p; done = alarmFired; ring = nil; dawn = nil; lightDark = false; peekUntil = Date().timeIntervalSince1970 * 1000 + 8000
     onOpen?()
@@ -728,7 +802,8 @@ final class SleepScreen: NSObject {
     sys.kiosk(false)
     psLog("PS sleep: off (\(why))")
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.scheduleAlarm() }
-    send(stopped: why == "page" || (guardClosing && ["wake", "customise", "settings", "security", "once"].contains(why)) ? nil : why, woke: guardClosing ? nil : woke)
+    send(stopped: why == "page" || why == "wake" || (guardClosing && ["customise", "settings", "security", "once"].contains(why)) ? nil : why)
+    if !guardClosing, why == "wake", let woke { rememberWake(woke, since: plan?.since) }
     NSAnimationContext.runAnimationGroup({ $0.duration = 0.35; w.animator().alphaValue = 0 }, completionHandler: { [weak self] in
       if w.isKeyWindow { w.resignKey() }
       w.orderOut(nil)
@@ -748,9 +823,9 @@ final class SleepScreen: NSObject {
     }
   }
   /// Called only after Sentry reports an actual unlock or successful system authentication.
-  func afterGuardUnlock(_ why: String, woke: Double?) {
-    guard !isUp else { return }
-    send(stopped: why, woke: woke)
+  func afterGuardUnlock(_ why: String, woke: Double?, since: Double? = nil) {
+    guard !isUp || plan?.alarmOnly == true else { return }
+    if why == "wake", let woke { rememberWake(woke, since: since ?? plan?.since) } else { send(stopped: why) }
     showAfterWake(why)
   }
 
@@ -1140,23 +1215,27 @@ final class SleepScreen: NSObject {
   @objc private func onceTimeChanged() { armOnceIdle() }
 
   private func onceChoose(_ act: SleepOnce.Act) {
-    guard !asking, guardian?.isBusy != true, let o = plan?.once, let since = plan?.since else { return }
+    guard !asking, onceWrite.entry == nil, onceResult.entry == nil, guardian?.isBusy != true, let o = plan?.once, let since = plan?.since else { return }
+    let id = requestId(), gen = screenGeneration
     if protected {
-      // A separate real lock/unlock is intentional. Never lower a Sentry cover for a local authentication sheet.
       guardian?.authorizeOnce { [weak self] ok in
-        guard let self, let js = SleepOnce.gate(authPassed: ok, act) else { return }
-        self.deliver?("window.__psSleep && window.__psSleep(Object.assign(\(js), {resumeAfterOnce:true,resumeSince:\(since)}))")
-        self.showAfterWake("settings")
+        guard let self, ok else { return }
+        self.saveAuthenticatedOnce(act, id: id) { [weak self] note, expected in
+          self?.resultOnce(id: id, note: note, expected: expected, resumeSince: since)
+          self?.showAfterWake("settings")
+        }
       }
       return
     }
     onceAuth(reason: SleepOnce.reason(for: act, words: o.words)) { [weak self] ok, _ in
-      guard let self, self.isUp else { return }
-      if let js = SleepOnce.gate(authPassed: ok, act) {
-        psLog("PS sleep: Just tomorrow, a choice passed Touch ID")
-        self.deliver?("window.__psSleep && window.__psSleep(\(js))")
-        self.onceConfirm()
-        self.closeOnce(animated: true)
+      guard let self, self.isUp, self.screenGeneration == gen else { return }
+      if ok {
+        self.saveAuthenticatedOnce(act, id: id) { [weak self] note, expected in
+          guard let self, self.isUp, self.screenGeneration == gen else { return }
+          if let note { self.onceNote = (note, Date().timeIntervalSince1970 * 1000 + 8000); self.poke(); self.armOnceIdle() }
+          else { self.onceConfirm(); self.closeOnce(animated: true) }
+          self.resultOnce(id: id, note: note, expected: expected, resumeSince: nil)
+        }
       } else {
         psLog("PS sleep: Just tomorrow, not passed, nothing sent")
         if let b = self.onceBox, !self.sys.reduceMotion() {
@@ -1165,6 +1244,17 @@ final class SleepScreen: NSObject {
           b.layer?.add(k, forKey: "shake")
         }
         self.armOnceIdle()
+      }
+    }
+  }
+  /// The settings row submits the exact intent for normal owner authentication; no generic settings write is granted.
+  private func pageEditOnce(_ id: String, act: SleepOnce.Act) {
+    guard !isUp, onceWrite.entry == nil, onceResult.entry == nil, !onceLatch.busy else { resultOnce(id: id, note: "An alarm change is already being saved.", expected: nil, resumeSince: nil, remember: false); return }
+    onceAuth(reason: act == .undo ? "Restore your usual alarm" : "Change your next alarm") { [weak self] ok, _ in
+      guard let self else { return }
+      guard ok else { self.resultOnce(id: id, note: "Alarm unchanged. Unlock to try again.", expected: nil, resumeSince: nil); return }
+      self.saveAuthenticatedOnce(act, id: id) { [weak self] note, expected in
+        self?.resultOnce(id: id, note: note, expected: expected, resumeSince: nil)
       }
     }
   }
@@ -1570,6 +1660,8 @@ final class SleepScreen: NSObject {
     battery.stringValue = gl?.battery ?? (onBattery ? p.word("battery", "On battery. Plug in to keep Sleep mode on all night. It stops at 20%.") : "")
     battery.textColor = SleepScreen.glow(0.7)
     hint.stringValue = lit && !p.alarmOnly ? (gl?.hint ?? p.word("locked", "Wake up asks for Touch ID or your Mac password.")) : ""
+    if let note = onceNote, note.until > now { hint.stringValue = note.text }
+    else { onceNote = nil }
     hint.textColor = ink(b * 0.436)
     guardian?.draw(plan: p, lit: lit, ink: ink(1), drift: dr)
     if let dim = dimButton {

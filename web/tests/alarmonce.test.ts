@@ -199,4 +199,37 @@ await ok("registered: feature, Sleep settings row, tour step, no dashes in the w
   // and Sleep settings lets that row take the Esc first (one Esc, one layer)
   assert.ok(readFileSync(new URL("../src/views/SleepSettings.tsx", import.meta.url), "utf8").includes("|| onceRowOpen()"));
 });
+await ok("main-only writer returns ACK only after saved, and replay does not move a new morning", async () => {
+  let current: { sleepMode?: ReturnType<typeof M.prefsOf> } = { sleepMode: { alarms: base } };
+  let finish!: () => void, acked = false;
+  const save = async (change: (s: typeof current) => typeof current | null) => { const patch = change(current); await new Promise<void>(r => { finish = r; }); if (patch) current = { ...current, ...patch }; };
+  const first = M.persistMacOnce({ kind: "later", mins: 60 }, night, TZ, save, () => true).then(r => { acked = true; return r; });
+  await Promise.resolve(); assert.equal(acked, false); assert.equal(current.sleepMode?.once, undefined);
+  finish(); const r = await first;
+  assert.equal(r.note, null); assert.equal(r.expected, JSON.stringify(M.sleepModeOf(current).once));
+  const replay = M.persistMacOnce({ kind: "later", mins: 60 }, night, TZ, save, () => true); finish();
+  assert.deepEqual(await replay, r);
+  const fail = await M.persistMacOnce({ kind: "skip" }, night, TZ, async () => { throw new Error("fake write failure"); }, () => true);
+  assert.ok(fail.note); assert.equal(fail.expected, null);
+});
+await ok("ordinary overlay Settings cannot set or clear an authenticated override", () => {
+  const chosen = O.onceChoose(base, null, night, TZ, { kind: "skip" });
+  assert.ok(chosen && typeof chosen === "object");
+  assert.equal(M.sleepLookPatch({ alarms: base, once: chosen }, {}).once, null);
+  assert.deepEqual(M.sleepLookPatch({ alarms: base, once: null }, { sleepMode: { alarms: base, once: chosen } }).once, chosen);
+});
+await ok("Mac actual relay and reconstructed-overlay ACK wiring", () => {
+  const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
+  const mac = src("../../mac/Sources/main.swift"), sleep = src("../../mac/Sources/SleepScreen.swift"), ps = src("../src/ps.ts"), engine = src("../src/sleepmode/engine.ts"), once = src("../src/sleepmode/once.ts");
+  assert.match(mac, /SleepScreen.shared.writeOnce = .*sendToMain/);
+  assert.match(mac, /if message.webView === main \{\s+if type == "sleep:onceSaved"/);
+  assert.match(sleep, /case "sleep:get": send\(\); replayResults\(\)/);
+  assert.match(sleep, /func writerReady\(\) \{\s+if let w = onceWrite.entry/);
+  assert.match(sleep, /guard let id = SleepOnce.okAuthId\(msg\["id"\]\), let w = onceWrite.take\(id\)/);
+  assert.match(ps, /type === "sleep:writeOnce".*writeMacOnce/);
+  assert.match(once, /return persistMacOnce\(c, at, localTz\(\), saveSettings/);
+  assert.match(once, /const answer = await result;\s+psPost\(\{ type: "sleep:onceSaved"/);
+  assert.match(engine, /JSON.stringify\(sleepModeOf\(settingsData\(vaultStore.get\(\)\)\).once\) !== r.expected/);
+  assert.match(engine, /type: "sleep:wakeSeen"/);
+});
 console.log(`\n${n} passed`);

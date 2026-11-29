@@ -867,6 +867,7 @@ final class Sentry: NSObject {
   /// The developer's Esc rule: Esc leaves the PS cover and locks the Mac at once (the keep awake stays on).
   func escape() {
     dispatchPrecondition(condition: .onQueue(.main))
+    if underSleep, SleepScreen.shared.isUp { SleepScreen.shared.escape(); return }
     guard phase == .covered else { return }
     psLog("PS sentry: Esc, locking the Mac")
     lockMac("esc")

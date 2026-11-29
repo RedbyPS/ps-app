@@ -159,6 +159,9 @@ enum SleepSentryRules {
   /// lock screen; otherwise Touch ID or the password (Sleep's own lock), or at once when that is switched off.
   enum Leave: Equatable { case lockScreen, touchID, now }
   static func leave(protected: Bool, lock: Bool) -> Leave { protected ? .lockScreen : lock ? .touchID : .now }
+  /// Esc always replaces a pending wake/edit, even after the lock request started.
+  static func leaveReason(_ current: String?, requested: String) -> String { requested == "esc" ? "esc" : current ?? requested }
+  static func onceAuthorized(exit: String, sentryEnd: String) -> Bool { exit == "once" && SentryRules.endCancelsRestart(sentryEnd) }
   /// The reason Sentry gets for the lock: Esc is Esc, everything else is the person leaving (Unlock).
   static func lockWhy(_ sleepWhy: String) -> String { sleepWhy == "esc" ? "esc" : "unlock" }
   /// Sleep's close once macOS says locked and nothing on the sleep screen asked (Sentry locked for its own reason:

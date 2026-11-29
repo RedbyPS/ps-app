@@ -131,9 +131,17 @@ check("Sentry ended while the screen was up: Touch ID on the fallback is a wake"
 check("Esc and a lock Sentry made for its own reason lock PS too; a wake does not", SleepSentryRules.locksPS("esc") && SleepSentryRules.locksPS("locked") && !SleepSentryRules.locksPS("wake") && !SleepSentryRules.locksPS("sentryBattery"))
 check("protected Just tomorrow uses real lock; only an authenticated end commits the edit", SleepSentryRules.lockWhy("once") == "unlock"
       && !SentryRules.endCancelsRestart("locked") && !SentryRules.endCancelsRestart("battery")
-      && ss.contains("let accepted = authenticated && exit.why == \"once\"") && ss.contains("done(accepted)"))
-check("wake prompts are delivered from authenticated end, not the lock notification", ss.contains("afterLock = (why, at)")
+      && ss.contains("let accepted = SleepSentryRules.onceAuthorized(exit: exit.why, sentryEnd: w)") && ss.contains("done(accepted)"))
+check("wake prompts are delivered from authenticated end, not the lock notification", ss.contains("afterLock = (why, at, SleepScreen.shared.plan?.since)")
       && ss.contains("} else if authenticated, [\"wake\", \"customise\", \"settings\", \"security\"].contains(exit.why)"))
+check("Esc during a protected lock cancels the pending wake or edit even after unlock", {
+  let edit = SleepSentryRules.leaveReason("once", requested: "esc")
+  let wake = SleepSentryRules.leaveReason("wake", requested: "esc")
+  return edit == "esc" && wake == "esc" && !SleepSentryRules.onceAuthorized(exit: edit, sentryEnd: "unlock")
+    && SleepSentryRules.onceAuthorized(exit: "once", sentryEnd: "unlock")
+    && !SleepSentryRules.onceAuthorized(exit: "once", sentryEnd: "battery")
+    && !SleepSentryRules.onceAuthorized(exit: "once", sentryEnd: "locked")
+}())
 check("a Wake up through the lock screen still cancels the restart (a real unlock ends Sentry)", SentryRules.endCancelsRestart("unlock") && !SentryRules.endCancelsRestart("esc"))
 
 // ---------- the battery rule swap ----------

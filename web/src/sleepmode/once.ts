@@ -9,9 +9,9 @@ import { vaultStore } from "../core/vault";
 import { settingsData } from "../core/select";
 import { saveSettings } from "../core/actions";
 import { feature } from "../core/features";
-import { psPost } from "../ps";
+import { psPost, psInOverlay } from "../ps";
 import { gosPost } from "../gos/bridge";
-import { prefsOf, sleepModeOf } from "../core/sleepmode";
+import { persistMacOnce, prefsOf, sleepModeOf } from "../core/sleepmode";
 import { ONCE_FEATURE, ONCE_NOTES, onceChoose, onceSpent, onceView, onceWords, withOwner, type Authenticator, type OnceChoice, type OwnerAnswer } from "../core/alarmonce";
 import type { Settings } from "../core/model";
 
@@ -69,22 +69,71 @@ export async function changeOnce(choice: OnceChoice, auth: Authenticator, now = 
   return r.ok ? r.value : ONCE_NOTES[r.why];
 }
 /** A choice the Mac or phone screen already checked with its own Touch ID or unlock. Anything malformed is dropped. */
-export async function onceFromShell(m: unknown): Promise<string | null> {
-  if (!onceOn() || !m || typeof m !== "object") return ONCE_NOTES.no;
+function parseShellChoice(m: unknown): OnceChoice | null {
+  if (!m || typeof m !== "object") return null;
   const o = m as Record<string, unknown>;
-  const c: OnceChoice | null = o.act === "skip" ? { kind: "skip" } : o.act === "undo" ? { kind: "undo" }
-    : o.act === "later" && Number.isFinite(Number(o.mins)) ? { kind: "later", mins: Number(o.mins) }
+  return o.act === "skip" ? { kind: "skip" } : o.act === "undo" ? { kind: "undo" }
+    : o.act === "later" && typeof o.mins === "number" && Number.isInteger(o.mins) && o.mins > 0 && o.mins <= 1440 ? { kind: "later", mins: o.mins }
     : o.act === "pick" && typeof o.at === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(o.at) ? { kind: "pick", at: o.at } : null;
-  if (!c) return ONCE_NOTES.no;
+}
+export async function onceFromShell(m: unknown): Promise<string | null> {
+  const c = parseShellChoice(m);
+  if (!onceOn() || !c || psInOverlay()) return ONCE_NOTES.no;
   try { return await applyOnce(c); } catch { return "Your alarm change could not be saved. Try again."; }
+}
+// Mac's settings row asks the native shell to authenticate and save the exact choice, not a settings patch.
+const edits = new Map<string, { done: (n: string | null) => void; timer: number }>();
+export function changeMacOnce(c: OnceChoice): Promise<string | null> {
+  const id = `e${Date.now().toString(36)}${(seq++).toString(36)}`;
+  return new Promise(done => {
+    const timer = window.setTimeout(() => { if (edits.delete(id)) done("Could not confirm the alarm change. Check your alarm settings."); }, 120_000);
+    edits.set(id, { done, timer });
+    const once = c.kind === "later" ? { act: c.kind, mins: c.mins } : c.kind === "pick" ? { act: c.kind, at: c.at } : { act: c.kind };
+    psPost({ type: "sleep:editOnce", id, once });
+  });
+}
+export function macOnceResult(id: string, note: string | null) {
+  const e = edits.get(id);
+  if (e) { edits.delete(id); window.clearTimeout(e.timer); e.done(note); }
+  bump();
+}
+// Runs only in the main page, receiving a native-authorized intent from App.sendToMain. Results are memoized for
+// this page; replay after reload uses the same authorized timestamp and is idempotent on the newest settings.
+const writes = new Map<string, Promise<{ note: string | null; expected: string | null }>>();
+function awaitWriterVault(ms: number): Promise<boolean> {
+  if (vaultStore.get().status === "unlocked") return Promise.resolve(true);
+  return new Promise(resolve => {
+    const finish = (ok: boolean) => { off(); window.clearTimeout(timer); resolve(ok); };
+    const off = vaultStore.subscribe(() => { if (vaultStore.get().status === "unlocked") finish(true); });
+    const timer = window.setTimeout(() => finish(false), ms);
+  });
+}
+export async function writeMacOnce(m: { id?: unknown; once?: unknown; at?: unknown }) {
+  const id = typeof m.id === "string" && /^[A-Za-z0-9_-]{1,24}$/.test(m.id) ? m.id : null;
+  const c = parseShellChoice(m.once), at = m.at;
+  if (!id || psInOverlay() || !c || typeof at !== "number" || !Number.isFinite(at) || Math.abs(Date.now() - at) > 120_000) return;
+  let result = writes.get(id);
+  if (!result) {
+    result = (async () => {
+      if (!await awaitWriterVault(Math.max(0, Math.min(20_000, at + 40_000 - Date.now()))) || !onceOn()) return { note: "Unlock PS to change your alarm.", expected: null };
+      return persistMacOnce(c, at, localTz(), saveSettings, () => vaultStore.get().status === "unlocked");
+    })();
+    writes.set(id, result);
+    window.setTimeout(() => writes.delete(id), 180_000);
+  }
+  const answer = await result;
+  psPost({ type: "sleep:onceSaved", id, ...answer });
 }
 /** Clears a spent override (its morning is over), once, from the device that notices first. */
 let clearing = false;
 export function clearSpentOnce(now = Date.now()) {
   const p = current();
-  if (!p || !p.once || clearing || !onceSpent(p.alarms, p.once, now, localTz())) return;
+  if (psInOverlay() || !onceOn() || !p || !p.once || clearing || !onceSpent(p.alarms, p.once, now, localTz())) return;
   clearing = true;
-  void saveSettings({ sleepMode: prefsOf({ ...p, once: null }) } as Partial<Settings>).catch(() => {}).finally(() => { clearing = false; bump(); });
+  void saveSettings(current => {
+    const latest = sleepModeOf(current);
+    return latest.once && onceSpent(latest.alarms, latest.once, now, localTz()) ? { sleepMode: prefsOf({ ...latest, once: null }) } : null;
+  }).catch(() => {}).finally(() => { clearing = false; bump(); });
 }
 
 /** The Later row is open somewhere: Settings, Sleep mode lets it take Esc first (one Esc, one layer). */

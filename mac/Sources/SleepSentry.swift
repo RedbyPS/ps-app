@@ -274,7 +274,7 @@ final class SleepSentry: NSObject, SleepGuard {
   private var turnedOn = false
   /// Why the person is leaving (and when), until macOS says locked.
   private var leaving: (why: String, at: Double)?
-  private var afterLock: (why: String, at: Double)?
+  private var afterLock: (why: String, at: Double, since: Double?)?
   private var onceDone: ((Bool) -> Void)?
   private var onceGeneration = 0
   private var resumePlan: (plan: SentryPlanN, since: Double, expires: Double)?
@@ -387,7 +387,8 @@ final class SleepSentry: NSObject, SleepGuard {
     if why != "once", let done = onceDone {
       onceDone = nil; onceGeneration &+= 1; leaving = nil; done(false)
     }
-    if leaving == nil { leaving = (why, SleepSentry.now()) }
+    let reason = SleepSentryRules.leaveReason(leaving?.why, requested: why)
+    if leaving?.why != reason { leaving = (reason, SleepSentry.now()) }
     psLog("PS sleep sentry: leaving (\(why)) through the lock screen")
     Sentry.shared.leaveFromSleep(why)
   }
@@ -585,26 +586,26 @@ final class SleepSentry: NSObject, SleepGuard {
       // macOS says locked: this screen goes now, for the reason the person gave (or Sentry's own).
       let why = leaving?.why ?? SleepSentryRules.closeWhy(lockWhy: w)
       let at = leaving?.at ?? SleepSentry.now()
-      afterLock = (why, at)
+      afterLock = (why, at, SleepScreen.shared.plan?.since)
       finish(why)
     case .ended(let w):
-      let exit = afterLock ?? leaving ?? (SleepSentryRules.endWhy(w), SleepSentry.now())
+      let exit = afterLock ?? (leaving?.why ?? SleepSentryRules.endWhy(w), leaving?.at ?? SleepSentry.now(), SleepScreen.shared.plan?.since)
       // A lock notification is NOT an unlock. Only this confirmed end may deliver a wake or edit.
       let authenticated = SentryRules.endCancelsRestart(w)
       let previous = onPlan
-      let since = SleepScreen.shared.plan?.since
+      let since = exit.since
       if SleepScreen.shared.isUp, SleepScreen.shared.plan?.alarmOnly != true { finish(exit.why) }
       leaving = nil; afterLock = nil
       if let done = onceDone {
         onceDone = nil; onceGeneration &+= 1
-        let accepted = authenticated && exit.why == "once"
+        let accepted = SleepSentryRules.onceAuthorized(exit: exit.why, sentryEnd: w)
         if accepted, let previous, let since { resumePlan = (previous, since, SleepSentry.now() + 90_000) }
         done(accepted)
       } else if authenticated, exit.why == "once" {
         // Authorization expired. Nothing changes; show the list for another deliberate try.
         SleepScreen.shared.afterGuardUnlock("settings", woke: nil)
       } else if authenticated, ["wake", "customise", "settings", "security"].contains(exit.why) {
-        SleepScreen.shared.afterGuardUnlock(exit.why, woke: exit.why == "wake" ? exit.at : nil)
+        SleepScreen.shared.afterGuardUnlock(exit.why, woke: exit.why == "wake" ? exit.at : nil, since: exit.since)
       }
       SleepScreen.shared.redraw()
     }

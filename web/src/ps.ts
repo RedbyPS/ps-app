@@ -116,7 +116,7 @@ export function cleanLooks(p: Record<string, unknown>): Partial<Settings> {
   if (p.walkSeen && typeof p.walkSeen === "object") o.walkSeen = mergeWalkSeen(settingsData(vaultStore.get()).walkSeen, p.walkSeen);   // the "what is new" walkthrough steps seen, merged with this vault's newest (core/walkthrough.ts, V1.58)
   if (Array.isArray(p.tmNumPeople)) o.tmNumPeople = cleanPeople(p.tmNumPeople);   // Numerology (views/Numerology.tsx)
   if (p.gym && typeof p.gym === "object") o.gym = gymPrefs(p.gym);                  // the gym reminder (core/gym.ts, Fitness settings)
-  if (p.sleepMode && typeof p.sleepMode === "object") o.sleepMode = cleanSleepMode(p.sleepMode);   // Sleep mode (core/sleepmode.ts, V1.40)
+  if (p.sleepMode && typeof p.sleepMode === "object") o.sleepMode = sleepLookPatch(p.sleepMode, settingsData(vaultStore.get()));   // Sleep mode (core/sleepmode.ts, V1.40)
   if (p.sentry && typeof p.sentry === "object") o.sentry = cleanSentry(p.sentry);                  // Sentry mode (core/sentry.ts, V1.48)
   Object.assign(o, newLooks(p));                                                     // the NEW badge: on, minutes, one clicked away (core/newbadge.ts, V1.33)
   Object.assign(o, cleanTickSoundLooks(p));                                          // the tick sound (core/ticksound.ts, V1.34)
@@ -202,6 +202,8 @@ import { cleanOverdueLook } from "./core/overduelook";
 import { cleanNoteLook } from "./core/notelook";
 import { startNoteLook } from "./notelook";
 import { startScreenPrefs } from "./screenprefs";
+import { writeMacWake } from "./sleepmode/wake-relay";
+import { clearSpentOnce, writeMacOnce } from "./sleepmode/once";
 import { screenRelayMessage, startScreenRelay } from "./second/screenrelay";
 import { startSentryPrefs } from "./sentryprefs";
 import { cleanSeen } from "./core/whatsnew";
@@ -228,7 +230,7 @@ import { startChkWatch } from "./chkwatch";
 import { cleanTimeOp, runTimeOp } from "./core/timesave";
 import { cleanEst, cleanTe } from "./core/timeest";
 import { cleanCheckEvery } from "./core/islandprogress";
-import { cleanSleepMode } from "./core/sleepmode";
+import { sleepLookPatch } from "./core/sleepmode";
 import { dirCardMessage, runSquadOp, squadStore, squadView, startSquad } from "./squad/engine";
 import { boardWake, runBoardOp, startSquadBoard } from "./squad/board";
 import { setGymScreen } from "./squad/presence";
@@ -679,6 +681,8 @@ export function startPsBridge() {
   psPost({ type: "proton:get" });   // PS 1.65: the main window needs the status too (Settings)
   (window as W).__ps = {
     apply(m) {
+      if ((m as { type?: string }).type === "sleep:writeWake") { void writeMacWake(m as unknown as Parameters<typeof writeMacWake>[0]); return; }
+      if ((m as { type?: string }).type === "sleep:writeOnce") { void writeMacOnce(m as unknown as { id?: unknown; once?: unknown; at?: unknown }); return; }
       if (lowPowerShellMessage(m as { type?: string })) return;   // PS 1.65: macOS Low Power Mode went on or off (src/lowpower.ts)
       if (localKeyMessage(m as { type?: string })) return;   // local first: the Keychain's answer for the local vault key (src/core/localholders.ts)
       if (protonShellMessage(m as { type?: string })) return;   // PS 1.65 Proton Mail through Bridge (core/protonmail.ts)
@@ -1046,6 +1050,15 @@ export function startPsBridge() {
   // time) can never keep pushing the overlay's copy back.
   const later = () => { if (t === undefined) t = window.setTimeout(() => { t = undefined; send(); }, 120); };
   vaultStore.subscribe(later);
+  let sleepWriterUnlocked = false;
+  vaultStore.subscribe(() => {
+    clearSpentOnce();
+    const unlocked = vaultStore.get().status === "unlocked";
+    if (unlocked && !sleepWriterUnlocked) psPost({ type: "sleep:writerReady" });
+    sleepWriterUnlocked = unlocked;
+  });
+  window.setInterval(() => clearSpentOnce(), 30_000);
+  psPost({ type: "sleep:writerReady" });
   secondStore.subscribe(later);
   liveStore.subscribe(later);
   lowPower.subscribe(later);    // PS 1.65 Low power mode: the Tab list's button and Settings show the main page's answer

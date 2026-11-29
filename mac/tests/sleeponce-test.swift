@@ -86,4 +86,16 @@ ok("one sheet at a time: a second request is refused until the first ends") {
   let c = l.begin()
   return a && !b && c && l.busy
 }
+ok("native intent validates the exact choice before authentication") {
+  SleepOnce.parseAct(["act": "skip"]) == .skip && SleepOnce.parseAct(["act": "later", "mins": 60]) == .later(60)
+    && SleepOnce.parseAct(["act": "later", "mins": 0]) == nil && SleepOnce.parseAct(["act": "later", "mins": 1.5]) == nil
+    && SleepOnce.parseAct(["act": "pick", "at": "25:00"]) == nil && SleepOnce.parseAct(["act": "other"]) == nil
+}
+ok("native result survives page reconstruction and accepts only its correlated acknowledgement") {
+  var pending = SleepOnce.Replay<String>()
+  pending.keep("a", "authenticated edit")
+  // First page vanished before acknowledgement. The reconstructed page receives the same result.
+  let first = pending.entry?.value, second = pending.entry?.value
+  return first == second && pending.take("not-a") == nil && pending.take("a") == "authenticated edit" && pending.take("a") == nil
+}
 print("\(n) passed")

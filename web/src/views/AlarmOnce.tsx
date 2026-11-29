@@ -9,7 +9,7 @@ import { useVault } from "../ui/kit";
 import { settingsData } from "../core/select";
 import { sleepModeOf } from "../core/sleepmode";
 import { ONCE_MINS, ONCE_NOTES, laterLabel, onceLine, onceView, onceWords, type OnceChoice } from "../core/alarmonce";
-import { changeOnce, holdOnceRow, onceOn, onceTz, shellAuth, useOnceBump } from "../sleepmode/once";
+import { changeMacOnce, changeOnce, holdOnceRow, onceOn, onceTz, shellAuth, useOnceBump } from "../sleepmode/once";
 import { WHERE } from "../sleepmode/engine";
 
 const reduced = () => { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
@@ -48,7 +48,7 @@ export function AlarmOnce({ screen = false }: { screen?: boolean }) {
     sfx.click();
     if (WHERE === "web") { setNote(ONCE_NOTES.none); return; }
     setBusy(true); setNote(null);
-    const r = await changeOnce(c, shellAuth(WHERE)).catch(() => ONCE_NOTES.no);
+    const r = await (WHERE === "mac" ? changeMacOnce(c) : changeOnce(c, shellAuth(WHERE))).catch(() => ONCE_NOTES.no);
     setBusy(false);
     if (r) { setNote(r); if (!reduced()) setShake((n) => n + 1); return; }
     sfx.island("done");
