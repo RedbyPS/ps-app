@@ -176,7 +176,7 @@ export function FitnessApp({ desk = false, onBack, backLabel = `Back to ${appNam
     case "home": body = <Home v={v} go={go} />; break;
     case "gym": body = <Gym v={v} desk={desk} onOpen={(t) => go(t)} pick={top.arg?.k === "pick"} />; break;
     case "plan": body = <Programs v={v} desk={desk} />; break;
-    case "history": body = <History v={v} desk={desk} start={top.arg && top.arg.k !== "pick" ? top.arg : null} onSquad={() => go("squad")} />; break;
+    case "history": body = <History v={v} desk={desk} start={top.arg && top.arg.k !== "pick" ? top.arg : null} onSquad={() => go("squad")} onContinue={() => go("gym")} />; break;
     case "bests": body = <Bests v={v} onOpen={(key) => go("history", { k: "x", key })} />; break;
     case "exercises": body = <Exercises desk={desk} />; break;
     case "sleep": body = <SleepScreen v={v} desk={desk} />; break;

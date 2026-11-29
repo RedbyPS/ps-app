@@ -7,7 +7,7 @@
 // Motion is CSS (transform and opacity only); the swipe writes one CSS variable while the finger moves.
 import { useGos } from "../gos/bridge";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from "react";
-import { discardWorkout, exAdd, exEnd, exMove, exPatch, exSetCount, exSwap, finishWorkout, savePlanFrom, savePrefs, setAdd, setExtra, setPatch, setRemove, setsBack, startDay, type FitView } from "./store";
+import { discardWorkout, exAdd, exEnd, exMove, exPatch, exSetCount, exSwap, finishWorkout, continueWorkout, savePlanFrom, savePrefs, setAdd, setExtra, setPatch, setRemove, setsBack, startDay, type FitView } from "./store";
 import type { FitTab } from "./FitnessApp";
 import { rest, useKeepAwake, useRest, useRestLeft, type RestNow } from "./rest";
 import { LIB, libById, searchLib, type LibEx } from "./lib";
@@ -17,7 +17,7 @@ import { Overlay } from "./Overlay";
 import { Info } from "./Info";
 import { CommentBox, CommentBtn, CommentLine } from "./SetComment";
 import {
-  bestsInWorkout, clampRest, currentSpot, dayLabel, exKey, fmtClock, fmtKg, lastTime, liveSets, REST_STEP, restDefault, restFor,
+  bestsInWorkout, canContinueWorkout, clampRest, currentSpot, dayLabel, exKey, fmtClock, fmtKg, lastTime, liveSets, REST_STEP, restDefault, restFor,
   restLong, restShort, RIR_VALUES, RIR_WORDS, rirLabel, setLine, setsFor, SETS_HI, SETS_LO, targetLine, weekStats,
   type BestKind, type FitLogEx, type FitPrefs, type FitProgram, type FitSet, type FitWorkout, type RestPick,
 } from "../core/fitness";
@@ -41,13 +41,13 @@ const BEST_WORDS: Record<BestKind, string> = { kg: "Heaviest yet", e1rm: "Strong
 
 export function Gym({ v, desk, onOpen, onSleep, pick }: { v: FitView; desk?: boolean; onOpen?: (t: FitTab) => void; onSleep?: () => void; pick?: boolean }) {
   useKeepAwake(!!v.open);
-  const [done, setDone] = useState<{ s: Summary; label: string } | null>(null);
+  const [done, setDone] = useState<{ id: string; s: Summary; label: string } | null>(null);
   return (
     <div className={cx("fg", desk && "fg-desk")}>
       {!v.ready ? null : v.open
-        ? <Live key={v.open.id} v={v} onFinished={(s, label) => setDone({ s, label })} />
+        ? <Live key={v.open.id} v={v} onFinished={(id, s, label) => setDone({ id, s, label })} />
         : <StartCard v={v} desk={!!desk} onOpen={onOpen} onSleep={onSleep ?? (onOpen ? () => onOpen("sleep") : undefined)} pickFirst={!!pick} />}
-      {done && <SummaryCard s={done.s} label={done.label} onClose={() => setDone(null)} />}
+      {done && <SummaryCard id={done.id} s={done.s} label={done.label} onClose={() => setDone(null)} />}
     </div>
   );
 }
@@ -64,6 +64,17 @@ function StartCard({ v, desk, onOpen, onSleep, pickFirst }: { v: FitView; desk: 
   const p = v.program, next = v.next;
   const day = p && next ? p.data.days[next.dayIndex] ?? null : null;
   const locked = lockNow ?? !!next?.locked;
+  const newest = v.workouts[0];
+  const last = newest && canContinueWorkout(newest.id, v.workouts, Date.now()) ? newest : null;
+  const [continueError, setContinueError] = useState(false);
+  const resume = async () => {
+    if (!last || busy) return;
+    setBusy(true);
+    try { if (!await continueWorkout(last.id)) setContinueError(true); }
+    catch { setContinueError(true); }
+    finally { setBusy(false); }
+  };
+  const resumeLink = last && <><button type="button" className="fg-second" disabled={busy} onClick={() => { void resume(); }}>Continue last workout</button>{continueError && <p role="status" className="fg-muted">Could not continue this workout. Open History to edit it.</p>}</>;
   useEffect(() => { if (lockNow != null && lockNow === !!next?.locked) setLockNow(null); }, [lockNow, next?.locked]);
 
   const go = (dayId?: string) => {
@@ -92,6 +103,7 @@ function StartCard({ v, desk, onOpen, onSleep, pickFirst }: { v: FitView; desk: 
           </div>
         </div>
         <div className="fg-dock">
+          {resumeLink}
           {onOpen && <button type="button" className="fg-go" onClick={() => onOpen("plan")}>Build my program</button>}
           <button type="button" className={onOpen ? "fg-second" : "fg-go"} onClick={() => go("free")} disabled={busy}>Free workout</button>
         </div>
@@ -124,6 +136,7 @@ function StartCard({ v, desk, onOpen, onSleep, pickFirst }: { v: FitView; desk: 
         </section>
       </div>
       <div className="fg-dock">
+        {resumeLink}
         <button type="button" className={cx("fg-go fg-go-start", busy && "busy")} onClick={() => go()} disabled={busy}>
           <PlayIcon /> Start {dayWords(day)}
         </button>
@@ -194,7 +207,7 @@ interface Ctx {
   extra: (e: FitLogEx, drop: boolean, step: number) => void;
 }
 
-function Live({ v, onFinished }: { v: FitView; onFinished: (s: Summary, label: string) => void }) {
+function Live({ v, onFinished }: { v: FitView; onFinished: (id: string, s: Summary, label: string) => void }) {
   const doc = v.open!;
   const id = doc.id, w = doc.data;
   const list = useMemo(() => liveList(w), [w]);
@@ -365,8 +378,7 @@ function Live({ v, onFinished }: { v: FitView; onFinished: (s: Summary, label: s
     const s = summary(w, id, v.workouts, Date.now());
     rest.cancel();
     haptic("drop");
-    void finishWorkout(id);
-    onFinished(s, label);
+    void finishWorkout(id).then(() => onFinished(id, s, label), () => haptic("reject"));
   };
   const discard = () => { rest.cancel(); haptic("reject"); void discardWorkout(id); };
   const [planName, setPlanName] = useState(() => `My workout ${new Date(w.startedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`);
@@ -1122,18 +1134,33 @@ function AddPanel({ workouts, programs, prefs, swapFor, close, onAdd, onScan }: 
 }
 
 // ---------- after Finish ----------
-function SummaryCard({ s, label, onClose }: { s: Summary; label: string; onClose: () => void }) {
+function SummaryCard({ id, s, label, onClose }: { id: string; s: Summary; label: string; onClose: () => void }) {
   const [out, setOut] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
+    if (busy || error) return;
     const a = window.setTimeout(() => setOut(true), 6000);
     const b = window.setTimeout(() => closeRef.current(), 6400);
     return () => { clearTimeout(a); clearTimeout(b); };
+  }, [busy, error]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") closeRef.current(); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
   }, []);
   const close = () => { setOut(true); window.setTimeout(() => closeRef.current(), 320); };
+  const resume = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { if (await continueWorkout(id)) closeRef.current(); else setError(true); }
+    catch { setError(true); }
+    finally { setBusy(false); }
+  };
   return (
-    <button type="button" className={cx("fg-sum", out && "out")} onClick={close} aria-label="Workout saved. Tap to close">
+    <div className={cx("fg-sum", out && "out")} role="dialog" aria-modal="true" aria-label="Workout saved">
       <span className="fg-sum-card">
         <span className="fg-sum-tick"><TickIcon size={42} /></span>
         <span className="fg-sum-h">Workout saved</span>
@@ -1144,9 +1171,13 @@ function SummaryCard({ s, label, onClose }: { s: Summary; label: string; onClose
           <Stat n={String(s.bests)} l={s.bests === 1 ? "new best" : "new bests"} gold={s.bests > 0} />
           <Stat n={fmtDur(s.minutes)} l="time" />
         </span>
-        <span className="fg-sum-tap">Tap to close</span>
+        <span className="fg-sum-actions">
+          <button type="button" className="fg-second" onClick={() => { void resume(); }} disabled={busy}>Continue workout</button>
+          <button type="button" className="fg-second" onClick={close}>Close</button>
+        </span>
+        {error && <span role="status" className="fg-sum-tap">Could not continue. Open History to edit.</span>}
       </span>
-    </button>
+    </div>
   );
 }
 function Stat({ n, l, gold }: { n: string; l: string; gold?: boolean }) {

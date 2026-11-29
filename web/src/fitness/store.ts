@@ -10,7 +10,7 @@ import { put, remove, setMerger, vaultStore, type Snapshot } from "../core/vault
 import { useVault, todayISO } from "../ui/kit";
 import { fitPush } from "./sync";
 import {
-  addSet, endExercise, extraSet, fitSetCount, mergePrefs, mergeProgram, mergeWorkout, nextDay, patchSet, removeSet, setComment, startWorkout, stampPrefs, uidF,
+  addSet, canContinueWorkout, workoutIsFresh, workoutState, endExercise, extraSet, fitSetCount, mergePrefs, mergeProgram, mergeWorkout, nextDay, patchSet, removeSet, setComment, startWorkout, stampPrefs, uidF,
   type FitDay, type FitLogEx, type FitPrefs, type FitProgram, type FitSet, type FitWorkout, type NextDay,
 } from "../core/fitness";
 
@@ -19,8 +19,6 @@ setMerger("fprog", (a, b) => mergeProgram(a as FitProgram, b as FitProgram));
 setMerger("fit", (a, b) => mergePrefs(a as FitPrefs, b as FitPrefs));
 
 export const DEVICE: FitWorkout["device"] = import.meta.env.MODE === "gos" ? "phone" : import.meta.env.MODE === "ps" ? "mac" : "web";
-/** A workout left open longer than this is treated as finished (the developer forgot to press Finish). */
-const OPEN_FOR = 6 * 3600_000;
 
 export interface FitView {
   ready: boolean;
@@ -47,8 +45,8 @@ function view(s: Snapshot): FitView {
   prefsDocs.sort((a, b) => a.id.localeCompare(b.id));
   const prefs = prefsDocs.reduce<FitPrefs>((acc, d) => mergePrefs(acc, d.data), {});
   const program = programs.find((p) => p.id === prefs.programId && !p.data.archived) ?? programs.find((p) => !p.data.archived) ?? null;
-  const fresh = Date.now() - OPEN_FOR;
-  const open = workouts.find((w) => !w.data.endedAt && Date.parse(w.data.startedAt) > fresh) ?? null;
+  const now = Date.now();
+  const open = workouts.find((w) => !w.data.endedAt && workoutIsFresh(w.data, now)) ?? null;
   const next = program ? nextDay(program, workouts, prefs.lock) : null;
   return { ready: s.status === "unlocked", prefs, prefsId: prefsDocs[0]?.id ?? null, programs, program, workouts, open, next };
 }
@@ -104,13 +102,15 @@ function editWorkout(id: string, f: (w: FitWorkout, at: string) => FitWorkout) {
 }
 /** Starts the next day of the active program (or the day the developer picked, or a free workout). */
 export async function startDay(opts: { dayId?: string | null; week?: number; free?: boolean } = {}): Promise<string> {
-  const v = fitnessNow();
-  if (v.open) return v.open.id;
-  const p = opts.free ? null : v.program;   // a free workout belongs to no program, so it never moves the day on
-  const day = p ? p.data.days.find((d) => d.id === (opts.dayId ?? v.next?.dayId)) ?? null : null;
-  const week = opts.week ?? v.next?.week ?? 1;
-  const w = startWorkout(p, day, week, v.workouts, new Date(), todayISO(), DEVICE, v.prefs);
-  return queue(() => put<FitWorkout>("fwork", w, { ws: null }));
+  return queue(async () => {
+    const v = fitnessNow();
+    if (v.open) return v.open.id;
+    const p = opts.free ? null : v.program;   // a free workout belongs to no program, so it never moves the day on
+    const day = p ? p.data.days.find((d) => d.id === (opts.dayId ?? v.next?.dayId)) ?? null : null;
+    const week = opts.week ?? v.next?.week ?? 1;
+    const w = startWorkout(p, day, week, v.workouts, new Date(), todayISO(), DEVICE, v.prefs);
+    return put<FitWorkout>("fwork", w, { ws: null });
+  });
 }
 /** New sets start at the last weight: the feature "gym-scan-better" and Fitness settings, both default on. */
 const startLastOn = () => feature("gym-scan-better") && fitnessNow().prefs.startLast !== false;
@@ -149,6 +149,16 @@ export async function savePlanFrom(id: string, name: string) {
   return addProgram(planFromWorkout(d.data, name), { activate: !fitnessNow().program });
 }
 export const workoutPatch = (id: string, patch: Partial<FitWorkout>) => editWorkout(id, (w, at) => ({ ...w, ...patch, at }));
-export const finishWorkout = (id: string) => workoutPatch(id, { endedAt: nowIso() });
+export const finishWorkout = (id: string) => editWorkout(id, (w, at) => workoutState(w, at, true));
+/** Undo an accidental finish atomically with other local Fitness writes. */
+export function continueWorkout(id: string): Promise<boolean> {
+  return queue(async () => {
+    const v = fitnessNow();
+    const d = v.workouts.find((w) => w.id === id);
+    if (!d || !canContinueWorkout(id, v.workouts, Date.now())) return false;
+    await put<FitWorkout>("fwork", workoutState(d.data, nowIso(), false), { id, ws: null });
+    return true;
+  });
+}
 /** Throws the workout away (nothing ticked yet, or the developer said so). */
 export function discardWorkout(id: string) { return queue(() => remove(id)); }

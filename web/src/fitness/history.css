@@ -94,6 +94,7 @@
 .fh-stat.small b { font-size: calc(22px * var(--k-fs, 1)); padding-top: calc(6px * var(--k-dn, 1)); }
 .fh-stat span { display: block; margin-top: 6px; font-size: calc(13px * var(--k-fs, 1)); font-weight: 700; color: var(--f-ink-2); }
 
+.fh .fh-workout-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .fh .fh-edit-btn {
   display: flex; align-items: center; justify-content: center; gap: calc(8px * var(--k-dn, 1)); width: 100%; min-height: 56px; margin-top: 16px;
   border-radius: var(--f-r-pill); border: max(2px, var(--f-line-w)) solid var(--f-ink-3); font-size: calc(17px * var(--k-fs, 1)); font-weight: 800;
