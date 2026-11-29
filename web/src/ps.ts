@@ -14,7 +14,7 @@ import { useSyncExternalStore } from "react";
 import { localKeyMessage } from "./core/localholders";
 import { localMirrorOut, localOp, localSubscribe, setLocalMirror } from "./localfirst";
 import { __mirrorLoad, lock, nudge, put, reconnect, refreshGmail, remove, saveLocalCalendar, sb, setMirrorWriter, setPkgLog, setPsKeepOpen, setPsRememberHook, unlockRemembered, vaultStore, sync } from "./core/vault";
-import { calendarSnap, campaignStats, latestBrief, openReplies, settingsData } from "./core/select";
+import { calendarSnap, campaignStats, latestBrief, openReplies, settings, settingsData } from "./core/select";
 import { DIMX_COLORS, DIMX_FX, DIMX_SIZES, type ClientRec, type DimxItem, type DimxStyle, type Doc, type Goal, type Reply, type Settings, type TimelineItem, type Todo } from "./core/model";
 import { addTodo, approveSuggestion, awareDone, awareToList, awareUndone, suggestionToAware, suggestionToDimx, resetTodos, saveScreenTime, saveScreenLine, deleteTodo, dismissSuggestion, saveSettings, setReplyHandled, setTodoOrder, setWorkingOn, subtaskOp, toggleTodo, setTodoDone, setTodosDone, clearTodos, reviveTodos, buryTodos, restoreTodo, updateTodo, addMatchAddr, setMailRule, saveDraft, moveTasks, ungroupTasks, moveTaskToIdea, moveIdeaToTask, tidyMoves, setDnd, setJournal, saveTabLayout, saveRemind, savePhoneLayout } from "./core/actions";
 import { resetUndoSlot } from "./core/resetsave";
@@ -89,7 +89,7 @@ export function cleanLooks(p: Record<string, unknown>): Partial<Settings> {
   if (Array.isArray(p.tmSecOrder)) o.tmSecOrder = cleanSecOrder(p.tmSecOrder);
   // PS 1.68: when it came on, stamped here with this page's clock (core/privateends.ts: it ends with the meeting).
   if (typeof p.privateMode === "boolean") Object.assign(o, privatePatch(p.privateMode, Date.now()));
-  if (p.island && typeof p.island === "object") o.island = islandPrefs(p.island);
+  if (p.island && typeof p.island === "object") o.island = patchIslandPrefs(settings(vaultStore.get())?.data.island, p.island);
   // Pomodoro (core/pomodoro.ts, V1.58): its Settings section; switched off, a timer that is running stops too.
   if (p.pomodoro && typeof p.pomodoro === "object") { o.pomodoro = pomoPrefs(p.pomodoro); if (!o.pomodoro.on) o.pomoRun = null; }
   if (p.pomoIntro === true) o.pomoIntro = true;                                    // the first Pomodoro card was answered
@@ -166,7 +166,7 @@ import { startDnd } from "./dnd";
 import { cleanAudio } from "./core/audiomode";
 import { startPsStatus } from "./psstatus";
 import { cleanDndOp } from "./core/dnd";
-import { islandPrefs } from "./core/island";
+import { patchIslandPrefs } from "./core/island";
 import { cleanRules } from "./core/rules";
 import { mailOnSnap } from "./core/mailsnap";
 import { irepFeed, mailCardMessage, startMailCards } from "./mailcards";
@@ -183,7 +183,7 @@ import { rebootWarnMessage, startRebootWarn } from "./rebootwarn";
 import { ackGymDay, gymCardMessage, gymWake, startGymWatch } from "./gymwatch";
 import { rewindActive, rewindAys } from "./rewind";
 import { okFeedId } from "./core/calfeeds";
-import { calLinkNow, calRefreshIfStale, calRefreshNow, setLocalCalReader, startCalRefresh } from "./calrefresh";
+import { calLinkNow, calRefreshIfStale, calRefreshNow, localCalAnswered, localCalNudge, setLocalCalReader, startCalRefresh } from "./calrefresh";
 import { CAL_OFF_SNAP, localSnap, localStatusPatch } from "./core/localcal";
 import { calStatus, cleanCalStatus } from "./core/calstatus";
 import { applyMeetHide, cleanMeetHideOp } from "./core/meethide";
@@ -751,7 +751,7 @@ export function startPsBridge() {
         { const id = cleanReplyCardId(patch.leadDone); if (id && id.startsWith("n:")) mailCardMessage({ type: "cardAction", id, action: "dismiss" }); }
         { const o = cleanWaOp(patch.waOp); if (o) void runWaOp(o).catch(() => psPost({ type: "log", text: "whatsapp: a reply from the panel was not sent" })); }   // WhatsApp (core/waops.ts): Send after its Undo, a template, Done
         { const o = cleanReplyPatch(patch.mailReplyOp); if (o) void runMailReplyOp(o).catch(() => psPost({ type: "log", text: "reply: a signature or response change failed to save" })); }   // Reply from PS (src/replyengine.ts)
-        { const o = cleanMailRuleOp(patch.mailRuleOp); if (o) void (o.clientId ? addMatchAddr(o.clientId, o.entry) : setMailRule(o.entry, o.list)).catch(() => {}); }
+        { const o = cleanMailRuleOp(patch.mailRuleOp); if (o) void (o.clientId ? addMatchAddr(o.clientId, o.entry) : setMailRule(o.entry, o.list)).catch(() => psPost({ type: "log", text: "mail rules: a change from Settings failed to save" })); }
         // Do Not Disturb (core/dnd.ts): the moon top right of the Tab list.
         { const o = cleanDndOp(patch.dndOp); if (o) void setDnd(o); }
         if (patch.examplesOp === "delete") void deleteExamples(); else if (patch.examplesOp === "undo") void undoExamples();   // example tasks (core/examples.ts)
@@ -770,9 +770,11 @@ export function startPsBridge() {
         // again, stops PS watching the Calendar app, and keeps no old meeting on screen.
         if (patch.calendarOn === true) void saveSettings({ macCalendar: true }).then(() => calRefreshNow(true, true));
         else if (patch.calendarOn === false) {
-          void saveSettings({ macCalendar: false });
           psPost({ type: "localCal", op: "off" });
-          if (!vaultStore.get().red) void saveLocalCalendar(CAL_OFF_SNAP(new Date().toISOString()));
+          void saveSettings({ macCalendar: false }).then(() => {
+            if (!vaultStore.get().red) void saveLocalCalendar(CAL_OFF_SNAP(new Date().toISOString()));
+          });
+          localCalAnswered();
           calStatus.set({ connected: null, checkedAt: null, error: null, busy: false, doneAt: Date.now() });
         }
         if (typeof patch.calLink === "string" && patch.calLink.length <= 600) void calLinkNow(patch.calLink, okFeedId(patch.calFeed) ? patch.calFeed : undefined);   // the answer goes back in the state's cal (a panel's own calendar: it arrives as its copy)
@@ -821,8 +823,7 @@ export function startPsBridge() {
         { const o = cleanPairOp(patch.pairOp); if (o) runPairOp(o); }
         // Fitness's Sync button in the Tab list (V1.29): send what is waiting and pull now.
         if (patch.fitSync === true) void sync();
-        const looks = cleanLooks(patch);
-        if (Object.keys(looks).length) void saveSettings(looks);
+        void saveSettings(() => { const looks = cleanLooks(patch); return Object.keys(looks).length ? looks : null; });
       }
       else if (m.type === "tmScale" && Number.isFinite(m.v)) void saveSettings({ tmScale: Math.max(50, Math.min(130, Math.round(m.v))) });
       else if (m.type === "tmClockScale" && Number.isFinite(m.v)) void saveSettings({ tmClockScale: Math.max(60, Math.min(160, Math.round(m.v))) });
@@ -950,6 +951,7 @@ export function startPsBridge() {
       else if (m.type === "screentime") saveScreenTimeMsg(m);
       else if (m.type === "sync") { void sync(); void refreshGmail(); calRefreshIfStale(); }   // Tab held: the latest, Gmail included, the calendar when over a minute old (never asks macOS: only the Calendar switch does)
       else if (m.type === "localCal") {
+        localCalAnswered();
         // This Mac's Calendar (ps-mac LocalCalendar.swift), any account but the developer's: into that person's own vault
         // (written only when an event changed) and the Meetings panel's status line.
         const st = vaultStore.get();
@@ -964,7 +966,7 @@ export function startPsBridge() {
           calStatus.set(localStatusPatch(m, Date.now()));
         }
       }
-      else if (m.type === "pull") nudge();                                  // PS's own 20 s nudge (the page may be throttled); paced in vault.ts
+      else if (m.type === "pull") { nudge(); localCalNudge(); }                                  // PS's own 20 s nudge (the page may be throttled); paced in vault.ts
       else if (m.type === "wake") { reconnect(); gymWake(); remWake(); boardWake(); calRefreshIfStale(); }   // the Mac woke: a fresh Realtime socket and a sync; the gym card looks again; the calendar when over a minute old
       else if (m.type === "replyHandled" && typeof m.id === "string") void setReplyHandled(m.id, true);
       else if (m.type === "tap") { tapOn = !!m.on; retrack(); }
@@ -1089,7 +1091,7 @@ export function startPsBridge() {
   startRemWatch(psPost);
   startPostureWatch(psPost);   // the Posture reminder (src/posturewatch.ts, core/posture.ts, PS 1.65)
   startChkWatch(psPost);   // the Checklist reminder's clock: DO YOUR CHECKLIST on the Mac's card (src/chkwatch.ts, core/chkremind.ts, PS 1.65)
-  setLocalCalReader((ask) => psPost({ type: "localCal", op: "read", ask }));   // not the developer: this Mac's Calendar (src/calrefresh.ts)
+  setLocalCalReader((ask) => psPost({ type: "localCal", op: "read", ask }), () => psPost({ type: "localCal", op: "off" }));   // not the developer: this Mac's Calendar (src/calrefresh.ts)
   startCalRefresh();   // asks for the calendar every 2 minutes and on wake; the server reads Google every minute (src/calrefresh.ts)
   startIsland(psPost);   // the Dynamic Island under the notch (src/island.ts)
   startDayCount(psPost, "mac");   // PS 1.70 the day countdown: End day now? and the reminders out of the island (src/daycount.ts, ps-mac DayCountdown.swift)

@@ -1636,7 +1636,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       // Break-it 1.74: a Clients save from the Tab list (web core/clientsop.ts) is a save the developer made, and the Tab list
       // shows it as done. While the main page loads (an update reload, a wake) it used to be dropped: it is tried again like a
       // card's answer instead.
-      if type == "looks", ((msg["patch"] as? [String: Any])?["clientsOp"]) != nil { sendCardAction(text) } else { sendToMain(text) }
+      if type == "looks", let patch = msg["patch"] as? [String: Any], ["clientsOp", "mailRuleOp", "island", "islandPatch", "calendarOn", "calRefresh"].contains(where: { patch[$0] != nil }) { sendCardAction(text) } else { sendToMain(text) }
     case "timeline:get" where fromOverlay:          // the screen time timeline, last N hours
       if let j = ScreenTime.shared.timelineJSON(hours: msg["hours"] as? Double ?? 24) { sendToOverlay(j) }
     case "presence:get" where fromOverlay:          // when the developer was last on (screen time pop-up)

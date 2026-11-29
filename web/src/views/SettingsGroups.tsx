@@ -448,7 +448,7 @@ export const CONTROLS: Controls = {
   // Dynamic Island (V1.58): its own tab with the same settings as the island settings window (views/IslandSettings.tsx).
   "island": function Island({ e }) {
     const prefs = islandPrefs(settingsData(useVault()).island);
-    return <SetRow e={e} plain open body={<IslandSettingsPage prefs={prefs} save={(p) => save({ island: { ...prefs, ...p } })} />} />;
+    return <SetRow e={e} plain open body={<IslandSettingsPage prefs={prefs} save={(p) => save({ island: p } as Partial<Settings>)} />} />;
   },
   // PS 1.74 only the task on the closed island (core/island.ts TASK_ONLY_FEATURE): the same switch as in From the squad (squadFeatures).
   "island-task-only": function IslandTaskOnlyRow({ e }) {

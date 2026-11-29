@@ -1,6 +1,7 @@
 // The vault engine: sign in, unlock, encrypted sync with an offline copy, invites.
 // Keys live only in memory while unlocked (non-extractable where possible) and are
 // dropped on lock. The local copy in IndexedDB is ciphertext only.
+import { mergeSettings, changedSettings } from "./cardsync";
 import { createClient } from "@supabase/supabase-js";
 import * as C from "./crypto";
 import type { CalendarSnap, ClientRec, Doc, IEmail, IThread, Kind, Reply, Settings } from "./model";
@@ -77,7 +78,7 @@ const OWNER_KINDS = new Set<Kind>(["client", "pprivate", "todo", "meeting", "dra
 // on the phone with no signal while the Mac fixes a weight in it) merge instead of the last write winning.
 // A kind with a merger: a remote copy that arrives while this device still has an unsent change of the
 // same record is merged into the unsent one (pullRecords), and an unsent change looks at the server first.
-type Merger = (local: unknown, remote: unknown) => unknown;
+type Merger = (local: unknown, remote: unknown, original?: unknown) => unknown;
 const mergers = new Map<Kind, Merger>();
 export function setMerger(kind: Kind, fn: Merger) { mergers.set(kind, fn); }
 const mergeable = () => [...outbox.entries()].some(([id, r]) => {
@@ -1336,9 +1337,14 @@ async function putRecord<T>(kind: Kind, data: T, opts: { id?: string; ws?: strin
       const prev = outbox.get(id), row = rows.get(id);
       const newer = (r: Row | undefined) => !!r && !r.deleted && r.updated_at !== null && (base === null || r.updated_at > base);
       const other = prev ? (newer(prev) ? prev : undefined) : newer(row) ? row : undefined;
-      if (existing && other && checksFirst(kind) && !mergers.has(kind)) {
+      if (existing && other && checksFirst(kind) && (!mergers.has(kind) || kind === "settings")) {
         const o = await decryptRow(other);
-        if (o && o.kind === kind) { out = mergeStale(existing.data, data, o.data); made = other.updated_at; }
+        if (o && o.kind === kind) {
+          out = kind === "settings"
+            ? mergeSettings(data as Settings, o.data as Settings, changedSettings(existing.data as Settings, data as Settings), existing.data as Record<string, unknown>)
+            : mergeStale(existing.data, data, o.data);
+          made = other.updated_at;
+        }
       }
       const ct = await C.encryptJson(key, { kind, data: out }, C.aad.record(id, ws));
       // Sends of the copies before this one still in doubt stay known (core/keepedits.ts markSent, inDoubtBase).
@@ -1644,7 +1650,7 @@ async function applyCalendar(p: CalendarSnap & { kind?: string }) {
   const mine = feedOfAccount(p.account);
   const all = docs<CalendarSnap>("calendar").filter((d) => feedOfAccount(d.data.account) === mine).sort((x, y) => (y.data.at || "").localeCompare(x.data.at || ""));
   const ex = all[0];
-  if (ex && (ex.data.at || "") > (p.at || "")) return;
+  if (ex && Date.parse(ex.data.at || "") > Date.parse(p.at || "")) return;
   const { kind: _k, ...snap } = p;
   if (ex && JSON.stringify({ ...ex.data, at: "" }) === JSON.stringify({ ...snap, at: "" })) { for (const old of all.slice(1)) await remove(old.id); return; }
   const rid = await put<CalendarSnap>("calendar", snap, { id: ex?.id, ws: null });
@@ -1731,7 +1737,7 @@ async function mergeInto(remote: Row, base?: Row) {
       const fn = mergers.get(a.kind);
       // This device's own earlier send, whose answer was lost: what is unsent now was made on top of it. Never merged
       // (that would bring back what was changed since); it is the copy the unsent one is made on now.
-      if (!fn && own) {
+      if ((!fn || a.kind === "settings") && own) {
         if (outbox.get(remote.id) === mine) outbox.set(a.id, { ...mine, updated_at: remote.updated_at, ...sentAfterOwn(mine, remote.ct) });
         return;
       }
@@ -1739,7 +1745,10 @@ async function mergeInto(remote: Row, base?: Row) {
       if (!b || a.kind !== b.kind) return;
       let data: unknown;
       const seen: string[] = [];   // sends the server's copy shows arrived (core/keepedits.ts landedIn)
-      if (fn) data = fn(a.data, b.data);
+      if (fn) {
+        const old = a.kind === "settings" && base && !base.deleted ? await decryptRow(base) : undefined;
+        data = fn(a.data, b.data, old?.kind === a.kind ? old.data : undefined);
+      }
       else {
         if (!checksFirst(a.kind) || !base || base.deleted) return;   // no copy it was made on: as before
         const o = await decryptRow(base);
@@ -1753,7 +1762,7 @@ async function mergeInto(remote: Row, base?: Row) {
       if (!key) return;
       const ct = await C.encryptJson(key, { kind: a.kind, data }, C.aad.record(a.id, a.ws));
       if (outbox.get(remote.id) !== mine) return;   // sent meanwhile: the server has it, leave it
-      if (fn) { outbox.set(a.id, { ...mine, ct }); return; }
+      if (fn && a.kind !== "settings") { outbox.set(a.id, { ...mine, ct }); return; }
       // Now made on the server's copy: the next newer copy merges against this one. Break-it 1.74: the sends in doubt stay
       // known (one may still be on its way and land after this copy; it comes down later as this device's own, never as
       // another device's copy that would bring back the old values the server's copy changed). Round 2: one this copy shows

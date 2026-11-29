@@ -288,7 +288,7 @@ export function IslandPlace({ moved, ready, prefs, save }: { moved: boolean; rea
         <h2 className="h2" id="isl-pos-h">Dynamic Island</h2>
         {ready && <span className={`pill ${moved ? "ink" : "good"}`}>{moved ? "Moved" : "At the top"}</span>}
       </div>
-      <IslandSettingsPage prefs={prefs} save={(p) => save({ island: { ...prefs, ...p } })} />
+      <IslandSettingsPage prefs={prefs} save={(p) => save({ island: p } as Partial<Settings>)} />
     </section>
   );
 }

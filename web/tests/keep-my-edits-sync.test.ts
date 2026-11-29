@@ -286,7 +286,7 @@ ok("core/vault.ts has the fixed lines (mergeInto in the lane, own sends recognis
   const v = readFileSync(new URL("../src/core/vault.ts", import.meta.url), "utf8");
   for (const line of [
     "await putLane.run(remote.id, async () => {",
-    "if (!fn && own) {",
+    'if ((!fn || a.kind === "settings") && own) {',
     "const own = inDoubt.includes(remote.ct) || !!mine.past?.includes(remote.ct);",
     "inDoubtBase(o.data, sent, b.data)",
     "updated_at: remote.updated_at, ...sentAfterMerge(mine, seen) });",

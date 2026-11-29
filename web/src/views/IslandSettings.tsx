@@ -88,7 +88,10 @@ export function IslandPosRow() {
  *  circle side and the next Priority 1 switch. */
 export function IslandSectionRows({ id, prefs, save, edit, setEdit }: { id: IslSection; prefs: IslandPrefs; save: IslandSave; edit: LookKind | null; setEdit: (k: LookKind | null) => void }): ReactNode {
   const on = prefs.mode !== "off";
-  const full = (p: IslandPrefs) => { sfx.click(); save(p); };
+  const full = (p: IslandPrefs) => {
+    sfx.click();
+    save(Object.fromEntries(Object.entries(p).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(prefs[k as keyof IslandPrefs]))) as Partial<IslandPrefs>);
+  };
   if (id === "look") return edit ? (
     <IslandLookEditor key={edit} kind={edit} pill={prefs.pill} notch={prefs.notch} onBack={() => setEdit(null)}
       onSave={(k, look) => save({ mode: k, [k]: look })} />

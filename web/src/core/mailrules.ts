@@ -21,7 +21,6 @@ const DAY = 864e5;
 export const SENDER_DAYS = 30;
 const MAX_IDS = 60;
 const OFF_KEEP_DAYS = 90;
-const MAX_ENTRIES = 300;
 
 /** An entry as the developer typed it ("jan@client2.example", "@client2.example", "client2.example"), or an error. */
 export function cleanRuleEntry(raw: string): { v: string; domain: boolean } | { error: string } {
@@ -60,12 +59,11 @@ export function mailVerdict(email: string | null | undefined, clientId: string |
 
 /** Put an entry on a list ("off" takes it off). Old "off" marks are dropped after 90 days. */
 export function setRule(rules: MailRules | undefined, entry: string, l: RuleList, now = Date.now()): MailRules {
-  const at = new Date(now).toISOString();
+  const prior = Date.parse(rules?.e?.[entry]?.at || "");
+  const at = new Date(Number.isFinite(prior) ? Math.max(now, prior + 1) : now).toISOString();
   const e: NonNullable<MailRules["e"]> = {};
   for (const [k, x] of Object.entries(rules?.e || {})) if (x.l !== "off" || Date.parse(x.at) > now - OFF_KEEP_DAYS * DAY) e[k] = x;
   e[entry] = { l, at };
-  const keys = Object.keys(e);
-  if (keys.length > MAX_ENTRIES) keys.sort((a, b) => e[a].at.localeCompare(e[b].at)).slice(0, keys.length - MAX_ENTRIES).forEach((k) => delete e[k]);
   return { e };
 }
 

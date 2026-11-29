@@ -43,7 +43,7 @@ function useProgress() {
   const v = useVault();
   const st = v.status === "unlocked" ? settingsData(v) : null;
   const isl = islandPrefs(st?.island);
-  const set = (patch: Partial<P.ProgressPrefs>) => { if (st) save({ island: { ...isl, progress: { ...isl.progress, ...patch } } } as Partial<Settings>); };
+  const set = (patch: Partial<P.ProgressPrefs>) => { if (st) save({ island: { progress: patch } } as Partial<Settings>); };
   return { ready: !!st, p: isl.progress, set, track: cleanTe(st?.timeEst).track, st };
 }
 

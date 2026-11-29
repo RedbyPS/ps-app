@@ -3,6 +3,7 @@ import type { Approval, AwareItem, ClientRec, CTask, DimxZone, Doc, Draft, Meeti
 import { DEFAULT_SETTINGS, newProject, stagesFor, uid, workingIdsOf } from "./model";
 import { OLD_SCENES, movedId, newTaskRank, sortPrio, unrankedAfterMove } from "./prio";
 import { islandOnPatch } from "./islandon";
+import { patchIslandPrefs } from "./island";
 import { cleanGroups, cleanSecOrder, groupKey, planMove, planUngroup, tabLists, type TaskMove } from "./groups";
 import { addPage, cleanPages, moveSec } from "./lists";
 import { moveLeftovers, taskToIdea } from "./dimxmove";
@@ -16,8 +17,8 @@ import { tickParentSubs, withSubOp, type SubOp } from "./subtasks";
 import { nextApps, planSplit } from "./screentime";
 import { planLines, toHours, type Timeline } from "./stline";
 import { isUnseen, mergeReply, remindPatch } from "./mailcards";
-import { mergeSettings, settingsWrite } from "./cardsync";
-import { LIST_KEYS, carrySettings } from "./keepunknown";
+import { mergeSettings, settingsWrite, settingsMergeBase, changedSettings } from "./cardsync";
+import { carrySettings } from "./keepunknown";
 import { cleanRuleEntry, mergeSender, setRule, type MailSender, type RuleList } from "./mailrules";
 import { addToLog, DAY_ENDS_DEFAULT, mergeDayLog, workDayOf, type DayLog } from "./daylog";
 import { addEvent, historyOn, type EvKind } from "./taskhist";
@@ -44,7 +45,14 @@ const now = () => new Date().toISOString();
 
 // Two devices writing the settings or a reply record join their copies, so a Dismiss on one is never undone
 // by the other's older copy (core/cardsync.ts).
-setMerger("settings", (a, b) => { const out = mergeSettings(a as Settings, b as Settings, settingsDirty(), settingsBase()); rebase(b as Settings); return out; });
+setMerger("settings", (a, b, original) => {
+  const local = a as Settings, remote = b as Settings, old = original as Settings | undefined;
+  const known = settingsDirty();
+  const changed = known?.size ? known : old ? changedSettings(old, local) : known;
+  const out = mergeSettings(local, remote, changed, settingsBase() ?? old as unknown as Record<string, unknown>);
+  rebase(remote);
+  return out;
+});
 setMerger("reply", (a, b) => mergeReply(a as Reply, b as Reply));
 setMerger("msender", (a, b) => mergeSender(a as MailSender, b as MailSender));
 setMerger("daylog", (a, b) => mergeDayLog(a as DayLog, b as DayLog));
@@ -116,7 +124,7 @@ function noteDirty(keys: string[], sentBefore: boolean, before?: Settings) {
   // core/keepunknown.ts mergeLists merges from, so a list changed on an old copy never drops what other devices made.
   const b = sentBefore ? {} : { ...(settingsBase() ?? {}) };
   for (const k of keys) {
-    if (LIST_KEYS.has(k) && !d.has(k)) b[k] = (before as unknown as Record<string, unknown> | undefined)?.[k] ?? null;
+    if (settingsMergeBase(k) && !d.has(k)) b[k] = (before as unknown as Record<string, unknown> | undefined)?.[k] ?? null;
     d.add(k);
   }
   dirty = d;
@@ -149,8 +157,9 @@ export function saveSettings(change: Partial<Settings> | ((current: Settings | u
     if (!settings(vaultStore.get())) await firstDownload();
     const snap = vaultStore.get();
     const s = settings(snap);
-    const next = typeof change === "function" ? change(s?.data) : change;
-    if (!next) return;
+    const raw = typeof change === "function" ? change(s?.data) : change;
+    if (!raw) return;
+    const next = { ...raw, ...(raw.island ? { island: patchIslandPrefs(s?.data.island, raw.island) } : {}) };
     const patch = next.crmAppearance
       ? { ...next, crmAppearance: { ...s?.data.crmAppearance, ...next.crmAppearance } }
       : next;
@@ -158,6 +167,8 @@ export function saveSettings(change: Partial<Settings> | ((current: Settings | u
     // can never put the real record's choices back to their defaults when that arrives (core/cardsync.ts settingsWrite).
     // PS 1.71 (core/keepunknown.ts): pages, sections, groups and fields this build cannot read stay as they are stored.
     const w = settingsWrite(s?.data, carrySettings(s?.data, patch), DEFAULT_SETTINGS, !!snap.lastSync);
+    // A no-op does not write a stale snapshot or mark an empty set of settings as changed.
+    if (s && !w.changed.length && !extraSettingsIds(snap).length) return;
     // What was sent before is on the server: the list starts again with this change (a record not sent yet keeps adding).
     noteDirty(w.changed, !s?.pending, s?.data);
     await put<Settings>("settings", w.data, { id: s?.id, ws: null });
@@ -309,14 +320,16 @@ export async function addClient(input: { name: string; contactName?: string; ema
 // Client edits run one at a time, so two quick saves (eg a field saved on blur, then the
 // modal's Save) never build on the same stale copy and drop each other's changes.
 let clientQueue: Promise<unknown> = Promise.resolve();
-export function updateClient(id: string, patch: Partial<ClientRec>, opts: { syncPortal?: boolean } = {}): Promise<void> {
+export function updateClient(id: string, patch: Partial<ClientRec> | ((current: ClientRec) => Partial<ClientRec> | null), opts: { syncPortal?: boolean } = {}): Promise<void> {
   const run = clientQueue.then(() => updateClientNow(id, patch, opts.syncPortal !== false));
   clientQueue = run.catch(() => undefined);
   return run;
 }
-async function updateClientNow(id: string, patch: Partial<ClientRec>, syncPortal: boolean) {
+async function updateClientNow(id: string, change: Partial<ClientRec> | ((current: ClientRec) => Partial<ClientRec> | null), syncPortal: boolean) {
   const c = doc<ClientRec>(id);
   if (!c) return;
+  const patch = typeof change === "function" ? change(c.data) : change;
+  if (!patch) return;
   const next = { ...c.data, ...patch };
   await put<ClientRec>("client", next, { id, ws: null });
   if (syncPortal && (patch.name !== undefined || patch.greetingName !== undefined)) {
@@ -352,7 +365,7 @@ export async function setReplyRemind(id: string, mins: number, at = Date.now()) 
 export async function setMailRule(entry: string, list: RuleList) {
   const e = cleanRuleEntry(entry);
   if ("error" in e) throw new Error(e.error);
-  await saveSettings({ mailRules: setRule(settings(vaultStore.get())?.data.mailRules, e.v, list) });
+  await saveSettings((current) => ({ mailRules: setRule(current?.mailRules, e.v, list) }));
   void rematchMail();
 }
 
@@ -361,8 +374,10 @@ export async function addMatchAddr(clientId: string, entry: string) {
   const c = doc<ClientRec>(clientId);
   const e = parseMatchEntry(entry);
   if (!c || !e) throw new Error("That is not an email address or domain.");
-  const list = c.data.matchAddrs || [];
-  if (!list.includes(e.v)) await updateClient(clientId, { matchAddrs: [...list, e.v] });
+  await updateClient(clientId, (current) => {
+    const list = current.matchAddrs || [];
+    return list.includes(e.v) ? null : { matchAddrs: [...list, e.v] };
+  });
 }
 
 // ---------- projects ----------

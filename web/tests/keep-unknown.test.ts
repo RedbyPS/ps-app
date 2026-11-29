@@ -198,7 +198,7 @@ ok("every settings, Tab layout and phone layout write carries what it cannot rea
   assert.match(act, /settingsWrite\(s\?\.data, carrySettings\(s\?\.data, patch\)/);
   assert.match(act, /keep \? carryUnknown\(keep\.data, data\) : data/);
   assert.match(act, /keep \? carryUnknownPhone\(keep\.data, data, red\) : data/);
-  assert.match(act, /mergeSettings\(a as Settings, b as Settings, settingsDirty\(\), settingsBase\(\)\)/);
+  assert.match(act, /mergeSettings\(local, remote, changed, settingsBase\(\) \?\? old/);
   const puts = act.match(/put<(Settings|TabLayout|PhoneLayout)>\([^\n]*/g) ?? [];
   assert.equal(puts.length, 3, puts.join("\n"));
   for (const p of puts) assert.match(p, /w\.data|carryUnknown|carryUnknownPhone/, p);

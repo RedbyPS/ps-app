@@ -57,7 +57,10 @@ function mergeFields(base: Obj, local: Obj, remote: Obj): Obj {
     const b = base[k], l = local[k], r = remote[k];
     const mine = !same(l, b), theirs = !same(r, b);
     let v: unknown;
-    if (mine && theirs && idList(l) && idList(r)) v = mergeList(idList(b) ? b : [], l, r);
+    if (mine && theirs && k === "matchAddrs" && [b ?? [], l ?? [], r ?? []].every((x) => Array.isArray(x) && x.every((i) => typeof i === "string"))) {
+      const B = new Set((b ?? []) as string[]), L = new Set((l ?? []) as string[]), R = new Set((r ?? []) as string[]);
+      v = [...new Set([...L, ...R])].filter((x) => !B.has(x) || (L.has(x) && R.has(x)));
+    } else if (mine && theirs && idList(l) && idList(r)) v = mergeList(idList(b) ? b : [], l, r);
     else if (mine && theirs && Array.isArray(b) && Array.isArray(l) && Array.isArray(r)) v = grownBoth(b, l, r) ?? l;
     else v = mine ? l : r;
     if (v !== undefined) out[k] = v;

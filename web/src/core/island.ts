@@ -143,6 +143,32 @@ export function islandPrefs(v: unknown): IslandPrefs {
   };
 }
 
+/** Keep unrelated choices made on another device, even if a local edit was made from a partial or older copy. */
+export function mergeIslandPrefs(base: unknown, local: unknown, remote: unknown): IslandPrefs {
+  const b = islandPrefs(base), l = islandPrefs(local), r = islandPrefs(remote);
+  // The look and timer settings inside the island each have their own controls.
+  const fold = (old: unknown, mine: unknown, theirs: unknown): unknown => {
+    if (JSON.stringify(old) === JSON.stringify(mine)) return theirs;
+    if (old && mine && theirs && [old, mine, theirs].every((x) => typeof x === "object" && !Array.isArray(x))) {
+      const o = old as Record<string, unknown>, m = mine as Record<string, unknown>, t = theirs as Record<string, unknown>;
+      return Object.fromEntries([...new Set([...Object.keys(o), ...Object.keys(m), ...Object.keys(t)])].map((k) => [k, fold(o[k], m[k], t[k])]));
+    }
+    return mine;
+  };
+  return islandPrefs(fold(b, l, r));
+}
+
+/** A patch is applied to the latest island, not the copy a settings screen opened with. */
+export function patchIslandPrefs(current: unknown, patch: unknown): IslandPrefs {
+  const p = patch && typeof patch === "object" ? patch as Record<string, unknown> : {};
+  const cur = islandPrefs(current);
+  const next = { ...cur, ...p };
+  for (const k of ["pill", "notch", "progress"] as const) {
+    if (p[k] && typeof p[k] === "object") Object.assign(next, { [k]: { ...cur[k], ...p[k] } });
+  }
+  return islandPrefs(next);
+}
+
 const PRIVATE_EVENT: Record<IslandEvent["kind"], string> = { mail: "New client email", lead: "New lead reply", chat: "A Claude chat finished" };
 const clip = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, TITLE_MAX);
 /** What a task in progress reads as in private mode. It used to be "Working", which read as a task of that name

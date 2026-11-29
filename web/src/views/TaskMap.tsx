@@ -318,7 +318,7 @@ export const taskMapActions: {
   notifyPref: (on) => saveSettings({ tmNotify: on }),
   workStyle: (style) => saveSettings({ tmWorkStyle: style }),
   p1Style: (id) => saveSettings({ tmP1Style: p1Design(id) }),
-  looks: (patch) => saveSettings(cleanLooks(patch)),
+  looks: (patch) => saveSettings(() => cleanLooks(patch)),
   suggest: (id, action, place, zone) => action === "add" ? approveSuggestion(id, place) : action === "aware" ? suggestionToAware(id)
     : action === "dimx" ? suggestionToDimx(id, zone ?? "x") : dismissSuggestion(id),
   inboxMin: (at) => saveSettings({ tmInboxMinAt: at }),
@@ -1397,7 +1397,7 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
         {/* V1.58 the island's settings window (views/IslandSettings.tsx): Settings in the island's right click menu opens it. */}
         {/* PS 1.65 Checklist reminder: the Rethink and I forgot screens (views/ChecklistReminder.tsx); nothing shows until the pop-up's choice opens one. */}
         <ChecklistScreens lists={lists} dimx={st.dimx || []} working={workingIdsOf(st)} docked={docked} />
-        {PS && !docked && <IslandSettingsWindow prefs={islandPrefs(st.island)} save={(p) => void taskMapActions.looks({ island: { ...islandPrefs(st.island), ...p } })} />}
+        {PS && !docked && <IslandSettingsWindow prefs={islandPrefs(st.island)} save={(p) => void taskMapActions.looks({ island: p } as Partial<Settings>)} />}
         <div className="tm-xrow">
           {red && CAMPAIGNS_ON && <Slot id="campaigns"><CampaignStats stats={cstats} docked={docked} /></Slot>}
           <Slot id="dimx"><DimensionX prio={prio} aware={st.aware || []} dimx={st.dimx || []} docked={docked} inbox={aiInbox} /></Slot>
