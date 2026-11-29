@@ -132,7 +132,7 @@ check("Esc and a lock Sentry made for its own reason lock PS too; a wake does no
 check("protected Just tomorrow uses real lock; only an authenticated end commits the edit", SleepSentryRules.lockWhy("once") == "unlock"
       && !SentryRules.endCancelsRestart("locked") && !SentryRules.endCancelsRestart("battery")
       && ss.contains("let accepted = SleepSentryRules.onceAuthorized(exit: exit.why, sentryEnd: w)") && ss.contains("done(accepted)"))
-check("wake prompts are delivered from authenticated end, not the lock notification", ss.contains("afterLock = (why, at, SleepScreen.shared.plan?.since)")
+check("wake prompts are delivered from authenticated end, not the lock notification", ss.contains("afterLock = (why, at, SleepScreen.shared.plan?.since, SleepScreen.shared.sessionAccount)")
       && ss.contains("} else if authenticated, [\"wake\", \"customise\", \"settings\", \"security\"].contains(exit.why)"))
 check("Esc during a protected lock cancels the pending wake or edit even after unlock", {
   let edit = SleepSentryRules.leaveReason("once", requested: "esc")

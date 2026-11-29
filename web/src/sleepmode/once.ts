@@ -11,7 +11,7 @@ import { saveSettings } from "../core/actions";
 import { feature } from "../core/features";
 import { psPost, psInOverlay } from "../ps";
 import { gosPost } from "../gos/bridge";
-import { persistMacOnce, prefsOf, sleepModeOf } from "../core/sleepmode";
+import { persistMacOnce, prefsOf, sameSleepAccount, sleepAccount, sleepModeOf } from "../core/sleepmode";
 import { ONCE_FEATURE, ONCE_NOTES, onceChoose, onceSpent, onceView, onceWords, withOwner, type Authenticator, type OnceChoice, type OwnerAnswer } from "../core/alarmonce";
 import type { Settings } from "../core/model";
 
@@ -92,6 +92,10 @@ export function changeMacOnce(c: OnceChoice): Promise<string | null> {
     psPost({ type: "sleep:editOnce", id, once });
   });
 }
+export function cancelMacOnceEdits() {
+  for (const e of edits.values()) { window.clearTimeout(e.timer); e.done("Account changed. Try again in this account."); }
+  edits.clear();
+}
 export function macOnceResult(id: string, note: string | null) {
   const e = edits.get(id);
   if (e) { edits.delete(id); window.clearTimeout(e.timer); e.done(note); }
@@ -108,21 +112,21 @@ function awaitWriterVault(ms: number): Promise<boolean> {
     const timer = window.setTimeout(() => finish(false), ms);
   });
 }
-export async function writeMacOnce(m: { id?: unknown; once?: unknown; at?: unknown }) {
+export async function writeMacOnce(m: { id?: unknown; account?: unknown; once?: unknown; at?: unknown }) {
   const id = typeof m.id === "string" && /^[A-Za-z0-9_-]{1,24}$/.test(m.id) ? m.id : null;
-  const c = parseShellChoice(m.once), at = m.at;
-  if (!id || psInOverlay() || !c || typeof at !== "number" || !Number.isFinite(at) || Math.abs(Date.now() - at) > 120_000) return;
+  const c = parseShellChoice(m.once), at = m.at, account = sleepAccount(m.account);
+  if (!id || !account || psInOverlay() || !c || typeof at !== "number" || !Number.isFinite(at) || Math.abs(Date.now() - at) > 120_000) return;
   let result = writes.get(id);
   if (!result) {
     result = (async () => {
-      if (!await awaitWriterVault(Math.max(0, Math.min(20_000, at + 40_000 - Date.now()))) || !onceOn()) return { note: "Unlock PS to change your alarm.", expected: null };
-      return persistMacOnce(c, at, localTz(), saveSettings, () => vaultStore.get().status === "unlocked");
+      if (!await awaitWriterVault(Math.max(0, Math.min(20_000, at + 40_000 - Date.now()))) || !onceOn() || !sameSleepAccount(account, vaultStore.get().userId)) return { note: "Unlock PS to change your alarm.", expected: null };
+      return persistMacOnce(c, at, localTz(), change => saveSettings(change, account), () => vaultStore.get().status === "unlocked" && sameSleepAccount(account, vaultStore.get().userId));
     })();
     writes.set(id, result);
     window.setTimeout(() => writes.delete(id), 180_000);
   }
   const answer = await result;
-  psPost({ type: "sleep:onceSaved", id, ...answer });
+  psPost({ type: "sleep:onceSaved", id, account, ...answer });
 }
 /** Clears a spent override (its morning is over), once, from the device that notices first. */
 let clearing = false;

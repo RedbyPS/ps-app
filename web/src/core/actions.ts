@@ -150,12 +150,13 @@ function rebase(remote: Settings) {
   setBase(n);
 }
 
-export function saveSettings(change: Partial<Settings> | ((current: Settings | undefined) => Partial<Settings> | null)): Promise<void> {
+export function saveSettings(change: Partial<Settings> | ((current: Settings | undefined) => Partial<Settings> | null), expectedAccount?: string): Promise<void> {
   const run = async () => {
     // No settings yet and nothing downloaded yet: wait for the first download instead of starting a
     // second settings record (that is how the phone got its own and lost the developer's rules).
     if (!settings(vaultStore.get())) await firstDownload();
     const snap = vaultStore.get();
+    if (expectedAccount != null && (snap.status !== "unlocked" || snap.userId !== expectedAccount)) throw new Error("Vault changed.");
     const s = settings(snap);
     const raw = typeof change === "function" ? change(s?.data) : change;
     if (!raw) return;
@@ -171,8 +172,11 @@ export function saveSettings(change: Partial<Settings> | ((current: Settings | u
     if (s && !w.changed.length && !extraSettingsIds(snap).length) return;
     // What was sent before is on the server: the list starts again with this change (a record not sent yet keeps adding).
     noteDirty(w.changed, !s?.pending, s?.data);
-    await put<Settings>("settings", w.data, { id: s?.id, ws: null });
-    for (const id of extraSettingsIds(vaultStore.get())) await remove(id);   // folded into the one kept
+    await put<Settings>("settings", w.data, { id: s?.id, ws: null, expectedAccount });
+    for (const id of extraSettingsIds(vaultStore.get())) {
+      if (expectedAccount != null && vaultStore.get().userId !== expectedAccount) throw new Error("Vault changed.");
+      await remove(id, expectedAccount);
+    }   // folded into the one kept
   };
   const p = settingsLane.then(run, run);
   settingsLane = p.catch(() => {});

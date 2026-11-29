@@ -225,9 +225,9 @@ await ok("Mac actual relay and reconstructed-overlay ACK wiring", () => {
   assert.match(mac, /if message.webView === main \{\s+if type == "sleep:onceSaved"/);
   assert.match(sleep, /case "sleep:get": send\(\); replayResults\(\)/);
   assert.match(sleep, /func writerReady\(\) \{\s+if let w = onceWrite.entry/);
-  assert.match(sleep, /guard let id = SleepOnce.okAuthId\(msg\["id"\]\), let w = onceWrite.take\(id\)/);
+  assert.match(sleep, /account == lastAccount, account == onceWrite.entry\?\.value.account, let w = onceWrite.take\(id\)/);
   assert.match(ps, /type === "sleep:writeOnce".*writeMacOnce/);
-  assert.match(once, /return persistMacOnce\(c, at, localTz\(\), saveSettings/);
+  assert.match(once, /return persistMacOnce\(c, at, localTz\(\), change => saveSettings\(change, account\)/);
   assert.match(once, /const answer = await result;\s+psPost\(\{ type: "sleep:onceSaved"/);
   assert.match(engine, /JSON.stringify\(sleepModeOf\(settingsData\(vaultStore.get\(\)\)\).once\) !== r.expected/);
   assert.match(engine, /type: "sleep:wakeSeen"/);

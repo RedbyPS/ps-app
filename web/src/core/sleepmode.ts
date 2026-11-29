@@ -586,13 +586,29 @@ export function breakUntilLine(brk: { until: string }, clock: (ms: number) => st
 /** The card's data for a Wake up pressed on this device, shown at once from this device's own copy: the open sleep,
  *  or (Wake up pressed on the screen before the open sleep was saved) the time this screen went up. Null: nothing
  *  to ask about (a sleep already woke, or none at all). */
+/** The opaque local account sent by the real main vault. Never treat the overlay's placeholder as an account. */
+export function sleepAccount(value: unknown): string | null {
+  return typeof value === "string" && /^[A-Za-z0-9_:-]{1,128}$/.test(value) && value !== "ps-overlay" ? value : null;
+}
+export function sameSleepAccount(origin: unknown, active: unknown): boolean {
+  const a = sleepAccount(origin); return a != null && a === sleepAccount(active);
+}
+/** Retry transient wake persistence with the same authorized ID. The wait is injectable for a synthetic test. */
+export async function retryMacWake(attempt: () => Promise<"done" | "retry" | "wrongAccount">, wait: (ms: number) => Promise<unknown>): Promise<"done" | "retry" | "wrongAccount"> {
+  let outcome = await attempt();
+  for (const delay of [1_000, 2_000, 4_000, 8_000, 16_000, 30_000]) {
+    if (outcome !== "retry") break;
+    await wait(delay); outcome = await attempt();
+  }
+  return outcome;
+}
 /** Recover a native wake on the real main writer, never a different sleep or a break already answered. */
 export async function persistMacWake(at: number, since: number | null, tz: string,
   save: (change: (current: OpenSleep | null) => OpenSleep | null) => Promise<unknown>): Promise<boolean> {
   let durable = false;
   try {
     await save(current => {
-      if (current && ((since != null && Date.parse(current.at) !== since) || current.woke || current.brk)) { durable = true; return null; }
+      if (current && ((since != null && Date.parse(current.at) !== since) || current.woke || current.brk || current.breaks?.some(b => Date.parse(b.end) > at))) { durable = true; return null; }
       if (current?.paused && Date.parse(current.paused) === at) { durable = true; return null; }
       const o = current ?? (since != null && since > 0 && since <= at ? { at: new Date(since).toISOString(), tz } : null);
       if (!o) return null; // no durable session; retain the native prompt

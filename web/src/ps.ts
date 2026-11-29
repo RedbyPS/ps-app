@@ -230,7 +230,7 @@ import { startChkWatch } from "./chkwatch";
 import { cleanTimeOp, runTimeOp } from "./core/timesave";
 import { cleanEst, cleanTe } from "./core/timeest";
 import { cleanCheckEvery } from "./core/islandprogress";
-import { sleepLookPatch } from "./core/sleepmode";
+import { sleepAccount, sleepLookPatch } from "./core/sleepmode";
 import { dirCardMessage, runSquadOp, squadStore, squadView, startSquad } from "./squad/engine";
 import { boardWake, runBoardOp, startSquadBoard } from "./squad/board";
 import { setGymScreen } from "./squad/presence";
@@ -323,6 +323,8 @@ function fitCard(o: unknown) {
   if (typeof c.title === "string") psPost({ type: "cardShow", card: { id: "f-rest", title: c.title.slice(0, 120), sub: typeof c.sub === "string" ? c.sub.slice(0, 160) : "" } });
 }
 let overlayPage = false;
+let mirrorSleepAccount: string | null = null;
+export const psSleepAccountNow = () => mirrorSleepAccount;
 /** This page is the Tab list (it holds no keys; the main page does the saving). */
 export const psInOverlay = () => overlayPage;
 bindLowPowerShell((m) => psPost(m), psInOverlay);   // PS 1.65 Low power mode (src/lowpower.ts): its way to the Mac shell
@@ -567,8 +569,9 @@ export function startPsOverlay() {
     // Called with new data, and every time the floating list is shown (opening; an older PS app
     // leaves it out, which counts as showing). Only a show wakes the sounds and plays the pop-in,
     // so new data arriving while the list is up never makes it blink.
-    load(st: { unlocked: boolean; docs: Doc[]; lastSync: string | null; red?: boolean; primary?: boolean; second?: unknown; clive?: unknown; cal?: unknown; squad?: unknown; sqchat?: unknown; gym?: unknown; sbsq?: unknown; local?: { since: string } | null; lf?: unknown; leads?: unknown; pair?: unknown }, opening?: boolean) {
+    load(st: { unlocked: boolean; docs: Doc[]; lastSync: string | null; red?: boolean; primary?: boolean; second?: unknown; clive?: unknown; cal?: unknown; squad?: unknown; sqchat?: unknown; gym?: unknown; sbsq?: unknown; local?: { since: string } | null; lf?: unknown; leads?: unknown; pair?: unknown; sleepAccount?: unknown }, opening?: boolean) {
       if (!st.unlocked) cancelCrmFileRequests();
+      mirrorSleepAccount = st.unlocked ? sleepAccount(st.sleepAccount) : null;
       __mirrorLoad(st.unlocked, st.docs || [], st.lastSync, st.red === true, st.local ?? null, st.primary === true);
       setLocalMirror(st.unlocked ? st.lf : null);   // local first: the last export or import, the copy kept after a move
       setSquadMirror(st.unlocked ? st.squad : null);   // G Squad: the plain view the main page made (src/squad/engine.ts)
@@ -682,7 +685,7 @@ export function startPsBridge() {
   (window as W).__ps = {
     apply(m) {
       if ((m as { type?: string }).type === "sleep:writeWake") { void writeMacWake(m as unknown as Parameters<typeof writeMacWake>[0]); return; }
-      if ((m as { type?: string }).type === "sleep:writeOnce") { void writeMacOnce(m as unknown as { id?: unknown; once?: unknown; at?: unknown }); return; }
+      if ((m as { type?: string }).type === "sleep:writeOnce") { void writeMacOnce(m as unknown as Parameters<typeof writeMacOnce>[0]); return; }
       if (lowPowerShellMessage(m as { type?: string })) return;   // PS 1.65: macOS Low Power Mode went on or off (src/lowpower.ts)
       if (localKeyMessage(m as { type?: string })) return;   // local first: the Keychain's answer for the local vault key (src/core/localholders.ts)
       if (protonShellMessage(m as { type?: string })) return;   // PS 1.65 Proton Mail through Bridge (core/protonmail.ts)
@@ -1043,20 +1046,23 @@ export function startPsBridge() {
     const leads = unlocked && mailOnSnap(s) ? leadRows(leadCards(irepFeed(s), settingsData(s).leadCards)) : null;
     // And Link your phone's pairing (core/pairmac.ts): its phase, the six digit code and the QR's public offer part.
     const pair = unlocked ? pairForMirror() : null;
-    const json = JSON.stringify({ type: "state", lp: lpForShell(), unlocked, red: unlocked && s.red, primary: unlocked && s.primary, lastSync: s.lastSync, docs, second: secondLocal(), clive, cal: calStatus.get(), squad, sqchat, gym, sbsq, local, lf, leads, pair });
+    const json = JSON.stringify({ type: "state", lp: lpForShell(), unlocked, sleepAccount: unlocked ? sleepAccount(s.userId) : null, red: unlocked && s.red, primary: unlocked && s.primary, lastSync: s.lastSync, docs, second: secondLocal(), clive, cal: calStatus.get(), squad, sqchat, gym, sbsq, local, lf, leads, pair });
     if (json !== last) { last = json; psPost({ type: "state", unlocked, payload: json }); }
   };
   // At most 120 ms after the first change (not after the last one), so a busy vault (sync, screen
   // time) can never keep pushing the overlay's copy back.
   const later = () => { if (t === undefined) t = window.setTimeout(() => { t = undefined; send(); }, 120); };
   vaultStore.subscribe(later);
-  let sleepWriterUnlocked = false;
-  vaultStore.subscribe(() => {
-    clearSpentOnce();
-    const unlocked = vaultStore.get().status === "unlocked";
-    if (unlocked && !sleepWriterUnlocked) psPost({ type: "sleep:writerReady" });
-    sleepWriterUnlocked = unlocked;
-  });
+  let announcedAccount: string | null | undefined;
+  const announceSleepAccount = () => {
+    const s = vaultStore.get(), account = s.status === "unlocked" ? sleepAccount(s.userId) : null;
+    if (account === announcedAccount) return;
+    announcedAccount = account;
+    psPost({ type: "sleep:account", account }); // native owns the binding, sent synchronously ahead of mirror state
+    if (account) psPost({ type: "sleep:writerReady" });
+  };
+  vaultStore.subscribe(() => { clearSpentOnce(); announceSleepAccount(); });
+  announceSleepAccount();
   window.setInterval(() => clearSpentOnce(), 30_000);
   psPost({ type: "sleep:writerReady" });
   secondStore.subscribe(later);

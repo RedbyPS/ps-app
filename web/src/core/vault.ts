@@ -230,7 +230,17 @@ const kRows = (login: string) => `${login}:rows`;
 const kOut = (login: string) => `${login}:outbox`;
 const kLastUser = "last-username";
 
-async function persist() {
+async function persist(expectedAccount?: string) {
+  if (expectedAccount != null) {
+    if (!meta || meta.userId !== expectedAccount || snap.status !== "unlocked") throw new Error("Vault changed.");
+    // Bind disk keys and rows before the first async write. Signing in elsewhere cannot move an in-flight save.
+    const owner = meta, records = Object.fromEntries(rows), pending = Object.fromEntries(outbox);
+    if (owner.local) { await localKv.setMany([[kMeta(owner.login), owner], [kRows(owner.login), records], [kOut(owner.login), pending]]); return; }
+    await kvSet(kMeta(owner.login), owner);
+    await kvSet(kRows(owner.login), records);
+    await kvSet(kOut(owner.login), pending);
+    return;
+  }
   if (!meta) return;
   // The local vault: meta, records and unsaved changes in ONE transaction (on this device it is the only copy).
   if (meta.local) { await localKv.setMany([[kMeta(meta.login), meta], [kRows(meta.login), Object.fromEntries(rows)], [kOut(meta.login), Object.fromEntries(outbox)]]); return; }
@@ -1291,10 +1301,12 @@ export async function settled(maxMs = 3000): Promise<boolean> {
   return true;
 }
 
-export function put<T>(kind: Kind, data: T, opts: { id?: string; ws?: string | null } = {}): Promise<string> {
+export function put<T>(kind: Kind, data: T, opts: { id?: string; ws?: string | null; expectedAccount?: string } = {}): Promise<string> {
   return track(putRecord(kind, data, opts));
 }
-async function putRecord<T>(kind: Kind, data: T, opts: { id?: string; ws?: string | null }): Promise<string> {
+async function putRecord<T>(kind: Kind, data: T, opts: { id?: string; ws?: string | null; expectedAccount?: string }): Promise<string> {
+  const checkAccount = () => { if (opts.expectedAccount != null && (snap.status !== "unlocked" || snap.userId !== opts.expectedAccount)) throw new Error("Vault changed."); };
+  checkAccount();
   if (mirrored()) {
     const id = opts.id ?? uid(), old = snap.docs.get(id);
     if (!mirrorWriter!({ op: "put", kind, id, data })) throw new Error("Not from the Tab list.");
@@ -1347,6 +1359,7 @@ async function putRecord<T>(kind: Kind, data: T, opts: { id?: string; ws?: strin
         }
       }
       const ct = await C.encryptJson(key, { kind, data: out }, C.aad.record(id, ws));
+      checkAccount(); // a delayed native write cannot land in another vault after encryption
       // Sends of the copies before this one still in doubt stay known (core/keepedits.ts markSent, inDoubtBase).
       outbox.set(id, { id, workspace_id: ws, author_id: author, ct, deleted: false, updated_at: made, ...carrySent(outbox.get(id)) });
       if (out !== data && snap.docs.get(id) === shown) { const m = new Map(snap.docs); m.set(id, { ...shown, data: out, updatedAt: made }); emit({ docs: m }); }
@@ -1354,16 +1367,20 @@ async function putRecord<T>(kind: Kind, data: T, opts: { id?: string; ws?: strin
   } finally {
     writes.end(id);
   }
+  checkAccount();
   if (snap.pendingCount !== outbox.size) emit({ pendingCount: outbox.size });
-  await persist();
+  await persist(opts.expectedAccount);
+  checkAccount();
   scheduleFlush();
   return id;
 }
 
-export function remove(id: string): Promise<void> {
-  return track(removeRecord(id));
+export function remove(id: string, expectedAccount?: string): Promise<void> {
+  return track(removeRecord(id, expectedAccount));
 }
-async function removeRecord(id: string) {
+async function removeRecord(id: string, expectedAccount?: string) {
+  const checkAccount = () => { if (expectedAccount != null && (snap.status !== "unlocked" || snap.userId !== expectedAccount)) throw new Error("Vault changed."); };
+  checkAccount();
   if (mirrored()) {
     if (!snap.docs.has(id)) return;
     if (!mirrorWriter!({ op: "remove", id })) throw new Error("Not from the Tab list.");
@@ -1391,13 +1408,16 @@ async function removeRecord(id: string) {
   try {
     await putLane.run(id, async () => {
       const ct = await C.encryptJson(key, { kind: "_deleted", data: null }, C.aad.record(id, existing.ws));
+      checkAccount();
       outbox.set(id, { id, workspace_id: existing.ws, author_id: existing.author, ct, deleted: true, updated_at: existing.updatedAt });
     });
   } finally {
     writes.end(id);
   }
+  checkAccount();
   if (snap.pendingCount !== outbox.size) emit({ pendingCount: outbox.size });
-  await persist();
+  await persist(expectedAccount);
+  checkAccount();
   scheduleFlush();
 }
 

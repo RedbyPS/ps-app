@@ -1467,6 +1467,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if (fromMain || fromOverlay) && type.hasPrefix("rem:") && Reminders.shared.handle(type, msg) { return }    // reminders: own sounds, Test (Reminders.swift)    // V1.44 alarm sound: own sound, Test (SleepSound.swift)
     if fromMain && type.hasPrefix("posture:") && Posture.shared.handle(type, msg) { return }    // the Posture reminder: sensor on or off, show, hide (Sources/Posture.swift, PS 1.65)
     // The authenticated alarm writer ACK can only come from the actual main page, not another view treated as main.
+    if type == "sleep:account" { if message.webView === main { SleepScreen.shared.accountNow(msg["account"]) }; return }
     if type == "sleep:writeOnce" || type == "sleep:writeWake" { return } // native-only events, never forwarded from a webview
     if type == "sleep:onceSaved" || type == "sleep:wakeSaved" || type == "sleep:writerReady" {
       if message.webView === main {

@@ -71,12 +71,13 @@ function queue<T>(f: () => Promise<T>): Promise<T> {
 }
 const nowIso = () => new Date().toISOString();
 
-export function savePrefs(change: Partial<FitPrefs> | ((current: FitPrefs) => Partial<FitPrefs> | null)) {
+export function savePrefs(change: Partial<FitPrefs> | ((current: FitPrefs) => Partial<FitPrefs> | null), expectedAccount?: string) {
   return queue(async () => {
+    if (expectedAccount != null && vaultStore.get().userId !== expectedAccount) throw new Error("Vault changed.");
     const v = fitnessNow();
     const patch = typeof change === "function" ? change(v.prefs) : change;
     if (!patch) return;
-    await put<FitPrefs>("fit", stampPrefs(v.prefs, patch), { id: v.prefsId ?? undefined, ws: null });
+    await put<FitPrefs>("fit", stampPrefs(v.prefs, patch), { id: v.prefsId ?? undefined, ws: null, expectedAccount });
   });
 }
 export function saveProgram(data: FitProgram, id?: string | null) {

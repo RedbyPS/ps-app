@@ -765,4 +765,29 @@ ok("native wake waits for durable main save rather than optimistic overlay write
   assert.match(src("../mac/Sources/SleepScreen.swift"), /if type == "sleep:wakeSeen", wakeResult.entry\?\.value.durable == true/);
   assert.match(src("src/sleepmode/wake-relay.ts"), /persistMacWake\(wake.at, wake.since, homeTz\(\), change => savePrefs/);
 });
+let attempts = 0; const waits: number[] = [];
+assert.equal(await M.retryMacWake(async () => ++attempts < 3 ? "retry" : "done", async ms => { waits.push(ms); }), "done");
+assert.deepEqual(waits, [1000, 2000]); // no reload, sign-in or user action between failure and recovery
+let wrongAttempts = 0;
+assert.equal(await M.retryMacWake(async () => { wrongAttempts++; return "wrongAccount"; }, async () => assert.fail("never retry another account")), "wrongAccount");
+assert.equal(wrongAttempts, 1);
+assert.equal(M.sameSleepAccount("account-a", "account-b"), false);
+assert.equal(M.sameSleepAccount("account-a", "account-a"), true);
+assert.equal(M.sameSleepAccount("ps-overlay", "ps-overlay"), false);
+assert.equal(M.sameSleepAccount(null, null), false);
+ok("same-ID wake retries recover without a reload; native retains a failed wake without blocking updates forever", () => {
+  assert.match(src("src/sleepmode/wake-relay.ts"), /result = retryMacWake/);
+  assert.match(src("../mac/Sources/SleepScreen.swift"), /w.retryUntil = 0[\s\S]*wakeResult.keep\(id, w\)/);
+  assert.match(src("../mac/Sources/SleepScreen.swift"), /wakeResult.entry.map \{ \$0.value.retryUntil > now\(\) \}/);
+  assert.match(src("../mac/Sources/SleepScreen.swift"), /if !p.alarmOnly, wakeResult.entry\?\.value.durable == true \{ wakeResult.clear/);
+});
+ok("native wake and alarm replay are scoped to the originating account through the encrypted write", () => {
+  const mac = src("../mac/Sources/main.swift"), sleep = src("../mac/Sources/SleepScreen.swift"), wake = src("src/sleepmode/wake-relay.ts"), once = src("src/sleepmode/once.ts"), vault = src("src/core/vault.ts");
+  assert.match(mac, /if type == "sleep:account" \{ if message.webView === main/);
+  assert.match(sleep, /account == w.account, account == lastAccount/);
+  assert.match(wake, /sameSleepAccount\(account, active.userId\)/);
+  assert.match(once, /sameSleepAccount\(account, vaultStore.get\(\).userId\)/);
+  assert.match(vault, /const ct = await C.encryptJson\(key, \{ kind, data: out \}[^\n]*\n      checkAccount\(\)/);
+  assert.match(src("src/sleepmode/engine.ts"), /if \(id && !sameSleepAccount\(account, psSleepAccountNow\(\)\)\) return/);
+});
 console.log(`\n${n} passed`);

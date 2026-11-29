@@ -12,18 +12,18 @@ import { vaultStore } from "../core/vault";
 import { settingsData, todos } from "../core/select";
 import { homeTz } from "../core/tz";
 import { todayISO } from "../ui/kit";
-import { PS, onPsSettings, psInOverlay, psPost, psSettingsNow } from "../ps";
+import { PS, onPsSettings, psInOverlay, psPost, psSettingsNow, psSleepAccountNow } from "../ps";
 import { sentryOf } from "../core/sentry";
 import { GOS, gosPost, onShell } from "../gos/bridge";
 import { fitnessNow, savePrefs } from "../fitness/store";
 import { saveSleep, sleepNow } from "../fitness/sleep-store";
 import { usual, type SleepLog } from "../core/sleep";
-import { breakOpen, breakStage, buildPlan, moreOpen, pauseOpen, propose, resumeOpen, sleepModeOf, timeoutOpen, timerOpen, todayTasks, upOpen, wakeCard, wokeElsewhere, macWakeEvent,
+import { breakOpen, breakStage, buildPlan, moreOpen, pauseOpen, propose, resumeOpen, sleepModeOf, timeoutOpen, timerOpen, todayTasks, upOpen, wakeCard, wokeElsewhere, macWakeEvent, sameSleepAccount, sleepAccount,
   type SleepPlan, unsavedLog } from "../core/sleepmode";
 import { okWakeIn, wakeInAt, type SleepTimer } from "../core/sleepwake";
 import type { OpenSleep } from "../core/fitness";
 import { onSleepSquad, sleepSquadNow } from "./squad";
-import { clearSpentOnce, macOnceResult, onceAuthAnswer, onceFromShell, onceOn } from "./once";
+import { cancelMacOnceEdits, clearSpentOnce, macOnceResult, onceAuthAnswer, onceFromShell, onceOn } from "./once";
 import { lpInterval } from "../core/lowpower.ts";
 
 export type Where = "mac" | "phone" | "web";
@@ -320,15 +320,28 @@ export async function discardSleep() {
 }
 
 // ---------- the shells' answers ----------
-type MacState = { wakeId?: unknown; wakeDurable?: unknown; resumeUntil?: unknown; onceResultId?: unknown; onceNote?: unknown; onceExpected?: unknown; authId?: unknown; authOk?: unknown; authNone?: unknown; once?: unknown; resumeAfterOnce?: unknown; resumeSince?: unknown; wakeSince?: unknown; idleMs?: unknown; wakeIn?: unknown; wakeFrom?: unknown; alarmOnly?: unknown; running?: unknown; since?: unknown; onBattery?: unknown; pct?: unknown; stopped?: unknown; woke?: unknown; refused?: unknown };
+type MacState = { account?: unknown; wakeRetryFailed?: unknown; wakeId?: unknown; wakeDurable?: unknown; resumeUntil?: unknown; onceResultId?: unknown; onceNote?: unknown; onceExpected?: unknown; authId?: unknown; authOk?: unknown; authNone?: unknown; once?: unknown; resumeAfterOnce?: unknown; resumeSince?: unknown; wakeSince?: unknown; idleMs?: unknown; wakeIn?: unknown; wakeFrom?: unknown; alarmOnly?: unknown; running?: unknown; since?: unknown; onBattery?: unknown; pct?: unknown; stopped?: unknown; woke?: unknown; refused?: unknown };
+let deferredOnceResult: MacState | null = null;
+let lastMirrorAccount: string | null = null;
+function resetOtherAccount() {
+  if (WHERE !== "mac") return;
+  const current = psSleepAccountNow();
+  if (current && lastMirrorAccount && current !== lastMirrorAccount) {
+    set({ here: false, asking: false, since: null, choose: null, woke: null, note: null, breakAsk: 0, breakHidden: 0 });
+    pendingMacWake = null; pendingResume = null; deferredOnceResult = null; displayedWakeId = null; cancelMacOnceEdits();
+  }
+  if (current) lastMirrorAccount = current;
+}
 function fromMac(m: MacState) {
   // PS 1.65 Just tomorrow: the Mac's answer to a Touch ID ask from Settings, or a choice made on its clock (Touch ID already passed).
   if (typeof m.authId === "string") { onceAuthAnswer(m.authId, m.authOk, m.authNone); return; }
   if (typeof m.onceResultId === "string") {
+    if (!psSleepAccountNow()) { deferredOnceResult = m; return; }
+    if (!sameSleepAccount(m.account, psSleepAccountNow())) return;
     const id = m.onceResultId, note = typeof m.onceNote === "string" ? m.onceNote : null;
     macOnceResult(id, note);
     if (!note && typeof m.resumeSince === "number" && typeof m.onceExpected === "string") {
-      if (pendingResume?.id !== id) pendingResume = { id, since: m.resumeSince, expected: m.onceExpected, requested: false, until: Math.min(Date.now() + 20_000, typeof m.resumeUntil === "number" ? m.resumeUntil : Date.now()) };
+      if (pendingResume?.id !== id) pendingResume = { id, account: sleepAccount(m.account)!, since: m.resumeSince, expected: m.onceExpected, requested: false, until: Math.min(Date.now() + 20_000, typeof m.resumeUntil === "number" ? m.resumeUntil : Date.now()) };
       flushOnce();
     } else {
       if (note) set({ note });
@@ -338,7 +351,7 @@ function fromMac(m: MacState) {
   }
   if (typeof m.wakeId === "string") {
     const wake = macWakeEvent(m, st.since);
-    if (wake) { pendingMacWake = { ...wake, id: m.wakeId, durable: m.wakeDurable === true }; flushMacWake(); }
+    if (wake) { pendingMacWake = { ...wake, id: m.wakeId, account: sleepAccount(m.account), durable: m.wakeDurable === true, failed: m.wakeRetryFailed === true }; flushMacWake(); }
     return;
   }
   // Older app's unacknowledged clock edits cannot be saved safely from the mirrored page.
@@ -354,6 +367,7 @@ function fromMac(m: MacState) {
   sleepLog(`shell says ${running ? "up" : "down"}${m.refused ? `, refused ${String(m.refused).slice(0, 20)}` : ""}${m.stopped ? `, stopped ${String(m.stopped).slice(0, 20)}` : ""}`);
   const patch: Partial<SleepState> = { here: running, asking: false, since: running && Number.isFinite(since) ? since : null, onBattery: m.onBattery === true, pct };
   if (m.refused === "battery") patch.note = "Plug in your Mac first. Sleep mode needs mains power below 20% battery.";
+  else if (m.refused === "vault") patch.note = "Unlock PS before starting Sleep mode.";
   else if (m.refused === "protected") patch.note = "Sleep mode did not open: a protected app is in front.";
   else if (m.stopped === "battery") patch.note = "Sleep mode stopped at 20% battery so your Mac could sleep.";
   // V1.52: Sentry mode under Sleep mode reached its own battery stop: both ended and the Mac locked.
@@ -370,7 +384,7 @@ function fromMac(m: MacState) {
   if (started) void recordAsleep(patch.since!);
   // Wake up passed Touch ID (or the Mac password): the wake time comes with it.
   const wake = macWakeEvent(m, previousSince);
-  if (wake) { pendingMacWake = { ...wake, id: null, durable: false }; flushMacWake(); }
+  if (wake) { pendingMacWake = { ...wake, id: null, account: null, durable: false, failed: false }; flushMacWake(); }
   if (pendingResume?.requested && (running || m.refused)) { psPost({ type: "sleep:onceSeen", id: pendingResume.id }); pendingResume = null; }
 }
 function fromPhone(m: Record<string, unknown>) {
@@ -437,22 +451,26 @@ function flushWakeIn() {
 }
 // The phone's Wake up may arrive before the vault is open (the fingerprint comes first): kept until it is.
 let pendingWoke: number | null = null;
-let pendingMacWake: { at: number; since: number | null; id: string | null; durable: boolean } | null = null;
+let pendingMacWake: { at: number; since: number | null; id: string | null; account: string | null; durable: boolean; failed: boolean } | null = null;
 let displayedWakeId: string | null = null;
 function flushMacWake() {
   if (!pendingMacWake || vaultStore.get().status !== "unlocked") return;
-  const { at, since, id, durable } = pendingMacWake;
+  const { at, since, id, account, durable, failed } = pendingMacWake;
+  if (id && !psSleepAccountNow()) return;
   pendingMacWake = null;
+  if (id && !sameSleepAccount(account, psSleepAccountNow())) return;
   const o = openSleep();
   // Native keeps the wake in memory across WebKit reconstruction until the MAIN writer has durably saved it.
   const answered = o && ((since != null && Date.parse(o.at) !== since) || !!o.woke || !!o.brk);
-  if (!answered && (!id || displayedWakeId !== id)) { displayedWakeId = id; void wokeUp(at, since, !id); }
+  if (failed && !answered) set({ note: "Wake time is not saved yet. PS kept it to retry on the next refresh." });
+  if (!st.here && !answered && (!id || displayedWakeId !== id)) { displayedWakeId = id; void wokeUp(at, since, !id); }
   if (id && durable) psPost({ type: "sleep:wakeSeen", id });
 }
-let pendingResume: { id: string; since: number; expected: string; requested: boolean; until: number } | null = null;
+let pendingResume: { id: string; account: string; since: number; expected: string; requested: boolean; until: number } | null = null;
 function flushOnce() {
   const r = pendingResume;
   if (!r || vaultStore.get().status !== "unlocked") return;
+  if (!sameSleepAccount(r.account, psSleepAccountNow())) { pendingResume = null; return; }
   const seen = () => { psPost({ type: "sleep:onceSeen", id: r.id }); if (pendingResume === r) pendingResume = null; };
   if (Date.now() >= r.until && !r.requested) { set({ note: "Alarm changed. Open Sleep again when ready." }); seen(); return; }
   if (st.here && st.since === r.since) { seen(); return; }
@@ -546,7 +564,7 @@ export function startSleepEngine() {
     // The browser drops the wake lock when the page is hidden; it is asked for again when it comes back.
     document.addEventListener("visibilitychange", () => { if (st.here && document.visibilityState === "visible" && (!lock || lock.released)) void holdWakeLock(); });
   }
-  vaultStore.subscribe(() => { refreshPlan(); flushWoke(); flushMacWake(); flushOnce(); flushBreak(); flushWakeIn(); endIfWokeElsewhere(); sendAlarms(); void logUnsaved(); });
+  vaultStore.subscribe(() => { resetOtherAccount(); if (deferredOnceResult && psSleepAccountNow()) { const m = deferredOnceResult; deferredOnceResult = null; fromMac(m); } refreshPlan(); flushWoke(); flushMacWake(); flushOnce(); flushBreak(); flushWakeIn(); endIfWokeElsewhere(); sendAlarms(); void logUnsaved(); });
   lpInterval("alarms", sendAlarms, 30_000);   // PS 1.65: Sleep mode alarms ring in Low power mode while Keep reminders ringing is on
   sendAlarms();
   // V1.43 breaks: checked every 10 seconds; a browser also notes the last touch or key (the last moment of activity).
