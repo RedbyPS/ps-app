@@ -143,7 +143,7 @@ ok("installed once per page; saveBeforeLeaving never waits past its limit", asyn
 ok("vault.ts: every put and remove is tracked, settled waits until none is on its way (twice, a moment apart)", () => {
   const v = src("../src/core/vault.ts");
   assert.match(v, /export function put<T>\([^)]*\): Promise<string> \{\n  return track\(putRecord\(kind, data, opts\)\);/);
-  assert.match(v, /export function remove\(id: string\): Promise<void> \{\n  return track\(removeRecord\(id\)\);/);
+  assert.match(v, /export function remove\(id: string, expectedAccount\?: string\): Promise<void> \{\n  return track\(removeRecord\(id, expectedAccount\)\);/);
   assert.match(v, /export async function settled\(maxMs = 3000\)/);
   assert.match(v, /for \(let quiet = 0; quiet < 2;\)/);
 });
