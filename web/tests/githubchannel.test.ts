@@ -45,6 +45,19 @@ ok("the plan: the note, the two zips it names, the phone's note as gos-version.j
     assert.deepEqual(JSON.parse(p.web), { src: "abcdef0123456789", built: "2026-11-13T12:01:00.000Z", compat: 1 });
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+ok("a private tree, private phone or mismatched public tag cannot be published", () => {
+  const root = fake(), note = join(root, "gos-release/version.json");
+  try {
+    const original = JSON.parse(readFileSync(note, "utf8"));
+    writeFileSync(note, JSON.stringify({ ...original, channel: "red" }));
+    assert.throws(() => G.plan(root), /private channel/);
+    writeFileSync(note, JSON.stringify({ ...original, versionName: "V1.58" }));
+    assert.throws(() => G.plan(root), /public tag/);
+    mkdirSync(join(root, "ps-layer"));
+    writeFileSync(join(root, "ps-layer/profile.json"), "{}");
+    assert.throws(() => G.plan(root), /private release tree/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
 ok("no phone files staged: only the Mac's go up", () => {
   const root = fake({ phone: false });
   try { assert.equal(G.plan(root).assets.length, 3); } finally { rmSync(root, { recursive: true, force: true }); }

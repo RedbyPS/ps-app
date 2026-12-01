@@ -28,6 +28,7 @@ export interface ResetPlan {
 }
 
 export function planReset(list: Doc<Todo>[], o: { at: string; tz: string; atMin: number; auto?: boolean; dayEndsHour?: number }): ResetPlan {
+  if (o.auto) list = list.filter(({ data }) => data.type !== "daily" || !data.clientId);
   const ms = Date.parse(o.at);
   const today = resetDayOf(ms, o.tz, o.atMin);
   const keepFrom = o.auto ? dayStartAt(today, o.tz, o.atMin) : Infinity;
@@ -48,7 +49,8 @@ export function planReset(list: Doc<Todo>[], o: { at: string; tz: string; atMin:
     const subs = d.data.type === "once" && d.data.done ? d.data.subtasks
       : keepFresh(d.data.subtasks, resetSubs(d.data.subtasks, isRepeating(d.data), roundOver(d.data, today) ? "over" : "wait"), fresh);
     const subPatch = subs !== d.data.subtasks && JSON.stringify(subs) !== JSON.stringify(d.data.subtasks) ? { subtasks: subs } : null;
-    if (rp || subPatch) puts.push({ id: d.id, data: { ...d.data, ...rp, ...subPatch } as Todo });
+    const cleared = rp?.done === false && d.data.clearedAt ? { clearedAt: null } : null;
+    if (rp || subPatch) puts.push({ id: d.id, data: { ...d.data, ...rp, ...subPatch, ...cleared } as Todo });
     else if (d.data.type === "once" && d.data.done) puts.push({ id: d.id, data: { ...d.data, clearedAt: o.at } as Todo });
   }
   const missedDay = o.auto ? addDays(today, -1) : workDayOf(o.at, o.dayEndsHour ?? DAY_ENDS_DEFAULT);

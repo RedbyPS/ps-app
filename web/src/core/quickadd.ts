@@ -5,7 +5,7 @@
 // (notes, how often, when, priority, client) for the one task being typed, and is closed every time it opens.
 // The pure parts live here so they can be tested without a page.
 
-/** The Advanced settings for one task. The defaults are the quick form: one-off, no date, no priority, no client. */
+/** The Advanced settings for one task. The defaults are the quick form: one-off, no date, Priority 2, no client. */
 export type AddOpts = {
   kind: "once" | "daily" | "repeat";
   when: "today" | "tomorrow" | "none" | "date";
@@ -15,7 +15,7 @@ export type AddOpts = {
   clientId: string;           // "" = no client
   notes: string;
 };
-export const quickDefaults = (today: string): AddOpts => ({ kind: "once", when: "none", date: today, p1: false, place: null, clientId: "", notes: "" });
+export const quickDefaults = (today: string): AddOpts => ({ kind: "once", when: "none", date: today, p1: false, place: 2, clientId: "", notes: "" });
 
 /** The title as it is saved: pasted line breaks and tabs become spaces, trimmed, at most 500 characters. */
 export function cleanTitle(s: string): string {

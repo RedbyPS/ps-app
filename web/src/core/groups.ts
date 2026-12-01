@@ -62,11 +62,11 @@ export function tabLists(every: Doc<Todo>[], groups: TaskGroup[], today: string,
   const all = overdue ? lists.filter((d) => !isOverdue(d.data, overdue.now, overdue.tz)) : lists;
   const known = new Set(groups.map((g) => g.id));
   const gid = (t: Todo) => (t.group && known.has(t.group) ? t.group : null);
-  const showing = (t: Todo) => (t.type === "daily" ? isDueNow(t, today) : !t.done);
-  // A repeating client task with P1 on (Clients, PS 1.73) lands in Priority 1 on its days instead of Every day.
-  const p1Daily = (t: Todo) => t.type === "daily" && t.p1 === true && isClientTask(t);
-  const daily = all.filter((d) => d.data.type === "daily" && !p1Daily(d.data) && !gid(d.data) && isDueNow(d.data, today)).sort(byOrder);
-  const ranked = sortPrio(all.filter((d) => (d.data.type !== "daily" ? !d.data.done : p1Daily(d.data) && isDueNow(d.data, today)) && !gid(d.data)));
+  const clientDaily = (t: Todo) => t.type === "daily" && isClientTask(t);
+  const showing = (t: Todo) => t.type === "daily" ? (!clientDaily(t) || !t.done) && isDueNow(t, today) : !t.done;
+  const rankedDaily = (t: Todo) => clientDaily(t) && (t.p1 === true || !!t.prioGroup);
+  const daily = all.filter((d) => d.data.type === "daily" && !rankedDaily(d.data) && !gid(d.data) && showing(d.data)).sort(byOrder);
+  const ranked = sortPrio(all.filter((d) => (d.data.type !== "daily" || rankedDaily(d.data)) && !gid(d.data) && showing(d.data)));
   const map = new Map<string, Doc<Todo>[]>(groups.map((g) => [g.id, []]));
   for (const d of all) { const g = gid(d.data); if (g && showing(d.data)) map.get(g)!.push(d); }
   map.forEach((l) => l.sort(byOrder));

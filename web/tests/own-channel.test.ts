@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const O = await import("../scripts/own-channel.mjs");
@@ -176,19 +176,31 @@ ok("V1.71 phone CLI: release.sh's check passes for this channel and stops (exit 
     assert.equal(noProfile.status, 1); assert.match(noProfile.stderr, /no layer profile/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
-ok("V1.71 phone: postbuild puts the phone's note and APK in the own folder, and still fills /client/gos/", () => {
+ok("V1.71 phone: postbuild puts the phone's note and APK in the own folder and keeps the generic legacy route on its original signer", () => {
   const dir = mkdtempSync(join(tmpdir(), "own-post-"));
   const post = (cwd: string) => spawnSync("node", [join(here, "scripts/postbuild.mjs")], { cwd, encoding: "utf8" });
   try {
     mkdirSync(join(dir, "dist"), { recursive: true }); mkdirSync(join(dir, "ps-layer"));
     writeFileSync(join(dir, "ps-layer/profile.json"), JSON.stringify(prof(good)));
     const note = stagePhone(join(dir, "gos-release"));
+    const legacy = join(dir, "dist/client/gos");
+    mkdirSync(legacy, { recursive: true });
+    writeFileSync(join(legacy, "version.json"), "stale private note");
+    writeFileSync(join(legacy, "ps-gos-1.70.apk"), "stale private apk");
     const r = post(dir);
     assert.equal(r.status, 0, r.stderr + r.stdout);
     const own = join(dir, "dist/client/ps/own-0123456789abcdef");
     assert.deepEqual(JSON.parse(readFileSync(join(own, "gos-version.json"), "utf8")), note);
     assert.equal(sha(readFileSync(join(own, "ps-gos-1.71.apk"))), note.sha256);
-    assert.ok(existsSync(join(dir, "dist/client/gos/version.json")) && existsSync(join(dir, "dist/client/gos/ps-gos-1.71.apk")), "/client/gos/ as before");
+    assert.deepEqual(readdirSync(legacy), []);
+    const routes = readFileSync(join(dir, "dist/_redirects"), "utf8").trim().split("\n").map(line => line.trim().split(/\s+/));
+    const old = "https://github.com/RedbyPS/ps/releases/download/v1.67";
+    assert.deepEqual(routes.filter(row => row[0].startsWith("/client/gos/")), [
+      ["/client/gos/version.json", old + "/gos-version.json", "302!"],
+      ["/client/gos/ps-gos-1.67.apk", old + "/ps-gos-1.67.apk", "302!"],
+      ["/client/gos/*", "/client/ps/404.html", "404!"],
+    ]);
+    assert.ok(routes.findIndex(row => row[0] === "/client/gos/*") < routes.findIndex(row => row[0] === "/client/*"));
     // A build for the G Squad channel (no layer profile in its APK) never lands in the own folder; the site still builds.
     rmSync(join(dir, "dist"), { recursive: true, force: true }); mkdirSync(join(dir, "dist"));
     stagePhone(join(dir, "gos-release"), { channel: "gsquad" });
@@ -196,7 +208,7 @@ ok("V1.71 phone: postbuild puts the phone's note and APK in the own folder, and 
     assert.equal(g.status, 0, g.stderr + g.stdout);
     assert.match(g.stdout, /not copied to red's own channel/);
     assert.ok(!existsSync(join(own, "gos-version.json")) && !existsSync(join(own, "ps-gos-1.71.apk")));
-    assert.ok(existsSync(join(dir, "dist/client/gos/version.json")));
+    assert.ok(!existsSync(join(dir, "dist/client/gos/version.json")));
     // No layer profile (core, a friend's tree): no own folder at all.
     rmSync(join(dir, "dist"), { recursive: true, force: true }); mkdirSync(join(dir, "dist")); rmSync(join(dir, "ps-layer"), { recursive: true });
     stagePhone(join(dir, "gos-release"));

@@ -20,6 +20,7 @@ const stop = (why) => { console.error(`STOP (G Squad channel): ${why}`); process
 if (!dir || !/^v\d{1,3}\.\d{2,3}$/.test(tag || "")) stop("usage: node gsquad-publish.mjs <signed folder> <tag v1.59> [--dry-run]");
 if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(REPO)) stop("PS_CHANNEL_REPO is not set (owner/name)");
 
+if (process.env.GITHUB_REPOSITORY === "RedbyPS/ps-app" && REPO !== "RedbyPS/ps") stop("the update destination is not the G Squad channel repo");
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const sha256 = (f) => createHash("sha256").update(readFileSync(f)).digest("hex");
 const readJson = (f) => JSON.parse(readFileSync(f, "utf8"));
@@ -40,7 +41,8 @@ const noteFile = join(pub, "ps-update.json");
 if (!existsSync(noteFile)) stop(`${noteFile} is missing`);
 const signed = JSON.parse(Buffer.from(String(readJson(noteFile).signed || ""), "base64").toString("utf8"));
 if (signed.format !== 1 || !signed.web || !signed.app) stop("ps-update.json is not a PS app update note");
-if (signed.name && signed.name !== `V${tag.slice(1)}`) stop(`ps-update.json is for ${signed.name}, the tag is ${tag}`);
+if (signed.channel !== "gsquad" || signed.shared === false) stop("the Mac note is not for the shared G Squad channel");
+if (signed.name !== `V${tag.slice(1)}`) stop(`ps-update.json is for ${signed.name}, the tag is ${tag}`);
 const assets = [
   { from: noteFile, name: "ps-update.json" },
   named(pub, signed.app.file, signed.app.size, signed.app.sha256, "Mac app"),
@@ -52,6 +54,8 @@ if (existsSync(join(pub, "PS.dmg"))) assets.push({ from: join(pub, "PS.dmg"), na
 const gv = join(gos, "version.json");
 if (!existsSync(gv)) stop(`${gv} is missing`);
 const g = readJson(gv);
+if ((g.keyword || "") !== (signed.keyword || "")) stop("the Mac and phone release names differ");
+if (g.channel !== "gsquad" || g.flavour !== "gsquad" || g.by !== signed.by) stop("the phone and Mac notes must name the same G Squad release");
 if (!Number.isInteger(g.versionCode) || g.versionName !== `V${tag.slice(1)}`) stop(`gos-release/version.json is not the phone note for ${tag}`);
 if (!/^[A-Za-z0-9._-]+\.apk$/.test(String(g.apk || ""))) stop("gos-release/version.json names a strange APK");
 assets.push({ from: gv, name: "gos-version.json" });

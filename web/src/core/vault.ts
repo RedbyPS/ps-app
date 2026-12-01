@@ -1,6 +1,7 @@
 // The vault engine: sign in, unlock, encrypted sync with an offline copy, invites.
 // Keys live only in memory while unlocked (non-extractable where possible) and are
 // dropped on lock. The local copy in IndexedDB is ciphertext only.
+import { mergeSettings, changedSettings } from "./cardsync";
 import { createClient } from "@supabase/supabase-js";
 import * as C from "./crypto";
 import type { CalendarSnap, ClientRec, Doc, IEmail, IThread, Kind, Reply, Settings } from "./model";
@@ -26,7 +27,7 @@ import { noteDevice } from "./whatsnew";
 import { sealForPhone, type LinkPayload, type MacSide } from "./phonepair";
 import { forgetPhoneKeys, readPhoneKeys, savePhoneKeys } from "./phonekeys";
 import { checkDue, phoneVerdict, setStay, shouldKeep, stayOn } from "./phonestay";
-import { feedOfAccount, isFeedSource, okFeedId } from "./calfeeds";
+import { calendarNewerFirst, feedOfAccount, isFeedSource, okFeedId } from "./calfeeds";
 import { lowPower } from "./lowpower.ts";
 import { heldLog, heldWords, isQuotaRefusal, nextTry, refusedAgain, sendable, type Held } from "./refused.ts";
 
@@ -77,7 +78,7 @@ const OWNER_KINDS = new Set<Kind>(["client", "pprivate", "todo", "meeting", "dra
 // on the phone with no signal while the Mac fixes a weight in it) merge instead of the last write winning.
 // A kind with a merger: a remote copy that arrives while this device still has an unsent change of the
 // same record is merged into the unsent one (pullRecords), and an unsent change looks at the server first.
-type Merger = (local: unknown, remote: unknown) => unknown;
+type Merger = (local: unknown, remote: unknown, original?: unknown) => unknown;
 const mergers = new Map<Kind, Merger>();
 export function setMerger(kind: Kind, fn: Merger) { mergers.set(kind, fn); }
 const mergeable = () => [...outbox.entries()].some(([id, r]) => {
@@ -229,7 +230,17 @@ const kRows = (login: string) => `${login}:rows`;
 const kOut = (login: string) => `${login}:outbox`;
 const kLastUser = "last-username";
 
-async function persist() {
+async function persist(expectedAccount?: string) {
+  if (expectedAccount != null) {
+    if (!meta || meta.userId !== expectedAccount || snap.status !== "unlocked") throw new Error("Vault changed.");
+    // Bind disk keys and rows before the first async write. Signing in elsewhere cannot move an in-flight save.
+    const owner = meta, records = Object.fromEntries(rows), pending = Object.fromEntries(outbox);
+    if (owner.local) { await localKv.setMany([[kMeta(owner.login), owner], [kRows(owner.login), records], [kOut(owner.login), pending]]); return; }
+    await kvSet(kMeta(owner.login), owner);
+    await kvSet(kRows(owner.login), records);
+    await kvSet(kOut(owner.login), pending);
+    return;
+  }
   if (!meta) return;
   // The local vault: meta, records and unsaved changes in ONE transaction (on this device it is the only copy).
   if (meta.local) { await localKv.setMany([[kMeta(meta.login), meta], [kRows(meta.login), Object.fromEntries(rows)], [kOut(meta.login), Object.fromEntries(outbox)]]); return; }
@@ -1290,10 +1301,12 @@ export async function settled(maxMs = 3000): Promise<boolean> {
   return true;
 }
 
-export function put<T>(kind: Kind, data: T, opts: { id?: string; ws?: string | null } = {}): Promise<string> {
+export function put<T>(kind: Kind, data: T, opts: { id?: string; ws?: string | null; expectedAccount?: string } = {}): Promise<string> {
   return track(putRecord(kind, data, opts));
 }
-async function putRecord<T>(kind: Kind, data: T, opts: { id?: string; ws?: string | null }): Promise<string> {
+async function putRecord<T>(kind: Kind, data: T, opts: { id?: string; ws?: string | null; expectedAccount?: string }): Promise<string> {
+  const checkAccount = () => { if (opts.expectedAccount != null && (snap.status !== "unlocked" || snap.userId !== opts.expectedAccount)) throw new Error("Vault changed."); };
+  checkAccount();
   if (mirrored()) {
     const id = opts.id ?? uid(), old = snap.docs.get(id);
     if (!mirrorWriter!({ op: "put", kind, id, data })) throw new Error("Not from the Tab list.");
@@ -1336,11 +1349,17 @@ async function putRecord<T>(kind: Kind, data: T, opts: { id?: string; ws?: strin
       const prev = outbox.get(id), row = rows.get(id);
       const newer = (r: Row | undefined) => !!r && !r.deleted && r.updated_at !== null && (base === null || r.updated_at > base);
       const other = prev ? (newer(prev) ? prev : undefined) : newer(row) ? row : undefined;
-      if (existing && other && checksFirst(kind) && !mergers.has(kind)) {
+      if (existing && other && checksFirst(kind) && (!mergers.has(kind) || kind === "settings")) {
         const o = await decryptRow(other);
-        if (o && o.kind === kind) { out = mergeStale(existing.data, data, o.data); made = other.updated_at; }
+        if (o && o.kind === kind) {
+          out = kind === "settings"
+            ? mergeSettings(data as Settings, o.data as Settings, changedSettings(existing.data as Settings, data as Settings), existing.data as Record<string, unknown>)
+            : mergeStale(existing.data, data, o.data);
+          made = other.updated_at;
+        }
       }
       const ct = await C.encryptJson(key, { kind, data: out }, C.aad.record(id, ws));
+      checkAccount(); // a delayed native write cannot land in another vault after encryption
       // Sends of the copies before this one still in doubt stay known (core/keepedits.ts markSent, inDoubtBase).
       outbox.set(id, { id, workspace_id: ws, author_id: author, ct, deleted: false, updated_at: made, ...carrySent(outbox.get(id)) });
       if (out !== data && snap.docs.get(id) === shown) { const m = new Map(snap.docs); m.set(id, { ...shown, data: out, updatedAt: made }); emit({ docs: m }); }
@@ -1348,16 +1367,20 @@ async function putRecord<T>(kind: Kind, data: T, opts: { id?: string; ws?: strin
   } finally {
     writes.end(id);
   }
+  checkAccount();
   if (snap.pendingCount !== outbox.size) emit({ pendingCount: outbox.size });
-  await persist();
+  await persist(opts.expectedAccount);
+  checkAccount();
   scheduleFlush();
   return id;
 }
 
-export function remove(id: string): Promise<void> {
-  return track(removeRecord(id));
+export function remove(id: string, expectedAccount?: string): Promise<void> {
+  return track(removeRecord(id, expectedAccount));
 }
-async function removeRecord(id: string) {
+async function removeRecord(id: string, expectedAccount?: string) {
+  const checkAccount = () => { if (expectedAccount != null && (snap.status !== "unlocked" || snap.userId !== expectedAccount)) throw new Error("Vault changed."); };
+  checkAccount();
   if (mirrored()) {
     if (!snap.docs.has(id)) return;
     if (!mirrorWriter!({ op: "remove", id })) throw new Error("Not from the Tab list.");
@@ -1385,13 +1408,16 @@ async function removeRecord(id: string) {
   try {
     await putLane.run(id, async () => {
       const ct = await C.encryptJson(key, { kind: "_deleted", data: null }, C.aad.record(id, existing.ws));
+      checkAccount();
       outbox.set(id, { id, workspace_id: existing.ws, author_id: existing.author, ct, deleted: true, updated_at: existing.updatedAt });
     });
   } finally {
     writes.end(id);
   }
+  checkAccount();
   if (snap.pendingCount !== outbox.size) emit({ pendingCount: outbox.size });
-  await persist();
+  await persist(expectedAccount);
+  checkAccount();
   scheduleFlush();
 }
 
@@ -1642,9 +1668,9 @@ async function applyCalendar(p: CalendarSnap & { kind?: string }) {
   // V1.55: another Google calendar the developer linked to one Meetings panel (account "feed:<id>") keeps its own copy beside the
   // usual one; the usual one (his Google calendar, or the Mac's Calendar) replaces only the usual one (core/calfeeds.ts).
   const mine = feedOfAccount(p.account);
-  const all = docs<CalendarSnap>("calendar").filter((d) => feedOfAccount(d.data.account) === mine).sort((x, y) => (y.data.at || "").localeCompare(x.data.at || ""));
+  const all = docs<CalendarSnap>("calendar").filter((d) => feedOfAccount(d.data.account) === mine).sort(calendarNewerFirst);
   const ex = all[0];
-  if (ex && (ex.data.at || "") > (p.at || "")) return;
+  if (ex && calendarNewerFirst(ex, { data: p }) < 0) return;
   const { kind: _k, ...snap } = p;
   if (ex && JSON.stringify({ ...ex.data, at: "" }) === JSON.stringify({ ...snap, at: "" })) { for (const old of all.slice(1)) await remove(old.id); return; }
   const rid = await put<CalendarSnap>("calendar", snap, { id: ex?.id, ws: null });
@@ -1731,7 +1757,7 @@ async function mergeInto(remote: Row, base?: Row) {
       const fn = mergers.get(a.kind);
       // This device's own earlier send, whose answer was lost: what is unsent now was made on top of it. Never merged
       // (that would bring back what was changed since); it is the copy the unsent one is made on now.
-      if (!fn && own) {
+      if ((!fn || a.kind === "settings") && own) {
         if (outbox.get(remote.id) === mine) outbox.set(a.id, { ...mine, updated_at: remote.updated_at, ...sentAfterOwn(mine, remote.ct) });
         return;
       }
@@ -1739,7 +1765,10 @@ async function mergeInto(remote: Row, base?: Row) {
       if (!b || a.kind !== b.kind) return;
       let data: unknown;
       const seen: string[] = [];   // sends the server's copy shows arrived (core/keepedits.ts landedIn)
-      if (fn) data = fn(a.data, b.data);
+      if (fn) {
+        const old = a.kind === "settings" && base && !base.deleted ? await decryptRow(base) : undefined;
+        data = fn(a.data, b.data, old?.kind === a.kind ? old.data : undefined);
+      }
       else {
         if (!checksFirst(a.kind) || !base || base.deleted) return;   // no copy it was made on: as before
         const o = await decryptRow(base);
@@ -1753,7 +1782,7 @@ async function mergeInto(remote: Row, base?: Row) {
       if (!key) return;
       const ct = await C.encryptJson(key, { kind: a.kind, data }, C.aad.record(a.id, a.ws));
       if (outbox.get(remote.id) !== mine) return;   // sent meanwhile: the server has it, leave it
-      if (fn) { outbox.set(a.id, { ...mine, ct }); return; }
+      if (fn && a.kind !== "settings") { outbox.set(a.id, { ...mine, ct }); return; }
       // Now made on the server's copy: the next newer copy merges against this one. Break-it 1.74: the sends in doubt stay
       // known (one may still be on its way and land after this copy; it comes down later as this device's own, never as
       // another device's copy that would bring back the old values the server's copy changed). Round 2: one this copy shows

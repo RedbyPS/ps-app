@@ -146,7 +146,7 @@ if (cmd === "show") {
   // The pages that read release.json (ps-app-mac, PsDownloads.tsx) resolve it with new URL(), query and all.
   if (existsSync(dmg)) r.mac = { url: `/client/ps/PS.dmg?v=${encodeURIComponent(version || "")}`, size: size(dmg), sha256: sha(dmg), minMacOS: "13.0" };
   const gv = gos && read(join(gos, "version.json"), null);
-  if (gv && gv.apk && existsSync(join(gos, gv.apk))) r.gos = { url: `/client/gos/${gv.apk}`, size: gv.size, sha256: gv.sha256, minAndroid: "13" };
+  if (gv && (!gv.channel || gv.channel === "gsquad") && /^ps-gos-[0-9]+\.[0-9]+(-b[0-9]+)?\.apk$/.test(gv.apk) && existsSync(join(gos, gv.apk))) r.gos = { url: `https://github.com/RedbyPS/ps/releases/download/v${version}/${gv.apk}`, size: gv.size, sha256: gv.sha256, minAndroid: "13" };
   // Earlier releases: only the ones the developer approved, with the words he approved, newest first.
   const hist = pastFor(null).map((p) => ({ version: p.v, name: `V${p.v}`, keyword: kwOf(p), released: p.a.at, notes: p.en, ...(p.ru.length ? { notes_ru: p.ru } : {}), ...madeKeys(p.made) }));
   if (hist.length) r.history = hist;

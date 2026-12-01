@@ -78,6 +78,30 @@ enum SleepOnce {
 
   // MARK: what goes to the page
 
+  /// This is an intent, not an authorization: the exact choice is checked again before the OS prompt.
+  static func parseAct(_ v: Any?) -> Act? {
+    guard let d = v as? [String: Any], let act = d["act"] as? String else { return nil }
+    switch act {
+    case "skip": return .skip
+    case "undo": return .undo
+    case "later":
+      guard let n = d["mins"] as? NSNumber, n.doubleValue.isFinite, n.doubleValue.rounded() == n.doubleValue,
+        n.doubleValue >= 1, n.doubleValue <= Double(maxLater) else { return nil }
+      return .later(n.intValue)
+    case "pick": return (d["at"] as? String).flatMap { validTime($0) ? .pick($0) : nil }
+    default: return nil
+    }
+  }
+  /// One native request survives a page reload. A wrong or repeated acknowledgement cannot consume it.
+  struct Replay<T> {
+    private(set) var entry: (id: String, value: T)?
+    mutating func keep(_ id: String, _ value: T) { entry = (id, value) }
+    mutating func take(_ id: String) -> T? {
+      guard entry?.id == id else { return nil }
+      let value = entry?.value; entry = nil; return value
+    }
+    mutating func clear() { entry = nil }
+  }
   /// The one JSON line for a choice, or nil when the choice itself is not valid (a bad time, minutes out of range).
   static func json(_ act: Act) -> String? {
     switch act {

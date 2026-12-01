@@ -21,8 +21,8 @@
 // by default chats and leads chime (Glass) and client emails stay quiet, as before. One sound per look, the newest card's.
 import { feature } from "./core/features";
 import { pokeCardsAfterSave, sync as syncVault, vaultStore } from "./core/vault";
-import { settingsData } from "./core/select";
-import { saveSettings, setReplyRemind, setReplySeen, setTodoDone } from "./core/actions";
+import { openReplies, settingsData } from "./core/select";
+import { saveSettings, setReplyHandled, setReplyRemind, setReplySeen, setTodoDone } from "./core/actions";
 import { mailCards, nextRemind, REMIND } from "./core/mailcards";
 import { CHAT_REMIND, chatDoneAnswer, chatLife, nextChatRemind } from "./core/chatdone";
 import { AI_MSG_DONE, AI_MSG_PRIVATE, aiCardsNow, aiMsgAnswer, aiMsgOfCard, isAiMsgCard, MARK_DONE_WAIT_MS, markDoneFor, markDoneOk, nextAiMsgRemind, tapFresh, tapWait, type TapWait, type MarkDoneScopes } from "./core/aimessage";
@@ -301,4 +301,21 @@ export function startMailCards(p: Post, next?: (at: number) => void, scopes?: ()
   vaultStore.subscribe(() => { clearTimeout(t); t = window.setTimeout(sync, 400); });
   lpInterval("mail-cards", () => sync(true), 60_000);   // PS 1.65: asleep in Low power mode. Self healing: whatever happened to the stack, it matches the vault within a minute
   sync();
+}
+
+
+/** Dismiss the existing email panel items without changing the source mailboxes. */
+export async function dismissEmailPanel(at: number) {
+  const snap = vaultStore.get();
+  if (snap.status !== "unlocked" || !mailOnSnap(snap)) return;
+  const ids = openReplies(snap).filter((row) => Date.parse(row.data.date) <= at).map((row) => row.id);
+  const feed = irepFeed(snap);
+  await saveSettings((st) => {
+    const before = st?.leadCards;
+    if (!before?.since) return null;
+    const cards = leadCards(feed, before, at, Infinity).filter((card) => Date.parse(card.at) <= at);
+    const next = cards.reduce((state, card) => leadAnswer(state, [card], card.id, "dismiss", at) ?? state, before);
+    return next === before ? null : { leadCards: next };
+  });
+  for (const id of ids) await setReplyHandled(id, true);
 }

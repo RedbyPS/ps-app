@@ -1576,3 +1576,41 @@ html.gos .tm-done-row { -webkit-touch-callout: none; -webkit-user-select: none; 
 .tm-sched-row:hover .tm-sched-today, .tm-sched-row:focus-within .tm-sched-today, html.gos .tm-sched-today { opacity: 1; }
 .tm-sched-today:hover { background: color-mix(in srgb, var(--k-fg, #FFFFFF) 10%, transparent); }
 .tm-ed-lab { font-size: calc(12px * var(--k-fs, 1)); font-weight: 650; opacity: .7; align-self: center; }
+
+.tm-add.glisten .tm-pill-btn, .tm-add-foot .tm-add-go {
+  color: #191821;
+  background: linear-gradient(145deg, #fff 10%, #f5f7fc 46%, #cfd6e4 100%);
+  border: 1px solid #fff;
+  box-shadow: inset 0 1px 2px #fff, 0 4px 14px #06081045, 0 0 14px #eaf3ff40;
+}
+.tm-add.glisten .tm-pill-btn:hover, .tm-add-foot .tm-add-go:hover {
+  background: linear-gradient(145deg, #fff 35%, #dae5fa 100%);
+  box-shadow: inset 0 1px 2px #fff, 0 4px 16px #06081050, 0 0 18px #edf5ff75;
+}
+.tm-mail-footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding-top: 8px; }
+.tm-overdue li.tm-overdue-crm { display: block; }
+.st-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.st-download { display: grid; place-items: center; min-width: 36px; min-height: 36px; }
+
+.tm-add-preference { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 5px 0; padding: 9px 10px; border-radius: 13px; background: var(--k-surface2, #242735); animation: ms-wheel-in .3s ease both; }
+.tm-add-preference > span { flex: 1 1 200px; }
+.tm-client-choice { min-width: 0; display: grid; justify-items: start; gap: 6px; }
+.tm-client-choice > button { display: inline-flex; align-items: center; gap: 6px; }
+.tm-client-menu { width: 100%; min-width: 0; display: grid; gap: 8px; padding: 8px; border-radius: 12px; background: var(--k-surface2, #242735); animation: ms-wheel-in .3s cubic-bezier(.2,.8,.3,1.15) both; transform-origin: top left; }
+.tm-client-options { display: flex; flex-wrap: wrap; gap: 5px; max-height: 120px; overflow: auto; }
+@media (prefers-reduced-motion: reduce) { .tm-add-preference, .tm-client-menu { animation: none; } }
+
+.tm-undo-wrap { display: grid; justify-items: end; gap: 7px; }
+.tm-undo-history { width: min(305px, 86vw); padding: 10px 12px; background: var(--k-surface, #171b22); border: 1px solid #ffffff37; border-radius: 16px; box-shadow: 0 12px 34px #090a1255; animation: ms-wheel-in .26s ease both; }
+.tm-undo-history header, .tm-undo-history li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tm-undo-history ol { display: grid; gap: 5px; list-style: none; padding: 0; margin: 8px 0 0; }
+.tm-undo-history li { padding: 7px 8px; border-radius: 9px; background: color-mix(in srgb, var(--k-fg, #fff) 7%, transparent); animation: tm-undo-arrive .28s cubic-bezier(.2,.75,.3,1.15) both; }
+.tm-undo-history li div { min-width: 0; display: grid; gap: 2px; }
+.tm-undo-history li b { overflow-wrap: anywhere; }
+.tm-undo-history time { font-size: .8em; opacity: .72; }
+@keyframes tm-undo-arrive { from { opacity: 0; transform: translateX(11px) scale(.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tm-undo-history, .tm-undo-history li { animation: none; } }
+
+.tm-bubble-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 10px; padding: 9px 11px; background: var(--k-surface, #171b22); border: 1px solid #ffffff32; border-radius: 12px; animation: ms-wheel-in .28s ease both; }
+.tm-bubble-offer span { flex: 1; }
+@media (prefers-reduced-motion: reduce) { .tm-bubble-offer { animation: none; } }

@@ -14,7 +14,7 @@ const body = m.slice(at, m.indexOf("case \"timeline:get\"", at));
 // sendToMain: no completion handler, so nothing knows the save never arrived.
 assert.match(m, /func sendToMain\(_ json: String\) \{\n\s*main\.callAsyncJavaScript\([^\n]*completionHandler: nil\)/);
 assert.match(m, /func sendCardAction\(_ json: String\) \{ cardSend\.send\(json\) \}/);
-assert.match(body, /\["clientsOp"\]\) != nil \{ sendCardAction\(text\) \} else \{ sendToMain\(text\) \}/, "a Clients op is tried again while the main page loads");
+assert.match(body, /\["clientsOp", "mailRuleOp", "island", [^\n]+\{ sendCardAction\(text\) \} else \{ sendToMain\(text\) \}/, "a Clients op is tried again while the main page loads");
 // The retry only runs once window.__ps answers, so an op is never run twice.
 assert.match(m, /if \(!window\.__ps\) return false; window\.__ps\.apply\(JSON\.parse\(m\)\); return true/);
 assert.match(m, /asyncAfter\(deadline: \.now\(\) \+ 10\) \{ if !answered/, "a page that never answers lets the queue go on after 10 s");

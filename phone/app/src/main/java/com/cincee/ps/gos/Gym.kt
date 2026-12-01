@@ -28,6 +28,7 @@ import android.view.WindowManager
 import android.view.animation.OvershootInterpolator
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -71,6 +72,17 @@ object Gym {
     internal const val SNOOZED_ID = 34
     private const val GOLD = "#F5C542"
     private val main = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "ps-gym-alarm") }
+
+    private fun work(done: (() -> Unit)? = null, f: () -> Unit) {
+        worker.execute {
+            try {
+                runCatching(f).onFailure { Plog.i("gym: action failed (${it.javaClass.simpleName})") }
+            } finally {
+                done?.invoke()
+            }
+        }
+    }
 
     private fun sp(c: Context) = c.getSharedPreferences("gym", Context.MODE_PRIVATE)
     fun plan(c: Context): GymPlan? = GymClock.parse(sp(c).getString("plan", null))
@@ -86,14 +98,19 @@ object Gym {
     private fun now(c: Context, r: GymRing? = ring(c)) = GymClock.ringNow(r, plan(c), System.currentTimeMillis(), local(c), alarmLocal(c))
     fun ringing(c: Context) = now(c) == RingNow.RINGING
     /** The alarm that rings (or waits after Later) now, if it is one: its title, words, button and colours. */
-    fun ringAlarm(c: Context): AlarmItem? = GymClock.alarmOf(plan(c), ring(c))
+    fun ringAlarms(c: Context, r: GymRing? = ring(c)): List<AlarmItem> = GymClock.alarmMembers(plan(c), r, alarmLocal(c))
+    fun ringAlarm(c: Context): AlarmItem? = ringAlarms(c).firstOrNull()
+    private fun refreshAlarmScreens() = main.post {
+        GymRingActivity.refreshAll()
+        WebHost.activity?.showActiveAlarm()
+    }
     private fun saveRing(c: Context, r: GymRing) {
         sp(c).edit().putString("ringDay", r.day).putLong("ringAt", r.at).putLong("ringStart", r.start).putLong("snoozeAt", r.snoozeAt).putString("ringKey", r.key).apply()
     }
 
     // ---------- from the page ----------
-    fun setPlan(c: Context, j: JSONObject) {
-        val p = runCatching { GymClock.from(j) }.getOrNull() ?: return
+    fun setPlan(c: Context, j: JSONObject) = work {
+        val p = runCatching { GymClock.from(j) }.getOrNull() ?: return@work
         // Days the vault knows are acknowledged no longer need this phone's own copy.
         val keep = local(c).filter { it !in p.acked && it >= GymClock.minusDay(today()) }.toSet()
         val keepAlarms = alarmLocal(c).filter { it.takeLast(10) >= GymClock.minusDay(today()) }.toSet()
@@ -102,37 +119,45 @@ object Gym {
         // 1.60: a reminder or missed notice up for a gym time the saved settings no longer have (moved from morning to
         // night, a day switched off) goes away; the ring and the next alarm are re-worked by check() below.
         sp(c).getString("noteDay", null)?.let { d -> if (d in p.acked || !p.on || !GymClock.planHas(p, d, sp(c).getLong("noteAt", 0))) cancelNote(c) }
-        check(c, "plan")   // acknowledged on the Mac: the ring (or Later's wait) ends here
+        settle(c, "plan")   // acknowledged on the Mac: the ring (or Later's wait) ends here
     }
 
     /** The alarm, a reboot, an update, a new plan or the ring service: settle the ring, fire what is due now
      *  (never late), arm the next. */
-    fun check(c: Context, from: String) {
+    fun check(c: Context, from: String, done: (() -> Unit)? = null) = work(done) { settle(c, from) }
+
+    private fun settle(c: Context, from: String) {
         val p = plan(c)
         val now = System.currentTimeMillis()
-        val r = ring(c)
+        val saved = ring(c)
+        val r = GymClock.adoptPriorityRing(p, saved)
+        var f = fired(c)
+        if (r != null && r != saved) saveRing(c, r)
+        if (r?.priorityBatch == true) f = f + "${r.key}:${r.at}:${r.day}"
         when (now(c, r)) {
             RingNow.DONE -> { Plog.i("gym: ring over (acknowledged or switched off)"); endRing(c) }
             RingNow.MISSED -> { Plog.i("gym: rang 10 minutes unanswered, missed"); val a = ringAlarm(c); endRing(c); missed(c, r!!, a) }
             RingNow.AGAIN -> { Plog.i("gym: Later is up, ringing again"); startRing(c, GymClock.again(r!!, now)) }
             else -> {}
         }
-        var f = fired(c)
         for (s in GymClock.dueNow(p, now, f, local(c))) {
             f = f + s.id
             if (s.ring) startRing(c, GymRing(s.day, s.at, now)) else note(c, s, p!!)
             Plog.i("gym: ${if (s.ring) "ring" else if (s.nag) "nag reminder" else "reminder ${s.mins} min"} ($from)")
         }
-        for (a in GymClock.alarmsDue(p, now, f, alarmLocal(c))) {
-            f = f + "${a.key}:${a.day}"
-            startRing(c, GymRing(a.day, a.at, now, 0, a.key))
+        val alarms = GymClock.alarmsDue(p, now, f, alarmLocal(c))
+        val alarm = alarms.firstOrNull()
+        if (alarm != null) {
+            f = f + alarm.occurrenceKey
+            startRing(c, GymClock.alarmRing(alarm, now))
             Plog.i("gym: alarm ring ($from)")
         }
         sp(c).edit().putStringSet("fired", GymClock.prune(f, today())).apply()
         arm(c)
+        refreshAlarmScreens()
     }
-    fun restore(c: Context) {
-        check(c, "system")
+    fun restore(c: Context, done: (() -> Unit)? = null) = work(done) {
+        settle(c, "system")
         // Rebooted mid ring: it goes on for what is left of its 10 minutes (Later's wait is armed by check).
         if (ringing(c)) runCatching { c.startForegroundService(Intent(c, GymRingService::class.java)) }
     }
@@ -193,7 +218,7 @@ object Gym {
     /** It rang 10 minutes and nobody answered (or another ring took over): one notification that stays, with its Yes. */
     private fun missed(c: Context, r: GymRing, a: AlarmItem?) {
         if (!can(c)) return
-        val alarm = r.alarmId != null
+        val alarm = r.key != GymClock.GYM
         val n = Notification.Builder(c, NOTE)
             .setSmallIcon(R.drawable.ic_stat_ps).setColor(colour(a?.accent, GOLD))
             .setContentTitle(if (alarm) "Missed alarm" else "Missed gym alarm")
@@ -202,7 +227,7 @@ object Gym {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(Notifier.openIntent(c, if (alarm) "list" else "fitness", 3105))
             // PS 1.73: an alarm that wants its word typed (the Priority 1 alarm) is never stopped by one tap here.
-            .apply { if (a == null || a.word.isEmpty()) addAction(Notification.Action.Builder(null, if (alarm) a?.yes ?: "Acknowledge" else YES, ackIntent(c, r.day, r.key)).build()) }
+            .apply { if (!r.priorityBatch && (a == null || a.word.isEmpty())) addAction(Notification.Action.Builder(null, if (alarm) a?.yes ?: "Acknowledge" else YES, ackIntent(c, r.day, r.key)).build()) }
             .setGroup("gym")
             .build()
         if (!alarm) sp(c).edit().putString("noteDay", r.day).putLong("noteAt", r.at).apply()
@@ -232,19 +257,19 @@ object Gym {
     private fun silence(c: Context) {
         c.stopService(Intent(c, GymRingService::class.java))
         nm(c).cancel(RING_ID)
-        GymRingActivity.closeAll()
+        main.post { GymRingActivity.closeAll() }
     }
     /** The ring is over: acknowledged, switched off, or missed. */
-    fun endRing(c: Context) {
-        sp(c).edit().remove("ringDay").remove("ringAt").remove("ringStart").remove("snoozeAt").apply()
+    private fun endRing(c: Context) {
+        sp(c).edit().remove("ringDay").remove("ringAt").remove("ringStart").remove("snoozeAt").remove("ringKey").apply()
         silence(c)
         nm(c).cancel(SNOOZED_ID)
     }
 
     /** Later (the ring card or its notification): quiet for 5 minutes, then it rings again. */
-    fun later(c: Context, from: String) {
-        val r = ring(c) ?: return
-        if (!ringing(c)) return
+    fun later(c: Context, from: String, done: (() -> Unit)? = null) = work(done) {
+        val r = ring(c) ?: return@work
+        if (!ringing(c) || r.priorityBatch || ringAlarm(c)?.one == true) return@work
         val a = ringAlarm(c)
         val s = GymClock.later(r, System.currentTimeMillis())
         saveRing(c, s)
@@ -260,6 +285,7 @@ object Gym {
             .addAction(Notification.Action.Builder(null, a?.yes ?: YES, ackIntent(c, r.day, r.key)).build())
             .setGroup("gym").build())
         arm(c)
+        refreshAlarmScreens()
         Plog.i("gym: Later, rings again in 5 minutes ($from)")
     }
 
@@ -270,11 +296,16 @@ object Gym {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val day = ringDay(c) ?: today()
         val r = ring(c)
-        val a = ringAlarm(c)
+        val alarms = ringAlarms(c, r)
+        val a = alarms.firstOrNull()
         return Notification.Builder(c, RING)
             .setSmallIcon(R.drawable.ic_stat_ps).setColor(colour(a?.accent, GOLD))
             .setContentTitle(if (a != null) "${a.title} at $time" else "Gym at $time")
-            .setContentText(if (a != null && a.text.isNotEmpty()) a.text else "Rings up to 10 minutes. Later: again in 5.")
+            .setContentText(when {
+                r?.priorityBatch == true && alarms.size > 1 -> "${alarms.size} unfinished tasks"
+                a != null && a.text.isNotEmpty() -> a.text
+                else -> "Rings up to 10 minutes. Later: again in 5."
+            })
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true).setOnlyAlertOnce(true)
@@ -282,41 +313,73 @@ object Gym {
             .setContentIntent(full)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             // PS 1.73: an alarm that wants a word typed (the Priority 1 alarm's "yes") has no stop button here: a tap opens its card.
-            .apply { if (a == null || a.word.isEmpty()) addAction(Notification.Action.Builder(null, a?.yes ?: YES, ackIntent(c, day, r?.key ?: GymClock.GYM)).build()) }
-            .apply { if (a?.one != true) addAction(Notification.Action.Builder(null, a?.later ?: "Later", laterIntent(c)).build()) }   // PS 1.73: the P1 alarm has one button
+            .apply { if (r?.priorityBatch != true && (a == null || a.word.isEmpty())) addAction(Notification.Action.Builder(null, a?.yes ?: YES, ackIntent(c, day, r?.key ?: GymClock.GYM)).build()) }
+            .apply { if (r?.priorityBatch != true && a?.one != true) addAction(Notification.Action.Builder(null, a?.later ?: "Later", laterIntent(c)).build()) }   // PS 1.73: the P1 alarm has one button
             .build()
     }
     private fun laterIntent(c: Context) = PendingIntent.getBroadcast(c, 3107, Intent(c, GymAction::class.java).putExtra("op", "later"),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     /** Acknowledge (or "Yes, I'm going") on this phone, for the gym or an alarm by its key. */
-    fun ack(c: Context, day: String, key: String, from: String) {
-        if (key.startsWith("a:")) ackAlarm(c, key.substring(2), day, from) else ack(c, day, from)
+    fun ack(c: Context, day: String, key: String, from: String, done: (() -> Unit)? = null) = work(done) {
+        when {
+            key == GymClock.PRIORITY_BATCH -> return@work   // Requires the typed confirmation on its alarm screen.
+            key.startsWith("a:") -> {
+                val active = ring(c)
+                val id = key.removePrefix("a:")
+                val item = plan(c)?.alarms?.firstOrNull { it.id == id && it.day == day }
+                if (item?.word?.isNotEmpty() == true) return@work
+                acknowledgeAlarms(c, listOf(id), day, from, active?.let { it.key == key && it.day == day } == true)
+            }
+            key == GymClock.GYM -> acknowledgeGym(c, day, from)
+        }
+    }
+
+    fun acknowledgeRing(c: Context, expected: GymRing, typed: String?, done: () -> Unit) = work {
+        if (ring(c) != expected || !ringing(c)) {
+            refreshAlarmScreens()
+            return@work
+        }
+        if (expected.key == GymClock.GYM) acknowledgeGym(c, expected.day, "ring")
+        else {
+            val alarms = ringAlarms(c, expected)
+            if (alarms.isEmpty() || !alarms.all { GymClock.confirms(it, typed) }) {
+                refreshAlarmScreens()
+                return@work
+            }
+            acknowledgeAlarms(c, alarms.map { it.id }, expected.day, "ring", stop = true)
+        }
+        main.post { done() }
     }
     /** An alarm's Acknowledge: quiet here at once, then the reminder's "done" for that day in the vault (the Mac's card goes). */
-    fun ackAlarm(c: Context, id: String, day: String, from: String) {
-        if (!Regex("""^\d{4}-\d{2}-\d{2}$""").matches(day) || !Regex("""^[a-z0-9]{1,16}$""").matches(id)) return
-        sp(c).edit().putStringSet("alarmAcked", alarmLocal(c) + "$id:$day").apply()
-        val r = ring(c)
-        if (r?.alarmId == id && r.day == day) endRing(c)
-        nm(c).cancel(missedId("a:$id"))
+    private fun acknowledgeAlarms(c: Context, ids: List<String>, day: String, from: String, stop: Boolean) {
+        if (!Regex("""^\d{4}-\d{2}-\d{2}$""").matches(day) || ids.any { !Regex("""^[a-z0-9]{1,16}$""").matches(it) }) return
+        sp(c).edit().putStringSet("alarmAcked", alarmLocal(c) + ids.map { "$it:$day" }).apply()
+        val active = ring(c)
+        if (stop) endRing(c)
+        ids.forEach { nm(c).cancel(missedId("a:$it")) }
+        if (stop && active?.priorityBatch == true) nm(c).cancel(missedId(active.key))
         arm(c)
-        Plog.i("gym: alarm acknowledged ($from)")
-        val o = JSONObject().put("type", "remAct").put("id", id).put("act", "done").put("day", day).put("at", System.currentTimeMillis()).put("by", "phone")
-        if (WebHost.unlocked) WebHost.post(o)
+        Plog.i("gym: ${ids.size} alarm tasks acknowledged ($from)")
+        val at = System.currentTimeMillis()
+        val actions = ids.map { id ->
+            JSONObject().put("type", "remAct").put("id", id).put("act", "done").put("day", day).put("at", at).put("by", "phone")
+        }
+        if (WebHost.unlocked) actions.forEach(WebHost::post)
         else {
             // Kept like a reminder's answer (Receivers.flushPending sends it once the page runs), the newest per alarm.
             val p = c.getSharedPreferences("pending", Context.MODE_PRIVATE)
-            val kept = p.getStringSet("rem", emptySet())!!.filterNot { s -> runCatching { JSONObject(s).optString("id") == id }.getOrDefault(true) }
-            p.edit().putStringSet("rem", (kept + o.toString()).toSet()).apply()
+            val kept = p.getStringSet("rem", emptySet())!!.filterNot { s -> runCatching { JSONObject(s).optString("id") in ids }.getOrDefault(true) }
+            p.edit().putStringSet("rem", (kept + actions.map(JSONObject::toString)).toSet()).apply()
             Reminds.saveSoon(c)
         }
+        refreshAlarmScreens()
     }
     /** Yes on this phone (the ring card or a notification): quiet here at once, then saved in the vault. */
-    fun ack(c: Context, day: String, from: String) {
+    private fun acknowledgeGym(c: Context, day: String, from: String) {
         if (!Regex("""^\d{4}-\d{2}-\d{2}$""").matches(day)) return
         sp(c).edit().putStringSet("acked", local(c) + day).apply()
-        endRing(c)
+        ring(c)?.takeIf { it.key == GymClock.GYM && it.day == day }?.let { endRing(c) }
         cancelNote(c)
         arm(c)
         Plog.i("gym: acknowledged ($from)")
@@ -326,6 +389,7 @@ object Gym {
             p.edit().putStringSet("gym", p.getStringSet("gym", emptySet())!! + day).apply()
             Reminds.saveSoon(c)   // a background check soon carries it to the vault, so the Mac card goes too
         }
+        refreshAlarmScreens()
     }
 
     /** While it rings and the screen is off: one background check when the vault moved (see the header). */
@@ -404,13 +468,22 @@ class GymRingService : Service() {
 
 /** The gym alarm: whatever step is due now. */
 class GymAlarm : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { Gym.check(c.applicationContext, "alarm") }
+    override fun onReceive(c: Context, i: Intent) {
+        val pending = goAsync()
+        Gym.check(c.applicationContext, "alarm") { pending.finish() }
+    }
 }
 /** Acknowledge on a gym notification or on the ring's notification; Later on the ring's notification. */
 class GymAction : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        if (i.getStringExtra("op") == "later") Gym.later(c.applicationContext, "notification")
-        else Gym.ack(c.applicationContext, i.getStringExtra("day") ?: return, i.getStringExtra("key") ?: GymClock.GYM, "notification")
+        if (i.getStringExtra("op") == "later") {
+            val pending = goAsync()
+            Gym.later(c.applicationContext, "notification") { pending.finish() }
+        } else {
+            val day = i.getStringExtra("day") ?: return
+            val pending = goAsync()
+            Gym.ack(c.applicationContext, day, i.getStringExtra("key") ?: GymClock.GYM, "notification") { pending.finish() }
+        }
     }
 }
 
@@ -419,19 +492,43 @@ class GymRingActivity : ComponentActivity() {
     companion object {
         private val open = HashSet<GymRingActivity>()
         fun closeAll() { open.toList().forEach { it.finish() } }
+        fun refreshAll() { open.toList().forEach { it.refresh() } }
     }
+    private var displayed: GymRing? = null
+    private var displayedAlarms = emptyList<AlarmItem>()
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         setShowWhenLocked(true); setTurnScreenOn(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         open.add(this)
+        // Back leaves the alarm running and returns to the app's Open alarm button.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { finish() }
+        })
+        refresh()
+    }
+
+    private fun refresh() {
+        if (isFinishing || isDestroyed) return
+        val ring = Gym.ring(this)
+        if (ring == null || !Gym.ringing(this)) { finish(); return }
+        val alarms = Gym.ringAlarms(this, ring)
+        if (displayed == ring && displayedAlarms == alarms) return
+        val animate = displayed != ring
+        displayed = ring
+        displayedAlarms = alarms
+        render(ring, alarms, animate)
+    }
+
+    private fun render(ring: GymRing, alarms: List<AlarmItem>, animate: Boolean) {
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
-        val at = Gym.ringAt(this)
+        val at = ring.at
         val time = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalTime().toString().take(5)
         // The gym's gold look, or the alarm's own (V1.57): its title in the orb, its words, its stop button, its colours.
-        val key = Gym.ring(this)?.key ?: GymClock.GYM
-        val a = Gym.ringAlarm(this)
+        val a = alarms.firstOrNull()
+        val batch = ring.priorityBatch && alarms.size > 1
         fun col(hex: String?, def: String) = runCatching { Color.parseColor(hex ?: def) }.getOrDefault(Color.parseColor(def))
         val bg = col(a?.bg, "#0B0C0E")
         val accent = col(a?.accent, "#F5C542")
@@ -462,9 +559,19 @@ class GymRingActivity : ComponentActivity() {
             setTextColor(ink); setPadding(0, dp(28), 0, 0)
         }
         val sub = TextView(this).apply {
-            text = if (a != null) a.text else GymClock.title(at, System.currentTimeMillis()); textSize = 20f; gravity = Gravity.CENTER
-            setTextColor(soft); setPadding(0, dp(4), 0, dp(40))
+            text = if (batch) "${alarms.size} unfinished tasks" else a?.text ?: GymClock.title(at, System.currentTimeMillis())
+            textSize = 20f; gravity = Gravity.CENTER
+            setTextColor(soft); setPadding(0, dp(4), 0, dp(if (batch) 12 else 40))
         }
+        val taskList = if (batch) LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, dp(18))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            for (alarm in alarms) addView(TextView(this@GymRingActivity).apply {
+                text = "•  ${alarm.text}"; textSize = 18f; setTextColor(ink)
+                setPadding(dp(10), dp(6), dp(10), dp(6))
+            })
+        } else null
         // PS 1.73: the Priority 1 alarm wants its word ("yes") typed before its button stops it, the Annoying reminder's own box and
         // words (RemRing.kt): "Type yes", and "Only yes clears this" after a wrong try. Other alarms and the gym: one tap, as before.
         val word = a?.word.orEmpty()
@@ -478,10 +585,10 @@ class GymRingActivity : ComponentActivity() {
         }
         val wrong = TextView(this).apply { textSize = 15f; gravity = Gravity.CENTER; setTextColor(hintInk); setPadding(0, 0, 0, dp(10)); visibility = android.view.View.GONE }
         fun stop(v: android.view.View) {
-            if (!GymClock.confirms(a, field.text?.toString())) { wrong.text = "Only $word clears this"; wrong.visibility = android.view.View.VISIBLE; return }
+            val typed = field.text?.toString()
+            if (!alarms.all { GymClock.confirms(it, typed) }) { wrong.text = "Only $word clears this"; wrong.visibility = android.view.View.VISIBLE; return }
             v.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
-            Gym.ack(applicationContext, Gym.ringDay(applicationContext) ?: java.time.LocalDate.now().toString(), key, "ring")
-            finish()
+            Gym.acknowledgeRing(applicationContext, ring, typed) { finish() }
         }
         val ack = Button(this).apply {
             text = a?.yes ?: Gym.YES; isAllCaps = false; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(onAcc)
@@ -510,21 +617,26 @@ class GymRingActivity : ComponentActivity() {
             textSize = 14f; gravity = Gravity.CENTER
             setTextColor(hintInk); setPadding(0, dp(14), 0, 0)
         }
-        (if (word.isNotEmpty()) listOf(orb, big, sub, field, wrong, ack, hint) else if (a?.one == true) listOf(orb, big, sub, ack, hint)
-            else listOf(orb, big, sub, ack, later, hint)).forEach(root::addView)
-        setContentView(root)
-        // Back leaves the card; the ring goes on until Acknowledge, Later or its 10 minutes (the notification has both buttons).
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() { finish() } })
-        orb.scaleX = .6f; orb.scaleY = .6f; orb.alpha = 0f
-        orb.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(520).setInterpolator(OvershootInterpolator(1.6f)).start()
+        listOfNotNull(orb, big, sub, taskList, field.takeIf { word.isNotEmpty() }, wrong.takeIf { word.isNotEmpty() },
+            ack, later.takeIf { word.isEmpty() && a?.one != true }, hint).forEach(root::addView)
+        setContentView(ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(bg)
+            addView(root)
+        })
+        if (animate) {
+            orb.scaleX = .6f; orb.scaleY = .6f; orb.alpha = 0f
+            orb.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(520).setInterpolator(OvershootInterpolator(1.6f)).start()
+        }
         breathe(orb)
     }
     private fun breathe(v: android.view.View) {
         v.animate().scaleX(1.06f).scaleY(1.06f).setStartDelay(600).setDuration(700).withEndAction {
-            v.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(700).withEndAction { if (!isFinishing) breathe(v) }.start()
+            v.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(700).withEndAction { if (!isFinishing && v.isAttachedToWindow) breathe(v) }.start()
         }.start()
     }
-    override fun onResume() { super.onResume(); if (!Gym.ringing(this)) finish() }
+    override fun onResume() { super.onResume(); refresh() }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); refresh() }
     override fun onDestroy() { open.remove(this); super.onDestroy() }
 }
 

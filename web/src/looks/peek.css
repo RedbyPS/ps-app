@@ -66,3 +66,16 @@
 .ms-rain-live > i { opacity: var(--ra, 1); transition: opacity .15s linear; }
 .ms-rain-live > i.b { opacity: var(--rb, 0); transform: translate(5px, 6px); }
 @media (prefers-reduced-motion: reduce) { .ms-rain-live > i { transition: none; } }
+
+.rs-mist i { background: repeating-linear-gradient(130deg, #cad9f36b 0 1px, transparent 1px 12px); mask: repeating-linear-gradient(0deg, #000 0 2px, transparent 2px 13px); }
+.rs-sunshower i { background: repeating-linear-gradient(107deg, #ffda91b0 0 1px, transparent 1px 19px); mask: repeating-linear-gradient(0deg, #000 0 9px, transparent 9px 23px); }
+.rs-downpour i { background: repeating-linear-gradient(115deg, #c3e0f6b0 0 2px, transparent 2px 8px); mask: repeating-linear-gradient(0deg, #000 0 14px, transparent 14px 20px); }
+.rs-flurries i, .rs-snowfall i, .rs-blizzard i { background-image: radial-gradient(circle at 20% 42%, #fff 0 1px, transparent 2px), radial-gradient(circle at 63% 80%, #ebf4ffab 0 1.5px, transparent 3px); background-size: 38px 29px, 43px 41px; }
+.rs-snowfall i { background-size: 27px 31px, 37px 29px; }
+.rs-blizzard i { transform: rotate(-17deg) scale(1.28); background-size: 16px 22px, 25px 18px; }
+.ms-colour-opener { display: inline-flex; align-items: center; gap: 12px; color: inherit; font: inherit; font-weight: 750; background: #ffffff0d; border: 1px solid #ffffff30; border-radius: 999px; padding: 6px 14px 6px 7px; cursor: pointer; }
+.ms-colour-wheel { margin-top: 14px; transform-origin: top left; animation: ms-wheel-in .32s cubic-bezier(.2,.85,.3,1.12) both; }
+.ms-colour-wheel .ms-colour-row { margin-top: 12px; }
+.ms-colour-wheel .cw-now, .ms-colour-opener .ms-colour-dot { transition: background-color .16s ease; }
+@keyframes ms-wheel-in { from { opacity: 0; transform: translateY(-6px) scale(.95); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ms-colour-wheel { animation: none; } }

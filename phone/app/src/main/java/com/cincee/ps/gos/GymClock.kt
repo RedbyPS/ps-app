@@ -27,15 +27,23 @@ data class AlarmItem(val id: String, val day: String, val at: Long, val title: S
                      val later: String, val bg: String, val accent: String, val ink: String, val one: Boolean = false, val word: String = "") {
     val key get() = "a:$id"
     val ackKey get() = "$id:$day"
+    val priorityOne get() = one && PRIORITY_ALARM_ID.matches(id)
+    val occurrenceKey get() = if (priorityOne) "${GymClock.PRIORITY_BATCH}:$at:$day" else "$key:$day"
+
+    companion object {
+        // The web plan uses this ID format only for generated Priority 1 alarms. Manual alarms have Later.
+        private val PRIORITY_ALARM_ID = Regex("p[a-z0-9]{11}")
+    }
 }
 data class GymPlan(val on: Boolean, val time: String, val items: List<GymItem>, val acked: Set<String>,
                    val before: List<Int>, val ring: Int, val grace: Long, val alarms: List<AlarmItem> = emptyList())
 data class GymStep(val id: String, val day: String, val at: Long, val mins: Int, val due: Long, val ring: Boolean,
                    val nag: Boolean = false, val grace: Long = 0)
 /** One ring and its snoozes, kept while it lasts: `at` gym (or alarm) time, `start` when this ring began, `snoozeAt`
- *  when Later rings again (0 while it rings). `key`: "gym", or "a:<alarm id>" for an alarm. */
+ *  when Later rings again (0 while it rings). `key`: "gym", "a:<alarm id>", or the Priority 1 batch key. */
 data class GymRing(val day: String, val at: Long, val start: Long, val snoozeAt: Long = 0, val key: String = GymClock.GYM) {
-    val alarmId: String? get() = if (key.startsWith("a:")) key.substring(2) else null
+    val priorityBatch: Boolean get() = key == GymClock.PRIORITY_BATCH
+    val alarmId: String? get() = if (key.startsWith("a:") && !priorityBatch) key.removePrefix("a:") else null
 }
 /** Where a ring stands now. AGAIN: Later's 5 minutes are up. MISSED: it rang 10 minutes unanswered. DONE: acknowledged or switched off. */
 enum class RingNow { NONE, RINGING, SNOOZED, AGAIN, MISSED, DONE }
@@ -48,6 +56,7 @@ object GymClock {
     /** Later: quiet this long, then it rings again. */
     const val SNOOZE = 5 * 60_000L
     const val GYM = "gym"
+    const val PRIORITY_BATCH = "a:priority-batch"
     private val DAY = Regex("""^\d{4}-\d{2}-\d{2}$""")
     private val TIME = Regex("""^([01]\d|2[0-3]):[0-5]\d$""")
     private val ALARM_ID = Regex("""^[a-z0-9]{1,16}$""")
@@ -140,15 +149,39 @@ object GymClock {
         return ring + note
     }
 
-    /** Alarm rings due now: on time, at most RING_GRACE late, not rung yet, not acknowledged here. The newest only. */
+    /** The newest due alarm. Same-time Priority 1 tasks share its ring and occurrence key. */
     fun alarmsDue(p: GymPlan?, now: Long, fired: Set<String>, localAcked: Set<String> = emptySet()): List<AlarmItem> {
-        if (p == null) return emptyList()
-        return p.alarms.filter { it.at <= now && now < it.at + RING_GRACE && "${it.key}:${it.day}" !in fired && it.ackKey !in localAcked }.takeLast(1)
+        val due = p?.alarms.orEmpty().filter {
+            it.at <= now && now < it.at + RING_GRACE && it.occurrenceKey !in fired &&
+                "${it.key}:${it.day}" !in fired && it.ackKey !in localAcked
+        }
+        val latest = due.lastOrNull() ?: return emptyList()
+        return if (latest.priorityOne) due.filter { it.occurrenceKey == latest.occurrenceKey } else listOf(latest)
     }
+
+    fun alarmRing(a: AlarmItem, now: Long): GymRing =
+        GymRing(a.day, a.at, now, key = if (a.priorityOne) PRIORITY_BATCH else a.key)
+
+    /** A pre-update ring may still carry one task ID. Adopt its whole batch without restarting its sound. */
+    fun adoptPriorityRing(p: GymPlan?, r: GymRing?): GymRing? {
+        val alarm = alarmOf(p, r)
+        return if (r != null && !r.priorityBatch && alarm?.priorityOne == true) r.copy(key = PRIORITY_BATCH) else r
+    }
+
     /** The next alarm ring still to come, or null. */
     fun nextAlarm(p: GymPlan?, now: Long, fired: Set<String>, localAcked: Set<String> = emptySet()): AlarmItem? =
-        p?.alarms?.firstOrNull { it.at > now && "${it.key}:${it.day}" !in fired && it.ackKey !in localAcked }
-    fun alarmOf(p: GymPlan?, r: GymRing?): AlarmItem? { val id = r?.alarmId ?: return null; return p?.alarms?.firstOrNull { it.id == id && it.day == r.day } }
+        p?.alarms?.firstOrNull { it.at > now && it.occurrenceKey !in fired && "${it.key}:${it.day}" !in fired && it.ackKey !in localAcked }
+
+    fun alarmMembers(p: GymPlan?, r: GymRing?, localAcked: Set<String> = emptySet()): List<AlarmItem> {
+        if (r == null || r.key == GYM) return emptyList()
+        return p?.alarms.orEmpty().filter { a ->
+            a.day == r.day && a.ackKey !in localAcked &&
+                if (r.priorityBatch) a.priorityOne && a.at == r.at else a.id == r.alarmId
+        }
+    }
+
+    fun alarmOf(p: GymPlan?, r: GymRing?, localAcked: Set<String> = emptySet()): AlarmItem? =
+        alarmMembers(p, r, localAcked).firstOrNull()
     /** The next step still to come (the one alarm to arm), or null. */
     fun next(p: GymPlan?, now: Long, fired: Set<String>, localAcked: Set<String> = emptySet()): GymStep? =
         steps(p, localAcked).firstOrNull { it.due > now && it.id !in fired }
@@ -181,7 +214,7 @@ object GymClock {
         r == null -> RingNow.NONE
         // An alarm: done once acknowledged here, or once the page's plan no longer has it (acknowledged on the Mac,
         // switched off or removed).
-        r.alarmId != null -> if (alarmOf(p, r) == null || "${r.alarmId}:${r.day}" in alarmAcked) RingNow.DONE else ringing(r, now)
+        r.key != GYM -> if (alarmMembers(p, r, alarmAcked).isEmpty()) RingNow.DONE else ringing(r, now)
         p == null || !p.on || r.day in p.acked || r.day in localAcked || !planHas(p, r.day, r.at) -> RingNow.DONE
         else -> ringing(r, now)
     }

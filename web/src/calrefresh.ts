@@ -11,11 +11,13 @@ import { calStatus, calStatusFrom } from "./core/calstatus";
 import { appName } from "./core/appname";
 import { settingsData } from "./core/select";
 import { calMayAsk, calMode } from "./core/localcal";
-import { lpInterval } from "./core/lowpower.ts";
+import { lpInterval, lowPower } from "./core/lowpower.ts";
 
 export const CAL_REFRESH = { every: 2 * 60_000, staleOnOpen: 60_000, minGap: 15_000, pressGap: 3_000 } as const;
 let askedAt = 0;
 let inFlight: Promise<unknown> | null = null;
+let localTimeout: ReturnType<typeof setTimeout> | null = null;
+export function localCalAnswered() { if (localTimeout !== null) clearTimeout(localTimeout); localTimeout = null; }
 
 // Never from the fictional dev page (/dev): only the developer's real, unlocked vault asks the server.
 const allowed = () => { const s = vaultStore.get(); return s.status === "unlocked" && s.role === "owner" && !!s.red && s.userId !== "dev"; };
@@ -25,7 +27,10 @@ const allowed = () => { const s = vaultStore.get(); return s.status === "unlocke
 // phone show the copy the Mac keeps in the vault. `ask`: macOS may ask for Calendar access (once per Mac), only
 // when the panel is about to show (Tab held) or the refresh icon was pressed.
 let localReader: ((ask: boolean) => void) | null = null;
-export function setLocalCalReader(f: (ask: boolean) => void) { localReader = f; }
+let localStop: (() => void) | null = null;
+export function setLocalCalReader(f: (ask: boolean) => void, stop?: () => void) { localReader = f; localStop = stop ?? null; }
+/** The Mac nudges its hidden web page even when WebKit throttles its timer. Respect Low power mode. */
+export function localCalNudge() { if (localAllowed() && !lowPower.asleep("calendar")) calRefreshIfStale(CAL_REFRESH.every); }
 const localAllowed = () => { const s = vaultStore.get(); return !!localReader && s.status === "unlocked" && s.role === "owner" && !s.red && s.userId !== "dev" && localMode() !== "off"; };
 /** This account's Calendar switch (core/localcal.ts calMode): off never reads, only a click while on may ask macOS. */
 const localMode = () => { const s = vaultStore.get(); return calMode(s.status === "unlocked" ? settingsData(s).macCalendar : undefined); };
@@ -37,6 +42,11 @@ export function calRefreshNow(pressed = false, ask = pressed): Promise<unknown> 
     if (!pressed && Date.now() - askedAt < CAL_REFRESH.minGap) return Promise.resolve();
     askedAt = Date.now();
     if (pressed) calStatus.set({ busy: true });   // the Mac's answer (ps.ts "localCal") stops the spin
+    localCalAnswered();
+    localTimeout = setTimeout(() => {
+      localTimeout = null;
+      calStatus.set({ error: "Calendar did not respond. Try Refresh.", busy: false, doneAt: Date.now() });
+    }, 45_000);
     localReader!(calMayAsk(localMode(), ask));
     return Promise.resolve();
   }
@@ -79,12 +89,16 @@ export function startCalRefresh(active: () => boolean = () => true) {
   started = true;
   lpInterval("calendar", () => { if (active()) calRefreshIfStale(CAL_REFRESH.every); }, 30_000);   // PS 1.65: asleep in Low power mode, one catch up on wake (core/lowpower.ts)
   let was = false;
-  vaultStore.subscribe(() => {
+  const check = () => {
     const now = allowed() || localAllowed();
-    if (now && !was && active()) calRefreshIfStale(CAL_REFRESH.staleOnOpen);
-    if (!now && was) calStatus.set({ connected: null, checkedAt: null, error: null, busy: false });   // signed out: forget it
+    if (now === was) return;
     was = now;
-  });
+    askedAt = 0;
+    if (now && active()) calRefreshIfStale(CAL_REFRESH.staleOnOpen);
+    if (!now) { localStop?.(); localCalAnswered(); calStatus.set({ connected: null, checkedAt: null, error: null, busy: false }); }
+  };
+  vaultStore.subscribe(check);
+  check();
   // A page that was hidden (a sleeping Mac, a backgrounded phone) catches up as soon as it is seen again.
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && active()) calRefreshIfStale(); });
 }

@@ -46,14 +46,26 @@ object LocalKey {
  * here reads it. Answers {type:"file:saved", ok, name}.
  */
 object BackupSave {
+    fun saveReport(c: Context, name: String, text: String): JSONObject {
+        val valid = Regex("ps-screen-time-(mac|gos)-[0-9]{4}-[0-9]{2}-[0-9]{2}[.]txt").matches(name)
+        if (!valid || text.length > 200_000) return JSONObject().put("type", "file:saved").put("ok", false)
+        return write(c, name, text, "text/plain")
+    }
+
     fun save(c: Context, name: String, text: String): JSONObject {
         val safe = name.replace(Regex("[^A-Za-z0-9 ._-]"), "").take(80).ifEmpty { "PS backup.psbackup" }
+        if (text.length > 150_000_000 || !text.startsWith("{\"format\":\"ps-backup\"")) {
+            return JSONObject().put("type", "file:saved").put("name", safe).put("ok", false)
+        }
+        return write(c, safe, text, "application/octet-stream")
+    }
+
+    private fun write(c: Context, safe: String, text: String, mime: String): JSONObject {
         val out = JSONObject().put("type", "file:saved").put("name", safe)
-        if (text.length > 150_000_000 || !text.startsWith("{\"format\":\"ps-backup\"")) return out.put("ok", false)
         return runCatching {
             val v = android.content.ContentValues().apply {
                 put(android.provider.MediaStore.Downloads.DISPLAY_NAME, safe)
-                put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, mime)
                 put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
             }
             val r = c.contentResolver

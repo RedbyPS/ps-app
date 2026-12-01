@@ -1,3 +1,4 @@
+import { ClientTodoEditor } from "../clients/Tasks";
 // The developer's private to-do list. One place for everything, with a Reset button he presses himself.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AgendaCard } from "./Agenda";
@@ -123,7 +124,7 @@ function ClientSelect({ value, onChange, clients }: { value: string; onChange: (
   );
 }
 
-function Editor({ d, clients, onDone }: { d: Doc<Todo>; clients: ClientOpt[]; onDone: () => void }) {
+function BasicEditor({ d, clients, onDone }: { d: Doc<Todo>; clients: ClientOpt[]; onDone: () => void }) {
   const [title, setTitle] = useState(d.data.title);
   const [notes, setNotes] = useState(d.data.notes || "");
   const [rule, setRule] = useState<RepeatDraft>(() => draftOf(d.data, todayISO()));
@@ -164,6 +165,11 @@ function Editor({ d, clients, onDone }: { d: Doc<Todo>; clients: ClientOpt[]; on
       </div>
     </div>
   );
+}
+
+function Editor(props: { d: Doc<Todo>; clients: ClientOpt[]; onDone: () => void }) {
+  const { d, onDone } = props;
+  return d.data.clientId && d.data.projectId ? <ClientTodoEditor d={d} onClose={onDone} /> : <BasicEditor {...props} />;
 }
 
 type DragProps = ReturnType<ReturnType<typeof useDragOrder>["row"]>;

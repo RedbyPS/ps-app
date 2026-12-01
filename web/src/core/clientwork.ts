@@ -91,8 +91,8 @@ export function landed(t: Todo, day: string): boolean {
 export type Section = "p1" | "daily" | "prio";
 export const SECTION_WORDS: Record<Section, string> = { p1: "Priority 1", daily: "Every day", prio: "Priorities" };
 /** Where a task lands: Priority 1 when it is P1 (a repeating task too), else repeating in Every day, else Priorities. */
-export function sectionOf(t: Pick<Todo, "p1" | "type">): Section {
-  return t.p1 === true ? "p1" : t.type === "daily" ? "daily" : "prio";
+export function sectionOf(t: Pick<Todo, "p1" | "type" | "prioGroup">): Section {
+  return t.p1 === true ? "p1" : t.type === "daily" && !t.prioGroup ? "daily" : "prio";
 }
 
 // ---------- weekday repeats ----------
@@ -205,7 +205,7 @@ export function deadlinePill(dl: Deadline, day: string): string {
   if (dl.date === day) return dl.eventId ? `Call today${dl.time ? ` ${dl.time}` : ""}` : "Deadline today";
   return deadlineWords(dl);
 }
-type TaskLike = Pick<Todo, "type" | "repeat" | "p1" | "done" | "due"> & { doOn?: string | null; deadline?: Deadline | null };
+type TaskLike = Pick<Todo, "type" | "repeat" | "p1" | "done" | "due" | "prioGroup"> & { doOn?: string | null; deadline?: Deadline | null };
 /** The grey line under a task: "Weekdays, in Every day" or "In Priorities on Fri 27 Nov, the day before the deadline". */
 export function landWords(t: TaskLike): string {
   const sec = SECTION_WORDS[sectionOf(t)];

@@ -2,8 +2,7 @@
 # PS GOS release. Builds a signed APK from the same web code as the website and PS on the Mac,
 # checks it, and leaves it where the next website deploy picks it up. It deploys NOTHING itself:
 # the manager runs `npm run release` in ~/Projects/ps/web, which publishes
-# cincee.com/client/gos/ (unlisted, noindex) together with the website, and (V1.71) for a tree with
-# a layer profile also the maker's own channel folder, the one this APK then asks for updates.
+# the website and, for a tree with a layer profile, its own channel folder, the one this APK follows.
 #
 #   scripts/release.sh "What changed, in plain words"
 #
@@ -11,12 +10,46 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NOTES="${1:-}"
+STAGE=../web/gos-release
+DRIVE="$HOME/YOUR_SYNC_FOLDER/PS App/GOS"
+copy_staged_to_drive() {
+  if [ ! -d "$(dirname "$(dirname "$DRIVE")")" ]; then
+    echo "Google Drive folder not found."
+    return 0
+  fi
+  local file
+  file=$(node -e 'const f = require(process.argv[1]).apk; if (!/^ps-gos-[0-9]+\.[0-9]+(-b[0-9]+)?\.apk$/.test(f)) process.exit(1); process.stdout.write(f)' "$PWD/$STAGE/version.json")
+  mkdir -p "$DRIVE"
+  cp "$STAGE/$file" "$DRIVE/.$file.part"
+  mv -f "$DRIVE/.$file.part" "$DRIVE/$file"
+  local old
+  for old in "$DRIVE"/ps-gos-*.apk; do
+    if [ -f "$old" ] && [ "$old" != "$DRIVE/$file" ]; then rm -f "$old"; fi
+  done
+  echo "Copied to Google Drive: YOUR_SYNC_FOLDER/PS App/GOS/$file"
+}
+if [ "$NOTES" = --copy-staged-to-drive ]; then copy_staged_to_drive; exit 0; fi
 export JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}
 export ANDROID_HOME=${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}
 BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+if [ "$NOTES" = --verify-staged-red ]; then
+  # The configured keystore can be replaced. Existing private phones trust this
+  # original public certificate, including when a retry reuses the staged APK.
+  EXPECTED_CERT=65d6c41608540dc3c03b9fdf776ae7df54a4c9a4c86d0f06a7b81d6639cb4093
+  APK_FILE="$(node -e 'const n=require(process.argv[1]); if(n.channel !== "red" || n.cert !== process.argv[2] || !/^ps-gos-[0-9]+\.[0-9]+(-b[0-9]+)?\.apk$/.test(n.apk)) process.exit(1); process.stdout.write(n.apk)' "$PWD/$STAGE/version.json" "$EXPECTED_CERT")"
+  CERT="$("$BT/apksigner" verify --print-certs "$STAGE/$APK_FILE" | awk '/certificate SHA-256 digest:/ {print $NF}')"
+  [ "$CERT" = "$EXPECTED_CERT" ] || { echo "STOP: the staged APK signer does not match the private phone."; exit 1; }
+  ./scripts/apk-profile.sh "$STAGE/$APK_FILE" ../web/ps-layer/profile.json
+  "$BT/aapt2" dump badging "$STAGE/$APK_FILE" | node -e '
+    const note = require(process.argv[1]);
+    const badging = require("fs").readFileSync(0, "utf8");
+    const pkg = /^package: name=\x27([^\x27]+)\x27 versionCode=\x27([0-9]+)\x27 versionName=\x27([^\x27]+)\x27/.exec(badging);
+    if (!pkg || pkg[1] !== "com.cincee.ps.gos" || Number(pkg[2]) !== note.versionCode || pkg[3] !== note.versionName) {
+      console.error("STOP: the staged APK identity or version disagrees with its manifest."); process.exit(1);
+    }' "$PWD/$STAGE/version.json"
+  exit 0
+fi
 SIGN=$HOME/.ps-gos-signing/keystore.properties
-STAGE=../web/gos-release
-DRIVE="$HOME/YOUR_SYNC_FOLDER/PS App/GOS"
 
 [ -f "$SIGN" ] || { echo "No signing key in ~/.ps-gos-signing. Stop."; exit 1; }
 PIN=$(grep '^certSha256=' "$SIGN" | cut -d= -f2)
@@ -112,12 +145,11 @@ process.stdout.write(JSON.stringify(o,null,1))' \
 mkdir -p "$STAGE"
 rm -f "$STAGE"/ps-gos-*.apk
 cp "$OUT" release/version.json "$STAGE/"
-if [ -d "$(dirname "$(dirname "$DRIVE")")" ]; then mkdir -p "$DRIVE" && rm -f "$DRIVE"/ps-gos-*.apk && cp "$OUT" "$DRIVE/" && echo "Copied to Google Drive: YOUR_SYNC_FOLDER/PS App/GOS/$FILE"
-else echo "Google Drive folder not found: copy $OUT by hand."; fi
+if [ "${2:-}" != --stage-only ]; then copy_staged_to_drive; fi
 
 git add version.properties && git commit -q -m "PS GOS $NAME" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- version.properties || true
 if [ -n "$OWN_URL" ]; then
-  echo "Ready: PS GOS $NAME · $KEYWORD, code $CODE, $FILE ($SIZE bytes, sha256 $SHA), for $OWN_NAME's own channel. Not deployed: the manager's next release publishes it in that channel's folder (gos-version.json, what this build asks for) and at cincee.com/client/gos/ (V1.56 and older)."
+  echo "Ready: PS GOS $NAME · $KEYWORD, code $CODE, $FILE ($SIZE bytes, sha256 $SHA), for $OWN_NAME's own channel. Not deployed: the manager's next release publishes it in that channel's folder (gos-version.json, what this build asks for) only."
 else
-  echo "Ready: PS GOS $NAME · $KEYWORD, code $CODE, $FILE ($SIZE bytes, sha256 $SHA). Not deployed: the manager's next release publishes it on GitHub (gos-version.json, what V1.57 and newer read) and at cincee.com/client/gos/ (V1.56 and older)."
+  echo "Ready: PS GOS $NAME · $KEYWORD, code $CODE, $FILE ($SIZE bytes, sha256 $SHA). Not deployed: the manager's next release publishes it on GitHub (gos-version.json, what V1.57 and newer read) only."
 fi

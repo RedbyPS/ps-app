@@ -20,10 +20,11 @@ const attempt = Math.min(Math.max(Number(attemptArg) || 1, 1), 99);
 
 const vf = join(core, "web", "ps-version.json");
 const v = JSON.parse(readFileSync(vf, "utf8"));
+const keyword = (v.names && v.names[version]) || "";
 v.version = version;
+v.keyword = keyword;
 v.by = by;
 writeFileSync(vf, JSON.stringify(v, null, 1) + "\n");
-const keyword = (v.names && v.names[version]) || "";
 
 const pf = join(core, "phone", "version.properties");
 const code = Number(m[1]) * 100000 + Number(m[2]) * 100 + attempt;

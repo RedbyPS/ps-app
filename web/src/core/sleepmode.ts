@@ -20,7 +20,7 @@ import { zonedToTs, wall } from "./tz.ts";
 import { okLevel } from "./alarmsound.ts";
 import { planList, ringMs, ringWantsList, type PlanList } from "./alarmlist.ts";
 import { SENTRY_SPOT_DEF, okSpot, sleepSentry, type RestartFacts, type SentryPrefs, type SentrySpot, type SleepSentry } from "./sentry.ts";
-import { cleanOnce, onceLine, onceRing, onceTimes, onceView, onceWords, type AlarmOnce } from "./alarmonce.ts";
+import { cleanOnce, onceChoose, ONCE_NOTES, type OnceChoice, onceLine, onceRing, onceTimes, onceView, onceWords, type AlarmOnce } from "./alarmonce.ts";
 import { WAKE_DEF, cleanTimer, cleanWake, countdownLine, okStyle, okWakeIn, styleOf, wakeInAt, wakeInChoices, type SleepTimer, type WakePrefs, type WakeStyle } from "./sleepwake.ts";
 
 /** at: "HH:MM" on this device's clock; V1.43 style: how it wakes you (the light); V1.47 sound: what it plays (AlarmSound). */
@@ -258,6 +258,29 @@ export function cleanSleepMode(v: unknown): SleepModePrefs {
       .sort((a, b) => a.at.localeCompare(b.at));
   }
   return out;
+}
+/** Ordinary UI settings can edit the clock but cannot replace an authenticated one-off override. */
+export function sleepLookPatch(v: unknown, current: { sleepMode?: SleepModePrefs | null } | null | undefined): SleepModePrefs {
+  return { ...cleanSleepMode(v), once: sleepModeOf(current).once };
+}
+/** Persist exactly one authenticated alarm intent in the main writer's serialized settings lane. The result is
+ * available only after that writer resolves. A replay uses the original timestamp, not a new morning. */
+export async function persistMacOnce(choice: OnceChoice, at: number, tz: string,
+  save: (change: (current: { sleepMode?: SleepModePrefs | null } | undefined) => { sleepMode: SleepModePrefs } | null) => Promise<void>,
+  unlocked: () => boolean): Promise<{ note: string | null; expected: string | null }> {
+  let note: string | null = null, expected: string | null = null;
+  try {
+    await save(current => {
+      if (!unlocked()) { note = "Unlock PS to change your alarm."; return null; }
+      const p = sleepModeOf(current);
+      if (p.once && Date.parse(p.once.set) > at) { note = "Your alarm changed on another device. Try again."; return null; }
+      const next = onceChoose(p.alarms, p.once, at, tz, choice);
+      if (typeof next === "string") { note = next === "none" ? ONCE_NOTES.noAlarm : next === "past" ? ONCE_NOTES.past : ONCE_NOTES.far; return null; }
+      expected = JSON.stringify(next);
+      return { sleepMode: prefsOf({ ...p, once: next }) };
+    });
+    return { note, expected };
+  } catch { return { note: "Your alarm change could not be saved. Try again.", expected: null }; }
 }
 /** The settings with their defaults filled in. */
 export function sleepModeOf(st: { sleepMode?: SleepModePrefs | null } | null | undefined): SleepModeView {
@@ -563,6 +586,47 @@ export function breakUntilLine(brk: { until: string }, clock: (ms: number) => st
 /** The card's data for a Wake up pressed on this device, shown at once from this device's own copy: the open sleep,
  *  or (Wake up pressed on the screen before the open sleep was saved) the time this screen went up. Null: nothing
  *  to ask about (a sleep already woke, or none at all). */
+/** The opaque local account sent by the real main vault. Never treat the overlay's placeholder as an account. */
+export function sleepAccount(value: unknown): string | null {
+  return typeof value === "string" && /^[A-Za-z0-9_:-]{1,128}$/.test(value) && value !== "ps-overlay" ? value : null;
+}
+export function sameSleepAccount(origin: unknown, active: unknown): boolean {
+  const a = sleepAccount(origin); return a != null && a === sleepAccount(active);
+}
+/** Retry transient wake persistence with the same authorized ID. The wait is injectable for a synthetic test. */
+export async function retryMacWake(attempt: () => Promise<"done" | "retry" | "wrongAccount">, wait: (ms: number) => Promise<unknown>): Promise<"done" | "retry" | "wrongAccount"> {
+  let outcome = await attempt();
+  for (const delay of [1_000, 2_000, 4_000, 8_000, 16_000, 30_000]) {
+    if (outcome !== "retry") break;
+    await wait(delay); outcome = await attempt();
+  }
+  return outcome;
+}
+/** Recover a native wake on the real main writer, never a different sleep or a break already answered. */
+export async function persistMacWake(at: number, since: number | null, tz: string,
+  save: (change: (current: OpenSleep | null) => OpenSleep | null) => Promise<unknown>): Promise<boolean> {
+  let durable = false;
+  try {
+    await save(current => {
+      if (current && ((since != null && Date.parse(current.at) !== since) || current.woke || current.brk || current.breaks?.some(b => Date.parse(b.end) > at))) { durable = true; return null; }
+      // The vault displays writes optimistically, before encryption/disk. A matching pause may be an
+      // earlier failed attempt in this page, so re-save it before acknowledging the native event.
+      if (current?.paused && Date.parse(current.paused) === at) { durable = true; return current; }
+      const o = current ?? (since != null && since > 0 && since <= at ? { at: new Date(since).toISOString(), tz } : null);
+      if (!o) return null; // no durable session; retain the native prompt
+      durable = true;
+      return pauseOpen(o, at);
+    });
+    return durable;
+  } catch { return false; }
+}
+/** An authenticated native Wake up, which may arrive after the down-state cleared the clock's local start. */
+export function macWakeEvent(m: { stopped?: unknown; woke?: unknown; wakeSince?: unknown }, previousSince: number | null): { at: number; since: number | null } | null {
+  if (m.stopped !== "wake" || typeof m.woke !== "number" || !Number.isFinite(m.woke) || m.woke <= 0) return null;
+  const valid = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0 && v <= (m.woke as number);
+  return { at: m.woke, since: valid(m.wakeSince) ? m.wakeSince : valid(previousSince) ? previousSince : null };
+}
+
 export function wakeCard(o: { at: string; tz: string; woke?: string | null; breaks?: SleepBreak[] | null } | null, at: number, since: number | null, tz: string)
   : { at: string; tz: string; woke: string; breaks?: SleepBreak[] | null } | null {
   const woke = new Date(at).toISOString();

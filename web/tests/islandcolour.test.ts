@@ -83,7 +83,7 @@ ok("nothing changes for anyone who picked no colour for Around the notch, or cho
 
 ok("the Mac keeps no colour of its own: Island.swift only paints the tones in the state (wired)", () => {
   const ps = readFileSync(new URL("../src/ps.ts", import.meta.url), "utf8");
-  assert.match(ps, /if \(p\.island && typeof p\.island === "object"\) o\.island = islandPrefs\(p\.island\);/);
+  assert.match(ps, /if \(p\.island && typeof p\.island === "object"\) o\.island = patchIslandPrefs\(settings\(vaultStore\.get\(\)\)\?\.data\.island, p\.island\);/);
   const isl = readFileSync(new URL("../src/core/island.ts", import.meta.url), "utf8");
   assert.match(isl, /pillTones\(pillShown\(prefs\)\)/);
 });

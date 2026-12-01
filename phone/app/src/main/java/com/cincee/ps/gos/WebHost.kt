@@ -298,6 +298,7 @@ object WebHost {
                 val req = m.optString("req")
                 if (Regex("^[A-Za-z0-9_-]{4,40}$").matches(req)) post(LocalKey.answer(c, type.removePrefix("localkey:")).put("type", "localkey").put("req", req))
             }
+            "screen:export" -> post(BackupSave.saveReport(c, m.optString("name"), m.optString("text")))
             "file:save" -> post(BackupSave.save(c, m.optString("name"), m.optString("text")))   // Export my data (LocalKey.kt)
             // The access token, sealed by the device key: a Keystore call, so the bridge thread only.
             "session" -> Session.save(c, m.optString("access").takeIf { it.isNotEmpty() && it != "null" }, m.optLong("exp"))

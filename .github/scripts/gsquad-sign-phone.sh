@@ -32,6 +32,22 @@ NUM="${NAME#V}"
 [[ "$CODE" =~ ^[0-9]+$ ]] && [[ "$NUM" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "STOP: version.properties is not stamped ($CODE, $NAME)"; exit 1; }
 FILE="ps-gos-$NUM.apk"
 
+# Inspect the embedded profile before making the keystore available to the signer.
+# A generic APK must contain the exact G Squad profile from this release checkout.
+unzip -p "$UNSIGNED" assets/profile.json | node -e '
+  const fs = require("fs"), assert = require("node:assert/strict");
+  const bundled = JSON.parse(fs.readFileSync(0, "utf8"));
+  assert.equal(bundled.name, "gsquad");
+  assert.deepEqual(bundled.channel, {kind: "gsquad"});
+  assert.deepEqual(bundled, JSON.parse(fs.readFileSync("profiles/gsquad.json", "utf8")));
+'
+if [ "${GITHUB_REPOSITORY:-}" = RedbyPS/ps-app ]; then
+  PIN="$(printf '%s' "$GSQUAD_GOS_CERT_SHA256" | tr -d ': ' | tr 'A-F' 'a-f')"
+  [ "$PIN" = 888aecd93b306290d0cd9ce8e6086be9c79d07d969d4e5ae4534f766bf838360 ] || {
+    echo "STOP: the configured certificate does not match the existing G Squad phone channel."; exit 1;
+  }
+fi
+
 # Already aligned by Gradle; aligned here only if it is not (signing must come after aligning).
 ALIGNED="$WORK/aligned.apk"
 if "$BT/zipalign" -c 4 "$UNSIGNED" > /dev/null 2>&1; then cp "$UNSIGNED" "$ALIGNED"; else "$BT/zipalign" -f 4 "$UNSIGNED" "$ALIGNED"; fi
@@ -60,7 +76,7 @@ let h=[];try{h=JSON.parse(hist||"[]")}catch{}
 const bad=/[\u2013\u2014<>]/;
 if(bad.test(notes)){console.error("STOP: a long dash or HTML in the notes");process.exit(1)}
 h=(Array.isArray(h)?h:[]).filter(x=>x&&/^\d{1,3}\.\d{1,3}$/.test(String(x.version))&&Array.isArray(x.notes)&&x.notes.length>0&&x.notes.length<=6&&x.notes.every(n=>typeof n==="string"&&n.trim()&&n.length<=220&&!bad.test(n))&&!bad.test(String(x.keyword||""))).slice(0,20).map(x=>({version:String(x.version),keyword:String(x.keyword||""),notes:x.notes.map(n=>n.trim())}));
-const o={versionCode:+code,versionName:name,keyword,apk,sha256:sha,size:+size,cert,notes,released:new Date().toISOString(),flavour:"gsquad",by};if(h.length)o.history=h;
+const o={versionCode:+code,versionName:name,keyword,apk,sha256:sha,size:+size,cert,notes,released:new Date().toISOString(),channel:"gsquad",flavour:"gsquad",by};if(h.length)o.history=h;
 process.stdout.write(JSON.stringify(o,null,1))' \
   "$CODE" "$NAME" "$KEYWORD" "$FILE" "$SHA" "$SIZE" "$CERT" "$NOTES" "$HIST" "$BY" > "$OUT/gos-release/version.json"
 echo "phone: $NAME ($KEYWORD), code $CODE, $FILE, signed by $CERT"

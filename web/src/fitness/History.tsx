@@ -6,12 +6,12 @@ import { SquadChip } from "./Squad";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Doc } from "../core/model";
 import {
-  bestsFor, dayLabel, exKey, exerciseProgress, exercisesLogged, fmtKg, liveSets, rirLabel, RIR_VALUES, COMMENT_MAX, cleanComment,
+  bestsFor, canContinueWorkout, dayLabel, exKey, exerciseProgress, exercisesLogged, fmtKg, liveSets, rirLabel, RIR_VALUES, COMMENT_MAX, cleanComment,
   weekStats, workoutSetsDone, workoutVolume, type BestKind, type FitLogEx, type FitSet, type FitWorkout, type ProgressPoint,
 } from "../core/fitness";
 import { todayISO } from "../ui/kit";
 import { haptic } from "../gos/bridge";
-import { discardWorkout, setNote, setPatch, workoutPatch, type FitView } from "./store";
+import { continueWorkout, discardWorkout, setNote, setPatch, workoutPatch, type FitView } from "./store";
 import { BubbleIcon } from "./SetComment";
 import {
   BEST_WORDS, bestCount, bestsThen, chartScale, fmtDay, fmtDayShort, fmtDuration, fmtThousands, fmtVolume, groupByWeek,
@@ -27,7 +27,7 @@ type Scr = { k: "w"; id: string } | { k: "x"; key: string };
 type Pane = "days" | "workouts" | "progress";
 const PAGE = 30;
 
-export function History({ v, desk, start, onSquad }: { v: FitView; desk?: boolean; start?: Scr | null; onSquad?: () => void }) {
+export function History({ v, desk, start, onSquad, onContinue }: { v: FitView; desk?: boolean; start?: Scr | null; onSquad?: () => void; onContinue?: () => void }) {
   const today = todayISO();
   // V1.43: Home's Last workout and a personal best open History on that workout or that exercise.
   // V1.44: otherwise it opens on Days (the calendar of sleep and training, the month's numbers, Export, Compete).
@@ -93,7 +93,7 @@ export function History({ v, desk, start, onSquad }: { v: FitView; desk?: boolea
     </>
   );
   const screen = (s: Scr, back: (() => void) | null) => s.k === "w"
-    ? <WorkoutDetail key={`w${s.id}`} v={v} id={s.id} onBack={back} onGone={pop} desk={desk} />
+    ? <WorkoutDetail key={`w${s.id}`} v={v} id={s.id} onBack={back} onGone={pop} desk={desk} onContinue={onContinue} />
     : <ExerciseScreen key={`x${s.key}`} v={v} exKeyId={s.key} onBack={back} onWorkout={(id) => push({ k: "w", id })} />;
 
   if (desk) {
@@ -221,9 +221,18 @@ function WorkoutRow({ v, w, best, on, delay, onOpen }: { v: FitView; w: Doc<FitW
 }
 
 // ---------- one workout ----------
-function WorkoutDetail({ v, id, onBack, onGone, desk }: { v: FitView; id: string; onBack: (() => void) | null; onGone: () => void; desk?: boolean }) {
+function WorkoutDetail({ v, id, onBack, onGone, desk, onContinue }: { v: FitView; id: string; onBack: (() => void) | null; onGone: () => void; desk?: boolean; onContinue?: () => void }) {
   const w = v.workouts.find((x) => x.id === id);
   const [edit, setEdit] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const resume = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { if (await continueWorkout(id)) onContinue?.(); else setError(true); }
+    catch { setError(true); }
+    finally { setBusy(false); }
+  };
   useEffect(() => { if (!w && v.ready) onGone(); }, [w, v.ready]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!w) return <Empty title="This workout is gone">It was deleted.</Empty>;
   const d = w.data, title = dayTitle(v, d);
@@ -241,9 +250,13 @@ function WorkoutDetail({ v, id, onBack, onGone, desk }: { v: FitView; id: string
           {dur && <Stat n={dur} t="long" small />}
         </div>
       </header>
-      <button type="button" className={`fh-edit-btn${edit ? " on" : ""}`} aria-pressed={edit} onClick={() => { haptic("press"); setEdit((x) => !x); }}>
-        {edit ? <><Check /> Done fixing</> : <><Pencil /> Fix a mistake</>}
-      </button>
+      <div className="fh-workout-actions">
+        <button type="button" className={`fh-edit-btn${edit ? " on" : ""}`} aria-pressed={edit} onClick={() => { haptic("press"); setEdit((x) => !x); }}>
+          {edit ? <><Check /> Done editing</> : <><Pencil /> Edit workout</>}
+        </button>
+        {!edit && onContinue && canContinueWorkout(id, v.workouts, Date.now()) && <button type="button" className="fh-edit-btn" disabled={busy} onClick={() => { void resume(); }}>Continue workout</button>}
+      </div>
+      {error && <p role="status" className="fh-hint">Could not continue this workout. You can still edit it here.</p>}
       {!exs.length && <Empty title="Nothing logged">No sets were ticked in this one.</Empty>}
       {exs.map((e) => <ExerciseBlock key={e.id} v={v} w={w} ex={e} edit={edit} />)}
       <NoteBox id={w.id} note={d.note ?? ""} />

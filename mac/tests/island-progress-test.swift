@@ -86,9 +86,6 @@ let scr = CGRect(x: 0, y: 0, width: 1512, height: 982)
 let mid = C.middle(of: scr, size: C.cardSize(showsChoice: false))
 ok("it opens in the middle of the screen, a little above the centre", abs(mid.midX - scr.midX) < 1 && mid.midY > scr.midY && mid.maxY < scr.maxY)
 ok("the question's card is bigger", C.cardSize(showsChoice: true).height > C.cardSize(showsChoice: false).height)
-let isl = CGRect(x: 640, y: 940, width: 232, height: 38)
-let u = C.under(isl, screen: scr, size: C.cardSize(showsChoice: false))
-ok("Reduce motion: just under the island, on its screen", u.maxY < isl.minY && abs(u.midX - isl.midX) < 1 && C.under(CGRect(x: 1400, y: 940, width: 100, height: 38), screen: scr, size: C.cardSize(showsChoice: false)).maxX <= scr.maxX)
 
 // 7. the island draws it (read as text: the views need a window to run)
 let root = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "."
@@ -102,6 +99,11 @@ ok("the real island hides while its copy is out", island.contains("m.buzzOut ? 0
 ok("no sound anywhere in the buzz", !view.contains("Sfx") && !view.contains("AVAudio") && !view.contains("NSSound") && !view.contains("play("))
 ok("Esc closes it (keyCode 53), in PS and in any app", view.contains("keyCode == 53") && view.contains("addGlobalMonitorForEvents") && view.contains("addLocalMonitorForEvents"))
 ok("Reduce motion is read", view.contains("accessibilityDisplayShouldReduceMotion"))
+ok("Reduce Motion fades into the same center position used by the flight",
+   view.contains("let middle = IslandProgressCore.middle") && view.contains("w.setFrame(destination, display: true)") &&
+   view.contains("self.glide(w, to: destination"))
+ok("A hands-off but awake screen keeps checking in", !view.contains("MacState.idle()") &&
+   view.contains("idle: MacState.locked() || isl.progressScreenAsleep"))
 ok("it uses the shared island queue", view.contains("IslandQueue.shared.enqueue"))
 ok("the answer goes back to the page", view.contains("onAction?(\"progressAsk\""))
 ok("Show me from Settings reaches it", mainSwift.contains("case \"islandProgressTest\""))

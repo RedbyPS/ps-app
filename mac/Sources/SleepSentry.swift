@@ -274,6 +274,10 @@ final class SleepSentry: NSObject, SleepGuard {
   private var turnedOn = false
   /// Why the person is leaving (and when), until macOS says locked.
   private var leaving: (why: String, at: Double)?
+  private var afterLock: (why: String, at: Double, since: Double?, account: String?)?
+  private var onceDone: ((Bool) -> Void)?
+  private var onceGeneration = 0
+  private var resumePlan: (plan: SentryPlanN, since: Double, account: String, expires: Double)?
   private var note: (text: String, until: Double)?
   private var noteL = NSTextField(labelWithString: "")
   private var ink = NSColor.white, lit = false
@@ -292,6 +296,17 @@ final class SleepSentry: NSObject, SleepGuard {
     view = v
     turnedOn = false; busy = false; leaving = nil; note = nil
     autoTried = false; autoQuiet = false; autoGen += 1; onPlan = nil
+    if let r = resumePlan {
+      resumePlan = nil
+      if r.since == plan.since, r.account == SleepScreen.shared.sessionAccount, r.expires > SleepSentry.now() {
+        autoTried = true; autoQuiet = true
+        let gen = autoGen
+        DispatchQueue.main.async { [weak self] in
+          guard let self, self.autoGen == gen else { return }
+          self.engage(r.plan)
+        }
+      }
+    }
     let b = SleepSentryButton(frame: .zero)
     b.onTap = { [weak self] in self?.tapped() }
     b.alphaValue = 0
@@ -308,7 +323,7 @@ final class SleepSentry: NSObject, SleepGuard {
     panel?.removeFromSuperview(); panel = nil
     btn?.removeFromSuperview(); btn = nil
     noteL.removeFromSuperview()
-    view = nil; busy = false
+    view = nil; busy = false; autoGen += 1
   }
   func draw(plan p: SleepPlanN, lit l: Bool, ink i: NSColor, drift: CGPoint) {
     guard let b = btn, let v = view else { return }
@@ -353,9 +368,27 @@ final class SleepSentry: NSObject, SleepGuard {
     let there = isOn || (SleepSentryN.parse(p.sentry) != nil && !p.alarmOnly && spot != "hidden")
     return there && SleepSentryRules.edgeSpot(spot) ? SleepRules.sentrySide : 0
   }
+  func authorizeOnce(_ done: @escaping (Bool) -> Void) {
+    guard isOn, !busy, onceDone == nil, leaving == nil else { done(false); return }
+    onceGeneration &+= 1
+    let gen = onceGeneration
+    onceDone = done
+    leave("once")
+    DispatchQueue.main.asyncAfter(deadline: .now() + SleepScreen.authTimeout) { [weak self] in
+      guard let self, self.onceGeneration == gen, let done = self.onceDone else { return }
+      self.onceDone = nil
+      if self.leaving?.why == "once" { self.leaving = nil }
+      // If the Mac already locked, retain the exit reason so a late unlock is not mistaken for Wake up.
+      done(false)
+    }
+  }
   func leave(_ why: String) {
     guard isOn else { return }
-    if leaving == nil { leaving = (why, SleepSentry.now()) }
+    if why != "once", let done = onceDone {
+      onceDone = nil; onceGeneration &+= 1; leaving = nil; done(false)
+    }
+    let reason = SleepSentryRules.leaveReason(leaving?.why, requested: why)
+    if leaving?.why != reason { leaving = (reason, SleepSentry.now()) }
     psLog("PS sleep sentry: leaving (\(why)) through the lock screen")
     Sentry.shared.leaveFromSleep(why)
   }
@@ -375,7 +408,7 @@ final class SleepSentry: NSObject, SleepGuard {
   /// The plan Sentry mode runs on under this screen (an automatic start's stricter one), for the battery line.
   private var onPlan: SentryPlanN?
   private func autoStartIfDue(_ p: SleepPlanN) {
-    guard SleepScreen.shared.isUp, Features.on("sentry-sleep-auto"), let s = spec,
+    guard SleepScreen.shared.isUp, !SleepScreen.shared.authInProgress, Features.on("sentry-sleep-auto"), let s = spec,
           SleepSentryRules.autoGo(s, spot: spot, alarmOnly: p.alarmOnly, tried: autoTried, on: isOn, busy: busy, panel: panel != nil) else { return }
     autoTried = true
     autoQuiet = true
@@ -399,8 +432,9 @@ final class SleepSentry: NSObject, SleepGuard {
     // helper switched on a moment ago never reads as off. Nothing blocks: the answer comes back on the main thread.
     busy = true; helperOK = false
     SleepScreen.shared.redraw()
+    let gen = autoGen
     AutoReboot.shared.check { [weak self] in
-      guard let self else { return }
+      guard let self, self.autoGen == gen else { return }
       self.busy = false
       self.helperOK = AutoReboot.shared.lastGap == nil
       SleepScreen.shared.redraw()
@@ -408,7 +442,7 @@ final class SleepSentry: NSObject, SleepGuard {
       // again from the settings this check just sent, so give its new plan a moment to arrive (it draws the words).
       let wait: Double = AutoReboot.shared.lastGap != nil && self.spec?.check?.helper == nil ? 0.6 : 0
       DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
-        guard let self, SleepScreen.shared.isUp, !self.isOn, !self.busy, self.panel == nil, let now = self.spec else { return }
+        guard let self, self.autoGen == gen, SleepScreen.shared.isUp, !self.isOn, !self.busy, self.panel == nil, let now = self.spec else { return }
         self.step(now)
       }
     }
@@ -514,7 +548,7 @@ final class SleepSentry: NSObject, SleepGuard {
   // MARK: engaging, and what Sentry mode tells this screen
 
   private func engage(_ p: SentryPlanN) {
-    guard SleepScreen.shared.isUp, !isOn, !busy else { return }
+    guard SleepScreen.shared.isUp, !SleepScreen.shared.authInProgress, !isOn, !busy else { return }
     let quiet = autoQuiet
     // V1.54: the lid check before engaging; a gap shows its own pop up (Engage anyway comes back here).
     if lidGate(p, then: { [weak self] in self?.engage(p) }) { return }
@@ -529,11 +563,13 @@ final class SleepSentry: NSObject, SleepGuard {
     busy = true; note = nil
     onPlan = p
     SleepScreen.shared.redraw()
+    let gen = autoGen
     Sentry.shared.startUnderSleep(p, host: Sentry.SleepHost(
+      current: { [weak self] in self?.autoGen == gen && SleepScreen.shared.isUp && !SleepScreen.shared.authInProgress },
       display: { SleepScreen.shared.display },
       event: { [weak self] e in self?.hostEvent(e) },
       done: { [weak self] r in
-        guard let self else { return }
+        guard let self, self.autoGen == gen else { return }
         self.busy = false
         if let r {
           psLog("PS sleep sentry: not engaged (\(r))\(quiet ? ", quietly (it started by itself)" : "")")
@@ -549,10 +585,28 @@ final class SleepSentry: NSObject, SleepGuard {
     case .locked(let w):
       // macOS says locked: this screen goes now, for the reason the person gave (or Sentry's own).
       let why = leaving?.why ?? SleepSentryRules.closeWhy(lockWhy: w)
+      let at = leaving?.at ?? SleepSentry.now()
+      afterLock = (why, at, SleepScreen.shared.plan?.since, SleepScreen.shared.sessionAccount)
       finish(why)
     case .ended(let w):
-      if SleepScreen.shared.isUp, SleepScreen.shared.plan?.alarmOnly != true { finish(leaving?.why ?? SleepSentryRules.endWhy(w)) }
-      leaving = nil
+      let exit = afterLock ?? (leaving?.why ?? SleepSentryRules.endWhy(w), leaving?.at ?? SleepSentry.now(), SleepScreen.shared.plan?.since, SleepScreen.shared.sessionAccount)
+      // A lock notification is NOT an unlock. Only this confirmed end may deliver a wake or edit.
+      let authenticated = SentryRules.endCancelsRestart(w)
+      let previous = onPlan
+      let since = exit.since
+      if SleepScreen.shared.isUp, SleepScreen.shared.plan?.alarmOnly != true { finish(exit.why) }
+      leaving = nil; afterLock = nil
+      if let done = onceDone {
+        onceDone = nil; onceGeneration &+= 1
+        let accepted = SleepSentryRules.onceAuthorized(exit: exit.why, sentryEnd: w)
+        if accepted, let previous, let since, let account = exit.account { resumePlan = (previous, since, account, SleepSentry.now() + 90_000) }
+        done(accepted)
+      } else if authenticated, exit.why == "once" {
+        // Authorization expired. Nothing changes; show the list for another deliberate try.
+        SleepScreen.shared.afterGuardUnlock("settings", woke: nil)
+      } else if authenticated, ["wake", "customise", "settings", "security"].contains(exit.why) {
+        SleepScreen.shared.afterGuardUnlock(exit.why, woke: exit.why == "wake" ? exit.at : nil, since: exit.since, account: exit.account)
+      }
       SleepScreen.shared.redraw()
     }
   }

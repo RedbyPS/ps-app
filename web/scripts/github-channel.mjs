@@ -48,6 +48,9 @@ function named(dir, file, size, sha, what) {
 /** What goes up, from the staged channel (ps-release/), the phone's staged files (gos-release/) and the website's
  *  version.json (dist/). Throws on anything that does not add up; nothing is uploaded then. */
 export function plan(root = process.cwd()) {
+  if (existsSync(join(root, "ps-layer/profile.json")) || existsSync(join(root, "scripts/gsquad-follow.mjs"))) {
+    throw new Error("A private release tree cannot publish to the G Squad GitHub channel");
+  }
   const pub = join(root, "ps-release"), gos = join(root, "gos-release");
   const noteFile = join(pub, "ps-update.json");
   if (!existsSync(noteFile)) throw new Error(`${noteFile} is missing: nothing to publish`);
@@ -58,13 +61,14 @@ export function plan(root = process.cwd()) {
   if (signed.app) assets.push(named(pub, signed.app.file, signed.app.size, signed.app.sha256, "Mac app"));
   assets.push(named(pub, signed.web.file, signed.web.size, signed.web.sha256, "Mac web files"));
 
-  // The phone: the same files cincee.com/client/gos/ gets (scripts/postbuild.mjs copies gos-release/ the same way).
+  // Only a generic phone build can go on the public update channel.
   const gv = join(gos, "version.json");
   let phone = null;
   if (existsSync(gv)) {
     const g = readJson(gv);
     if (!Number.isInteger(g.versionCode) || typeof g.versionName !== "string") throw new Error("gos-release/version.json is not a phone note");
     if (!/^[A-Za-z0-9._-]+\.apk$/.test(String(g.apk || ""))) throw new Error("gos-release/version.json names a strange APK");
+    if (g.channel !== undefined && g.channel !== "gsquad") throw new Error("The phone note belongs to a private channel");
     assets.push({ from: gv, name: "gos-version.json" });
     assets.push(named(gos, g.apk, g.size, g.sha256, "phone APK"));
     phone = g.versionName;
@@ -83,6 +87,7 @@ export function plan(root = process.cwd()) {
 
   const v = readJson(join(root, "ps-version.json"));
   if (!/^\d+\.\d{2}$/.test(String(v.version))) throw new Error("ps-version.json has no version");
+  if ((phone && phone !== `V${v.version}`) || (signed.name && signed.name !== `V${v.version}`)) throw new Error("The staged version disagrees with the public tag");
   const keyword = (v.names && v.names[v.version]) || "";
   const made = v.made && v.made[v.version];
   if (made && made.shared === false) throw new Error(`V${v.version} is a private release by ${made.by}: it never goes to the G Squad channel`);

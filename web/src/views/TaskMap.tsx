@@ -1,3 +1,6 @@
+import { ClientTodoEditor } from "../clients/Tasks";
+import { newClient, undoClientTodoEdit } from "../core/clientsact";
+import { ColorWheel } from "./ColorWheel";
 // Hold or tap Tab anywhere: the to-do list floats over the page like a game map, big and clear,
 // with everything behind it blurred. Hold Tab to peek (it closes when you let go); tap Tab to
 // pin it open (tap again, press Escape or click the background to close). Tick tasks off here,
@@ -14,7 +17,7 @@ import { calendarDocs, calendarSnap, campaignStats, clientViews, openReplies, re
 import { inboxTasks } from "../core/aiinbox";
 import { HOUR, clipTimeline, joinLines } from "../core/stline";
 import { askPhoneLine, usePhoneLine } from "../stlive";
-import { ST_HERE, ScreenTimeBars, StDeviceSwitch, StSwap, fmtDur, totalSecs } from "./ScreenTime";
+import { ST_HERE, ScreenTimeBars, StDeviceSwitch, StSwap, downloadScreenTime, fmtDur, totalSecs } from "./ScreenTime";
 import { macStChip, macStEmptyText, macStOff, macStOffText } from "../core/screentime";
 import type { ScreenTimeDevice } from "../core/model";
 import { StTimeline } from "./StTimeline";
@@ -25,7 +28,7 @@ import { cleanReplyCardId, gmailCardId, leadMirror, leadRows, mailRows, replyRou
 import { cleanOut, panelStatus, repliedRows, replyInPanelOn, sinkReplied, startUndoSend, type ReplyOut, type UndoSend } from "../core/inlinereply";
 import { ReplyBox, drafts as replyDrafts } from "./ReplyBox";
 import { leadCards } from "../core/leadcards";
-import { irepFeed, mailCardMessage } from "../mailcards";
+import { dismissEmailPanel, irepFeed, mailCardMessage } from "../mailcards";
 import { DAY_ENDS_DEFAULT, workDayOf } from "../core/daylog";
 import { dndMutes, type DndOp } from "../core/dnd";
 import { addDraft, addGate, addShape, cleanTitle, enterAction, quickDefaults, revealBy, type AddOpts } from "../core/quickadd";
@@ -34,7 +37,7 @@ import { PrioInput, useTypedPrio } from "./TypedPrio";
 import { useNlDates } from "./NlDates";
 import { useVoiceCapture, VoiceMic, VoicePanel } from "./VoiceCapture";
 import type { ReviewRow } from "../core/voicecapture";
-import { nlAddOpts, nlRule } from "../core/nldates";
+import { nlAddOpts, nlEditDue, nlRule } from "../core/nldates";
 import { addDraftReminder, addTimeReminder, type TimeRemind } from "../core/nlremind";
 import { privatePatch } from "../core/privateends";
 import type { Reminder } from "../core/remind";
@@ -183,7 +186,7 @@ import { useAppearance, useWorkPreview } from "../looks/engine";
 import { setPeekNote, usePeek } from "../looks/peek";
 import { NO_STAGE, bgLayers, previewStage } from "../core/lookspreview";
 import { looksOption } from "../core/looksoptions";
-import { BG_COLOURS, colourBgCss, colourBgLabel, customColourBg, customOf, isColourBg, pickerColour, pickerOf, DEFAULT_CUSTOM_COLOUR } from "../core/bgcolour";
+import { BG_COLOURS, colourBgCss, colourBgLabel, customColourBg, customOf, isColourBg, DEFAULT_CUSTOM_COLOUR } from "../core/bgcolour";
 import { RAIN_KINDS, rainAmount, rainKind, type RainId } from "../core/rain";
 import { notePlayhead, resumeAt, type Playhead } from "../core/bgplayhead";
 import { Rain } from "./Rain";
@@ -220,7 +223,7 @@ export const taskMapActions: {
   /** The list's new order; p1 also sets the moved task's Priority 1 flag (same write). */
   reorder: (ids: string[], p1?: { id: string; on: boolean }, level?: { id: string; prioGroup: string | null }) => Promise<unknown>; scale: (percent: number) => Promise<unknown>;
   clockScale: (percent: number) => Promise<unknown>;
-  update: (id: string, patch: TodoPatch) => Promise<unknown>; remove: (id: string) => Promise<unknown>;
+  update: (id: string, patch: TodoPatch, onlyIf?: TodoPatch) => Promise<unknown>; remove: (id: string) => Promise<unknown>;
   /** Dimension X (PS 1.68, core/dimxmove.ts): a task becomes an idea, an idea becomes a task, each one move that keeps the
    *  item's id; dimxTidy finishes a move that was cut in half. On the Mac the main window runs them on its newest copy. */
   toIdea: (id: string, zone: DimxZone, index: number) => Promise<unknown>; toTask: (id: string, place: { order: number; p1?: boolean }) => Promise<unknown>;
@@ -236,6 +239,7 @@ export const taskMapActions: {
   replyInline: (cardId: string, text: string, id: string) => Promise<unknown>;
   /** Done on a lead reply in the email panel: dismissed on every device, like the card's Dismiss. */
   leadDone: (cardId: string) => Promise<unknown>;
+  dismissEmails: (at: number) => Promise<unknown>;
   /** WhatsApp in the same panel (core/waactions.ts): Send after the Undo, a template, and Done. The server sends it, so any device can. */
   waSend: (chatId: string, text: string) => Promise<unknown>;
   waTemplate: (chatId: string, name: string, language: string) => Promise<unknown>;
@@ -249,7 +253,7 @@ export const taskMapActions: {
   dimx: (list: DimxItem[]) => Promise<unknown>;
   editing: (on: boolean) => void; clearClipboard: () => Promise<unknown>;
   headline: (text: string) => Promise<unknown>;
-  add: (t: { title: string; due: string | null; type: Todo["type"]; order?: number; repeat?: Repeat | null; p1?: boolean; clientId?: string | null; notes?: string | null; unranked?: boolean; prioGroup?: string | null; sqOn?: boolean; sqAnon?: boolean; group?: string | null;
+  add: (t: { id?: string; title: string; due: string | null; type: Todo["type"]; order?: number; repeat?: Repeat | null; p1?: boolean; clientId?: string | null; notes?: string | null; unranked?: boolean; prioGroup?: string | null; sqOn?: boolean; sqAnon?: boolean; group?: string | null;
     remind?: TimeRemind | null; reminder?: Reminder | null; est?: number | null; checkEvery?: number | null }) => Promise<unknown>;   // remind: PS 1.65, a typed time (core/nlremind.ts), added once the task has its id
   // reminder (PS 1.68): the annoying reminder set up in the Add a task window, added once the task has its id (it wins over a typed time); est: its estimate
   sound: (patch: { tmSound?: number; tmMuted?: boolean }) => Promise<unknown>;
@@ -277,7 +281,7 @@ export const taskMapActions: {
   /** Do Not Disturb (core/dnd.ts): on, off, a toggle let through, or when it ends. */
   dnd: (o: DndOp) => Promise<unknown>;
   /** End the day: the same Reset as the To-do page. undoReset puts everything back. */
-  reset: () => Promise<unknown>; undoReset: () => Promise<unknown>;
+  reset: (id?: string) => Promise<unknown>; undoReset: (id?: string) => Promise<unknown>;
   notifyPref: (on: boolean) => Promise<unknown>;
   stHours: (v: number) => Promise<unknown>;
   /** The glass slider (live while dragging, saved when let go) and the Keep overlay tick (PS). */
@@ -309,16 +313,16 @@ export const taskMapActions: {
   keep: async () => {},
   goals: (list) => saveSettings({ goals: list }),
   journal: (key, patch) => setJournal(key, patch),
-  reset: () => resetSlot.reset(() => resetTodos()),
+  reset: (id) => resetSlot.reset(() => resetTodos(), id),
   rules: (list) => saveSettings({ rules: cleanRules(list) }),
   moveTasks: (m, make) => moveTasks(m, make),
   ungroup: (id) => ungroupTasks(id),
   dnd: (o) => setDnd(o),
-  undoReset: () => resetSlot.undo(),
+  undoReset: (id) => resetSlot.undo(id),
   notifyPref: (on) => saveSettings({ tmNotify: on }),
   workStyle: (style) => saveSettings({ tmWorkStyle: style }),
   p1Style: (id) => saveSettings({ tmP1Style: p1Design(id) }),
-  looks: (patch) => saveSettings(cleanLooks(patch)),
+  looks: (patch) => saveSettings(() => cleanLooks(patch)),
   suggest: (id, action, place, zone) => action === "add" ? approveSuggestion(id, place) : action === "aware" ? suggestionToAware(id)
     : action === "dimx" ? suggestionToDimx(id, zone ?? "x") : dismissSuggestion(id),
   inboxMin: (at) => saveSettings({ tmInboxMinAt: at }),
@@ -332,9 +336,9 @@ export const taskMapActions: {
   timelines: (list) => saveSettings({ timelines: list }),
   homeTz: (id) => saveSettings({ tmHomeTz: id }),
   headline: (text) => saveSettings({ tmHeadline: text }),
-  add: async ({ remind, reminder, est, checkEvery, ...t }) => {
+  add: async ({ id: requestedId, remind, reminder, est, checkEvery, ...t }) => {
     const e = cleanEst(est), every = cleanCheckEvery(checkEvery);   // PS 1.77: the island check-in interval picked in Add task
-    const id = await addTodo({ ...t, order: t.order ?? undefined, ...(e ? { est: e, estBy: null } : {}), ...(every !== null ? { checkEvery: every } : {}) });
+    const id = await addTodo({ ...t, order: t.order ?? undefined, ...(e ? { est: e, estBy: null } : {}), ...(every !== null ? { checkEvery: every } : {}) }, { id: requestedId });
     if (typeof id === "string") { if (reminder) void addDraftReminder(id, reminder); else if (remind) void addTimeReminder(id, remind); }
     return id;
   },
@@ -350,6 +354,7 @@ export const taskMapActions: {
   // The PS main window hands it to this Mac's queue; the phone and the website write it to the vault for a Mac to send.
   replyInline: (cardId, text, id) => import("../replyengine").then((m) => m.sendInlineOrSay(cardId, text, id, import.meta.env.MODE === "ps" ? "mac" : isPhoneBuild() ? "phone" : "web")),   // PS main window; the overlay posts it (PsApp.tsx)
   leadDone: async (cardId) => mailCardMessage({ type: "cardAction", id: cardId, action: "dismiss" }),
+  dismissEmails: (at) => dismissEmailPanel(at),
   waSend: (chatId, text) => import("../core/waactions").then((m) => m.sendWaReply(chatId, text)),
   waTemplate: (chatId, name, language) => import("../core/waactions").then((m) => m.sendWaTemplate(chatId, name, language)),
   waDone: (chatId) => import("../core/waactions").then((m) => m.setWaSeen(chatId)),
@@ -357,7 +362,7 @@ export const taskMapActions: {
   reorder: (ids, p1, level) => setTodoOrder(ids, p1, level),
   scale: (percent) => saveSettings({ tmScale: percent }),
   clockScale: (percent) => saveSettings({ tmClockScale: percent }),
-  update: (id, patch) => updateTodo(id, patch),
+  update: (id, patch, onlyIf) => updateTodo(id, patch, onlyIf),
   remove: (id) => deleteTodo(id),
   toIdea: (id, zone, index) => moveTaskToIdea(id, zone, index),
   toTask: (id, place) => moveIdeaToTask(id, place),
@@ -640,8 +645,8 @@ function GlassBar({ saved, kept, hover, onKeep, onHover }: { saved: number; kept
 }
 
 // ---------- undo: tasks you ticked off by mistake come straight back ----------
-// Kept outside the list so it survives the list closing and opening again (last 10, for 15 minutes).
-type UndoEntry = { id: string; title: string; at: number; reset?: boolean; aware?: { item: AwareItem; index: number; todoId: string }; run?: () => void };
+// Keep the last ten reversible changes when the list closes and reopens.
+type UndoEntry = { id: string; title: string; at: number; used?: boolean; reset?: boolean; aware?: { item: AwareItem; index: number; todoId: string }; run?: () => void };
 // Break-it 1.74 round 2 (core/resetsave.ts resetUndoSlot): Cmd+Z right after End day waits for that Reset and takes it back.
 const resetSlot = resetUndoSlot();
 let undoStack: UndoEntry[] = [];
@@ -653,14 +658,13 @@ export function pushUndoAction(id: string, title: string, run: () => void) { pus
 function useUndo() {
   return useSyncExternalStore((l) => { undoListeners.add(l); return () => { undoListeners.delete(l); }; }, () => undoStack);
 }
-function undoLast() {
-  const fresh = undoStack.filter((x) => Date.now() - x.at < 15 * 60_000);
-  const last = fresh[fresh.length - 1];
-  undoStack = fresh.slice(0, -1);
+function undoLast(entry = undoStack.filter((item) => !item.used).at(-1)) {
+  if (!entry || entry.used || !undoStack.includes(entry)) return;
+  const last = entry;
+  undoStack = undoStack.map((item) => item === last ? { ...item, used: true } : item);
   undoEmit();
-  if (!last) return;
   sfx.click();
-  if (last.reset) void taskMapActions.undoReset();               // puts the whole list back as it was
+  if (last.reset) void taskMapActions.undoReset(last.id);               // puts the whole list back as it was
   else if (last.aware) void taskMapActions.awareUndone(last.aware.item, last.aware.index, last.aware.todoId);   // an Urgent tick
   else if (last.run) last.run();                                // a mini task ticked or deleted
   else sendTick(last.id, false);                                // back on the list (not done), at once
@@ -924,7 +928,7 @@ export function tickTask(id: string, opts: { quiet?: boolean } = {}) {
   const t = savedTodo(id);
   if (!t) return;
   const want = tickWant(!!t.done, tickPend.get(id));
-  if (!opts.quiet) { if (want) { sfx.done(); pushUndo({ id, title: t.title }); } else sfx.click(); }
+  if (!opts.quiet) { if (want) { sfx.done(); pushUndo({ id, title: `Completed ${t.title}` }); } else sfx.click(); }
   sendTick(id, want);
 }
 /** The whole list as the rows should show it: pending ticks applied, a task still in its moment in place kept
@@ -1350,7 +1354,7 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
     <div ref={root} className={`tm-overlay${docked ? " tm-docked" : ""}${web ? " tm-web" : ""}${hover && !docked ? " tm-hovermode" : ""}${floating && (hover || savedBackdrop < CLEAR_BELOW || calm) ? " tm-clear" : ""}${meet.length ? " has-meet" : ""}${shown ? "" : " tm-paused"}${calm ? " tm-calm" : ""}${editable ? " ed-able" : ""}${lightTheme ? " tm-light" : ""}${opaque ? " tm-see" : ""}${tones ? " p1c" : ""}${p1Fade ? " p1c-fade" : ""} ws-${workStyle}${OWN_WORK.has(workStyle) ? " ws-own" : ""}`}
       role={docked ? "region" : "dialog"} aria-modal={docked ? undefined : true} aria-label="Your to-do map" data-trail={trail.attr}
       style={{ ...trail.glow, ["--tm-z" as string]: scale / 100, ["--ck" as string]: 1, ["--tm-tint" as string]: look.tint, ["--tm-blur" as string]: look.blur, ["--tm-bgfade" as string]: layers.fade,
-        ...(colourCss && bgOn ? { ["--ps-crm-backdrop" as string]: colourCss } : {}),
+        ...(colourCss && bgOn ? { ["--ps-crm-backdrop" as string]: colourCss, ["--tm-theme-hue" as string]: /^#[0-9a-f]{6}$/i.test(colourCss) ? colourCss : /#[0-9a-f]{6}/i.exec(colourCss)?.[0] ?? "var(--k-acc)" } : {}),
         ...(coverAt(hover ? 0 : savedBackdrop) ? { ["--tm-cover" as string]: coverAt(hover ? 0 : savedBackdrop) } : {}),
         ...(tones ? { ["--p1col" as string]: tones.c, ["--p1acc" as string]: tones.accent, ["--p1txt" as string]: tones.text, ["--p1fg" as string]: tones.on, ["--p1glow" as string]: tones.rgb } : {}) }}
       onMouseMove={(e) => {
@@ -1397,7 +1401,7 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
         {/* V1.58 the island's settings window (views/IslandSettings.tsx): Settings in the island's right click menu opens it. */}
         {/* PS 1.65 Checklist reminder: the Rethink and I forgot screens (views/ChecklistReminder.tsx); nothing shows until the pop-up's choice opens one. */}
         <ChecklistScreens lists={lists} dimx={st.dimx || []} working={workingIdsOf(st)} docked={docked} />
-        {PS && !docked && <IslandSettingsWindow prefs={islandPrefs(st.island)} save={(p) => void taskMapActions.looks({ island: { ...islandPrefs(st.island), ...p } })} />}
+        {PS && !docked && <IslandSettingsWindow prefs={islandPrefs(st.island)} save={(p) => void taskMapActions.looks({ island: p } as Partial<Settings>)} />}
         <div className="tm-xrow">
           {red && CAMPAIGNS_ON && <Slot id="campaigns"><CampaignStats stats={cstats} docked={docked} /></Slot>}
           <Slot id="dimx"><DimensionX prio={prio} aware={st.aware || []} dimx={st.dimx || []} docked={docked} inbox={aiInbox} /></Slot>
@@ -1759,7 +1763,13 @@ function ScreenTimePop() {
       </button>
       {open && (
         <div className="tm-pop tm-st-pop" role="dialog" aria-label="Screen time">
-          <StDeviceSwitch value={dev} onPick={pickDev} />
+          <div className="st-toolbar">
+            <StDeviceSwitch value={dev} onPick={pickDev} />
+            <button type="button" className="tm-ed-chip st-download" aria-label="Download today’s screen time" title="Download today’s screen time"
+              onClick={() => { sfx.click(); downloadScreenTime(dev, today, apps); }}>
+              <svg {...ICON} aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg>
+            </button>
+          </div>
           <StSwap k={dev} dir={dir}>
           <div className="tm-st-head">
             <span className="tm-panel-h">{isMac ? "Mac" : "Phone"} screen time today</span>
@@ -1863,8 +1873,12 @@ function AwayReason({ current, reasons, onPick, onSave, onDrop }: {
 function endDayNow(dayEnds: number) {
   const day = new Date(workDayOf(Date.now(), dayEnds) + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
   sfx.done();
-  pushUndo({ id: `reset:${Date.now()}`, title: `Ended ${day}`, reset: true });
-  void taskMapActions.reset();
+  const id = crypto.randomUUID();
+  pushUndo({ id, title: `Ended ${day}`, reset: true });
+  void taskMapActions.reset(id).catch(() => {});
+  tickPend.clear();
+  clearPend.clear();
+  tickChanged();
 }
 
 function EndDay({ dayEnds, docked }: { dayEnds: number; docked?: boolean }) {
@@ -1930,7 +1944,7 @@ function AddTask({ prio, clients, docked }: { prio: Doc<Todo>[]; clients: Client
   useLayoutEffect(() => { setHost(docked || document.documentElement.classList.contains("gos") ? document.body : btn.current?.closest<HTMLElement>(".tm-overlay") ?? null); }, [docked]);
   return (
     <>
-      <span className="tm-add" style={{ ["--tm-addc" as string]: color, ["--tm-addink" as string]: addInkOn(color) }}>
+      <span className={`tm-add${color === "#ffffff" ? " glisten" : ""}`} style={{ ["--tm-addc" as string]: color, ["--tm-addink" as string]: addInkOn(color) }}>
         <button ref={btn} type="button" className={`tm-pill-btn icon${open ? " on" : ""}`} onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => { sfx.click(); playAddAnim(e.currentTarget.parentElement, anim); if (open) closeAddTask(); else openAddTask(owner); }} aria-expanded={open} aria-label="Add a task" title="Add a task (or hold Tab and press 1)">
           <svg {...ICON}><path d="M12 5v14M5 12h14" /></svg>
@@ -1958,7 +1972,36 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
   // the one task being typed. Everything added from the quick form has no date and no priority.
   const [title, setTitle] = useState(() => addDraft.get());
   const typed = useRef(title);   // what is in the field now, kept as the draft if it closes before Add
-  const [adv, setAdv] = useState(false);
+  const addPrefs = settingsData(useVault());
+  const [advDefault, setAdvDefault] = useState(addPrefs.tmAddAdvanced);
+  const [adv, setAdv] = useState(advDefault === true);
+  const answerAdvanced = (on: boolean) => {
+    setAdvDefault(on);
+    setAdv(on);
+    void taskMapActions.looks({ tmAddAdvanced: on });
+  };
+  const [clientMenu, setClientMenu] = useState(false);
+  const [addingClient, setAddingClient] = useState(false);
+  const [clientName, setClientName] = useState("");
+  const [pendingClient, setPendingClient] = useState<ClientOpt>();
+  const [clientError, setClientError] = useState("");
+  const addNewClient = async () => {
+    const name = clientName.trim();
+    if (!name || addingClient) return;
+    setAddingClient(true);
+    setClientError("");
+    try {
+      const id = await newClient(name, clients.length, todayISO());
+      setPendingClient({ id, name });
+      set({ clientId: id });
+      setClientName("");
+      setClientMenu(false);
+    } catch (e) {
+      setClientError(e instanceof Error ? e.message : "Could not create this client.");
+    } finally {
+      setAddingClient(false);
+    }
+  };
   const [o, setO] = useState<AddOpts>(() => quickDefaults(todayISO()));
   // PS 1.65: a date or repeat typed in plain words (core/nldates.ts, views/NlDates.tsx) fills in How often, When and Repeats.
   // A click on one of those in Advanced after typing wins over the words (they then stay in the title).
@@ -2066,12 +2109,14 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
     const groupSize = prio.filter((d) => d.data.p1).length;
     const at = typedP ? typedOrder(prio.map((d) => ({ id: d.id, ...d.data })), typedP.prio) : null;
     // PS 1.77: a priority picked in Advanced is a LEVEL: it joins the tasks showing that P number (core/prio.ts placeInLevel).
-    const lv = !at && sh.type !== "daily" && !sh.p1 && !sh.unranked && o.place != null ? placeInLevel(prio.map((d) => ({ id: d.id, ...d.data })), Math.min(o.place, max)) : null;
+    const defaultRank = !at && sh.type === "once" && !sh.p1 && o.place === 2;
+    const lv = !defaultRank && !at && sh.type !== "daily" && !sh.p1 && !sh.unranked && o.place != null ? placeInLevel(prio.map((d) => ({ id: d.id, ...d.data })), Math.min(o.place, max)) : null;
     const pair = at?.pair ?? lv?.pair;
     if (pair && sh.type !== "daily") void taskMapActions.update(pair.id, { prioGroup: pair.prioGroup });   // PS 1.73: that level was one task, now a group
+    const taskId = crypto.randomUUID();
     const id = taskMapActions.add({
-      title: v, type: sh.type, due, repeat: r?.repeat ?? null,
-      order: sh.type === "daily" ? undefined : at ? at.order : lv ? lv.order : sh.unranked ? orderForPriority(prio, prio.length + 1) : orderForPriority(ranked, sh.p1 ? groupSize + 1 : Math.min(o.place ?? max, max)),
+      id: taskId, title: v, type: sh.type, due, repeat: r?.repeat ?? null,
+      order: sh.type === "daily" || defaultRank ? undefined : at ? at.order : lv ? lv.order : sh.unranked ? orderForPriority(prio, prio.length + 1) : orderForPriority(ranked, sh.p1 ? groupSize + 1 : Math.min(o.place ?? max, max)),
       p1: at ? at.p1 : sh.p1, clientId: o.clientId || null, notes: o.notes.trim() || null, ...(sh.unranked && !at ? { unranked: true } : {}),
       ...((at ?? lv)?.prioGroup ? { prioGroup: (at ?? lv)!.prioGroup } : {}),
       ...(sq.sqOn ? { sqOn: true } : {}), ...(typeof sq.sqAnon === "boolean" ? { sqAnon: sq.sqAnon } : {}),
@@ -2084,9 +2129,13 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
     // Clear at once and keep the keyboard: the next one can be typed straight away. Advanced was for this task only.
     type("");
     if (el) { el.value = ""; if (document.activeElement !== el) el.focus({ preventScroll: true }); el.setSelectionRange(0, 0); }
-    setO(quickDefaults(todayISO())); setRule(freshRule()); setAdv(false); tp.reset(); nl.reset(); setSq({ sqOn: false }); setRem(null); setEst(null); setEvery(null);
+    setO(quickDefaults(todayISO())); setRule(freshRule()); setAdv(advDefault === true); tp.reset(); nl.reset(); setSq({ sqOn: false }); setRem(null); setEst(null); setEvery(null);
     setAdded((a) => ({ n: (a?.n ?? 0) + 1, last: v }));
-    void Promise.resolve(id).then((x) => { if (typeof x === "string") showRow(x); }).catch(() => {});
+    void Promise.resolve(id).then((x) => {
+      if (typeof x !== "string") return;
+      showRow(x);
+      pushUndoAction(`add:${x}`, `Added ${v}`, () => { void taskMapActions.remove(x); });
+    }).catch(() => {});
   };
   const keys = (e: React.KeyboardEvent) => {
     const t = e.target as HTMLElement;
@@ -2131,6 +2180,11 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
           // On the Mac page the name always sits in this row (so the field is never remounted when the microphone appears).
           return PS ? <div className="vc-titlerow">{field}<VoiceMic v={voice} /></div> : field;
         })()}
+        {advDefault === undefined && <div className="tm-add-preference" role="group" aria-label="Advanced settings preference">
+          <span>Open Advanced every time you add a task?</span>
+          <button type="button" className="tm-ed-chip" onClick={() => answerAdvanced(true)}>Yes</button>
+          <button type="button" className="tm-ed-chip" onClick={() => answerAdvanced(false)}>No</button>
+        </div>}
         <VoicePanel v={voice} />
         <SquadAddRow title={title} clientId={o.clientId} value={sq} onChange={setSq} />
         {adv && (
@@ -2163,15 +2217,30 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
                 <span className="tm-add-l">Repeats</span>
                 <div className="tm-add-row"><RepeatPicker value={shownRule} onChange={(v) => { if (nl.offer) { nl.picked(); setO(shown); } setRule(v); }} cls={TM_REPEAT} /></div>
               </>}
-              {clients.length > 0 && <>
-                <span className="tm-add-l">Client</span>
-                <div className="tm-add-row">
-                  <select className="tm-ed-client" value={o.clientId} onChange={(e) => set({ clientId: e.target.value })} aria-label="Client">
-                    <option value="">No client</option>
-                    {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </div>
-              </>}
+              <span className="tm-add-l">CRM client</span>
+              <div className="tm-client-choice">
+                <button type="button" className="tm-ed-chip" aria-label="CRM client" aria-expanded={clientMenu}
+                  onClick={() => { sfx.click(); setClientMenu(!clientMenu); }}>
+                  {clients.find((c) => c.id === o.clientId)?.name || (pendingClient?.id === o.clientId ? pendingClient.name : "No client")}
+                  <svg {...ICON} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
+                {clientMenu && <div className="tm-client-menu">
+                  <div className="tm-client-options">
+                    {[{ id: "", name: "No client" }, ...clients].map((c) =>
+                      <button key={c.id} type="button" className="tm-ed-chip" aria-pressed={o.clientId === c.id}
+                        onClick={() => { sfx.click(); set({ clientId: c.id }); setClientMenu(false); }}>{c.name}</button>)}
+                  </div>
+                  <div className="tm-add-row">
+                    <input className="tm-ed-date" maxLength={80} aria-label="New client name" placeholder="New client name"
+                      value={clientName} onChange={(e) => setClientName(e.target.value)} onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); void addNewClient(); }
+                      }} />
+                    <button type="button" className="tm-ed-chip" disabled={!clientName.trim() || addingClient}
+                      onClick={() => void addNewClient()}>Add client</button>
+                  </div>
+                  {clientError && <div role="alert">{clientError}</div>}
+                </div>}
+              </div>
               {/* PS 1.68: the estimate and the Annoying 15 min reminder, as in a task's Edit. The reminder is kept with this task and
                   saved once it is added (core/remind.ts addDraftTaskReminder). */}
               <AddTime title={title} est={est} setEst={setEst} every={every} setEvery={setEvery} label="tm-add-l" rowCls="tm-add-row" />
@@ -2190,7 +2259,7 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
         <div className="tm-add-foot">
           <span className="tm-pop-note">{adv ? "These settings are for this task only." : "Enter adds it, and it stays open for the next one. Esc closes."}</span>
           <button type="button" className={`tm-ed-chip tm-add-advbtn${adv ? " on" : ""}`} onMouseDown={keep} onClick={toggleAdv} aria-expanded={adv}
-            title="Notes, how often, date, priority, client, estimate and reminder for this task">
+            title="Notes, how often, date, priority, CRM client, estimate and reminder for this task">
             Advanced<svg {...ICON} aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
           </button>
           <button type="button" className="tm-ed-save tm-add-go" onMouseDown={keep} onClick={add}>Add task</button>
@@ -2464,6 +2533,7 @@ export function LookBgColour({ st, preview }: LookProps) {
   const bg = bgDesign(shownBg(st));
   const bgPeek = (id: string, label: string) => preview(label, () => setBgPreview(id), () => setBgPreview(null), "bg");
   return (
+    <>
     <MsSection title="Colour background" changes={looksOption("bgColour").changes}>
       {BG_COLOURS.map((c) => (
         <MsTile key={c.id} kind="bgc" id={c.id} label={c.label} on={bg === `color:${c.id}`} onPick={() => setLooks(bgPatch(st, `color:${c.id}`))}
@@ -2473,6 +2543,8 @@ export function LookBgColour({ st, preview }: LookProps) {
         </MsTile>
       ))}
     </MsSection>
+    <LookOwnColour st={st} preview={preview} />
+    </>
   );
 }
 export function LookOwnColour({ st, preview }: LookProps) {
@@ -2494,35 +2566,25 @@ export function NetworkSetting({ st }: { st: Settings }) {
 export const networkNote = (st: Settings) => st.netMonitor === false
   ? `Off: ${appName()} does not look at the network at all (no live view, no leak alarm). The Network button is hidden.`
   : "On: the Network button (between End your day and the volume mixer), and the VPN leak alarm. Nothing it sees leaves this Mac.";
-/** Your own colour behind the list: a hue and a shade slider, saved when you let go (synced like every look). */
+/** Preview or apply any exact background colour. */
 function ColourPicker({ saved, onSave, onPreview }: { saved: string; onSave: (hex: string) => void; onPreview: (hex: string) => void }) {
   const own = customOf(saved);
-  const start = pickerOf(own ?? DEFAULT_CUSTOM_COLOUR);
-  const [hue, setHue] = useState(start.hue), [shade, setShade] = useState(start.shade);
-  useEffect(() => { const p = pickerOf(own ?? DEFAULT_CUSTOM_COLOUR); setHue(p.hue); setShade(p.shade); }, [own]);
-  const hex = pickerColour(hue, shade);
-  const on = !!own;
-  const commit = () => { if (hex !== own) onSave(hex); };
+  const [hex, setHex] = useState(own ?? DEFAULT_CUSTOM_COLOUR);
+  const [open, setOpen] = useState(!!own);
+  useEffect(() => { if (own) setHex(own); }, [own]);
   return (
-    <section className="ms-sec ms-storm ms-colour-own">
-      <h3 className="ms-h">Your own colour</h3>
-      <p className="ms-changes">Any colour you like behind the list. Move the sliders, then let go to use it.</p>
-      <div className="ms-colour-row">
-        <span className={`ms-colour-dot${on ? " on" : ""}`} style={{ background: hex }} aria-hidden="true" />
-        <b className="num ms-colour-hex">{hex.toUpperCase()}</b>
-        <button type="button" className="ms-peek-btn ms-colour-peek" data-kind="bgc" data-id="custom" onClick={() => onPreview(hex)} aria-label="Preview your colour for 5 seconds">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
-          Preview
-        </button>
-        {!on && <button type="button" className="ms-colour-use" onClick={() => { sfx.click(); onSave(hex); }}>Use this colour</button>}
-      </div>
-      <div className="tm-pop-row ms-slider"><span className="tm-pop-note tm-look-l">Colour</span>
-        <input type="range" min={0} max={359} value={hue} className="tm-pop-range ms-hue" aria-label="Background colour hue"
-          onChange={(e) => setHue(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} /></div>
-      <div className="tm-pop-row ms-slider"><span className="tm-pop-note tm-look-l">Shade</span>
-        <input type="range" min={0} max={100} value={shade} className="tm-pop-range ms-shade" aria-label="Background colour shade, deep to pale"
-          style={{ ["--hue" as string]: hue }}
-          onChange={(e) => setShade(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} /></div>
+    <section className="ms-sec ms-storm ms-colour-own" data-set="own-colour">
+      <button type="button" className="ms-colour-opener" aria-expanded={open} onClick={() => { sfx.click(); setOpen(!open); }}>
+        <span className="ms-colour-dot" style={{ background: hex }} aria-hidden="true" />
+        Custom colour <span aria-hidden="true">{open ? "−" : "+"}</span>
+      </button>
+      {open && <div className="ms-colour-wheel">
+        <ColorWheel label="Background" value={hex} onChange={setHex} />
+        <div className="ms-colour-row">
+          <button type="button" className="ms-peek-btn ms-colour-peek" data-kind="bgc" data-id="custom" onClick={() => onPreview(hex)}>Preview</button>
+          <button type="button" className="ms-colour-use" disabled={hex === own} onClick={() => { sfx.click(); onSave(hex); }}>Use this colour</button>
+        </div>
+      </div>}
     </section>
   );
 }
@@ -2534,7 +2596,7 @@ function RainSection({ st, set, preview }: { st: Settings; set: (p: Partial<Sett
   const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   return (
     <>
-      <MsSection title="Rain" changes={looksOption("rain").changes}
+      <MsSection title="Rain and snow" changes="Weather effects behind the list."
         note={reduced ? "Reduce motion is on in this device's settings, so rain stays off until you turn it off there." : "Off by default. It stops completely while the list is hidden, so it costs nothing then."}>
         {RAIN_KINDS.map((k) => (
           <MsTile key={k.id} kind="rain" id={k.id} label={k.label} on={kind === k.id} onPick={() => set({ tmRain: k.id })} title={k.note}
@@ -2545,12 +2607,12 @@ function RainSection({ st, set, preview }: { st: Settings; set: (p: Partial<Sett
       </MsSection>
       {kind !== "off" && (
         <section className="ms-sec ms-storm ms-rain-amt" data-set="rain-amount">
-          <h3 className="ms-h">How much rain</h3>
+          <h3 className="ms-h">Weather intensity</h3>
           <p className="ms-changes">{looksOption("rainAmount").changes}</p>
           {/* V1.43: the picture follows the slider as it moves, before you let go. */}
           <span className={`ms-rain-sample rs-${kind} ms-rain-live`} style={{ ["--ra" as string]: rainLayers(amt).a, ["--rb" as string]: rainLayers(amt).b }} aria-hidden="true"><i /><i className="b" /></span>
           <div className="tm-pop-row ms-slider"><span className="tm-pop-note tm-look-l">Amount</span>
-            <input type="range" min={0} max={100} step={5} value={amt} className="tm-pop-range" aria-label="How much rain"
+            <input type="range" min={0} max={100} step={5} value={amt} className="tm-pop-range" aria-label="Weather intensity"
               onChange={(e) => setAmt(Number(e.target.value))}
               onPointerUp={() => { if (amt !== saved) set({ tmRainAmount: amt }); }} onKeyUp={() => { if (amt !== saved) set({ tmRainAmount: amt }); }} />
             <b className="num tm-pop-v">{amt}%</b></div>
@@ -2664,28 +2726,43 @@ function ClearClipboard() {
 // Bottom right, above Overdue: brings back the last task you ticked off. Also Cmd+Z / Ctrl+Z.
 function UndoButton({ docked }: { docked?: boolean }) {
   const stack = useUndo();
-  const fresh = stack.filter((x) => Date.now() - x.at < 15 * 60_000);
-  const last = fresh[fresh.length - 1];
+  const last = stack.filter((entry) => !entry.used).at(-1);
+  const [history, setHistory] = useState(false);
+  const afterUndo = useRef(false);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       // With the Tab list open over the To-do page, only the open one answers Cmd+Z.
       if (docked && document.querySelector(".tm-overlay:not(.tm-docked)")) return;
+      if (e.key === "Escape" && history) { e.preventDefault(); setHistory(false); return; }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.shiftKey && !(e.target as HTMLElement).matches?.("input, textarea, [contenteditable='true']")) {
         e.preventDefault(); undoLast();
       }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [docked]);
-  if (!last) return null;
+  }, [docked, history]);
+  if (!stack.length) return null;
   return (
-    <button type="button" className="tm-undo" onMouseDown={(e) => e.stopPropagation()} onClick={undoLast}
-      title="Bring back the last task you ticked off (Cmd+Z)">
+    <div className="tm-undo-wrap" onMouseDown={(e) => e.stopPropagation()}>
+    <button type="button" className="tm-undo" aria-expanded={history} onClick={() => {
+      if (history || afterUndo.current || !last) { setHistory(!history); afterUndo.current = false; }
+      else { undoLast(); afterUndo.current = true; }
+    }} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setHistory(!history); }}
+      title="Undo the last change. Click again or right-click for history.">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></svg>
-      <span className="tm-undo-l">Undo</span>
-      <span className="tm-undo-t">{last.title}</span>
-      {fresh.length > 1 && <span className="tm-undo-n num">{fresh.length}</span>}
+      <span className="tm-undo-l">{last ? "Undo" : "Undo history"}</span>
+      {last && <span className="tm-undo-t">{last.title}</span>}
+      {stack.length > 1 && <span className="tm-undo-n num">{stack.length}</span>}
     </button>
+    {history && <section className="tm-undo-history" aria-label="Undo history">
+      <header><b>Recent changes</b><button type="button" className="tm-ed-chip" onClick={() => setHistory(false)} aria-label="Close history">×</button></header>
+      <ol>{[...stack].reverse().map((entry, n) => <li key={entry.id} style={{ animationDelay: `${n * 26}ms` }}>
+        <div><b>{entry.title}</b><time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time></div>
+        {entry.used ? <span className="tm-pop-note">Undone</span>
+          : <button type="button" className="tm-ed-chip" aria-label={`Undo ${entry.title}`} onClick={() => undoLast(entry)}>Undo</button>}
+      </li>)}</ol>
+    </section>}
+    </div>
   );
 }
 
@@ -2910,6 +2987,12 @@ function Overdue({ list, prio, daily, today, look: savedLook }: { list: Doc<Todo
       <ul>
         {shown.map((d) => {
           const t = d.data, rep = t.type === "daily";
+          if (editId === d.id && t.clientId && t.projectId) {
+            return <li key={d.id} data-id={d.id} className="tm-overdue-crm editing">
+              <ClientTodoEditor d={d} onClose={() => setEditId(null)} onEdit={(title, patch, before) =>
+                pushUndoAction(crypto.randomUUID(), `Edited ${title}`, () => { void undoClientTodoEdit(d.id, patch, before); })} />
+            </li>;
+          }
           return (
             <li key={d.id} data-id={d.id} className={editId === d.id ? "editing" : ""} onMouseEnter={() => sfx.hover()}
               onContextMenu={(e) => openTaskMenu(e, d.id, "overdue")}
@@ -2938,7 +3021,7 @@ function Overdue({ list, prio, daily, today, look: savedLook }: { list: Doc<Todo
                   }} />
               ) : <span className="tm-aware-t">{t.title}</span>}
               {editId !== d.id && (
-                <button type="button" className="tm-aware-ed" aria-label={`New date: ${t.title}`} title="New date" onClick={() => startEdit(d)}>
+                <button type="button" className="tm-aware-ed" aria-label={`${t.projectId ? "Edit" : "New date"}: ${t.title}`} title={t.projectId ? "Edit" : "New date"} onClick={() => startEdit(d)}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
                 </button>
               )}
@@ -3037,7 +3120,22 @@ function Section({ skey, kind, title, list, working, today, numbered, editing, o
   const prioItems = numbered ? order.map((id) => ({ id, p1: false, unranked: !!byId.get(id)?.data.unranked, prioGroup: tagOf(id) })) : null;
   const nums = prioItems ? prioNumbers(prioItems) : null;
   // PS 1.73: each priority level with two or more tasks sits in its own box with a PRIORITY 2 (3, 4...) header.
-  const boxes = prioItems ? prioRuns(prioItems).filter((r) => r.ids.length >= LEVEL_GROUP_MIN) : [];
+  const runs = prioItems ? prioRuns(prioItems) : [];
+  const boxes = runs.filter((r) => r.ids.length >= LEVEL_GROUP_MIN && lvLook(lvLooks, r.level).bubble !== false);
+  const prevRuns = useRef<Map<number, Set<string>> | null>(null);
+  const [bubbleOffer, setBubbleOffer] = useState<{ level: number; count: number } | null>(null);
+  const runIds = runs.map((r) => `${r.level}:${r.ids.join(",")}`).join("|");
+  useEffect(() => {
+    const before = prevRuns.current;
+    const next = new Map(runs.map((run) => [run.level, new Set(run.ids)]));
+    prevRuns.current = next;
+    if (!before) return;
+    const candidate = runs.find((run) => run.level <= 4 && run.ids.length >= LEVEL_GROUP_MIN
+      && lvLook(lvLooks, run.level).bubble === false
+      && run.ids.length > (before.get(run.level)?.size ?? 0));
+    if (candidate) setBubbleOffer({ level: candidate.level, count: candidate.ids.length });
+    else setBubbleOffer((offer) => offer && lvLook(lvLooks, offer.level).bubble === false && (next.get(offer.level)?.size ?? 0) >= LEVEL_GROUP_MIN ? offer : null);
+  }, [runIds, lvLooks]); // The ids and levels above describe each run.
   const boxStart = new Map(boxes.map((b) => [b.ids[0], b])), boxEnd = new Map(boxes.map((b) => [b.ids[b.ids.length - 1], b]));
   const ranked = kind === "p1" || kind === "prio" ? lists.ranked : undefined;
   // Tasks that join while the list is open (eg a dropped suggestion) plop in.
@@ -3053,6 +3151,14 @@ function Section({ skey, kind, title, list, working, today, numbered, editing, o
         {kind === "p1" && <P1ColourPick saved={color ?? null} />}
         {numbered && <span className="tm-sec-note">drag to reorder</span>}
       </h3>
+      {bubbleOffer && <div className="tm-bubble-offer" role="group" aria-label="Priority bubble">
+        <span>Put these {bubbleOffer.count} Priority {bubbleOffer.level} tasks in one bubble?</span>
+        <button type="button" className="tm-ed-chip" onClick={() => {
+          saveLvLook(lvLooks, bubbleOffer.level, { bubble: true });
+          setBubbleOffer(null);
+        }}>Yes</button>
+        <button type="button" className="tm-ed-chip" onClick={() => setBubbleOffer(null)}>No</button>
+      </div>}
       <ul className="tm-list" data-sec={skey}>
         {kind === "p1" && order.length > 0 && <P1Frame count={order.length} design={design || "red-glisten"} />}
         {boxes.map((b) => <LvFrame key={`lvf-${b.ids[0]}`} level={b.level} first={b.ids[0]} last={b.ids[b.ids.length - 1]} tag={tagOf(b.ids[0])} look={lvLook(lvLooks, b.level)} />)}
@@ -3575,7 +3681,8 @@ function LvHead({ level, first, look, saved }: { level: number; first: string; l
         style={look.color ? { ["--sw" as string]: look.color } : undefined}
         aria-haspopup="dialog" aria-expanded={open} aria-label={`${name} look`} title={`${name} look`}
         onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}
-        onClick={(e) => { e.stopPropagation(); sfx.click(); setOpen((v) => !v); }} />
+        onClick={(e) => { e.stopPropagation(); sfx.click(); setOpen((v) => !v); }}
+        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); sfx.click(); setOpen(true); }} />
       {open && <LvLookMenu anchor={btn} level={level} saved={saved} onClose={() => setOpen(false)} />}
     </li>
   );
@@ -3628,6 +3735,7 @@ function LvLookMenu({ anchor, level, saved, onClose }: { anchor: React.RefObject
       onPointerDown={stop} onMouseDown={stop} onClick={stop}>
       <div className="p1c-h">Priority {level} look<em>{cur.style === LV_PLAIN ? "Plain: no glow, nothing moves" : "With effects, like Priority 1"}</em></div>
       <LvLookControls level={level} saved={saved} />
+      <button type="button" className="lv-more" onClick={() => { sfx.click(); onClose(); saveLvLook(saved, level, { bubble: false }); }}>Hide bubble</button>
       <button type="button" className="lv-more" onClick={(e) => { sfx.click(); onClose(); openSettings("looks", { jump: "prio-groups", from: e.currentTarget }); }}>More in Settings</button>
     </div>, document.body);
 }
@@ -3650,6 +3758,8 @@ export function LookPrioGroups({ st, preview }: LookProps) {
         ))}
       </div>
       <div className="lv-set">
+        <button type="button" role="switch" aria-checked={cur.bubble !== false} className={`lv-chip${cur.bubble !== false ? " sel" : ""}`}
+          onClick={() => { sfx.click(); saveLvLook(saved, level, { bubble: cur.bubble === false }); }}>Show Priority {level} bubble</button>
         <div className="p1c-h">Colour</div>
         <LvLookControls level={level} saved={saved} fx={false} />
       </div>
@@ -3854,8 +3964,17 @@ function Row({ d, n, working, today, drag, onEdit, fresh, sel, ticked }: { d: Do
   );
 }
 
-// Edit a task right in the list: name, notes, one-off or every day, date, client. Delete too.
-export function Editor({ d, clients, onDone, ranked }: { d: Doc<Todo>; clients: ClientOpt[]; onDone: () => void; ranked?: Doc<Todo>[] }) {
+// Project tasks share their private task record and editor with CRM.
+type EditorProps = { d: Doc<Todo>; clients: ClientOpt[]; onDone: () => void; ranked?: Doc<Todo>[] };
+export function Editor(props: EditorProps) {
+  const { d, onDone } = props;
+  if (!d.data.clientId || !d.data.projectId) return <ListTaskEditor {...props} />;
+  return <li className="tm-row tm-editor" data-id={d.id} onMouseDown={(e) => e.stopPropagation()}>
+    <ClientTodoEditor d={d} onClose={onDone} onEdit={(title, patch, before) =>
+      pushUndoAction(crypto.randomUUID(), `Edited ${title}`, () => { void undoClientTodoEdit(d.id, patch, before); })} />
+  </li>;
+}
+function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
   const t = d.data;
   // PS 1.77: the picker is the task's priority LEVEL (its P number). With no level yet (Priority 1, no priority): P2 for a
   // Priority 1 task (switched off it joins Priority 2), the end for a task with no priority.
@@ -3895,7 +4014,7 @@ export function Editor({ d, clients, onDone, ranked }: { d: Doc<Todo>; clients: 
     const name = (typedP ? typedP.title : base).trim();
     if (!name) return;
     const r = patchOf(rule, todayISO(), t);
-    const dueNow = typedN?.due ?? due;
+    const dueNow = nlEditDue(typedN, due);
     const patch: TodoPatch = { title: name, notes: notes.trim() || null, type: r.type, repeat: r.repeat, due: r.type === "once" ? dueNow || null : r.due ?? null, clientId: clientId || null };
     if (est !== cleanEst(t.est)) { patch.est = est; patch.estBy = est === null ? "off" : null; }   // PS 1.77: No time set picked stays none (never learned over)
     if (every !== cleanCheckEvery(t.checkEvery)) patch.checkEvery = every;
@@ -3919,7 +4038,19 @@ export function Editor({ d, clients, onDone, ranked }: { d: Doc<Todo>; clients: 
       if (t.unranked) patch.unranked = false;
     }
     if (type !== "once" && t.p1) patch.p1 = false;
-    void taskMapActions.update(d.id, patch);
+    const before: TodoPatch = {};
+    const changed: TodoPatch = {};
+    const remember = <K extends keyof TodoPatch>(key: K) => {
+      if (JSON.stringify(t[key] ?? null) === JSON.stringify(patch[key] ?? null)) return;
+      changed[key] = patch[key];
+      before[key] = (t[key] ?? (key === "p1" || key === "unranked" ? false : null)) as TodoPatch[K];
+    };
+    (Object.keys(patch) as (keyof TodoPatch)[]).forEach(remember);
+    if (Object.keys(changed).length) {
+      void taskMapActions.update(d.id, changed).then(() => {
+        pushUndoAction(crypto.randomUUID(), `Edited ${name}`, () => { void taskMapActions.update(d.id, before, changed); });
+      }).catch(() => {});
+    }
     sfx.drop();
     onDone();
   };
@@ -3942,10 +4073,10 @@ export function Editor({ d, clients, onDone, ranked }: { d: Doc<Todo>; clients: 
           {type === "once" && (
             <>
               {schedOn && <span className="tm-ed-lab">Scheduled for</span>}
-              <input type="date" className="tm-ed-date" value={nl.offer?.due ?? due} onChange={(e) => pickDue(e.target.value)} aria-label={schedOn ? "Scheduled for" : "Due date"} />
+              <input type="date" className="tm-ed-date" value={nlEditDue(nl.offer, due)} onChange={(e) => pickDue(e.target.value)} aria-label={schedOn ? "Scheduled for" : "Due date"} />
               <button type="button" className="tm-ed-chip" onClick={() => pickDue(plus(0))}>Today</button>
               <button type="button" className="tm-ed-chip" onClick={() => pickDue(plus(1))}>Tomorrow</button>
-              {(nl.offer?.due ?? due) && <button type="button" className="tm-ed-chip" onClick={() => pickDue("")}>No date</button>}
+              {nlEditDue(nl.offer, due) && <button type="button" className="tm-ed-chip" onClick={() => pickDue("")}>No date</button>}
             </>
           )}
           {clients.length > 0 && (
@@ -4000,7 +4131,7 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
   const mirrored = useSyncExternalStore(leadMirror.subscribe, leadMirror.get);
   const protonIn = useSyncExternalStore(protonMirror.subscribe, protonMirror.get);
   const protonOn = PS && feature(PROTON_FEATURE);
-  const { list, total } = useMemo(() => {
+  const { list, total, protonRows } = useMemo(() => {
     const open = openReplies(s);
     const gmail = open.map((r): MailRow => {
       const c = s.docs.get(r.data.clientId) as Doc<ClientRec> | undefined;
@@ -4012,7 +4143,7 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
     const leads = feed ? leadRows(leadCards(feed, settingsData(s).leadCards)) : mirrored;
     // PS 1.65 Proton Mail through Bridge (core/protonmail.ts): the unread client mail PS on this Mac read, marked Proton. Nothing in the vault.
     const proton = protonOn ? protonMailRows(protonIn.rows, [...s.docs.values()].filter((d): d is Doc<ClientRec> => d.kind === "client"), settingsData(s).mailRules, ownAccounts(s.docs.values(), protonIn.status.user ? [protonIn.status.user] : [])) : [];
-    return { list: mailRows([...gmail, ...proton], leads), total: gmail.length + proton.length + leads.length };
+    return { list: mailRows([...gmail, ...proton], leads), total: gmail.length + proton.length + leads.length, protonRows: proton };
   }, [s, mirrored, protonOn, protonIn]);
   // V1.59 Reply in the email panel (core/inlinereply.ts): the box, its Undo, and how each reply went (from the vault).
   const inline = replyInPanelOn(settingsData(s));
@@ -4020,6 +4151,27 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
   const status = useMemo(() => panelStatus(outs), [outs]);
   const [openId, setOpenId] = useState<string | null>(null);
   // A Proton reply that has really gone: its words are let go on this device.
+  const [dismissing, setDismissing] = useState(false);
+  const [dismissError, setDismissError] = useState("");
+  const dismiss = async (row: MailRow) => {
+    const key = row.via === "proton" ? protonKeyOf(row.cardId) : null;
+    if (key) psPost({ type: "proton:done", key });
+    else if (row.replyId) await taskMapActions.replyHandled(row.replyId);
+    else await taskMapActions.leadDone(row.cardId);
+  };
+  const dismissAll = async () => {
+    sfx.click();
+    setDismissing(true);
+    setDismissError("");
+    try {
+      await taskMapActions.dismissEmails(Date.now());
+      for (const row of protonRows) await dismiss(row);
+    } catch {
+      setDismissError("Some emails could not be dismissed.");
+    } finally {
+      setDismissing(false);
+    }
+  };
   useEffect(() => { for (const [k, v] of Object.entries(protonIn.sent)) if (v.ok) replyDrafts.clear(`p:${k}`); }, [protonIn]);
   const [undo, setUndo] = useState<Map<string, UndoSend>>(() => new Map());
   // PS 1.61: the island's envelope or reply arrow (core/mailopen.ts): the newest email of that kind opens here, its whole
@@ -4147,7 +4299,7 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
                   {canReply && <button type="button" className="tm-meet-j tm-mail-reply" title="Opens the reply panel with this email in it. Nothing is sent until you press Send."
                     onClick={() => { sfx.click(); void taskMapActions.replyOpen(r.cardId); }}>Reply</button>}
                   <a className={canReply || canInline ? "tm-mail-done" : "tm-meet-j"} href={r.url} target="_blank" rel="noopener noreferrer">Open</a>
-                  <button type="button" className="tm-mail-done" onClick={() => { sfx.click(); const pk = r.via === "proton" ? protonKeyOf(r.cardId) : null; if (pk) psPost({ type: "proton:done", key: pk }); else void (r.replyId ? taskMapActions.replyHandled(r.replyId) : taskMapActions.leadDone(r.cardId)); }}>Done</button>
+                  <button type="button" className="tm-mail-done" onClick={() => { sfx.click(); void dismiss(r); }}>Done</button>
                 </span>
               )}
             </li>
@@ -4162,6 +4314,10 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
           </li>
         ))}
       </ul>
+      <footer className="tm-mail-footer">
+        {dismissError && <span role="alert">{dismissError}</span>}
+        <button type="button" className="tm-mail-done" disabled={dismissing} onClick={() => void dismissAll()}>Dismiss all</button>
+      </footer>
     </aside>
   );
 }

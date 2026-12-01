@@ -24,6 +24,7 @@ final class LocalCalendar {
   private var watchToken: NSObjectProtocol?
   private var changeTimer: DispatchWorkItem?
   private var reading = false
+  private var enabled = false
   /// Set when PS asks macOS (for the log and older builds only). A "Don't Allow" is never asked again: macOS keeps it as
   /// "denied" and the button opens System Settings instead (CalAccessCore.swift).
   private let askedKey = "localCal.asked"
@@ -46,6 +47,7 @@ final class LocalCalendar {
     guard op == "read" else { return }
     if test { reply(["status": "test"]); return }             // a test copy never touches EventKit
     if Owner.red { reply(["status": "red"]); return }         // The developer's meetings come from his Google calendar
+    enabled = true
     read(ask: msg["ask"] as? Bool == true)
   }
 
@@ -53,6 +55,7 @@ final class LocalCalendar {
   // macOS says it only when it has no answer for this copy of PS (a new signature, a privacy reset), and then a click
   // on the Calendar switch or the refresh icon asks again. A real "Don't Allow" is macOS's "denied", never asked again.
   private func read(ask: Bool) {
+    guard enabled else { return }
     let raw = EKEventStore.authorizationStatus(for: .event).rawValue
     let d = CalAccessCore.decide(status: raw, ask: ask)
     switch d {
@@ -64,6 +67,7 @@ final class LocalCalendar {
       let done: (Bool, Error?) -> Void = { [weak self] ok, _ in
         DispatchQueue.main.async {
           psLog("PS calendar: Calendar access \(ok ? "allowed" : "refused")")
+          guard self?.enabled == true else { return }
           if ok { self?.fetch() } else { self?.reply(["status": "denied"]) }
         }
       }
@@ -92,9 +96,13 @@ final class LocalCalendar {
       // (web/src/core/calpick.ts). Read on this same queue; a calendar with no events in the next days is listed too.
       let cals = CalPickCore.list(self.store.calendars(for: .event).compactMap { Self.calInfo($0) })
       let iso = ISO8601DateFormatter()
-      let msg: [String: Any] = ["status": "ok", "at": iso.string(from: Date()), "from": iso.string(from: from), "to": iso.string(from: to), "events": events, "cals": cals]
+      let fromISO = iso.string(from: from), toISO = iso.string(from: to)
+      iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+      let msg: [String: Any] = ["status": "ok", "at": iso.string(from: Date()), "from": fromISO, "to": toISO, "events": events, "cals": cals]
       DispatchQueue.main.async {
         self.reading = false
+        guard self.enabled else { return }
+        psLog("PS calendar: read complete (\(events.count) events, \(cals.count) calendars)")
         self.reply(msg)
       }
     }
@@ -172,6 +180,7 @@ final class LocalCalendar {
   }
 
   private func unwatch() {
+    enabled = false
     changeTimer?.cancel(); changeTimer = nil
     if let t = watchToken { NotificationCenter.default.removeObserver(t) }
     watchToken = nil

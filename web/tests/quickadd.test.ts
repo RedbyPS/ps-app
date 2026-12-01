@@ -1,4 +1,4 @@
-// Quick add (core/quickadd.ts): no priority by default, one add per key press, no double adds, the draft.
+// Quick add (core/quickadd.ts): Priority 2 by default, one add per key press, no double adds, the draft.
 import assert from "node:assert/strict";
 import { addDraft, addGate, addShape, cleanTitle, enterAction, quickDefaults, revealBy } from "../src/core/quickadd.ts";
 
@@ -6,15 +6,16 @@ let n = 0;
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log("ok -", name); };
 const T = "2026-11-04";
 
-ok("the quick form adds a one-off with no date and no priority", () => {
+ok("the quick form adds a one-off with no date at Priority 2", () => {
   const o = quickDefaults(T);
-  assert.deepEqual(o, { kind: "once", when: "none", date: T, p1: false, place: null, clientId: "", notes: "" });
-  assert.deepEqual(addShape(o), { type: "once", repeat: false, due: null, p1: false, unranked: true });
+  assert.deepEqual(o, { kind: "once", when: "none", date: T, p1: false, place: 2, clientId: "", notes: "" });
+  assert.deepEqual(addShape(o), { type: "once", repeat: false, due: null, p1: false, unranked: false });
 });
 ok("Advanced: Priority 1 or a place gives it a priority", () => {
   assert.equal(addShape({ ...quickDefaults(T), p1: true }).unranked, false);
   assert.equal(addShape({ ...quickDefaults(T), p1: true }).p1, true);
   assert.equal(addShape({ ...quickDefaults(T), place: 3 }).unranked, false);
+  assert.equal(addShape({ ...quickDefaults(T), place: null }).unranked, true);
 });
 ok("Advanced: dates", () => {
   assert.equal(addShape({ ...quickDefaults(T), when: "today" }).due, "today");

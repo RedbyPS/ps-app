@@ -123,7 +123,7 @@ export function PsOverlay() {
     taskMapActions.looks = async (patch) => psPost({ type: "looks", patch });
     taskMapActions.scale = async (v) => psPost({ type: "tmScale", v });
     taskMapActions.clockScale = async (v) => psPost({ type: "tmClockScale", v });
-    taskMapActions.update = async (id, patch) => psPost({ type: "update", id, patch });
+    taskMapActions.update = async (id, patch, onlyIf) => psPost({ type: "update", id, patch, onlyIf });
     // Mini tasks: the main window applies the op to the newest copy (the list rides along for the test copy).
     taskMapActions.sub = async (id, op, next) => psPost({ type: "update", id, patch: { subOp: op, subtasks: next } });
     taskMapActions.remove = async (id) => psPost({ type: "remove", id });
@@ -152,13 +152,14 @@ export function PsOverlay() {
     // V1.59 Reply in the email panel: the box's Send after its Undo; the main window builds it and sends it on its way.
     taskMapActions.replyInline = async (cardId, text, id) => psPost({ type: "looks", patch: { replyInline: { cardId, text, id } } });
     taskMapActions.leadDone = async (cardId) => psPost({ type: "looks", patch: { leadDone: cardId } });
+    taskMapActions.dismissEmails = async (at) => psPost({ type: "looks", patch: { dismissEmailPanelAt: at } });
     // WhatsApp in the same panel: the main window holds the vault and the session, and runs it (src/ps.ts).
     taskMapActions.waSend = async (chatId, text) => psPost({ type: "looks", patch: { waOp: { op: "send", chatId, text } } });
     taskMapActions.waTemplate = async (chatId, name, language) => psPost({ type: "looks", patch: { waOp: { op: "template", chatId, name, language } } });
     taskMapActions.waDone = async (chatId) => psPost({ type: "looks", patch: { waOp: { op: "done", chatId } } });
     taskMapActions.workStyle = async (style) => psPost({ type: "workStyle", style });
-    taskMapActions.reset = async () => psPost({ type: "reset" });
-    taskMapActions.undoReset = async () => psPost({ type: "resetUndo" });
+    taskMapActions.reset = async (id) => psPost({ type: "reset", id });
+    taskMapActions.undoReset = async (id) => psPost({ type: "resetUndo", id });
     taskMapActions.notifyPref = async (on) => psPost({ type: "notifyPref", on });
     taskMapActions.stHours = async (v) => psPost({ type: "stHours", v });
     taskMapActions.backdrop = async (v, save) => psPost({ type: "backdrop", v, save });
@@ -176,9 +177,9 @@ export function PsOverlay() {
     taskMapActions.editing = (on) => psPost({ type: "edit", on });
     taskMapActions.clearClipboard = async () => psPost({ type: "clipboard:clear" });
     taskMapActions.headline = async (text) => psPost({ type: "headline", text });
-    taskMapActions.add = async (t) => psPost({ type: "add", title: t.title, due: t.due, kind: t.type, order: t.order, repeat: t.repeat ?? null, p1: t.p1 ?? false, clientId: t.clientId ?? null, notes: t.notes ?? null, unranked: t.unranked === true, ...(t.prioGroup ? { prioGroup: t.prioGroup } : {}),
+    taskMapActions.add = async (t) => { psPost({ type: "add", id: t.id, title: t.title, due: t.due, kind: t.type, order: t.order, repeat: t.repeat ?? null, p1: t.p1 ?? false, clientId: t.clientId ?? null, notes: t.notes ?? null, unranked: t.unranked === true, ...(t.prioGroup ? { prioGroup: t.prioGroup } : {}),
       ...(t.sqOn === true ? { sqOn: true } : {}), ...(typeof t.sqAnon === "boolean" ? { sqAnon: t.sqAnon } : {}), ...(t.group ? { group: t.group } : {}), ...(t.remind ? { remind: t.remind } : {}),
-      ...(t.reminder ? { reminder: t.reminder } : {}), ...(t.est ? { est: t.est } : {}), ...(typeof t.checkEvery === "number" ? { checkEvery: t.checkEvery } : {}) });   // PS 1.68: the Add window's reminder and estimate; PS 1.77 its island check-in interval
+      ...(t.reminder ? { reminder: t.reminder } : {}), ...(t.est ? { est: t.est } : {}), ...(typeof t.checkEvery === "number" ? { checkEvery: t.checkEvery } : {}) }); return t.id; };   // PS 1.68: the Add window's reminder and estimate; PS 1.77 its island check-in interval
     taskMapActions.sound = async (patch) => psPost({ type: "sound", ...patch });
     taskMapActions.homeTz = async (id) => psPost({ type: "homeTz", id });
     taskMapActions.timelines = async (list) => psPost({ type: "timelines", list });

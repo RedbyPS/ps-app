@@ -336,7 +336,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     DND.shared.onChange.append { Toast.shared.dndChanged(); Reminders.shared.dndChanged(); Updater.shared.conditionsChanged() }   // Do Not Disturb: held cards come up when it ends
     // V1.58: who is signed in decides the 1Password and Signal rules (BuildRules.swift), so a change re-applies them.
     Owner.onChange = { [weak self] in TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Island.shared.rulesChanged(); self?.sendSettings() }
-    Protected.onChange = { [weak self] in Posture.shared.place(); self?.replyWin.protectedChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Reminders.shared.check(); Toast.shared.protectedChanged(); Island.shared.protectedChanged(); Popup.shared.protectedChanged(); Updater.shared.conditionsChanged(); Soundboard.shared.protectedChanged(); HelperAlert.shared.protectedChanged(); Hatch.shared.protectedChanged(); Cake.shared.protectedChanged(); TabBlocked.shared.protectedChanged() }
+    Protected.onChange = { [weak self] in Posture.shared.place(); self?.replyWin.protectedChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Reminders.shared.check(); Toast.shared.protectedChanged(); Island.shared.protectedChanged(); Popup.shared.protectedChanged(); Updater.shared.conditionsChanged(); Soundboard.shared.protectedChanged(); HelperAlert.shared.protectedChanged(); Cake.shared.protectedChanged(); TabBlocked.shared.protectedChanged() }
     TabWatch.shared.start()
     KeyLayout.watch()
     KeyLayout.onChange = { [weak self] in self?.sendSettings(); self?.sendTabState(force: true) }   // V1.47: key labels follow the layout
@@ -381,6 +381,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if MINECRAFT_ENABLED { PowerWatch.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"]) }   // off: no power watch at all (MinecraftSwitch.swift)
     // Sleep mode (Sources/SleepScreen.swift, V1.40): its state goes to both pages; the Tab list goes away while it is up,
     // and comes back pinned after Wake up (Touch ID or the Mac password) so the sleep can be confirmed there.
+    SleepScreen.shared.writeOnce = { [weak self] json in self?.sendToMain(json) }
     SleepScreen.shared.deliver = { [weak self] js in for w in [self?.overlay, self?.main] { w?.evaluateJavaScript(js, completionHandler: nil) } }
     SleepScreen.shared.onOpen = { [weak self] in self?.hideOverlay(force: true, giveBack: false) }
     // V1.41: Esc left Sleep mode without Touch ID, so PS locks. Tab is refused at once (vaultUnlocked off here too),
@@ -650,8 +651,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     let popupAtStart = !selfTest && !DND.shared.mutes("system")
     // Updates from the synced Drive folder (Updater.swift); after an install, the DMG is ejected.
     Updater.shared.start(app: self)
-    // PS Cake: the boot animation (Cake.swift) in place of the 1.67 Hatch start scene, unless switched off or this start
-    // follows an update (that start plays the Hatch update scene). The pop-up waits for its end, so it never sits over it.
+    // Cake also plays on the relaunch after an update. The pop-up waits for the fade.
     if !Cake.shared.atLaunch(app: self, then: popupAtStart ? { [weak self] in self?.showPopup() } : nil), popupAtStart { showPopup() }
     Installer.ejectIfAsked()
     if selfTest && UpdaterSelfTest.run(self) { return }
@@ -832,9 +832,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
     // A panel the page never closes (a reload, a lost message) must not hold the queue for good: after 30 minutes it is let go.
     let since = Date()
-    // PS 1.67: after an update What's new waits for the Hatch scene (it may wait for 1Password or Signal to go first),
-    // and PS Cake: for the logo reveal after it.
-    let o = IslandQueue.shared.enqueue(id: id, kind: "whatsnew", priority: .normal, ttl: Hatch.shared.holding || Cake.shared.kind != nil ? HatchCore.updateWait + 120 : 120, show: { go() },
+    // What's new waits for the start animation and any protected app to clear.
+    let o = IslandQueue.shared.enqueue(id: id, kind: "whatsnew", priority: .normal, ttl: Cake.shared.kind != nil ? CakeCore.startWait + CakeCore.holdMax + 120 : 120, show: { go() },
                                        visible: { Date().timeIntervalSince(since) < 1800 }, dropped: { tell("{\"state\":\"go\"}") })
     switch o {
     case .showNow: go()
@@ -898,7 +897,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     d["tabStaysChosen"] = w.staysChoice != nil
     d["slashKeys"] = ["slash": k.slash, "dot": k.dot, "layout": k.name]
     d["screenTime"] = ScreenTime.shared.enabled
-    d["launchScene"] = Hatch.shared.launchOn   // PS 1.67: Settings, the start animation (Hatch.swift)
+    d["launchScene"] = Cake.shared.launchOn
     d["helperRemind"] = HelperAlert.shared.remind   // Security > Remind me to set up the restart helper (HelperAlert.swift)
     d["tabBlocked"] = TabBlocked.shared.on   // PS 1.70: Keyboard and Tab > Tell me when Tab is blocked (TabBlocked.swift)
     d["afk"] = Afk.shared.settingsJSON()
@@ -967,6 +966,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if why != updateWait { updateWait = why; psLog("PS update: newer web build, waiting (\(why))") }
     }
     if selfTest { return wait("self test") }
+    if sleepUp || Sentry.shared.engaged || SleepScreen.shared.hasPendingDelivery { return wait("Sleep or Sentry mode") }
     if let why = App.reloadBlocker(listUp: shown || kept, remembered: Remember.cachedExists,
                                    active: NSApp.isActive, sinceKey: Date().timeIntervalSince(lastKeyAt)) { return wait(why) }
     // Text typed into a box and not saved yet (only whether one exists, never what it says).
@@ -1264,8 +1264,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   ///    open the list goes and the keyboard goes back to the app you were in.
   ///  - The page busy or broken (no answer in EscRules.pageWait) or Esc pressed 3 times quickly: the list goes anyway.
   func escKey() {
-    if Sentry.shared.isUp { Sentry.shared.escape(); return }   // V1.48: Esc locks the Mac at once (Sentry.swift)
     if SleepScreen.shared.isUp { SleepScreen.shared.escape(); return }
+    if Sentry.shared.isUp { Sentry.shared.escape(); return }   // V1.48: Esc locks the Mac at once (Sentry.swift)
     if HelperAlert.shared.escape() { return }   // V1.49: the restart helper pop up closes (until the next check)
     if TabBlocked.shared.escape() { return }   // PS 1.70: the Tab blocked card closes
     if Soundboard.shared.escape() { return }   // V1.47: a timed Soundboard play ringing stops first
@@ -1302,8 +1302,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   /// (1Password and Signal included) is ever seen here. True: the Esc was PS's and is used up.
   func localEsc(_ e: NSEvent) -> Bool {
     guard e.type == .keyDown, e.keyCode == 53 else { return false }
-    if Sentry.shared.isUp { Sentry.shared.escape(); return true }   // V1.48 Sentry mode: Esc locks the Mac at once
     if SleepScreen.shared.isUp { SleepScreen.shared.escape(); return true }
+    if Sentry.shared.isUp { Sentry.shared.escape(); return true }   // V1.48 Sentry mode: Esc locks the Mac at once
     if HelperAlert.shared.escape() { return true }   // V1.49: the restart helper pop up
     if TabBlocked.shared.escape() { return true }   // PS 1.70: the Tab blocked card
     if Soundboard.shared.escape() { return true }   // V1.47: a timed Soundboard play ringing
@@ -1464,6 +1464,21 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if (fromMain || fromOverlay) && AlarmListStore.shared.handle(type, msg) { return }   // V1.47 alarm playlists
     if (fromMain || fromOverlay) && type.hasPrefix("rem:") && Reminders.shared.handle(type, msg) { return }    // reminders: own sounds, Test (Reminders.swift)    // V1.44 alarm sound: own sound, Test (SleepSound.swift)
     if fromMain && type.hasPrefix("posture:") && Posture.shared.handle(type, msg) { return }    // the Posture reminder: sensor on or off, show, hide (Sources/Posture.swift, PS 1.65)
+    // The authenticated alarm writer ACK can only come from the actual main page, not another view treated as main.
+    if type == "sleep:account" { if message.webView === main { SleepScreen.shared.accountNow(msg["account"]) }; return }
+    if type == "sleep:writeOnce" || type == "sleep:writeWake" { return } // native-only events, never forwarded from a webview
+    if type == "sleep:onceSaved" || type == "sleep:wakeSaved" || type == "sleep:writerReady" {
+      if message.webView === main {
+        if type == "sleep:onceSaved" { SleepScreen.shared.onceSaved(msg) }
+        else if type == "sleep:wakeSaved" { SleepScreen.shared.wakeSaved(msg) }
+        else { SleepScreen.shared.writerReady() }
+      }
+      return
+    }
+    if type == "sleep:onceSeen" || type == "sleep:wakeSeen" {
+      if fromOverlay { SleepScreen.shared.acknowledge(type, msg) }
+      return
+    }
     if (fromMain || fromOverlay) && SleepScreen.shared.handle(type, msg) { return }   // sleep:* Sleep mode (SleepScreen.swift, V1.40)
     if (fromMain || fromOverlay) && Sentry.shared.handle(type, msg) { return }   // sentry:* Sentry mode (Sentry.swift, V1.48)
     if (fromMain || fromOverlay) && ProtonBridge.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // proton:* Proton Mail through Bridge (ProtonBridge.swift, PS 1.65)
@@ -1588,10 +1603,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if let on = msg["on"] as? Bool { HelperAlert.shared.setRemind(on); sendSettings() }
     case "psSettings:tabBlocked" where fromMain || fromOverlay:   // PS 1.70: Keyboard and Tab > Tell me when Tab is blocked (TabBlocked.swift)
       if let on = msg["on"] as? Bool { TabBlocked.shared.setOn(on); sendSettings() }
-    case "psSettings:launchScene" where fromMain || fromOverlay:   // PS 1.67: Settings, Play the start animation (Hatch.swift)
-      if let on = msg["on"] as? Bool { Hatch.shared.launchOn = on; sendSettings() }
-    case "psSettings:replayHatch" where fromMain || fromOverlay:   // PS 1.69: Settings > About and updates > Replay the update animation (Hatch.swift)
-      Hatch.shared.replay()
+    case "psSettings:launchScene" where fromMain || fromOverlay:
+      if let on = msg["on"] as? Bool { Cake.shared.launchOn = on; sendSettings() }
+    case "psSettings:replayHatch" where fromMain || fromOverlay:   // Settings, About and updates
+      Cake.shared.replayBoot(app: self)
     case "psSettings:replayReveal" where fromMain || fromOverlay:   // PS Cake: Settings > About and updates > Replay the logo reveal (Cake.swift)
       Cake.shared.replayReveal()
     case "psSettings:screenTime" where fromMain || fromOverlay:   // the switch in PS > Settings, or Turn on in the screen time pop-up
@@ -1636,7 +1651,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       // Break-it 1.74: a Clients save from the Tab list (web core/clientsop.ts) is a save the developer made, and the Tab list
       // shows it as done. While the main page loads (an update reload, a wake) it used to be dropped: it is tried again like a
       // card's answer instead.
-      if type == "looks", ((msg["patch"] as? [String: Any])?["clientsOp"]) != nil { sendCardAction(text) } else { sendToMain(text) }
+      if type == "looks", let patch = msg["patch"] as? [String: Any], ["clientsOp", "mailRuleOp", "island", "islandPatch", "calendarOn", "calRefresh"].contains(where: { patch[$0] != nil }) { sendCardAction(text) } else { sendToMain(text) }
     case "timeline:get" where fromOverlay:          // the screen time timeline, last N hours
       if let j = ScreenTime.shared.timelineJSON(hours: msg["hours"] as? Double ?? 24) { sendToOverlay(j) }
     case "presence:get" where fromOverlay:          // when the developer was last on (screen time pop-up)
@@ -1794,7 +1809,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     case "lowpower:get" where fromMain:         // and macOS Low Power Mode right now
       LowPower.shared.tellOs()
     case "island" where fromMain:               // the Dynamic Island's state (src/island.ts, Island.swift)
-      if let st = msg["state"] as? [String: Any] { Island.shared.fromPage(st); SetupIsland.shared.islandState(st); AssistIsland.shared.islandState(st); Afk.shared.islandState(st); Hatch.shared.islandState(st) }
+      if let st = msg["state"] as? [String: Any] { Island.shared.fromPage(st); SetupIsland.shared.islandState(st); AssistIsland.shared.islandState(st); Afk.shared.islandState(st) }
     case "setupIsland" where fromMain || fromOverlay:   // the setup menu opened or closed (views/Welcome.tsx, SetupIsland.swift)
       SetupIsland.shared.menu(open: msg["menu"] as? Bool ?? false)
     case "island:intro" where fromOverlay:               // PS 1.60: a "Did you know?" intro asks to come out of the island (views/FeatureIntro.tsx)
@@ -1879,7 +1894,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     var replied = false
     let reply = { if !replied { replied = true; NSApp.reply(toApplicationShouldTerminate: true) } }
-    // PS 1.74 (SaveFirstCore.swift): every quit, an update's relaunch and the Hatch scene's restart included, first lets the
+    // PS 1.74 (SaveFirstCore.swift): every quit, including after an update, first lets the
     // pages save what is being typed and on its way (a few seconds at most), and lets a screen recording end.
     let all = SaveFirstAll(["pages", "recording"]) { DispatchQueue.main.async { reply() } }   // always after this returns
     savePagesFirst { all.finished("pages") }

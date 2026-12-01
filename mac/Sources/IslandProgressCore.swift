@@ -8,11 +8,11 @@ import CoreGraphics
 //
 //  - Check-ins: every 30 minutes of work on a task (Settings, and per task), even with no time set on it, the island buzzes:
 //    it shakes, comes to the middle of the screen, opens into a card and goes back. NO sound, ever. Reduce motion: a calm card
-//    under the island, no flying and no shaking. Esc closes it at once.
+//    in the middle of the screen, with no flying or shaking. Esc closes it at once.
 //  - Timers: a set or learned expected time gets a countdown next to the task. The island buzzes when time is up.
 //  - Check-ins are on by default. The first card also offers Keep on or Turn off. The page remembers that it appeared.
 //  - Never while the island is off or away (Disappear for...), not on screen (a full screen app where it does not show, a
-//    protected app), during a meeting, in Do Not Disturb, with nobody at the Mac, or while another island moment or card holds it.
+//    protected app), during a meeting, in Do Not Disturb, with the screen asleep or locked, or while another card holds it.
 //    A check-in missed by more than 5 minutes is skipped, never caught up.
 
 /** The page's words ({t} is a length of time). The defaults are the page's own, for an older page that sends none. */
@@ -50,8 +50,6 @@ enum IslandProgressCore {
   static let grace: Double = 5 * 60
   /** Legacy V1.77 opt-in reminder interval for an older page. */
   static let offerAgain: Double = 20 * 3600
-  /** Nobody at the Mac: no key or mouse for this long. */
-  static let idle: Double = 5 * 60
   /** How long a card stays out before the island goes back (a click or Esc sooner); the question waits longer. */
   static let showFor: Double = 7, askShowFor: Double = 45
   /** How often the Mac looks whether a buzz is due. */
@@ -158,7 +156,7 @@ enum IslandProgressCore {
   }
 
   // ---------- the buzz's motion (IslandProgress.swift plays it) ----------
-  /** The steps, in seconds from the start. Reduce motion: no shake and no flight, the card fades in under the island and out. */
+  /** The steps, in seconds from the start. Reduce Motion keeps only the fade. */
   struct Plan: Equatable {
     var shake: Double, fly: Double, open: Double, words: Double
     /** After the hold: the words go, the card shrinks back to the island's size, flies home, and the real island shows again. */
@@ -179,11 +177,5 @@ enum IslandProgressCore {
   /** Where the card opens: the middle of the island's screen, a little above the centre (where the eye rests). */
   static func middle(of screen: CGRect, size: CGSize) -> CGRect {
     CGRect(x: (screen.midX - size.width / 2).rounded(), y: (screen.midY - size.height / 2 + screen.height * 0.08).rounded(), width: size.width, height: size.height)
-  }
-  /** Reduce motion: just under the island, centred on it, kept on its screen. */
-  static func under(_ island: CGRect, screen: CGRect, size: CGSize) -> CGRect {
-    var x = island.midX - size.width / 2
-    x = max(screen.minX + 8, min(x, screen.maxX - size.width - 8))
-    return CGRect(x: x.rounded(), y: (island.minY - 10 - size.height).rounded(), width: size.width, height: size.height)
   }
 }

@@ -13,10 +13,12 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.security.keystore.KeyPermanentlyInvalidatedException
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowManager
 import android.webkit.ValueCallback
+import android.widget.Button
 import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -81,6 +83,7 @@ class MainActivity : FragmentActivity() {
             // page jump). The bars and the keyboard height go to the page as CSS values instead.
             lastInsets = ins
             sendInsets()
+            positionAlarmButton(ins)
             if (guardBottom > guardTop) box.post { applyEdgeGuard() }   // PS 1.73: a rotation or a new bar size moves the strips
             WindowInsetsCompat.CONSUMED
         }
@@ -111,6 +114,7 @@ class MainActivity : FragmentActivity() {
         web = w
         (w.parent as? FrameLayout)?.removeView(w)
         box.addView(w, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        openAlarm?.bringToFront()
     }
 
     private var lastInsets: WindowInsetsCompat? = null
@@ -154,7 +158,53 @@ class MainActivity : FragmentActivity() {
         if (isShown && Fitness.Awake.wanted()) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
-    override fun onResume() { super.onResume(); WebHost.sendPerms(); overlayBack(); WatchService.sync(this); LiveService.sync(this) }
+    override fun onResume() {
+        super.onResume()
+        showActiveAlarm()
+        WebHost.sendPerms()
+        overlayBack()
+        WatchService.sync(this)
+        LiveService.sync(this)
+    }
+
+    private var openAlarm: Button? = null
+
+    /** A foreground user can open the real alarm screen without relying on Android's full-screen permission. */
+    fun showActiveAlarm() {
+        if (!::box.isInitialized || !isShown || isFinishing) return
+        if (!Gym.ringing(this) && !Remind.ringing(this)) {
+            openAlarm?.visibility = View.GONE
+            return
+        }
+        val button = openAlarm ?: Button(this).apply {
+            text = "Open ringing alarm"
+            isAllCaps = false
+            setOnClickListener {
+                val screen = when {
+                    Gym.ringing(this@MainActivity) -> GymRingActivity::class.java
+                    Remind.ringing(this@MainActivity) -> RemRingActivity::class.java
+                    else -> { showActiveAlarm(); return@setOnClickListener }
+                }
+                startActivity(Intent(this@MainActivity, screen))
+            }
+            box.addView(this, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+            openAlarm = this
+        }
+        button.visibility = View.VISIBLE
+        lastInsets?.let { positionAlarmButton(it) }
+    }
+
+    private fun positionAlarmButton(insets: WindowInsetsCompat) {
+        val button = openAlarm ?: return
+        val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+        val margin = safe.bottom + (18 * resources.displayMetrics.density).toInt()
+        val lp = button.layoutParams as FrameLayout.LayoutParams
+        if (lp.bottomMargin != margin) {
+            lp.bottomMargin = margin
+            button.layoutParams = lp
+        }
+    }
 
     /** V1.59: the first time the vault is open with the island on and no Display over other apps, say what it is for once.
      *  PS 1.60: Android blocks that permission for an app installed from a file, so the card gives the steps, a button for PS
@@ -192,7 +242,7 @@ class MainActivity : FragmentActivity() {
         WebHost.detach(this)
         super.onDestroy()
     }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); handleOpen(i) }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); handleOpen(i); showActiveAlarm() }
 
     private fun handleOpen(i: Intent?) {
         val what = i?.getStringExtra("open") ?: return

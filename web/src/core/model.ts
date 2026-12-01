@@ -483,7 +483,7 @@ export interface Settings {
   gosLayout?: "compact" | "cards" | "focus" | "simple";   // PS GOS only: how the phone draws the list (src/gos/layout.ts), picked in the phone settings
   tmP1Style?: string;            // the look of the Priority 1 group's outline (core/prio.ts P1_DESIGNS), default red glisten
   p1Color?: string | null;       // one colour for every Priority 1 task, "#rrggbb" (core/prio.ts p1Tones, the developer 2 Nov 2026). Unset = the look as before
-  tmLvLook?: Record<string, { style?: string; color?: string | null }>;   // PS 1.73: the look of each Priority 2, 3... group box, keyed by level (core/prio.ts lvLook). Unset = plain: no glow, no effects
+  tmLvLook?: Record<string, { style?: string; color?: string | null; bubble?: boolean }>;   // PS 1.73: the look of each Priority 2, 3... group box, keyed by level (core/prio.ts lvLook). Unset = plain: no glow, no effects
   tmBg?: string;                 // the screen wide background behind the Tab list (core/prio.ts BG_DESIGNS), default none
   tmBgIntensity?: number;        // lightning backgrounds: how bright and branchy (0 to 100, default 60)
   tmBgFrequency?: number;        // lightning backgrounds: how often (0 to 100, default 40)
@@ -527,6 +527,7 @@ export interface Settings {
   tmShowDone?: boolean;          // the Completed section at the bottom of the Tab list: false hides it. Default shown
   tmTickSound?: "classic" | "pop" | "sparkle" | "marimba" | "rise" | "bell" | "off";   // the sound a tick makes (core/ticksound.ts, V1.34). Default classic
   tmAddColor?: string | null;    // the Add task button's colour, #rrggbb (core/addbutton.ts, V1.34). Unset = Mint
+  tmAddAdvanced?: boolean;       // Keep Advanced open in the Add task window. Unset offers the choice once.
   tmAddAnim?: "spin" | "pop" | "bounce" | "pulse" | "none";   // its click animation. Default spin (a 360)
   tmOverdue?: import("./overduelook").OverdueLook | null;   // the Overdue card: background and text colour (#rrggbb or null) and an effect (core/overduelook.ts, V1.44). Unset = as before
   tmTypedPrio?: boolean;         // P1, P2 or P3 typed in a new task sets its priority (core/typedprio.ts, V1.40). false = off. Default on

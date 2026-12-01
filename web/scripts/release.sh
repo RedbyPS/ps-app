@@ -12,7 +12,7 @@
 # every PS reads, the developer's Macs included (staged in ps-release/, only after ps-mac/release/audit.py found
 # nothing of the developer's in it). Since V1.57 PS asks the public repo's newest GitHub release, never cincee.com
 # (scripts/github-channel.mjs, right after the website deploy below); cincee.com/client/ps/ and
-# /client/gos/ are still filled with the website so PS V1.56 and older can move on. And
+# the legacy /client/gos/ route keep compatible downloads for PS V1.56 and older. And
 # your sync folder for builds older than the channel. web-only stays web-only; --app
 # also refreshes PS.dmg. The download pages read release.json there: its patch notes are public
 # copy, so they are in it only once the developer approved the exact words (scripts/ps-public.mjs).
@@ -23,7 +23,7 @@
 # G Squad channel on GitHub and never to the public download folder, so friends never get his build and his Macs never
 # get theirs. The G Squad's builds come from the G Squad release workflow. No layer profile: everything as before.
 # V1.71: the same for his phone. Its APK carries the layer profile and asks the same unlisted folder (gos-version.json
-# beside the Mac's ps-update.json); /client/gos/ is still filled for PS GOS V1.56 and older.
+# beside the Mac's ps-update.json). The old generic /client/gos/ route serves the last compatible public build.
 # The developer's PRIVATE notes for the version (ps-notes-private.json) are never in any build, the channel or the APK:
 # the audit below refuses any of their words, and they are sealed to his own vault instead (scripts/ps-private.ts),
 # where only his PS shows them, as "For you" under the public ones.
@@ -84,14 +84,26 @@ fi
 # V1.69: the own update channel (empty: none, the public channel as before). A layer profile whose channel cannot be
 # used stops here: its build would follow the G Squad channel.
 OWN_URL=""; OWN_NAME=""
+if [ -f scripts/gsquad-follow.mjs ] && [ ! -f ps-layer/profile.json ]; then
+  echo "STOP: this private release tree is missing its layer profile."
+  exit 1
+fi
 if [ -f ps-layer/profile.json ]; then
   OWN_URL="$(node scripts/own-channel.mjs url)" || { echo "STOP: ps-layer/profile.json has no usable own update channel (https, an unlisted folder under /client/ps/, ending in /). Nothing was built."; exit 1; }
   OWN_NAME="$(node scripts/own-channel.mjs name)"
+  if [ -f scripts/gsquad-follow.mjs ] && { [ "$OWN_NAME" != red ] || [[ "$OWN_URL" != https://cincee.com/client/ps/* ]]; }; then
+    echo "STOP: the private release requires the red profile on its own website."
+    exit 1
+  fi
   if [ -z "$DRY" ]; then
     # Friends get this same number as the G Squad build (scripts/gsquad-follow.mjs, after the export): it must still be
     # free on core, or already the developer's own shared claim.
     node scripts/gsquad-follow.mjs check "$VER_NOW" || { echo "Nothing was built."; exit 1; }
     VER_OWN="$(curl -s --max-time 20 "${OWN_URL}ps-update.json" | node scripts/own-channel.mjs note-version)"
+    if [ -z "$VER_OWN" ]; then
+      echo "STOP: could not read the current version on your own update channel."
+      exit 1
+    fi
     if [ "$VER_NOW" = "$VER_OWN" ]; then
       echo "STOP: V$VER_NOW is already live on your own channel. Every release needs a new number: node scripts/ps-version.mjs bump, commit ps-version.json, get the developer's yes on the What's new words, then release. Nothing was built."
       exit 1
@@ -129,9 +141,13 @@ fi
 
 # The phone app always carries the same version as the Mac (the developer, 27 Oct 2026), even with no phone
 # changes: when the staged PS GOS build is not this version yet, build it first (signed, from
-# committed code only) so this deploy publishes it at /client/gos/. PS_NOTES = its "What's new".
+# committed code only) so this deploy publishes it on its own channel. PS_NOTES = its "What's new".
 GOSV="$(node -pe 'JSON.parse(process.argv[1]).name' "$(node scripts/ps-version.mjs)")"
 NEED_GOS=""
+if [ -n "$OWN_URL" ] && [ -z "$DRY" ] && [ ! -f ../phone/scripts/release.sh ]; then
+  echo "STOP: the private phone build needs the matching ps-gos sibling."
+  exit 1
+fi
 if [ -x ../phone/scripts/release.sh ] || [ -f ../phone/scripts/release.sh ]; then
   if [ "$(node -pe 'try{require("./gos-release/version.json").versionName}catch(e){""}')" != "$GOSV" ]; then NEED_GOS=1; fi
 fi
@@ -139,7 +155,7 @@ fi
 # The phone's "What's new" is public too (everyone gets the same APK): the developer's approved notes or nothing.
 # V1.71: with an own channel the phone build carries the layer profile and its note is made for that channel (ps-gos
 # release.sh reads the committed profile and stops when it is not this channel's); without one, the G Squad channel.
-gos_build() { PS_UPDATE_CHANNEL="${OWN_NAME:-gsquad}" bash ../phone/scripts/release.sh "${PS_NOTES:-$(node scripts/ps-public.mjs notes-text)}"; }
+gos_build() { PS_UPDATE_CHANNEL="${OWN_NAME:-gsquad}" bash ../phone/scripts/release.sh "${PS_NOTES:-$(node scripts/ps-public.mjs notes-text)}" --stage-only; }
 # The version the developer sees in PS on the Mac and the phone (ps-version.json, bumped by the manager
 # before a release with `node scripts/ps-version.mjs bump`): this script only reads it.
 write_psv() { echo "$PSV" > dist-ps/ps-version.json; }
@@ -179,7 +195,7 @@ if [ -z "$FAST" ]; then
   find_installed
   if [ -n "$APPFLAG" ] || [ ! -d "$INSTALLED" ]; then
     KIND=app
-    if [ -n "$WAIT" ] && [ -d "$INSTALLED" ]; then
+    if [ -n "$WAIT" ]; then
       step mac env NO_INSTALL=1 SKIP_WEB=1 bash ../mac/build.sh   # builds build/PS.app only: this Mac's PS waits for the click too
     else
       step mac env SKIP_WEB=1 bash ../mac/build.sh   # builds and installs PS on this Mac
@@ -257,6 +273,7 @@ fi
 # this version and made for that channel, or postbuild.mjs would not put it there and his phone would never see it.
 if [ -n "$OWN_URL" ] && { [ -n "$NEED_GOS" ] || [ -f ../phone/scripts/release.sh ]; }; then
   run node scripts/own-channel.mjs phone gos-release "$GOSV" || { echo "STOP: the phone build in gos-release/ cannot go to your own channel (above), so your phone would not see this release. Build it again: bash ../phone/scripts/release.sh with PS_UPDATE_CHANNEL=$OWN_NAME. Nothing was published."; exit 1; }
+  if [ "$OWN_NAME" = red ]; then run bash ../phone/scripts/release.sh --verify-staged-red; fi
 fi
 
 # The channel, staged in a copy first: it replaces its folder only when the audit is clean. The public channel
@@ -271,20 +288,21 @@ export PS_NOTES="$(node scripts/ps-public.mjs notes-text 2>/dev/null || true)"
 export PS_HISTORY="$(node scripts/ps-public.mjs history-json 2>/dev/null || echo '[]')"
 if [ "$KIND" = app ]; then step stage env PS_RELEASE_OUT="$PUB" PS_UPDATE_CHANNEL="${OWN_NAME:-gsquad}" PS_FLAVOUR="$OWN_NAME" bash ../mac/release/publish.sh app dist-ps ../mac/build/PS.app
 else step stage env PS_RELEASE_OUT="$PUB" PS_UPDATE_CHANNEL="${OWN_NAME:-gsquad}" PS_FLAVOUR="$OWN_NAME" bash ../mac/release/publish.sh web dist-ps; fi
-# The phone's APK is one for everyone: the download pages offer it only when it is clean too.
-GOSOK=gos-release; step audit-apk python3 -I ../mac/release/audit.py gos-release >/dev/null || { GOSOK=""; echo "The phone APK is not clean (python3 -I ../mac/release/audit.py gos-release): the download pages will not offer it."; }
-swap_channel() {
-  rm -rf "$CH.old" && mv "$CH" "$CH.old" && mv "$PUB" "$CH" && rm -rf "$CH.old"
-  [ -n "$OWN_URL" ] || node scripts/ps-public.mjs stage ps-release $GOSOK   # the download pages: the public build only
-}
-CHANNEL_OK=""
-if step audit python3 -I ../mac/release/audit.py "$PUB"; then
-  step channel swap_channel
-  CHANNEL_OK=1
-  node scripts/ps-public.mjs approved || echo "Public patch notes for this version are not approved by the developer yet: release.json has no notes (node scripts/ps-public.mjs show)."
-else
-  echo "STOP: the audit found something of the developer's in the build. The channel ($CH/) keeps its last good release; nothing new goes to cincee.com/client/ps/."
+# Stop before updating any destination if either staged artifact fails its audit.
+GOSOK=""
+if [ -n "$NEED_GOS" ] || [ -f gos-release/version.json ]; then
+  step audit-apk python3 -I ../mac/release/audit.py gos-release
+  GOSOK=gos-release
 fi
+step audit python3 -I ../mac/release/audit.py "$PUB"
+swap_channel() {
+  rm -rf "$CH.old" && mv "$CH" "$CH.old" || return 1
+  if ! mv "$PUB" "$CH"; then mv "$CH.old" "$CH"; return 1; fi
+  rm -rf "$CH.old" || return 1
+  [ -n "$OWN_URL" ] || node scripts/ps-public.mjs stage ps-release $GOSOK
+}
+step channel swap_channel
+node scripts/ps-public.mjs approved || echo "Public patch notes for this version are not approved by the developer yet: release.json has no notes (node scripts/ps-public.mjs show)."
 
 # The build prompt page (cincee.com/client/build/<path>/): the newest prompt, encrypted again. A STOP
 # here (the prompt holds something of the developer's) only keeps the page's last good version.
@@ -303,12 +321,13 @@ if [ -n "$OWN_URL" ]; then
   # certificate, so their Macs keep Accessibility and Input Monitoring). Not done from here: the export pull request's
   # words need the developer's yes and its diff a look (it must not undo the G Squad's own work on core).
   echo "Friends get V$VER_NOW as the G Squad build in two steps: (1) export this version to core and merge that pull request (its words need the developer's yes; commits as the developer's GitHub identity, as the core checks want); (2) then: node scripts/gsquad-follow.mjs claim $VER_NOW"
-elif [ -n "$CHANNEL_OK" ]; then
-  step github node scripts/github-channel.mjs publish || echo "STOP: the GitHub channel was not updated, so PS V1.57 and newer do not see this release yet. Send it again: node scripts/github-channel.mjs publish"
 else
-  echo "The GitHub channel keeps its last good release (the audit stopped the public channel)."
+  step github node scripts/github-channel.mjs publish || echo "STOP: the GitHub channel was not updated, so PS V1.57 and newer do not see this release yet. Send it again: node scripts/github-channel.mjs publish"
 fi
 
+if [ -n "$GOSOK" ] && [ -f ../phone/scripts/release.sh ]; then
+  run bash ../phone/scripts/release.sh --copy-staged-to-drive
+fi
 if [ "$KIND" = app ]; then
   # Google Drive, for older builds. V1.69 hotfix: signed for the same channel as the release (the developer's own: "red"), so the
   # Drive copy is never labelled for the G Squad channel. Drive only: nothing here goes to GitHub.

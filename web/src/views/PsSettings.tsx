@@ -118,7 +118,7 @@ export function StartAnimationSection() {
         <span className="stack tight" style={{ gap: 2 }}>
           <b className="small">Play the start animation when {appName()} opens</b>
           <span className="xs muted">
-            One of three Cake scenes plays and builds the Dynamic Island. It takes about six seconds; Esc or a click skips it.
+            One of three scenes shows the release name and builds the Dynamic Island. Press Esc or click to skip.
           </span>
         </span>
       </label>
@@ -288,7 +288,7 @@ export function IslandPlace({ moved, ready, prefs, save }: { moved: boolean; rea
         <h2 className="h2" id="isl-pos-h">Dynamic Island</h2>
         {ready && <span className={`pill ${moved ? "ink" : "good"}`}>{moved ? "Moved" : "At the top"}</span>}
       </div>
-      <IslandSettingsPage prefs={prefs} save={(p) => save({ island: { ...prefs, ...p } })} />
+      <IslandSettingsPage prefs={prefs} save={(p) => save({ island: p } as Partial<Settings>)} />
     </section>
   );
 }

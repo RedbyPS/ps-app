@@ -56,12 +56,12 @@ export function nextRollAt(now: number, tz: string, atMin = 0): number {
   return nextResetAt(now, tz, atMin);
 }
 
-type Task = Pick<Todo, "type" | "done" | "doneAt"> & { clearedAt?: string | null };
+type Task = Pick<Todo, "type" | "done" | "doneAt"> & { clearedAt?: string | null; clientId?: string | null };
 const doneMs = (t: Task) => (t.doneAt ? Date.parse(t.doneAt) : NaN);
 
 /** Does this task belong in Completed right now? */
 export function isCompleted(t: Task, since: number): boolean {
-  if (t.type === "daily" || !t.done || t.clearedAt) return false;
+  if ((t.type === "daily" && !t.clientId) || !t.done || t.clearedAt) return false;
   const at = doneMs(t);
   return Number.isFinite(at) && at >= since;
 }
@@ -141,7 +141,7 @@ export function resurrectSince(keep: KeepFor, now: number, tz: string, atMin = 0
 export function resurrectList<T extends Task>(all: Doc<T>[], p: ListPrefs, now: number, tz: string, atMin = 0): Doc<T>[] {
   if (completedOn(p)) { const c = completedList(all, p.keep, now, tz, atMin); if (c.length) return c; }
   const since = resurrectSince(p.keep, now, tz, atMin);
-  return all.filter((d) => d.data.type !== "daily" && d.data.done && doneMs(d.data) >= since)
+  return all.filter((d) => (d.data.type !== "daily" || !!d.data.clientId) && d.data.done && doneMs(d.data) >= since)
     .sort((a, b) => doneMs(b.data) - doneMs(a.data)).slice(0, COMPLETED_MAX);
 }
 
@@ -160,7 +160,7 @@ export const HISTORY_PAGE = 40;
  *  A task with no tick time sorts last. */
 export function allCompletedList<T extends Task>(all: Doc<T>[]): Doc<T>[] {
   const ms = (d: Doc<T>) => { const t = doneMs(d.data); return Number.isFinite(t) ? t : -Infinity; };
-  return all.filter((d) => d.data.type !== "daily" && d.data.done).sort((a, b) => ms(b) - ms(a) || (a.id < b.id ? -1 : 1));
+  return all.filter((d) => (d.data.type !== "daily" || !!d.data.clientId) && d.data.done).sort((a, b) => ms(b) - ms(a) || (a.id < b.id ? -1 : 1));
 }
 
 /** How many completed tasks the history has beyond the ones Completed already shows (0: no "Show all completed" row). */
@@ -225,7 +225,17 @@ export function cleanTodoData(v: unknown): Todo | null {
   for (const k of keep) { const x = iso(t[k]); if (x) (out as unknown as Record<string, unknown>)[k] = x; }
   if (day(t.due)) out.due = day(t.due);
   for (const k of ["clientId", "projectId", "group"] as const) { const x = str(t[k], 64); if (x) out[k] = x; }
-  if (typeof t.notes === "string" && t.notes) out.notes = t.notes.slice(0, 2000);
+  if (typeof t.notes === "string" && t.notes) out.notes = t.notes.slice(0, 20_000);
+  if (day(t.doOn)) out.doOn = day(t.doOn);
+  if (typeof t.prioGroup === "string" && /^(?:[a-z0-9]{1,24}|fixed-[234])$/.test(t.prioGroup)) out.prioGroup = t.prioGroup;
+  if (t.deadline && typeof t.deadline === "object") {
+    const value = t.deadline as Record<string, unknown>;
+    const date = day(value.date);
+    if (date) out.deadline = {
+      date, time: typeof value.time === "string" && /^\d{2}:\d{2}$/.test(value.time) ? value.time : null,
+      eventId: str(value.eventId, 300), title: str(value.title, 300), gone: value.gone === true,
+    };
+  }
   if (typeof t.claudeNote === "string" && t.claudeNote) out.claudeNote = t.claudeNote.slice(0, 500);
   if (t.source === "manual" || t.source === "fireflies" || t.source === "project") out.source = t.source;
   for (const k of ["streak", "bestStreak", "pushes"] as const) if (typeof t[k] === "number" && Number.isFinite(t[k])) out[k] = Math.max(0, Math.round(t[k] as number));

@@ -100,6 +100,26 @@ ok("nothing to count: off and answered, the feature off, time spent off, no task
   assert.equal(P.progressIsland(base({ todo: undefined })), null);
   assert.equal(P.progressIsland(base({ todo: { checkEvery: 0 } })), null, "no check-ins on this task and no expected time");
 });
+ok("an active task checks in without recording time or choosing an estimate", () => {
+  const now = T0 + 30 * MIN;
+  const session = { since: T0, spent: 30 * MIN };
+  const p = isl({ now, trackOn: false, spent: null, session, todo: { est: 45 } });
+  assert.equal(p.est, 0, "no countdown based on unrecorded time");
+  assert.equal(p.every, 30);
+  assert.equal(P.buzzDue(p, now)?.minutes, 30);
+  assert.equal(P.progressIsland(base({ now, trackOn: false, spent: null, session, todo: { checkEvery: 0 } })), null);
+});
+ok("a local check-in clock keeps active tasks together and resets on stop or account change", () => {
+  const clock = P.localProgressClock();
+  assert.equal(clock("account-a", ["t1"], T0).get("t1"), T0);
+  const next = clock("account-a", ["t2", "t1"], T0 + MIN);
+  assert.equal(next.get("t1"), T0);
+  assert.equal(next.get("t2"), T0 + MIN);
+  assert.equal(clock("account-a", ["t2"], T0 + 2 * MIN).has("t1"), false);
+  assert.equal(clock("account-a", ["t2", "t1"], T0 + 3 * MIN).get("t1"), T0 + 3 * MIN);
+  assert.equal(clock("account-b", ["t1"], T0 + 4 * MIN).get("t1"), T0 + 4 * MIN);
+  assert.equal(clock(null, [], T0 + 5 * MIN).size, 0);
+});
 ok("no check-ins on a task with an expected time: still its timer", () => {
   const p = isl({ todo: { checkEvery: 0, est: 45 } });
   assert.equal(p.every, 0); assert.equal(p.est, 45);

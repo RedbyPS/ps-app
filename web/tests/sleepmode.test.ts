@@ -352,7 +352,7 @@ ok("every new sentence has no em or en dash", () => {
   }
 });
 ok("the settings are checked on the way in (ps.ts cleanLooks) and saved in the vault settings", () => {
-  assert.match(src("src/ps.ts"), /o\.sleepMode = cleanSleepMode\(p\.sleepMode\)/);
+  assert.match(src("src/ps.ts"), /o\.sleepMode = sleepLookPatch\(p\.sleepMode, settingsData\(vaultStore.get\(\)\)\)/);
   assert.match(src("src/core/model.ts"), /sleepMode\?: SleepModePrefs/);
 });
 ok("the button sits at the end of the list, next to Resurrect, and its settings show for everyone", () => {
@@ -745,5 +745,56 @@ ok("PS 1.68: an unanswered sleep is logged by itself (at the next Sleep press, o
   const e = readFileSync(new URL("../src/sleepmode/engine.ts", import.meta.url), "utf8");
   assert.match(e, /if \(live\(openSleep\(\)\)\) return;\n  await logUnsaved\(true\);/, "before a new sleep writes over it");
   assert.match(e, /void logUnsaved\(\); \}\);/, "and on every vault change");
+});
+ok("authenticated native wake retains the original sleep start after the clock goes down", () => {
+  assert.deepEqual(M.macWakeEvent({ stopped: "wake", woke: 9000, wakeSince: 1000 }, null), { at: 9000, since: 1000 });
+  assert.deepEqual(M.macWakeEvent({ stopped: "wake", woke: 9000 }, 1000), { at: 9000, since: 1000 });
+  assert.deepEqual(M.macWakeEvent({ stopped: "wake", woke: 9000, wakeSince: 10000 }, null), { at: 9000, since: null });
+  assert.equal(M.macWakeEvent({ stopped: "wake", woke: null }, 1000), null);
+  assert.equal(M.macWakeEvent({ stopped: "locked", woke: 9000 }, 1000), null);
+  assert.equal(M.macWakeEvent({ stopped: "esc", woke: 9000 }, 1000), null);
+});
+await M.persistMacWake(9000, 1000, TB, async () => { throw new Error("fake write failure"); }).then(ok => assert.equal(ok, false));
+let recovered: import("../src/core/fitness.ts").OpenSleep | null = null;
+assert.equal(await M.persistMacWake(9000, 1000, TB, async change => { recovered = change(recovered); }), true, "replay durably recovers a missing open sleep");
+assert.equal(recovered?.paused, new Date(9000).toISOString());
+// A failed encrypted writer can have updated the visible snapshot already. The replay must write it again.
+let optimistic: import("../src/core/fitness.ts").OpenSleep | null = null;
+assert.equal(await M.persistMacWake(9000, 1000, TB, async change => { optimistic = change(optimistic); throw new Error("disk failure after local emit"); }), false);
+let savedAgain = false;
+assert.equal(await M.persistMacWake(9000, 1000, TB, async change => { const next = change(optimistic); assert.notEqual(next, null); savedAgain = true; }), true);
+assert.equal(savedAgain, true, "a matching optimistic wake is re-persisted before acknowledgement");
+
+assert.equal(await M.persistMacWake(9000, null, TB, async change => { assert.equal(change(null), null); }), false, "a wake lacking its start is not acknowledged");
+assert.equal(await M.persistMacWake(9000, 1000, TB, async change => { assert.equal(change({ at: new Date(2000).toISOString(), tz: TB }), null); }), true, "stale wake cannot pause another sleep");
+ok("native wake waits for durable main save rather than optimistic overlay write", () => {
+  assert.match(src("src/sleepmode/engine.ts"), /if \(id && durable\) psPost\(\{ type: "sleep:wakeSeen"/);
+  assert.match(src("../mac/Sources/SleepScreen.swift"), /if type == "sleep:wakeSeen", wakeResult.entry\?\.value.durable == true/);
+  assert.match(src("src/sleepmode/wake-relay.ts"), /persistMacWake\(wake.at, wake.since, homeTz\(\), change => savePrefs/);
+});
+let attempts = 0; const waits: number[] = [];
+assert.equal(await M.retryMacWake(async () => ++attempts < 3 ? "retry" : "done", async ms => { waits.push(ms); }), "done");
+assert.deepEqual(waits, [1000, 2000]); // no reload, sign-in or user action between failure and recovery
+let wrongAttempts = 0;
+assert.equal(await M.retryMacWake(async () => { wrongAttempts++; return "wrongAccount"; }, async () => assert.fail("never retry another account")), "wrongAccount");
+assert.equal(wrongAttempts, 1);
+assert.equal(M.sameSleepAccount("account-a", "account-b"), false);
+assert.equal(M.sameSleepAccount("account-a", "account-a"), true);
+assert.equal(M.sameSleepAccount("ps-overlay", "ps-overlay"), false);
+assert.equal(M.sameSleepAccount(null, null), false);
+ok("same-ID wake retries recover without a reload; native retains a failed wake without blocking updates forever", () => {
+  assert.match(src("src/sleepmode/wake-relay.ts"), /result = retryMacWake/);
+  assert.match(src("../mac/Sources/SleepScreen.swift"), /w.retryUntil = 0[\s\S]*wakeResult.keep\(id, w\)/);
+  assert.match(src("../mac/Sources/SleepScreen.swift"), /wakeResult.entry.map \{ \$0.value.retryUntil > now\(\) \}/);
+  assert.match(src("../mac/Sources/SleepScreen.swift"), /if !p.alarmOnly, wakeResult.entry\?\.value.durable == true \{ wakeResult.clear/);
+});
+ok("native wake and alarm replay are scoped to the originating account through the encrypted write", () => {
+  const mac = src("../mac/Sources/main.swift"), sleep = src("../mac/Sources/SleepScreen.swift"), wake = src("src/sleepmode/wake-relay.ts"), once = src("src/sleepmode/once.ts"), vault = src("src/core/vault.ts");
+  assert.match(mac, /if type == "sleep:account" \{ if message.webView === main/);
+  assert.match(sleep, /account == w.account, account == lastAccount/);
+  assert.match(wake, /sameSleepAccount\(account, active.userId\)/);
+  assert.match(once, /sameSleepAccount\(account, vaultStore.get\(\).userId\)/);
+  assert.match(vault, /const ct = await C.encryptJson\(key, \{ kind, data: out \}[^\n]*\n      checkAccount\(\)/);
+  assert.match(src("src/sleepmode/engine.ts"), /if \(id && !sameSleepAccount\(account, psSleepAccountNow\(\)\)\) return/);
 });
 console.log(`\n${n} passed`);

@@ -38,8 +38,8 @@ import { workoutPatch } from "./fitness/store";
 import { asleepNames, lowPower } from "./core/lowpower.ts";
 import { dayIsland, dayIslandAction } from "./daycount";
 import { landDayNow } from "./clients/clientsday";
-import { TE_FEATURE, TE_KIND, awaySpans, cleanTe, foldTime, isRunning, roundStart, spentMs } from "./core/timeest";
-import { progressAskPatch, progressIsland, type ProgressIsland } from "./core/islandprogress";
+import { TE_FEATURE, TE_KIND, awaySpans, cleanTe, foldTime, isRunning, overlapMs, roundStart, spentMs } from "./core/timeest";
+import { localProgressClock, progressAskPatch, progressIsland, type ProgressIsland } from "./core/islandprogress";
 
 type Post = (m: object) => void;
 let post: Post = () => {};
@@ -54,6 +54,7 @@ let lastTick: IslandTick | null = null;
 let shown: IslandState | null = null;
 /** What Welcome back was last told (the only tasks its Done may tick). */
 let welcomeTold: WelcomeIn | null = null;
+const checkInClock = localProgressClock();
 
 /** Client emails, Instantly replies and finished chats, each with whether it just arrived. */
 function cardsNow(s: Snapshot, now: number): { mail: number; leads: number; cards: IslandCard[] } {
@@ -86,7 +87,11 @@ function tabLayout(s: Snapshot) { const d = tabLayoutDoc(s); return d ? cleanLay
 
 function sync(force = false) {
   const s = vaultStore.get();
-  if (s.status !== "unlocked" || s.role !== "owner") { shown = null; lastTick = null; return send({ mode: "off", private: false, task: null, more: 0, tasks: [], mail: 0, leads: 0, event: null }, force); }
+  if (s.status !== "unlocked" || s.role !== "owner") {
+    checkInClock(null, [], 0);
+    shown = null; lastTick = null;
+    return send({ mode: "off", private: false, task: null, more: 0, tasks: [], mail: 0, leads: 0, event: null }, force);
+  }
   const now = Date.now();
   const { mail, leads, cards } = cardsNow(s, now);
   const fresh = pickEvent(cards, seen);
@@ -128,19 +133,25 @@ function sync(force = false) {
   // PS 1.77 progress check-ins and task timers (core/islandprogress.ts): the task's start on the wall clock, so the Mac counts by itself.
   send({ ...shown, meets, pomo, stand, meet, welcome, workout, fit: fitIslandPart(now), lp, afkAsk, day, progress: progressPart(s, st, shown, now) }, force);
 }
-/** PS 1.77: what the Mac needs for check-ins and the task's timer, or null. Only the island's own task, only while its time spent clock
- *  runs (core/timeest.ts: Working on or Start, AFK breaks taken off). */
+/** What the Mac needs for check-ins and the active task's timer. */
 function progressPart(s: Snapshot, st: Partial<Settings>, shown: IslandState, now: number): ProgressIsland | null {
+  const active = workingIdsOf(st).filter((id) => {
+    const doc = s.docs.get(id);
+    return doc?.kind === "todo" && !(doc.data as Todo).done && !(doc.data as Todo).clearedAt;
+  });
+  const sessionStarts = checkInClock(s.userId, active, now);
   const task = shown.task;
   if (!task || task.dim || shown.mode === "off") return null;
-  const te = cleanTe(st.timeEst);
-  const recs = [...s.docs.values()].filter((d) => d.kind === TE_KIND && (d.data as { t?: unknown } | null)?.t === "live");
+  const trackOn = cleanTe(st.timeEst).track && feature(TE_FEATURE);
+  const recs = trackOn ? [...s.docs.values()].filter((d) => d.kind === TE_KIND && (d.data as { t?: unknown } | null)?.t === "live") : [];
   const live = foldTime(recs).live;
   const running = isRunning(live, task.id);
   const todo = s.docs.get(task.id)?.data as Todo | undefined;
+  const away = awaySpans(st.awayLog), since = sessionStarts.get(task.id);
   return progressIsland({
-    prefs: islandPrefs(st.island).progress, featureOn: feature("island-progress") && feature(TE_FEATURE), trackOn: te.track,
-    task, todo, spent: running ? spentMs(live, task.id, now, awaySpans(st.awayLog)) : null, round: running ? roundStart(live, task.id) : null,
+    prefs: islandPrefs(st.island).progress, featureOn: feature("island-progress"), trackOn,
+    task, todo, spent: running ? spentMs(live, task.id, now, away) : null, round: running ? roundStart(live, task.id) : null,
+    session: since === undefined ? undefined : { since, spent: now - since - overlapMs([[since, now]], away) },
     now, quiet: dndMutes(st.dnd, "island", now),
   });
 }

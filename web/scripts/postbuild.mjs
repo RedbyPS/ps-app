@@ -110,13 +110,14 @@ writeFileSync("dist/_headers", `/
   Cache-Control: no-cache
 `);
 
-// PS GOS (the developer's GrapheneOS phone app): its updates sit at an unlisted path, cincee.com/client/gos/,
-// linked from nowhere and in no sitemap. ~/Projects/ps/phone/scripts/release.sh leaves the newest APK
-// and version.json in gos-release/ (gitignored); the phone checks version.json there.
-if (existsSync("gos-release/version.json")) {
-  mkdirSync("dist/client/gos", { recursive: true });
-  for (const f of readdirSync("gos-release")) if (/^(version\.json|ps-gos-[0-9.]+(-b[0-9]+)?\.apk)$/.test(f)) copyFileSync(`gos-release/${f}`, `dist/client/gos/${f}`);
-  console.log("postbuild: PS GOS update files copied to client/gos/");
+// The generic legacy route is shared by all pre-1.57 phones. Its last public APK
+// with their original certificate is 1.67. Never mirror a personal APK there.
+const legacyPhoneRelease = "https://github.com/RedbyPS/ps/releases/download/v1.67";
+const legacyPhoneDir = "dist/client/gos";
+if (existsSync(legacyPhoneDir)) {
+  for (const file of readdirSync(legacyPhoneDir)) {
+    if (file === "version.json" || /^ps-gos-.*\.apk$/i.test(file)) rmSync(`${legacyPhoneDir}/${file}`);
+  }
 }
 
 // Public PS for the Mac (27 Oct 2026): PS.dmg, the signed update channel PS reads
@@ -145,7 +146,7 @@ if (existsSync("ps-release/ps-update.json")) {
   }
   // V1.71: the phone of the same person asks the same folder (its APK carries the layer profile): the staged phone
   // build goes there as gos-version.json with its APK, but only when it was made for this channel (else it stays
-  // where it was; release.sh stops a release in that case). /client/gos/ above is filled as before.
+  // where it was; release.sh stops a release in that case). The generic legacy route below stays on its public release.
   if (own) {
     let phone = null;
     try { phone = phoneNote("gos-release", own); } catch (e) { console.log(`postbuild: the phone build in gos-release/ is not copied to ${own.name}'s own channel: ${e.message}`); }
@@ -216,6 +217,9 @@ mkdirSync("dist/client/ps", { recursive: true });
 writeFileSync("dist/client/ps/404.html", "<!doctype html><title>Not found</title><p>Not found.</p>\n");
 writeFileSync("dist/_redirects", `/              /client/              302
 /client         /client/              301
+/client/gos/version.json     ${legacyPhoneRelease}/gos-version.json    302!
+/client/gos/ps-gos-1.67.apk  ${legacyPhoneRelease}/ps-gos-1.67.apk   302!
+/client/gos/*   /client/ps/404.html   404!
 /client/ps/*    /client/ps/404.html   404
 /client/*       /client/index.html    200
 /campaigns      /client/index.html    200
