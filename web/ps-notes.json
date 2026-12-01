@@ -408,5 +408,15 @@
    "Clients: each client's name shows on its tasks, tabs have a right click menu, the x works, and new projects start empty.",
    "Remote screen can connect from anywhere through a relay, once you set it up."
   ]
+ },
+ "1.80": {
+  "en": [
+   "New: Travel mode. Click the black plane button at the bottom left of your Tab screen before you travel. It turns Wi-Fi and Bluetooth off at once, and if your Mac stays locked for 2 hours it restarts itself.",
+   "With FileVault on, your Mac then stays encrypted until your password is typed, so a lost or stolen Mac is much harder to pull data off. Turning Travel mode off asks for your password or Touch ID.",
+   "End day now really ends your day: every day tasks come back unticked on their own priority list, ready for the next day. Clients: right click any task to Edit or Delete it, and every row now moves smoothly.",
+   "Island check-ins now work on real tasks, even ones with no expected time, and come through Do Not Disturb unless you switch that off. Timers: hover the island, click Turn on timer, then right click it for 20 designs.",
+   "Do Not Disturb now shows a purple moon in your Tab screen and on your island. Drag the timer by its grey bar anywhere on your screen. When the island is hidden, right click its grey bar to turn it back on.",
+   "Panel colours for Meetings, Emails and other panels in Settings, Appearance. iPhone: scan gym equipment with the camera. Phone app: faster to sign in. Fixed: a background video could stop the Tab screen from opening."
+  ]
  }
 }

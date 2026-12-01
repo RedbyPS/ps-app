@@ -49,7 +49,9 @@ export interface Machine {
     /** V1.28: the length in minutes (10 to 4320), seconds postponed so far, whether Postpone reaches its helper, whether it
      *  takes its settings from the main Mac (set), when the lock now running began, whether its helper has seen a sign in this
      *  boot (false: Before First Unlock, no timer), and its last three lock periods, newest first. */
-    minutes?: number; postponed?: number; postpone?: boolean; set?: boolean; lockedAt?: number; signedIn?: boolean; periods?: LockPeriod[] };
+    minutes?: number; postponed?: number; postpone?: boolean; set?: boolean; lockedAt?: number; signedIn?: boolean; periods?: LockPeriod[];
+    /** PS 1.80: Travel mode is on on that Mac. It then refuses auto reboot settings and a Postpone from another device. */
+    travel?: boolean };
   helper?: "approved" | "needs approval" | "not set up" | "missing";
   bootedAt?: number; lastRestart?: { at: number; kind: "restart" | "remote" | "shutdown" };
 }

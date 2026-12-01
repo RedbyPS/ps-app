@@ -1,0 +1,7 @@
+/* PS 1.80 the island's grey bar in Settings (views/IslandBar.tsx). The rows borrow the away row's and the hide row's looks;
+   this only adds a soft arrival, calmer with reduced motion. */
+.ibar-off { animation: ibar-in .26s cubic-bezier(.2, .9, .3, 1) both; }
+.ibar-off .isl-away-btn:disabled { opacity: .55; cursor: default; }
+@keyframes ibar-in { from { opacity: 0; transform: translateY(-4px) scale(.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ibar-off { animation: ibar-fade .18s ease-out both; } }
+@keyframes ibar-fade { from { opacity: 0; } to { opacity: 1; } }

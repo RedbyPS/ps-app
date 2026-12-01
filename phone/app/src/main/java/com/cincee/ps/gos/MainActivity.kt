@@ -77,6 +77,9 @@ class MainActivity : FragmentActivity() {
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         box = FrameLayout(this)
         setContentView(box)
+        StartClock.mark("screen created")
+        // PS 1.80: a page that starts from nothing will ask for the Stay signed in keys: read them while it loads (StartAhead.kt).
+        if (!WebHost.hasPage()) StayAhead.start(this)
         mountWeb()
         ViewCompat.setOnApplyWindowInsetsListener(box) { _, ins ->
             // The page is never resized for the keyboard (that relaid out the whole list and made the
@@ -323,7 +326,7 @@ class MainActivity : FragmentActivity() {
         val app = applicationContext
         WebHost.bg {
             // Stay signed in: straight in, no fingerprint (until the developer presses Lock).
-            Remember.stayKeys(app)?.let { k -> WebHost.post(JSONObject().put("type", "remember").put("username", k.optString("username")).put("auth", k.optString("auth")).put("kek", k.optString("kek"))); return@bg }
+            (StayAhead.take(app) ?: Remember.stayKeys(app))?.let { k -> StartClock.mark("stay keys to the page"); WebHost.post(JSONObject().put("type", "remember").put("username", k.optString("username")).put("auth", k.optString("auth")).put("kek", k.optString("kek"))); return@bg }
             val iv = Remember.iv(app) ?: return@bg
             val cipher = try { Keys.fingerDecrypt(iv) } catch (e: KeyPermanentlyInvalidatedException) {
                 // A new fingerprint was added to the phone: the old key is gone on purpose. Sign in again once.

@@ -164,7 +164,13 @@ export function resetPatch(t: RepeatTask, today: string): Partial<RepeatTask> | 
   const every = isEveryDay(t);
   if (t.done) {
     const p: Partial<RepeatTask> = { done: false, doneAt: null, streakTicked: false };
-    if (!every && t.repeat) p.due = nextAfter(t.repeat, today);
+    // PS 1.80 (the developer, 1 Dec 2026: "add the everyday tasks back"): the next occurrence after the one just done, but never one
+    // before today. It used to be the first one strictly after today, so a Reset made after midnight (the developer works nights) skipped
+    // today's occurrence of a weekday rule: a CRM task on weekdays ticked Tuesday came back on Thursday, not Wednesday.
+    if (!every && t.repeat) {
+      const floor = plusDays(today, -1);
+      p.due = nextAfter(t.repeat, isISO(t.due) && t.due > floor ? t.due : floor);
+    }
     return p;
   }
   const missed = every || (!!t.due && t.due < today);

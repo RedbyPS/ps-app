@@ -160,7 +160,8 @@ ok("the Tab list: Screen time, the menu (holding every other button), the gear; 
   assert.match(t, /<Slot id="pomodoro"><PomodoroButton docked=\{docked\} \/><\/Slot>\s*<InlineCopies kinds=\{POMODORO_SLOT\} \/>/);
   assert.match(t, /"\.tm-glass-wrap, \.tm-keep:not\(\.isl-hide\), \.tm-tr, \.tm-menu-pop,/, "PS lets clicks through to the open menu");
   // The phone's menu (gos/menu.ts) still finds the buttons it presses inside .tm-tr.
-  assert.match(t, /<div className="tm-tr" onMouseDown=\{\(e\) => e\.stopPropagation\(\)\}>\s*\{shows\("screentime"\)/);
+  // PS 1.80 merge: the Do Not Disturb moon (views/DndMoon.tsx) floats just left of Screen time, never in the phone build.
+  assert.match(t, /<div className="tm-tr" onMouseDown=\{\(e\) => e\.stopPropagation\(\)\}>\s*(?:\{\s*\}\s*|\{\/\*[^]*?\*\/\}\s*)?(?:\{import\.meta\.env\.MODE !== "gos" && <DndFloatMoon [^\n]*\/>\}\s*)?\{shows\("screentime"\)/);
 });
 ok("the menu: Esc closes it and marks the key as used, a click outside closes it, it holds the list while open", () => {
   const s = src("views/TopMenu.tsx");

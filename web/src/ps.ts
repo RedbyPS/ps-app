@@ -16,8 +16,8 @@ import { localMirrorOut, localOp, localSubscribe, setLocalMirror } from "./local
 import { __mirrorLoad, lock, nudge, put, reconnect, refreshGmail, remove, saveLocalCalendar, sb, setMirrorWriter, setPkgLog, setPsKeepOpen, setPsRememberHook, unlockRemembered, vaultStore, sync } from "./core/vault";
 import { calendarSnap, campaignStats, latestBrief, openReplies, settings, settingsData } from "./core/select";
 import { DIMX_COLORS, DIMX_FX, DIMX_SIZES, type ClientRec, type DimxItem, type DimxStyle, type Doc, type Goal, type Reply, type Settings, type TimelineItem, type Todo } from "./core/model";
-import { addTodo, approveSuggestion, awareDone, awareToList, awareUndone, suggestionToAware, suggestionToDimx, resetTodos, saveScreenTime, saveScreenLine, deleteTodo, dismissSuggestion, saveSettings, setReplyHandled, setTodoOrder, setWorkingOn, subtaskOp, toggleTodo, setTodoDone, setTodosDone, clearTodos, reviveTodos, buryTodos, restoreTodo, updateTodo, addMatchAddr, setMailRule, saveDraft, moveTasks, ungroupTasks, moveTaskToIdea, moveIdeaToTask, tidyMoves, setDnd, setJournal, saveTabLayout, saveRemind, savePhoneLayout } from "./core/actions";
-import { resetUndoSlot } from "./core/resetsave";
+import { addTodo, approveSuggestion, awareDone, awareToList, awareUndone, suggestionToAware, suggestionToDimx, saveScreenTime, saveScreenLine, deleteTodo, dismissSuggestion, saveSettings, setReplyHandled, setTodoOrder, setWorkingOn, subtaskOp, toggleTodo, setTodoDone, setTodosDone, clearTodos, reviveTodos, buryTodos, restoreTodo, updateTodo, addMatchAddr, setMailRule, saveDraft, moveTasks, ungroupTasks, moveTaskToIdea, moveIdeaToTask, tidyMoves, setDnd, setJournal, saveTabLayout, saveRemind, savePhoneLayout } from "./core/actions";
+import { bridgeEndDay, cleanEod, cleanGateKey, eodGate, eodStore, undoEndDay } from "./endday";
 import { cleanDimxOp } from "./core/dimxmove";
 import { cleanMailRuleOp } from "./core/mailrules";
 import { cleanGroups, cleanSecOrder, type TaskMove } from "./core/groups";
@@ -91,6 +91,7 @@ export function cleanLooks(p: Record<string, unknown>): Partial<Settings> {
   // PS 1.68: when it came on, stamped here with this page's clock (core/privateends.ts: it ends with the meeting).
   if (typeof p.privateMode === "boolean") Object.assign(o, privatePatch(p.privateMode, Date.now()));
   if (p.island && typeof p.island === "object") o.island = patchIslandPrefs(settings(vaultStore.get())?.data.island, p.island);
+  { const c = clockChange(p.islandClock); if (c) o.islandClock = clockWrite(settings(vaultStore.get())?.data.islandClock, c); }   // PS 1.80 the island's timer (core/islandclock.ts)
   // Pomodoro (core/pomodoro.ts, V1.58): its Settings section; switched off, a timer that is running stops too.
   if (p.pomodoro && typeof p.pomodoro === "object") { o.pomodoro = pomoPrefs(p.pomodoro); if (!o.pomodoro.on) o.pomoRun = null; }
   if (p.pomoIntro === true) o.pomoIntro = true;                                    // the first Pomodoro card was answered
@@ -123,6 +124,7 @@ export function cleanLooks(p: Record<string, unknown>): Partial<Settings> {
   Object.assign(o, cleanTickSoundLooks(p));                                          // the tick sound (core/ticksound.ts, V1.34)
   Object.assign(o, cleanAddLooks(p));                                                // the Add task button: colour and click animation (core/addbutton.ts, V1.34)
   Object.assign(o, cleanOverdueLook(p));                                             // the Overdue card: colours and effect (core/overduelook.ts, V1.44)
+  Object.assign(o, cleanPanelPatch(p));                                              // panel colours and videos, the background's trim and crop (core/panellook.ts, PS 1.80)
   if (typeof p.tmTypedPrio === "boolean") o.tmTypedPrio = p.tmTypedPrio;
   if (p.tgBot && typeof p.tgBot === "object") o.tgBot = cleanTgPrefs(p.tgBot);          // Add Telegram Bot: start word and linked chat (core/tgbot.ts, V1.47)             // typed P1, P2, P3 in a new task (core/typedprio.ts, V1.40)
   Object.assign(o, cleanNoteLook(p));                                                // notification cards: colour and sound per kind (core/notelook.ts, V1.36)
@@ -145,6 +147,7 @@ export function cleanLooks(p: Record<string, unknown>): Partial<Settings> {
   // V1.56 Saved looks: only the device kinds this change names, merged into the vault's newest (core/looksprofiles.ts).
   if (p.looksSaved && typeof p.looksSaved === "object") o.looksSaved = mergeLooksKinds(settingsData(vaultStore.get()).looksSaved, cleanLooksStore(p.looksSaved, cleanLookData));
   if (typeof p.editSounds === "boolean") o.editSounds = p.editSounds;   // V1.56 Edit mode sounds (core/editsounds.ts)
+  { const d = p.dndIslandOp === "on" || p.dndIslandOp === "off" ? dndIslandPatch(p.dndIslandOp, settingsData(vaultStore.get())) : null; if (d) o.dndIsland = d.dndIsland; }   // PS 1.80 the moon on the island switch (core/dndisland.ts)
   return o;
 }
 import { cleanChk } from "./core/chkremind";
@@ -167,6 +170,7 @@ import { startDnd } from "./dnd";
 import { cleanAudio } from "./core/audiomode";
 import { startPsStatus } from "./psstatus";
 import { cleanDndOp } from "./core/dnd";
+import { dndIslandPatch } from "./core/dndisland";
 import { patchIslandPrefs } from "./core/island";
 import { cleanRules } from "./core/rules";
 import { mailOnSnap } from "./core/mailsnap";
@@ -200,6 +204,7 @@ import { cleanListLooks, cleanTodoOp, type TodoOp } from "./core/completed";
 import { cleanTickSoundLooks } from "./core/ticksound";
 import { cleanAddLooks } from "./core/addbutton";
 import { cleanOverdueLook } from "./core/overduelook";
+import { cleanPanelPatch } from "./core/panellook";
 import { cleanNoteLook } from "./core/notelook";
 import { startNoteLook } from "./notelook";
 import { startScreenPrefs } from "./screenprefs";
@@ -231,6 +236,7 @@ import { startChkWatch } from "./chkwatch";
 import { cleanTimeOp, runTimeOp } from "./core/timesave";
 import { cleanEst, cleanTe } from "./core/timeest";
 import { cleanCheckEvery } from "./core/islandprogress";
+import { clockChange, clockWrite } from "./core/islandclock";
 import { sleepAccount, sleepLookPatch } from "./core/sleepmode";
 import { dirCardMessage, runSquadOp, squadStore, squadView, startSquad } from "./squad/engine";
 import { boardWake, runBoardOp, startSquadBoard } from "./squad/board";
@@ -352,7 +358,7 @@ type ShellMsg = { type: "tick"; id: string; done?: boolean } | { type: "work"; i
   | { type: "remember"; username: string; auth: string; kek: string }
   | { type: "rememberStatus"; exists: boolean; locked?: boolean } | { type: "touchid"; ok: boolean }
   | { type: "lock" } | { type: "suggest"; id: string; action: "add" | "dismiss" | "aware" | "dimx"; place?: { type?: string; order?: number; p1?: boolean }; zone?: unknown } | { type: "workStyle"; style: string }
-  | { type: "reset"; id?: string } | { type: "resetUndo"; id?: string } | { type: "notifyPref"; on: boolean } | { type: "replyHandled"; id: string }
+  | { type: "reset"; id?: string; key?: string | null } | { type: "resetUndo"; id?: string } | { type: "notifyPref"; on: boolean } | { type: "replyHandled"; id: string }
   | { type: "screentime"; day: string; apps: { id: string; name: string; secs: number }[] }
   | { type: "appIcons"; icons: Record<string, string> }
   | { type: "presence"; lastOn?: string; back?: string }
@@ -423,9 +429,6 @@ function cleanDimx(list: unknown[]): DimxItem[] {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The last Reset made from the Tab list, so its Undo can put the list back. */
-// Break-it 1.74 round 2 (core/resetsave.ts resetUndoSlot): an Undo that comes while its Reset still saves waits for it.
-const psReset = resetUndoSlot();
 
 /** Only the fields the floating list can edit, with the right types. */
 /** A series map note or month title from the Tab list window (views/SeriesMap.tsx): a day, week or
@@ -584,7 +587,8 @@ export function startPsOverlay() {
       setLiveMirror(st.clive);      // Cincee Campaigns live numbers, read by the main page (core/campaignsLive.ts)
       setLeadMirror(st.unlocked ? st.leads : null);   // open lead replies for the email panel (core/overlaymail.ts)
       setPairMirror(st.unlocked ? st.pair : null);    // V1.57: Link your phone, the main window's pairing (core/pairmac.ts)
-      setLowPowerMirror((st as { lp?: unknown }).lp);   // PS 1.65 Low power mode: on or off, why, what is asleep (src/lowpower.ts)
+      setLowPowerMirror((st as { lp?: unknown }).lp);
+      eodStore.set(cleanEod((st as { eod?: unknown }).eod)); eodGate.set(st.unlocked ? cleanGateKey((st as { eodGate?: unknown }).eodGate) : null);   // PS 1.80 End day (src/endday.ts)   // PS 1.65 Low power mode: on or off, why, what is asleep (src/lowpower.ts)
       if (opening === false) return;
       primeSfx();
       setPsOverlayShown(true);
@@ -957,8 +961,10 @@ export function startPsBridge() {
       else if (m.type === "backdrop" && Number.isFinite(m.v)) void saveSettings({ tmBackdrop: Math.max(0, Math.min(100, Math.round(m.v))) });
       else if (m.type === "stHours" && Number.isFinite(m.v)) void saveSettings({ tmStHours: Math.max(1, Math.min(24, Math.round(m.v))) });
       else if (m.type === "workStyle") void saveSettings({ tmWorkStyle: workStyle(m.style) });
-      else if (m.type === "reset") void psReset.reset(() => resetTodos(), typeof m.id === "string" ? m.id.slice(0, 64) : undefined).catch(() => {});
-      else if (m.type === "resetUndo") void psReset.undo(typeof m.id === "string" ? m.id.slice(0, 64) : undefined);
+      // PS 1.80 (src/endday.ts): End day from the Tab list is the one day close (the Reset, then the countdown's answer). Its
+      // result goes back to the Tab list in the mirror state (eod), so a failure is said there instead of being swallowed.
+      else if (m.type === "reset") void bridgeEndDay(typeof m.id === "string" ? m.id.slice(0, 64) : undefined, (text) => psPost({ type: "log", text }), cleanGateKey((m as { key?: unknown }).key));
+      else if (m.type === "resetUndo") void undoEndDay(typeof m.id === "string" ? m.id.slice(0, 64) : undefined).catch(() => psPost({ type: "log", text: "end day undo failed" }));
       else if (m.type === "notifyPref") void saveSettings({ tmNotify: m.on !== false });
       else if (m.type === "screentime") saveScreenTimeMsg(m);
       else if (m.type === "sync") { void sync(); void refreshGmail(); calRefreshIfStale(); }   // Tab held: the latest, Gmail included, the calendar when over a minute old (never asks macOS: only the Calendar switch does)
@@ -1051,13 +1057,14 @@ export function startPsBridge() {
     const leads = unlocked && mailOnSnap(s) ? leadRows(leadCards(irepFeed(s), settingsData(s).leadCards)) : null;
     // And Link your phone's pairing (core/pairmac.ts): its phase, the six digit code and the QR's public offer part.
     const pair = unlocked ? pairForMirror() : null;
-    const json = JSON.stringify({ type: "state", lp: lpForShell(), unlocked, sleepAccount: unlocked ? sleepAccount(s.userId) : null, red: unlocked && s.red, primary: unlocked && s.primary, lastSync: s.lastSync, docs, second: secondLocal(), clive, cal: calStatus.get(), squad, sqchat, gym, sbsq, local, lf, leads, pair });
+    const json = JSON.stringify({ type: "state", eod: eodStore.get(), eodGate: unlocked ? eodGate.get() : null, lp: lpForShell(), unlocked, sleepAccount: unlocked ? sleepAccount(s.userId) : null, red: unlocked && s.red, primary: unlocked && s.primary, lastSync: s.lastSync, docs, second: secondLocal(), clive, cal: calStatus.get(), squad, sqchat, gym, sbsq, local, lf, leads, pair });
     if (json !== last) { last = json; psPost({ type: "state", unlocked, payload: json }); }
   };
   // At most 120 ms after the first change (not after the last one), so a busy vault (sync, screen
   // time) can never keep pushing the overlay's copy back.
   const later = () => { if (t === undefined) t = window.setTimeout(() => { t = undefined; send(); }, 120); };
   vaultStore.subscribe(later);
+  eodStore.subscribe(later); eodGate.subscribe(later);   // PS 1.80: End day's result and a rule check it waits for (src/endday.ts)
   let announcedAccount: string | null | undefined;
   const announceSleepAccount = () => {
     const s = vaultStore.get(), account = s.status === "unlocked" ? sleepAccount(s.userId) : null;
@@ -1220,6 +1227,8 @@ export interface RebootSettings {
   /** V1.54 (ps-mac HelperCheckCore.swift): this Mac checks the helper fresh before Sentry mode (reboot:check), and the
    *  id of the last check it finished. */
   checks?: number; checked?: string;
+  /** PS 1.80 (ps-mac AutoReboot.swift): Travel mode is on, so the helper runs Travel mode's Active timer (TravelCore.effective). */
+  travel?: boolean;
   status?: {
     mode: "off" | "watch" | "active"; effectiveMode?: "off" | "watch" | "active"; activeAllowed?: boolean; bootTried?: boolean; safeMode?: boolean; watchOnlyBecause?: string | null;
     minutes: number; testOnce: boolean; session: "unlocked" | "locked" | "noUser";

@@ -12,7 +12,10 @@ const SQUAD_HUB = "https://zxhvchchfrkfqxuyorqo.supabase.co";
 const GH_RAW = "https://raw.githubusercontent.com";
 const csp = [
   "default-src 'self'",
-  "script-src 'self'",
+  // PS 1.80: 'wasm-unsafe-eval' lets this site's own WebAssembly run (the Gym scan label reader on the iPhone web app,
+  // src/fitness/webocr.ts, from /client/ocr/). It allows compiling WebAssembly only: script eval stays blocked, and
+  // scripts still come from this site alone.
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   // G Squad GIFs (PS 1.63): pictures only, from GIPHY's media servers (media*.giphy.com, i.giphy.com); no script, no frame, no connection.

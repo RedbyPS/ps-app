@@ -10,8 +10,8 @@
 //    The 1.70 zone rule stays for those: the developer's account Asia/Dubai, everyone else the device's own (cdZone). All of it is in
 //    Settings, Countdown text (settings.countdown, synced like other settings, change only).
 //  - At zero it asks "End day now?" with Yes and "Give me 15 more mins". With Reset automatically on (1.72): a day end at the reset
-//    itself never asks (the Reset ends the day), and a zero nobody answered lets go at the next automatic Reset (see cdNow). Yes only starts the next day's countdown: it never
-//    resets or changes the task list (the developer's answer). 15 more mins (and Esc) snoozes it and asks again. The answer is saved in the
+//    itself never asks (the Reset ends the day), and a zero nobody answered lets go at the next automatic Reset (see cdNow). PS 1.80 (the developer, 1 Dec
+//    2026): Yes ends the day for real, the same day close as the sunset button (src/endday.ts): every day tasks come back unticked. 15 more mins (and Esc) snoozes it and asks again. The answer is saved in the
 //    vault (settings.cdAns), so an answer on one device clears the card on the others (like the gym reminder).
 //  - Island reminders: every 3 hours by default, "You have 4h 12m left" with one button, Acknowledged (also in cdAns).
 //  - Priority 1 timers: the hidden 24 hour clock of each Priority 1 task (Todo.p1At, core/squadp1.ts) shown on its row.
@@ -251,9 +251,28 @@ export function cdNow(p: CdPrefs, ans: CdAns, tz: string, now: number, since: nu
       return { target: b, asking: true, endKey: key, snoozed: false };
     }
   }
-  const n = nextEnd(p, tz, now);
+  // PS 1.80: a day ended early (End day before its zero, core/endday.ts) counts down to the end after it.
+  const n = nextEnd(p, tz, endedEarly(ans, now) ?? now);
   return n === null ? OFF : { target: n, asking: false, endKey: null, snoozed: false };
 }
+/** PS 1.80: the longest a day can be ended ahead of its zero and still move the day on (one day and a half). */
+export const EARLY_MAX_MS = 36 * H;
+/** PS 1.80 (the developer, 1 Dec 2026: "When I click the end my day button, I expect it to literally go to the next day"): the end of
+ *  day (ms) that End day answered Yes to before it came, while it is still ahead; else null. From that moment on the person's
+ *  day is the next one: the countdown runs to the end after it and the list shows the next day's tasks (src/clients/clientsday.ts). */
+export function endedEarly(ans: CdAns, now: number): number | null {
+  if (!ans.yes || !ans.end) return null;
+  const e = Date.parse(ans.end);
+  return Number.isFinite(e) && e > now && e - now <= EARLY_MAX_MS ? e : null;
+}
+/** PS 1.80: the end of day an End day answers. The one being asked about or snoozed, else the next one ahead (End day before
+ *  zero ends the day early). Null when the countdown has no end. */
+export function endKeyFor(st: CdNow): string | null {
+  if (st.endKey) return st.endKey;
+  return st.target !== null ? iso(st.target) : null;
+}
+/** PS 1.80: has this end of day had its Yes already? The same occurrence answered twice ends the day once. */
+export const answeredYes = (ans: CdAns, key: string) => ans.yes === true && ans.end === new Date(Date.parse(key)).toISOString();
 /** The answer to save for Yes or for "15 more mins" (Esc too). Keeps the reminder field. */
 export function answer(ans: CdAns, endKey: string, act: "yes" | "snooze", now: number): CdAns {
   const out: CdAns = { end: endKey };

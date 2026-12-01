@@ -9,6 +9,7 @@
 import { vaultStore } from "./core/vault";
 import { settingsData } from "./core/select";
 import { dndAuto, dndEndsAt, dndNative } from "./core/dnd";
+import { dndMoonNative } from "./core/dndisland";
 import { setDnd } from "./core/actions";
 import { fitnessNow } from "./fitness/store";
 import { homeTz } from "./core/tz";
@@ -23,7 +24,8 @@ export function startDnd(post: Post, device: "mac" | "phone") {
     if (s.status !== "unlocked" || s.role !== "owner") return;
     const d = settingsData(s).dnd;
     const now = Date.now();
-    const state = dndNative(d, now, device);
+    // PS 1.80: the island's moon choice rides along to the Mac (core/dndisland.ts, ps-mac IslandDndMoon.swift).
+    const state = device === "mac" ? { ...dndNative(d, now, device), moon: dndMoonNative(settingsData(s).dndIsland) } : dndNative(d, now, device);
     clearTimeout(endTimer);
     const end = dndEndsAt(d, now);
     if (end) endTimer = window.setTimeout(() => sync(), Math.min(Math.max(end - now + 250, 250), 2 ** 31 - 1));

@@ -5,6 +5,8 @@
 const CACHE = "__PSM_CACHE__";
 const FILES = __PSM_FILES__;
 const SHELL = "/todolist-mobile/";
+const OCR = "psocr-1";
+const NAV_WAIT_MS = 1500;   // PS 1.80: how long the page waits for the network before opening the saved copy   // its own cache: an app update keeps it (the reader files are versioned by folder)
 
 self.addEventListener("install", (e) => {
   // Everything up front, so even a screen never opened online works offline later. One failed file does not stop it.
@@ -20,10 +22,31 @@ self.addEventListener("fetch", (e) => {
   if (req.mode === "navigate") {
     if (!url.pathname.startsWith(SHELL)) return;
     // Network first so updates arrive; the saved page when offline (every path here is the same app).
-    e.respondWith(fetch(req).then((r) => {
-      if (r.ok && (r.headers.get("content-type") || "").startsWith("text/html")) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(SHELL, copy)); }
+    // PS 1.80: and when the network is slow (a gym basement with one bar): after 1.5 s the saved page opens, and the
+    // network answer, when it comes, is still kept for next time. Before, a weak signal held the page blank until the
+    // request finished or failed, often many seconds.
+    const net = fetch(req).then((r) => {
+      if (r.ok && (r.headers.get("content-type") || "").startsWith("text/html")) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(SHELL, copy))); }
       return r;
-    }).catch(() => caches.match(SHELL, { ignoreSearch: true })));
+    });
+    e.respondWith(new Promise((done) => {
+      let settled = false;
+      const saved = () => caches.match(SHELL, { ignoreSearch: true });
+      const t = setTimeout(() => saved().then((hit) => { if (hit && !settled) { settled = true; done(hit); } }), NAV_WAIT_MS);
+      net.then((r) => { clearTimeout(t); if (!settled) { settled = true; done(r); } }, () => {
+        clearTimeout(t);
+        saved().then((hit) => { if (!settled) { settled = true; done(hit || Response.error()); } });
+      });
+    }));
+    return;
+  }
+  // PS 1.80: the Gym scan reader (/client/ocr/, versioned folders that never change): kept the first time it is used,
+  // so a scan at the gym with no signal still works. About 6 MB, so it is not fetched up front.
+  if (url.pathname.startsWith("/client/ocr/")) {
+    e.respondWith(caches.open(OCR).then((c) => c.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((r) => {
+      if (r.ok) c.put(req, r.clone());
+      return r;
+    }))));
     return;
   }
   // The app's hashed files never change: from the cache first. Its icons and manifest too.

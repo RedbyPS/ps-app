@@ -14,6 +14,8 @@ import { applyInbound as applyWaInbound, applyStatus, chatKey, groupChats, match
 import { applyInbound, applySent, buildMatcher, clientForInbound, parseAddress, type GmailInbound, type GmailSent } from "./mail";
 import { logInbound, mailVerdict, ownAccounts, staleSenders, type MailSender } from "./mailrules";
 import { DEFAULT_SETTINGS, uid } from "./model";
+import { OpenCache, mapPool, sameDoc } from "./opencache";
+import { SavedMark } from "./savedmark";
 import { IdLane, WriteWatch, carrySent, checksFirst, inDoubtBase, keepWritten, landedIn, markSent, mergeStale, sentAfterMerge, sentAfterOwn, settleSent, staleEditGone } from "./keepedits";
 import { notify } from "./notify";
 import { ownerInviteLink, publicBase, type OwnerInviteRow } from "./ownerInvite";
@@ -236,18 +238,34 @@ async function persist(expectedAccount?: string) {
     // Bind disk keys and rows before the first async write. Signing in elsewhere cannot move an in-flight save.
     const owner = meta, records = Object.fromEntries(rows), pending = Object.fromEntries(outbox);
     if (owner.local) { await localKv.setMany([[kMeta(owner.login), owner], [kRows(owner.login), records], [kOut(owner.login), pending]]); return; }
+    const sr = saved.snap(rows), so = saved.snap(outbox);
+    saved.forget();
     await kvSet(kMeta(owner.login), owner);
     await kvSet(kRows(owner.login), records);
     await kvSet(kOut(owner.login), pending);
+    saved.done(owner.login, sr, so);
     return;
   }
   if (!meta) return;
   // The local vault: meta, records and unsaved changes in ONE transaction (on this device it is the only copy).
   if (meta.local) { await localKv.setMany([[kMeta(meta.login), meta], [kRows(meta.login), Object.fromEntries(rows)], [kOut(meta.login), Object.fromEntries(outbox)]]); return; }
   await kvSet(kMeta(meta.login), meta);
-  await kvSet(kRows(meta.login), Object.fromEntries(rows));
-  await kvSet(kOut(meta.login), Object.fromEntries(outbox));
+  // PS 1.80 (core/savedmark.ts): on the phone, a save with no record changed since the last save skips the records.
+  if (ONE_PAGE && meta && saved.same(meta.login, rows, outbox)) return;
+  if (!meta) return;
+  // The account and both copies are bound together before the next wait (as the account bound save above does): a lock
+  // or another sign in while the records are being written replaces `outbox`, and its empty or foreign copy must never
+  // land under this account's keys (1.79 stopped there by accident, on `meta.login` of a cleared meta).
+  const login = meta.login, records = Object.fromEntries(rows), pending = Object.fromEntries(outbox);
+  const sr = saved.snap(rows), so = saved.snap(outbox);
+  saved.forget();   // until both are on disk, nothing counts as saved
+  await kvSet(kRows(login), records);
+  await kvSet(kOut(login), pending);
+  saved.done(login, sr, so);
 }
+// The phone app is the only page on its vault copy (no second tab writing the same copy), so only there.
+const ONE_PAGE = import.meta.env.MODE === "gos";
+const saved = new SavedMark();
 
 export async function lastUsername(): Promise<string> {
   return (await kvGet<string>(kLastUser)) || "";
@@ -300,11 +318,22 @@ async function fetchWsKeys(userId: string) {
   return (data || []) as { workspace_id: string; wrapped_key: string }[];
 }
 
-async function decryptRow(r: Row): Promise<Doc | null> {
+// PS 1.80 (ios + gos-perf, core/opencache.ts): what each record decrypted to, IN MEMORY ONLY while the vault is open,
+// reused by a rebuild only for the very same sealed text, workspace and key object, so a rebuild after a sync decrypts
+// only the records that changed. One cache for every build; lock() clears it. Nothing new is written to disk, the AAD
+// is unchanged, and the scope rule below runs on every rebuild, cached or not.
+const opened = new OpenCache<CryptoKey>();
+/** `cached`: rebuildDocs only. The merges below always get a fresh copy, so a merger can never change a cached record. */
+async function decryptRow(r: Row, cached = false): Promise<Doc | null> {
   const key = r.workspace_id ? WKS.get(r.workspace_id) : VK;
   if (!key) { undecryptable.add(r.id); return null; }
   try {
-    const p = await C.decryptJson<{ kind: Kind; data: unknown }>(key, r.ct, C.aad.record(r.id, r.workspace_id));
+    let p = cached ? opened.get(r.id, r.ct, r.workspace_id, key) as { kind: Kind; data: unknown } | undefined : undefined;
+    if (!p) {
+      p = await C.decryptJson<{ kind: Kind; data: unknown }>(key, r.ct, C.aad.record(r.id, r.workspace_id));
+      // Only while that key is still the vault's (a lock meanwhile clears the keys: nothing is kept after it).
+      if (cached && key === (r.workspace_id ? WKS.get(r.workspace_id) : VK)) opened.set(r.id, r.ct, r.workspace_id, key, p);
+    }
     undecryptable.delete(r.id);
     if (r.deleted || (p.kind as string) === "_deleted") return null;
     if (!scopeOk(p.kind, r)) return null;
@@ -355,22 +384,22 @@ const putLane = new IdLane();
 let rebuildSeq = 0, rebuiltSeq = 0;
 async function rebuildDocs() {
   const seq = ++rebuildSeq;
+  const account = meta;   // a lock or another account while this ran: its documents never reach the screen
   const written = writes.start();
   const docs = new Map<string, Doc>();
   try {
-    for (const r of [...rows.values()]) {
-      const pending = outbox.get(r.id);
-      const d = await decryptRow(pending ?? r);
-      if (d) docs.set(d.id, { ...d, pending: !!pending });
-    }
-    for (const [id, r] of [...outbox]) {
-      if (rows.has(id)) continue;
-      const d = await decryptRow(r);
-      if (d) docs.set(d.id, { ...d, pending: true });
-    }
+    // PS 1.80 (ios + gos-perf): many at a time (WebCrypto runs them side by side) and only what changed since the last
+    // rebuild (the cache above); unchanged documents keep the same object, which cuts redraws after a sync.
+    const list: [Row, boolean][] = [];
+    for (const r of rows.values()) { const pending = outbox.get(r.id); list.push([pending ?? r, !!pending]); }
+    for (const [id, r] of outbox) if (!rows.has(id)) list.push([r, true]);
+    const out = await mapPool(list, 16, ([r]) => decryptRow(r, true));
+    list.forEach(([, pending], i) => { const d = out[i]; if (d) docs.set(d.id, sameDoc(snap.docs.get(d.id), { ...d, pending })); });
+    if (VK) opened.keepOnly(new Set(list.map(([r]) => r.id)));
   } finally {
     writes.stop(written);
   }
+  if (meta !== account) return;
   if (seq < rebuiltSeq) return;
   rebuiltSeq = seq;
   emit({ docs: keepWritten(docs, snap.docs, written), pendingCount: outbox.size });
@@ -926,7 +955,7 @@ export function lock() {
   linkCreds = null; phoneDevice = null; phoneCreds = null;
   stopLoops();
   VK = null; inboxPriv = null; WKS.clear(); meta = null; trustedAuthors = null; roleConfirmedFor = null;
-  rows = new Map(); outbox = new Map(); undecryptable = new Set(); held.clear();
+  rows = new Map(); outbox = new Map(); undecryptable = new Set(); held.clear(); opened.clear(); saved.forget();
   mailCache = new Map(); mailSkip = new Set(); mailGone = new Set(); sentCache = new Map();
   pkgQueue = []; importing.clear();
   seen = {}; lastResync = 0; inboxRetry = false;

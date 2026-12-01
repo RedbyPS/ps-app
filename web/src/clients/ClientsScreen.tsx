@@ -22,6 +22,7 @@ import { ProjectFiles } from "./ProjectFiles";
 import { StageLine } from "./StageLine";
 import { Tasks, type Call } from "./Tasks";
 import { I, Pop, cwEscape, initials } from "./bits";
+import { crmSound, fxLeave, fxTick, rowEl, useRowEntry } from "./rowfx";
 import "./clients.css";
 
 export { cwEscape };
@@ -415,18 +416,22 @@ function Checklist({ id, pv }: { id: string; pv: ProjectView }) {
   const list = pv.priv?.data.checklist ?? [];
   const [text, setText] = useState("");
   const done = list.filter((x) => x.done).length;
-  const add = () => { const t = text.trim(); if (!t) return; void checkAdd(id, t); setText(""); };
+  // PS 1.80: the project steps' row animations and sounds (src/clients/rowfx.ts): in once, tick, fold away.
+  const rows = useRef<HTMLDivElement>(null);
+  useRowEntry(rows, list.map((x) => x.id));
+  const add = () => { const t = text.trim(); if (!t) return; crmSound("add"); void checkAdd(id, t); setText(""); };
   return (
     <div className="clw-col">
       <div className="clw-col-h"><b>PROJECT STEPS</b><span>{list.length ? `${done} of ${list.length}` : ""}</span></div>
       <div className="clw-col-hint">Only here. Tick them off as the project moves.</div>
       <div className="clw-prog"><i style={{ width: `${list.length ? (done / list.length) * 100 : 0}%` }} /></div>
-      <div className="clw-rows">
+      <div className="clw-rows" ref={rows}>
         {list.map((x) => (
-          <div key={x.id} className={`clw-crow${x.done ? " done" : ""}`}>
-            <button type="button" className={`clw-ck sm${x.done ? " on" : ""}`} aria-label={x.done ? "Not done" : "Done"} onClick={() => void checkTick(id, x.id, !x.done)} />
+          <div key={x.id} data-fx={x.id} className={`clw-crow${x.done ? " done" : ""}`}>
+            <button type="button" className={`clw-ck sm${x.done ? " on" : ""}`} aria-label={x.done ? "Not done" : "Done"}
+              onClick={(e) => { fxTick(e.currentTarget.closest<HTMLElement>(".clw-crow"), !x.done); void checkTick(id, x.id, !x.done); }} />
             <span className="tt">{x.text}</span>
-            <button type="button" className="clw-rm" aria-label={`Remove ${x.text}`} onClick={() => void checkRemove(id, x.id)}>{I.x}</button>
+            <button type="button" className="clw-rm" aria-label={`Remove ${x.text}`} onClick={() => fxLeave(rowEl(rows.current, x.id), () => void checkRemove(id, x.id))}>{I.x}</button>
           </div>
         ))}
       </div>

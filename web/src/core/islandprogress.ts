@@ -5,7 +5,13 @@
 //    comes to the middle of the screen, opens into a card ("You've been working on this for 30 minutes") and goes back to its
 //    spot. No sound, ever. Reduce Motion fades the card in at the same destination. Esc closes it at once.
 //  - Timers: a task with a set or learned expected time gets a countdown from the time spent clock.
-//  - Check-ins are on by default. The first card offers Keep on or Turn off. A saved choice wins.
+//  - Check-ins are on by default. The first card asks "Keep check-ins on?" with Yes and No (PS 1.80, the developer 1 Dec 2026). The answer
+//    is remembered; closing the card without answering keeps them on. A saved choice wins.
+//  - PS 1.80: each check-in names the total time on the task at that step, "30 minutes", "1 hour", "1 hour 30 minutes", even when
+//    it shows a little late. PS 1.80 (the developer, 1 Dec 2026): check-ins and the island's timer stay on in Do Not Disturb; under DND they
+//    come calmly (no shake, no flight, no sound). The only automatic holds are a meeting on now and private mode. Do Not Disturb
+//    holds them only when the person switched "Hold island check-ins" on in the Do Not Disturb settings (settings.islandClock.dndHold,
+//    core/islandclock.ts, views/DndSettings.tsx). The lock and 1Password or Signal in front still hold them, as before.
 //
 // Pure: no clock, no vault, no DOM. src/island.ts sends the Mac what it needs to count by itself (wall clock times, never a
 // ticking number); ps-mac IslandProgressCore.swift has the SAME rules (its own unit test, tests/island-progress-test.sh) and
@@ -78,9 +84,9 @@ export const PROGRESS_WORDS = {
   left: "{t} left",
   up: "Time's up",
   over: "{t} over",
-  ask: "Progress check-ins are on.",
-  turnOn: "Keep on",
-  notNow: "Turn off",
+  ask: "Keep check-ins on?",
+  turnOn: "Yes",
+  notNow: "No",
   askNote: "You can change this any time in Settings, Dynamic Island.",
 } as const;
 export const fill = (w: string, t: string) => w.replace("{t}", t);
@@ -113,8 +119,12 @@ export interface ProgressIsland {
   /** Effective setting. With ask, the first card also shows the choice. */
   on: boolean;
   ask: boolean;
-  /** Do Not Disturb mutes the island: the timer still shows, nothing buzzes. */
+  /** Do Not Disturb holds the check-ins (only with "Hold island check-ins" on): the timer still shows, nothing buzzes. */
   quiet: boolean;
+  /** PS 1.80: check-ins come through Do Not Disturb (calmly), the default. The Mac then skips its own DND check. */
+  through: boolean;
+  /** PS 1.80: private mode is on (settings.privateMode): no check-in shows until it is off. */
+  priv: boolean;
   words: typeof PROGRESS_WORDS;
 }
 export interface ProgressInput {
@@ -131,33 +141,67 @@ export interface ProgressInput {
   /** An active task's local clock, used for check-ins when Time spent is off or its clock is unavailable. */
   session?: { since: number; spent: number };
   now: number;
+  /** Do Not Disturb mutes the island pop now. */
   quiet: boolean;
+  /** PS 1.80: "Hold island check-ins" in the Do Not Disturb settings (settings.islandClock.dndHold). Off by default. */
+  dndHold?: boolean;
+  /** PS 1.80: private mode (settings.privateMode). */
+  privateMode?: boolean;
+}
+/** Where the task's time counts from: the recorded Time spent clock while it runs, else the active task's local clock. null: no
+ *  task being worked on, or no time to count. Shared by the check-ins and the island's timer and stopwatch (core/islandclock.ts). */
+export function workStart(i: Pick<ProgressInput, "trackOn" | "task" | "todo" | "spent" | "round" | "session" | "now">): { since: number; round: number; tracking: boolean } | null {
+  if (!i.task || i.task.dim || !i.todo || i.todo.done) return null;
+  const tracking = i.trackOn && i.spent !== null && Number.isFinite(i.spent);
+  const spent = tracking ? i.spent : i.session?.spent;
+  if (spent == null || !Number.isFinite(spent)) return null;
+  const since = Math.round(i.now - Math.max(0, spent));
+  const round = tracking ? i.round : i.session?.since;
+  return { since, round: Math.round(round ?? since), tracking };
 }
 /** null when check-ins are off, no task is active, or there is no time to count. */
 export function progressIsland(i: ProgressInput): ProgressIsland | null {
   const p = i.prefs;
-  if (!i.featureOn || !progressOn(p) || !i.task || i.task.dim || !i.todo || i.todo.done) return null;
-  const tracking = i.trackOn && i.spent !== null && Number.isFinite(i.spent);
-  const spent = tracking ? i.spent : i.session?.spent;
-  if (spent == null || !Number.isFinite(spent)) return null;
-  const every = everyFor(p, i.todo), est = tracking ? timerMin(i.todo) : 0;
+  if (!i.featureOn || !progressOn(p)) return null;
+  const w = workStart(i);
+  if (!w || !i.task || !i.todo) return null;
+  const every = everyFor(p, i.todo), est = w.tracking ? timerMin(i.todo) : 0;
   if (!every && !est) return null;
-  const since = Math.round(i.now - Math.max(0, spent));
-  const round = tracking ? i.round : i.session?.since;
-  return { id: i.task.id, title: i.task.title, since, round: Math.round(round ?? since), every, est, look: p.look,
-    on: progressOn(p), ask: offerDue(p), quiet: i.quiet, words: PROGRESS_WORDS };
+  const hold = i.dndHold === true;
+  return { id: i.task.id, title: i.task.title, since: w.since, round: w.round, every, est, look: p.look,
+    on: progressOn(p), ask: offerDue(p), quiet: i.quiet && hold, through: !hold, priv: i.privateMode === true, words: PROGRESS_WORDS };
 }
 
-/** Check-in clocks only, kept in memory and scoped to the open vault. No work history is written. */
-export function localProgressClock() {
+/** Check-in clocks only, scoped to the open vault. No work history is written. PS 1.80: `keep` (the main window's sessionStorage,
+ *  src/island.ts) holds them over a page reload in the same PS run, so a reload never starts the count again; it holds only task ids
+ *  and times, is gone when PS quits, and is cleared on sign out or a different account. */
+export interface ClockKeep { load(): unknown; save(v: unknown): void }
+export function localProgressClock(keep?: ClockKeep) {
   const starts = new Map<string, number>();
   let account: string | null = null;
+  try {
+    const v = keep?.load() as { a?: unknown; s?: unknown } | null | undefined;
+    if (v && typeof v.a === "string" && Array.isArray(v.s)) {
+      account = v.a;
+      for (const x of v.s.slice(0, 50)) if (Array.isArray(x) && typeof x[0] === "string" && x[0].length <= 64 && Number.isFinite(x[1])) starts.set(x[0], x[1]);
+    }
+  } catch { /* nothing kept */ }
+  let saved = "";
+  const persist = () => {
+    const v = account === null ? null : { a: account, s: [...starts] };
+    const j = JSON.stringify(v);
+    if (j === saved) return;
+    saved = j;
+    try { keep?.save(v); } catch { /* storage refused: in memory only */ }
+  };
   return (current: string | null, working: readonly string[], now: number): ReadonlyMap<string, number> => {
     if (account !== current || current === null) { starts.clear(); account = current; }
-    if (current === null) return starts;
-    const active = new Set(working);
-    for (const id of starts.keys()) if (!active.has(id)) starts.delete(id);
-    for (const id of active) if (!starts.has(id)) starts.set(id, now);
+    if (current !== null) {
+      const active = new Set(working);
+      for (const id of starts.keys()) if (!active.has(id)) starts.delete(id);
+      for (const id of active) if (!starts.has(id) || starts.get(id)! > now) starts.set(id, now);
+    }
+    persist();
     return starts;
   };
 }
@@ -190,8 +234,10 @@ export function buzzDue(p: ProgressIsland, now: number, done: ReadonlySet<string
   }
   if (!keys.length) return null;
   const leftMs = p.est > 0 ? p.est * 60_000 - el : null;
-  if (!p.on) return p.ask ? { kind: "offer", keys, minutes: Math.floor(el / 60_000), leftMs } : null;
-  return { kind: up ? "up" : "check", keys, minutes: Math.floor(el / 60_000), leftMs };
+  // PS 1.80: the total at this step (30 minutes, 1 hour, 1 hour 30 minutes), not the moment it got through.
+  const minutes = up ? p.est : p.every > 0 ? Math.floor(el / (p.every * 60_000)) * p.every : Math.floor(el / 60_000);
+  if (!p.on) return p.ask ? { kind: "offer", keys, minutes, leftMs } : null;
+  return { kind: up ? "up" : "check", keys, minutes, leftMs };
 }
 
 /** What keeps a due buzz from showing now. It is tried again a moment later, until GRACE_MS has passed. */
@@ -199,14 +245,15 @@ export interface BuzzBlock {
   islandOff: boolean;      // the island is switched off (Settings, Dynamic Island, Off)
   away: boolean;           // "Disappear for 30 minutes" or "for this meeting", or hidden with its grab line
   meeting: boolean;        // a meeting is on now (a real one: people or a call link)
+  priv: boolean;           // PS 1.80: private mode is on
   hidden: boolean;         // not on screen: over a full screen app where it does not show, or behind a protected app
   takeover: boolean;       // a Pomodoro break, a stand-up or another island moment holds the island
   busy: boolean;           // another card is out of the island (the shared queue)
   idle: boolean;           // the screen is asleep or locked
-  quiet: boolean;          // Do Not Disturb
+  quiet: boolean;          // Do Not Disturb with the island pop muted AND "Hold island check-ins" switched on
 }
 export function buzzBlocked(b: BuzzBlock): keyof BuzzBlock | null {
-  const order: (keyof BuzzBlock)[] = ["islandOff", "away", "hidden", "meeting", "quiet", "idle", "takeover", "busy"];
+  const order: (keyof BuzzBlock)[] = ["islandOff", "away", "hidden", "meeting", "priv", "quiet", "idle", "takeover", "busy"];
   return order.find((k) => b[k]) ?? null;
 }
 /** The question again after Esc or no answer: not before OFFER_AGAIN_MS. */

@@ -18,7 +18,10 @@ export type SlotPos = { x: number; y: number; w: number; h: number };
  *  "g:<feed>": another Google calendar the developer linked to this panel; "m:<account>": one account of the Mac's Calendar).
  *  of: a button dragged out of a panel (the Meetings panel's three) remembers the panel it came from.
  *  open (V1.57): a Time zones panel kept open by a click (unset: it opens on hover only), each copy on its own. */
-export type InstCfg = { cal?: string; of?: string; open?: boolean; /** PS 1.68: how many people the Squad Priority 1 panel shows (1 to 12) */ rows?: number };
+export type InstCfg = { cal?: string; of?: string; open?: boolean; /** PS 1.68: how many people the Squad Priority 1 panel shows (1 to 12) */ rows?: number;
+  /** PS 1.80 (core/travel.ts): where the Travel mode button was put on 1.80's first look, "row" (bottom left) or "card"
+   *  (the person's layout was moved, so the 1.80 card asks them to drag it to its place). */
+  place?: "row" | "card" };
 /** V1.55 adds, all optional so a record from before reads exactly as it did (core/tablayout.ts migration note):
  *  extra: the copies added from the Add panel gallery (ids "<kind>.<random>"), page: the page each panel sits on
  *  (unset: the main page), size: its size (unset: 1), cfg: its own settings. */
@@ -59,6 +62,9 @@ export const SLOTS: readonly SlotInfo[] = [
   { id: "series", label: "Series map" },
   { id: "numerology", label: "Numerology", red: true },
   { id: "meetings", label: "Meetings" },
+  // PS 1.80 Travel mode (core/travel.ts, views/Travel.tsx): the very bottom left, first in the row under Dimension X (the
+  // rest moves right). PS on a Mac only. A layout moved before 1.80 gets the 1.80 card instead of the button forced in.
+  { id: "travel", label: "Travel mode", ps: true },
   { id: "campaigns", label: "Campaign stats", red: true, off: !CAMPAIGNS_ON },   // core/features.ts
   { id: "dimx", label: "Dimension X" },
   { id: "rules", label: "Rule book", red: true },
@@ -182,6 +188,7 @@ export function cleanLayout(v: unknown): TabLayout {
     if (typeof q.cal === "string" && CAL.test(q.cal) && kindOf(id) === "meetings") c.cal = q.cal;
     if (q.open === true && kindOf(id) === "clocks") c.open = true;
     if (typeof q.rows === "number" && Number.isInteger(q.rows) && q.rows >= 1 && q.rows <= 12 && kindOf(id) === "squadp1") c.rows = q.rows;
+    if ((q.place === "row" || q.place === "card") && id === "travel") c.place = q.place;
     if (typeof q.of === "string" && isCopy(id) && KNOWN.get(kindOf(id))!.inner && real(q.of) && kindOf(q.of) === KNOWN.get(kindOf(id))!.inner) c.of = q.of;
     return Object.keys(c).length ? c : null;
   });
@@ -487,7 +494,7 @@ export function snapRect(r: Rect, others: Rect[], vw: number, vh: number, near =
 // 3. PS 1.71 (item 3): also a new top level field of the record, a newer value of a setting this build knows but cannot
 //    read (a calendar kind it has no word for) while this save leaves that panel's settings as they were, and a page id
 //    in a newer form. Nothing a newer build wrote is lost to an older build's save.
-const CFG_KNOWN = new Set(["cal", "of", "open", "rows"]);
+const CFG_KNOWN = new Set(["cal", "of", "open", "rows", "place"]);
 const TOP_KNOWN = new Set(["pos", "hidden", "at", "extra", "page", "size", "cfg"]);
 /** A copy or original this build cannot show (unknown here, or switched off in this build): never touched by a save. */
 const foreign = (id: string, carried: ReadonlySet<string>) => {

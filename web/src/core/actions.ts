@@ -1,6 +1,7 @@
 // Everything that changes data goes through here, so views stay simple.
 import type { Approval, AwareItem, ClientRec, CTask, DimxZone, Doc, Draft, Meeting, Payment, Reply, Pipeline, Preview, Project, ProjectPrivate, ProjectType, Settings, Suggestion, Tick, Todo, Update, WsMeta , ProjectDoc, Agenda, JournalEntry, Quote, Note, ScreenTimeApp, ScreenTimeDay, ScreenTimeDevice, StLine, TaskGroup } from "./model";
 import { DEFAULT_SETTINGS, newProject, stagesFor, uid, workingIdsOf } from "./model";
+import { workingNext } from "./islandwork";
 import { OLD_SCENES, movedId, newTaskRank, sortPrio, unrankedAfterMove } from "./prio";
 import { islandOnPatch } from "./islandon";
 import { patchIslandPrefs } from "./island";
@@ -1265,8 +1266,7 @@ export async function setWorkingOn(id: string | null, active?: boolean) {
       start = undefined;
       return null;
     }
-    const rest = ids.filter((x) => x !== id);
-    const next = start ? active === true ? [id, ...rest] : [...rest, id] : rest;
+    const next = workingNext(ids, id, start, active);   // core/islandwork.ts (tests/islandwork.test.ts)
     return { workingIds: next, workingOn: next[0] ?? null };
   });
   if (vaultStore.get().userId !== account) return;

@@ -37,6 +37,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SITE=YOUR_NETLIFY_SITE_ID
+# An approved shared rollout starts with its reviewed core draft PR. PS_RELEASE_PR can select its number.
+# Use PS_RELEASE_SCOPE=own only for an explicitly private-only rollout.
 # Options first, so a mistyped one stops before anything is built.
 APPFLAG=""; WAIT=""; FAST=""; DRY=""
 for a in "$@"; do case "$a" in --app) APPFLAG=1;; --wait) WAIT=1;; --fast) FAST=1;; --dry-run) DRY=1;; *) echo "unknown option $a (use --app, --wait, --fast and/or --dry-run)"; exit 1;; esac; done
@@ -83,7 +85,10 @@ fi
 
 # V1.69: the own update channel (empty: none, the public channel as before). A layer profile whose channel cannot be
 # used stops here: its build would follow the G Squad channel.
-OWN_URL=""; OWN_NAME=""
+OWN_URL=""; OWN_NAME=""; SHARED_PR=""
+# Managers prepare the reviewed draft export with the initial release approval.
+# PS_RELEASE_SCOPE=own is for a release explicitly limited to the private channel.
+case "${PS_RELEASE_SCOPE:-all}" in all|own) ;; *) echo "Unknown PS_RELEASE_SCOPE (all or own)"; exit 1;; esac
 if [ -f scripts/gsquad-follow.mjs ] && [ ! -f ps-layer/profile.json ]; then
   echo "STOP: this private release tree is missing its layer profile."
   exit 1
@@ -95,6 +100,17 @@ if [ -f ps-layer/profile.json ]; then
     echo "STOP: the private release requires the red profile on its own website."
     exit 1
   fi
+  if [ "$OWN_NAME" = red ] && [ "${PS_RELEASE_SCOPE:-all}" = all ]; then
+    if [ -n "$DRY" ]; then
+      SHARED_PR=dry-run
+      run node scripts/open-source/shared-release.mjs preflight "$VER_NOW"
+    else
+      SHARED_PR="$(node scripts/open-source/shared-release.mjs preflight "$VER_NOW")" || {
+        echo "Prepare the reviewed core export as a draft PR using the words approved at release kickoff, then retry. PS_RELEASE_PR can select its number."
+        exit 1
+      }
+    fi
+  fi
   if [ -z "$DRY" ]; then
     # Friends get this same number as the G Squad build (scripts/gsquad-follow.mjs, after the export): it must still be
     # free on core, or already the developer's own shared claim.
@@ -105,6 +121,10 @@ if [ -f ps-layer/profile.json ]; then
       exit 1
     fi
     if [ "$VER_NOW" = "$VER_OWN" ]; then
+      if [ -n "$SHARED_PR" ]; then
+        echo "The private copy of V$VER_NOW is already published. Complete or verify this same rollout with: node scripts/open-source/shared-release.mjs finish $VER_NOW"
+        exit 1
+      fi
       echo "STOP: V$VER_NOW is already live on your own channel. Every release needs a new number: node scripts/ps-version.mjs bump, commit ps-version.json, get the developer's yes on the What's new words, then release. Nothing was built."
       exit 1
     fi
@@ -317,26 +337,33 @@ step deploy netlify deploy --prod --dir=dist --site "$SITE"
 # that already happened; it says how to send it again.
 if [ -n "$OWN_URL" ]; then
   echo "Your own release: it went to your own update channel only, never to the G Squad channel on GitHub, so friends' PS never gets your build and yours never gets theirs."
-  # V1.69 (the developer, 19 Nov 2026: "No, friends too"): friends get this same version as the G Squad build (G Squad
-  # certificate, so their Macs keep Accessibility and Input Monitoring). Not done from here: the export pull request's
-  # words need the developer's yes and its diff a look (it must not undo the G Squad's own work on core).
-  echo "Friends get V$VER_NOW as the G Squad build in two steps: (1) export this version to core and merge that pull request (its words need the developer's yes; commits as the developer's GitHub identity, as the core checks want); (2) then: node scripts/gsquad-follow.mjs claim $VER_NOW"
+  if [ -n "$SHARED_PR" ]; then echo "Private channel published. Shared release is in progress."; fi
 else
-  step github node scripts/github-channel.mjs publish || echo "STOP: the GitHub channel was not updated, so PS V1.57 and newer do not see this release yet. Send it again: node scripts/github-channel.mjs publish"
+  step github node scripts/github-channel.mjs publish || { echo "STOP: the GitHub channel was not updated, so PS V1.57 and newer do not see this release yet. Send it again: node scripts/github-channel.mjs publish"; exit 1; }
 fi
 
+# Once the private deploy is live, a legacy Drive failure must not strand the shared rollout.
+DRIVE_RC=0
 if [ -n "$GOSOK" ] && [ -f ../phone/scripts/release.sh ]; then
-  run bash ../phone/scripts/release.sh --copy-staged-to-drive
+  run bash ../phone/scripts/release.sh --copy-staged-to-drive || DRIVE_RC=$?
 fi
 if [ "$KIND" = app ]; then
   # Google Drive, for older builds. V1.69 hotfix: signed for the same channel as the release (the developer's own: "red"), so the
   # Drive copy is never labelled for the G Squad channel. Drive only: nothing here goes to GitHub.
-  step drive env PS_UPDATE_CHANNEL="${OWN_NAME:-gsquad}" PS_FLAVOUR="$OWN_NAME" bash ../mac/release/publish.sh app dist-ps ../mac/build/PS.app
+  step drive env PS_UPDATE_CHANNEL="${OWN_NAME:-gsquad}" PS_FLAVOUR="$OWN_NAME" bash ../mac/release/publish.sh app dist-ps ../mac/build/PS.app || DRIVE_RC=$?
 else
   # Without --wait: an open PS on this Mac reloads itself to it within about 20 s (the developer asked for this release).
   [ -n "$WAIT" ] || step install bash ../mac/install-web.sh dist-ps
-  step drive env PS_UPDATE_CHANNEL="${OWN_NAME:-gsquad}" PS_FLAVOUR="$OWN_NAME" bash ../mac/release/publish.sh web dist-ps
+  step drive env PS_UPDATE_CHANNEL="${OWN_NAME:-gsquad}" PS_FLAVOUR="$OWN_NAME" bash ../mac/release/publish.sh web dist-ps || DRIVE_RC=$?
 fi
 [ -z "$WAIT" ] || echo "PS on this Mac was left as it is: it shows Update available in the gear within 30 minutes (or on Check) and updates when the developer clicks Update now."
+if [ -n "$SHARED_PR" ]; then
+  step shared node scripts/open-source/shared-release.mjs finish "$VER_NOW" "$SHARED_PR" || {
+    echo "Private channel published. Shared release incomplete. Resume with: node scripts/open-source/shared-release.mjs finish $VER_NOW"
+    exit 1
+  }
+fi
+if [ "$DRIVE_RC" -ne 0 ]; then echo "Legacy Drive copy needs a retry."; exit "$DRIVE_RC"; fi
 if [ -n "$DRY" ]; then echo "Dry run finished: nothing was built, signed, installed, deployed or sent."; exit 0; fi
+if [ "$OWN_NAME" = red ] && [ "${PS_RELEASE_SCOPE:-all}" = own ]; then echo "Private-only rollout complete for V$VER_NOW."; exit 0; fi
 echo "Released PS $(node -pe 'const v=JSON.parse(process.argv[1]); v.name+" · "+v.keyword' "$PSV"): website and PS are on the same code ($(cat dist-ps/version.json))."

@@ -12,6 +12,7 @@
 import { vaultStore, type Snapshot } from "./core/vault";
 import { settingsData } from "./core/select";
 import { saveSettings } from "./core/actions";
+import { countdownYes, dropGate } from "./endday";
 import { feature } from "./core/features";
 import { isRedAccount } from "./core/account";
 import { DEVICE_TZ } from "./core/tz";
@@ -96,17 +97,22 @@ export function dayView(s: Snapshot, now: number, where: Where = "web"): DayView
 
 // ---------- answers (from any device, any page) ----------
 let saving: Promise<void> = Promise.resolve();
-/** "Yes" or "15 more mins" (Esc too) for the end of day `key` (ISO). Only the end being asked about now is answered. */
-export function dayAnswer(act: "yes" | "snooze", key?: string | null) {
+/** "Yes" or "15 more mins" (Esc too) for the end of day `key` (ISO). Only the end being asked about now is answered.
+ *  PS 1.80: Yes ends the day for real (src/endday.ts closeDay: the Reset, then this answer), once per end of day, through the rule
+ *  check when the rule book has one (`checked`: it was just passed). The snooze only saves its answer, as before. */
+export function dayAnswer(act: "yes" | "snooze", key?: string | null, checked = false): Promise<unknown> | null {
   const s = vaultStore.get();
-  if (!dayOn(s)) return;
+  if (!dayOn(s)) return null;
   const now = Date.now();
   const v = dayView(s, now);
   const end = v.st.endKey;
-  if (!end || (key && key !== end)) return;
-  if (act === "snooze" && !v.st.asking) return;   // a snooze only from the card that is up
+  if (!end || (key && key !== end)) return null;
+  if (act === "snooze" && !v.st.asking) return null;   // a snooze only from the card that is up
+  if (act === "yes") { const r = countdownYes(end, checked); wake(); return r; }
+  dropGate(end);
   saving = saving.then(() => saveSettings({ cdAns: answer(v.ans, end, act, now) })).catch(() => {});
   wake();
+  return saving;
 }
 /** "Acknowledged" on a reminder: `slot` (ISO) or the one due now. */
 export function dayRemAck(slot?: string | null) {

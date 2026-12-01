@@ -1,6 +1,6 @@
 // PS, the Mac app: the To-do page on its own (no other pages), plus the floating Tab window.
 // Same code and same encrypted vault as the website; see src/ps.ts for the bridge.
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { TodoView } from "./Todo";
 import { PsSettingsView } from "./PsSettings";
 import { Overlay, TaskMap, closeAddTask, openMoreSettings, resetKeep, taskMapActions } from "./TaskMap";
@@ -13,7 +13,8 @@ import { PsTouchUnlock } from "./PsTouchUnlock";
 import { RuleBookHost } from "./RuleBook";
 import { Icon, useVault } from "../ui/kit";
 import { secondActions } from "./Second";
-import { SecondWindow } from "./SecondWindow";
+// PS 1.80: the Second Computer window (the Mac only) in its own file, so the website and the iPhone app do not load it.
+const SecondWindow = lazy(() => import("./SecondWindow").then((m) => ({ default: m.SecondWindow })));
 import { MacUpdateRow } from "./MacUpdate";
 import { putDrop } from "../second/drops";
 import { installDropZones } from "../second/dragzone";
@@ -78,7 +79,7 @@ export function PsSecondWindow() {
   const tab = location.hash.replace(/^#/, "") || undefined;
   if (s.status !== "unlocked") return <div className="sw-locked">{appName()} is locked. Unlock it to use Second Computer.</div>;
   if (!secondOnSnap(s)) return null;   // PS 1.65: everyone's, once switched on (core/secondswitch.ts); the developer's alone V1.42 to V1.64
-  return <SecondWindow s={s} initial={tab} />;
+  return <Suspense fallback={null}><SecondWindow s={s} initial={tab} /></Suspense>;
 }
 
 // The see-through window that floats over every app while Tab is held. It holds no keys:
@@ -158,7 +159,7 @@ export function PsOverlay() {
     taskMapActions.waTemplate = async (chatId, name, language) => psPost({ type: "looks", patch: { waOp: { op: "template", chatId, name, language } } });
     taskMapActions.waDone = async (chatId) => psPost({ type: "looks", patch: { waOp: { op: "done", chatId } } });
     taskMapActions.workStyle = async (style) => psPost({ type: "workStyle", style });
-    taskMapActions.reset = async (id) => psPost({ type: "reset", id });
+    taskMapActions.reset = async (id, key) => psPost({ type: "reset", id, ...(key ? { key } : {}) });
     taskMapActions.undoReset = async (id) => psPost({ type: "resetUndo", id });
     taskMapActions.notifyPref = async (on) => psPost({ type: "notifyPref", on });
     taskMapActions.stHours = async (v) => psPost({ type: "stHours", v });

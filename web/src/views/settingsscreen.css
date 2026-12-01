@@ -40,6 +40,9 @@
 
 /* ---------- body: the side menu and the page ---------- */
 .gs-win .cs-content { grid-template-columns: minmax(0, 1fr); }
+/* PS 1.80 (the developer: hovering the minimise button shaded the whole background): the body keeps the one steady tint it showed
+   while the pointer was over it. It used to come from G Squad's .gs-main button rule and changed with :hover. */
+.gs-win .gs-main { background: color-mix(in srgb, var(--k-acc, #EC4E86) 32%, transparent); text-align: left; }
 .gs-main { min-height: 0; display: grid; grid-template-columns: var(--gs-nav) minmax(0, 1fr); column-gap: calc(30px * var(--k-dn, 1)); }
 .gs-nav { min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: calc(2px * var(--k-dn, 1));
   padding: calc(20px * var(--k-dn, 1)) calc(14px * var(--k-dn, 1)) calc(28px * var(--k-dn, 1)) 0; border-right: 1px solid var(--gs-line); }

@@ -53,12 +53,26 @@ function view(s: Snapshot): FitView {
   const next = program ? nextDay(program, workouts, prefs.lock) : null;
   return { ready: s.status === "unlocked", prefs, prefsId: prefsDocs[0]?.id ?? null, programs, program, workouts, open, next };
 }
+// PS 1.80 (speed): the view is worked out once per vault snapshot, not on every call. fitnessNow() is asked from many places
+// (the Gym, Scan, sleep, Do Not Disturb, the squad) and each call went through every record, normalised every workout
+// and sorted them again. A snapshot is never changed in place, so the same one gives the same view; after 30 s it is
+// worked out again anyway, as "the workout in progress" depends on the clock.
+// Held weakly, by the snapshot itself: once the vault lets a snapshot go (a lock, a sign out, the next change) its view
+// goes with it, so no decrypted record stays reachable from here after a lock.
+const memo = new WeakMap<Snapshot, { at: number; v: FitView }>();
+function viewOf(s: Snapshot): FitView {
+  const now = Date.now(), m = memo.get(s);
+  if (m && now - m.at < 30_000 && now >= m.at) return m.v;
+  const v = view(s);
+  memo.set(s, { at: now, v });
+  return v;
+}
 /** Everything Fitness shows, from the open vault. */
 export function useFitness(): FitView {
   const s = useVault();
-  return useMemo(() => view(s), [s]);
+  return useMemo(() => viewOf(s), [s]);
 }
-export const fitnessNow = () => view(vaultStore.get());
+export const fitnessNow = () => viewOf(vaultStore.get());
 
 // ---------- writes, one at a time (put encrypts before the new copy lands in memory) ----------
 // Each one is saved on this device first (put: the vault's encrypted outbox, kept in IndexedDB), and only then is a

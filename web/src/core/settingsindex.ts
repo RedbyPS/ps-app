@@ -19,7 +19,7 @@ export { norm, stem };
 
 /** Where PS is running: on a Mac (the Tab list), the website, or the phone (PS GOS and the iPhone web app). */
 export type Where = "mac" | "web" | "phone";
-export type GroupId = "friend" | "list" | "controls" | "looks" | "notify" | "remind" | "chkremind" | "telegram" | "api" | "time" | "shortcuts" | "keys" | "island" | "mac" | "screenrec" | "sync" | "privacy" | "fitness" | "pomodoro" | "standup" | "posture" | "sleep" | "sentry" | "gsquad" | "phone" | "about" | "assistant" | "power" | "countdown";
+export type GroupId = "friend" | "list" | "controls" | "looks" | "notify" | "remind" | "chkremind" | "telegram" | "api" | "time" | "shortcuts" | "keys" | "island" | "mac" | "screenrec" | "sync" | "privacy" | "fitness" | "pomodoro" | "standup" | "posture" | "sleep" | "sentry" | "travel" | "gsquad" | "phone" | "about" | "assistant" | "power" | "countdown";
 /** What a setting opens instead of a row in Settings: a screen of its own. */
 export type Go = "fitness" | "security" | "dnd" | "gsquad" | "sleepSettings" | "phone" | "vault" | "macApp";
 
@@ -115,6 +115,8 @@ export const GROUPS: SetGroup[] = [
   { id: "sleep", label: "Sleep mode", line: "Sleep mode has its own settings", icon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" },
   // V1.48 Sentry mode (core/sentry.ts): the gear on the AI button opens this group. Every Mac, public and private.
   { id: "sentry", label: "Sentry mode", line: "Lock your Mac and keep AI jobs running", on: ["mac"], icon: "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM8.5 12s1.3-2.5 3.5-2.5 3.5 2.5 3.5 2.5-1.3 2.5-3.5 2.5-3.5-2.5-3.5-2.5z" },
+  // PS 1.80 Travel mode (core/travel.ts, views/Travel.tsx): right click the button, Settings opens this group. Every Mac.
+  { id: "travel", label: "Travel mode", line: "Wi-Fi and Bluetooth off, and a restart after 2 hours locked", on: ["mac"], icon: "M21 15.5v-2l-8-5V3.5a1 1 0 0 0-2 0v5l-8 5v2l8-2.5v5l-2 1.5V21l3-1 3 1v-1.5l-2-1.5v-5z" },
   { id: "gsquad", label: "G Squad", line: "What your squad can see", icon: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4.5-6.5" },
   { id: "phone", label: "This phone", line: "How the list opens, haptics, your Macs", on: ["phone"], icon: "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2" },
 ];
@@ -171,6 +173,8 @@ export const SETTINGS: SetEntry[] = [
   { id: "mouse-trail", group: "looks", name: "Mouse trail", line: "What follows your mouse over your tasks: the soft Glow, sparks, lightning, a blade and more.", on: NOT_PHONE, words: ["mouse", "cursor", "pointer", "trail", "hover", "follow", "effect", "effects", "sparks", "lightning", "sparkler", "fire", "blade", "sword", "katana", "comet", "neon", "laser", "orb", "embers", "stardust", "bubbles", "snow", "rainbow", "pixels", "particles", "shadow", "spotlight", "glow"] },
   { id: "transparency", group: "looks", name: "List transparency", line: "How much of your screen shows through the list.", on: MAC, words: ["transparent", "transparency", "glass", "see through", "opacity", "opaque", "blur", "backdrop", "clear"] },
   { id: "overdue-tab", group: "looks", name: "Overdue card", line: "The Overdue card at the bottom right: its colour, its text colour and an effect like lightning.", words: ["overdue", "late", "missed", "due", "past due", "bottom right", "tab", "card", "colour", "color", "text colour", "text color", "red", "effect", "lightning", "glow", "pulse", "shimmer", "fire", "embers", "alarm", "flash"] },
+  // PS 1.80 (the developer, 1 Dec 2026): a colour, a text colour and a video for the Meetings, Emails and other panels (core/panellook.ts).
+  { id: "panel-colours", group: "looks", name: "Panel colours", line: "A colour, a text colour and a video for Meetings, Emails and the other panels. Pick which panels get it.", words: ["panel", "panels", "secondary", "meetings", "emails", "mail", "time zones", "colour", "color", "text colour", "text color", "tint", "orange", "pink", "video", "crop", "trim", "loop", "apply to", "phone", "contrast"] },
   { id: "outline", group: "looks", name: "Outline", line: "The frame drawn round the Priority 1 group.", words: ["p1", "priority", "border", "frame", "box"] },
   // PS 1.73 (the developer, 21 Nov 2026): the box round two or more tasks on one priority (core/prio.ts lvLook), Plain by default.
   { id: "prio-groups", group: "looks", name: "Priority groups", line: "The box round two or more tasks on the same priority: its colour and effects. Plain by default.", words: ["p2", "p3", "priority", "priority 2", "priority 3", "group", "groups", "box", "frame", "outline", "colour", "color", "effects", "glow", "plain"] },
@@ -188,7 +192,7 @@ export const SETTINGS: SetEntry[] = [
   { id: "rain-amount", group: "looks", name: "How much rain", line: "From a few drops to a downpour. Shown while rain is on.", more: true, parent: "rain", words: ["rain", "amount", "heavy", "light"] },
 
   // ---------- Notifications and Do Not Disturb ----------
-  { id: "dnd", group: "notify", name: "Do Not Disturb and focus modes", line: "Focus modes, their schedules and who gets through.", go: "dnd", words: ["dnd", "focus", "quiet", "silence", "silent", "mute", "schedule", "deep work", "calls", "do not disturb", "moon", "focus mode", "modes", "sleep focus", "who gets through", "senders", "allow"] },
+  { id: "dnd", group: "notify", name: "Do Not Disturb and focus modes", line: "Focus modes, their schedules and who gets through.", go: "dnd", words: ["dnd", "focus", "quiet", "silence", "silent", "mute", "schedule", "deep work", "calls", "do not disturb", "moon", "focus mode", "modes", "sleep focus", "who gets through", "senders", "allow", "moon on the island", "island moon", "check-ins", "island check-ins", "hold check-ins"] },
   { id: "popups", group: "notify", name: "Notification pop-ups", line: "A small pop-up when Claude updates your vault or the calendar refreshes.", words: ["notifications", "alerts", "toast", "popup", "history"] },
   // V1.53: every PS user, and other AI tools too (views/AiDone.tsx, ps-mac Sources/AiDone.swift).
   { id: "ai-done", group: "notify", name: "AI chat finished cards", line: "The AI's own message or a plain card when a Claude Code, Codex, Gemini or Cursor chat ends.", on: MAC, words: ["claude", "claude code", "codex", "openai", "chatgpt", "gemini", "cursor", "ai", "chat", "finished", "done", "hook", "notification", "disappear", "by themselves", "timer", "seconds", "stays", "auto hide", "message", "messages", "ai messages", "plain"] },
@@ -295,7 +299,7 @@ export const SETTINGS: SetEntry[] = [
   // PS 1.67 Hatch: the start animation (ps-mac Hatch.swift, views/PsSettings.tsx StartAnimationSection). This Mac, on unless switched off.
   // PS Cake (the developer, 21 Nov 2026): the switch now governs the boot animation (ps-mac Cake.swift), one of three scenes at random.
   // PS 1.77 progress check-ins and task timers (core/islandprogress.ts, views/IslandProgressSettings.tsx): on by default.
-  { id: "island-progress", group: "island", name: "Progress check-ins", line: "The island checks in while you work on a task, and counts down a task with an expected time. No sound.", on: MAC, words: ["progress", "check in", "check-in", "checkin", "buzz", "nudge", "remind", "every 30 minutes", "interval", "how long", "working on", "timer", "countdown", "count down", "expected time", "estimate", "ring", "sand timer", "hourglass", "time left", "line", "shake", "middle", "off", "turn off", "disable"] },
+  { id: "island-progress", group: "island", name: "Progress check-ins", line: "The island checks in while you work on a task, and counts down a task with an expected time. No sound.", on: MAC, words: ["progress", "check in", "check-in", "checkin", "buzz", "nudge", "remind", "every 30 minutes", "interval", "how long", "working on", "timer", "countdown", "count down", "expected time", "estimate", "ring", "sand timer", "hourglass", "time left", "line", "shake", "middle", "off", "turn off", "disable", "stopwatch", "turn on timer", "timer design", "do not disturb", "dnd", "detach", "move timer"] },
   { id: "start-animation", group: "island", name: "Start animation", line: "Shows the release name in one of three scenes whenever the app opens. Press Esc to skip.", on: MAC, words: ["start", "startup", "launch", "opens", "animation", "intro", "hatch", "icon", "logo", "splash", "off", "turn off", "disable", "boot", "cake", "night drive", "harbor", "city"] },
   // PS 1.60 (pull request 12a, views/ScreenRec.tsx): one block with every choice; the rows below are only found by the search.
   { id: "screenrec", group: "screenrec", name: "Screen recording", line: "Record calls. Off until you switch it on: PS asks macOS for nothing while it is off.", on: MAC, sr: true,
@@ -427,6 +431,15 @@ export const SETTINGS: SetEntry[] = [
     words: ["sentry", "sleep", "sleep mode", "night", "restart", "reboot", "bfu", "stolen", "timer", "hours", "auto restart", "unlock"] },
   { id: "sentry-lid", group: "sentry", name: "Keep awake with the lid closed", line: "On by default. Keeps AI jobs running with the lid shut.", on: MAC,
     words: ["sentry", "sentry mode", "ai", "lid", "closed", "clamshell", "shut", "bag", "awake", "sleep", "heat", "hot"] },
+  // ---------- Travel mode (PS 1.80, views/Travel.tsx; right click the button, Settings) ----------
+  { id: "travel-status", group: "travel", name: "Travel mode", line: "On or off, and your radios right now. Turning it off asks for your Mac password.", on: MAC,
+    words: ["travel", "travel mode", "plane", "flight", "airport", "wifi", "wi-fi", "bluetooth", "radios", "airplane", "security", "restart", "bfu"] },
+  { id: "travel-timer", group: "travel", name: "Restart after", line: "A Mac left locked this long in Travel mode restarts by itself. 2 hours by default.", on: MAC,
+    words: ["travel", "travel mode", "restart", "reboot", "timer", "hours", "locked", "stolen", "lost", "bfu"] },
+  { id: "travel-radios", group: "travel", name: "Switch off", line: "The radios Travel mode switches off when it comes on.", on: MAC,
+    words: ["travel", "travel mode", "wifi", "wi-fi", "bluetooth", "radios", "airplane", "flight"] },
+  { id: "travel-button", group: "travel", name: "Show the button", line: "Bottom left of your Tab screen. Right click it to remove it.", on: MAC,
+    words: ["travel", "travel mode", "button", "plane", "remove", "bring back", "show", "hide"] },
   // Auto approve (the developer's friend, 12 Nov 2026; views/AutoApprove.tsx, ps-mac AutoApprove.swift): in AI mode, Sleep mode or always.
   { id: "auto-approve", group: "sentry", name: "Auto approve", line: APPROVE_LINE, on: MAC,
     words: ["auto approve", "approve", "permission", "permissions", "prompt", "yes", "allow", "accept", "claude", "claude code", "codex", "terminal", "skip permissions", "dangerously", "ai mode", "sleep mode", "always", "hook", "keep going"] },

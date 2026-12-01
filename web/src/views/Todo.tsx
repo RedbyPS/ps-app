@@ -5,13 +5,13 @@ import { AgendaCard } from "./Agenda";
 import { QuotesCard } from "./Quotes";
 import { SeriesMap } from "./SeriesMap";
 import { AutoResetSetting } from "./AutoReset";
+import { EOD_WORDS, closeDay, endDayAsk, endKeyNow, undoEndDay } from "../endday";
 import { resetAtOf, resetAtWords } from "../core/resetday";
 import { ScreenTimeCard } from "./ScreenTime";
 import { Overlay } from "./TaskMap";
-import { endDayGate } from "../rulegate";
 import { workingIdsOf, type Doc, type Todo } from "../core/model";
 import { clientViews, settingsData, todos } from "../core/select";
-import { addTodo, deleteTodo, pushTodo, resetTodos, saveSettings, setTodoOrder, setWorkingOn, toggleTodo, updateTodo } from "../core/actions";
+import { addTodo, deleteTodo, pushTodo, saveSettings, setTodoOrder, setWorkingOn, toggleTodo, updateTodo } from "../core/actions";
 import { useDragOrder } from "../ui/dragOrder";
 import { RepeatPicker, StreakBadge } from "../ui/RepeatPicker";
 import { draftOf, isDueNow, isEveryDay, patchOf, repeatLabel, type RepeatDraft } from "../core/repeat";
@@ -45,11 +45,15 @@ export function useClientOptions(): ClientOpt[] {
 /** The Reset button: daily tasks stay and get unticked, finished one-offs are cleared. Always undoable. */
 export function ResetButton({ small, label = "Reset list" }: { small?: boolean; label?: string }) {
   const [busy, setBusy] = useState(false);
-  const run = async () => {
+  // `key`: the end of day this press is for (endKeyNow, read at the press): a rule check passed later, or a Try again,
+  // still closes that one and never the day after it.
+  const run = async (key: string | null) => {
     setBusy(true);
     try {
-      const undo = await resetTodos();
-      toast("List reset", { label: "Undo", run: () => { void undo().then(() => toast("Reset undone")); } }, 8000);
+      // PS 1.80 (src/endday.ts): the same day close as the sunset button and the countdown's Yes. A failure is said, never lost.
+      const r = await closeDay({ via: "button", ...(key ? { key } : {}) });
+      if (!r.ok) toast(r.msg || EOD_WORDS.failed, { label: EOD_WORDS.retry, run: () => void run(key) }, 10000);
+      else toast("List reset", { label: "Undo", run: () => { void undoEndDay(r.id).then(() => toast("Reset undone"), () => toast("Undo did not work. Try again.")); } }, 8000);
     } finally {
       setBusy(false);
     }
@@ -57,7 +61,7 @@ export function ResetButton({ small, label = "Reset list" }: { small?: boolean; 
   return (
     <button
       className={small ? "btn ghost sm" : "btn primary td-reset"}
-      onClick={() => endDayGate("docked", () => void run())}
+      onClick={() => { const key = endKeyNow(); endDayAsk("docked", () => void run(key)); }}
       disabled={busy}
       title="Unticks your daily tasks and clears finished one-offs. Unfinished one-offs stay."
     >

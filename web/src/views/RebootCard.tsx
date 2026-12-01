@@ -165,10 +165,13 @@ export function RebootCard({ title = "Auto reboot" }: { title?: string }) {
 
           {r.mode !== "off" && (
             <div className="stack tight">
-              <button className="btn ghost sm" style={{ justifySelf: "start" }} disabled={!!s?.testOnce} onClick={() => psPost({ type: "reboot:test" })}>
+              {/* PS 1.80: with Travel mode on over Watch only, the helper runs Active, so a test would be a real restart
+                  after 5 minutes locked. The Mac refuses it (AutoReboot.testOnce); the card says why. */}
+              <button className="btn ghost sm" style={{ justifySelf: "start" }} disabled={!!s?.testOnce || (!!r.travel && r.mode !== "active")} onClick={() => psPost({ type: "reboot:test" })}>
                 {s?.testOnce ? "Test ready: lock this Mac" : "5 minute test"}
               </button>
-              <small className="hint">The next countdown is 5 minutes, once. {r.mode === "watch" ? "In Watch only it just logs." : "Save your work first."}</small>
+              <small className="hint">{r.travel && r.mode !== "active" ? "Travel mode is on, so a test would restart this Mac for real. Turn Travel mode off to test."
+                : <>The next countdown is 5 minutes, once. {r.mode === "watch" ? "In Watch only it just logs." : "Save your work first."}</>}</small>
             </div>
           )}
         </>

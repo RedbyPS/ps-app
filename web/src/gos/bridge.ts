@@ -232,7 +232,9 @@ function onMessage(m: Record<string, unknown>) {
     case "remember":
       // Derived keys from the Keystore after the fingerprint, in memory only.
       if (typeof m.username === "string" && typeof m.auth === "string" && typeof m.kek === "string") {
-        void unlockOnDevice(m.username, m.auth, m.kek).then(() => { gosPost({ type: "log", text: "fingerprint sign in: ok" }); gosPhoneCheck(String(m.username)); }).catch((e: unknown) => {
+        // PS 1.80: how long the open took and when, for the shell's log (timings only, never data; ps-gos StartAhead.kt).
+        const t0 = performance.now();
+        void unlockOnDevice(m.username, m.auth, m.kek).then(() => { gosPost({ type: "log", text: `fingerprint sign in: ok (open ${Math.round(performance.now() - t0)} ms, ${Math.round(performance.now())} ms after the page started)` }); gosPhoneCheck(String(m.username)); }).catch((e: unknown) => {
           const msg = e instanceof Error ? e.message : "";
           gosPost({ type: "log", text: `fingerprint sign in failed: ${msg.slice(0, 120)}` });
           if (/wrong username or passphrase|no vault keys/i.test(msg)) gosPost({ type: "remember:forget" });

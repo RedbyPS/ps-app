@@ -17,49 +17,21 @@ import SwiftUI
 
 // MARK: - the timer looks beside the task
 
-/** Ring, sand timer or the time left, beside the task's name (the line look is ProgressLine, under it). */
-struct ProgressMark: View {
-  @ObservedObject var m: IslandModel
-  var color: Color
-  var size: CGFloat
-  var body: some View {
-    if let p = m.st.progress, ProgressMark.shows(m, p), p.look != "line" {
-      TimelineView(.periodic(from: .now, by: 1)) { ctx in
-        let now = ctx.date.timeIntervalSince1970
-        if IslandProgressCore.timerShows(p, now: now) {
-          let f = IslandProgressCore.frac(p, now: now), d = max(10, size - 0.5)
-          switch p.look {
-          case "sand": SandTimer(frac: f, turn: IslandProgressCore.turnsOver(p, now: now), color: color).frame(width: d * 0.78, height: d)
-          case "text": Text(IslandProgressCore.leftShort(IslandProgressCore.left(p, now: now) ?? 0))
-            .font(.system(size: max(9.5, size - 1.5), weight: .bold).monospacedDigit()).foregroundColor(color).fixedSize()
-          default: ProgressRing(frac: f, color: color, line: max(1.6, d / 6.5)).frame(width: d, height: d)
-          }
-        }
-      }
-      .accessibilityLabel("Time left on this task")
-      .transition(.opacity)
-    }
-  }
-  /** Only for the island's own task while it is being worked on (not a dimmed next up task, not right after a tick). */
-  static func shows(_ m: IslandModel, _ p: ProgressIn) -> Bool {
-    guard let t = m.st.task, t.id == p.id, !t.dim, m.ticked == nil, p.on, p.est > 0 else { return false }
-    return true
-  }
-}
+// PS 1.80: the timer and stopwatch beside the task are IslandTimerDock.swift (IslandClockSlot, on the island's far right, with
+// 20 designs). Only the Line design stays here, under the task's name, because it belongs to the words.
 
-/** The line look: under the task's name, from full width to nothing (it shrinks to its left end). */
+/** The Line timer design: under the task's name, from full width to nothing (it shrinks to its left end). */
 struct ProgressLine: View {
   @ObservedObject var m: IslandModel
+  @ObservedObject var c = IslandTimerDock.shared
   var color: Color
   var body: some View {
-    if let p = m.st.progress, p.look == "line", ProgressMark.shows(m, p) {
+    if let k = c.clock, c.showsHere(m), k.shows == .timer, k.timer == "line" {
       TimelineView(.periodic(from: .now, by: 1)) { ctx in
-        let now = ctx.date.timeIntervalSince1970
+        let f = IslandClockCore.left(k, now: ctx.date.timeIntervalSince1970)
         GeometryReader { g in
-          if IslandProgressCore.timerShows(p, now: now) {
-            Capsule().fill(color).frame(width: max(0, g.size.width * CGFloat(IslandProgressCore.frac(p, now: now))), height: 2)
-              .animation(.linear(duration: 1), value: IslandProgressCore.frac(p, now: now))
-          }
+          Capsule().fill(color).frame(width: max(0, g.size.width * CGFloat(f)), height: 2)
+            .animation(.linear(duration: 1), value: f)
         }
         .frame(height: 2)
       }
@@ -238,11 +210,18 @@ final class IslandProgress {
   private var closing = false
   /// The buzzes already shown or skipped (kept for a restart, so the same check-in never comes twice).
   private var done = Set<String>(UserDefaults.standard.stringArray(forKey: "island.progress.done") ?? [])
+  /// PS 1.80 diagnostics: the last reason a due check-in waited (logged once per change, never a title or an id).
+  private var lastGate: String?
+  private var waitingKey: String?
   private let offerKey = "island.progress.askedAt"
 
   /** The page's part of the island state (nil: nothing to count). */
   func update(_ next: ProgressIn?) {
-    if let p, next?.id != p.id || next?.quiet == true { hideImmediately() }
+    if let p, next?.id != p.id || next?.quiet == true || next?.priv == true { hideImmediately() }   // PS 1.80: private mode puts an open card away
+    // PS 1.80 diagnostics: when counting starts, stops or changes task (numbers only, never a title or an id).
+    if (next == nil) != (p == nil) || next?.id != p?.id {
+      psLog(next.map { "PS island check-in: counting, every \($0.every) min, expected time \($0.est > 0 ? "set" : "none"), \($0.on ? "on" : $0.ask ? "first card due" : "off")\($0.quiet ? ", held by Do Not Disturb" : $0.through && DND.shared.mutes("island") ? ", through Do Not Disturb" : "")\($0.priv ? ", held by private mode" : "")" } ?? "PS island check-in: nothing to count")
+    }
     p = next
     if next == nil { timer?.invalidate(); timer = nil; return }
     if timer == nil {
@@ -263,9 +242,19 @@ final class IslandProgress {
   private func check() {
     guard let p, !isOpen, ProcessInfo.processInfo.environment["PS_SELFTEST"] == nil else { return }
     let now = Date().timeIntervalSince1970
-    guard let b = IslandProgressCore.due(p, now: now, done: done) else { return }
+    guard let b = IslandProgressCore.due(p, now: now, done: done) else {
+      if waitingKey != nil { psLog("PS island check-in: skipped, still held \(Int(IslandProgressCore.grace / 60)) min after it was due (\(lastGate ?? "unknown"))") }
+      waitingKey = nil; lastGate = nil
+      return
+    }
     if b.kind == .offer && !IslandProgressCore.askAgain(lastShown: UserDefaults.standard.object(forKey: offerKey) as? Double, now: now) { mark(b.keys); return }
-    if IslandProgressCore.blocked(blockNow(p, now: now)) != nil { return }
+    let gate = IslandProgressCore.blocked(blockNow(p, now: now))
+    if waitingKey != b.keys[0] || gate != lastGate {
+      psLog(IslandProgressCore.gateLine(gate, kind: b.kind, late: now - p.since - Double(b.minutes) * 60))
+      waitingKey = b.keys[0]; lastGate = gate
+    }
+    if gate != nil { return }
+    waitingKey = nil; lastGate = nil
     let id = "progress:\(b.keys[0])"
     let o = IslandQueue.shared.enqueue(id: id, kind: "progress", priority: .normal, ttl: 60,
                                        show: { [weak self] in self?.show(p, b, queue: id) },
@@ -283,7 +272,8 @@ final class IslandProgress {
       away: isl.awayNow,
       hidden: isl.shapeOnScreen() == nil,
       meeting: IslandAwayCore.current(st.meets, now: now)?.real == true,
-      quiet: p.quiet || DND.shared.mutes("island"),
+      priv: p.priv || st.priv,   // PS 1.80: private mode holds check-ins (the page's flag, or the island state's own)
+      quiet: IslandProgressCore.dndHolds(p, macMutes: DND.shared.mutes("island")),
       idle: MacState.locked() || isl.progressScreenAsleep,
       takeover: isl.model.timerOn || isl.model.popping != nil || isl.model.dragging || isl.model.editing || BigIslandWindow.shared.isOpen,
       busy: IslandQueue.shared.activeId != nil)
@@ -300,7 +290,7 @@ final class IslandProgress {
     let now = Date().timeIntervalSince1970
     let t = title ?? Island.shared.model.st.task.map { $0.title } ?? "Your task"
     let p = ProgressIn(id: "test", title: t, since: now - 30 * 60, roundMs: now * 1000, every: 30, est: 45,
-                       look: IslandProgressCore.looks.contains(look) ? look : "ring", on: true, ask: false, quiet: false)
+                       look: IslandProgressCore.looks.contains(look) ? look : "ring", on: true, ask: false, quiet: false, through: false)
     let b = IslandProgressCore.Buzz(kind: .check, keys: [], minutes: 30, left: 15 * 60)
     let id = "progress:test:\(Int(now))"
     let o = IslandQueue.shared.enqueue(id: id, kind: "progress", priority: .normal, ttl: 30, show: { [weak self] in self?.show(p, b, queue: id) },
@@ -349,7 +339,9 @@ final class IslandProgress {
       mark(b.keys)
     }
     cancelAll(); closing = false; isOpen = true; queueId = queue
-    let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    // PS 1.80: let through Do Not Disturb, it comes calmly (no shake, no flight), as with Reduce motion.
+    let reduce = IslandProgressCore.calm(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, through: p.through,
+                                         dndOn: DND.shared.mutes("island"))
     let plan = IslandProgressCore.plan(reduceMotion: reduce)
     m.reduce = reduce; m.title = p.title; m.lines = IslandProgressCore.lines(p, b); m.words = p.words; m.progress = p
     m.accent = isl.model.st.notchLook.tinted ? isl.model.st.notchLook.accent : Color(red: 0.93, green: 0.31, blue: 0.53)

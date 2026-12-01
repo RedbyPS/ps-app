@@ -1,7 +1,7 @@
 // The Tasks column of the Clients screen (PS 1.73): the project's tasks, which are ordinary to-do tasks with the client on them,
 // so ticking one here ticks it in the list too. Each lands in the normal list by itself on its day at the day end (the developer's rules,
 // core/clientwork.ts): weekday chips for repeating ones, a date for one day ones, a deadline with its own do date, P1.
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { CalEvent, ClientRec, Doc, Todo } from "../core/model";
 import { addClientTodo, editClientTodo, removeClientTodo, tickClientTodo, type TaskInput } from "../core/clientsact";
 import {
@@ -20,6 +20,8 @@ import { PriorityPicker } from "../views/PriorityPicker";
 import { AddTime } from "../views/TimeEstimate";
 import { DraftRemindPop, reminderWords, useTaskReminder, TaskReminderEditor } from "../views/TaskRemind";
 import { I, Pop } from "./bits";
+import { crmSound, fxLeave, fxSaved, fxTick, rowEl, useRowEntry } from "./rowfx";
+import { sfx } from "../ui/sfx";
 
 type Kind = "repeat" | "date" | "deadline";
 export interface Call { ev: CalEvent; who: string | null }
@@ -72,11 +74,32 @@ export function Tasks({ clientId, projectId, list, day, endHm, dayLine, call, sa
   const [every, setEvery] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const openId = prep ?? open;
+  // PS 1.80 (the developer: "right click a task and choose Edit or Delete"): the row menu, by task id, so it acts on that task after a
+  // scroll or a sync; a task gone meanwhile closes it.
+  const [menu, setMenu] = useState<string | null>(null);
+  const rows = useRef<HTMLDivElement>(null);
+  const latest = useRef(list);
+  latest.current = list;
+  useRowEntry(rows, list.map((d) => d.id));
+  useEffect(() => { if (menu && !list.some((d) => d.id === menu)) setMenu(null); }, [list, menu]);
+  const setOpenFx = (id: string | null) => { if ((id ?? null) !== (open ?? null)) crmSound(id ? "open" : "close"); setOpen(id); };
+  /** Delete from the row menu or the task box: the task leaves the CRM and the to-do list (one record), and a failure is said. */
+  const removeTask = (id: string) => {
+    const d = latest.current.find((x) => x.id === id);
+    setMenu(null);
+    if (!d) { say("That task is gone already."); return; }
+    if (open === id) setOpen(null);
+    fxLeave(rowEl(rows.current, id), (restore) => {
+      removeClientTodo(id).then(() => say(`${d.data.title} deleted. It is gone from your to-do list too.`),
+        (e) => { restore(); say(e instanceof Error && e.message ? e.message : "Could not delete the task. Try again."); });
+    });
+  };
   const patch = patchOf({ ...add, title }, day);
   const doAdd = async () => {
     if (!patch.title || busy) return;
     setBusy(true);
     try {
+      crmSound("add");
       await addClientTodo(clientId, projectId, {
         ...patch, ...(notes.trim() ? { notes: notes.trim() } : {}), ...(est === null ? {} : { est }),
         ...(every === null ? {} : { checkEvery: every }), ...(rem ? { reminder: rem } : {}),
@@ -95,7 +118,7 @@ export function Tasks({ clientId, projectId, list, day, endHm, dayLine, call, sa
       <div className="clw-col-h"><b>TASKS FOR YOUR LIST</b><span>{list.filter((d) => !d.data.done).length || ""}</span></div>
       <div className="clw-col-hint">These go into your to-do list on their day.</div>
       <div className="clw-dayline">{dayLine}</div>
-      <div className="clw-rows">
+      <div className="clw-rows" ref={rows}>
         {!list.length && <div className="clw-empty">No tasks for this project yet.</div>}
         {list.map((d) => {
           const priority = taskPriority(d, listRanked, priorities);
@@ -103,7 +126,9 @@ export function Tasks({ clientId, projectId, list, day, endHm, dayLine, call, sa
           const maxPriority = Math.max(priority ?? 0, editing ? levelPick(ranked, d.id).max : max);
           return <Row key={d.id} d={d} priority={priority} max={maxPriority}
             onReminder={() => setRemTask(d.id)} day={day} endHm={endHm} call={call} open={editing}
-            setOpen={(v) => { setOpen(v ? d.id : null); if (!v && prep) onPrepDone(); }} say={say} />;
+            setOpen={(v) => { setOpenFx(v ? d.id : null); if (!v && prep) onPrepDone(); }} say={say}
+            menu={menu === d.id} onMenu={(v) => { if (v) sfx.click(); setMenu(v ? d.id : null); }} onRemove={() => removeTask(d.id)}
+            onSaved={() => fxSaved(rowEl(rows.current, d.id))} />;
         })}
       </div>
       <div className="clw-addrow">
@@ -184,13 +209,32 @@ function Schedule({ d, set, call, compact }: { d: Draft; set: (d: Draft) => void
   );
 }
 
-function Row({ d, priority, max, day, endHm, call, open, setOpen, say, onReminder }: { d: Doc<Todo>; priority: number | null; max: number; day: string; endHm: string; call: Call | null; open: boolean; setOpen: (v: boolean) => void; say: (t: string) => void; onReminder: () => void }) {
+function Row({ d, priority, max, day, endHm, call, open, setOpen, say, onReminder, menu, onMenu, onRemove, onSaved }: { d: Doc<Todo>; priority: number | null; max: number; day: string; endHm: string; call: Call | null; open: boolean; setOpen: (v: boolean) => void; say: (t: string) => void; onReminder: () => void;
+  menu: boolean; onMenu: (v: boolean) => void; onRemove: () => void; onSaved: () => void }) {
   const t = d.data;
+  const [ask, setAsk] = useState(false);
+  useEffect(() => { if (!menu) setAsk(false); }, [menu]);
+  // The phone has no right click: a long press opens the same menu (and the tap after it does nothing), as on the client tabs.
+  const press = useRef<{ t: number; x: number; y: number } | null>(null), pressed = useRef(false);
+  const endPress = () => { if (press.current) { window.clearTimeout(press.current.t); press.current = null; } };
+  const tick = (e: React.MouseEvent<HTMLElement>) => {
+    fxTick(e.currentTarget.closest<HTMLElement>(".clw-trow"), !t.done);
+    tickClientTodo(d.id, !t.done).catch((err: unknown) => say(err instanceof Error && err.message ? err.message : "Could not tick the task. Try again."));
+  };
   return (
-    <div className={`clw-trow${t.done ? " done" : ""}`}>
-      <button type="button" className={`clw-ck${t.done ? " on" : ""}`} aria-label={t.done ? "Not done" : "Done"} onClick={() => void tickClientTodo(d.id, !t.done)} />
+    <div className={`clw-trow${t.done ? " done" : ""}${menu ? " menu" : ""}`} data-fx={d.id}
+      onContextMenu={(e) => { if ((e.target as HTMLElement).closest("input, textarea, .clw-tpop")) return; e.preventDefault(); onMenu(!menu); }}
+      onPointerDown={(e) => {
+        if (e.pointerType === "mouse" || (e.target as HTMLElement).closest(".clw-tpop, .clw-menu")) return;
+        pressed.current = false;
+        press.current = { x: e.clientX, y: e.clientY, t: window.setTimeout(() => { pressed.current = true; press.current = null; onMenu(true); }, 500) };
+      }}
+      onPointerMove={(e) => { const p = press.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) endPress(); }}
+      onPointerUp={endPress} onPointerCancel={endPress}
+      onClickCapture={(e) => { if (pressed.current) { pressed.current = false; e.stopPropagation(); e.preventDefault(); } }}>
+      <button type="button" className={`clw-ck${t.done ? " on" : ""}`} aria-label={t.done ? "Not done" : "Done"} onClick={tick} />
       <div className="tt">
-        <button type="button" className="clw-tname" title="Click to change" onClick={() => setOpen(!open)}>{t.title}</button>
+        <button type="button" className="clw-tname" title="Click to change. Right click for Edit and Delete." onClick={() => setOpen(!open)}>{t.title}</button>
         <div className="clw-tmeta">
           {t.type === "daily" && (
             <span className="clw-wk">{CHIPS.map((c) => {
@@ -204,15 +248,37 @@ function Row({ d, priority, max, day, endHm, call, open, setOpen, say, onReminde
         </div>
       </div>
       {priority !== null && <button type="button" className="clw-p1t on" aria-label={`Priority ${priority}, edit task`} onClick={() => setOpen(!open)}>P{priority}</button>}
-      {open && <TaskBox d={d} priority={priority} max={max} day={day} endHm={endHm} call={call} onClose={() => setOpen(false)} say={say} onReminder={onReminder} />}
+      {/* The row's own button for the same menu: keyboard (Tab to it, Enter) and touch. */}
+      <button type="button" className="clw-tmore" aria-label={`More for ${t.title}`} aria-haspopup="menu" aria-expanded={menu} title="Edit or delete" onClick={() => onMenu(!menu)}>{I.dots}</button>
+      {menu && (
+        <Pop className="clw-menu r clw-tmenu" onClose={() => onMenu(false)}>
+          <div className="k">{t.title}</div>
+          {!ask ? (<>
+            <button type="button" role="menuitem" className="clw-mi" autoFocus onClick={() => { onMenu(false); if (!open) setOpen(true); }}>{I.pen}Edit</button>
+            <button type="button" role="menuitem" className="clw-mi danger" onClick={() => setAsk(true)}>{I.trash}Delete</button>
+          </>) : (
+            <div className="clw-confirm-in">
+              <div className="clw-small">Delete {t.title}? It goes from your to-do list too.</div>
+              <div className="row">
+                <button type="button" className="clw-btn sm" autoFocus onClick={() => onMenu(false)}>Cancel</button>
+                <button type="button" className="clw-btn sm danger" onClick={onRemove}>Delete</button>
+              </div>
+            </div>
+          )}
+        </Pop>
+      )}
+      {open && <TaskBox d={d} priority={priority} max={max} day={day} endHm={endHm} call={call} onClose={() => setOpen(false)} say={say} onReminder={onReminder}
+        onEdit={() => onSaved()} onRemove={onRemove} />}
     </div>
   );
 }
 
-function TaskBox({ d, priority, max, day, endHm, call, onClose, say, onReminder, embedded, onEdit }: {
+function TaskBox({ d, priority, max, day, endHm, call, onClose, say, onReminder, embedded, onEdit, onRemove }: {
   d: Doc<Todo>; priority: number | null; max: number; day: string; endHm: string; call: Call | null;
   onClose: () => void; say: (t: string) => void; onReminder: () => void; embedded?: boolean;
   onEdit?: (title: string, patch: ClientTaskPatch, before: ClientTaskPatch) => void;
+  /** PS 1.80: the row's own Delete (its animation and its error words). Left out: removed here, and a failure is said. */
+  onRemove?: () => void;
 }) {
   const initial = useRef({ task: d.data, draft: draftOf(d.data, day, priority) }).current;
   const [dr, setDr] = useState<Draft>(initial.draft);
@@ -276,7 +342,11 @@ function TaskBox({ d, priority, max, day, endHm, call, onClose, say, onReminder,
       <button type="button" className="clw-btn sm" onClick={() => { if (embedded) onReminder(); else void close(() => { onClose(); onReminder(); }); }}>{reminderWords(!!reminder)}</button>
       <div className="clw-land">{comesInWords(preview, day, endHm)}</div>
       <div className="row">
-        <button type="button" className="clw-btn sm danger" onClick={() => { void removeClientTodo(d.id).then(() => say(`${d.data.title} removed.`)); onClose(); }}>{I.trash}Remove</button>
+        <button type="button" className="clw-btn sm danger" onClick={() => {
+          if (onRemove) { onRemove(); return; }
+          removeClientTodo(d.id).then(() => say(`${d.data.title} removed.`), (e: unknown) => say(e instanceof Error && e.message ? e.message : "Could not delete the task. Try again."));
+          onClose();
+        }}>{I.trash}Remove</button>
         <span className="clw-sp" />
         {embedded && <button type="button" className="clw-btn sm" onClick={onClose}>Cancel</button>}
         <button type="button" className="clw-btn sm pri" disabled={saving || !task.title} onClick={() => void close()}>Done</button>

@@ -355,6 +355,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // window, so it is put away first or the page opened underneath it (1 Nov).
     AutoReboot.shared.beforeSystemSettings = { [weak self] in if self?.shown == true { self?.hideOverlay(force: true, giveBack: false) } }
     AutoReboot.shared.start()
+    Travel.shared.start()   // PS 1.80: after AutoReboot, whose push lays Travel mode's timer over the person's own
     // V1.49: the restart helper pop up, whenever the helper is not active and auto reboot or Sentry's restart needs it (HelperAlert.swift).
     HelperAlert.shared.start()
     // Screen time (PS > Settings; never chosen: on for everyone but the developer, ScreenTime.swift): totals go to the page, which saves them encrypted.
@@ -397,6 +398,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     Sentry.shared.deliver = { [weak self] js in for w in [self?.overlay, self?.main] { w?.evaluateJavaScript(js, completionHandler: nil) } }
     RemoteScreen.shared.deliver = { [weak self] js in for w in [self?.overlay, self?.main] { w?.evaluateJavaScript(js, completionHandler: nil) } }   // PS 1.69: the Tab list's Remote screen switch
     Sentry.shared.onOpen = { [weak self] in self?.hideOverlay(force: true, giveBack: false); Reminders.shared.check() }   // V1.55: reminder cards step aside at once
+    // PS 1.80 Travel mode (Sources/Travel.swift): its state to both pages; the Tab list steps aside for its scenes and sheets.
+    Travel.shared.deliver = { [weak self] js in for w in [self?.overlay, self?.main] { w?.evaluateJavaScript(js, completionHandler: nil) } }
+    Travel.shared.beforeAuth = { [weak self] in self?.hideOverlay(force: true, giveBack: false) }
     SleepScreen.shared.onWoke = { [weak self] in
       guard let self, !self.selfTest else { return }
       self.showOverlay()
@@ -1120,7 +1124,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   /// Sleep mode or the Sentry mode cover is up (read by the keyboard tap for its Esc and by SafePeek, like `shown`).
   var sleepUp: Bool { SleepScreen.shared.isUp || Sentry.shared.isUp }
   /// True while the list is actually showing (the window itself is always there, invisible).
-  var shown = false { didSet { if oldValue != shown { SafePeek.shared.refresh(); if shown { Updater.shared.listShown() } } } }
+  var shown = false { didSet { if oldValue != shown { SafePeek.shared.refresh(); IslandGhostBar.shared.overlayShown(shown); if shown { Updater.shared.listShown() } } } }
 
   func showOverlay() {
     glideHold.stop()   // PS 1.73: back up during a held glide: the hold is over, the list takes every event again
@@ -1481,6 +1485,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
     if (fromMain || fromOverlay) && SleepScreen.shared.handle(type, msg) { return }   // sleep:* Sleep mode (SleepScreen.swift, V1.40)
     if (fromMain || fromOverlay) && Sentry.shared.handle(type, msg) { return }   // sentry:* Sentry mode (Sentry.swift, V1.48)
+    if (fromMain || fromOverlay) && Travel.shared.handle(type, msg) { return }   // travel:* Travel mode (Travel.swift, PS 1.80)
     if (fromMain || fromOverlay) && ProtonBridge.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // proton:* Proton Mail through Bridge (ProtonBridge.swift, PS 1.65)
     if (fromMain || fromOverlay) && TelegramBot.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // tg:* Add Telegram Bot (TelegramBot.swift, V1.47)
     if (fromMain || fromOverlay) && TaskApi.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // api:* AI task API (TaskApi.swift)
@@ -1820,6 +1825,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       Island.shared.setEditing(msg["on"] as? Bool ?? false)
     case "island:reset" where fromMain || fromOverlay:   // Mac settings or Edit mode: back to the top centre
       Island.shared.resetPos()
+      IslandGhostBar.shared.islandReset()                 // PS 1.80: its grey bar goes home too (also while it is off)
+    case "island:turnOn" where fromMain || fromOverlay:  // PS 1.80 Settings, Turn on: as the grey bar's menu (IslandGhostBar.swift)
+      IslandGhostBar.shared.turnOn()
+    case "island:bar" where fromMain || fromOverlay:     // PS 1.80 Settings: when the grey bar shows, saved by the main window
+      if let v = msg["show"] as? String, IslandGhostBarCore.Show(rawValue: v) != nil { Island.shared.onAction?("islandBar", v) }
     case "islandProgressTest" where fromMain:   // PS 1.77 Settings, Dynamic Island, Progress check-ins, Show me (src/island.ts, IslandProgress.swift)
       IslandProgress.shared.test(look: (msg["look"] as? String) ?? "ring", title: msg["title"] as? String)
     case "island:show" where fromMain || fromOverlay:    // V1.58 Show it now: back from its right click menu's away at once

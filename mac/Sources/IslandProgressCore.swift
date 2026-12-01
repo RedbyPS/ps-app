@@ -10,9 +10,16 @@ import CoreGraphics
 //    it shakes, comes to the middle of the screen, opens into a card and goes back. NO sound, ever. Reduce motion: a calm card
 //    in the middle of the screen, with no flying or shaking. Esc closes it at once.
 //  - Timers: a set or learned expected time gets a countdown next to the task. The island buzzes when time is up.
-//  - Check-ins are on by default. The first card also offers Keep on or Turn off. The page remembers that it appeared.
+//  - Check-ins are on by default. The first card asks "Keep check-ins on?" with Yes and No (PS 1.80). The page remembers that it
+//    appeared, so closing it without an answer keeps them on; No turns them off.
+//  - PS 1.80: a check-in names the total at its step (30 minutes, 1 hour, 1 hour 30 minutes), even when it gets through late.
+//    PS 1.80 (the developer, 1 Dec 2026): check-ins and the island timer stay on in Do Not Disturb; under DND they come calmly (no shake,
+//    no flight, as with Reduce motion; no sound ever). The only automatic holds are a meeting on now and private mode. Do Not
+//    Disturb holds them only when the person switched "Hold island check-ins" on in the Do Not Disturb settings: the page then
+//    sends quiet (while it mutes the island pop) and through false (so the Mac's own DND state holds them too).
 //  - Never while the island is off or away (Disappear for...), not on screen (a full screen app where it does not show, a
-//    protected app), during a meeting, in Do Not Disturb, with the screen asleep or locked, or while another card holds it.
+//    protected app such as 1Password or Signal), during a meeting, in private mode, with the screen asleep or locked, or while
+//    another card holds it.
 //    A check-in missed by more than 5 minutes is skipped, never caught up.
 
 /** The page's words ({t} is a length of time). The defaults are the page's own, for an older page that sends none. */
@@ -21,9 +28,9 @@ struct ProgressWords: Equatable {
   var left = "{t} left"
   var up = "Time's up"
   var over = "{t} over"
-  var ask = "Progress check-ins are on."
-  var turnOn = "Keep on"
-  var notNow = "Turn off"
+  var ask = "Keep check-ins on?"
+  var turnOn = "Yes"
+  var notNow = "No"
   var askNote = "You can change this any time in Settings, Dynamic Island."
 }
 
@@ -40,6 +47,11 @@ struct ProgressIn: Equatable {
   var on: Bool
   var ask: Bool
   var quiet: Bool
+  /** PS 1.80: check-ins come through Do Not Disturb (calmly), the default; false only with "Hold island check-ins" on. The Mac's
+   *  own DND check is skipped while true. A page that sends no `through` gets the default (true). */
+  var through = true
+  /** PS 1.80: private mode is on (the page's settings.privateMode): no check-in shows. */
+  var priv = false
   var words = ProgressWords()
 }
 
@@ -71,7 +83,7 @@ enum IslandProgressCore {
     }
     let p = ProgressIn(id: id, title: title, since: since / 1000, roundMs: round.isFinite ? round : since, every: int(d["every"], 240), est: int(d["est"], 1440),
                        look: looks.contains(look) ? look : "ring", on: (d["on"] as? Bool) == true, ask: (d["ask"] as? Bool) == true,
-                       quiet: (d["quiet"] as? Bool) == true, words: w)
+                       quiet: (d["quiet"] as? Bool) == true, through: (d["through"] as? Bool) ?? true, priv: (d["priv"] as? Bool) == true, words: w)
     return p.every == 0 && p.est == 0 ? nil : p
   }
 
@@ -95,18 +107,29 @@ enum IslandProgressCore {
     }
     guard !keys.isEmpty else { return nil }
     let left: Double? = p.est > 0 ? Double(p.est) * 60 - el : nil
-    let mins = Int((el / 60).rounded(.down))
+    // PS 1.80: the total at this step (30 minutes, 1 hour), not the moment it got through.
+    let mins = up ? p.est : p.every > 0 ? Int((el / (Double(p.every) * 60)).rounded(.down)) * p.every : Int((el / 60).rounded(.down))
     if !p.on { return p.ask ? Buzz(kind: .offer, keys: keys, minutes: mins, left: left) : nil }
     return Buzz(kind: up ? .up : .check, keys: keys, minutes: mins, left: left)
   }
 
   struct Block: Equatable {
-    var islandOff = false, away = false, hidden = false, meeting = false, quiet = false, idle = false, takeover = false, busy = false
+    var islandOff = false, away = false, hidden = false, meeting = false, priv = false, quiet = false, idle = false, takeover = false, busy = false
   }
   /** The first reason it cannot buzz now (tried again a moment later, until the grace has passed), or nil. */
+  /** Do Not Disturb holds the check-in only with "Hold island check-ins" on: the page said quiet, or (through false) the Mac's own
+   *  Do Not Disturb mutes the island pop. By default (through true) Do Not Disturb never holds it. */
+  static func dndHolds(_ p: ProgressIn, macMutes: Bool) -> Bool { p.quiet || (!p.through && macMutes) }
+  /** Shown calmly (no shake, no flight): Reduce motion, or let through Do Not Disturb while it is on. */
+  static func calm(reduceMotion: Bool, through: Bool, dndOn: Bool) -> Bool { reduceMotion || (through && dndOn) }
+  /** One line for the log when the reason a due check-in waits changes (never a title or an id). */
+  static func gateLine(_ reason: String?, kind: Kind, late: Double) -> String {
+    let l = Int(late.rounded())
+    return reason.map { "PS island check-in: due (\(kind.rawValue)), waiting: \($0), \(l) s late" } ?? "PS island check-in: due (\(kind.rawValue)), showing, \(l) s late"
+  }
   static func blocked(_ b: Block) -> String? {
     let order: [(String, Bool)] = [("islandOff", b.islandOff), ("away", b.away), ("hidden", b.hidden), ("meeting", b.meeting),
-                                   ("quiet", b.quiet), ("idle", b.idle), ("takeover", b.takeover), ("busy", b.busy)]
+                                   ("priv", b.priv), ("quiet", b.quiet), ("idle", b.idle), ("takeover", b.takeover), ("busy", b.busy)]
     return order.first { $0.1 }?.0
   }
   static func askAgain(lastShown: Double?, now: Double) -> Bool { lastShown.map { now - $0 >= offerAgain } ?? true }
