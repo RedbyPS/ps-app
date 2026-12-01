@@ -136,6 +136,13 @@ export function toneSfx(name: string, tones: readonly EditTone[]) {
   }
 }
 
+/** PS 1.80: the End day and CRM row sounds. Each is one of the named sounds the Mac already has (ps-mac Sources/Sfx.swift), so PS
+ *  plays it there and the website and phones play the same tones. Mute (volume 0) and Do Not Disturb keep it silent. */
+export function fxSfx(name: string, tones: readonly EditTone[]) {
+  if (editCtx.dndMutesSounds) return;
+  toneSfx(name, tones);
+}
+
 // The tick sound the developer chose (core/ticksound.ts, Settings, To do list), set by the list each time it draws.
 let tickSound: TickSoundId = "classic";
 export function setTickSound(id: TickSoundId) { tickSound = id; }

@@ -41,6 +41,9 @@ final class RemoteCommand {
       done(true, nil)
     case _ where SecondIdentity.autoRebootSet(action) != nil:
       let s = SecondIdentity.autoRebootSet(action)!
+      // PS 1.80: refused while Travel mode is on (AutoReboot.setFromMain refuses it too), and the sender is told why
+      // instead of an OK for a change that was not made.
+      if !TravelCore.postponeAllowed(Travel.stateNow()) { psLog("reboot: settings from \(who) refused, Travel mode is on"); return done(false, TravelCore.refusedSettings) }
       AutoReboot.shared.setFromMain(mode: s.mode, minutes: s.minutes, from: who)
       done(true, nil)
     case "cancel":

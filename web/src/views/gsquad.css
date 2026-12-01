@@ -126,8 +126,10 @@
 /* V1.42 squad directory: See available squads, Ask to join, Waiting for approval, the admin's requests */
 .gs-first { display: grid; gap: calc(8px * var(--k-dn, 1)); padding: calc(6px * var(--k-dn, 1)) calc(4px * var(--k-dn, 1)) 0; }
 .gs-first .gs-two { padding: 0; }
-.gs-main { background: color-mix(in srgb, var(--k-acc, #EC4E86) 22%, transparent); border-color: color-mix(in srgb, var(--k-acc, #EC4E86) 55%, transparent); text-align: left; }
-.gs-main:hover { background: color-mix(in srgb, var(--k-acc, #EC4E86) 32%, transparent); border-color: var(--k-acc, #EC4E86); }
+/* PS 1.80: only a button. As a bare .gs-main it also painted the Settings screen's whole body (SettingsScreen.tsx .gs-main),
+   and its :hover made that body lighter or darker as the pointer went in and out of it (onto the minimise button). */
+button.gs-main { background: color-mix(in srgb, var(--k-acc, #EC4E86) 22%, transparent); border-color: color-mix(in srgb, var(--k-acc, #EC4E86) 55%, transparent); text-align: left; }
+button.gs-main:hover { background: color-mix(in srgb, var(--k-acc, #EC4E86) 32%, transparent); border-color: var(--k-acc, #EC4E86); }
 .gs-dir { display: grid; gap: calc(6px * var(--k-dn, 1)); padding: calc(4px * var(--k-dn, 1)) calc(4px * var(--k-dn, 1)) 0; }
 .gs-dir-row .gs-tt { flex: 1; }
 .gs-orb.sm { width: 28px; height: 28px; flex: none; }

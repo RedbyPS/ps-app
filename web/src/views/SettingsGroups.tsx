@@ -40,6 +40,7 @@ import { AccentPart, LookPicker, TypePart, WorkPart } from "../looks/AppearanceS
 import { ListTransparency } from "./ListTransparency";
 import { MouseTrailSettings } from "./MouseTrail";
 import { OverdueLookSettings } from "./OverdueLook";
+import { PanelLookRow } from "./PanelLooks";
 import { AddButtonControls, ListBehaviourControls } from "./Completed";
 import { TypedPrioSwitch } from "./TypedPrio";
 import { NewBadgeControls } from "./NewBadge";
@@ -80,6 +81,7 @@ import { PsProjectSetting } from "./PsCreate";
 import { SecondSwitch } from "./SecondSwitch";
 import { openSleepSettings } from "./SleepSettings";
 import { SentryBatterySetting, SentryLidSetting, SentryRestartSetting, SentryRestartSleepSetting } from "./Sentry";
+import { TravelButtonSetting, TravelRadiosSetting, TravelStatusSetting, TravelTimerSetting } from "./Travel";
 import { SharingList, openGSquad } from "./GSquad";
 import { FromTheSquad } from "./FromTheSquad";
 import { AddFriendPanel } from "./AddFriend";
@@ -326,6 +328,7 @@ export const CONTROLS: Controls = {
   "mouse-trail": looks("trail"),
   "transparency": looks("lt"),
   "overdue-tab": (p) => <SetRow e={p.e} body={<div className="gs-looks ms-win"><OverdueLookSettings preview={p.preview} /></div>} open plain className="gs-look-row" />,
+  "panel-colours": (p) => <SetRow e={p.e} body={<PanelLookRow preview={p.preview} />} open plain className="gs-look-row" />,   // PS 1.80 (views/PanelLooks.tsx)
   "outline": looks("outline"),
   "prio-groups": looks("lvl"),
   "background": looks("bg"),
@@ -381,6 +384,11 @@ export const CONTROLS: Controls = {
   "sentry-restart": block(() => <SentryRestartSetting />),
   "sentry-restart-sleep": block(() => <SentryRestartSleepSetting />),
   "sentry-lid": block(() => <SentryLidSetting />),
+  // PS 1.80 Travel mode (views/Travel.tsx).
+  "travel-status": block(() => <TravelStatusSetting />),
+  "travel-timer": block(() => <TravelTimerSetting />),
+  "travel-radios": row(() => <TravelRadiosSetting />),
+  "travel-button": row(() => <TravelButtonSetting />),
   "auto-approve": function AutoApprove({ e }) { return <SetRow e={e} body={<AutoApproveSettings state={(usePs() as { autoApprove?: unknown } | null)?.autoApprove} />} open />; },
   // Add Telegram Bot (V1.47, views/TelegramBot.tsx): the four steps, the rules and Remove, always open.
   "telegram-bot": function TelegramBot({ e }) { return <SetRow e={e} body={<TelegramBotSettings />} open plain />; },

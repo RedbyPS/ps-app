@@ -1,0 +1,28 @@
+/* PS 1.80 island timers: Settings, Dynamic Island, Progress check-ins (views/IslandClockSettings.tsx). The previews sit on a small
+   black island like the 1.77 timer looks (islandprogress.css). */
+.ic-body { padding-top: 0; }
+.ic-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ic-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+.ic-tile > span:last-child { min-height: 2.7em; }
+.ic-isle { min-width: 64px; height: 28px; color: #fff; }
+.ic-svg { width: 18px; height: 18px; flex: none; overflow: visible; }
+.ic-svg.ic-wide { width: 24px; }
+.ic-faint { stroke: rgba(255, 255, 255, .2); }
+.ic-word { font-weight: 750; font-size: 11px; white-space: nowrap; }
+.ic-line { position: relative; display: block; width: 40px; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, .2); overflow: hidden; }
+.ic-line > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: #fff; }
+.ic-bar { height: 4px; width: 44px; }
+.ic-flame { fill: #FFB547; animation: ic-flick .36s ease-in-out infinite alternate; transform-origin: 12px 6px; transform-box: fill-box; }
+.ic-pulse { display: inline-flex; align-items: center; gap: 5px; }
+.ic-pulse > i { width: 7px; height: 7px; border-radius: 50%; background: #fff; transform: scale(.62); opacity: .55; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1), opacity .25s ease; }
+.ic-pulse > i.on { transform: scale(1); opacity: 1; box-shadow: 0 0 6px rgba(255, 255, 255, .7); }
+.ic-flip { display: inline-flex; gap: 2px; }
+.ic-flip > b { display: inline-grid; place-items: center; width: 10px; height: 15px; border-radius: 2px; background: #fff; color: #000; font-size: 10px; font-weight: 850;
+  animation: ic-flipin .3s ease-out; }
+.ic-row { display: flex; flex-wrap: wrap; gap: 8px; }
+@keyframes ic-flick { from { transform: scale(.86, 1.12); } to { transform: scale(1.08, .92); } }
+@keyframes ic-flipin { from { transform: perspective(40px) rotateX(-80deg); opacity: .2; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ic-flame, .ic-flip > b { animation: none; }
+  .ic-pulse > i { transition: none; }
+}

@@ -123,3 +123,10 @@
 /* a taller frame, so a name written up the side of a label fits inside it as well as one across the top */
 .fg .sc-frame { top: 20%; height: 52%; }
 @media (prefers-reduced-motion: reduce) { .sc-field-go { transition: none; } }
+
+/* PS 1.80, the iPhone web app: a soft white flash as the label is taken, and Take a photo when the camera cannot open */
+.fg .sc-flash { position: absolute; inset: 0; background: #FFFFFF; pointer-events: none; animation: sc-flash .42s ease-out both; }
+.fg .sc-photo { display: flex; align-items: center; justify-content: center; gap: 10px; animation: sc-card .44s var(--f-spring, cubic-bezier(.3, 1.4, .5, 1)) both; }
+.fg .sc-photo-in { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; }
+@keyframes sc-flash { from { opacity: .75; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fg .sc-flash { animation-duration: .2s; } .fg .sc-photo { animation: none; } }

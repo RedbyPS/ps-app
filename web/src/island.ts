@@ -27,6 +27,7 @@ import { afkAskIsland, afkAskPatch } from "./core/afkask";
 import { STAND_LEAD_MS, standAskDue, standAskPatch, standIsland, standPrefs } from "./core/standup";
 import { meetBubblePrefs, meetIsland } from "./core/meetbubble";
 import { dndMutes } from "./core/dnd";
+import { dndIslandAnswer } from "./dndisland";
 import { runPomoOp } from "./pomodoro";
 import { fitIslandPart } from "./fitness/fitisland";
 import { welcomeDoneIds, welcomeIsland, type WelcomeIn } from "./core/welcomeback";
@@ -38,8 +39,11 @@ import { workoutPatch } from "./fitness/store";
 import { asleepNames, lowPower } from "./core/lowpower.ts";
 import { dayIsland, dayIslandAction } from "./daycount";
 import { landDayNow } from "./clients/clientsday";
-import { TE_FEATURE, TE_KIND, awaySpans, cleanTe, foldTime, isRunning, overlapMs, roundStart, spentMs } from "./core/timeest";
-import { localProgressClock, progressAskPatch, progressIsland, type ProgressIsland } from "./core/islandprogress";
+import { TE_FEATURE, TE_KIND } from "./core/timeest";
+import { localProgressClock, progressAskPatch } from "./core/islandprogress";
+import { activeIds, islandWork, type WorkOut } from "./core/islandwork";
+import { clockChange, clockWrite } from "./core/islandclock";
+import { barAnswerPatch, barState } from "./core/islandbar";
 
 type Post = (m: object) => void;
 let post: Post = () => {};
@@ -54,7 +58,12 @@ let lastTick: IslandTick | null = null;
 let shown: IslandState | null = null;
 /** What Welcome back was last told (the only tasks its Done may tick). */
 let welcomeTold: WelcomeIn | null = null;
-const checkInClock = localProgressClock();
+/** PS 1.80: kept over a page reload in this PS run (sessionStorage: task ids and times only, gone when PS quits). */
+const CLOCK_KEY = "ps.islandWorkClock";
+const checkInClock = localProgressClock({
+  load: () => { try { return JSON.parse(sessionStorage.getItem(CLOCK_KEY) || "null"); } catch { return null; } },
+  save: (v) => { try { if (v === null) sessionStorage.removeItem(CLOCK_KEY); else sessionStorage.setItem(CLOCK_KEY, JSON.stringify(v)); } catch { /* refused */ } },
+});
 
 /** Client emails, Instantly replies and finished chats, each with whether it just arrived. */
 function cardsNow(s: Snapshot, now: number): { mail: number; leads: number; cards: IslandCard[] } {
@@ -131,29 +140,18 @@ function sync(force = false) {
   // PS 1.70 the day countdown in the task area (src/daycount.ts): its end, at zero, and the shown task's own Priority 1 timer.
   const day = shown.task && !st.privateMode ? dayIsland(s, shown.task.id, now) : dayIsland(s, null, now);
   // PS 1.77 progress check-ins and task timers (core/islandprogress.ts): the task's start on the wall clock, so the Mac counts by itself.
-  send({ ...shown, meets, pomo, stand, meet, welcome, workout, fit: fitIslandPart(now), lp, afkAsk, day, progress: progressPart(s, st, shown, now) }, force);
+  // PS 1.80 the timer or stopwatch beside the task (core/islandclock.ts), counted from the same start (core/islandwork.ts).
+  const work = workPart(s, st, shown, now);
+  // PS 1.80 the grey bar while the island is off (core/islandbar.ts, ps-mac IslandGhostBar.swift): only sent with the vault open.
+  send({ ...shown, meets, pomo, stand, meet, welcome, workout, fit: fitIslandPart(now), lp, afkAsk, day, progress: work.progress, clock: work.clock, bar: barState(st) }, force);
 }
-/** What the Mac needs for check-ins and the active task's timer. */
-function progressPart(s: Snapshot, st: Partial<Settings>, shown: IslandState, now: number): ProgressIsland | null {
-  const active = workingIdsOf(st).filter((id) => {
-    const doc = s.docs.get(id);
-    return doc?.kind === "todo" && !(doc.data as Todo).done && !(doc.data as Todo).clearedAt;
-  });
-  const sessionStarts = checkInClock(s.userId, active, now);
-  const task = shown.task;
-  if (!task || task.dim || shown.mode === "off") return null;
-  const trackOn = cleanTe(st.timeEst).track && feature(TE_FEATURE);
-  const recs = trackOn ? [...s.docs.values()].filter((d) => d.kind === TE_KIND && (d.data as { t?: unknown } | null)?.t === "live") : [];
-  const live = foldTime(recs).live;
-  const running = isRunning(live, task.id);
-  const todo = s.docs.get(task.id)?.data as Todo | undefined;
-  const away = awaySpans(st.awayLog), since = sessionStarts.get(task.id);
-  return progressIsland({
-    prefs: islandPrefs(st.island).progress, featureOn: feature("island-progress"), trackOn,
-    task, todo, spent: running ? spentMs(live, task.id, now, away) : null, round: running ? roundStart(live, task.id) : null,
-    session: since === undefined ? undefined : { since, spent: now - since - overlapMs([[since, now]], away) },
-    now, quiet: dndMutes(st.dnd, "island", now),
-  });
+/** What the Mac needs for check-ins and the active task's timer or stopwatch (core/islandwork.ts, the tested rules). */
+function workPart(s: Snapshot, st: Partial<Settings>, shown: IslandState, now: number): WorkOut {
+  const doc = (id: string) => s.docs.get(id);
+  const sessionStarts = checkInClock(s.userId, activeIds(st, doc), now);
+  const teOn = feature(TE_FEATURE);
+  const liveRecs = teOn ? [...s.docs.values()].filter((d) => d.kind === TE_KIND && (d.data as { t?: unknown } | null)?.t === "live") : [];
+  return islandWork({ st, doc, liveRecs, shown, sessionStarts, now, progressOn: feature("island-progress"), teOn, quiet: dndMutes(st.dnd, "island", now) });
 }
 function fitWorkouts(s: Snapshot): { id: string; data: FitWorkout }[] {
   const out: { id: string; data: FitWorkout }[] = [];
@@ -180,6 +178,7 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
   if (m.type !== "islandAction") return false;
   const s = vaultStore.get();
   if (s.status !== "unlocked" || s.role !== "owner") return true;
+  if (m.action === "dndIsland") { dndIslandAnswer(m.id, s.userId); return true; }   // PS 1.80 the moon's first time card (src/dndisland.ts)
   // Pomodoro: the island's Start on a break that waits (Start the next one by itself is off).
   if (m.action === "pomoBegin") { void runPomoOp("begin"); return true; }
   // V1.59 the first stand-up's question (ps-mac IslandBubble.swift): seen as it shows, then the answer. Saved once.
@@ -197,6 +196,19 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
       const patch = progressAskPatch(m.id, st?.island);
       return patch ? { island: { ...islandPrefs(st?.island), ...patch } } : null;
     }).then(() => sync(true));
+    return true;
+  }
+  // PS 1.80 the island's timer or stopwatch (core/islandclock.ts): its menu (a design, Turn off), "Turn on timer", its spot off the
+  // island and Reset to default. Only known fields with good values; everything else in the stored object stays as it was.
+  if (m.action === "clock") {
+    const change = clockChange(m.id);
+    if (change) {
+      void saveSettings((st) => {
+        const current = vaultStore.get();
+        if (current.status !== "unlocked" || current.userId !== s.userId) return null;
+        return { islandClock: clockWrite(st?.islandClock, change) };
+      }).then(() => sync(true));
+    }
     return true;
   }
   // PS 1.66 the AFK timer's question (ps-mac Afk.swift): Turn off or Keep it on. Saved once; the Mac switches its timer off itself.
@@ -221,6 +233,17 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
   if (m.action === "dayEnd" || m.action === "dayRem") { dayIslandAction(m.action, m.id); return true; }
   // PS 1.65 Low power mode: the leaf card's Wake everything.
   if (m.action === "lowPowerWake") { lowPower.wakeAll(); return true; }
+  // PS 1.80 the grey bar's and the island's menus (ps-mac IslandGhostBar.swift): Turn on, Turn off, Turn off and hide the
+  // bar, and the bar's choice in Settings. From the newest saved settings, once per account; the island is sent at once.
+  if (m.action === "islandMode" || m.action === "islandBar") {
+    const answer = { action: m.action, id: m.id };
+    void saveSettings((st) => {
+      const current = vaultStore.get();
+      if (current.status !== "unlocked" || current.userId !== s.userId) return null;
+      return barAnswerPatch(answer, st);
+    }).then(() => sync(true));
+    return true;
+  }
   if (m.action === "privateOff") {
     if (canPrivateOff(shown, settingsData(s).privateMode)) void saveSettings(privatePatch(false, Date.now())).then(() => sync(true));
     return true;

@@ -17,6 +17,7 @@ import { sfx } from "../ui/sfx";
 import { Choice, taskMapActions } from "./TaskMap";
 import "./timeest.css";
 import "./islandprogress.css";
+import { ClockBody } from "./IslandClockSettings";
 
 const save = (patch: Partial<Settings>) => void taskMapActions.looks(patch);
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -131,25 +132,13 @@ export function ProgressBody() {
         <span className="te-label">{PROGRESS_UI.every}</span>
         <EveryChips value={p.every} onPick={(m) => m && set({ every: m })} label={PROGRESS_UI.every} />
       </div>
-      <div className="ip-part">
-        <span className="te-label">{PROGRESS_UI.look}</span>
-        <div className="ip-looks" role="radiogroup" aria-label={PROGRESS_UI.look}>
-          {P.LOOKS.map((l) => (
-            <button key={l.k} type="button" role="radio" aria-checked={p.look === l.k} className={`ip-look${p.look === l.k ? " on" : ""}${reduced() ? " still" : ""}`}
-              onClick={() => { if (ready) { sfx.hover(); set({ look: l.k }); } }}>
-              <LookPreview look={l.k} />
-              <b>{l.label}</b>
-              <span>{l.line}</span>
-            </button>
-          ))}
-        </div>
-        <span className="ip-hint">{PROGRESS_UI.lookLine}</span>
-      </div>
       {PS && (
         <div className="ip-part ip-try">
           <button type="button" className="te-chip" disabled={!ready || shown} onClick={show}>{shown ? PROGRESS_UI.showing : PROGRESS_UI.showMe}</button>
         </div>
       )}
+      {/* PS 1.80: the island's timer and stopwatch designs, and check-ins through Do Not Disturb (views/IslandClockSettings.tsx). */}
+      <ClockBody />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import type { Project, Stage } from "../core/model";
 import { dayWords, percentDone, snapEdge, stageWidths } from "../core/clientwork";
 import { stageAdd, stageDone, stageEdit, stageMove, stageRemove } from "../core/clientsact";
 import { Pop } from "./bits";
+import { crmSound, fxLeave, fxSaved, fxTick, useRowEntry } from "./rowfx";
 
 const shortDay = (iso?: string | null) => (iso ? dayWords(iso).split(" ").slice(1).join(" ") : "");
 function datesOf(s: Stage) {
@@ -63,6 +64,7 @@ export function StageLine({ id, p, today, upright, say, popOpen }: {
     if (k === done) return;
     const before = done;
     await stageDone(id, k, today);
+    fxTick(segs.current[k > before ? k - 1 : k] ?? null, k > before);   // PS 1.80: the stage glows done, or ticks open again
     setPop(true); window.setTimeout(() => setPop(false), 450);
     const pct = percentDone(stages, k);
     if (k > before) say(k - before === 1 ? `${stages[k - 1].name} is done. ${pct}% of ${p.title}.` : `${k} stages are done. ${pct}% of ${p.title}.`);
@@ -101,9 +103,13 @@ export function StageLine({ id, p, today, upright, say, popOpen }: {
   const now = p.nowLine || (done >= n ? (n ? "All done" : "") : stages[done]?.name || "");
 
   const add = async () => {
+    crmSound("add");
     await stageAdd(id, "New stage", today);
     setEdit(n);
   };
+  // PS 1.80 (src/clients/rowfx.ts): a stage added here or on another device comes in once; opening and closing its box chime.
+  useRowEntry(line, stages.map((s, k) => s.key || String(k)));
+  const openEdit = (k: number | null) => { crmSound(k === null ? "close" : "open"); setEdit(k); };
 
   // PS 1.77 (the developer, 23 Nov 2026): a new project starts with no stages, so the line starts as one plain invitation.
   if (!n) {
@@ -128,7 +134,7 @@ export function StageLine({ id, p, today, upright, say, popOpen }: {
           const f = fill(k);
           const st = upright ? { flex: `${Math.max(widths[k], 0.0001)} 1 0`, minHeight: 58 } : { flex: `${Math.max(widths[k], 0.0001)} 1 0` };
           return (
-            <div key={s.key || k} ref={(el) => { segs.current[k] = el; }} style={st}
+            <div key={s.key || k} data-fx={s.key || String(k)} ref={(el) => { segs.current[k] = el; }} style={st}
               className={`clw-sg${k < done ? " done" : ""}${k === done ? " cur" : ""}${over === k ? " over" : ""}${moving === k ? " drag" : ""}`}
               onDragOver={(e) => { if (moving !== null) { e.preventDefault(); setOver(k); } }}
               onDragLeave={() => setOver((o) => (o === k ? null : o))}
@@ -137,11 +143,11 @@ export function StageLine({ id, p, today, upright, say, popOpen }: {
                 <i style={upright ? { height: `${f * 100}%`, width: "100%" } : { width: `${f * 100}%` }} />
               </div>
               <button type="button" className="clw-lb" draggable={!upright} onDragStart={(e) => { setMoving(k); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", s.name); }}
-                onDragEnd={() => { setMoving(null); setOver(null); }} onClick={() => setEdit(edit === k ? null : k)}>
+                onDragEnd={() => { setMoving(null); setOver(null); }} onClick={() => openEdit(edit === k ? null : k)}>
                 <span className="n">{s.name}</span>
                 <span className="d">{datesOf(s)}</span>
               </button>
-              {edit === k && <StageBox id={id} p={p} i={k} upright={upright} onClose={() => setEdit(null)} say={say} right={!upright && k > n / 2} />}
+              {edit === k && <StageBox id={id} p={p} i={k} upright={upright} onClose={() => openEdit(null)} say={say} right={!upright && k > n / 2} seg={() => segs.current[k] ?? null} />}
             </div>
           );
         })}
@@ -159,10 +165,10 @@ export function StageLine({ id, p, today, upright, say, popOpen }: {
   );
 }
 
-function StageBox({ id, p, i, upright, onClose, say, right }: { id: string; p: Project; i: number; upright: boolean; onClose: () => void; say: (t: string) => void; right: boolean }) {
+function StageBox({ id, p, i, upright, onClose, say, right, seg }: { id: string; p: Project; i: number; upright: boolean; onClose: () => void; say: (t: string) => void; right: boolean; seg: () => HTMLElement | null }) {
   const s = p.stages[i];
   const [name, setName] = useState(s.name);
-  const save = () => { const t = name.trim(); if (t && t !== s.name) void stageEdit(id, i, { name: t.slice(0, 80) }); };
+  const save = () => { const t = name.trim(); if (t && t !== s.name) { fxSaved(seg()); void stageEdit(id, i, { name: t.slice(0, 80) }); } };
   const close = () => { save(); onClose(); };
   return (
     <Pop className={`clw-spop${right ? " r" : ""}`} onClose={close}>
@@ -176,7 +182,11 @@ function StageBox({ id, p, i, upright, onClose, say, right }: { id: string; p: P
         <button type="button" className="clw-btn sm" disabled={i === 0} onClick={() => { save(); void stageMove(id, i, i - 1).then(() => say(`${s.name} moved. The dates follow the new order.`)); onClose(); }}>{upright ? "Up" : "Earlier"}</button>
         <button type="button" className="clw-btn sm" disabled={i === p.stages.length - 1} onClick={() => { save(); void stageMove(id, i, i + 1).then(() => say(`${s.name} moved. The dates follow the new order.`)); onClose(); }}>{upright ? "Down" : "Later"}</button>
         <span className="clw-sp" />
-        <button type="button" className="clw-btn sm danger" onClick={() => { void stageRemove(id, i).then(() => say(`${s.name} removed.`)); onClose(); }}>Remove</button>
+        <button type="button" className="clw-btn sm danger" onClick={() => {
+          const el = seg();
+          onClose();
+          fxLeave(el, (restore) => { stageRemove(id, i).then(() => say(`${s.name} removed.`), () => { restore(); say(`Could not remove ${s.name}. Try again.`); }); }, { fold: false });
+        }}>Remove</button>
         <button type="button" className="clw-btn sm pri" onClick={close}>Done</button>
       </div>
     </Pop>

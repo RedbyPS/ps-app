@@ -396,6 +396,8 @@ final class AutoReboot {
   /// The developer removes the helper (PS > Settings). The timer is switched off first (the helper drops its
   /// wakes), then macOS removes it. Nothing restarts.
   func remove(done: @escaping (String?) -> Void) {
+    // PS 1.80: never while Travel mode is on (it would take its restart away without the Mac password).
+    guard TravelCore.removeAllowed(Travel.stateNow()) else { return done(TravelCore.refusedRemove) }
     if IS_TEST_COPY { testDid.append("remove"); testHelper = "off"; testMemory = HelperMemory(wasOn: false, onBuild: ""); helper = [:]; changed(); return done(nil) }
     var finished = false
     let go = { [weak self] in
@@ -468,7 +470,8 @@ final class AutoReboot {
         let changed = (s as NSDictionary) != (self.helper as NSDictionary)
         self.helper = s
         if (s["safeMode"] as? Bool) == true { if changed { self.changed() }; return }   // the helper does nothing in Safe Mode
-        if s["mode"] as? String != self.mode || (s["minutes"] as? Int) != self.minutes || (s["configError"] as? Bool) == true { self.push() }
+        let eff = self.effective   // PS 1.80: Travel mode's timer laid over the person's own (TravelCore.effective)
+        if s["mode"] as? String != eff.mode || (s["minutes"] as? Int) != eff.minutes || (s["configError"] as? Bool) == true { self.push() }
         else if changed { self.changed() }
       }
     }
@@ -586,9 +589,15 @@ final class AutoReboot {
   }
 
   /// Sends the developer's settings. A pending 5 minute test in the helper is kept unless `testOnce` says otherwise.
+  /// PS 1.80: what the helper gets. The person's own settings, or while Travel mode is on, Active with the shorter
+  /// timer (TravelCore.effective). The helper's code is unchanged: it only ever sees ordinary settings.
+  var effective: (mode: String, minutes: Int) { TravelCore.effective(mode: mode, minutes: minutes, travel: Travel.stateNow()) }
+
   func push(testOnce: Bool? = nil) {
-    let t = testOnce ?? ((helper["testOnce"] as? Bool) ?? false)
-    let cfg: [String: Any] = ["mode": mode, "minutes": minutes, "testOnce": t]
+    // PS 1.80: a waiting test is kept only while Travel mode leaves the settings as they are (TravelCore.keepsPendingTest).
+    let t = testOnce ?? (TravelCore.keepsPendingTest(mode: mode, minutes: minutes, travel: Travel.stateNow()) && ((helper["testOnce"] as? Bool) ?? false))
+    let eff = effective
+    let cfg: [String: Any] = ["mode": eff.mode, "minutes": eff.minutes, "testOnce": t]
     guard let data = try? JSONSerialization.data(withJSONObject: cfg), let p = proxy({ [weak self] e in self?.failed(e) }) else { changed(); return }
     p.setConfig(data) { [weak self] d in
       let s = self?.parse(d) ?? [:]
@@ -596,8 +605,8 @@ final class AutoReboot {
         guard let self else { return }
         self.heard(s)   // V1.54: it answered, so an old miss no longer holds (it did, until the next once a minute ask)
         self.helper = s
-        let took = s["mode"] as? String == self.mode && (s["minutes"] as? Int) == self.minutes
-        psLog("reboot: settings \(took ? "sent" : "refused by the helper"): \(self.mode) \(self.minutes) min\(t ? " (next countdown 5 min test)" : "")")
+        let took = s["mode"] as? String == eff.mode && (s["minutes"] as? Int) == eff.minutes
+        psLog("reboot: settings \(took ? "sent" : "refused by the helper"): \(eff.mode) \(eff.minutes) min\(eff != (self.mode, self.minutes) ? " (Travel mode)" : "")\(t ? " (next countdown 5 min test)" : "")")
         self.changed()
       }
     }
@@ -613,6 +622,9 @@ final class AutoReboot {
   /// RemoteCommand hands it here): the same as choosing it in this Mac's own Security window.
   func setFromMain(mode m: String, minutes n: Int, from who: String) {
     guard ["off", "watch", "active"].contains(m), AutoReboot.minuteRange.contains(n) else { return }
+    // PS 1.80: refused while Travel mode is on, like a Postpone. Any change the helper sees starts its countdown again
+    // from now, so settings sent from another device could move Travel mode's restart without the password typed here.
+    guard TravelCore.postponeAllowed(Travel.stateNow()) else { psLog("reboot: settings from \(who) refused, Travel mode is on"); return }
     psLog("reboot: settings from \(who): \(m) \(n) min")
     if IS_TEST_COPY { testDid.append("set:\(m):\(n)"); testMode = m; testMinutes = n; changed(); return }
     defaults.set(n, forKey: "reboot.minutes"); defaults.set(m, forKey: "reboot.mode")
@@ -622,6 +634,8 @@ final class AutoReboot {
   /// Postpone from the developer's other Mac or phone (a signed command Second.swift has checked; RemoteCommand
   /// hands it here): the restart comes an hour later. Never restarts anything.
   func postpone(from who: String, done: @escaping (String?) -> Void) {
+    // PS 1.80: a Postpone from another device would weaken Travel mode's timer without the password typed here.
+    guard TravelCore.postponeAllowed(Travel.stateNow()) else { psLog("reboot: postpone from \(who) refused, Travel mode is on"); return done(TravelCore.refusedPostpone) }
     if IS_TEST_COPY { testDid.append("postpone"); return done(nil) }
     guard !helper.isEmpty, helperProto >= 2 else {
       return done(helper.isEmpty ? "The restart helper is not running on this Mac" : "The restart helper on this Mac is from an older PS app: it updates when this Mac restarts")
@@ -639,6 +653,9 @@ final class AutoReboot {
 
   /// The next countdown is 5 minutes, once (for the M1 tests). Watch only stays watch only.
   func testOnce() {
+    // PS 1.80: not while Travel mode runs its Active timer over Watch only or Off: the card says such a test only logs,
+    // and it would be a real restart after 5 minutes locked (TravelCore.testAllowed; the page says why).
+    guard TravelCore.testAllowed(mode: mode, travel: Travel.stateNow()) else { psLog("reboot: 5 minute test not started, Travel mode is on over \(mode)"); changed(); return }
     if IS_TEST_COPY { testDid.append("test"); if !helper.isEmpty { helper["testOnce"] = true }; changed(); return }
     push(testOnce: true)
   }
@@ -681,6 +698,7 @@ final class AutoReboot {
                             "helperOld": helperOld]
     if !helper.isEmpty { d["status"] = helper }
     if let lastError { d["error"] = lastError }
+    if Travel.stateNow().on { d["travel"] = true }   // PS 1.80: the helper runs Travel mode's timer (TravelCore.effective)
     d["checks"] = 1   // V1.54: the AI button can ask for a fresh check (reboot:check); an older Mac never sends this
     if let checkedId { d["checked"] = checkedId }
     if let o = offBy { d["offBy"] = o.rawValue }   // V1.45: "update" (macOS switched it off) or "settings"
@@ -702,6 +720,7 @@ final class AutoReboot {
     if let p = helper["postponed"] as? NSNumber { timer["postponed"] = p }
     timer["postpone"] = live && helperProto >= 2 && (helper["counting"] as? Bool) == true
     timer["set"] = true   // this PS takes its auto reboot settings from the main Mac (V1.28)
+    if Travel.stateNow().on { timer["travel"] = true }   // PS 1.80: and refuses them, and a Postpone, while Travel mode is on here
     // The live timer on the other Mac and its last three lock periods (changes only at a lock, an unlock or a
     // restart, so the stat, sent only when it changes, stays rare).
     if live {

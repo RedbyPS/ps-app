@@ -463,7 +463,8 @@ final class IslandModel: ObservableObject {
     let priv: CGFloat = st.priv && !rows.isEmpty ? 42 : 0   // the private mode line on top
     let meet: CGFloat = hoverMeet != nil ? IslandModel.meetRowH + 8 : 0   // PS 1.66: the meeting stays in the open island
     let line = IslandCloseCore.openExtra(trimmed: trimmed, clocks: clocksAny, leaf: st.lp != nil)   // PS 1.74: the timers and the leaf
-    return 18 + badges + priv + rowsH + undo + meet + line
+    let clock: CGFloat = IslandTimerDock.shared.hoverRow(self) ? IslandTimerDock.hoverRowH : 0   // PS 1.80 (IslandTimerDock.swift)
+    return 18 + badges + priv + rowsH + undo + meet + line + clock
   }
 }
 
@@ -604,7 +605,9 @@ struct IslandView: View {
               pillBack(shape)
               shape.stroke(edgeC.opacity(m.glowing ? 0.75 : 0), lineWidth: 1.4)
                 .shadow(color: edgeC.opacity(m.glowing ? 0.65 : 0), radius: 9)
-              content(r).frame(width: r.width, height: r.height, alignment: .top).clipShape(shape).opacity(m.hatchRow)
+              content(r).frame(width: r.width, height: r.height, alignment: .top)
+                .overlay(alignment: .bottom) { IslandClockEdge(m: m, color: accent) }   // PS 1.80 the Island bar timer design
+                .clipShape(shape).opacity(m.hatchRow)
             }
           } else {
             let shape = NotchShape(parts: m.notchParts())
@@ -612,7 +615,9 @@ struct IslandView: View {
               notchBack(shape)
               shape.stroke(Color.white.opacity(m.glowing ? 0.75 : 0), lineWidth: 1.4)
                 .shadow(color: .white.opacity(m.glowing ? 0.65 : 0), radius: 9)
-              content(r).frame(width: r.width, height: r.height, alignment: .top).clipShape(shape).opacity(m.hatchRow)
+              content(r).frame(width: r.width, height: r.height, alignment: .top)
+                .overlay(alignment: .bottom) { IslandClockEdge(m: m, color: accent) }   // PS 1.80 the Island bar timer design
+                .clipShape(shape).opacity(m.hatchRow)
             }
           }
         }
@@ -762,6 +767,7 @@ struct IslandView: View {
   func barRow(_ r: CGRect) -> some View {
     let size = min(13, max(10, r.height * 0.48)), tick = min(16, max(11, r.height - 8)), left = m.st.tickLeft
     return HStack(spacing: 7) {
+      IslandDndMoonMark(m: m, size: max(10, size - 1))   // PS 1.80 the Do Not Disturb moon, far left
       if let e = m.popping {
         Image(systemName: e.kind == "mail" ? "envelope.fill" : e.kind == "lead" ? "arrowshape.turn.up.left.fill" : "checkmark.bubble.fill")
           .font(.system(size: size - 1, weight: .bold)).foregroundColor(e.kind == "mail" ? mailC : e.kind == "lead" ? leadC : chatC)
@@ -772,6 +778,7 @@ struct IslandView: View {
         Spacer(minLength: 0)
         titleText(size: size, clocks: false)
         Spacer(minLength: 0)
+        IslandClockSlot(m: m, color: accent, size: size + 2)   // PS 1.80
       } else {
         if left { tickOrUndo(size: tick, short: true) }
         titleText(size: size)
@@ -779,6 +786,7 @@ struct IslandView: View {
         badges(small: true)
         moreText
         if !left { tickOrUndo(size: tick, short: true) }
+        IslandClockSlot(m: m, color: accent, size: size + 2)   // PS 1.80
       }
     }
     .padding(.horizontal, 9)
@@ -790,6 +798,7 @@ struct IslandView: View {
       Color.clear.frame(height: m.geo.notchH)
       if m.trimmed { taskOnlyRow(size: 12).padding(.horizontal, 14).frame(height: 30) } else {
       HStack(spacing: 7) {
+        IslandDndMoonMark(m: m, size: 13)   // PS 1.80 the Do Not Disturb moon, far left
         if m.st.tickLeft { tickOrUndo(size: 18).opacity(m.opacity) }
         Group { iconMark(size: 11); titleText(size: 12) }.opacity(m.opacity)
         Spacer(minLength: 4)
@@ -797,6 +806,7 @@ struct IslandView: View {
           badges(small: true)
           if m.st.mail == 0 || m.st.leads == 0 { moreText }
           if !m.st.tickLeft { tickOrUndo(size: 18) }
+          IslandClockSlot(m: m, color: accent, size: 15)   // PS 1.80: the timer or stopwatch on the far right
         }.opacity(m.opacity)
       }
       .padding(.horizontal, 12)
@@ -807,9 +817,11 @@ struct IslandView: View {
   /// PS 1.74: the closed island's only line: the task's words in the middle, the whole width theirs (IslandCloseCore.swift).
   func taskOnlyRow(size: CGFloat) -> some View {
     HStack(spacing: 0) {
+      IslandDndMoonMark(m: m, size: size + 1, gap: 6)   // PS 1.80 the Do Not Disturb moon, far left
       Spacer(minLength: 0)
       titleText(size: size, clocks: false)
       Spacer(minLength: 0)
+      IslandClockSlot(m: m, color: accent, size: size + 3)   // PS 1.80: the timer or stopwatch on the far right
     }
     .opacity(m.opacity)
   }
@@ -851,10 +863,11 @@ struct IslandView: View {
   @ViewBuilder var pillRow: some View {
     if m.trimmed { taskOnlyRow(size: pt.compact ? 11.5 : 12.5).padding(.horizontal, pt.compact ? 12 : 16).frame(height: m.pillH) } else {
     HStack(spacing: pt.compact ? 6 : 8) {
+      IslandDndMoonMark(m: m, size: pt.compact ? 12 : 14)   // PS 1.80 the Do Not Disturb moon, far left
       if m.st.tickLeft { tickOrUndo(size: pt.compact ? 17 : 20).opacity(m.opacity) }
       Group { badges(small: true); iconMark(size: pt.compact ? 10 : 11.5); titleText(size: pt.compact ? 11.5 : 12.5) }.opacity(m.opacity)
       Spacer(minLength: 4)
-      Group { moreText; if !m.st.tickLeft { tickOrUndo(size: pt.compact ? 17 : 20) } }.opacity(m.opacity)
+      Group { moreText; if !m.st.tickLeft { tickOrUndo(size: pt.compact ? 17 : 20) }; IslandClockSlot(m: m, color: accent, size: pt.compact ? 14 : 16) }.opacity(m.opacity)
     }
     .padding(.horizontal, pt.compact ? 10 : 12)
     .frame(height: m.pillH)
@@ -879,7 +892,6 @@ struct IslandView: View {
       HStack(spacing: 6) {
         Text(t.title).font(.system(size: size, weight: .semibold)).foregroundColor(t.dim ? dimC : fg).lineLimit(1).truncationMode(.tail)
           .overlay(alignment: .bottom) { ProgressLine(m: m, color: accent).offset(y: 3) }   // PS 1.77 the Line look, under the task
-        ProgressMark(m: m, color: accent, size: size)   // PS 1.77 the ring, the sand timer or the time left, beside the task
         if clocks {
           WorkClock(m: m, color: dimC)   // V1.58: Pomodoro time left, only with its setting on
           DayClocks(m: m, color: dimC, size: max(10, size - 1))   // PS 1.70: the task's Priority 1 timer, then the day countdown (DayCountdown.swift)
@@ -1056,6 +1068,8 @@ struct IslandView: View {
         }
         .frame(height: 26)
       }
+      // PS 1.80: the bottom right: the clock (its grey bar pulls it out, right click for designs), or Turn on timer
+      if IslandTimerDock.shared.hoverRow(m) { IslandClockHover(m: m, fg: fg, dim: dimC, accent: accent) }
     }
     .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 10)
   }
@@ -1246,9 +1260,12 @@ final class Island {
   /// The state ({type:"island"}). Nothing changes on screen when nothing changed (the page re-sends each minute).
   func update(_ d: [String: Any]) {
     let s = IslandState.from(d)
+    IslandGhostBar.shared.islandState(d, mode: s.mode)   // PS 1.80 the grey bar while it is off (IslandGhostBar.swift)
     if s.lp == nil && model.lpOpen { model.lpOpen = false }   // Low power mode ended: its card goes with it
+    IslandDndMoon.shared.update(islandOn: s.mode != "off")   // PS 1.80 the Do Not Disturb moon (IslandDndMoon.swift)
     IslandTimers.shared.update(s.timers, islandOn: s.mode != "off")   // V1.58: also with the island off (pop-up cards then)
     IslandProgress.shared.update(s.mode == "off" ? nil : s.progress)   // PS 1.77 progress check-ins and the task's timer
+    IslandTimerDock.shared.update(d["clock"], islandOn: s.mode != "off")   // PS 1.80 the timer or stopwatch (IslandTimerDock.swift)
     if s.mode == "off" && panel == nil { return }
     setUp()
     var pop = s.event.flatMap { e -> IslandEvent? in seen.contains(e.id) ? nil : e }
@@ -1415,6 +1432,13 @@ final class Island {
     if Protected.front { StandIgnoreWindow.shared.close() }
     IslandProgress.shared.protectedChanged()
     SquadIsland.shared.protectedChanged()
+    IslandGhostBar.shared.refreshSoon()   // PS 1.80: the grey bar is never over 1Password or Signal
+    // PS 1.80: the timer's design menu (and its Esc and click monitors), its clock off the island and the moon's question
+    // leave at this moment too, like the check-in card above; their own once a second looks stay as the second line.
+    // sync() also brings the clock back when the protected app has gone.
+    if Protected.front { ClockMenu.shared.close() }
+    ClockDockWindow.shared.sync()
+    IslandDndMoon.shared.protectedChanged()
     if !BuildRules.now.islandOverProtected { place(); BigIslandWindow.shared.protectedChanged() }
   }
   /// Who is signed in changed (Owner.onChange): the rule over 1Password and Signal may be another one now.
@@ -1652,6 +1676,7 @@ final class Island {
     guard k != lastShape else { return }
     lastShape = k
     rememberRest()   // PS 1.74: the next start's scenes aim at it (startShape)
+    IslandGhostBar.shared.islandShape()   // PS 1.80: the grey bar shows where it was, when it is off
     onShape?()
   }
 
@@ -2002,6 +2027,7 @@ final class Island {
     }
     time.view = v
     menu.addItem(time)
+    IslandGhostBar.shared.addIslandItems(to: menu, target: t)   // PS 1.80: Turn off, and Turn off and hide the bar
     withAnimation(anim) { model.hovering = false }
     NSMenu.popUpContextMenu(menu, with: e, for: view)
     menuTarget = nil

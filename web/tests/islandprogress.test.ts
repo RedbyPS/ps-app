@@ -129,7 +129,12 @@ ok("never answered: sent enabled with the first card choice due", () => {
   assert.equal(p.on, true); assert.equal(p.ask, true);
   assert.equal(P.timerShows(p, T0 + MIN), true);
 });
-ok("Do Not Disturb is sent as quiet", () => assert.equal(isl({ quiet: true }).quiet, true));
+ok("PS 1.80: Do Not Disturb lets check-ins through (calmly) unless Hold island check-ins is on", () => {
+  assert.equal(isl({ quiet: true }).quiet, false); assert.equal(isl({ quiet: true }).through, true);
+  assert.equal(isl({ quiet: true, dndHold: true }).quiet, true); assert.equal(isl({ quiet: true, dndHold: true }).through, false);
+  assert.equal(isl({ quiet: false, dndHold: true }).quiet, false);
+  assert.equal(isl({ privateMode: true }).priv, true); assert.equal(isl({}).priv, false);
+});
 
 // ---------- when it buzzes ----------
 ok("every 30 minutes of work, even with no time set on the task", () => {
@@ -170,7 +175,7 @@ ok("the first card has the actual check-in or Time's up, with the choice", () =>
   const q = isl({ prefs: P.progressPrefs(undefined), todo: { est: 10 } });
   const b = P.buzzDue(q, T0 + 10 * MIN)!;
   assert.equal(b.kind, "up");
-  assert.deepEqual(P.buzzWords(q, b), { main: "You've been working on this for 10 minutes", sub: "Time's up", ask: "Progress check-ins are on." });
+  assert.deepEqual(P.buzzWords(q, b), { main: "You've been working on this for 10 minutes", sub: "Time's up", ask: "Keep check-ins on?" });
 });
 ok("off and not due (a copy that still had it): never buzzes", () => {
   assert.equal(P.buzzDue({ ...isl(), on: false, ask: false }, T0 + 30 * MIN), null);
@@ -180,7 +185,7 @@ ok("before it began, or a clock from the future: nothing", () => {
   assert.equal(P.buzzDue(isl(), T0), null);
 });
 ok("what keeps it from buzzing now: the island off or away, hidden, a meeting, Do Not Disturb, away from the Mac, a takeover, a card", () => {
-  const free: P.BuzzBlock = { islandOff: false, away: false, meeting: false, hidden: false, takeover: false, busy: false, idle: false, quiet: false };
+  const free: P.BuzzBlock = { islandOff: false, away: false, meeting: false, priv: false, hidden: false, takeover: false, busy: false, idle: false, quiet: false };
   assert.equal(P.buzzBlocked(free), null);
   for (const k of Object.keys(free) as (keyof P.BuzzBlock)[]) assert.equal(P.buzzBlocked({ ...free, [k]: true }), k);
   assert.equal(P.buzzBlocked({ ...free, meeting: true, busy: true }), "meeting", "the strongest reason first");
@@ -246,8 +251,8 @@ ok("the card: the task as the headline, then how long, then the time left or Tim
 ok("the question's words", () => {
   const p = isl({ prefs: P.progressPrefs(undefined) });
   const w = P.buzzWords(p, P.buzzDue(p, T0 + 30 * MIN)!);
-  assert.equal(w.ask, "Progress check-ins are on.");
-  assert.equal(P.PROGRESS_WORDS.turnOn, "Keep on"); assert.equal(P.PROGRESS_WORDS.notNow, "Turn off");
+  assert.equal(w.ask, "Keep check-ins on?");
+  assert.equal(P.PROGRESS_WORDS.turnOn, "Yes"); assert.equal(P.PROGRESS_WORDS.notNow, "No");
 });
 ok("no em or en dashes in any of its words", () => {
   assert.ok(!/[–—]/.test(JSON.stringify([P.PROGRESS_WORDS, P.LOOKS])));
@@ -271,7 +276,8 @@ ok("the first card is shown once and Turn off still works after it is marked sho
 // ---------- where it is wired in ----------
 ok("the page sends it with the island state, and saves the answer", () => {
   const s = read("../src/island.ts");
-  assert.match(s, /progress: progressPart\(s, st, shown, now\)/);
+  assert.match(s, /progress: work\.progress, clock: work\.clock/);
+  assert.match(s, /islandWork\(\{ st, doc, liveRecs, shown, sessionStarts, now, progressOn: feature\("island-progress"\)/);
   assert.match(s, /m\.action === "progressAsk"/);
   assert.match(s, /progressAskPatch\(m\.id, st\?\.island\)/);
   assert.match(s, /feature\("island-progress"\)/);

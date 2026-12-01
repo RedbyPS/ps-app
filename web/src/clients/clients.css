@@ -342,3 +342,16 @@
 
 .clw-list-edit { background: transparent; padding: 0; }
 .clw-tpop.clw-embedded { position: relative; inset: auto; width: 100%; max-width: none; padding: 10px; border: 0; box-shadow: none; background: transparent; }
+
+/* PS 1.80: a CRM task's row menu (right click, a long press, or the ... button: Edit and Delete) and its row button. The button
+   keeps its place at all times (only its opacity changes), so nothing on the row moves when it shows. */
+.clw-tmore { flex: none; width: 26px; height: 24px; border: 0; background: none; border-radius: 7px; display: grid; place-items: center; padding: 0; color: var(--clw-dim2); opacity: 0; transition: opacity .15s, background-color .15s; }
+.clw-tmore .clw-i { width: 15px; height: 15px; }
+.clw-trow:hover .clw-tmore, .clw-tmore:focus-visible, .clw-trow.menu .clw-tmore { opacity: 1; }
+.clw-tmore:hover, .clw-trow.menu .clw-tmore { background: var(--clw-g2); color: var(--clw-fg); }
+@media (hover: none) { .clw-tmore { opacity: .75; } }
+.clw-trow.menu { background: var(--clw-g1); }
+.clw-tmenu { top: calc(100% + 2px); min-width: 220px; z-index: 46; }
+.clw-tmenu .k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clw-confirm-in { display: grid; gap: 10px; padding: 6px 8px 8px; }
+.clw-confirm-in .row { display: flex; gap: 6px; justify-content: flex-end; }

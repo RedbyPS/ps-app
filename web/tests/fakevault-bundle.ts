@@ -1,0 +1,73 @@
+// Shared by tests/endday-v180.test.ts and tests/crm-row-menu-v180.test.ts (PS 1.80): bundles REAL app modules with esbuild, with
+// only the vault's storage swapped for an in memory stand in (no keys, no network). Set up globals (window, localStorage,
+// document, a fixed clock) before calling bundle(). FICTIONAL data only.
+import { build } from "esbuild";
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+export const root = new URL("..", import.meta.url).pathname;
+
+/** lines: export lines for the entry, with ROOT standing for the repo root ("export { x } from ROOT/src/y.ts"). The stand in
+ *  vault is exported as V (V.load(docs, extra), V.F: the snapshot, put count, failPuts, failKind). */
+export async function bundle(lines: string[]) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "ps-v180-")));
+  const vaultShim = join(dir, "vault.ts"), entry = join(dir, "entry.ts"), out = join(dir, "out.mjs");
+  const vaultSrc = readFileSync(join(root, "src/core/vault.ts"), "utf8");
+  const names = [...vaultSrc.matchAll(/^export (?:async )?(?:function|const|let|class) ([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
+  const mine = new Set(["vaultStore", "doc", "docs", "put", "remove", "settled", "NEEDS_SYNC", "sb", "PROJECT", "PROJECT_HANDLE", "BASE"]);
+  writeFileSync(vaultShim, `
+export const F = { snap: null, subs: new Set(), puts: 0, failPuts: false, failKind: null };
+let n = 0;
+const set = (docs) => { F.snap = { ...F.snap, docs }; F.subs.forEach((f) => f()); };
+export function load(list, extra = {}) {
+  F.snap = { status: "unlocked", role: "owner", red: true, primary: true, userId: "fixture-user", lastSync: "2026-12-01T00:00:00Z", local: null, ...extra, docs: new Map(list.map((d) => [d.id, d])) };
+  F.subs.forEach((f) => f());
+}
+export const vaultStore = { get: () => F.snap, subscribe(f) { F.subs.add(f); return () => F.subs.delete(f); } };
+export function doc(id) { return F.snap.docs.get(id); }
+export function docs(kind) { return [...F.snap.docs.values()].filter((d) => d.kind === kind); }
+export async function put(kind, data, o = {}) {
+  await new Promise((r) => setTimeout(r, 1));   // encrypting takes a moment
+  if (F.failPuts && (!F.failKind || F.failKind === kind)) throw new Error("Saving failed: the fixture refused it.");
+  F.puts++;
+  const id = o.id ?? "rec-" + (++n);
+  set(new Map(F.snap.docs).set(id, { id, kind, ws: o.ws ?? null, author: null, updatedAt: new Date().toISOString(), data: JSON.parse(JSON.stringify(data)) }));
+  return id;
+}
+export async function remove(id) {
+  await new Promise((r) => setTimeout(r, 1));
+  if (F.failPuts && (!F.failKind || F.failKind === "remove")) throw new Error("Removing failed: the fixture refused it.");
+  const m = new Map(F.snap.docs); m.delete(id); set(m);
+}
+export async function settled() {}
+export const NEEDS_SYNC = "This needs sync.";
+export const sb = new Proxy({}, { get: () => () => ({}) });
+export const PROJECT = { url: "", key: "", red: true }; export const PROJECT_HANDLE = "fixture"; export const BASE = "/client/";
+${names.filter((x) => !mine.has(x)).map((x) => `export function ${x}() { return undefined; }`).join("\n")}
+`);
+  writeFileSync(entry, [`export * as V from ${JSON.stringify(vaultShim)};`, ...lines.map((l) => l.replace(/ROOT\/([^\s;]+)/g, (_m, f) => JSON.stringify(root + f)))].join("\n"));
+  await build({
+    plugins: [{ name: "vault", setup(b) {
+      b.onResolve({ filter: /(^|\/)vault(\.ts)?$/ }, (a) => (a.path.startsWith(".") && (a.importer.includes("/src/core/") ? /^\.\/vault(\.ts)?$/.test(a.path) : /core\/vault(\.ts)?$/.test(a.path))) ? { path: vaultShim } : undefined);
+    } }],
+    entryPoints: [entry], outfile: out, bundle: true, format: "esm", platform: "node", logLevel: "silent", jsx: "automatic",
+    loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
+    define: { "import.meta.env": JSON.stringify({ MODE: "test", DEV: false, BASE_URL: "/client/", VITE_SB_URL: "https://fixture.invalid", VITE_SB_KEY: "fixture" }),
+      __PS_VERSION__: JSON.stringify({ name: "V1.80", build: "fixture" }),
+      __PS_BUILD__: JSON.stringify({ flavour: null, core: null, layer: null, profile: null, features: JSON.parse(readFileSync(join(root, "core-root/features.json"), "utf8")).features, version: null, own: null }),
+      __PS_WHATSNEW__: JSON.stringify([]), __WEB_SRC__: '""', __WEB_BUILT__: '""' },
+  });
+  return import(pathToFileURL(out).href);
+}
+
+/** The browser bits the app's modules touch at load, as plain stand ins. */
+export function fakeBrowser(mem = new Map<string, string>()) {
+  const g = globalThis as Record<string, unknown>;
+  g.window = globalThis;
+  g.localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+  g.document = { addEventListener() {}, removeEventListener() {}, visibilityState: "visible", querySelector: () => null, querySelectorAll: () => [], documentElement: { classList: { contains: () => false } } };
+  g.addEventListener = () => {};
+  g.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+}

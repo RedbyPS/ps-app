@@ -92,6 +92,12 @@ final class Sfx {
                     Tone(f: 3135.96, to: nil, dur: 0.3, peak: 0.025, wave: 0, at: 0.25), Tone(f: 392, to: nil, dur: 0.7, peak: 0.04, wave: 0, at: 0.24)],
     "island-start": [Tone(f: 1174.66, to: 1108.73, dur: 0.38, peak: 0.08, wave: 0, at: 0), Tone(f: 880, to: 830.61, dur: 0.55, peak: 0.08, wave: 0, at: 0.13),
                      Tone(f: 440, to: nil, dur: 0.5, peak: 0.03, wave: 0, at: 0.13)],
+    // PS 1.80 the Do Not Disturb moon (web src/core/dndisland.ts DND_TONES, the same numbers; IslandDndMoon.swift): a low airy rise
+    // into two quiet glass notes as it turns on, the same falling away as it turns off.
+    "dnd-on": [Tone(f: 500, to: 1700, dur: 0.32, peak: 0.035, wave: 3, at: 0), Tone(f: 739.99, to: nil, dur: 0.42, peak: 0.05, wave: 0, at: 0.06),
+               Tone(f: 1108.73, to: nil, dur: 0.6, peak: 0.04, wave: 0, at: 0.16), Tone(f: 2217.46, to: nil, dur: 0.3, peak: 0.01, wave: 0, at: 0.17)],
+    "dnd-off": [Tone(f: 1600, to: 520, dur: 0.3, peak: 0.03, wave: 3, at: 0), Tone(f: 1108.73, to: nil, dur: 0.3, peak: 0.04, wave: 0, at: 0.03),
+                Tone(f: 739.99, to: 698.46, dur: 0.45, peak: 0.04, wave: 0, at: 0.12)],
     // V1.65 Time zones (web src/core/tzfocus.ts TZ_TONES, the same numbers): a zone opened tall, back to the list, the 30 minute arrows.
     "tz-open": [Tone(f: 880, to: nil, dur: 0.32, peak: 0.07, wave: 0, at: 0), Tone(f: 1318.51, to: nil, dur: 0.5, peak: 0.06, wave: 0, at: 0.07),
                 Tone(f: 2637.02, to: nil, dur: 0.35, peak: 0.015, wave: 0, at: 0.08)],
@@ -115,6 +121,14 @@ final class Sfx {
     "voice-start": [Tone(f: 660, to: nil, dur: 0.12, peak: 0.06, wave: 0, at: 0), Tone(f: 990, to: nil, dur: 0.18, peak: 0.055, wave: 0, at: 0.07)],
     "voice-stop": [Tone(f: 990, to: nil, dur: 0.12, peak: 0.05, wave: 0, at: 0), Tone(f: 660, to: nil, dur: 0.2, peak: 0.05, wave: 0, at: 0.07)],
     "edit-reset": [Tone(f: 880, to: 440, dur: 0.3, peak: 0.08, wave: 0, at: 0), Tone(f: 1500, to: 300, dur: 0.28, peak: 0.04, wave: 3, at: 0)],
+    // PS 1.80 the island's grey bar (IslandGhostBar.swift): Turn on (a soft whoosh up into a bright three note rise and a
+    // glassy bell as the island is born), and Turn off (a falling sweep into a low soft settle as it pinches away).
+    "islbar-on": [Tone(f: 600, to: 2400, dur: 0.22, peak: 0.05, wave: 3, at: 0), Tone(f: 659.25, to: nil, dur: 0.16, peak: 0.07, wave: 1, at: 0.08),
+                  Tone(f: 987.77, to: nil, dur: 0.16, peak: 0.07, wave: 1, at: 0.15), Tone(f: 1318.51, to: nil, dur: 0.2, peak: 0.07, wave: 1, at: 0.22),
+                  Tone(f: 1975.53, to: nil, dur: 0.85, peak: 0.07, wave: 0, at: 0.3), Tone(f: 3951.07, to: nil, dur: 0.3, peak: 0.015, wave: 0, at: 0.31),
+                  Tone(f: 329.63, to: nil, dur: 0.6, peak: 0.04, wave: 0, at: 0.3)],
+    "islbar-off": [Tone(f: 2200, to: 500, dur: 0.26, peak: 0.045, wave: 3, at: 0), Tone(f: 1174.66, to: 880, dur: 0.16, peak: 0.06, wave: 0, at: 0.04),
+                   Tone(f: 659.25, to: 440, dur: 0.3, peak: 0.06, wave: 0, at: 0.16), Tone(f: 220, to: 140, dur: 0.25, peak: 0.08, wave: 0, at: 0.3)],
   ]
 
   init() {

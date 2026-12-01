@@ -430,7 +430,10 @@ function RemoteReboot({ name, t, helperOn }: { name: string; t: NonNullable<Mach
     return () => clearTimeout(id);
   }, [pending]);
   const mode = pending?.mode ?? reported, minutes = pending?.minutes ?? reportedMinutes;
+  // PS 1.80: with Travel mode on there, that Mac refuses these (ps-mac RemoteCommand): nothing is sent, and the reason is said.
+  const travel = t.travel === true;
   const send = (m: RebootSetMode, n: number) => {
+    if (travel) return;
     sfx.click(); setSure(false); setLate(false);
     secondActions.run({ op: "cmd", action: `set:${m}:${n}` });
     setPending({ mode: m, minutes: n, at: Date.now() });
@@ -440,7 +443,7 @@ function RemoteReboot({ name, t, helperOn }: { name: string; t: NonNullable<Mach
       <span className="small sec-l">Auto reboot on {name}</span>
       <div className="tabs" role="radiogroup" aria-label={`${name} mode`} style={{ justifySelf: "start" }}>
         {MODES.map(([m, label]) => (
-          <button key={m} type="button" className="tab" role="radio" aria-checked={mode === m} aria-selected={mode === m}
+          <button key={m} type="button" className="tab" role="radio" aria-checked={mode === m} aria-selected={mode === m} disabled={travel}
             onClick={() => { if (m === "active" && mode !== "active") { sfx.click(); setSure(true); return; } send(m, minutes); }}>{label}</button>
         ))}
       </div>
@@ -456,10 +459,11 @@ function RemoteReboot({ name, t, helperOn }: { name: string; t: NonNullable<Mach
       )}
       <div className="row sec-acts" role="group" aria-label={`${name} restarts after`}>
         {REBOOT_CHOICES.map((n) => (
-          <button key={n} type="button" className={`btn sm ${minutes === n ? "primary" : "ghost"}`} aria-label={`${name}: ${lengthText(n)}`} onClick={() => send(mode, n)}>{chipText(n)}</button>
+          <button key={n} type="button" className={`btn sm ${minutes === n ? "primary" : "ghost"}`} aria-label={`${name}: ${lengthText(n)}`} disabled={travel} onClick={() => send(mode, n)}>{chipText(n)}</button>
         ))}
       </div>
-      {pending ? <small className="hint" role="status">Sent: {MODES.find(([m]) => m === pending.mode)?.[1]}, {lengthText(pending.minutes)}. Waiting for {name} to take it.</small>
+      {travel ? <small className="hint" role="status">Travel mode is on on {name}, so its auto reboot cannot be changed from here. Turn Travel mode off there first.</small>
+        : pending ? <small className="hint" role="status">Sent: {MODES.find(([m]) => m === pending.mode)?.[1]}, {lengthText(pending.minutes)}. Waiting for {name} to take it.</small>
         : late ? <small className="hint" role="status">{name} did not take it within 2 minutes (asleep or offline?). Choose again when it is online.</small>
         : !helperOn && mode !== "off" ? <small className="hint">Saved on {name}, but nothing restarts there until its restart helper is switched on (at {name}: System Settings, General, Login Items & Extensions. If it already looks on, switch it off and then on again.).</small>
         : null}

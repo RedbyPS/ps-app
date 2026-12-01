@@ -9,7 +9,12 @@ import { feature } from "../core/features";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { appName } from "../core/appname";
-import { GOS, gos, haptic } from "../gos/bridge";
+import { GOS, MWEB, gos, haptic } from "../gos/bridge";
+import { toneSfx } from "../ui/sfx";
+import { vaultStore } from "../core/vault";
+import { settingsData } from "../core/select";
+import { dndMutes } from "../core/dnd";
+import { SCAN_TONES, type ScanSound } from "./scan-sounds";
 import { CAMERA_BUTTON, cameraOffText } from "../core/camerahelp";
 import { gymScan } from "../gos/gymscan";
 import { prefillSets, setsFor, type FitPrefs, type FitProgram, type FitSet, type FitWorkout } from "../core/fitness";
@@ -28,6 +33,16 @@ import "./scan.css";
 type Dated = { id: string; data: FitWorkout };
 export type NewEx = Parameters<typeof exAdd>[1] & { sets: FitSet[] };
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
+
+/** PS 1.80: soft sounds for the scan (shutter, found, nothing found, added). The list's sound volume applies (0 is off),
+ *  and muted sounds or Do Not Disturb keep them quiet. */
+function scanSound(kind: ScanSound) {
+  try {
+    const st = settingsData(vaultStore.get());
+    if (st.tmMuted || dndMutes(st.dnd, "sounds", Date.now(), GOS || MWEB ? "phone" : "web")) return;
+  } catch { /* no settings yet: play */ }
+  toneSfx(`scan-${kind}`, SCAN_TONES[kind]);
+}
 
 /** An exercise ready for the workout: from the library, one of the developer's own names, or a name as written. The weights
  *  come from last time; how many sets from the developer's own number, else his default (as Add an exercise does). */
@@ -108,6 +123,7 @@ export function ScanPanel({ workouts, programs, prefs, close, onAdd, onPick }: {
     setRes(r); setPick(r.best); setStill(null);
     scanSay(r.best ? "found" : "notfound", { hit: r.best ? { name: r.best.name, exId: r.best.exId } : null, text: r.text });
     haptic(r.best ? "drop" : "reject");
+    scanSound(r.best ? "found" : "miss");
     setPhase("result");
   };
   const read = async (img: string) => {
@@ -122,7 +138,7 @@ export function ScanPanel({ workouts, programs, prefs, close, onAdd, onPick }: {
       setPhase(a.error === "model" ? "type" : "cam");
       return;
     }
-    if (!/\p{L}{2}/u.test(a.text)) { scanSay("notfound", { hit: null, text: "" }); setStill(null); setSay("No words found. Get a little closer, hold still, and try again."); setPhase("cam"); haptic("reject"); return; }
+    if (!/\p{L}{2}/u.test(a.text)) { scanSay("notfound", { hit: null, text: "" }); setStill(null); setSay("No words found. Get a little closer, hold still, and try again."); setPhase("cam"); haptic("reject"); scanSound("miss"); return; }
     judge(a.text);
   };
   const again = () => { haptic("press"); scanSay("idle"); setRes(null); setPick(null); setSay(""); setPhase(camOk ? "cam" : "type"); };
@@ -132,6 +148,7 @@ export function ScanPanel({ workouts, programs, prefs, close, onAdd, onPick }: {
     const x = h.from === "library" && h.exId ? libById(h.exId) : null;
     onAdd(newExFor(x, x ? null : { name: h.name, exId: h.exId }, h.name, workouts, prefs));
     scanSay("added", { hit: { name: h.name, exId: h.exId }, text: res?.text });
+    scanSound("added");
     if (!picFor(h.exId, h.name)) { close(); return; }
     setAdded(h); setPhase("done");
   };
@@ -225,12 +242,20 @@ const oneLine = (t: string) => t.replace(/\s*\n\s*/g, " ").trim().slice(0, 60);
 const appWord = () => appName();
 
 // ---------- the camera ----------
+// PS 1.80, the iPhone web app: the camera is the page's own (getUserMedia) in Safari and in the Home Screen app. It stops
+// whenever the page is hidden (the camera light goes off) and starts again when it is back. Where the camera cannot
+// open (no permission, an old phone), "Take a photo" opens the phone's own camera through a file input instead.
+const PHOTO_OK = MWEB && !GOS;
 function Camera({ still, reading, say, onShot, onType, onCancel }: { still: string | null; reading: boolean; say: string; onShot: (img: string) => void; onType: () => void; onCancel: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const frame = useRef<HTMLSpanElement>(null);
   const track = useRef<MediaStreamTrack | null>(null);
+  const photo = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<"starting" | "on" | "denied" | "nocamera">("starting");
   const [torch, setTorch] = useState<boolean | null>(null);
+  const [flash, setFlash] = useState(0);
+  const [slow, setSlow] = useState(false);
+  const [run, setRun] = useState(0);   // a new number starts the camera again (back from the background)
 
   useEffect(() => {
     let live = true, stream: MediaStream | null = null;
@@ -239,7 +264,7 @@ function Camera({ still, reading, say, onShot, onType, onCancel }: { still: stri
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
       } catch (e) {
-        if (live) setState((e as DOMException)?.name === "NotFoundError" ? "nocamera" : "denied");
+        if (live) setState((e as DOMException)?.name === "NotFoundError" || (e as DOMException)?.name === "OverconstrainedError" ? "nocamera" : "denied");
         return;
       }
       if (!live) { stream.getTracks().forEach((t) => t.stop()); return; }
@@ -249,18 +274,48 @@ function Camera({ still, reading, say, onShot, onType, onCancel }: { still: stri
       try { await v.play(); } catch { /* plays once the first frame is in */ }
       const caps = (track.current?.getCapabilities?.() ?? {}) as { torch?: boolean };
       if (caps.torch) setTorch(false);
-      setState("on");
+      if (live) setState("on");
     })();
     return () => { live = false; stream?.getTracks().forEach((t) => t.stop()); track.current = null; const v = video.current; if (v) v.srcObject = null; };
+  }, [run]);
+
+  // Hidden (another app, the lock button): stop the camera at once. Back: start it again.
+  useEffect(() => {
+    let off = false;
+    const seen = () => {
+      if (document.visibilityState === "hidden") {
+        off = true;
+        const v = video.current;
+        (v?.srcObject as MediaStream | null)?.getTracks().forEach((t) => t.stop());
+        if (v) v.srcObject = null;
+        track.current = null;
+      } else if (off) { off = false; setState((x) => (x === "on" ? "starting" : x)); setTorch(null); setRun((n) => n + 1); }
+    };
+    document.addEventListener("visibilitychange", seen);
+    window.addEventListener("pagehide", seen);
+    return () => { document.removeEventListener("visibilitychange", seen); window.removeEventListener("pagehide", seen); };
   }, []);
 
+  // The first read on the iPhone also gets the reader ready (about 6 MB, once): say so after a moment.
+  useEffect(() => {
+    if (!reading || !PHOTO_OK) { setSlow(false); return; }
+    const t = window.setTimeout(() => setSlow(true), 2500);
+    return () => window.clearTimeout(t);
+  }, [reading]);
+
+  const shot = (img: string) => { haptic("press"); scanSound("shutter"); setFlash((n) => n + 1); onShot(img); };
   const shoot = () => {
     const v = video.current, f = frame.current;
     if (!v || !f || state !== "on" || reading) return;
     const img = grab(v, f);
     if (!img) return;
-    haptic("press");
-    onShot(img);
+    shot(img);
+  };
+  const picked = async (file: File | undefined) => {
+    if (!file || reading) return;
+    const img = await fromPhoto(file);
+    if (photo.current) photo.current.value = "";
+    if (img) shot(img);
   };
   const flip = async () => {
     const t = track.current;
@@ -269,15 +324,16 @@ function Camera({ still, reading, say, onShot, onType, onCancel }: { still: stri
     try { await t.applyConstraints({ advanced: [{ torch: !torch } as MediaTrackConstraintSet] }); setTorch(!torch); } catch { setTorch(null); }
   };
   const bad = state === "denied" || state === "nocamera";
-  const msg = state === "denied" ? cameraOffText(appName(), "Or type what the label says.")
-    : state === "nocamera" ? "No camera found. Type what the label says instead."
-    : reading ? "Reading the label..." : say || (state === "starting" ? "Opening the camera..." : "Fit the machine's name inside the frame, then tap Read.");
+  const msg = state === "denied" ? (PHOTO_OK ? `The camera is off for ${appName()}. Tap Take a photo, or allow the camera in Settings, Apps, Safari, Camera. Or type what the label says.` : cameraOffText(appName(), "Or type what the label says."))
+    : state === "nocamera" ? (PHOTO_OK ? "The camera did not open here. Tap Take a photo, or type what the label says." : "No camera found. Type what the label says instead.")
+    : reading ? (slow ? "Getting the label reader ready. This happens once." : "Reading the label...") : say || (state === "starting" ? "Opening the camera..." : "Fit the machine's name inside the frame, then tap Read.");
   return (
     <div className="sc-cam sc-in">
       <div className={cx("sc-view", reading && "reading")} onClick={shoot}>
-        <video ref={video} playsInline muted autoPlay aria-hidden="true" />
+        <video ref={video} playsInline muted autoPlay disablePictureInPicture aria-hidden="true" />
         {still && <img className="sc-still" src={still} alt="" aria-hidden="true" />}
         <span ref={frame} className="sc-frame" aria-hidden="true"><i /><i /><i /><i /><b /></span>
+        {flash > 0 && <span key={flash} className="sc-flash" aria-hidden="true" />}
         {torch != null && (
           <button type="button" className={cx("sc-torch", torch && "on")} onClick={(e) => { e.stopPropagation(); void flip(); }} aria-pressed={torch} aria-label="Torch">
             <TorchIcon />
@@ -286,6 +342,13 @@ function Camera({ still, reading, say, onShot, onType, onCancel }: { still: stri
       </div>
       <p className={cx("sc-say", (bad || (!!say && !reading)) && "bad")} role="status" aria-live="polite" key={msg}>{msg}</p>
       {state === "denied" && GOS && <button type="button" className="fg-second sc-open" onClick={() => { haptic("press"); gos.openAppSettings(); }}>{CAMERA_BUTTON}</button>}
+      {PHOTO_OK && (
+        <>
+          <input ref={photo} className="sc-photo-in" type="file" accept="image/*" capture="environment" tabIndex={-1} aria-hidden="true"
+            onChange={(e) => void picked(e.currentTarget.files?.[0])} />
+          {bad && <button type="button" className="sc-big sc-photo" disabled={reading} onClick={() => { haptic("press"); photo.current?.click(); }}><CamIcon size={26} /> Take a photo</button>}
+        </>
+      )}
       <div className="sc-foot">
         <button type="button" className="fg-second sc-side" onClick={onCancel}>Cancel</button>
         <button type="button" className={cx("sc-shoot", reading && "busy")} onClick={shoot} disabled={state !== "on" || reading} aria-label="Read the label">
@@ -296,6 +359,28 @@ function Camera({ still, reading, say, onShot, onType, onCancel }: { still: stri
       </div>
     </div>
   );
+}
+
+/** A photo from the phone's own camera (the file input), made like a still from the frame: no wider than 1400 px, grey,
+ *  contrast stretched. The whole photo, as there is no frame. Held in memory only. */
+async function fromPhoto(file: File): Promise<string | null> {
+  if (!/^image\//.test(file.type || "image/") || file.size > 40_000_000) return null;
+  const url = URL.createObjectURL(file);
+  try {
+    const im = new Image();
+    im.src = url;
+    await im.decode();
+    const k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(im, 0, 0, c.width, c.height);
+    stretchGrey(ctx, c.width, c.height);
+    const out = c.toDataURL("image/jpeg", 0.92);
+    c.width = c.height = 0;
+    return out;
+  } catch { return null; } finally { URL.revokeObjectURL(url); }
 }
 
 /** One still of what is inside the frame, grey with its contrast stretched (the reader likes that), as a JPEG data
@@ -317,7 +402,15 @@ function grab(v: HTMLVideoElement, f: HTMLElement): string | null {
   const ctx = c.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
   ctx.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
-  const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data;
+  stretchGrey(ctx, c.width, c.height);
+  const out = c.toDataURL("image/jpeg", 0.92);
+  c.width = c.height = 0;
+  return out;
+}
+
+/** Grey with its contrast stretched (the reader likes that), in place. */
+function stretchGrey(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const img = ctx.getImageData(0, 0, w, h), d = img.data;
   const hist = new Uint32Array(256);
   for (let i = 0; i < d.length; i += 4) { const y = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8; d[i] = y; hist[y]++; }
   const total = d.length / 4;
@@ -328,9 +421,6 @@ function grab(v: HTMLVideoElement, f: HTMLElement): string | null {
   const span = Math.max(1, hi - lo);
   for (let i = 0; i < d.length; i += 4) { const y = Math.max(0, Math.min(255, ((d[i] - lo) * 255) / span)); d[i] = d[i + 1] = d[i + 2] = y; }
   ctx.putImageData(img, 0, 0);
-  const out = c.toDataURL("image/jpeg", 0.92);
-  c.width = c.height = 0;
-  return out;
 }
 
 // ---------- typing it ----------

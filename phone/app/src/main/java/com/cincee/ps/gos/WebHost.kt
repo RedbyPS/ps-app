@@ -249,6 +249,8 @@ object WebHost {
 
     // ---------- messages to the page (always answered from the main thread, never waited on) ----------
     fun post(o: JSONObject) { val s = o.toString(); main.post { if (ready && proxy != null) proxy?.postMessage(s) else queue.add(s) } }
+    /** PS 1.80: a page is loaded or loading in this process (the screen then knows a fresh one will ask for the keys). */
+    fun hasPage(): Boolean = view != null
     /** The page is up and takes messages now (main thread). V1.65 Just tomorrow keeps a choice for a later page only when not. */
     fun pageUp(): Boolean = ready && proxy != null
     fun sendPrefs() = post(JSONObject().put("type", "prefs").put("prefs", Prefs.json(app)))
@@ -263,6 +265,7 @@ object WebHost {
         val net = JSONObject().put("type", "net").put("online", Net.online(c)).toString()
         val update = JSONObject().put("type", "update").put("update", Updater.state).toString()
         val saver = lowPowerOs(c).toString()   // PS 1.65 Low power mode: Android Battery Saver now (web src/lowpower.ts)
+        StartClock.mark("page ready")
         onMain {
             ready = true
             val q = queue.toList(); queue.clear()
@@ -292,7 +295,7 @@ object WebHost {
             "kb:show" -> activity?.showKeyboard()   // Add task from the widget or a notification (src/gos/keyboard.ts)
             "remember:save" -> activity?.rememberSave(m.optString("username"), m.optString("auth"), m.optString("kek"))
             "remember:unlock" -> activity?.rememberUnlock()
-            "remember:forget" -> { Remember.forget(c); post(JSONObject().put("type", "rememberStatus").put("exists", false)) }
+            "remember:forget" -> { StayAhead.drop(); Remember.forget(c); post(JSONObject().put("type", "rememberStatus").put("exists", false)) }
             // Local first (LocalKey.kt, V1.44): the local vault's key, a Keystore call, so the bridge thread only.
             "localkey:get", "localkey:create", "localkey:allow", "localkey:forget" -> {
                 val req = m.optString("req")
@@ -363,9 +366,9 @@ object WebHost {
             "update:install" -> Updater.install(c)
             "back:none" -> activity?.moveTaskToBack(true)
             "edgeGuard" -> activity?.setEdgeGuard(m.optDouble("top", 0.0), m.optDouble("bottom", 0.0))   // PS 1.73 swipe leak (EdgeGuard.kt)
-            "lock" -> { Quiet.locked(c); if (m.optBoolean("byHand")) Prefs.setHandLocked(c, true) }
+            "lock" -> { StayAhead.drop(); Quiet.locked(c); if (m.optBoolean("byHand")) Prefs.setHandLocked(c, true) }
             "nuke" -> {   // the rule book (Nuke.kt): the flag, the keys and the files here, the Gone screen on the main thread
-                Nuke.run(c); post(JSONObject().put("type", "rememberStatus").put("exists", false))
+                StayAhead.drop(); Nuke.run(c); post(JSONObject().put("type", "rememberStatus").put("exists", false))
                 onMain { Nuke.gone(c, activity) }
             }
             "bg:list" -> { val keep = m.optJSONArray("keep")

@@ -1,0 +1,111 @@
+/* Panel colours and panel videos (PS 1.80, views/PanelLooks.tsx, core/panellook.ts). */
+
+/* ---------- on the list: the video layer inside a panel ---------- */
+.pv-host { isolation: isolate; }
+.pv-host.pv-static { position: relative; }
+.pv-vid { position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+.pv-vid.on { opacity: 1; }
+.pv-vid video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.pv-vid i { position: absolute; inset: 0; background: var(--pv-over, transparent); transition: background-color .35s ease; }
+/* A panel's colour arrives softly (the CSS rules in core/panellook.ts panelCss carry the transition). */
+@media (prefers-reduced-motion: reduce) { .pv-vid { transition: none; } }
+
+/* ---------- Settings, Appearance, Panel colours ---------- */
+.pl-set { display: grid; gap: calc(18px * var(--k-dn, 1)); }
+.pl-top { display: flex; flex-wrap: wrap; gap: calc(18px * var(--k-dn, 1)); align-items: flex-start; }
+.pl-sample {
+  position: relative; isolation: isolate; flex: 0 0 auto; width: min(240px, 100%); min-height: calc(112px * var(--k-dn, 1)); display: grid; align-content: start; gap: calc(6px * var(--k-dn, 1));
+  padding: calc(14px * var(--k-dn, 1)) calc(16px * var(--k-dn, 1)); border-radius: calc(18px * var(--k-rd, 1)); overflow: hidden; color: var(--k-fg, #FFFFFF);
+  background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(8% * var(--k-ia, 1))), transparent);
+  border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(16% * var(--k-ia, 1))), transparent);
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .6); transition: background .35s ease, color .35s ease; pointer-events: none;
+}
+.pl-sample-h { font-size: calc(11.5px * var(--k-fs, 1)); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: color-mix(in srgb, var(--k-fg, #FFFFFF) 70%, transparent); }
+.pl-sample-r { font-size: calc(14px * var(--k-fs, 1)); font-weight: 650; }
+.pl-sample-r em { font-style: normal; font-weight: 750; margin-right: 6px; color: color-mix(in srgb, var(--k-fg, #FFFFFF) 70%, transparent); }
+.pl-apply { flex: 1 1 320px; min-width: 0; display: grid; gap: calc(8px * var(--k-dn, 1)); }
+.pl-chips { display: flex; flex-wrap: wrap; gap: calc(6px * var(--k-dn, 1)); }
+.pl-chip {
+  display: inline-flex; align-items: center; gap: calc(7px * var(--k-dn, 1)); padding: calc(5px * var(--k-dn, 1)) calc(11px * var(--k-dn, 1)) calc(5px * var(--k-dn, 1)) calc(8px * var(--k-dn, 1));
+  border-radius: 999px; font: inherit; font-size: calc(12.5px * var(--k-fs, 1)); font-weight: 700; cursor: pointer; color: var(--k-fg, #FFFFFF);
+  background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(6% * var(--k-ia, 1))), transparent);
+  border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(16% * var(--k-ia, 1))), transparent);
+  transition: background .15s ease, border-color .15s ease, transform .18s cubic-bezier(.2, 1.4, .4, 1);
+}
+.pl-chip:hover { background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(12% * var(--k-ia, 1))), transparent); }
+.pl-chip:active { transform: scale(.95); }
+.pl-chip.on { background: color-mix(in srgb, var(--k-acc, #EC4E86) 26%, transparent); border-color: var(--k-acc, #EC4E86); animation: pl-pick .32s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes pl-pick { 40% { transform: scale(1.07); } }
+.pl-chip-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 35%, transparent);
+  background: repeating-linear-gradient(45deg, transparent 0 2px, color-mix(in srgb, var(--k-fg, #FFFFFF) 25%, transparent) 2px 3px); }
+.pl-chip-dot[data-video] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--k-acc2, #8B5CF6) 70%, transparent); }
+.pl-set .od-dot.od-auto { background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(10% * var(--k-ia, 1))), transparent); }
+.pl-off { opacity: .45; pointer-events: none; transition: opacity .2s ease; }
+.pl-warn {
+  margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: calc(10px * var(--k-dn, 1)); padding: calc(9px * var(--k-dn, 1)) calc(12px * var(--k-dn, 1)); border-radius: calc(12px * var(--k-rd, 1));
+  font-size: calc(12.5px * var(--k-fs, 1)); line-height: 1.4; color: var(--k-warn-t, #FDE68A); background: var(--k-warn-bg, color-mix(in srgb, var(--k-warn, #F5A524) 14%, transparent));
+  border: 1px solid color-mix(in srgb, var(--k-warn-t, #FDE68A) 40%, transparent); animation: pl-in .28s ease;
+}
+.pl-warn span { flex: 1 1 220px; }
+@keyframes pl-in { from { opacity: 0; transform: translateY(-4px); } }
+.pl-vids { display: flex; flex-wrap: wrap; gap: calc(8px * var(--k-dn, 1)); }
+.pl-vid {
+  position: relative; width: calc(118px * var(--k-dn, 1)); height: calc(70px * var(--k-dn, 1)); padding: 0; border-radius: calc(12px * var(--k-rd, 1)); overflow: hidden; cursor: pointer; font: inherit;
+  color: var(--k-fg, #FFFFFF); background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(6% * var(--k-ia, 1))), transparent);
+  border: 2px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(14% * var(--k-ia, 1))), transparent); transition: border-color .15s ease, transform .18s ease;
+}
+.pl-vid:hover { transform: translateY(-1px); }
+.pl-vid.on { border-color: var(--k-acc, #EC4E86); box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-acc, #EC4E86) 30%, transparent); }
+.pl-vid video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pl-vid b { position: absolute; left: 6px; right: 6px; bottom: 5px; font-size: calc(11px * var(--k-fs, 1)); font-weight: 750; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: #FFFFFF; /* k-keep */ text-shadow: 0 1px 3px color-mix(in srgb, var(--k-tsh, #000000) 80%, transparent); }
+.pl-vid-none { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(18px * var(--k-fs, 1)); font-weight: 800; opacity: .55; }
+.pl-vid:not(.pl-add) .pl-vid-none { font-size: 0; }
+.pl-clip { align-self: center; }
+.pl-sent { animation: pl-in .28s ease; }
+.pl-bgclip .ms-note { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .pl-chip, .pl-chip.on, .pl-warn, .pl-sent, .pl-vid { animation: none; transition: none; } }
+
+/* ---------- the crop and trim editor (on a Mac and the website; the phone's own sheet is gos.css .bgx) ---------- */
+.vx-scrim { position: fixed; inset: 0; z-index: 2147483300; display: grid; place-items: center; padding: calc(16px * var(--k-dn, 1)); pointer-events: auto;
+  background: color-mix(in srgb, var(--k-base, #000000) 80%, transparent); animation: vx-fade .22s ease; }
+@keyframes vx-fade { from { opacity: 0; } }
+.vx { width: min(100%, 640px); max-height: calc(100vh - 32px); overflow: auto; display: grid; gap: calc(12px * var(--k-dn, 1)); justify-items: center; color: var(--k-fg, #FFFFFF);
+  padding: calc(18px * var(--k-dn, 1)); border-radius: calc(22px * var(--k-rd, 1)); background: var(--k-surface, #1A1220);
+  border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(14% * var(--k-ia, 1))), transparent); box-shadow: 0 40px 120px rgba(0, 0, 0, .7);
+  animation: vx-rise .34s cubic-bezier(.2, 1.2, .35, 1); }
+@keyframes vx-rise { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+.vx .bgx-top { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: calc(8px * var(--k-dn, 1)); }
+.vx .bgx-title { font-size: calc(15px * var(--k-fs, 1)); }
+.vx-hint { margin: 0; font-size: calc(12px * var(--k-fs, 1)); color: color-mix(in srgb, var(--k-fg, #FFFFFF) 60%, transparent); text-align: center; }
+.vx-frame { position: relative; overflow: hidden; border-radius: calc(16px * var(--k-rd, 1)); background: #000000; /* k-keep */ touch-action: none; cursor: grab;
+  box-shadow: 0 0 0 2px var(--k-acc, #EC4E86), 0 18px 40px rgba(0, 0, 0, .5); }
+.vx-frame:active { cursor: grabbing; }
+.vx-video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; transition: transform .08s linear; }
+.vx-tint { position: absolute; inset: 0; pointer-events: none; }
+.vx-row { width: 100%; display: flex; flex-wrap: wrap; gap: calc(12px * var(--k-dn, 1)); align-items: center; }
+.vx-whole { position: relative; flex: 1 1 220px; max-width: 280px; touch-action: none; border-radius: calc(10px * var(--k-rd, 1)); overflow: hidden; background: #000000; /* k-keep */ cursor: crosshair; }
+.vx-whole .bgx-strip { display: block; width: 100%; height: auto; }
+.vx-whole .bgx-mark { position: absolute; border: 2px solid var(--k-acc, #EC4E86); box-shadow: 0 0 0 999px color-mix(in srgb, var(--k-base, #000000) 50%, transparent); border-radius: calc(4px * var(--k-rd, 1)); pointer-events: none; transition: left .08s linear, top .08s linear, width .08s linear, height .08s linear; }
+.vx-side { flex: 1 1 220px; display: grid; gap: calc(10px * var(--k-dn, 1)); justify-items: start; }
+.vx .bgx-zoom { display: flex; align-items: center; gap: calc(8px * var(--k-dn, 1)); width: 100%; font-size: calc(13px * var(--k-fs, 1)); }
+.vx .bgx-zoom input { flex: 1; }
+.vx-trim { width: 100%; display: grid; gap: calc(8px * var(--k-dn, 1)); }
+.vx-trim-h { display: flex; align-items: center; gap: calc(10px * var(--k-dn, 1)); flex-wrap: wrap; font-size: calc(13px * var(--k-fs, 1)); }
+.vx-trim-h span { flex: 1; color: color-mix(in srgb, var(--k-fg, #FFFFFF) 70%, transparent); }
+.vx-track { position: relative; height: 34px; margin: 0 9px; border-radius: calc(10px * var(--k-rd, 1)); touch-action: none;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--k-fg, #FFFFFF) 10%, transparent) 0 2px, transparent 2px 12px), color-mix(in srgb, var(--k-fg, #FFFFFF) 6%, transparent); }
+.vx-range { position: absolute; top: 0; bottom: 0; border-radius: calc(8px * var(--k-rd, 1)); background: color-mix(in srgb, var(--k-acc, #EC4E86) 34%, transparent); border: 2px solid var(--k-acc, #EC4E86); box-sizing: border-box; }
+.vx-head { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--k-fg, #FFFFFF); border-radius: calc(2px * var(--k-rd, 1)); pointer-events: none; }
+.vx-knob { position: absolute; top: 50%; width: 18px; height: 42px; margin: -21px 0 0 -9px; padding: 0; border-radius: calc(9px * var(--k-rd, 1)); cursor: ew-resize; touch-action: none;
+  background: var(--k-fg, #FFFFFF); border: 3px solid var(--k-acc, #EC4E86); box-shadow: 0 4px 12px rgba(0, 0, 0, .5); transition: transform .15s ease; }
+.vx-knob:hover, .vx-knob:focus-visible { transform: scaleY(1.08); }
+@media (prefers-reduced-motion: reduce) { .vx-scrim, .vx { animation: none; } .vx-video, .vx-whole .bgx-mark { transition: none; } }
+
+/* The quiet buttons here read on every look (the shared .btn.quiet takes the website's grey ink). */
+:is(.pl-set, .pl-bgclip, .vx) .btn.quiet { color: var(--k-fg, #FFFFFF); border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(22% * var(--k-ia, 1))), transparent); }
+:is(.pl-set, .pl-bgclip, .vx) .btn.quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(10% * var(--k-ia, 1))), transparent); }
+:is(.pl-set, .pl-bgclip, .vx) .btn.quiet:disabled { opacity: .4; }
+.pl-warn .btn.quiet { color: inherit; border-color: color-mix(in srgb, currentColor 45%, transparent); }
+:is(.pl-set, .pl-bgclip, .vx) .btn:not(.quiet) { background: var(--k-acc, #EC4E86); color: var(--k-on-acc, #FFFFFF); border: 1px solid transparent; font-weight: 750; }
+:is(.pl-set, .pl-bgclip, .vx) .btn:not(.quiet):hover:not(:disabled) { filter: brightness(1.08); }

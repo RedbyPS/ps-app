@@ -72,6 +72,15 @@ try {
     assert.match(A.channelProblem({ name: "mia", channel: { kind: "folder", path: "/tmp/ps/" } }), /Application Support/);
     const b = readFileSync(join(import.meta.dirname, "../core-root/tools/build.mjs"), "utf8");
     assert.match(b, /if \(opt\.layerPath && !check && \(part === "all" \|\| part === "mac" \|\| part === "phone"\)\)/);
+    // PS 1.80: a phone build carries the web app in its own files (the public phone apps up to 1.79 had none and opened on an
+    // empty page). Made before Gradle packs the app, never in a check, and a failure there never stops the build.
+    assert.match(b, /if \(!check\) phoneWeb\(join\(out, "web"\), dir\);\s+sh\(check \? "phone compile" : "phone build", "\.\/gradlew"/);
+    const pw = b.slice(b.indexOf("function phoneWeb("), b.indexOf("for (const p of parts)"));
+    assert.match(pw, /\["build", "--mode", "gos", "--logLevel", "warn"\]/);
+    assert.match(pw, /join\(phone, "app\/src\/main\/assets\/client"\)/);
+    assert.match(pw, /for \(const f of \["sw\.js", "manifest\.webmanifest"\]\) rmSync/, "as phone/scripts/build-web.sh");
+    assert.match(pw, /try \{[\s\S]+\} catch \(e\) \{[\s\S]+return false;\s+\}/, "said, never thrown");
+    assert.doesNotMatch(pw, /results\.push|process\.exit|stop\(/, "it cannot fail a build that used to go through");
     assert.equal(A.channelProblem(JSON.parse(readFileSync(join(import.meta.dirname, "../core-root/layers/example/profile.json"), "utf8"))), null, "the example layer (CI) builds");
   });
   ok("it never pushes, claims, publishes or writes anywhere but your folder and its own", () => {

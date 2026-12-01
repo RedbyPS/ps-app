@@ -124,7 +124,7 @@ function readProcesses() {
 // ---- the time summary ----
 const NAMES = {
   phone: "Phone app build and sign", web: "PS web build", mac: "Mac app build and sign", both: "Mac and phone side by side",
-  stage: "Public channel staged", "audit-apk": "Phone APK audit", audit: "Security audit", channel: "Public channel swapped in",
+  shared: "G Squad publication and shared tag verification", stage: "Public channel staged", "audit-apk": "Phone APK audit", audit: "Security audit", channel: "Public channel swapped in",
   prompt: "Build prompt page", notes: "Private notes sealed", site: "Website build", deploy: "Netlify deploy",
   drive: "Google Drive copy", install: "PS web files installed here",
 };

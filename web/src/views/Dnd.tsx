@@ -39,7 +39,7 @@ function Moon({ on, size = 20 }: { on: boolean; size?: number }) {
 }
 
 /** Re-render when DND ends by its own clock, so the moon goes dark on time. */
-function useDndNow(st: Partial<Settings>) {
+export function useDndNow(st: Partial<Settings>) {
   const [, setTick] = useState(0);
   const end = dndEndsAt(st.dnd);
   useEffect(() => {

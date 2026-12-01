@@ -7,13 +7,14 @@
 // First tools/assemble.mjs makes the tree (default .build/<name>), then each part builds inside it:
 //   web    tsc, then vite build --mode ps (dist-ps, what the Mac and the phone bundle)
 //   mac    mac/build.sh with NO_INSTALL=1 (build/PS.app; signing as build.sh finds it, ad hoc otherwise)
-//   phone  ./gradlew assembleRelease (signing as the phone's build.gradle.kts finds it)
+//   phone  the web part's vite build --mode gos (dist-gos) into the phone's assets/client, then ./gradlew assembleRelease
+//          (signing as the phone's build.gradle.kts finds it)
 // --check builds nothing: web tsc (+ the web unit tests with --tests), mac swiftc -typecheck, phone compileDebugKotlin.
 // --allow-fail names web tests (file name without .test.ts) that may fail (ones that already fail on main).
 // Nothing is installed, signed with anyone else's key, published or pushed here.
 // PS 1.71: a layer build (not --check) whose profile has no channel of its own stops before anything is built.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { cpus } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -78,6 +79,35 @@ function webTests(dir) {
   return Promise.all(Array.from({ length: Math.max(2, Math.min(6, cpus().length - 2)) }, lane)).then(() => ({ total: names.length, failed: failed.sort() }));
 }
 
+/**
+ * PS 1.80: the phone app shows the web app from its own files (assets/client: the web part's vite build --mode gos), the
+ * way phone/scripts/build-web.sh puts it there for a build made by hand. This tool never did, so every phone app it built
+ * up to 1.79 (the G Squad's, on GitHub) opened on an empty page: nothing answered /client/ inside the app.
+ * It never stops the build: when the pages cannot be made, that is said and the app is built as it was before (without
+ * them), so a release that used to go through still does.
+ */
+function phoneWeb(web, phone) {
+  const into = join(phone, "app/src/main/assets/client");
+  try {
+    const vite = join(web, "node_modules/.bin/vite");
+    if (!existsSync(vite)) throw new Error("no node_modules for the web part (run npm ci in core's web/)");
+    console.log(`build: [${name} phone web] ${vite} build --mode gos`);
+    const r = spawnSync(vite, ["build", "--mode", "gos", "--logLevel", "warn"], { cwd: web, stdio: "inherit" });
+    if (r.status !== 0) throw new Error(`vite build --mode gos ended with ${r.status ?? r.signal}`);
+    const made = join(web, "dist-gos");
+    if (!existsSync(join(made, "index.html"))) throw new Error("the build left no dist-gos/index.html");
+    rmSync(into, { recursive: true, force: true });
+    cpSync(made, into, { recursive: true });
+    // Not needed inside the app: the website's offline worker and install manifest (as build-web.sh).
+    for (const f of ["sw.js", "manifest.webmanifest"]) rmSync(join(into, f), { force: true });
+    console.log(`build: [${name} phone web] in the app's files (assets/client, ${readdirSync(into).length} entries)`);
+    return true;
+  } catch (e) {
+    console.log(`build: [${name} phone web] NOT in this build, so the app will open on an empty page: ${e.message}`);
+    return false;
+  }
+}
+
 for (const p of parts) {
   const dir = join(out, p);
   if (p === "web") {
@@ -106,6 +136,7 @@ for (const p of parts) {
       sh("mac build", "bash", ["build.sh"], dir, env);
     }
   } else if (p === "phone") {
+    if (!check) phoneWeb(join(out, "web"), dir);
     sh(check ? "phone compile" : "phone build", "./gradlew", ["--no-daemon", "-q", check ? ":app:compileDebugKotlin" : "assembleRelease"], dir);
   }
 }

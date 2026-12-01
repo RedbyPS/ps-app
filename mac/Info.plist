@@ -22,6 +22,7 @@
   <key>NSSpeechRecognitionUsageDescription</key><string>Speak your tasks: your words are turned into text on this Mac only, never sent to Apple's servers, and only while you hold the microphone button or until Stop.</string>
   <key>NSLocalNetworkUsageDescription</key><string>Second Computer: lets your main Mac find your second Mac on this network and connect to it directly, to see and control its screen. Only your own paired Macs can connect, and everything between them is encrypted.</string>
   <key>NSBonjourServices</key><array><string>_psscreen._tcp</string></array>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>Travel mode: switches Bluetooth off when you turn Travel mode on, and back on when you turn it off or ask. PS does nothing else with Bluetooth.</string>
   <key>NSAudioCaptureUsageDescription</key><string>Lets the volume mixer turn each app up, down or off on its own. The sound goes straight to your speakers or headphones: nothing is recorded, saved or sent anywhere.</string>
   <key>NSHumanReadableCopyright</key><string>Cincee. Your to-do list, end-to-end encrypted.</string>
 </dict>

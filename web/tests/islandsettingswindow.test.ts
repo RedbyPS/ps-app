@@ -63,7 +63,12 @@ ok("Settings in the island's right click menu opens the window (ps-mac calls win
 ok("while the island is away, both places say until when and bring it back now", () => {
   assert.match(fn, /psPost\(\{ type: "island:show" \}\)/);
   assert.match(fn, /export function IslandSettingsPage[\s\S]*<IslandAwayRow \/>/);
-  assert.match(fn, /<div className="isw-pane isl-rows"[^>]*>\n\s*<IslandAwayRow \/>/);
+  // PS 1.80: the island off row (views/IslandBar.tsx) may come first; the away row is still at the top of the pane.
+  assert.match(fn, /<div className="isw-pane isl-rows"[^>]*>\n\s*(<IslandOffRow [^>]*\/>\n\s*)?<IslandAwayRow \/>/);
+});
+ok("PS 1.80: while the island is off, both places say so with Turn on", () => {
+  assert.match(fn, /<IslandOffRow off=\{prefs\.mode === "off"\} \/>/);
+  assert.match(fn, /<IslandOffRow off=\{!on\} \/>/);
 });
 ok("public build: no account gate anywhere in the window", () => {
   assert.ok(fn.length > 0 && !/isRedAccount|isOwner|RED_ONLY/.test(fn));

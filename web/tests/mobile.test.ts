@@ -140,8 +140,9 @@ ok("load order: the page's first import is boot, and nothing it imports up front
 
 ok("one build with the website: the mobile page is an input of the website build only", () => {
   const vc = read("vite.config.ts");
-  // V1.44: the Mac and phone builds keep one file (inlineDynamicImports); the website splits its own pages (src/pages.ts).
-  assert.match(vc, /mode === "ps" \|\| mode === "gos" \? \{ rollupOptions: \{ output: \{ inlineDynamicImports: true \} \} \} : \{ rollupOptions: \{ input: \{ main: "index\.html", mobile: "todolist-mobile\/index\.html" \} \} \}/);
+  // V1.44: the Mac build keeps one file (inlineDynamicImports); the website splits its own pages (src/pages.ts).
+  // PS 1.80: the phone build splits too, from index.html alone (the mobile page is never in the APK).
+  assert.match(vc, /mode === "ps" \? \{ rollupOptions: \{ output: \{ inlineDynamicImports: true \} \} \} : mode === "gos" \? \{\} : \{ rollupOptions: \{ input: \{ main: "index\.html", mobile: "todolist-mobile\/index\.html" \} \} \}/);
   const html = read("todolist-mobile/index.html");
   assert.match(html, /<script type="module" src="\/src\/mobile\/main\.tsx"><\/script>/);
   assert.match(html, /viewport-fit=cover/, "draws under the notch and Dynamic Island, then pads by the safe areas");

@@ -14,6 +14,7 @@ final class DND {
   private var on = false
   private var until: Date?
   private var mute: [String: Bool] = [:]
+  private var moonRaw: [String: Any]?
   private var endTimer: Timer?
   private let test = ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil
   /// Called on the main thread whenever what is muted changes (on, off, a toggle, the end time passing).
@@ -42,6 +43,10 @@ final class DND {
     return nil
   }
 
+  /// PS 1.80: the page's choice for the island's moon ({show, ask, words}, web core/dndisland.ts; IslandDndMoon.swift).
+  /// nil from an older page.
+  var moon: [String: Any]? { lock.lock(); defer { lock.unlock() }; return moonRaw }
+
   /// The card sounds Do Not Disturb mutes (never the Tab list's own hover and click sounds).
   /// The note- ones are the notification sounds the developer can pick per kind (V1.36, Sfx.swift, src/core/notelook.ts).
   static let cardSounds: Set<String> = ["chime", "meet-booked", "meet-alert", "meet-soon", "note-harp", "note-ding", "note-marimba", "note-drop", "note-twinkle"]
@@ -62,11 +67,17 @@ final class DND {
     let newUntil = ms > 0 ? Date(timeIntervalSince1970: ms / 1000) : nil
     var newMute: [String: Bool] = [:]
     for (k, v) in (d["mute"] as? [String: Any]) ?? [:] where k.count <= 16 { newMute[k] = (v as? Bool) == true }
+    let newMoon = DND.cleanMoon(d["moon"])
     lock.lock()
-    let changed = newOn != on || newUntil != until || newMute != mute
-    on = newOn; until = newUntil; mute = newMute
+    let moonChanged = !DND.sameMoon(newMoon, moonRaw)
+    let changed = newOn != on || newUntil != until || newMute != mute || moonChanged
+    on = newOn; until = newUntil; mute = newMute; moonRaw = newMoon
     lock.unlock()
-    if save { UserDefaults.standard.set(["on": newOn, "until": ms, "mute": newMute], forKey: "dnd.state") }
+    if save {
+      var keep: [String: Any] = ["on": newOn, "until": ms, "mute": newMute]
+      if let newMoon { keep["moon"] = newMoon }
+      UserDefaults.standard.set(keep, forKey: "dnd.state")
+    }
     endTimer?.invalidate(); endTimer = nil
     if let u = newUntil, newOn, u > Date() {
       let t = Timer(fire: u.addingTimeInterval(0.2), interval: 0, repeats: false) { [weak self] _ in self?.fire() }
@@ -76,4 +87,22 @@ final class DND {
     if changed { psLog("PS dnd: \(active ? "on" : "off")\(newUntil != nil && newOn ? " with an end time" : "")"); fire() }
   }
   private func fire() { onChange.forEach { $0() } }
+  /// The moon's part, only plain values (so it can be kept in defaults): show, ask and the card's words.
+  static func cleanMoon(_ v: Any?) -> [String: Any]? {
+    guard let d = v as? [String: Any] else { return nil }
+    var out: [String: Any] = ["show": (d["show"] as? Bool) != false, "ask": (d["ask"] as? Bool) == true]
+    if let w = d["words"] as? [String: Any] {
+      var words: [String: String] = [:]
+      for k in ["title", "yes", "no"] { if let s = w[k] as? String { words[k] = String(s.prefix(120)) } }
+      out["words"] = words
+    }
+    return out
+  }
+  static func sameMoon(_ a: [String: Any]?, _ b: [String: Any]?) -> Bool {
+    switch (a, b) {
+    case (nil, nil): return true
+    case let (x?, y?): return NSDictionary(dictionary: x).isEqual(to: y)
+    default: return false
+    }
+  }
 }

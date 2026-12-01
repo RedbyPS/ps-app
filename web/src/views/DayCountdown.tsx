@@ -16,6 +16,8 @@ import { openSettings } from "./SettingsScreen";
 import { dayAnswer, dayCardStore, dayRemAck, dayView, ensureDayEngine, type DayView } from "../daycount";
 import { CD_FEATURE, WORDS, clock, cleanCd, leftWords, livelyStage, p1Deadline, type CdPrefs } from "../core/daycount";
 import { feature } from "../core/features";
+import { needsCheck } from "../core/rules";
+import { myRules, openRuleBook } from "../rulegate";
 import { settingsData } from "../core/select";
 import type { Todo } from "../core/model";
 import "./daycount.css";
@@ -199,7 +201,14 @@ export function DayCardHost() {
     if (!card && shown) { setPhase("out"); const t = window.setTimeout(() => setShown(null), reduced() ? 120 : 620); return () => window.clearTimeout(t); }
   }, [card]); // eslint-disable-line react-hooks/exhaustive-deps
   const act = useMemo(() => ({
-    yes: () => { if (shown?.kind === "end") { sfx.click(); dayAnswer("yes", shown.key); } },
+    // PS 1.80: Yes ends the day for real (src/endday.ts), through the rule check first when the rule book has one.
+    yes: () => {
+      if (shown?.kind !== "end") return;
+      sfx.click();
+      const key = shown.key;
+      if (needsCheck(myRules())) openRuleBook(document.querySelector(".tm-overlay:not(.tm-docked)") ? "tab" : "docked", "check", () => void dayAnswer("yes", key, true));
+      else void dayAnswer("yes", key);
+    },
     snooze: () => { if (shown?.kind === "end") { sfx.click(); dayAnswer("snooze", shown.key); } },
     ack: () => { if (shown?.kind === "rem") { sfx.click(); dayRemAck(shown.key); } },
   }), [shown]);

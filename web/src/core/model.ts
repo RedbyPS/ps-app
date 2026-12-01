@@ -493,6 +493,12 @@ export interface Settings {
   tmBgPhone?: string | null;     // the phone's own background (PS GOS and the iPhone web app); unset or null = Same as my Mac (tmBg), core/bgcrop.ts
   tmBgDev?: Record<string, { b: string | null; t: number }>;   // a background for each device (device id -> pick; null = removed), PS 1.65, core/devicebg.ts. A device with no pick shows tmBg as before
   tmBgCrop?: Record<string, BgCrop>;   // how each background fits a phone (Fill or Fit, focus point, zoom, bars), core/bgcrop.ts
+  // PS 1.80 panel colours and videos (core/panellook.ts): each panel's look on the Mac and on phones, and the main background
+  // video's trim and crop on the Mac and its trim on phones. Unset = as before.
+  tmPanelLook?: Record<string, Record<string, unknown>> | null;
+  tmPanelLookPhone?: Record<string, Record<string, unknown>> | null;
+  tmBgClip?: Record<string, Record<string, unknown>> | null;
+  tmBgClipPhone?: Record<string, Record<string, unknown>> | null;
   tmRain?: string;               // rain over the Tab list (core/rain.ts RAIN_KINDS): off (default), drizzle, steady, windy, storm, glass (V1.40)
   tmRainAmount?: number;         // how much rain falls, 0 to 100 (default 50)
   tmTrail?: TrailPrefs;          // the Mouse trail over the tasks (core/trail.ts, V1.43): the effect, Burst on click, each effect's colour, size, intensity. Unset = Glow
@@ -511,7 +517,9 @@ export interface Settings {
   afkAsk?: boolean;              // PS 1.66: the AFK timer's question ("Do you want to turn the AFK timer off?") was answered; asked once per person
   standAsk?: boolean;            // V1.59: the first stand-up's question ("Do you want to turn stand-up reminders off?") was seen; asked once per person
   countdown?: Partial<import("./daycount").CdPrefs>;   // PS 1.70 the day countdown (core/daycount.ts): Settings, Countdown text; only what differs from the defaults
+  islandClock?: Record<string, unknown>;              // PS 1.80 the island's timer or stopwatch: design, on, its spot off the island, check-ins through DND (core/islandclock.ts; unknown fields carried)
   cdAns?: import("./daycount").CdAns;                  // PS 1.70 the countdown's answers: End day now? (Yes or 15 more mins) and the last reminder acknowledged, so every device clears its card
+  dndIsland?: { show?: boolean; answer?: "seen" | "yes" | "no" | "closed" | "settings"; [k: string]: unknown };   // PS 1.80 the moon on the island (core/dndisland.ts): on unless No; its own top level key
   dnd?: Dnd;                     // PS Do Not Disturb (core/dnd.ts, the developer 30 Oct 2026): the moon top right of the Tab list; muted cards are held, never lost
   calChoices?: import("./calpick").CalChoices;   // which of the Mac's calendars are Show only or Off (core/calpick.ts, 15 Nov 2026); unlisted = Meetings
   meetHidden?: MeetHide[];       // meetings the developer took off the Meetings panel (core/meethide.ts, the developer 2 Nov 2026): PS only, his calendar is never touched
@@ -567,6 +575,7 @@ export interface Settings {
   walkSeen?: import("./walkthrough").WalkSeen;   // V1.58: the "what is new" walkthrough steps already seen, per step (ISO), any device (core/walkthrough.ts)
   p1Migrated?: boolean;          // the top task became P1 once when P1 turned optional (18 Oct 2026)
   islandOn167?: boolean;         // PS 1.67: the Dynamic Island was turned back on once for this account (core/islandon.ts); a later Off stays off
+  islandBar?: { show?: string; [k: string]: unknown };   // PS 1.80: the island's grey bar while it is off: "tab" (default), "always" (faint), "never" (core/islandbar.ts)
   notifyLog?: { at: string; text: string }[];   // the last 24 hours of notification pop-ups (kept even when they are off)
   tmNotify?: boolean;
   tmStHours?: number;

@@ -41,8 +41,9 @@ import { nlAddOpts, nlEditDue, nlRule } from "../core/nldates";
 import { addDraftReminder, addTimeReminder, type TimeRemind } from "../core/nlremind";
 import { privatePatch } from "../core/privateends";
 import type { Reminder } from "../core/remind";
-import { addTodo, approveSuggestion, awareDone, awareToList, awareUndone, suggestionToAware, suggestionToDimx, resetTodos, deleteTodo, dismissSuggestion, moveTaskToIdea, moveIdeaToTask, tidyMoves, saveSettings, setReplyHandled, setTodoOrder, setWorkingOn, subtaskOp, toggleTodo, setTodoDone, setTodosDone, clearTodos, reviveTodos, buryTodos, restoreTodo, updateTodo, moveTasks, ungroupTasks, setDnd, setJournal } from "../core/actions";
-import { resetUndoSlot } from "../core/resetsave";
+import { addTodo, approveSuggestion, awareDone, awareToList, awareUndone, suggestionToAware, suggestionToDimx, deleteTodo, dismissSuggestion, moveTaskToIdea, moveIdeaToTask, tidyMoves, saveSettings, setReplyHandled, setTodoOrder, setWorkingOn, subtaskOp, toggleTodo, setTodoDone, setTodosDone, clearTodos, reviveTodos, buryTodos, restoreTodo, updateTodo, moveTasks, ungroupTasks, setDnd, setJournal } from "../core/actions";
+import { EOD_WORDS, closeDay, endDayAsk, endKeyNow, eodGate, eodStore, undoEndDay } from "../endday";
+import { ISLAND_TONES } from "../core/islandtimers";
 import { accepts, cleanGroups, dropAbovePrioIsP1, groupKey, hitSection, mergeOrder, newGroupId, sectionOrder, tabLists, type TabLists, type TaskMove } from "../core/groups";
 import { fmtDate, todayISO, useVault } from "../ui/kit";
 import { GSquadButton, GSquadHost } from "./GSquad";
@@ -81,8 +82,8 @@ const SOUNDBOARD_SLOT = ["soundboard"] as const;
 const CLIENTS_SLOT = ["clients"] as const;
 import { mailPanelId, newestOf, onMailOpen, peekMailOpen, takeMailOpen } from "../core/mailopen";
 import { PS, cleanLooks, useBgVideos as usePsBgVideos, useOverlayShown, firstSentences, askMic, askPresence, askTimeline, chooseMic, psIsOpen, psPost, useAppIcons, usePresence, usePsMic, usePsSettings, useTimeline } from "../ps";
-import { primeSfx, setEditSoundCtx, setSfxVolume, setTickSound, sfx } from "../ui/sfx";
-import { editSoundsOn, meetingNow } from "../core/editsounds";
+import { fxSfx, primeSfx, setEditSoundCtx, setSfxVolume, setTickSound, sfx } from "../ui/sfx";
+import { EDIT_SOUNDS, editSoundsOn, meetingNow } from "../core/editsounds";
 import { glassPlace } from "../core/screenfit";
 import { onRelayout, topBand, tucked } from "../ui/relayout";
 import { NO_CLEAR, islandClear, near, topIsland, type Box } from "../core/islandclear";
@@ -115,6 +116,8 @@ import { draftOf, isDueNow, isEveryDay, patchOf, repeatLabel, type Repeat, type 
 import { TimeZones } from "./TimeZones";
 import { Timelines } from "./Timelines";
 import { SentryButton } from "./Sentry";
+import { TravelButton, TravelCard, TravelFirstLook } from "./Travel";   // PS 1.80 Travel mode
+import { travelPlace } from "../core/travel";
 import { SeriesPill } from "./SeriesPill";
 import { Numerology } from "./Numerology";
 import { DEVICE_TZ, HOME_COMMON, allZones, homeTz, setHomeTz, tzLabel } from "../core/tz";
@@ -137,6 +140,8 @@ import { openSettings, useSettingsWanted, type Preview, type SettingsOwner } fro
 import { SettingsHost } from "./SettingsGroups";
 import { BgBrightControls, BgDim, GosAddVideoTile } from "./BgBright";
 import { DeviceBg } from "./DeviceBg";
+import { BgClipControls, PanelLooksLayer, VIDEO_FORMAT, bgClipHere, useTrimLoop } from "./PanelLooks";
+import { foldInto, loopWindow, type Trim } from "../core/panellook";
 import { BgClip, BgFitControls, PhoneBgChoice, bgPatch, shownBg, useBgKeeper, usePhoneCrop } from "./BgFit";
 import { cropCss, type BgCrop } from "../core/bgcrop";
 import { FitnessButton } from "../fitness/FitnessButton";
@@ -145,7 +150,7 @@ import { ClientsButton } from "../clients/ClientsButton";
 import { PomodoroButton } from "./Pomodoro";
 import "../fitness/fitness.css";
 import { PsRuleButton, RuleBookHost } from "./RuleBook";
-import { endDayGate, myRules, openRuleBook } from "../rulegate";
+import { myRules, openRuleBook } from "../rulegate";
 import { cleanRules, needsCheck, type Rule } from "../core/rules";
 import { BriefButton } from "./BriefTab";
 import { CampaignStats } from "./CampaignStats";
@@ -166,6 +171,7 @@ import { ScreenRecButton, ScreenRecHost } from "./ScreenRec";
 import { ReceiptButton } from "./Purchases";
 import { AfkBadge, setAfkOn } from "./AfkBadge";
 import { DndButton } from "./Dnd";
+import { DndFloatMoon } from "./DndMoon";
 import { SecondButton } from "./Second";
 import { ScreenSwitch } from "./ScreenSwitch";
 import { secondOnSnap } from "../core/secondsnap";
@@ -281,7 +287,7 @@ export const taskMapActions: {
   /** Do Not Disturb (core/dnd.ts): on, off, a toggle let through, or when it ends. */
   dnd: (o: DndOp) => Promise<unknown>;
   /** End the day: the same Reset as the To-do page. undoReset puts everything back. */
-  reset: (id?: string) => Promise<unknown>; undoReset: (id?: string) => Promise<unknown>;
+  reset: (id?: string, key?: string | null) => Promise<unknown>; undoReset: (id?: string) => Promise<unknown>;
   notifyPref: (on: boolean) => Promise<unknown>;
   stHours: (v: number) => Promise<unknown>;
   /** The glass slider (live while dragging, saved when let go) and the Keep overlay tick (PS). */
@@ -313,12 +319,13 @@ export const taskMapActions: {
   keep: async () => {},
   goals: (list) => saveSettings({ goals: list }),
   journal: (key, patch) => setJournal(key, patch),
-  reset: (id) => resetSlot.reset(() => resetTodos(), id),
+  // PS 1.80 (src/endday.ts): the one day close. It never throws; its result is on eodStore (EndDayHost says a failure).
+  reset: (id, key) => closeDay({ id, via: "button", ...(key ? { key } : {}) }),
   rules: (list) => saveSettings({ rules: cleanRules(list) }),
   moveTasks: (m, make) => moveTasks(m, make),
   ungroup: (id) => ungroupTasks(id),
   dnd: (o) => setDnd(o),
-  undoReset: (id) => resetSlot.undo(id),
+  undoReset: (id) => undoEndDay(id),
   notifyPref: (on) => saveSettings({ tmNotify: on }),
   workStyle: (style) => saveSettings({ tmWorkStyle: style }),
   p1Style: (id) => saveSettings({ tmP1Style: p1Design(id) }),
@@ -647,8 +654,8 @@ function GlassBar({ saved, kept, hover, onKeep, onHover }: { saved: number; kept
 // ---------- undo: tasks you ticked off by mistake come straight back ----------
 // Keep the last ten reversible changes when the list closes and reopens.
 type UndoEntry = { id: string; title: string; at: number; used?: boolean; reset?: boolean; aware?: { item: AwareItem; index: number; todoId: string }; run?: () => void };
-// Break-it 1.74 round 2 (core/resetsave.ts resetUndoSlot): Cmd+Z right after End day waits for that Reset and takes it back.
-const resetSlot = resetUndoSlot();
+// Break-it 1.74 round 2 (core/resetsave.ts resetUndoSlot, now inside src/endday.ts): Cmd+Z right after End day waits for that
+// Reset and takes it back.
 let undoStack: UndoEntry[] = [];
 const undoListeners = new Set<() => void>();
 const undoEmit = () => undoListeners.forEach((l) => l());
@@ -793,13 +800,14 @@ export function useTickVer() {
 }
 const savedTodo = (id: string) => vaultStore.get().docs.get(id)?.data as Todo | undefined;
 // Where a row was just before it moves to another section: the row in its new place slides in from there.
-const flipFrom = new Map<string, { x: number; y: number; at: number }>();
-function noteFlip(id: string) {
+const flipFrom = new Map<string, { x: number; y: number; at: number; ttl?: number }>();
+/** ttl (PS 1.80 End day): how long the row may take to show up in its new place (the Reset's trip through the main page). */
+function noteFlip(id: string, ttl?: number) {
   const el = document.querySelector<HTMLElement>(`.tm-overlay:not(.tm-docked) .tm-list > .tm-row[data-id="${CSS.escape(id)}"]`)
     || document.querySelector<HTMLElement>(`.tm-list > .tm-row[data-id="${CSS.escape(id)}"]`);
   if (!el) return;
   const r = el.getBoundingClientRect();
-  flipFrom.set(id, { x: r.left, y: r.top, at: Date.now() });
+  flipFrom.set(id, { x: r.left, y: r.top, at: Date.now(), ...(ttl ? { ttl } : {}) });
 }
 /** On a row's first paint: if it just left another section, it glides from there to here. */
 export function useFlipIn(id: string) {
@@ -807,7 +815,7 @@ export function useFlipIn(id: string) {
   useLayoutEffect(() => {
     const f = flipFrom.get(id), n = el.current;
     flipFrom.delete(id);
-    if (!f || !n || Date.now() - f.at > 1500 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!f || !n || Date.now() - f.at > (f.ttl ?? 1500) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const r = n.getBoundingClientRect(), dx = f.x - r.left, dy = f.y - r.top;
     if (Math.abs(dx) + Math.abs(dy) < 2) return;
     n.animate([{ transform: `translate(${dx}px, ${dy}px)`, zIndex: 6 }, { transform: "none", zIndex: 6 }],
@@ -1124,6 +1132,7 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
   const phoneBg = usePhoneBg();   // V1.56: the phone layout's background for the page the phone shows (gos/phonepage.ts)
   const bgLook = bgPrev ?? bgDesign(phoneBg ?? pageBg(pg.pages, curPage.id) ?? shownBg(st));   // a phone can have its own (V1.47, views/BgFit.tsx)
   const bgCrop = usePhoneCrop(st, bgLook);           // and fits a video to its screen (null on the Mac)
+  const bgClip = bgClipHere(st, bgLook);             // PS 1.80: its trim here, and the Mac's own crop (views/PanelLooks.tsx)
   const hover = useHoverMode();
   // The glass slider: the saved look here; while dragging the bar sets it straight on the page
   // (no redraw of the list, so it stays smooth).
@@ -1369,7 +1378,7 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
           the pattern stands still, so nothing outside the outline ever flickers (18 Oct 2026). */}
       {colourCss && bgOn && <div key={bgLook} className="tm-bgcolour" style={{ ["--bgc" as string]: colourCss }} aria-hidden="true" data-bg={bgLook} />}
       {sceneOn && bgOn && <div className={`tm-p1-scene p1s-${bgLook}`} aria-hidden="true"><i /><i className="band" /></div>}
-      {videoBg && bgOn && <BgVideoLayer id={videoBg.id} file={videoBg.file} shown={shown} crop={bgCrop} />}
+      {videoBg && bgOn && <BgVideoLayer id={videoBg.id} file={videoBg.file} shown={shown && !lpBg} crop={bgCrop ?? bgClip.crop} trim={bgClip.trim} />}
       {videoBg && bgOn && <BgDim saved={st.tmBgVideoBright} />}
       {imageBg && bgOn && <img className="tm-bgvideo tm-bgimage" src={NEON_CITY} alt="" aria-hidden="true" draggable={false} decoding="async" />}
       {stormOn && bgOn && <Storm kind={bgLook as StormKind} intensity={st.tmBgIntensity ?? 60} frequency={st.tmBgFrequency ?? 40}
@@ -1403,6 +1412,9 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
         <ChecklistScreens lists={lists} dimx={st.dimx || []} working={workingIdsOf(st)} docked={docked} />
         {PS && !docked && <IslandSettingsWindow prefs={islandPrefs(st.island)} save={(p) => void taskMapActions.looks({ island: p } as Partial<Settings>)} />}
         <div className="tm-xrow">
+          {/* PS 1.80 Travel mode (views/Travel.tsx): the very bottom left, first in this row (the rest moves right). PS on a
+              Mac only. A layout moved before 1.80 gets the 1.80 card instead (core/travel.ts travelPlace). */}
+          {PS && !docked && travelPlace(layout) !== "card" && <Slot id="travel"><TravelButton docked={docked} layout={layout} /></Slot>}
           {red && CAMPAIGNS_ON && <Slot id="campaigns"><CampaignStats stats={cstats} docked={docked} /></Slot>}
           <Slot id="dimx"><DimensionX prio={prio} aware={st.aware || []} dimx={st.dimx || []} docked={docked} inbox={aiInbox} /></Slot>
           {red && <Slot id="rules"><PsRuleButton docked={docked} /></Slot>}
@@ -1433,6 +1445,8 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
           each one as a button of its own, drawn in this row (InlineCopies). The phone keeps its own menu (gos/menu.ts),
           which presses these same buttons, so there they render as before. */}
       <div className="tm-tr" onMouseDown={(e) => e.stopPropagation()}>
+        {/* PS 1.80 the Do Not Disturb moon (views/DndMoon.tsx): floats just left of Screen time while Do Not Disturb is on. */}
+        {import.meta.env.MODE !== "gos" && <DndFloatMoon st={st} s={s} act={(o: DndOp) => taskMapActions.dnd(o)} homeTz={st.tmHomeTz || undefined} />}
         {shows("screentime") && <Slot id="screentime"><ScreenTimePop /></Slot>}
         {(() => {
           const rest = (
@@ -1494,6 +1508,8 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
       </div>
       {/* Copies from the Edit mode gallery (V1.55): each drawn in its original's column, or at its own place. */}
       <CopySlots />
+      {/* PS 1.80 panel colours and videos (views/PanelLooks.tsx): CSS for the panels with a look, a video layer in each with a video. */}
+      <PanelLooksLayer st={st} />
       {/* V1.56: a page of panels from the phone layout, on the phone only (gos/PhonePages.tsx). */}
       {isPhoneBuild() && <PhoneTilesHost />}
       {/* The right click menu on any task (V1.34, views/TaskMenu.tsx): Edit, Mark done, Priority 1, New date, Copy, Delete. */}
@@ -1501,6 +1517,7 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
       {/* PS 1.70: the countdown's and the Priority 1 timers' right click menu, and the End day card on the website and the phone. */}
       <CdMenuHost />
       <DayCardHost />
+      <EndDayHost dayEnds={st.dayEndsHour ?? DAY_ENDS_DEFAULT} docked={docked} />
       {/* V1.55 lists (views/ListPager.tsx): the page dots at the bottom middle, and the list and section menus. */}
       <ListDots ids={pageIds} index={curPage.index} names={pg.names} />
       <ListMenuHost names={pg.names} dir={pg.dir} />
@@ -1560,6 +1577,9 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
       </div>
       </div>
       {editable && ready && <EditLayer saved={savedLayout} />}
+      {/* PS 1.80 Travel mode: where its button lives is written once per account; the 1.80 card for a moved layout. */}
+      {editable && PS && <TravelFirstLook layout={layout} ready={ready} />}
+      {editable && PS && <TravelCard layout={layout} ready={ready} shown={shown} />}
       {editable && <EditButton ready={ready} kept={kept} onKeep={setKept} shown={shown} red={red} saved={savedLayout} st={st} onSettings={(patch) => void taskMapActions.looks(patch)} />}
       </EditScope>
     </div>
@@ -1869,16 +1889,43 @@ function AwayReason({ current, reasons, onPick, onSave, onDrop }: {
 }
 
 // End of day: the Reset button, left of mute. Asks first; Undo (bottom right) puts it all back.
-/** End the day from the Tab list (the sunset button, by hand only: PS never asks): Reset, with Undo. */
-function endDayNow(dayEnds: number) {
+// PS 1.80 (src/endday.ts): the same day close as the countdown's Yes. Every day tasks fly back up into their sections, unticked,
+// at the priority they had; a failure is said on the list (EndDayHost) instead of being lost.
+type EodMine = { id: string; at: number; ids: string[]; dayEnds: number; owner: "tab" | "docked"; key?: string | null };
+let eodMine: EodMine | null = null;
+const eodMineSubs = new Set<() => void>();
+const setEodMine = (v: EodMine | null) => { eodMine = v; eodMineSubs.forEach((f) => f()); };
+const useEodMine = () => useSyncExternalStore((l) => { eodMineSubs.add(l); return () => { eodMineSubs.delete(l); }; }, () => eodMine);
+/** How long a day close may take before the list says it did not hear back. */
+const EOD_WAIT_MS = 20_000;
+const eodReduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** The tasks End day brings back: repeating ones that are ticked (plain every day tasks and the CRM's). */
+function comingBack(): string[] {
+  return allTodos(vaultStore.get()).filter((d) => d.data.type === "daily" && d.data.done && d.ws === null).map((d) => d.id).slice(0, 200);
+}
+/** End the day from the Tab list (the sunset button, by hand only: PS never asks): the day close, with Undo. */
+function endDayNow(dayEnds: number, owner: "tab" | "docked" = "tab", key?: string | null) {
   const day = new Date(workDayOf(Date.now(), dayEnds) + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
   sfx.done();
   const id = crypto.randomUUID();
+  const ids = comingBack();
+  // The ones in Completed glide up from there into their own section once the saved list has them back (useFlipIn).
+  for (const x of ids) if (document.querySelector(`.tm-done-row[data-id="${CSS.escape(x)}"]`)) noteFlip(x, EOD_WAIT_MS);
+  setEodMine({ id, at: Date.now(), ids, dayEnds, owner, key });
+  if (!eodReduced()) fxSfx("edit-fly", EDIT_SOUNDS["edit-fly"]);
   pushUndo({ id, title: `Ended ${day}`, reset: true });
-  void taskMapActions.reset(id).catch(() => {});
+  // `key`: the end of day a waiting rule check was for (EndDayHost): the close is for that one, and does nothing when
+  // another device answered it meanwhile. Never throws (src/endday.ts closeDay); the result comes back on eodStore.
+  void taskMapActions.reset(id, key).catch(() => {});
   tickPend.clear();
   clearPend.clear();
   tickChanged();
+}
+/** End day once the rule book's check (if any) is passed. `key`: the end of day this press is for (src/endday.ts
+ *  endKeyNow), read at the press: a check passed later, or a Try again, still closes that one and never the day after it. */
+function endDayChecked(owner: "tab" | "docked", dayEnds: number, key: string | null = endKeyNow()) {
+  if (needsCheck(myRules())) openRuleBook(owner, "check", () => endDayNow(dayEnds, owner, key));
+  else endDayAsk(owner, () => endDayNow(dayEnds, owner, key));
 }
 
 function EndDay({ dayEnds, docked }: { dayEnds: number; docked?: boolean }) {
@@ -1887,12 +1934,13 @@ function EndDay({ dayEnds, docked }: { dayEnds: number; docked?: boolean }) {
   const owner = docked ? "docked" as const : "tab" as const;
   const go = () => {
     setOpen(false);
-    endDayGate(owner, () => endDayNow(dayEnds));
+    const key = endKeyNow();   // the end of day this press is for, even when the rule check is passed later
+    endDayAsk(owner, () => endDayNow(dayEnds, owner, key));
   };
   // With rules written, the rule check is the question: it opens straight away.
   const click = () => {
     sfx.click();
-    if (needsCheck(myRules())) { setOpen(false); openRuleBook(owner, "check", () => endDayNow(dayEnds)); return; }
+    if (needsCheck(myRules())) { setOpen(false); const key = endKeyNow(); openRuleBook(owner, "check", () => endDayNow(dayEnds, owner, key)); return; }
     setOpen((v) => !v);
   };
   return (
@@ -1912,6 +1960,72 @@ function EndDay({ dayEnds, docked }: { dayEnds: number; docked?: boolean }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** PS 1.80: End day's result on the list. Worked: a soft dawn sweeps up the list and the every day tasks land back in their
+ *  sections with a chime. Failed (or no answer from PS): a card says so, with Try again; its Undo entry goes. Also opens the rule
+ *  check a countdown Yes from the island or the phone is waiting for (src/endday.ts eodGate). One per page. */
+let eodHostTaken = false;
+function EndDayHost({ dayEnds, docked }: { dayEnds: number; docked?: boolean }) {
+  const [mine] = useState(() => { if (eodHostTaken) return false; eodHostTaken = true; return true; });
+  useEffect(() => () => { if (mine) eodHostTaken = false; }, [mine]);
+  const res = useSyncExternalStore(eodStore.subscribe, eodStore.get);
+  const gate = useSyncExternalStore(eodGate.subscribe, eodGate.get);
+  const pending = useEodMine();
+  const [fail, setFail] = useState<{ msg: string; owner: "tab" | "docked"; dayEnds: number; key?: string | null } | null>(null);
+  const [dawn, setDawn] = useState(0);
+  const owner = docked ? "docked" as const : "tab" as const;
+  // The result for the End day pressed here.
+  useEffect(() => {
+    if (!mine || !pending) return;
+    const done = (ok: boolean, msg: string | null) => {
+      setEodMine(null);
+      if (ok) {
+        setFail(null);
+        if (eodReduced()) return;
+        setDawn((n) => n + 1);
+        window.setTimeout(() => {
+          fxSfx("island-done", ISLAND_TONES.done);
+          for (const id of pending.ids) document.querySelectorAll<HTMLElement>(`.tm-list > .tm-row[data-id="${CSS.escape(id)}"]:not(.done)`)
+            .forEach((el, i) => el.animate([{ boxShadow: "0 0 0 0 rgba(255,214,140,0)", filter: "brightness(1.35)" }, { boxShadow: "0 0 0 6px rgba(255,214,140,.18)", filter: "brightness(1.15)", offset: 0.35 }, { boxShadow: "0 0 0 0 rgba(255,214,140,0)", filter: "none" }],
+              { duration: 900, delay: i * 40, easing: "cubic-bezier(.22,1,.36,1)" }));
+        }, 260);
+        return;
+      }
+      undoStack = undoStack.map((x) => (x.id === pending.id ? { ...x, used: true } : x));
+      undoEmit();
+      setFail({ msg: msg || EOD_WORDS.failed, owner: pending.owner, dayEnds: pending.dayEnds, key: pending.key });
+    };
+    if (res && res.id === pending.id) { done(res.ok, res.msg); return; }
+    const t = window.setTimeout(() => done(false, EOD_WORDS.noAnswer), Math.max(0, pending.at + EOD_WAIT_MS - Date.now()));
+    return () => window.clearTimeout(t);
+  }, [mine, pending, res]);
+  // The countdown's Yes (the card, the island, the phone) ended the day: the same dawn and chime.
+  useEffect(() => {
+    if (!mine || !res || res.via !== "countdown" || !res.ok || res.skipped || Date.now() - res.at > 5000 || eodReduced()) return;
+    setDawn((n) => n + 1);
+    fxSfx("island-done", ISLAND_TONES.done);
+  }, [mine, res]);
+  // A countdown Yes waiting for the rule check: open it here (the Mac's Tab list, the phone's page).
+  useEffect(() => {
+    if (!mine || !gate || !needsCheck(myRules())) return;
+    openRuleBook(owner, "check", () => endDayNow(dayEnds, owner, gate));
+  }, [mine, gate]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!mine) return null;
+  return (
+    <>
+      {dawn > 0 && <div key={dawn} className="tm-eod-dawn" aria-hidden="true" onAnimationEnd={() => setDawn(0)} />}
+      {fail && (
+        <div className="tm-eod-fail" role="alert" onMouseDown={(e) => e.stopPropagation()}>
+          <b>{fail.msg}</b>
+          <div className="tm-pop-row">
+            <button type="button" className="tm-ed-save" onClick={() => { const f = fail; setFail(null); sfx.click(); endDayChecked(f.owner, f.dayEnds, f.key ?? endKeyNow()); }}>{EOD_WORDS.retry}</button>
+            <button type="button" className="tm-ed-chip" onClick={() => setFail(null)}>Close</button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -2402,9 +2516,7 @@ export function Choice({ selected, onPick, children, title }: { selected: boolea
  *  list: on hide it notes the time and the clock, on show the video seeks to where it would be had it played on, and
  *  stays invisible until that frame is ready, so it looks like it never stopped. */
 const bgPlayheads = new Map<string, Playhead>();
-function BgVideoLayer({ id, file, shown: wantShown, crop }: { id: string; file?: string; shown: boolean; crop?: BgCrop | null }) {
-  // PS 1.65 Low power mode: the video lets go of its file and decoder while backgrounds sleep, as if hidden.
-  const shown = wantShown && !useLpAsleep("backgrounds");
+function BgVideoLayer({ id, file, shown, crop, trim = null }: { id: string; file?: string; shown: boolean; crop?: BgCrop | null; trim?: Trim | null }) {
   const v = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
   // `file`: a stand in while a newer copy of this video downloads (core/bgvault.ts); `restart` reloads it (phone keeper).
@@ -2426,7 +2538,7 @@ function BgVideoLayer({ id, file, shown: wantShown, crop }: { id: string; file?:
     let done = false;
     const show = () => { if (done) return; done = true; setReady(true); void el.play().catch(() => {}); };
     const start = () => {
-      const t = resumeAt(bgPlayheads.get(id), Date.now(), el.duration);
+      const t = foldInto(resumeAt(bgPlayheads.get(id), Date.now(), el.duration), loopWindow(trim, el.duration));   // PS 1.80: inside its trim
       if (Math.abs(el.currentTime - t) < 0.05) { show(); return; }
       el.addEventListener("seeked", show, { once: true });
       el.currentTime = t;
@@ -2443,6 +2555,7 @@ function BgVideoLayer({ id, file, shown: wantShown, crop }: { id: string; file?:
   useEffect(() => () => { const el = v.current; if (el) { el.pause(); el.removeAttribute("src"); el.load(); } }, []);
   // The phone (V1.47, core/bgwatch.ts): a video that errored, paused on its own or froze is played or reloaded, with a
   // log line each time and one when it plays again. Only while shown: hidden, nothing runs.
+  useTrimLoop(v, trim, shown && ready);   // PS 1.80: back to the trim's start at its end (views/PanelLooks.tsx)
   useBgKeeper(v, { on: !!crop && shown, ready, id, reload: () => { const el = v.current; if (!el) return; if (el.currentTime > 0) bgPlayheads.set(id, notePlayhead(el.currentTime, Date.now(), el.duration)); el.pause(); el.removeAttribute("src"); el.load(); setRestart((n) => n + 1); } });
   const video = <video ref={v} className={`tm-bgvideo${ready ? "" : " wait"}`} style={crop ? cropCss(crop) : undefined} muted loop playsInline preload="auto" aria-hidden="true" data-id={id} />;
   return crop ? <BgClip crop={crop} video={v} on={shown && ready}>{video}</BgClip> : video;
@@ -2514,7 +2627,7 @@ export function LookBackground({ st, preview }: LookProps) {
         {PS && red && (
           <div className="ms-tile-wrap bg">
             <button type="button" className="tm-p1-tile ms-tile ms-add" onClick={() => { sfx.click(); psPost({ type: "bg:choose" }); }}
-              title={`Pick an mp4, mov or m4v. ${appName()} makes a silent copy and sends it to your phone and other Mac.`}>
+              title={`${VIDEO_FORMAT} ${appName()} makes a silent copy and sends it to your phone and other Mac.`}>
               <span className="tm-p1-sample ms-add-plus" aria-hidden="true">+</span>
               <span className="tm-p1-name">Add video</span>
             </button>
@@ -2526,6 +2639,7 @@ export function LookBackground({ st, preview }: LookProps) {
       {STORM_SAMPLE(bg) && <div data-set="lightning"><StormControls st={st} set={set} /></div>}
       {isVideoBg(bg) && <div data-set="video-bright"><BgBrightControls st={st} set={set} /></div>}
       <BgFitControls st={st} set={set} />
+      <BgClipControls st={st} />
     </>
   );
 }

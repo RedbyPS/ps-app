@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { vaultStore, type Snapshot } from "../core/vault";
 import type { CalEvent, ClientRec, Doc, Todo } from "../core/model";
 import { allTodos, calendarSnap, settingsData } from "../core/select";
-import { cdEffective } from "../core/daycount";
+import { cdEffective, cleanAns, endedEarly } from "../core/daycount";
 import { resetAtOf } from "../core/resetday";
 import { DAY_ENDS_DEFAULT } from "../core/daylog";
 import { buildMatcher } from "../core/mail";
@@ -23,7 +23,12 @@ export function dayRuleOf(s: Snapshot): DayRule {
   return { on: dayOn(s), prefs: cdEffective(p, resetAtOf(st)), tz: dayZone(s, p), dayEndsHour: typeof st.dayEndsHour === "number" ? st.dayEndsHour : DAY_ENDS_DEFAULT };
 }
 /** Which day it is for the person now (the day client tasks land on). */
-export const landDayNow = (s: Snapshot, now = Date.now()) => landDayAt(now, dayRuleOf(s));
+// PS 1.80: a day ended early (End day before the day end, core/daycount.ts endedEarly) is over: the next day's tasks land now.
+export const landDayNow = (s: Snapshot, now = Date.now()) => {
+  const r = dayRuleOf(s);
+  const early = r.on ? endedEarly(cleanAns(settingsData(s).cdAns), now) : null;
+  return landDayAt(early ?? now, r);
+};
 setLandDay((s) => landDayNow(s));
 
 /** The priority numbers and groups the main list is showing. */
@@ -104,7 +109,7 @@ export function calEvents(s: Snapshot): { byId: Map<string, CalEvent>; from: num
  *  task in the list on the person's day, due at that day's end. P1 ones are left to the nag's own Priority 1 rules. Wire it with
  *  `addDueSource("clients", (ctx) => clientDueTasks(vaultStore.get(), ctx.now))` (src/duewatch.ts). */
 export function clientDueTasks(s: Snapshot, now = Date.now()): { id: string; title: string; kind: "client"; dueAt: number }[] {
-  const r = dayRuleOf(s), day = landDayAt(now, r), end = dayEndAt(now, r);
+  const r = dayRuleOf(s), at = (r.on ? endedEarly(cleanAns(settingsData(s).cdAns), now) : null) ?? now, day = landDayAt(at, r), end = dayEndAt(at, r);
   const mine = allTodos(s).filter((d) => d.ws === null) as Doc<Todo>[];
   return clientDueToday(mine, day).filter((x) => x.doc.data.p1 !== true)
     .map((x) => ({ id: x.doc.id, title: x.doc.data.title, kind: "client" as const, dueAt: end }));

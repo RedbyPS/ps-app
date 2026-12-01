@@ -20,7 +20,7 @@ ok("read from the page: seconds, its interval, look and switch", p0.since == T0 
 ok("nothing, no id or no start: nil", C.from(nil) == nil && C.from(page(["id": ""])) == nil && C.from(page(["since": "soon"])) == nil)
 ok("nothing to count (no check-ins and no expected time): nil", C.from(page(["every": 0, "est": 0])) == nil)
 ok("an odd look is the ring; numbers kept in range", P(["look": "spiral"]).look == "ring" && P(["every": 999]).every == 240 && P(["est": -5]).est == 0)
-ok("the page's words, or the same defaults", P(["words": ["up": "Done for now"]]).words.up == "Done for now" && P().words.up == "Time's up" && P().words.turnOn == "Keep on" && P().words.notNow == "Turn off")
+ok("the page's words, or the same defaults", P(["words": ["up": "Done for now"]]).words.up == "Done for now" && P().words.up == "Time's up" && P().words.turnOn == "Yes" && P().words.notNow == "No")
 ok("a newline in the title never breaks the card", !P(["title": "a\nb"]).title.contains("\n"))
 
 // 2. when it buzzes
@@ -45,16 +45,32 @@ ok("an older page still gets its opt-in card", C.due(P(["on": false, "ask": true
 ok("off and not due: never", C.due(P(["on": false, "ask": false]), now: T0 + 30 * M) == nil)
 ok("before it began: nothing", C.due(p0, now: T0 - M) == nil && C.due(p0, now: T0) == nil)
 
+// 2b. PS 1.80: the step's total, Do Not Disturb, calm delivery, and the log
+ok("a check-in held 3 minutes still names its step", C.due(p0, now: T0 + 33 * M)?.minutes == 30 && C.due(P(["every": 45]), now: T0 + 92 * M)?.minutes == 90)
+ok("Time's up names the expected time", C.due(P(["est": 45]), now: T0 + 47 * M)?.minutes == 45)
+ok("the page's through is read, and is on by default (an older page that sends none)", P(["through": true]).through && P().through && !P(["through": false]).through)
+ok("PS 1.80 Do Not Disturb on: the check-in comes by default", !C.dndHolds(P(), macMutes: true) && !C.dndHolds(P(["through": true]), macMutes: true)
+   && C.blocked(C.Block(quiet: C.dndHolds(P(), macMutes: true))) == nil)
+ok("PS 1.80 Hold island check-ins on: the page's quiet, or the Mac's own DND, holds it",
+   C.dndHolds(P(["quiet": true, "through": false]), macMutes: false) && C.dndHolds(P(["through": false]), macMutes: true) && !C.dndHolds(P(["through": false]), macMutes: false))
+ok("PS 1.80 private mode: the page's priv is read and holds it", P(["priv": true]).priv && !P().priv && C.blocked(C.Block(priv: P(["priv": true]).priv)) == "priv")
+ok("PS 1.80 a meeting on now holds it, before Do Not Disturb", C.blocked(C.Block(meeting: true, priv: true, quiet: true)) == "meeting")
+ok("let through Do Not Disturb while it is on: calm (no shake, no flight)",
+   C.calm(reduceMotion: false, through: true, dndOn: true) && !C.calm(reduceMotion: false, through: true, dndOn: false) && C.calm(reduceMotion: true, through: false, dndOn: false))
+let gl = C.gateLine("quiet", kind: .check, late: 12.4)
+ok("the log line: the reason and how late, never a title or an id", gl == "PS island check-in: due (check), waiting: quiet, 12 s late" && !gl.contains("pitch") && !gl.contains("t1")
+   && C.gateLine(nil, kind: .up, late: 0) == "PS island check-in: due (up), showing, 0 s late")
+
 // 3. what keeps it from buzzing
 ok("free: nothing", C.blocked(C.Block()) == nil)
 var each = true
-for k in ["islandOff", "away", "hidden", "meeting", "quiet", "idle", "takeover", "busy"] {
+for k in ["islandOff", "away", "hidden", "meeting", "priv", "quiet", "idle", "takeover", "busy"] {
   var b = C.Block()
-  switch k { case "islandOff": b.islandOff = true; case "away": b.away = true; case "hidden": b.hidden = true; case "meeting": b.meeting = true
+  switch k { case "islandOff": b.islandOff = true; case "away": b.away = true; case "hidden": b.hidden = true; case "meeting": b.meeting = true; case "priv": b.priv = true
   case "quiet": b.quiet = true; case "idle": b.idle = true; case "takeover": b.takeover = true; default: b.busy = true }
   if C.blocked(b) != k { each = false }
 }
-ok("each reason: the island off or away, not on screen, a meeting, Do Not Disturb, nobody at the Mac, a takeover, a card", each)
+ok("each reason: the island off or away, not on screen, a meeting, private mode, Do Not Disturb held, nobody at the Mac, a takeover, a card", each)
 ok("the strongest reason first", C.blocked(C.Block(meeting: true, busy: true)) == "meeting")
 ok("the question again a day later at the soonest", C.askAgain(lastShown: nil, now: T0) && !C.askAgain(lastShown: T0, now: T0 + 19 * 3600) && C.askAgain(lastShown: T0, now: T0 + 20 * 3600))
 
@@ -73,7 +89,7 @@ ok("the card: how long, then the time left", C.lines(p45, C.due(p45, now: T0 + 3
 ok("the card: Time's up", C.lines(p45, C.due(p45, now: T0 + 45 * M)!).sub == "Time's up")
 ok("the card: over", C.lines(p20, C.due(p20, now: T0 + 30 * M, done: [C.key(p20, "up")])!).sub == "10 minutes over")
 ok("no time set: only how long", C.lines(p0, C.due(p0, now: T0 + 60 * M)!) == C.Lines(main: "You've been working on this for 1 hour", sub: nil, ask: nil))
-ok("the question", C.lines(pa, C.due(pa, now: T0 + 30 * M)!).ask == "Progress check-ins are on.")
+ok("the question", C.lines(pa, C.due(pa, now: T0 + 30 * M)!).ask == "Keep check-ins on?")
 let w = ProgressWords()
 ok("no em or en dashes in the words", ![w.working, w.left, w.up, w.over, w.ask, w.turnOn, w.notNow, w.askNote].joined().contains { $0 == "\u{2013}" || $0 == "\u{2014}" })
 
@@ -94,14 +110,17 @@ let view = (try? String(contentsOfFile: root + "/Sources/IslandProgress.swift", 
 let mainSwift = (try? String(contentsOfFile: root + "/Sources/main.swift", encoding: .utf8)) ?? ""
 ok("the state carries it, behind its feature", island.contains("s.progress = Features.on(\"island-progress\") ? IslandProgressCore.from(d[\"progress\"]) : nil"))
 ok("the island hands it to the buzz", island.contains("IslandProgress.shared.update(s.mode == \"off\" ? nil : s.progress)"))
-ok("the timer sits beside the task's name", island.contains("ProgressMark(m: m"))
+ok("PS 1.80: the timer or stopwatch sits on the island's far right", island.contains("IslandClockSlot(m: m") && !island.contains("ProgressMark(m: m"))
+ok("PS 1.80: the island hands the clock part over", island.contains("IslandTimerDock.shared.update(d[\"clock\"]"))
 ok("the real island hides while its copy is out", island.contains("m.buzzOut ? 0 : 1"))
 ok("no sound anywhere in the buzz", !view.contains("Sfx") && !view.contains("AVAudio") && !view.contains("NSSound") && !view.contains("play("))
 ok("Esc closes it (keyCode 53), in PS and in any app", view.contains("keyCode == 53") && view.contains("addGlobalMonitorForEvents") && view.contains("addLocalMonitorForEvents"))
 ok("Reduce motion is read", view.contains("accessibilityDisplayShouldReduceMotion"))
+ok("PS 1.80: the Mac's Do Not Disturb check goes through dndHolds, and logs the reason", view.contains("IslandProgressCore.dndHolds(p, macMutes: DND.shared.mutes(\"island\"))") && view.contains("psLog(IslandProgressCore.gateLine("))
 ok("Reduce Motion fades into the same center position used by the flight",
    view.contains("let middle = IslandProgressCore.middle") && view.contains("w.setFrame(destination, display: true)") &&
    view.contains("self.glide(w, to: destination"))
+ok("PS 1.80: private mode reaches the gate", view.contains("priv: p.priv || st.priv"))
 ok("A hands-off but awake screen keeps checking in", !view.contains("MacState.idle()") &&
    view.contains("idle: MacState.locked() || isl.progressScreenAsleep"))
 ok("it uses the shared island queue", view.contains("IslandQueue.shared.enqueue"))

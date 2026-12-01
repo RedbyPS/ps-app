@@ -21,6 +21,7 @@ import { islandPicVars } from "../core/looksample";
 import { IslandHideRow } from "./IslandHide";
 import { IslandCardsRows, IslandFullScreenRow, IslandSoundsRow, IslandTickSideRow } from "./IslandCards";
 import { IslandLookEditor, LookEditButton, noNotch, type LookKind } from "./IslandLook";
+import { IslandBarRow, IslandOffRow } from "./IslandBar";
 import "./islandsettings.css";
 
 /** Saves a change to the island's settings (the caller's own save: the Tab list's or Settings'). Silent: the rows make
@@ -121,6 +122,8 @@ export function IslandSectionRows({ id, prefs, save, edit, setEdit }: { id: IslS
     {PS && <IslandPosRow />}
     {/* V1.40: how long a click on the grab line hides it (1 minute unless set). */}
     <IslandHideRow value={prefs.hide} disabled={!on} onPick={(hide) => { sfx.click(); save({ hide }); }} />
+    {/* PS 1.80: the grey bar where the island was, while it is off (views/IslandBar.tsx). */}
+    {PS && <IslandBarRow />}
   </>);
   if (id === "fullscreen") return (<>
     {/* Over a full screen app: sit in the top bar, the black band beside the notch (V1.58 words). */}
@@ -148,6 +151,7 @@ export function IslandSettingsPage({ prefs, save }: { prefs: IslandPrefs; save: 
   const [edit, setEdit] = useState<LookKind | null>(null);
   return (
     <div className="isp">
+      <IslandOffRow off={prefs.mode === "off"} />
       <IslandAwayRow />
       {islSections(PS).map((x) => (
         <section key={x.id} className="isp-sec" aria-label={x.name}>
@@ -252,6 +256,7 @@ export function IslandSettingsWindow({ prefs, save }: { prefs: IslandPrefs; save
             </button>
           </header>
           <div className="isw-pane isl-rows" key={`${shown}-${edit ?? ""}`}>
+            <IslandOffRow off={!on} />
             <IslandAwayRow />
             <IslandSectionRows id={shown} prefs={prefs} save={save} edit={edit} setEdit={setEdit} />
           </div>

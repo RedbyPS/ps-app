@@ -81,6 +81,9 @@ function change(next: TabLayout, now = false) {
   const go = () => { saveTimer = 0; const p = pending; if (p) void saveTabLayout(p).catch(() => {}); emit(); };
   if (now) go(); else saveTimer = window.setTimeout(go, 500);
 }
+/** PS 1.80 (views/Travel.tsx): a change made outside Edit mode (the Travel mode button placed, removed or brought back),
+ *  shown at once and saved at once through the same small layout record. */
+export const changeLayoutNow = (next: TabLayout) => change(next, true);
 function flush() { if (saveTimer) { window.clearTimeout(saveTimer); saveTimer = 0; const p = pending; if (p) void saveTabLayout(p).catch(() => {}); } }
 const usePending = () => useStore(() => pending);
 /** The layout on screen: what was just changed here, else the account's saved one. */
