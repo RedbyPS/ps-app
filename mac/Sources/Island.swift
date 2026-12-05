@@ -1079,8 +1079,10 @@ struct IslandView: View {
   func meetRow(_ mode: String, _ mt: TMeet) -> some View {
     let blue = Color(red: 0.38, green: 0.65, blue: 0.98)
     return HStack(spacing: 11) {
-      ZStack { Circle().fill(blue.opacity(0.22)); Image(systemName: "video.fill").font(.system(size: 10.5, weight: .bold)).foregroundColor(blue) }
-        .frame(width: 26, height: 26)
+      Button { IslandTimers.shared.copyMeetingLink(mt.link) } label: {
+        ZStack { Circle().fill(blue.opacity(0.22)); Image(systemName: "video.fill").font(.system(size: 10.5, weight: .bold)).foregroundColor(blue) }
+          .frame(width: 26, height: 26)
+      }.buttonStyle(.plain).disabled(mt.link == nil).accessibilityLabel("Copy meeting link").help("Copy meeting link")
       VStack(alignment: .leading, spacing: 1) {
         Text(mt.title).font(.system(size: 13, weight: .semibold)).foregroundColor(fg).lineLimit(1).truncationMode(.tail)
         HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -1095,6 +1097,7 @@ struct IslandView: View {
       }
       Spacer(minLength: 4)
       if let l = mt.link {
+        Button("Copy Link") { IslandTimers.shared.copyMeetingLink(l) }.buttonStyle(.plain).font(.system(size: 11, weight: .semibold))
         Button(action: { IslandTimers.shared.openLink(l) }) {
           Text(TimersCore.wJoin).font(.system(size: 12, weight: .bold)).padding(.horizontal, 12).padding(.vertical, 4)
             .background(blue).foregroundColor(.black).clipShape(Capsule())
@@ -1106,7 +1109,7 @@ struct IslandView: View {
     .contentShape(Rectangle())
     .contextMenu { Button(BubbleFit.wHide) { IslandTimers.shared.hideMeeting(mt) } }
     .transition(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .opacity : .opacity.combined(with: .offset(y: 6)))
-    .accessibilityElement(children: .combine)
+    .accessibilityElement(children: .contain)
   }
 
   var undoChip: some View {

@@ -9,9 +9,8 @@
 //    what SafePeek already uses for plain Tab over 1Password and Signal. So it is the first signal: SafePeek arms it
 //    while the app in front holds Secure Input (SafePeekCore .secureFront), a quick tap goes on to the app, a hold of
 //    TabBlockedCore.holdFor calls sawHold(signal: "hotkey").
-//  - The fallback is macOS's record of which keys are down (CGEventSource.keyState on the HID state), polled only while
-//    PS is blind. It is the only way in when PS lost its keyboard permission (a hotkey there could not pass a quick tap
-//    on: that needs the permission too, so Tab would be lost in every app). macOS may hide it under Secure Input as well.
+//  - The key-state fallback is only for permission problems while Secure Input is off. If the named front app holds
+//    Secure Input and the hotkey cannot arm, the card explains the problem without looking at any key state.
 //  - Each signal says in the log the first time it sees Tab while PS is blind, so the developer's first real case shows which
 //    ones work on his Mac (no self test can hold a real key).
 //
@@ -47,7 +46,8 @@ final class TabBlockedModel: ObservableObject {
   @Published var stepsIn = 0         // how many steps have faded in
   @Published var shake: CGFloat = 0  // held again while it is up: a little shake
   @Published var glow = false
-  var act: (String) -> Void = { _ in }
+  var act: (String, SafePeekCore.FrontApp?) -> Void = { _, _ in }
+  @Published var target: SafePeekCore.FrontApp?
 }
 
 private let tbPink = Color(red: 0.93, green: 0.31, blue: 0.53)
@@ -72,7 +72,8 @@ struct TabBlockedButton: View {
   var primary = false
   var body: some View {
     let hot = m.hover == id
-    Button { m.act(id) } label: {
+    let target = m.target
+    Button { m.act(id, target) } label: {
       Text(title)
         .font(.system(size: 13.5, weight: .semibold)).lineLimit(1).fixedSize()
         .foregroundColor(.white.opacity(primary ? 1 : 0.9))
@@ -137,7 +138,7 @@ struct TabBlockedView: View {
   }
 
   private var closeButton: some View {
-    Button { m.act("close") } label: {
+    Button { m.act("close", nil) } label: {
       Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundColor(.white.opacity(m.hover == "close" ? 0.9 : 0.6))
         .frame(width: 22, height: 22).background(Circle().fill(Color.white.opacity(m.hover == "close" ? 0.16 : 0.08)))
     }
@@ -218,7 +219,7 @@ struct TabBlockedView: View {
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.05)))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
         HStack(spacing: 10) {
-          if let b = m.text.button { TabBlockedButton(m: m, title: b, id: "settings", primary: true) }
+          if let b = m.text.button { TabBlockedButton(m: m, title: b.rawValue, id: b.rawValue, primary: true) }
           TabBlockedButton(m: m, title: TabBlockedCore.ok, id: "close", primary: m.text.button == nil)
           Spacer(minLength: 0)
         }
@@ -236,7 +237,7 @@ struct TabBlockedView: View {
       }
       .padding(.horizontal, 18).padding(.vertical, 13)
       .contentShape(Rectangle())
-      .onTapGesture { m.act("close") }
+      .onTapGesture { m.act("close", nil) }
     }
   }
 }
@@ -253,6 +254,9 @@ final class TabBlocked {
   /// The cause and holder on screen now (nil: hidden or hiding), and the rate limit's key for them.
   private var upCause: TabBlockedCause?
   private var upKey = ""
+  private var upTarget: SafePeekCore.FrontApp?
+  private var upFailure: SafePeekCore.FrontConsent?
+  private var passiveAlert: (target: SafePeekCore.FrontApp, failure: SafePeekCore.FrontConsent)?
   /// Every show and hide takes a new number: a late timer or cross fade from an older one does nothing.
   private var gen = 0
   private var pressTimer: Timer?
@@ -320,10 +324,11 @@ final class TabBlocked {
     let now = CACurrentMediaTime()
     if now - trustedAt > 2 { trusted = AXIsProcessTrusted(); trustedAt = now }
     let me = ProcessInfo.processInfo.processIdentifier
+    let secureOn = SecureInputWatch.isOn()
     return TabBlockedFacts(on: on, enabled: w.enabled,
                            holdsTab: w.shortcutList.contains { $0.kind == .hold && $0.key == OpenKeysCore.TAB },
-                           trusted: trusted, deaf: Popup.shared.model.st.deaf,
-                           secureOn: SecureInputWatch.isOn(), holderIsMe: SecureInputWatch.shared.holder?.pid == me,
+                           trusted: trusted, canPost: !secureOn || CGPreflightPostEventAccess(), deaf: Popup.shared.model.st.deaf,
+                           secureOn: secureOn, holderIsMe: SecureInputWatch.shared.holder?.pid == me,
                            protectedFront: Protected.front, shown: app?.shown ?? false, kept: app?.kept ?? false,
                            sleepUp: app?.sleepUp ?? false, appActive: w.appActive, frontIgnored: w.frontIgnored,
                            testCopy: IS_TEST_COPY)
@@ -332,17 +337,37 @@ final class TabBlocked {
   /// Every second, and at once on the changes that matter (1Password or Signal to the front, the list opening).
   func evaluate() {
     guard started else { return }
+    let peek = SafePeek.shared
+    if peek.secureFrontPID != nil { peek.refresh() }
+    let target = peek.frontTarget
+    let failure = target.flatMap { peek.frontFailure(for: $0) }
     let f = facts()
-    let cause = TabBlockedCore.blind(f)
-    setBlind(cause != nil)
-    guard let up = upCause, model.phase == .blocked else { return }
-    if f.protectedFront || f.shown || f.sleepUp || !f.on || !f.enabled {
+    let cause = TabBlockedCore.blind(f).map { failure == .permission ? .permission : $0 }
+    setBlind(TabBlockedCore.pollForHold(f))
+    if passiveAlert?.target != target || passiveAlert?.failure != failure { passiveAlert = nil }
+    if f.protectedFront || f.shown || f.kept || f.sleepUp || f.appActive || f.frontIgnored || !f.on || !f.enabled || !f.holdsTab {
       hide()   // out of the way at once (golden rule for 1Password and Signal: gone, never a word)
+      return
+    }
+    if let bound = upTarget, bound != target || f.holderIsMe { hide(); return }
+    if let target, let failure, let cause, passiveAlert == nil {
+      let h = currentHolder()
+      // Without a working Carbon hotkey there is no safe way to see the hold while Secure Input is on.
+      if upCause != nil {
+        fill(cause, h, target: target, failure: failure)
+        passiveAlert = (target, failure)
+      } else if present(cause, h, target: target, failure: failure, signal: nil) {
+        passiveAlert = (target, failure)
+      }
+    }
+    guard let up = upCause, model.phase == .blocked else { return }
+    if let target = upTarget {
+      if let cause, cause != up || failure != upFailure { fill(cause, currentHolder(), target: target, failure: failure) }
       return
     }
     let fixedNow: Bool
     switch up {
-    case .permission: fixedNow = f.trusted && !f.deaf
+    case .permission: fixedNow = f.trusted && f.canPost && !f.deaf && !f.secureOn
     case .secureInput: fixedNow = !f.secureOn || (cause == nil && f.holderIsMe)
     }
     if fixedNow {
@@ -351,7 +376,7 @@ final class TabBlocked {
     } else if up == .secureInput, let c = cause, c == .secureInput {
       // Another app holds it now: the card follows (a new name, never a protected one).
       let h = currentHolder()
-      if TabBlockedCore.key(.secureInput, h.holder) != upKey { fill(.secureInput, h) }
+      if TabBlockedCore.key(.secureInput, h.holder) != upKey { fill(.secureInput, h, target: nil, failure: nil) }
     }
   }
 
@@ -396,7 +421,7 @@ final class TabBlocked {
   /// so a look can never land after one came forward and before main noticed).
   private func pollTick() {
     mu.lock(); let b = blindNow; mu.unlock()
-    guard b, !Protected.front else { clock.reset(); return }
+    guard b, !Protected.front, !SecureInputWatch.isOn() else { clock.reset(); return }
     let down = CGEventSource.keyState(.hidSystemState, key: CGKeyCode(OpenKeysCore.TAB))
     if down && !keyStateSaw {
       keyStateSaw = true
@@ -414,40 +439,58 @@ final class TabBlocked {
   // MARK: a hold
 
   /// Tab has been held for TabBlockedCore.holdFor and the list is not up. From SafePeek's hotkey or the key state poll.
-  /// False: PS is not blind any more (Secure Input went off a moment ago), so the caller opens the list as for any hold.
-  @discardableResult
-  func sawHold(signal: String) -> Bool {
-    guard started else { return false }
+  func sawHold(signal: String) {
+    guard started else { return }
+    let f = facts()
+    guard let cause = TabBlockedCore.blind(f) else { return }
+    let target = signal == "hotkey" ? SafePeek.shared.frontTarget : nil
+    if signal == "key state" && !TabBlockedCore.pollForHold(f) { return }
     if signal == "hotkey" && !hotkeySaw {
       hotkeySaw = true
       psLog("PS tab blocked: the Tab hotkey sees Tab while PS is blind (this signal works here)")
     }
-    let f = facts()
-    guard let cause = TabBlockedCore.blind(f) else { return false }
-    let h: (holder: TabBlockedHolder?, icon: NSImage?) = cause == .secureInput ? currentHolder() : (nil, nil)
-    let key = TabBlockedCore.key(cause, h.holder)
-    let now = Date().timeIntervalSince1970
+    let h: (holder: TabBlockedHolder?, icon: NSImage?) = f.secureOn ? currentHolder() : (nil, nil)
+    let failure = target.flatMap { SafePeek.shared.frontFailure(for: $0) }
     if upCause != nil && model.phase == .blocked {
-      if key != upKey { fill(cause, h) }
+      if TabBlockedCore.key(cause, h.holder) != upKey || upTarget != target || upFailure != failure {
+        fill(cause, h, target: target, failure: failure)
+      }
       withAnimation(.linear(duration: 0.45)) { model.shake += 1 }   // still blocked: a little shake
       pressKey()
-      return true
+      return
     }
-    guard TabBlockedCore.allow(key: key, now: now, memo: memo, up: false) else { return true }
+    _ = present(cause, h, target: target, failure: failure, signal: signal)
+  }
+
+  private func present(_ cause: TabBlockedCause, _ h: (holder: TabBlockedHolder?, icon: NSImage?),
+                       target: SafePeekCore.FrontApp?, failure: SafePeekCore.FrontConsent?, signal: String?) -> Bool {
+    let key = TabBlockedCore.key(cause, h.holder)
+    let now = Date().timeIntervalSince1970
+    guard TabBlockedCore.allow(key: key, now: now, memo: memo, up: false) else { return false }
     memo = TabBlockedCore.shown(memo, now: now)
-    psLog(TabBlockedCore.logShow(cause, holder: h.holder, signal: signal))
-    show(cause, h)
+    if let signal { psLog(TabBlockedCore.logShow(cause, holder: h.holder, signal: signal)) }
+    show(cause, h, target: target, failure: failure)
     return true
   }
 
   // MARK: buttons and Esc
 
-  private func pressed(_ a: String) {
+  private func pressed(_ a: String, target: SafePeekCore.FrontApp?) {
+    guard model.visible else { return }
     switch a {
-    case "settings":
+    case TabBlockedAction.settings.rawValue:
+      guard model.text.button == .settings, target == upTarget else { return }
+      if let target, target != SafePeek.shared.frontTarget { hide(); return }
       psLog("PS tab blocked: Open Settings")
       if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(u) }
       close()
+    case TabBlockedAction.useTab.rawValue:
+      guard upCause == .secureInput, model.text.button == .useTab, let target, target == upTarget else { return }
+      switch SafePeek.shared.allowFrontTab(target) {
+      case .allowed, .changed: hide()
+      case .permission: fill(.permission, currentHolder(), target: target, failure: .permission)
+      case .unavailable: fill(.secureInput, currentHolder(), target: target, failure: .unavailable)
+      }
     default:
       close()
     }
@@ -473,7 +516,7 @@ final class TabBlocked {
 
   private func setUpPanel() {
     guard panel == nil else { return }
-    model.act = { [weak self] a in self?.pressed(a) }
+    model.act = { [weak self] action, target in self?.pressed(action, target: target) }
     let h = TabBlockedHost(rootView: TabBlockedView(m: model))
     let p = TabBlockedPanel(contentRect: NSRect(x: 0, y: 0, width: TabBlockedView.width + 48, height: 300), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     p.isOpaque = false
@@ -487,18 +530,24 @@ final class TabBlocked {
     panel = p; host = h
   }
 
-  private func fill(_ cause: TabBlockedCause, _ h: (holder: TabBlockedHolder?, icon: NSImage?)) {
+  private func fill(_ cause: TabBlockedCause, _ h: (holder: TabBlockedHolder?, icon: NSImage?),
+                    target: SafePeekCore.FrontApp?, failure: SafePeekCore.FrontConsent?) {
     let pane = TabBlockedCore.paneName(macOSMajor: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
     upCause = cause
+    upTarget = target
+    upFailure = failure
     upKey = TabBlockedCore.key(cause, h.holder)
     model.cause = cause
     model.holder = h.holder
     model.icon = h.icon
-    model.text = TabBlockedCore.text(cause, holder: h.holder, appName: AppName.current, pane: pane)
+    model.target = target
+    model.text = TabBlockedCore.text(cause, holder: h.holder, appName: AppName.current, pane: pane,
+                                     offer: target != nil, unavailable: failure == .unavailable)
     place()
   }
 
-  private func show(_ cause: TabBlockedCause, _ h: (holder: TabBlockedHolder?, icon: NSImage?)) {
+  private func show(_ cause: TabBlockedCause, _ h: (holder: TabBlockedHolder?, icon: NSImage?),
+                    target: SafePeekCore.FrontApp?, failure: SafePeekCore.FrontConsent?) {
     gen += 1
     let g = gen
     setUpPanel()
@@ -508,7 +557,7 @@ final class TabBlocked {
       model.phase = .blocked; model.visible = false; model.hover = nil; model.press = false
       model.stepsIn = 0; model.glow = false
     }
-    fill(cause, h)
+    fill(cause, h, target: target, failure: failure)
     Popup.shared.hide(giveBack: false)   // the "PS app is active" card would say the same thing behind it
     panel.orderFrontRegardless()
     TabBlocked.markUp(true)
@@ -564,6 +613,8 @@ final class TabBlocked {
     gen += 1
     let g = gen
     upCause = nil
+    upTarget = nil
+    upFailure = nil
     TabBlocked.markUp(false)
     armEsc(false)
     pressTimer?.invalidate(); pressTimer = nil

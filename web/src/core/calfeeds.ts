@@ -10,6 +10,8 @@
 // A panel's choice lives in the Edit mode layout record (core/tablayout.ts cfg.cal): "" the usual, "g:<feed>" one
 // more Google calendar, "m:<account>" one account of the Mac's Calendar. Pure.
 import type { CalEvent, CalendarSnap } from "./model";
+import type { TabLayout } from "./tablayout";
+import { LOCAL_CAL } from "./localcal.ts";
 
 const FEED = /^[a-z0-9]{4,24}$/;
 export const okFeedId = (v: unknown): v is string => typeof v === "string" && FEED.test(v);
@@ -58,6 +60,23 @@ export function calendarFor<D extends Doc>(list: D[], cal: PanelCal): { doc: D |
   const d = mainCalendar(list);
   const ev = d?.data.events ?? [];
   return { doc: d, events: cal.kind === "mac" ? ev.filter((e) => e.acct === cal.account) : ev };
+}
+
+/** The usual copy plus each Google feed explicitly linked to a visible Meetings panel. */
+export function reminderCalendars<D extends Doc>(list: D[], layout: TabLayout, linkedAllowed: boolean, includeLocal = true): D[] {
+  const usual = mainCalendar(list);
+  const selected = new Set(usual ? [usual] : []);
+  if (linkedAllowed) {
+    for (const id of ["meetings", ...(layout.extra ?? [])]) {
+      if ((id !== "meetings" && !id.startsWith("meetings.")) || layout.hidden.includes(id)) continue;
+      const source = panelCal(layout.cfg?.[id]?.cal);
+      // All Mac accounts are already present in the usual snapshot.
+      if (source.kind !== "google") continue;
+      const doc = feedCalendar(list, source.feed);
+      if (doc) selected.add(doc);
+    }
+  }
+  return [...selected].filter((d) => includeLocal || d.data.account !== LOCAL_CAL.account).sort(calendarNewerFirst);
 }
 /** The accounts of the Mac's Calendar seen in the copy (for a panel's picker), in a steady order. */
 export function macAccounts(snap: CalendarSnap | null | undefined): string[] {

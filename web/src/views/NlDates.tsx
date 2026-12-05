@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Settings } from "../core/model";
 import { feature } from "../core/features";
-import { nlBackspace, nlDismiss, nlOnAdd, nlPicked, nlStart, nlStartFor, nlTyped, parseTaskText, reminderOf, settled, SETTLE_MS, type NlState, type ParsedTask } from "../core/nldates";
+import { nlBackspace, nlDismiss, nlOnAdd, nlPicked, nlStart, nlStartForText, nlTyped, parseTaskText, reminderOf, settled, SETTLE_MS, type NlState, type ParsedTask } from "../core/nldates";
 import { overdueZone } from "../core/overdue";
 import { DAY_ENDS_DEFAULT } from "../core/daylog";
 import { DEVICE_TZ } from "../core/tz";
@@ -60,7 +60,7 @@ export function useNlDates(text: string, opts: { once?: boolean; existing?: stri
   // and "tomorrow" stay the calendar's, as in 1.74 (break-it 1.75: the land day can lag the calendar by hours, and `due` is a date).
   const parseOpts = { dayEndsHour: st.dayEndsHour ?? DAY_ENDS_DEFAULT, hour12: HOUR12, dayFirst: DAY_FIRST, numDates: scheduledOn() };
   const ref = useRef<NlState>(null as unknown as NlState);
-  if (!ref.current) ref.current = opts.existing ? nlStartFor(parseTaskText(opts.existing, Date.now(), tz, parseOpts)) : nlStart();
+  if (!ref.current) ref.current = opts.existing ? nlStartForText(opts.existing, Date.now(), tz, parseOpts) : nlStart();   // P1 vanish: every phrase in it
   const [, redraw] = useState(0);
   const parse = (t: string, s: NlState) => {
     if (!on) return null;

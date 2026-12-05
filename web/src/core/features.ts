@@ -48,6 +48,8 @@ export const NOTEBOOK_ON = false;
 // core's features.json as "campaigns" and "notebook-looks" with the same default (tests/features.test.ts checks that).
 import { ID_RE, NAME_RE, profile, buildFile, ownDefaults, type OwnDefaults, type Profile } from "./profile.ts";
 
+export const ACTIVITY_FEATURE = "activity-monitor";
+
 export type Part = "web" | "mac" | "phone";
 export interface Feature {
   id: string;
@@ -57,6 +59,7 @@ export interface Feature {
   since: string;
   parts: Part[];
   default: "on" | "off";
+  suspended?: boolean;
   gate?: string;
 }
 const PARTS: Part[] = ["web", "mac", "phone"];
@@ -74,6 +77,7 @@ export function cleanFeature(v: unknown): Feature | null {
   if (f.default !== "on" && f.default !== "off") return null;
   if (f.owner === "core" && f.scope !== "shared") return null;
   const out: Feature = { id: f.id, name: f.name.trim(), owner: f.owner, scope: f.scope, since: f.since, parts: [...new Set(f.parts as Part[])], default: f.default };
+  if (typeof f.suspended === "boolean") out.suspended = f.suspended;
   if (typeof f.gate === "string" && f.gate.trim()) out.gate = f.gate.trim().slice(0, 200);
   return out;
 }
@@ -105,6 +109,15 @@ export function registry(): Feature[] {
   return regMemo.reg;
 }
 
+/** Restore Activity Monitor by setting suspended to false on its shared registry row. Older rows fail closed. */
+function available(f: Feature): boolean {
+  return f.id === ACTIVITY_FEATURE ? f.suspended === false : f.suspended !== true;
+}
+export function featureAvailable(id: string): boolean {
+  const f = registry().find((entry) => entry.id === id);
+  return !!f && available(f);
+}
+
 /** Whose build this is, for the rules above. */
 export interface Who { name: string; othersShared: "on" | "off"; overrides: Record<string, boolean> }
 /** account: "red" (the developer's own account), "other" (anyone else signed in), null (nobody signed in yet). */
@@ -130,7 +143,7 @@ export function whoFor(p: Profile | null, account: Account, own: OwnDefaults | n
  *  registry: off (fails closed). Used by Client emails (core/mailswitch.ts) and WhatsApp (core/waswitch.ts). */
 export function switchOn(id: string, squadFeatures: unknown, account: Account): boolean {
   const f = registry().find((x) => x.id === id);
-  if (!f) return false;
+  if (!f || !available(f)) return false;
   const mine = cleanSwitches(squadFeatures)[id];
   if (typeof mine === "boolean") return mine;
   return featureOn(f, whoFor(profile(), account), undefined);
@@ -141,6 +154,7 @@ export const othersFeature = (f: Feature, who: Who): boolean => f.owner !== "cor
 
 /** Is this feature on, for this build and this person's own switches (Settings, "From the squad")? */
 export function featureOn(f: Feature, who: Who, mine: Record<string, boolean> | undefined): boolean {
+  if (!available(f)) return false;
   if (!othersFeature(f, who)) return who.overrides[f.id] ?? f.default === "on";
   if (f.scope !== "shared") return false;   // someone else's private feature: its code is not in this build
   let on = who.othersShared === "on" && f.default === "on";
@@ -152,7 +166,7 @@ export function featureOn(f: Feature, who: Who, mine: Record<string, boolean> | 
 /** Settings, "From the squad": every shared feature made by someone else, newest first, then by name. */
 export function squadList(reg: Feature[], who: Who): Feature[] {
   const v = (s: string) => s.split(".").map(Number);
-  return reg.filter((f) => f.scope === "shared" && othersFeature(f, who))
+  return reg.filter((f) => available(f) && f.scope === "shared" && othersFeature(f, who))
     .sort((a, b) => { const x = v(a.since), y = v(b.since); return (y[0] - x[0]) || (y[1] - x[1]) || a.name.localeCompare(b.name); });
 }
 

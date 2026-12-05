@@ -833,6 +833,24 @@ export const nlStart = (): NlState => ({ key: "", kept: [], typedAt: 0, pickedAt
 export function nlStartFor(p: ParsedTask | null): NlState {
   return p ? { ...nlStart(), kept: [...new Set(p.hits.map((h) => lowerSame(h.raw).trim()))] } : nlStart();
 }
+/** P1 vanish (4 Dec 2026): every date or repeat phrase already in a name, not only the one a single parse picks. A parse
+ *  returns one reading ("Friday deck for Monday" reads as Monday, "Daily report Friday" as a repeat), so the other phrase was
+ *  never marked as already there: opening the editor and pressing Save with the name unchanged scheduled the task for it (a
+ *  Priority 1 task went to Scheduled, out of sight). Parsed again with each found phrase kept, until nothing more is found. */
+export function nlPhrasesIn(text: string, now: number, tz: string, opts: NlOpts = {}): string[] {
+  const kept = [...(opts.keep ?? [])];
+  for (let i = 0; i < 12; i++) {
+    const p = parseTaskText(text, now, tz, { ...opts, keep: kept });
+    const add = (p?.hits ?? []).map((h) => lowerSame(h.raw).trim()).filter((x) => x && !kept.includes(x));
+    if (!add.length) break;
+    kept.push(...add);
+  }
+  return [...new Set(kept)];
+}
+/** Editing a task: its name as it was, every phrase in it said no to from the start (nlPhrasesIn). */
+export function nlStartForText(text: string, now: number, tz: string, opts: NlOpts = {}): NlState {
+  return { ...nlStart(), kept: nlPhrasesIn(text, now, tz, opts) };
+}
 /** The text changed: a new or different phrase counts as typed now. A phrase said no to is forgotten once it is gone. */
 export function nlTyped(st: NlState, text: string, p: ParsedTask | null): NlState {
   const lower = lowerSame(text);
@@ -872,8 +890,7 @@ export function settled(p: ParsedTask | null, text: string, idleMs: number): boo
 /** A name edited in place (a Dimension X card, PS 1.75): the one-off date that is new in it, or null when there is none, the
  *  name had those words before ("Friday deck" stays as it is) or nothing would be left to call the task. */
 export function renamedDate(before: string, after: string, now: number, tz: string, opts: NlOpts = {}): ParsedTask | null {
-  const old = parseTaskText(before, now, tz, opts);
-  const keep = [...(opts.keep ?? []), ...(old ? old.hits.map((h) => lowerSame(h.raw).trim()) : [])];
+  const keep = nlPhrasesIn(before, now, tz, opts);   // P1 vanish: every phrase the old name had, not only the one a parse picks
   const p = parseTaskText(after, now, tz, { ...opts, keep });
   return p && p.kind === "once" && p.due && p.title && !p.time ? p : null;   // a time stays text: a rename puts no reminder on it
 }

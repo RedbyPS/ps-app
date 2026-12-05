@@ -52,11 +52,21 @@ let bad: [Any] = [
   block("1.44", "Empty", []),
   block("x.y", "Bad", ["Fine."]),
   block("1.48", "Dup", ["Other."]),
-  block("1.43", "Long", [String(repeating: "x", count: 221)]),
+  block("1.43", "Long", [String(repeating: "x", count: 221), "A second line."]),
   block("1.42", "Dash\u{2013}word", ["Fine."]),
+  block("1.41", "HTML past cap", [String(repeating: "x", count: 221) + "<b>hidden</b>"]),
 ]
 let b = note(["history": bad])
-check("bad-blocks-dropped-whole", b.history.map(\.version) == ["1.48"] && b.history.first?.notes == ["Fine."], "\(b.history.map(\.version))")
+check("bad-blocks-dropped-whole", b.history.map(\.version) == ["1.48", "1.43"] && b.history.first?.notes == ["Fine."], "\(b.history.map(\.version))")
+check("long-history-line-shortened-block-kept", b.history.last?.notes == [String(repeating: "x", count: 219) + "…", "A second line."])
+
+let atLimit = String(repeating: "x", count: 220)
+let family = "👩‍👩‍👧‍👦"
+let prefix = String(repeating: "x", count: 217)
+let long = prefix + family + " more"
+let trimmed = note(["notes": ["  \(atLimit)  ", long, "", "Third."], "history": [block("1.51", "Earlier", [long])]])
+check("current-notes-kept-at-cap-and-trimmed-at-grapheme-boundary", trimmed.notes == [atLimit, prefix + "…", "Third."])
+check("same-UTF16-budget-for-current-and-history", trimmed.history.first?.notes == [prefix + "…"] && trimmed.notes.allSatisfy { $0.utf16.count <= 220 })
 
 // Short blocks, capped counts.
 let many: [Any] = (10...40).map { block("1.\($0)", "K", (1...8).map { "Line \($0)." }) }

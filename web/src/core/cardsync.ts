@@ -14,6 +14,7 @@ import { mergeMailReply } from "./mailreply.ts";
 import { mergePicks } from "./devicebg.ts";
 import { LIST_KEYS, mergeLists } from "./keepunknown.ts";
 import { mergeIslandPrefs } from "./island.ts";
+import { mergeCountdownAnswers } from "./daycount.ts";
 import { same } from "./keepedits.ts";
 
 /** Recover which fields this pending copy changed if the page's localStorage was cleared during an update. */
@@ -21,7 +22,14 @@ export function changedSettings(base: Settings, local: Settings): Set<string> {
   const b = base as unknown as Record<string, unknown>, l = local as unknown as Record<string, unknown>;
   return new Set([...new Set([...Object.keys(b), ...Object.keys(l)])].filter((k) => !same(b[k], l[k])));
 }
-export const settingsMergeBase = (k: string) => LIST_KEYS.has(k) || k === "island";
+const resetStamp = (k: string) => k === "lastResetAt" || k === "lastResetDay";
+export const settingsMergeBase = (k: string) => LIST_KEYS.has(k) || k === "island" || k === "cdAns" || resetStamp(k);
+/** Undo can restore a previous stamp if the server still holds the reset being undone. Concurrent resets keep the later stamp. */
+function mergeResetStamp(base: unknown, local: unknown, remote: unknown): unknown {
+  if (same(local ?? null, base ?? null)) return remote;
+  if (same(remote ?? null, base ?? null)) return local;
+  return typeof local === "string" && (typeof remote !== "string" || local > remote) ? local : remote;
+}
 
 // PS 1.68 (Jan, 18 Nov 2026: "on every single update it resets my things ... it deletes all of it and moves it all on the
 // main page", and "sometimes it's resetting my settings"). The cause: every device writes the WHOLE settings record from
@@ -40,6 +48,12 @@ export function mergeSettings(local: Settings, remote: Settings, changed?: Reado
   if (changed) {
     const o = { ...remote } as Record<string, unknown>, l = local as unknown as Record<string, unknown>;
     for (const k of changed) {
+      if (base && k === "cdAns") { o[k] = mergeCountdownAnswers(base[k], local.cdAns, remote.cdAns); continue; }
+      if (base && resetStamp(k)) {
+        const stamp = mergeResetStamp(base[k], l[k], o[k]);
+        if (stamp === undefined) delete o[k]; else o[k] = stamp;
+        continue;
+      }
       if (!(k in l) || l[k] === undefined) { delete o[k]; continue; }
       o[k] = base && k in base
         ? k === "island" ? mergeIslandPrefs(base[k], l[k], o[k]) : LIST_KEYS.has(k) ? mergeLists(k, base[k], l[k], o[k]) : l[k]

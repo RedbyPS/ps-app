@@ -31,7 +31,7 @@ import { BG_DESIGNS, bgDesign } from "../core/prio";
 import { offeredLooks } from "../core/looks";
 import {
   GESTURE_GAP_MS, MAIN, PAGES_MAX, PLUS_LEFT, SEC_NAME_MAX, LIST_NAME_MAX, addGroupFor, allPages, cleanNames, cleanPages,
-  cleanSwipeDir, fingerDx, swiped, isPlus, listMoveTarget, moveSec, movePage, newPageId, pageDx, pageGesture, pageOfTask, pageOffset, pageOrder,
+  cleanSwipeDir, fingerDx, swiped, isPlus, listEdgeAt, listMoveTarget, moveSec, movePage, newPageId, pageDx, pageGesture, pageOfTask, pageOffset, pageOrder,
   pagerIds, placeAt, removePage, renamePage, secsByPage, shownName, springDone, springStart, springStep, stepIndex, tidyName,
   type GestureOver, type GestureOwner, type ListNames, type ListPage, type SwipeDir,
 } from "../core/lists";
@@ -1112,7 +1112,6 @@ export function ListPicker({ ids, onDone }: { ids: string[]; onDone: () => void 
 // ---------- dragging a task to a dot or an edge ----------
 type DropList = { page: string; side: "dot" | "left" | "right" };
 let edges: { left: HTMLElement | null; right: HTMLElement | null } = { left: null, right: null };
-const EDGE_IN = 14, EDGE_OUT = 110;
 /** The page either side of the current one that tasks can go to (never a + page). */
 function sideId(by: -1 | 1): string | null {
   const ids = ctxIds(), p = keyPager();
@@ -1132,10 +1131,9 @@ export function listDropAt(x: number, y: number): DropList | null {
   const r = page.getBoundingClientRect();
   const sc = p.root.closest(".tm-scroll")?.getBoundingClientRect();
   if (sc && (y < sc.top || y > sc.bottom)) return null;
-  const l = sideId(-1), rr = sideId(1);
-  if (l && x <= r.left + EDGE_IN && x >= r.left - EDGE_OUT) return { page: l, side: "left" };
-  if (rr && x >= r.right - EDGE_IN && x <= r.right + EDGE_OUT) return { page: rr, side: "right" };
-  return null;
+  const side = listEdgeAt(x, r);
+  const id = side && sideId(side === "left" ? -1 : 1);
+  return side && id ? { page: id, side } : null;
 }
 /** While a task is dragged: the edges show the lists either side; the one it would go to lights up. null: done. */
 export function listDragHint(x: number | null, y = 0) {

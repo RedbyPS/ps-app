@@ -184,6 +184,19 @@ ok("mergeStale: not an object anywhere, or no copy it was made on: this device's
   assert.deepEqual(K.mergeStale({ a: 1 }, [1, 2], { a: 2 }), [1, 2]);
   assert.equal(K.mergeStale({ a: 1 }, "x", { a: 2 }), "x");
 });
+ok("an offline clear affects only its completion and keeps independent section and priority edits", () => {
+  const base = { type: "once", done: true, doneAt: "first", order: 4, p1: true };
+  const local = { ...base, clearedAt: "clear", group: "fixture-group" };
+  const reopened = { ...base, done: false, doneAt: null, p1: false };
+  assert.deepEqual(K.mergeRecordEdit("todo", base, local, reopened), { ...reopened, group: local.group });
+  const reticked = { ...base, doneAt: "second", clearedAt: "remote-clear" };
+  assert.deepEqual(K.mergeRecordEdit("todo", base, local, reticked), { ...reticked, group: local.group });
+  assert.deepEqual(K.mergeRecordEdit("todo", base, local, { ...base, p1: false }), { ...local, p1: false });
+  const repeating = { ...base, type: "daily", repeat: { unit: "week" } };
+  assert.deepEqual(K.mergeRecordEdit("todo", base, local, repeating), { ...repeating, group: local.group });
+  assert.deepEqual(K.mergeRecordEdit("todo", local, { ...local, clearedAt: null }, reticked), reticked);
+  assert.deepEqual(K.mergeRecordEdit("todo", local, { ...local, clearedAt: null }, local), { ...local, clearedAt: null });
+});
 ok("mergeStale: the same data written in another key order counts as unchanged", () => {
   assert.equal(K.same({ a: 1, b: { c: [1, { d: 2, e: 3 }] } }, { b: { c: [1, { e: 3, d: 2 }] }, a: 1 }), true);
   assert.equal(K.same({ a: 1, b: undefined }, { a: 1 }), true);
@@ -217,24 +230,24 @@ ok("vault.ts: put shows the new copy at once and queues the encrypted copies per
   assert.match(put, /putLane\.run\(id,/);
   assert.match(put, /writes\.begin\(id\)/);
   assert.match(put, /writes\.end\(id\)/);
-  assert.match(put, /mergeStale\(existing\.data, data, o\.data\)/);
+  assert.match(put, /mergeRecordEdit\(kind, existing\.data, data, o\.data\)/);
   const rm = vault.slice(vault.indexOf("async function removeRecord("), vault.indexOf("// ---------- sync ----------"));
   assert.match(rm, /putLane\.run\(id,/);
   assert.ok(rm.indexOf("docsMap.delete(id)") < rm.indexOf("C.encryptJson"));
 });
 ok("vault.ts: a rebuild keeps what was written while it ran, and an older rebuild never wins", () => {
-  const rb = vault.slice(vault.indexOf("async function rebuildDocs()"), vault.indexOf("// ---------- unlock / lock ----------"));
+  const rb = vault.slice(vault.indexOf("async function rebuildDocs("), vault.indexOf("// ---------- unlock / lock ----------"));
   assert.match(rb, /writes\.start\(\)/);
   assert.match(rb, /keepWritten\(docs, snap\.docs, written\)/);
   assert.match(rb, /if \(seq < rebuiltSeq\) return;/);
 });
 ok("vault.ts: a newer server copy is merged into every unsent change that has the copy it was made on", () => {
-  assert.match(vault, /await mergeInto\(r, old\);/);
+  assert.match(vault, /await mergeInto\(r, old, current\);/);
   assert.doesNotMatch(vault, /if \(mergers\.size && outbox\.has\(r\.id\)/);
-  const mi = vault.slice(vault.indexOf("async function mergeInto("), vault.indexOf("let pulling = false"));
-  assert.match(mi, /mergeStale\(sent\.length \? inDoubtBase\(o\.data, sent, b\.data\) : o\.data, a\.data, b\.data\)/);
+  const mi = vault.slice(vault.indexOf("async function mergeInto("), vault.indexOf("type PullRun"));
+  assert.match(mi, /mergeRecordEdit\(a\.kind, sent\.length \? inDoubtBase\(o\.data, sent, b\.data\) : o\.data, a\.data, b\.data\)/);
   assert.match(mi, /updated_at: remote\.updated_at/);
-  assert.match(mi, /if \(outbox\.get\(remote\.id\) !== mine\) return;/);
+  assert.match(mi, /if \(!current\(\) \|\| outbox\.get\(remote\.id\) !== mine\) return;/);
   assert.match(vault, /mergers\.has\(k\) \|\| \(!r\.deleted && r\.updated_at !== null && checksFirst\(k\)\)/);
 });
 
@@ -275,7 +288,7 @@ ok("removing one mini task keeps every other one, and Undo puts it back in its p
   assert.deepEqual(back.map((s) => s.id), ["s1", "s2", "s3", "s4"]);
   assert.deepEqual(Sub.cleanSubOp({ op: "remove", id: "s2" }), { op: "remove", id: "s2" });
 });
-// The mini task's own right click menu is PS 1.73's (Red, tests/mini-delete.test.ts).
+// The mini task's own right click menu is from PS 1.73 (tests/mini-delete.test.ts).
 
 for (const [name, fn] of tests) { await fn(); n++; console.log("ok -", name); }
 console.log(`\n${n} passed`);

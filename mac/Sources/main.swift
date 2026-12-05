@@ -189,6 +189,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   var overlay: WKWebView!
   var lastState: String?
   var vaultUnlocked = false { didSet { if oldValue != vaultUnlocked { SafePeek.shared.refresh(); keepAwake(vaultUnlocked); Second.shared.setUnlocked(vaultUnlocked); Updater.shared.lockChanged() } } }
+  private var awaitingMeetingLock = false
+  private var meetingBridgeClosing = false
+  private var meetingBridgeUnlocked: Bool { vaultUnlocked && !awaitingMeetingLock && !meetingBridgeClosing }
   /// While the vault is open PS tells macOS it is doing work the user asked for, so App Nap never
   /// freezes the hidden main page (Telegram tasks and Claude's packages sat for hours, 17 Oct).
   /// It does not stop the Mac from sleeping.
@@ -335,8 +338,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     SafePeek.shared.app = self
     DND.shared.onChange.append { Toast.shared.dndChanged(); Reminders.shared.dndChanged(); Updater.shared.conditionsChanged() }   // Do Not Disturb: held cards come up when it ends
     // V1.58: who is signed in decides the 1Password and Signal rules (BuildRules.swift), so a change re-applies them.
-    Owner.onChange = { [weak self] in TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Island.shared.rulesChanged(); self?.sendSettings() }
-    Protected.onChange = { [weak self] in Posture.shared.place(); self?.replyWin.protectedChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Reminders.shared.check(); Toast.shared.protectedChanged(); Island.shared.protectedChanged(); Popup.shared.protectedChanged(); Updater.shared.conditionsChanged(); Soundboard.shared.protectedChanged(); HelperAlert.shared.protectedChanged(); Cake.shared.protectedChanged(); TabBlocked.shared.protectedChanged() }
+    Owner.onChange = { [weak self] in LocalCalendar.shared.ownerChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Island.shared.rulesChanged(); self?.sendSettings() }
+    Protected.onChange = { [weak self] in Posture.shared.place(); self?.replyWin.protectedChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Reminders.shared.check(); Toast.shared.protectedChanged(); Island.shared.protectedChanged(); Popup.shared.protectedChanged(); Updater.shared.conditionsChanged(); Soundboard.shared.protectedChanged(); HelperAlert.shared.protectedChanged(); Cake.shared.protectedChanged(); TabBlocked.shared.protectedChanged(); MeetingReminders.shared.contextChanged() }
     TabWatch.shared.start()
     KeyLayout.watch()
     KeyLayout.onChange = { [weak self] in self?.sendSettings(); self?.sendTabState(force: true) }   // V1.47: key labels follow the layout
@@ -385,6 +388,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     SleepScreen.shared.writeOnce = { [weak self] json in self?.sendToMain(json) }
     SleepScreen.shared.deliver = { [weak self] js in for w in [self?.overlay, self?.main] { w?.evaluateJavaScript(js, completionHandler: nil) } }
     SleepScreen.shared.onOpen = { [weak self] in self?.hideOverlay(force: true, giveBack: false) }
+    SleepScreen.shared.onAudioQuiet = { [weak self] quiet in
+      guard let self, !self.selfTest else { return }
+      for view in [self.main, self.overlay] { view?.setAllMediaPlaybackSuspended(quiet, completionHandler: nil) }
+    }
     // V1.41: Esc left Sleep mode without Touch ID, so PS locks. Tab is refused at once (vaultUnlocked off here too),
     // even if the main page is slow to say it locked; Touch ID or the password opens the list again.
     SleepScreen.shared.onEscaped = { [weak self] in
@@ -466,6 +473,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     Backgrounds.shared.deliver = { [weak self] j in self?.overlay?.callAsyncJavaScript("window.__psBg && window.__psBg(JSON.parse(m))", arguments: ["m": j], in: nil, in: .page, completionHandler: nil) }
     Backgrounds.shared.toMain = { [weak self] j in self?.sendToMain(j) }
     LocalCalendar.shared.toMain = { [weak self] j in self?.sendToMain(j) }   // the Meetings panel from this Mac's Calendar (not the developer's PS)
+    MeetingReminders.shared.toPage = { [weak self] payload, expires in self?.sendMeetingSignal(payload, expires: expires) }
+    MeetingReminders.shared.beforePicker = { [weak self] in self?.hideOverlay(force: true, giveBack: false) }
+    MeetingReminders.shared.onPreferences = { [weak self] state in
+      for page in [self?.main, self?.overlay] {
+        page?.callAsyncJavaScript("window.__psMeetingReminders && window.__psMeetingReminders(state)",
+                                 arguments: ["state": state], in: nil, in: .page, completionHandler: nil)
+      }
+    }
     Backgrounds.shared.start()
     // Second Computer (Sources/Second.swift): the page carries everything through the vault; native holds
     // the device key and the trust store, checks and signs, runs allowlisted jobs and lands files.
@@ -501,7 +516,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if MINECRAFT_ENABLED { MinecraftMode.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"]) }   // off: no translator (MinecraftSwitch.swift)
     NetMonitor.shared.alarmPopup = { t, b in Toast.shared.show(title: t, body: b) }
     // PS 1.65 Activity monitor (Sources/ActivityMonitor.swift): its numbers go to the Tab list page only, only while it is open.
-    ActivityMonitor.shared.deliver = { [weak self] j in self?.overlay?.callAsyncJavaScript("window.__psActivity && window.__psActivity(JSON.parse(m))", arguments: ["m": j], in: nil, in: .page, completionHandler: nil) }
+    if ActivityMonitor.runtimeEnabled {
+      ActivityMonitor.shared.deliver = { [weak self] j in self?.overlay?.callAsyncJavaScript("window.__psActivity && window.__psActivity(JSON.parse(m))", arguments: ["m": j], in: nil, in: .page, completionHandler: nil) }
+    }
     NetMonitor.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"])
     Owner.whenRed { NetMonitor.shared.ownerKnown() }   // the VPN leak watch is the developer's own
     // PS no longer shows a lag symbol or reads anything from another app (the developer, 4 Nov 2026: "These are two
@@ -636,7 +653,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       let front = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
       TabWatch.shared.frontID = front?.bundleIdentifier
       if let front, front.processIdentifier != ProcessInfo.processInfo.processIdentifier { self?.lastOtherApp = front }
-      if SafePeek.shared.secureStuck { SafePeek.shared.refresh() }   // the ignore list counts while Secure Input is stuck
+      SafePeek.shared.foregroundChanged(activatedPID: front?.processIdentifier)
+      TabBlocked.shared.evaluate()
     }
     // PS counts as "in front" for Tab only while its Sign in window is up (Tab moves between the boxes
     // there). With no window, PS being the active app (a Dock click) never stops Tab showing the list.
@@ -648,7 +666,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     SecureInputWatch.shared.onChange = { note in Popup.shared.update { $0.secureNote = note } }   // the card comes up by itself
     SecureInputWatch.shared.onEnded = { TabWatch.shared.afterSecureInput() }
     SecureInputWatch.shared.onStuck = { SafePeek.shared.secureStuck = $0 }   // V1.44: hold Tab works while it is stuck
-    SecureInputWatch.shared.onFront = { SafePeek.shared.secureFront = $0 }   // PS 1.70: a hold there brings the Tab blocked card
+    SecureInputWatch.shared.onFront = { SafePeek.shared.secureFrontPID = $0; TabBlocked.shared.evaluate() }
     TabWatch.shared.onDeaf = { deaf in Popup.shared.update { $0.deaf = deaf } }   // the tap hears nothing (V1.41)
     SecureInputWatch.shared.start()
     // At launch (also the relaunch after an update) it stays quiet while Do Not Disturb holds system notices.
@@ -763,7 +781,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if webView === main { sendTapState() }
     // The page that held the What's new panel is gone (a reload): it can never say it is done, so the island queue lets go.
     if webView === overlay { IslandQueue.shared.finish("whatsnew") }
-    if webView === overlay { ActivityMonitor.shared.pageGone() }   // PS 1.65: a reloaded Tab list never leaves the Activity monitor reading
+    if ActivityMonitor.runtimeEnabled, webView === overlay { ActivityMonitor.shared.pageGone() }
+  }
+
+  func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+    if webView === main { LocalCalendar.shared.accountChanged(nil); MeetingReminders.shared.clear() }
+  }
+
+  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    if webView === main { LocalCalendar.shared.accountChanged(nil); MeetingReminders.shared.clear() }
   }
 
   // ---------- V1.47 Tab overlay shortcuts ----------
@@ -1126,7 +1152,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   /// True while the list is actually showing (the window itself is always there, invisible).
   var shown = false { didSet { if oldValue != shown { SafePeek.shared.refresh(); IslandGhostBar.shared.overlayShown(shown); if shown { Updater.shared.listShown() } } } }
 
-  func showOverlay() {
+  func showOverlay(takeKeyboard: Bool = true) {
     glideHold.stop()   // PS 1.73: back up during a held glide: the hold is over, the list takes every event again
     if Sentry.shared.isUp { TabWatch.shared.noteOnce("PS tab: the list stays hidden while Sentry mode is engaged"); return }   // Sentry.swift (V1.48)
     if SleepScreen.shared.isUp { TabWatch.shared.noteOnce("PS tab: the list stays hidden while Sleep mode is up (Wake up first)"); return }   // Sleep mode is up (SleepScreen.swift)
@@ -1151,7 +1177,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // hover ticks) straight away instead of only after a click. Focus goes back to your app on hide.
     // Over 1Password or Signal the list never takes the keyboard: it stays theirs (hover comes from
     // MouseFeed instead), so nothing typed there can ever land in PS.
-    if !Protected.front && !selfTest { panel.makeKey() }
+    if takeKeyboard && !Protected.front && !selfTest { panel.makeKey() }
     NSAnimationContext.runAnimationGroup { $0.duration = 0.07; panel.animator().alphaValue = selfTest ? 0 : 1 }
   }
 
@@ -1348,6 +1374,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   /// The padlock's lock (Lock button, and Esc out of Sleep mode since V1.41): the page locks the vault, the remembered
   /// keys become the locked Keychain item, so the next Tab hold asks for Touch ID or the Mac password.
   func lockPS(popup: Bool) {
+    lockMeetingBridge()
     sendToMain(#"{"type":"lock"}"#); hideOverlay(force: true)
     DispatchQueue.global(qos: .userInitiated).async { TouchLock.lock(); DispatchQueue.main.async { self.sendRememberStatus(); if popup && !self.selfTest { self.showPopup() } } }   // the pop-up says it is locked
   }
@@ -1368,7 +1395,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     Island.shared.setEditing(false)       // the Tab list's Edit mode ends with the list (views/EditMode.tsx)
     dimxOpen = false
     NetMonitor.shared.listHidden()
-    ActivityMonitor.shared.listHidden()   // PS 1.65: the Activity monitor stops reading at once
+    if ActivityMonitor.runtimeEnabled { ActivityMonitor.shared.listHidden() }
     Toast.shared.reveal(false)
     guard shown else { return }
     shown = false
@@ -1424,6 +1451,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   }
 
   func sendToMain(_ json: String) {
+    if json == #"{"type":"lock"}"# { LocalCalendar.shared.accountChanged(nil) }
     main.callAsyncJavaScript("window.__ps && window.__ps.apply(JSON.parse(m))", arguments: ["m": json], in: nil, in: .page, completionHandler: nil)
   }
   /// A card's Dismiss or Remind me in must reach the page (the developer, 3 Nov 2026: dismissed cards kept coming back).
@@ -1444,6 +1472,22 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
   }, later: { job in DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: job) })
   func sendCardAction(_ json: String) { cardSend.send(json) }
+
+  private func lockMeetingBridge() {
+    awaitingMeetingLock = vaultUnlocked
+    MeetingReminders.shared.clear()
+  }
+
+  private func sendMeetingSignal(_ payload: [String: Any], expires: Double) {
+    guard meetingBridgeUnlocked, let account = payload["account"] as? String,
+          MeetingReminders.shared.wantsBridgeDelivery(for: account), Date().timeIntervalSince1970 * 1000 < expires,
+          let main else { return }
+    main.callAsyncJavaScript("if (!window.__ps) return false; window.__ps.apply(message); return true",
+                             arguments: ["message": payload], in: nil, in: .page) { [weak self] result in
+      if case .success(let value) = result, value as? Bool == true { return }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.sendMeetingSignal(payload, expires: expires) }
+    }
+  }
 
   // MARK: bridge (in memory only)
 
@@ -1469,7 +1513,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if (fromMain || fromOverlay) && type.hasPrefix("rem:") && Reminders.shared.handle(type, msg) { return }    // reminders: own sounds, Test (Reminders.swift)    // V1.44 alarm sound: own sound, Test (SleepSound.swift)
     if fromMain && type.hasPrefix("posture:") && Posture.shared.handle(type, msg) { return }    // the Posture reminder: sensor on or off, show, hide (Sources/Posture.swift, PS 1.65)
     // The authenticated alarm writer ACK can only come from the actual main page, not another view treated as main.
-    if type == "sleep:account" { if message.webView === main { SleepScreen.shared.accountNow(msg["account"]) }; return }
+    if type == "sleep:account" {
+      if message.webView === main {
+        if message.frameInfo.isMainFrame { LocalCalendar.shared.accountChanged(msg["account"]) }
+        SleepScreen.shared.accountNow(msg["account"])
+      }
+      return
+    }
     if type == "sleep:writeOnce" || type == "sleep:writeWake" { return } // native-only events, never forwarded from a webview
     if type == "sleep:onceSaved" || type == "sleep:wakeSaved" || type == "sleep:writerReady" {
       if message.webView === main {
@@ -1492,6 +1542,16 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if (fromMain || fromOverlay) && type.hasPrefix("sb:") && Soundboard.shared.handle(type, msg, from: message.webView) { return }   // V1.47 Soundboard (Soundboard.swift)
     if fromMain && Features.handle(type, msg) { return }   // V1.61: the page's feature answers (Features.swift), so Features.on follows the page
     switch type {
+    case "meetingReminderPlan" where message.webView === main && message.frameInfo.isMainFrame:
+      MeetingReminders.shared.receive(msg, unlocked: meetingBridgeUnlocked)
+    case "meetingReminderClear" where message.webView === main && message.frameInfo.isMainFrame:
+      if msg["version"] as? Int == MeetingReminderPlan.version { MeetingReminders.shared.clear() }
+    case "meetingReminderDismiss" where message.webView === main && message.frameInfo.isMainFrame && meetingBridgeUnlocked:
+      MeetingReminders.shared.remoteDismiss(msg)
+    case "meetingReminders:get", "meetingReminders:autoOpen", "meetingReminders:sound":
+      if message.frameInfo.isMainFrame && (message.webView === main || fromOverlay) {
+        MeetingReminders.shared.settings(type, msg, unlocked: meetingBridgeUnlocked)
+      }
     case "crm:request" where fromOverlay && vaultUnlocked && !selfTest:
       if text.utf8.count <= 64 * 1024 { sendToMain(text) }
     case "crm:reply" where fromMain && vaultUnlocked && !selfTest:
@@ -1499,14 +1559,20 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     case "state" where fromMain && !(selfTest && testHoldState):
       lastState = msg["payload"] as? String
       let now = msg["unlocked"] as? Bool ?? false
+      if !now && message.webView === main && message.frameInfo.isMainFrame { LocalCalendar.shared.accountChanged(nil) }
+      if !now { awaitingMeetingLock = false; MeetingReminders.shared.clear() }
       if vaultUnlocked && !now { hideOverlay(force: true) }   // signed out: Tab is left alone again
       let justUnlocked = !vaultUnlocked && now
       vaultUnlocked = now
       SetupIsland.shared.vault(unlocked: now)   // V1.58 setup island: signed in, database loaded
       updatePopup()
-      if justUnlocked { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { ScreenTime.shared.send() } }
+      if justUnlocked {
+        if message.webView === main && !selfTest { sendToMain(#"{"type":"meetingReminderReady","version":1}"#) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { ScreenTime.shared.send() }
+      }
       pushState()
     case "ready" where fromMain:
+      if message.webView === main && !selfTest { sendToMain(#"{"type":"meetingReminderReady","version":1}"#) }
       // The page that just loaded runs the build on disk (also after its own refresh button).
       let disk = readText(webRoot().appendingPathComponent("index.html"))
       if !disk.isEmpty && disk != loadedIndex {
@@ -1536,11 +1602,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if !selfTest { DispatchQueue.global(qos: .userInitiated).async { Remember.forget(); DispatchQueue.main.async { self.sendRememberStatus() } } } else { sendRememberStatus() }
     case "signout":                           // Settings > Sign out of this Mac: both items deleted
       guard fromMain || fromOverlay else { break }
+      lockMeetingBridge()
       Owner.set(false)
       sendToMain(#"{"type":"lock"}"#); hideOverlay(force: true)
       DispatchQueue.global(qos: .userInitiated).async { TouchLock.signOut(); DispatchQueue.main.async { self.sendRememberStatus(); if fromOverlay { self.showPopup() } } }
     case "nuke":                              // the rule book: a rule marked Failed at the end of the day (Nuke.swift)
       guard fromMain || fromOverlay else { break }
+      lockMeetingBridge()
       Nuke.run(self)
     // "rules:show" (the end of day card's rule check) left with that card on 2 Nov 2026: PS never asks to end the day.
     case "signin:show" where fromOverlay:     // the Tab list while locked or signed out: Sign in / Use my passphrase
@@ -1707,8 +1775,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if let t = msg["target"] as? [String: Any] { Second.shared.pick(t) }
     case _ where fromMain && type.hasPrefix("second:"):   // Second Computer (Sources/Second.swift): native signs, checks and runs
       Second.shared.handle(type, msg)
-    case "localCal" where fromMain || (fromOverlay && msg["op"] as? String == "settings"):
-      LocalCalendar.shared.handle(msg)        // this Mac's Calendar, read only (LocalCalendar.swift); the overlay may only open its setting
+    case "localCal" where message.frameInfo.isMainFrame:
+      if message.webView === main || (fromOverlay && msg["op"] as? String == "settings") {
+        LocalCalendar.shared.handle(msg)    // this Mac's Calendar, read only; the overlay may only open its setting
+      }
     case "owner" where fromMain:              // who unlocked: the developer's own native features (Owner.swift)
       if let r = msg["red"] as? Bool {
         Owner.set(r)
@@ -1745,7 +1815,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       MinecraftMode.shared.handle(msg)
     case "net" where fromOverlay:             // the network monitor (Sources/NetMonitor.swift)
       NetMonitor.shared.handle(msg)
-    case "activity" where fromOverlay:        // PS 1.65: the Activity monitor (Sources/ActivityMonitor.swift), clicks only
+    case "activity" where fromOverlay && ActivityMonitor.runtimeEnabled:
       ActivityMonitor.shared.handle(msg, overlay: panel)
     // Fitness (2 Nov 2026) is a screen inside the Tab list: no window of its own any more. It opens like
     // Dimension X ("dimx" below), and its saves go to the main page through "looks".
@@ -1821,6 +1891,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       introFromIsland(start: (msg["start"] as? Bool) ?? true, id: (msg["id"] as? String) ?? "")
     case "island:whatsnew" where fromOverlay:            // PS 1.60: the What's new panel asks to come out of the island (views/WhatsNew.tsx)
       whatsNewFromIsland(start: (msg["start"] as? Bool) ?? true)
+    case "island:windowMoment" where fromOverlay:
+      guard shown, Features.on("island-moments"), !Protected.front, let panel,
+            Island.shared.shapeOnScreen()?.intersects(panel.frame) == true else { return }
+      switch msg["op"] as? String {
+      case "out": Island.shared.moment(.cardOut)
+      case "back": Island.shared.moment(.cardBack)
+      default: break
+      }
     case "island:edit" where fromMain || fromOverlay:    // the Tab list's Edit mode (views/EditMode.tsx): show it, ready to move
       Island.shared.setEditing(msg["on"] as? Bool ?? false)
     case "island:reset" where fromMain || fromOverlay:   // Mac settings or Edit mode: back to the top centre
@@ -1855,6 +1933,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if let l = msg["look"] as? [String: Any] { Toast.shared.setLook(l) }
     case "meetPrivacy" where fromMain:          // a calendar meeting started or ended: hide or show card details
       Toast.shared.meetPrivacy(msg["on"] as? Bool ?? false)
+      MeetingReminders.shared.contextChanged()
     case "notify" where fromMain:               // a pop-up saying what just changed (the developer can switch these off)
       if let t = msg["text"] as? String, !t.isEmpty {
         Toast.shared.show(title: (msg["title"] as? String) ?? String(t.prefix(200)), sub: msg["sub"] as? String, body: msg["body"] as? String, url: msg["url"] as? String)
@@ -1906,14 +1985,19 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     let reply = { if !replied { replied = true; NSApp.reply(toApplicationShouldTerminate: true) } }
     // PS 1.74 (SaveFirstCore.swift): every quit, including after an update, first lets the
     // pages save what is being typed and on its way (a few seconds at most), and lets a screen recording end.
-    let all = SaveFirstAll(["pages", "recording"]) { DispatchQueue.main.async { reply() } }   // always after this returns
+    let all = SaveFirstAll(["pages", "recording", "alarm-audio"]) { DispatchQueue.main.async { reply() } }   // always after this returns
+    meetingBridgeClosing = true
+    MeetingReminders.shared.clear()
+    AlarmOutputLease.shared.finishOnExit { all.finished("alarm-audio") }
     savePagesFirst { all.finished("pages") }
     if !ScreenRec.shared.finishForQuit({ DispatchQueue.main.async { all.finished("recording") } }) { all.finished("recording") }
     DispatchQueue.main.asyncAfter(deadline: .now() + 6) { all.giveUp() }
     return .terminateLater
   }
 
-  func applicationWillTerminate(_ n: Notification) { AutoApprove.shared.stop(); Sentry.shared.quitting(); ScreenTime.shared.save(); RemoteScreen.shared.quit(); Second.shared.quit(); MCEngine.shared.stop() }
+  func applicationWillTerminate(_ n: Notification) {
+    AutoApprove.shared.stop(); Sentry.shared.quitting(); ScreenTime.shared.save(); RemoteScreen.shared.quit(); Second.shared.quit(); MCEngine.shared.stop()
+  }
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
@@ -2864,7 +2948,7 @@ enum SelfTest {
              "createdAt": ISO8601DateFormatter().string(from: Date().addingTimeInterval(-1800))]]]],
           ["id": "cl1", "ws": NSNull(), "kind": "client", "author": NSNull(), "updatedAt": NSNull(), "data": ["name": "Northwind Silk", "contactName": "Jane Doe", "email": "jane@northwindsilk.example"]],
           ["id": "r1", "ws": NSNull(), "kind": "reply", "author": NSNull(), "updatedAt": NSNull(), "data": [
-            "clientId": "cl1", "account": "person18@gmail.com", "threadId": "abc", "msgIds": ["m1"], "from": "jane@northwindsilk.example", "fromName": "Jane Doe",
+            "clientId": "cl1", "account": "person20@gmail.com", "threadId": "abc", "msgIds": ["m1"], "from": "jane@northwindsilk.example", "fromName": "Jane Doe",
             "subject": "Homepage draft", "snippet": "Hi Sam. Loved the draft! Can we move the banner up a little? Also the font feels small on phones.",
             "date": ISO8601DateFormatter().string(from: Date().addingTimeInterval(-600)), "count": 2, "handled": false]],
           ["id": "c1", "ws": NSNull(), "kind": "calendar", "author": NSNull(), "updatedAt": NSNull(), "data": [

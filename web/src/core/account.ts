@@ -31,6 +31,11 @@ export function isRedAccount(s: Pick<Snapshot, "status" | "role" | "red">): bool
   return accountKind(s) === "red";
 }
 
+/** Whether the vault still belongs to the owner who started an asynchronous operation. */
+export function ownsVault(s: Pick<Snapshot, "status" | "role" | "userId">, userId: string): boolean {
+  return s.status === "unlocked" && s.role === "owner" && s.userId === userId;
+}
+
 /** Features that stay on the developer's account only. Everyone else never sees them. Meetings, their alerts, the Dynamic
  *  Island and Do Not Disturb are everyone's since 7 Nov 2026 (anyone else's meetings come from their Mac's Calendar,
  *  core/localcal.ts); Numerology and the PS rules stay the developer's because he asked (5 and 7 Nov 2026). */

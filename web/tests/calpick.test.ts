@@ -107,12 +107,13 @@ ok("the Mac's answer: events keep their calendar id, the answer keeps the calend
 });
 ok("every consumer of meetings asks the choice (source check)", () => {
   const need: [string, RegExp][] = [
-    ["../src/meetwatch.ts", /meetingEvents\(visibleEvents\(/],        // alerts, private mode ask, record ask
-    ["../src/meetwatch.ts", /meetingEvents\(cal \? \(cal\.data as CalendarSnap\)\.events : \[\], st\.calChoices\)\.some/],   // Are you sure mode, Reminders
-    ["../src/meetwatch.ts", /afkMeetWindows\(meetingEvents\(/],       // AFK timer
-    ["../src/island.ts", /meetingEvents\(cal \? cal\.data\.events/],  // next meeting bubble, Join, Disappear for this meeting
+    ["../src/core/meetingselect.ts", /meetingEvents\(meetingCalendarEvents\(s\), st\.calChoices\)/],
+    ["../src/meetwatch.ts", /const calEvents = calendarMeetings\(s\)/],    // alerts, private mode ask, record ask
+    ["../src/meetwatch.ts", /calendarMeetings\(s, true\)\.some/],        // Are you sure mode, Reminders
+    ["../src/meetwatch.ts", /afkMeetWindows\(calEvents/],                  // AFK timer
+    ["../src/island.ts", /calendarMeetings\(s\)/],                       // next meeting bubble, Join, Disappear for this meeting
     ["../src/psstatus.ts", /meetingEvents\(calendarSnap/],            // the status the Mac island shows
-    ["../src/notescard.ts", /meetingEvents\(/],                       // meeting notes pop up
+    ["../src/notescard.ts", /calendarMeetings\(s\)/],                     // meeting notes pop up
     ["../src/views/Tips.tsx", /afkMeetWindows\(meetingEvents\(/],
     ["../src/views/NewPopups.tsx", /afkMeetWindows\(meetingEvents\(/],
     ["../src/views/Walkthrough.tsx", /afkMeetWindows\(meetingEvents\(/],

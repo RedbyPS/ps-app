@@ -53,6 +53,11 @@ object WebHost {
     // Read from the bridge thread and workers too.
     @Volatile var activity: MainActivity? = null; private set
     @Volatile var unlocked = false; private set
+    @Volatile private var meetingAccess = MeetingClock.DisplayAccess()
+    internal val meetingAccount get() = meetingAccess.account
+    internal val meetingLinksUnlocked get() = meetingAccess.linksUnlocked
+    internal fun allowsMeetingDetails(account: String) = meetingAccess.allows(account)
+    @Volatile private var meetingOwnerUnlocked = false
     @Volatile private var pulseDone: CompletableDeferred<Boolean>? = null
     private lateinit var app: Context
 
@@ -188,6 +193,7 @@ object WebHost {
 
     private fun rebuild() {
         val a = activity
+        meetingOwnerUnlocked = false; setMeetingAccess(null, false)
         view?.let { (it.parent as? android.view.ViewGroup)?.removeView(it); it.destroy() }
         view = null; ready = false; proxy = null
         if (a != null) a.mountWeb() else pulseDone?.complete(false)
@@ -271,6 +277,7 @@ object WebHost {
             val q = queue.toList(); queue.clear()
             q.forEach { s -> proxy?.postMessage(s) }
             proxy?.postMessage(hello)
+            proxy?.postMessage(JSONObject().put("type", "meetingReminderReady").put("version", MeetingClock.VERSION).toString())
             activity?.sendInsets()
             proxy?.postMessage(net)
             proxy?.postMessage(update)
@@ -295,7 +302,9 @@ object WebHost {
             "kb:show" -> activity?.showKeyboard()   // Add task from the widget or a notification (src/gos/keyboard.ts)
             "remember:save" -> activity?.rememberSave(m.optString("username"), m.optString("auth"), m.optString("kek"))
             "remember:unlock" -> activity?.rememberUnlock()
-            "remember:forget" -> { StayAhead.drop(); Remember.forget(c); post(JSONObject().put("type", "rememberStatus").put("exists", false)) }
+            "remember:forget" -> {
+                Remember.forget(c); post(JSONObject().put("type", "rememberStatus").put("exists", false))
+            }
             // Local first (LocalKey.kt, V1.44): the local vault's key, a Keystore call, so the bridge thread only.
             "localkey:get", "localkey:create", "localkey:allow", "localkey:forget" -> {
                 val req = m.optString("req")
@@ -307,10 +316,27 @@ object WebHost {
             "session" -> Session.save(c, m.optString("access").takeIf { it.isNotEmpty() && it != "null" }, m.optLong("exp"))
             "status" -> {
                 unlocked = m.optBoolean("unlocked")
+                val access = MeetingClock.vaultAccess(unlocked, m.optBoolean("owner"))
+                meetingOwnerUnlocked = access == MeetingClock.VaultAccess.OWNER
+                when (access) {
+                    MeetingClock.VaultAccess.LOCKED -> setMeetingAccess(null, false)
+                    MeetingClock.VaultAccess.NON_OWNER -> clearMeetingIdentity(c)
+                    MeetingClock.VaultAccess.OWNER -> Unit
+                }
                 if (!unlocked && !m.optBoolean("busy")) Quiet.locked(c)
             }
             "tasks" -> { Quiet.tasks(c, m); PsWidget.update(c, m) }
-            "schedule" -> Alarms.set(c, m.optJSONArray("meetings") ?: JSONArray())
+            "schedule" -> if (meetingOwnerUnlocked) Alarms.set(c, m.optJSONArray("meetings") ?: JSONArray())
+            "meetingReminderPlan" -> {
+                val account = MeetingReminders.receive(c, m, meetingOwnerUnlocked)
+                setMeetingAccess(account, account != null &&
+                    (pulseDone == null || activity?.isShown == true || allowsMeetingDetails(account)))
+                MeetingReminders.flush(c)
+            }
+            "meetingReminderFire" -> MeetingReminders.fired(c, m, meetingAccount)
+            "meetingReminderDismiss" -> MeetingReminders.receiveDismissal(c, m, meetingAccount)
+            "meetingReminderLocked" -> if (m.optInt("version") == MeetingClock.VERSION) setMeetingAccess(null, false)
+            "meetingReminderClear" -> if (m.optInt("version") == MeetingClock.VERSION) clearMeetingIdentity(c, activateNative = true)
             "meetCard" -> m.optJSONObject("card")?.let { Notifier.card(c, it) }
             "dnd" -> Dnd.set(c, m.optJSONObject("state"))
             "features" -> Features.receive(c, m.optJSONObject("on"))   // V1.61: every feature's answer from the page (web src/featuresync.ts), kept for Remind.kt
@@ -350,7 +376,7 @@ object WebHost {
             "rem:sound:get" -> Remind.soundGet(c)
             "rem:sound:save" -> Remind.soundSave(c, m.optString("id"), m.optString("name"), m.optDouble("secs", 0.0), m.optString("b64"))
             "rem:sound:remove" -> Remind.soundRemove(c, m.optString("id"))
-            "aysMeeting" -> Ays.inMeeting = m.optBoolean("on")
+            "aysMeeting" -> if (meetingOwnerUnlocked) Ays.inMeeting = m.optBoolean("on")
             // V1.59 the Dynamic island (Island.kt): the same state the Mac's island gets (web src/island.ts).
             "island" -> Island.fromPage(c, m.optJSONObject("state"))
             "islandRule" -> Island.setRed(c, m.optBoolean("red", true))
@@ -366,9 +392,12 @@ object WebHost {
             "update:install" -> Updater.install(c)
             "back:none" -> activity?.moveTaskToBack(true)
             "edgeGuard" -> activity?.setEdgeGuard(m.optDouble("top", 0.0), m.optDouble("bottom", 0.0))   // PS 1.73 swipe leak (EdgeGuard.kt)
-            "lock" -> { StayAhead.drop(); Quiet.locked(c); if (m.optBoolean("byHand")) Prefs.setHandLocked(c, true) }
+            "lock" -> {
+                meetingOwnerUnlocked = false; setMeetingAccess(null, false)
+                StayAhead.drop(); Quiet.locked(c); if (m.optBoolean("byHand")) Prefs.setHandLocked(c, true)
+            }
             "nuke" -> {   // the rule book (Nuke.kt): the flag, the keys and the files here, the Gone screen on the main thread
-                StayAhead.drop(); Nuke.run(c); post(JSONObject().put("type", "rememberStatus").put("exists", false))
+                Nuke.run(c); post(JSONObject().put("type", "rememberStatus").put("exists", false))
                 onMain { Nuke.gone(c, activity) }
             }
             "bg:list" -> { val keep = m.optJSONArray("keep")
@@ -401,7 +430,11 @@ object WebHost {
 
     private fun applyPrefs(p: JSONObject) {
         val c = app
-        if (p.has("background")) { Pulse.schedule(c); if (!Prefs.background(c)) Remember.dropBackground(c) }
+        if (p.has("background")) {
+            Pulse.schedule(c)
+            if (!Prefs.background(c)) Remember.dropBackground(c)
+            MeetingReminders.restore(c)
+        }
         if (p.has("stay") && !Prefs.stay(c)) Remember.dropStay(c)
         if (p.has("notification") || p.has("bubble") || p.has("ays")) { Quiet.sync(c); WatchService.sync(c) }
         if (p.has("island") || p.has("live") || p.has("background")) { LiveService.sync(c); Quiet.sync(c) }
@@ -409,6 +442,25 @@ object WebHost {
         if (p.optBoolean("tile")) onMain { activity?.offerTile() }
         if (p.optBoolean("widget")) onMain { activity?.offerWidget() }
         if (p.optBoolean("bubble") && !android.provider.Settings.canDrawOverlays(c)) onMain { activity?.askIsland(force = true) }
+    }
+
+    internal fun forgetMeetingIdentity(c: Context) {
+        meetingOwnerUnlocked = false
+        clearMeetingIdentity(c)
+    }
+
+    private fun clearMeetingIdentity(c: Context, activateNative: Boolean = false) {
+        setMeetingAccess(null, false)
+        Ays.inMeeting = false
+        try { MeetingReminders.clear(c, activateNative) }
+        finally { Alarms.clear(c) }
+    }
+
+    private fun setMeetingAccess(account: String?, linksUnlocked: Boolean) {
+        val access = MeetingClock.DisplayAccess(account, linksUnlocked)
+        if (meetingAccess == access) return
+        meetingAccess = access
+        onMain { GymRingActivity.refreshMeetingPrivacy() }
     }
 
     // ---------- background check ----------
@@ -426,7 +478,10 @@ object WebHost {
         val ok = withTimeoutOrNull(90_000) { done.await() } ?: false
         pulseDone = null
         if (activity == null) {
-            if (headless) { view?.destroy(); view = null; ready = false; proxy = null; queue.clear() }
+            if (headless) {
+                meetingOwnerUnlocked = false; setMeetingAccess(null, false)
+                view?.destroy(); view = null; ready = false; proxy = null; queue.clear()
+            }
             else view?.pauseTimers()
         }
         ok

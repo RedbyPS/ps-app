@@ -7,10 +7,9 @@
 //   quiet           "Don't remind me": gone for that meeting (this Mac only)
 import { vaultStore } from "./core/vault";
 import { settingsData } from "./core/select";
-import { visibleEvents } from "./core/meethide";
-import { meetingEvents } from "./core/calpick";
+import { calendarMeetings } from "./core/meetingselect";
 import { saveSettings } from "./core/actions";
-import type { CalendarSnap, MeetingNote, Settings } from "./core/model";
+import type { MeetingNote, Settings } from "./core/model";
 import { NOTES_DEFAULTS, notesCard, pruneLocal, type NotesLocal, type NotesPrefs } from "./core/notescard";
 import { lpInterval } from "./core/lowpower.ts";
 
@@ -34,18 +33,12 @@ export function notesPrefs(st: Settings): NotesPrefs & { blur: boolean } {
 function readLocal(): NotesLocal { try { return JSON.parse(localStorage.getItem(LOCAL) || "{}") as NotesLocal; } catch { return {}; } }
 function writeLocal(l: NotesLocal) { try { localStorage.setItem(LOCAL, JSON.stringify(pruneLocal(l, Date.now()))); } catch { /* storage off */ } }
 
-function events(): CalendarSnap["events"] {
-  const s = vaultStore.get();
-  const cal = [...s.docs.values()].filter((d) => d.kind === "calendar").sort((a, b) => ((b.data as CalendarSnap).at || "").localeCompare((a.data as CalendarSnap).at || ""))[0];
-  return visibleEvents(meetingEvents(cal ? (cal.data as CalendarSnap).events : [], settingsData(s).calChoices), settingsData(s).meetHidden);   // not the meetings the developer took off the panel
-}
-
 function sync() {
   const s = vaultStore.get();
   if (s.status !== "unlocked" || s.role !== "owner") { hide(); return; }
   const st = settingsData(s);
   const prefs = notesPrefs(st);
-  const evs = events();
+  const evs = calendarMeetings(s);
   const card = notesCard(Date.now(), evs, st.meetingNotes || [], st.standingNotes || [], readLocal(), prefs);
   if (!card) { hide(); return; }
   const ev = evs.find((e) => e.id + e.start === card.key);

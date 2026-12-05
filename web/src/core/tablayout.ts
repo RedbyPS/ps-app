@@ -11,7 +11,7 @@
 // be off screen. w and h are its size when it was dropped (w also fixes its width once it leaves its column).
 // In the lower half it hangs from the bottom, so a panel that grows (more meetings) grows up, never off screen.
 import { mailAllowed, secondAllowed } from "./mailflag.ts";
-import { CAMPAIGNS_ON } from "./features.ts";
+import { ACTIVITY_FEATURE, CAMPAIGNS_ON, featureAvailable } from "./features.ts";
 
 export type SlotPos = { x: number; y: number; w: number; h: number };
 /** One panel's own settings (V1.55). cal: which calendar a Meetings panel shows ("" or unset: the usual one;
@@ -121,7 +121,8 @@ const WIDE = new Set(["clocks", "timelines", "meetings", "campaigns", "dimx", "g
 const KNOWN = new Map(SLOTS.map((s) => [s.id, s]));
 /** PS 1.70: the kinds that live in the top right menu and can be added as a button of their own (TaskMap.tsx draws
  *  those copies in the top right row). */
-export const MENU_SLOT_IDS: readonly string[] = SLOTS.filter((s) => s.menu && !s.keep).map((s) => s.id);
+const slotAvailable = (s: SlotInfo) => s.id !== "activity" || featureAvailable(ACTIVITY_FEATURE);
+export const MENU_SLOT_IDS: readonly string[] = SLOTS.filter((s) => s.menu && !s.keep && slotAvailable(s)).map((s) => s.id);
 /** The kind of a panel: its own id, or the part before the dot for a copy ("sleep.k3f9a" is a Sleep). */
 export const kindOf = (id: string) => id.split(".")[0];
 export const isCopy = (id: string) => id.includes(".");
@@ -239,7 +240,7 @@ export const resetLayout = (at: string): TabLayout => ({ pos: {}, hidden: [], at
 
 /** The hidden panels this account can bring back, in screen order (the developer's own ones only on his account). */
 /** A panel the person may have: the developer's own ones need the developer's account, Client emails needs its switch (core/mailswitch.ts). */
-const slotOk = (s: SlotInfo, red: boolean) => s.mail ? mailAllowed() : s.id === "second" ? secondAllowed() : red || !s.red;
+const slotOk = (s: SlotInfo, red: boolean) => slotAvailable(s) && (s.mail ? mailAllowed() : s.id === "second" ? secondAllowed() : red || !s.red);
 export function trayOf(l: TabLayout, red: boolean): string[] {
   return SLOTS.filter((s) => l.hidden.includes(s.id) && slotOk(s, red) && !s.off && !s.menu && !s.optIn).map((s) => s.id);
 }
@@ -310,7 +311,7 @@ export function putOnPage(l: TabLayout, id: string, page: string, at: string): T
  *  new copy, placed at `p` when given. Returns the new layout and the id that was added (null: nothing, the limit). */
 export function addPanel(l: TabLayout, kind: string, page: string, at: string, p?: SlotPos, rnd?: () => number): { layout: TabLayout; id: string | null } {
   const s = KNOWN.get(kind);
-  if (!s || s.off || !PAGE_ID.test(page)) return { layout: l, id: null };
+  if (!s || s.off || !slotAvailable(s) || !PAGE_ID.test(page)) return { layout: l, id: null };
   if (!s.inner && !s.optIn && !s.menu && l.hidden.includes(kind)) {
     let n = putOnPage(showSlot(l, kind, at), kind, page, at);
     if (p) n = moveSlot(n, kind, p, at);

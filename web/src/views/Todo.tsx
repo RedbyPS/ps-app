@@ -15,6 +15,7 @@ import { addTodo, deleteTodo, pushTodo, saveSettings, setTodoOrder, setWorkingOn
 import { useDragOrder } from "../ui/dragOrder";
 import { RepeatPicker, StreakBadge } from "../ui/RepeatPicker";
 import { draftOf, isDueNow, isEveryDay, patchOf, repeatLabel, type RepeatDraft } from "../core/repeat";
+import { editDeadlineDate } from "../core/clientwork";
 import { DueText, Icon, addDays, fmtDate, fmtDateTime, todayISO, toast, useVault } from "../ui/kit";
 import "./todo.css";
 
@@ -53,7 +54,7 @@ export function ResetButton({ small, label = "Reset list" }: { small?: boolean; 
       // PS 1.80 (src/endday.ts): the same day close as the sunset button and the countdown's Yes. A failure is said, never lost.
       const r = await closeDay({ via: "button", ...(key ? { key } : {}) });
       if (!r.ok) toast(r.msg || EOD_WORDS.failed, { label: EOD_WORDS.retry, run: () => void run(key) }, 10000);
-      else toast("List reset", { label: "Undo", run: () => { void undoEndDay(r.id).then(() => toast("Reset undone"), () => toast("Undo did not work. Try again.")); } }, 8000);
+      else if (!r.skipped) toast("List reset", { label: "Undo", run: () => { void undoEndDay(r.id).then(() => toast("Reset undone"), () => toast("Undo did not work. Try again.")); } }, 8000);
     } finally {
       setBusy(false);
     }
@@ -131,15 +132,25 @@ function ClientSelect({ value, onChange, clients }: { value: string; onChange: (
 function BasicEditor({ d, clients, onDone }: { d: Doc<Todo>; clients: ClientOpt[]; onDone: () => void }) {
   const [title, setTitle] = useState(d.data.title);
   const [notes, setNotes] = useState(d.data.notes || "");
-  const [rule, setRule] = useState<RepeatDraft>(() => draftOf(d.data, todayISO()));
+  const [pickedRule, setRule] = useState<RepeatDraft>();
+  const rule = pickedRule ?? draftOf(d.data, todayISO());
   const type = rule.kind === "once" ? "once" : "daily";
-  const [due, setDue] = useState(d.data.due || "");
+  const [pickedDue, setDue] = useState<string>();
+  const due = pickedDue ?? d.data.due ?? "";
+  const [pickedDeadline, setDeadline] = useState<string>();
+  const deadlineDate = pickedDeadline ?? d.data.deadline?.date ?? "";
   const [clientId, setClientId] = useState(d.data.clientId || "");
   const save = async () => {
     const t = title.trim();
     if (!t) { toast("A task needs a title"); return; }
-    const r = patchOf(rule, todayISO(), d.data);
-    await updateTodo(d.id, { title: t, notes: notes.trim() || null, type: r.type, repeat: r.repeat, due: r.type === "once" ? due || null : r.due ?? null, clientId: clientId || null });
+    const patch: Partial<Todo> = { title: t, notes: notes.trim() || null, clientId: clientId || null };
+    if (pickedRule) {
+      const r = patchOf(rule, todayISO(), d.data);
+      Object.assign(patch, { ...r, due: r.type === "once" ? due || null : r.due ?? null });
+    } else if (type === "once" && pickedDue !== undefined) patch.due = due || null;
+    const deadline = editDeadlineDate(pickedDeadline, d.data.deadline);
+    if (deadline !== undefined) patch.deadline = deadline;
+    await updateTodo(d.id, patch);
     onDone();
   };
   const key = (e: KeyboardEvent) => {
@@ -159,6 +170,11 @@ function BasicEditor({ d, clients, onDone }: { d: Doc<Todo>; clients: ClientOpt[
             {due && <button type="button" className="btn quiet sm" onClick={() => setDue("")}>Clear</button>}
           </label>
         )}
+        <label className="row small" style={{ gap: 6 }}>
+          <span className="muted">Deadline</span>
+          <input type="date" className="td-date" value={deadlineDate} onChange={(e) => setDeadline(e.target.value)} />
+        </label>
+        {deadlineDate && <button type="button" className="btn quiet sm" onClick={() => setDeadline("")}>Clear deadline</button>}
         <ClientSelect value={clientId} onChange={setClientId} clients={clients} />
       </div>
       <div className="td-edit-actions">

@@ -2,6 +2,7 @@
 import type { Approval, ClientRec, CTask, Doc, Draft, Meeting, Project, Reply, ProjectPrivate, Settings, Tick, Todo, Update, WsMeta, Brief, CalendarSnap, IEmail, IThread, Agenda, JournalEntry, Quote, Note, ScreenTimeDay, ScreenTimeDevice, StLine, CampaignStats } from "./model";
 import { DEFAULT_SETTINGS, currentStage, stageState, type ClientStatus } from "./model";
 import type { Snapshot } from "./vault";
+import { isRedAccount } from "./account";
 import { foldDayDocs, type DayLog } from "./daylog";
 import type { TzPerson } from "./tzpeople";
 import type { TzZones } from "./tzzones";
@@ -71,7 +72,7 @@ export function extraSettingsIds(s: Snapshot): string[] {
   return byKind<Settings>(s, "settings").filter((d) => !d.ws && d.id !== keep).map((d) => d.id);
 }
 export function settingsData(s: Snapshot): Settings {
-  return { ...DEFAULT_SETTINGS, ...(settings(s)?.data || {}) };
+  return { ...DEFAULT_SETTINGS, ...(isRedAccount(s) ? { ownerName: "Owner" } : {}), ...settings(s)?.data };
 }
 
 export function wsOfClient(c: Doc<ClientRec>): string | null {

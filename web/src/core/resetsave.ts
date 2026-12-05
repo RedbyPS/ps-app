@@ -33,16 +33,15 @@ export function undoOnto(before: Todo, planned: Todo, now: Todo): Todo {
   return mergeStale(planned, now, before);
 }
 
-/** Saves the plan one task at a time, each on its newest copy. A task gone meanwhile is skipped. Returns what was saved. */
-export async function saveResetPuts(puts: { id: string; data: Todo }[], before: ReadonlyMap<string, Todo>, io: ResetIO): Promise<ResetWrite[]> {
-  const out: ResetWrite[] = [];
+/** Saves the plan on each task's newest copy. Record an attempted write before the vault shows its optimistic update. */
+export async function saveResetPuts(puts: { id: string; data: Todo }[], before: ReadonlyMap<string, Todo>, io: ResetIO, out: ResetWrite[] = []): Promise<ResetWrite[]> {
   for (const x of puts) {
     const b = before.get(x.id), now = io.get(x.id);
     if (!b || !now) continue;   // deleted while Reset ran: it stays deleted
     const next = resetOnto(b, x.data, now);
     if (same(next, now)) continue;
-    await io.put(x.id, next);
     out.push({ id: x.id, before: b, planned: x.data });
+    await io.put(x.id, next);
   }
   return out;
 }
@@ -81,13 +80,13 @@ export function undoLog(prev: DayLog | undefined, written: DayLog, now: DayLog):
  *  reset and a click, the Tab list and the main window, two quick clicks) split the tasks between them and the Undo you get
  *  put back only its own share. A Reset asked for while one of the same kind runs gets that same run and its Undo; one of the
  *  other kind (auto or by hand) waits for it and then runs on the newest copy. A failed Reset never blocks the next one. */
-export function resetLane<T>(): (auto: boolean, run: () => Promise<T>) => Promise<T> {
-  let running: { auto: boolean; p: Promise<T> } | null = null;
+export function resetLane<T, K = boolean>(): (key: K, run: () => Promise<T>) => Promise<T> {
+  let running: { key: K; p: Promise<T> } | null = null;
   let tail: Promise<unknown> = Promise.resolve();
-  return (auto, run) => {
-    if (running && running.auto === auto) return running.p;
+  return (key, run) => {
+    if (running && running.key === key) return running.p;
     const p = tail.then(run, run);
-    const me = { auto, p };
+    const me = { key, p };
     running = me;
     tail = p.catch(() => {});
     void tail.then(() => { if (running === me) running = null; });

@@ -22,6 +22,8 @@ import Darwin
 import SystemConfiguration
 
 final class ActivityMonitor {
+  // Activity Monitor's bundled suspension covers bridge operations and sampling even with an older web page.
+  static let runtimeEnabled = Features.runtimeAllowed("activity-monitor")
   static let shared = ActivityMonitor()
   /// Hands JSON to the Tab list page (set by App; called on the main thread, only while open).
   var deliver: ((String) -> Void)?
@@ -40,6 +42,7 @@ final class ActivityMonitor {
   // ---------- messages from the page ----------
   /// {type:"activity", op:"enable"|"open"|"close"|"speed"|"end"|"startup"|"history"|"loginItems"|"folded"}. Main thread.
   func handle(_ msg: [String: Any], overlay: NSWindow?) {
+    guard Self.runtimeEnabled else { return }
     let op = msg["op"] as? String ?? ""
     let featureOn = Features.on("activity-monitor")
     switch op {
@@ -96,6 +99,7 @@ final class ActivityMonitor {
   }
   /// The Tab list went away: stop at once.
   func listHidden() {
+    guard Self.runtimeEnabled else { return }
     q.async { [self] in
       guard isOpen else { return }
       close()
@@ -108,6 +112,7 @@ final class ActivityMonitor {
   /// The Tab list page loaded again (a reload, or its web process was replaced) with the monitor open: the new page never asked for
   /// numbers and can never send "close", so without this the reader kept sampling every process each second until the list hid.
   func pageGone() {
+    guard Self.runtimeEnabled else { return }
     q.async { [self] in if isOpen { close() } }
   }
 
@@ -608,7 +613,7 @@ final class ActivityMonitor {
   }
   /// Once a minute, from screen time's own timer (main thread): CPU time per app since the last minute. Never in a self test copy.
   func historyTick() {
-    guard testDir == nil, Features.on("activity-monitor") else { return }
+    guard Self.runtimeEnabled, testDir == nil, Features.on("activity-monitor") else { return }
     q.async { [self] in
       guard enabled else { return }
       loadHistory()

@@ -295,11 +295,12 @@ ok("core/vault.ts has the fixed lines (mergeInto in the lane, own sends recognis
     "inDoubtBase(o.data, sent, b.data)",
     "updated_at: remote.updated_at, ...sentAfterMerge(mine, seen) });",
     "else if (sent) settleSent(sent, r.ct);",
-    "if ((outbox.has(r.id) || !putLane.idle(r.id)) && !r.deleted && (!old || old.ct !== r.ct)) await mergeInto(r, old);",
+    "if ((outbox.has(r.id) || !putLane.idle(r.id)) && !r.deleted && (!old || old.ct !== r.ct)) await mergeInto(r, old, current);",
     "staleEditGone(kind, !!kind && mergers.has(kind)",
     "for (const r of list) if (outbox.get(r.id) === r) markSent(r);",
     "...carrySent(outbox.get(id)) });",
-    "&& sendable(outbox.values(), held, Date.now()).length) await pull();",
+    // P1 vanish (4 Dec 2026): still only when something can go now; the ask itself is core/keepedits.ts askServerFirst.
+    "const mergeFirst = ready.length > 0 && mergeable();",
   ]) assert.ok(v.includes(line), line);
   assert.ok(!v.includes("for (let tries = 0; tries < 3; tries++)"), "the retry loop that gave up silently is gone");
   assert.ok(!/[\u2013\u2014]/.test(v));

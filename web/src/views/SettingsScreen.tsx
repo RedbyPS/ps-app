@@ -19,7 +19,9 @@ import { psPost } from "../ps";
 import { settingsRests } from "../core/screenrest";
 import { restBehind } from "../ui/screenrest";
 import { sfx } from "../ui/sfx";
+import { cancelIslandBurst } from "../ui/islandburst";
 import { morph } from "./DimensionX";
+import { settingsFolded, settingsIslandBurst } from "./settingsmotion";
 import { CinceeCredit } from "./CinceeCredit";
 import "./macsettings.css";
 import "./moresettings.css";
@@ -163,6 +165,10 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
   const [flash, setFlash] = useState<{ id: string; n: number } | null>(null);
   const win = useRef<HTMLElement>(null), dim = useRef<HTMLDivElement>(null), search = useRef<HTMLInputElement>(null), scroll = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
+  const folding = useRef(false);
+  const handoff = useRef(false);
+  const closeSound = useRef(false);
+  const backFocus = useRef<HTMLElement | null>(null);
   // Preview (Looks): which look is showing (its name), and how to end it.
   const [peek, setPeek] = useState<string | null>(null);
   const peekRef = useRef(peek);
@@ -170,10 +176,9 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
   const endPeek = useRef<() => void>(() => {});
   const pv = usePeek();
   const timer = useRef(0);
-  // PS 1.65 Settings assistant: who is looking (its list), the Mac's way in (window.__psAssist), and the island pop out when Settings opens.
+  // PS 1.65 Settings assistant: who is looking (its list) and the Mac's way in (window.__psAssist).
   assistCtx(ctx);
   useEffect(() => installBridge(), []);
-  useEffect(() => { if (mine && phase === "open") { settingsOpened(true); return () => settingsOpened(false); } }, [!!mine && phase === "open"]); // eslint-disable-line react-hooks/exhaustive-deps
   const preview: Preview = (label, set, clear, part = "look") => {
     endPeek.current();
     setPeekPart(part); set(); sfx.click(); setPeek(label);
@@ -200,10 +205,15 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
     setFlash({ id: row.id, n: Date.now() });
     if (want && want.owner === owner) want = { ...want, group: g, jump: null, home: false };
   };
-  const close = () => { if (phaseRef.current === "open") { sfx.drop(); openSettings(null); } };
+  const close = (go = false) => {
+    if (phaseRef.current !== "open" || want?.owner !== owner) return;
+    handoff.current = go && owner === "tab" && ctx.where === "mac";
+    closeSound.current = true;
+    openSettings(null);
+  };
   const jump = (hit: SetEntry) => {
     const go = hit.go ?? landingOf(hit).go;
-    if (go) { onGo(go, hit, close); return; }   // a screen of its own (Fitness, Security, Sleep mode...)
+    if (go) { onGo(go, hit, () => close(true)); return; }   // a screen of its own (Fitness, Security, Sleep mode...)
     sfx.click();
     land(hit);
   };
@@ -224,7 +234,8 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
     if (owner !== "tab") return;
     const g = window as Window & { __psOpenSettings?: (to?: unknown) => boolean };
     g.__psOpenSettings = (to?: unknown) => {
-      openSettings(typeof to === "string" && isGroup(to) ? to : ctx.where === "mac" ? "mac" : "list", { owner: "tab" });
+      const toGroup = typeof to === "string" ? (isGroup(to) ? to : Object.hasOwn(OLD, to) ? OLD[to as SettingsTab] : null) : null;
+      openSettings(toGroup ?? (ctx.where === "mac" ? "mac" : "list"), { owner: "tab" });
       return true;
     };
     return () => { if (g.__psOpenSettings) delete g.__psOpenSettings; };
@@ -235,33 +246,65 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
     if (mine) {
       const target = mine.jump ? settingById(mine.jump) : undefined;
       if (target) land(target);
-      else if (phase === "closed" || mine.group !== group) {
+      else if (phase !== "open" || mine.group !== group) {
         endPeek.current();
         setGroup(showGroup(mine.group));
         // Narrow: the gear opens on the list of sections; a door to one section (Looks, Mac settings) goes straight in.
         setInside(!narrow || (!mine.home && (phase !== "closed" || mine.group !== "list")));
       }
-      if (phase === "closed") {
+      if (phase === "closed" || (phase === "closing" && folding.current)) {
         if (!target) { setQ(""); setFlash(null); }
-        setHost(owner === "docked" ? document.body : gearOf(owner)?.closest<HTMLElement>(".tm-overlay") ?? document.querySelector<HTMLElement>(".tm-overlay:not(.tm-docked)"));
+        if (phase === "closed") {
+          backFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          setHost(owner === "docked" ? document.body : gearOf(owner)?.closest<HTMLElement>(".tm-overlay") ?? document.querySelector<HTMLElement>(".tm-overlay:not(.tm-docked)"));
+        }
         setPhase("open");
       }
     } else if (phase === "open") { endPeek.current(); setPhase("closing"); }
   }, [mine, phase]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
+    const panel = win.current;
+    if (!panel) return;
     if (phase === "open") {
       if (owner === "tab") { psPost({ type: "dimx", open: true }); psPost({ type: "psSettings:get" }); }   // PS pins the list and gives it the keyboard (Esc comes back here)
-      // PS 1.70: opened from the countdown's right click menu, it grows out of the countdown itself.
+      // The countdown and the gear still provide launch points when the island is unavailable.
       const from = origin && origin.isConnected ? origin : null;
       origin = null;
-      if (from) win.current?.classList.add("cs-from-cd");
-      void morph(win.current, from ?? gearOf(owner), dim.current, "in", MORPH).then(() => win.current?.classList.remove("cs-from-cd"));
+      const motion = owner === "tab" ? settingsIslandBurst(panel, dim.current, "in", MORPH.body) : null;
+      if (!motion) {
+        cancelIslandBurst(panel);
+        if (from) panel.classList.add("cs-from-cd");
+        void morph(panel, from ?? gearOf(owner), dim.current, "in", MORPH).then(() => panel.classList.remove("cs-from-cd"));
+      }
+      settingsOpened(true, motion);
       // A keyboard: straight into the search (never on the phone, where it would throw up the keyboard).
-      if (!narrow) window.setTimeout(() => search.current?.focus({ preventScroll: true }), 60);
-    } else if (phase === "closing") {
-      if (owner === "tab") psPost({ type: "dimx", open: false });
-      void morph(win.current, gearOf(owner), dim.current, "out", MORPH).then(() => setPhase((p) => (p === "closing" ? "closed" : p)));
+      const focus = narrow ? undefined : window.setTimeout(() => {
+        if (!panel.contains(document.activeElement)) search.current?.focus({ preventScroll: true });
+      }, 60);
+      return () => { window.clearTimeout(focus); settingsOpened(false); };
     }
+    if (phase !== "closing") return;
+    if (owner === "tab") psPost({ type: "dimx", open: false });
+    const leaving = handoff.current;
+    handoff.current = false;
+    const motion = owner === "tab" && !leaving ? settingsIslandBurst(panel, dim.current, "out", MORPH.body) : null;
+    folding.current = motion !== null;
+    if (!motion && closeSound.current) sfx.drop();
+    closeSound.current = false;
+    if (!motion) cancelIslandBurst(panel);
+    let active = true;
+    void (motion ?? (leaving ? Promise.resolve() : morph(panel, gearOf(owner), dim.current, "out", MORPH))).then((finished) => {
+      if (!active || !panel.isConnected) return;
+      if (finished && want?.owner !== owner) settingsFolded();
+      const previous = backFocus.current;
+      backFocus.current = null;
+      if (!leaving && want?.owner !== owner && (document.activeElement === document.body || panel.contains(document.activeElement))) {
+        if (previous?.isConnected && previous !== document.body) previous.focus({ preventScroll: true });
+        else gearOf(owner)?.focus({ preventScroll: true });
+      }
+      setPhase("closed");
+    });
+    return () => { active = false; };
   }, [phase, host]); // eslint-disable-line react-hooks/exhaustive-deps
   // Back, one step: a preview, the search, a section (narrow), then Settings itself.
   const back = (fromEsc: boolean) => {
@@ -272,19 +315,23 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
   };
   const backRef = useRef(back);
   backRef.current = back;
+  const present = phase !== "closed" && !!host;
   useEffect(() => {
-    if (phase !== "open") return;
+    if (!present) return;
     // PS 1.65: the Settings assistant steps back first (a walk ends, then its answer clears), then Settings closes as before.
-    const escape = () => { if (assistEsc()) return true; backRef.current(true); return true; };
+    const escape = () => {
+      if (phaseRef.current === "open" && !assistEsc()) backRef.current(true);
+      return true;
+    };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); escape(); return; }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") { e.preventDefault(); e.stopImmediatePropagation(); setInside(false); window.setTimeout(() => search.current?.focus(), 0); }
+      if (phaseRef.current === "open" && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") { e.preventDefault(); e.stopImmediatePropagation(); setInside(false); window.setTimeout(() => search.current?.focus(), 0); }
     };
     const g = window as Window & { __psDimxClose?: () => boolean };
     window.addEventListener("keydown", key, true);
     if (owner === "tab") g.__psDimxClose = escape;
     return () => { window.removeEventListener("keydown", key, true); if (g.__psDimxClose === escape) delete g.__psDimxClose; };
-  }, [phase, owner]);
+  }, [present, owner]);
   useEffect(() => () => { endPeek.current(); if (want?.owner === owner) openSettings(null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // After a jump: scroll the row into the middle of the page and let it glow for a moment.
@@ -317,9 +364,11 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
   ) : null;
   return createPortal(
     <div className={`dx-layer cs-layer ms-layer gs-layer${owner === "docked" ? " docked" : ""}${peek ? " peek" : ""}`} onMouseDown={(e) => e.stopPropagation()}>
-      <div ref={dim} className="cs-dim" onMouseDown={close} aria-hidden="true" />
-      <section ref={win} className={`cs-win gs-win${narrow ? " gs-narrow" : ""}`} role="dialog" aria-modal="true" aria-label="Settings" data-group={group}>
+      <div ref={dim} className="cs-dim" onMouseDown={() => close()} aria-hidden="true" />
+      <section ref={win} className={`cs-win gs-win${narrow ? " gs-narrow" : ""}`} role="dialog" aria-modal="true" aria-label="Settings" data-group={group} inert={phase === "closing"}>
         <div className="cs-morph" aria-hidden="true" />
+        <div className="island-burst-tint" aria-hidden="true" />
+        <div className="island-burst-rim" aria-hidden="true" />
         <div className="cs-glow" aria-hidden="true" />
         <div className="cs-content">
           <header className="cs-head gs-head">

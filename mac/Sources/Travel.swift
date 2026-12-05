@@ -6,14 +6,14 @@
 //   travel:get                      the state, with the radios and the restart helper read fresh
 //   travel:on {vol}                 turn it on (vol: the page's sound volume, 0 to 1)
 //   travel:off                      turn it off: Touch ID or the Mac password first (LocalAuthentication)
-//   travel:prefs {minutes?, wifi?, bluetooth?}   a longer timer while on asks for the password too
+//   travel:prefs {minutes?, bluetooth?}   a longer timer while on asks for the password too
 //   travel:radio {which: "wifi"|"bluetooth"}     switch one radio back on (no password)
 //   travel:sfx {name, vol}          one of Travel mode's own sounds (TravelCore.tones)
 // The state goes to both pages as window.__psTravel({...}) (TravelCore.pageState).
 //
 // Radios (the one approved exception to "never touch network settings", the developer 1 Dec 2026; nothing else is touched: no VPN,
 // no firewall, no routes, no interface binding):
-//  - Wi-Fi: CoreWLAN, CWInterface.setPower (documented, public).
+//  - Wi-Fi: CoreWLAN can read power and turn it back on. Travel mode no longer switches it off.
 //  - Bluetooth: macOS has NO public API to switch Bluetooth power. PS uses IOBluetooth's private
 //    IOBluetoothPreferenceSetControllerPowerState (the call the open source blueutil has used for years), looked up at
 //    run time with dlsym, so a macOS without it is told plainly ("could not be switched off") and never crashes. Every
@@ -29,7 +29,7 @@ import CoreBluetooth
 import CoreWLAN
 import LocalAuthentication
 
-final class Travel {
+final class Travel: NSObject, CBCentralManagerDelegate {
   static let shared = Travel()
   /// Sends JavaScript to both pages (main.swift sets it).
   var deliver: ((String) -> Void)?
@@ -39,26 +39,42 @@ final class Travel {
   private var note: String?
   private var radioState = (wifi: "unknown", bluetooth: "unknown")
   private var asking = false
+  private var bluetoothPermission: CBCentralManager? // radio queue only
+  private var bluetoothPermissionSince: Double?
   /// The page's sound volume (0 to 1), from its last message. 0 is silent.
   private var volume = 0.4
 
   // ---------- the state (this Mac only, never synced: the timer is this Mac's own) ----------
   private static let key = "travel.state"
   private static var testState = TravelState()
-  /// What AutoReboot lays over the person's own settings. Cheap, main thread.
+  private static let stateLock = NSLock()
+  /// What AutoReboot lays over the person's own settings.
   static func stateNow() -> TravelState {
+    stateLock.lock(); defer { stateLock.unlock() }
+    return readState()
+  }
+  private static func readState() -> TravelState {
     if IS_TEST_COPY { return testState }
     return TravelCore.decode(UserDefaults.standard.data(forKey: key))
   }
-  private func save(_ s: TravelState) {
-    if IS_TEST_COPY { Travel.testState = s; return }
-    UserDefaults.standard.set(TravelCore.encode(s), forKey: Travel.key)
+  @discardableResult
+  private func updateState<Result>(_ edit: (TravelState) -> (TravelState, Result)) -> Result {
+    Travel.stateLock.lock(); defer { Travel.stateLock.unlock() }
+    let saved = IS_TEST_COPY ? nil : UserDefaults.standard.data(forKey: Travel.key)
+    let old = IS_TEST_COPY ? Travel.testState : TravelCore.decode(saved)
+    let (next, result) = edit(old)
+    if next != old {
+      if IS_TEST_COPY { Travel.testState = next }
+      else { UserDefaults.standard.set(TravelCore.encode(next, over: saved), forKey: Travel.key) }
+    }
+    return result
   }
 
   func start() {
     let s = Travel.stateNow()
-    if s.on { psLog("travel: on since a previous run (\(s.prefs.minutes) min restart, wifi \(s.prefs.wifi), bluetooth \(s.prefs.bluetooth))") }
-    readRadios()
+    if s.on { psLog("travel: on since a previous run (\(s.prefs.minutes) min restart, bluetooth \(s.prefs.bluetooth))") }
+    if s.took.wifi || (!s.on && s.took.bluetooth) { restoreRadios(bluetooth: !s.on) }
+    else { readRadios() }
   }
 
   // ---------- the bridge ----------
@@ -73,9 +89,8 @@ final class Travel {
     case "travel:radio":
       let wifi = (msg["which"] as? String) == "wifi"
       guard wifi || (msg["which"] as? String) == "bluetooth" else { break }
-      save(TravelCore.radioBackOn(Travel.stateNow(), wifi: wifi))
       psLog("travel: \(wifi ? "Wi-Fi" : "Bluetooth") back on, asked in Settings")
-      radios(on: true, wifi: wifi, bluetooth: !wifi)
+      radioTask(failure: "radio-on-failed") { self.enableRadio(wifi: wifi) }
     case "travel:sfx":
       if let n = msg["name"] as? String { play(n) }
     default: break
@@ -98,17 +113,22 @@ final class Travel {
   }
 
   private func run(_ c: TravelChange, authed: Bool) {
-    guard let r = TravelCore.apply(Travel.stateNow(), c, authed: authed, now: Date().timeIntervalSince1970) else { return }
+    let now = Date().timeIntervalSince1970
+    let result = updateState { old in
+      let result = TravelCore.apply(old, c, authed: authed, now: now)
+      return (result?.state ?? old, result)
+    }
+    guard let r = result else { return }
     note = nil
     for a in r.actions {
       switch a {
-      case .save: save(r.state)
+      case .save: break // Already committed together with the radio ownership flags.
       case .pushReboot:
         // First, before any radio call: the helper has its new timer no matter what the radios do.
         AutoReboot.shared.push()
         psLog("travel: \(r.state.on ? "on" : "off"), the restart helper told (\(r.state.on ? "\(r.state.prefs.minutes) min locked" : "own settings back"))")
-      case .radiosOff(let w, let b): radios(on: false, wifi: w, bluetooth: b)
-      case .radiosOn(let w, let b): radios(on: true, wifi: w, bluetooth: b, restore: true)
+      case .bluetoothOff: disableBluetooth(since: r.state.since)
+      case .restoreRadios: restoreRadios(bluetooth: !r.state.on || !r.state.prefs.bluetooth)
       case .sceneOn:
         beforeAuth?()   // the Tab list steps aside so the plane and the island are seen
         TravelScene.shared.activate(volume: soundVolume())
@@ -142,40 +162,68 @@ final class Travel {
   }
 
   // ---------- the radios (off the main thread) ----------
-  /// Radio queue only: what the last Travel mode activation in this run found ON and switched off itself (nil before one,
-  /// and again once restored). The restore goes by this, on the same serial queue as the activation's own reads, so a
-  /// Travel mode off that was decided before those reads ran still never switches on a radio that was off before.
-  private var switchedHere: (wifi: Bool, bluetooth: Bool)?
-
-  private func radios(on: Bool, wifi: Bool, bluetooth: Bool, restore: Bool = false) {
-    guard !IS_TEST_COPY else { psLog("travel: test copy, radios left alone (\(on ? "on" : "off") wifi \(wifi) bluetooth \(bluetooth))"); return }
-    radioQ.async {
-      var wifi = wifi, bluetooth = bluetooth
-      if restore, let mine = self.switchedHere { wifi = wifi && mine.wifi; bluetooth = bluetooth && mine.bluetooth }
-      if restore { self.switchedHere = nil }
-      // Switching off (Travel mode coming on): a radio the person had already switched off is read first, so turning
-      // Travel mode off later never switches on something it did not switch off (TravelCore.alreadyOff). Bluetooth
-      // reads "unknown" until PS is allowed to use it, and then counts as Travel mode's, as before.
-      let wasOffW = !on && wifi && TravelRadios.wifiState() == "off"
-      let wasOffB = !on && bluetooth && TravelRadios.bluetoothState() == "off"
-      if !on { self.switchedHere = (wifi && !wasOffW, bluetooth && !wasOffB) }
-      // Written down at once, before the switching below (Bluetooth can take seconds): turning Travel mode off needs
-      // Touch ID or the password first, so it can never be decided on the note from before this one.
-      if wasOffW || wasOffB {
-        DispatchQueue.main.async {
-          let s = Travel.stateNow(), n = TravelCore.alreadyOff(s, wifi: wasOffW, bluetooth: wasOffB)
-          if n != s { self.save(n); psLog("travel: already off before, left to you later: wifi \(wasOffW), bluetooth \(wasOffB)") }
-        }
+  private func disableBluetooth(since: Double?, canAsk: Bool = true) {
+    let mayAsk = canAsk && !Protected.front
+    radioTask(failure: "radio-off-failed") {
+      let current = TravelRadios.bluetoothState()
+      let owned = self.updateState { old in
+        let next = TravelCore.takeBluetooth(old, since: since, radio: current)
+        return (next ?? old, next != nil)
       }
-      var problems: [String] = []
-      if wifi, let p = TravelRadios.setWiFi(on) { problems.append(p) }
-      if bluetooth, let p = TravelRadios.setBluetooth(on) { problems.append(p) }
+      guard owned else {
+        let state = Travel.stateNow()
+        guard current == "unknown", state.on, state.since == since else { return nil }
+        if mayAsk, TravelRadios.allowed == .notDetermined {
+          self.bluetoothPermissionSince = since
+          if self.bluetoothPermission == nil {
+            self.bluetoothPermission = CBCentralManager(delegate: self, queue: self.radioQ, options: [CBCentralManagerOptionShowPowerAlertKey: false])
+          }
+          return nil
+        }
+        return "Bluetooth power could not be read. Use Control Centre."
+      }
+      let problem = TravelRadios.setBluetooth(false)
+      if problem != nil, TravelRadios.bluetoothState() == "on" { self.clearOwnership(wifi: false) }
+      return problem
+    }
+  }
+
+  func centralManagerDidUpdateState(_ central: CBCentralManager) {
+    guard bluetoothPermission === central, TravelRadios.allowed != .notDetermined || central.state == .unsupported else { return }
+    let since = bluetoothPermissionSince
+    bluetoothPermission = nil; bluetoothPermissionSince = nil
+    DispatchQueue.main.async { [weak self] in self?.disableBluetooth(since: since, canAsk: false) }
+  }
+
+  private func restoreRadios(bluetooth: Bool) {
+    radioTask(failure: "radio-on-failed") {
+      let took = Travel.stateNow().took
+      let wifiProblem = took.wifi ? self.enableRadio(wifi: true) : nil
+      let bluetoothProblem = bluetooth && took.bluetooth ? self.enableRadio(wifi: false) : nil
+      return [wifiProblem, bluetoothProblem].compactMap { $0 }.joined(separator: " ")
+    }
+  }
+
+  private func clearOwnership(wifi: Bool) {
+    updateState { (TravelCore.radioBackOn($0, wifi: wifi), ()) }
+  }
+
+  private func enableRadio(wifi: Bool) -> String? {
+    let current = wifi ? TravelRadios.wifiState() : TravelRadios.bluetoothState()
+    let problem = current == "on" ? nil : wifi ? TravelRadios.enableWiFi() : TravelRadios.setBluetooth(true)
+    if problem == nil { clearOwnership(wifi: wifi) }
+    return problem
+  }
+
+  private func radioTask(failure: String, _ run: @escaping () -> String?) {
+    guard !IS_TEST_COPY else { return }
+    radioQ.async {
+      let problem = run()
       let w = TravelRadios.wifiState(), b = TravelRadios.bluetoothState()
       DispatchQueue.main.async {
         self.radioState = (w, b)
-        for p in problems { psLog("travel: \(p)") }
-        if !problems.isEmpty { self.note = on ? "radio-on-failed" : "radio-off-failed" }
-        psLog("travel: radios now wifi \(w), bluetooth \(b)")
+        if let problem, !problem.isEmpty { psLog("travel: \(problem)"); self.note = failure }
+        else if self.note == "radio-on-failed" || self.note == "radio-off-failed" { self.note = nil }
         self.send()
       }
     }
@@ -184,6 +232,8 @@ final class Travel {
     guard !IS_TEST_COPY else { return }
     radioQ.async {
       let w = TravelRadios.wifiState(), b = TravelRadios.bluetoothState()
+      if w == "on" { self.clearOwnership(wifi: true) }
+      if b == "on" { self.clearOwnership(wifi: false) }
       DispatchQueue.main.async { if (w, b) != self.radioState { self.radioState = (w, b); self.send() } }
     }
   }
@@ -224,10 +274,10 @@ final class AVAudioPlayerBox {
 /// The radios themselves. Background queue only. Every function answers nil (done) or one plain line (what went wrong).
 enum TravelRadios {
   // Wi-Fi: CoreWLAN.
-  static func setWiFi(_ on: Bool) -> String? {
-    guard let i = CWWiFiClient.shared().interface() else { return on ? nil : "this Mac has no Wi-Fi" }
-    do { try i.setPower(on) } catch { return "Wi-Fi could not be switched \(on ? "on" : "off"): \((error as NSError).localizedDescription)" }
-    return i.powerOn() == on ? nil : "Wi-Fi did not switch \(on ? "on" : "off")"
+  static func enableWiFi() -> String? {
+    guard let i = CWWiFiClient.shared().interface() else { return "This Mac has no Wi-Fi interface" }
+    do { try i.setPower(true) } catch { return "Wi-Fi could not be switched on: \((error as NSError).localizedDescription)" }
+    return i.powerOn() ? nil : "Wi-Fi did not switch on"
   }
   static func wifiState() -> String {
     guard let i = CWWiFiClient.shared().interface() else { return "none" }

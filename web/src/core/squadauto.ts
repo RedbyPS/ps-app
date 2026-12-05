@@ -1,6 +1,4 @@
-// One squad, everyone in (V1.49). The developer, 11 Nov 2026: "I want to make it there's automatically one squad already and
-// we're all automatically in it." No claim code, no Ask to join, no approval. Pure crypto and rules, no vault and no
-// screen, so the engine (squad/autoengine.ts), the unit tests and a live hub check run the same code.
+// One squad, with explicit enrollment. Pure crypto and rules used by the engine and offline tests.
 //
 // Joining: your PS makes your two key pairs for The G Squad and the hub gives you a member id at once. Then you need
 // the squad key, which only members' devices ever hold:
@@ -10,9 +8,8 @@
 // Once you hold it, your PS posts your card (your name and your public keys, sealed with the squad key). Until then
 // the others do not list you, and you do not hold up their re-keys or their chat.
 //
-// Who you are to the hub: a hash of your PS account (its project and account id), the same on your Mac and your phone,
-// so the admin's Take out keeps you out, and two of your devices joining at the same moment become one member. The
-// hub never sees the account id itself, your name or anything from your vault.
+// Who you are to the hub: a hash of your project and account id, the same on your Mac and your phone. The hub
+// can confirm a shared-project session for explicit enrollment. Your name is always encrypted.
 import * as S from "./squadcrypto.ts";
 import { b64, sha256hex } from "./crypto.ts";
 import { cleanName, openCard, type Card, type SquadRec } from "./squadrec.ts";
@@ -35,6 +32,7 @@ export interface JoinRec {
 }
 export interface Pending {
   me: string;
+  requested?: true;          // this account explicitly asked to join
   sign: KeyPairB64;
   box: KeyPairB64;
   at: string;                // when this device started joining
@@ -55,7 +53,9 @@ function cleanPending(v: unknown): Pending | null {
   const ids = typeof r.squadId === "string" && UUID.test(r.squadId) && typeof r.memberId === "string" && UUID.test(r.memberId)
     ? { squadId: r.squadId.toLowerCase(), memberId: r.memberId.toLowerCase() } : {};
   const asked = ids.memberId && typeof r.asked === "string" && PUB.test(r.asked) ? { asked: r.asked } : {};
-  return { me: cleanName(r.me) || "Me", sign, box, at: typeof r.at === "string" && !Number.isNaN(Date.parse(r.at)) ? r.at : new Date(0).toISOString(), ...ids, ...asked };
+  const me = cleanName(r.me);
+  return { me: me || NO_NAME, ...(r.requested === true && me ? { requested: true as const } : {}), sign, box,
+    at: typeof r.at === "string" && !Number.isNaN(Date.parse(r.at)) ? r.at : new Date(0).toISOString(), ...ids, ...asked };
 }
 export function cleanJoinRec(v: unknown): JoinRec | null {
   const r = v as Record<string, unknown> | null;
@@ -68,10 +68,11 @@ export function cleanJoinRec(v: unknown): JoinRec | null {
   if (p) out.pending = p;
   return out;
 }
-/** Two devices may each have written one before the vault met: the one with a member id wins, then the oldest. */
+/** A stop beats a stale request from another device. Otherwise keep the row the hub knows, then the oldest request. */
 export function pickJoinRec<T extends { id: string; data: unknown }>(docs: T[]): { doc: T; rec: JoinRec } | null {
   const list = docs.map((d) => ({ doc: d, rec: cleanJoinRec(d.data) })).filter((x): x is { doc: T; rec: JoinRec } => !!x.rec);
-  list.sort((a, b) => Number(!!b.rec.pending?.memberId) - Number(!!a.rec.pending?.memberId) || (a.rec.pending?.at ?? "").localeCompare(b.rec.pending?.at ?? "") || a.doc.id.localeCompare(b.doc.id));
+  const rank = (r: JoinRec) => r.removed ? 5 : r.left ? 4 : r.pending?.memberId ? 3 : r.pending?.requested ? 2 : r.pending ? 0 : 1;
+  list.sort((a, b) => rank(b.rec) - rank(a.rec) || (a.rec.pending?.at ?? "").localeCompare(b.rec.pending?.at ?? "") || a.doc.id.localeCompare(b.doc.id));
   return list[0] ?? null;
 }
 /** Your join id on the hub: a hash of your account (project address and account id), never the id itself. */
@@ -80,6 +81,11 @@ export function whoHash(project: string, userId: string): Promise<string> {
 }
 /** The name PS joins with when Settings has none (V1.49: sign up asks for no name). G Squad's Members tab asks for one. */
 export const NO_NAME = "New member";
+/** Names that older builds could fill in for an unrelated account must be entered again. */
+export function squadNameFromSettings(name: unknown, red: boolean): string {
+  const cleaned = cleanName(name);
+  return !red && /^(red|owner|me|new member)$/i.test(cleaned) ? "" : cleaned.split(" ")[0];
+}
 /** New keys for joining. Your name: the first name in Settings, or "New member" (you can rename yourself later). */
 export async function newPending(name: string): Promise<Pending> {
   const [sign, box] = await Promise.all([S.newSignPair(), S.newBoxPair()]);
@@ -95,21 +101,15 @@ export type AutoStage = "joining" | "asked" | "left" | "removed" | "full" | "err
 export interface AutoView { stage: AutoStage; error?: string | null; /** asked: the check code the admin sees too */ code?: string | null }
 /** The screen's one step from the join record and the last problem (null: no record yet, so joining). `auto`: the
  *  "Join The G Squad automatically" setting (on unless switched off). */
-export function autoStage(j: JoinRec | null, problem: "full" | "removed" | "error" | null, _auto = true): AutoStage {
-  // PS 1.68 one squad for everyone (Jan 18 Nov 2026: "there should not be an option to leave or join squad, we're all the app
-  // users"): a "left" from an older PS and the old "Join automatically: Off" no longer keep anyone out. Only the admin's
-  // Take out does.
+export function autoStage(j: JoinRec | null, problem: "full" | "removed" | "error" | null): AutoStage {
   if (j?.removed || problem === "removed") return "removed";
   if (problem === "full") return "full";
   if (problem === "error") return "error";
-  return "joining";
+  return j?.pending?.requested || j?.pending?.memberId ? "joining" : "off";
 }
-/** Whether this device should start joining now: not in, not left or removed, no join already on its way, and
- *  "Join The G Squad automatically" not switched off (`auto`). */
-export function shouldJoin(inSquad: boolean, j: JoinRec | null, _auto = true): boolean {
-  if (inSquad) return false;
-  if (j?.removed) return false;   // PS 1.68: left and the old Off switch no longer keep anyone out (autoStage)
-  return !j?.pending;
+/** Whether a saved, explicit request still needs its first server response. */
+export function shouldJoin(inSquad: boolean, j: JoinRec | null): boolean {
+  return !inSquad && !j?.removed && !!j?.pending?.requested && !j.pending.memberId;
 }
 
 // ---------- the squad key ----------

@@ -1,200 +1,194 @@
-// One squad, everyone in (V1.49) on the page that holds the vault (PS's main page on the Mac, the phone app's page,
-// the web app). The developer, 11 Nov 2026: "I want to make it there's automatically one squad already and we're all
-// automatically in it." The steps: squad/autoflows.ts; the rules: core/squadauto.ts.
-//
-// What runs here, by itself, with nothing to press:
-//   not in yet       your PS joins The G Squad as soon as you are signed in, then waits for the squad key (every
-//                    3 minutes, every 20 s while G Squad is open), a few dozen bytes each time
-//   in               when the pulse says someone is waiting for the squad key, your PS seals it to them
-//   in an older squad (made with Create a squad before V1.47): your PS leaves it and joins The G Squad
-//   The developer's PS         becomes the admin (the hub asks his vault whether it is his account)
-// PS 1.68 one squad for everyone (Jan 18 Nov 2026: "everybody using this app is automatically in this one squad ... there should
-// not be an option to leave or join"): nobody leaves, an old "left" or "Join automatically: Off" no longer keeps anyone out, and
-// only the admin's Take out does. Your PS shows the hub it is a real PS account (your own vault session, checked once by the hub
-// with the vault and never kept), so the hub lets you in at once (hub migration invite_002_every_ps_user.sql). A hub without
-// that step keeps the V1.57 behaviour below (wait for the admin), so nothing breaks before it is deployed.
-//
-// V1.57 invite only (the developer, 13 Nov 2026: "Yes, lock it"): joining by itself is now an Ask to join. The hub gives you a
-// waiting place and nobody hands you the squad key until the admin lets you in (or you scan a friend's Add friend
-// code, which lets you straight in). Your PS leaves your name for the admin once, sealed to the admin's key, and
-// shows the check code the admin sees too.
+// Enrollment starts from a Join action or a friend link. Background passes only finish a saved request
+// or maintain existing membership. The hub also verifies admission and admin rights.
 import { docs, put, sb, vaultStore, PROJECT } from "../core/vault";
 import { isRedAccount } from "../core/account";
+import { onRedProject } from "../core/project";
 import { settingsData } from "../core/select";
-import { autoStage, newPending, pickJoinRec, sayAuto, shouldJoin, whoHash, type AutoView, type JoinRec } from "../core/squadauto";
-import type { SquadRec } from "../core/squadrec";
+import { autoStage, newPending, pickJoinRec, sayAuto, shouldJoin, squadNameFromSettings, whoHash, type AutoView, type JoinRec } from "../core/squadauto";
+import { cleanName, type SquadRec } from "../core/squadrec";
 import { HubError, type HubApi } from "./hub";
 import { askAdmin, autoCheck, autoJoin, handOut, theSquadId } from "./autoflows";
 import { checkCode } from "../core/squaddir";
 import type { SquadView } from "./view";
-import { lpClear, lpInterval } from "../core/lowpower.ts";   // PS 1.65 Low power mode: these timers stop while asleep
+import { lpClear, lpInterval } from "../core/lowpower.ts";
 
 export interface AutoCtx {
   rec: () => SquadRec | null;
   api: () => HubApi | null;
   view: () => SquadView;
   patch: (p: Partial<SquadView>) => void;
-  adopt: (r: SquadRec) => Promise<void>;
-  /** Out of the current squad on this device (its record goes from the vault). */
-  drop: () => Promise<void>;
+  adopt: (r: SquadRec, userId: string) => Promise<void>;
   pull: () => void;
 }
-const WAIT_MS = 3 * 60_000, OPEN_MS = 20_000, SETTLE_MS = 2 * 60_000, OTHER_MS = 10 * 60_000;
+const WAIT_MS = 3 * 60_000, OPEN_MS = 20_000, OTHER_MS = 10 * 60_000;
 
 let ctx: AutoCtx | null = null;
+let owner = "";
 let join: { id: string | null; rec: JoinRec | null } = { id: null, rec: null };
 let problem: { kind: "full" | "removed" | "error"; text: string } | null = null;
-let running = false, again = false, open = false, timer: number | undefined;
-let holdUntil = 0;              // a moment to let the vault catch up (another device left, or joined first)
-let adminTried = "";            // the member id the developer's PS already asked the admin step for (once per session)
+let running: Promise<boolean> | null = null;
+let again = false, open = false, timer: number | undefined;
+let holdUntil = 0;
+let adminTried = "";
 let handing = false;
-let asked: { code: string } | null = null;   // V1.57: you asked to join and wait for the admin (the check code)
+let asked: { code: string } | null = null;
+let awaitingChoice = false;
 
 function eligible() {
   const s = vaultStore.get();
-  return s.status === "unlocked" && s.role === "owner" && s.userId !== "ps-overlay" && s.userId !== "dev" && !!s.userId;
+  return s.status === "unlocked" && s.role === "owner" && s.userId !== "ps-overlay" && s.userId !== "dev" ? s.userId : null;
 }
+function owns(userId: string) { return userId === eligible(); }
 function readJoin() {
   const top = pickJoinRec(docs<JoinRec>("squadjoin"));
   join = { id: top?.doc.id ?? null, rec: top?.rec ?? null };
 }
-async function saveJoin(next: JoinRec) {
-  join = { id: join.id, rec: next };
-  join.id = await put<JoinRec>("squadjoin", next, join.id ? { id: join.id, ws: null } : { ws: null });
+async function saveJoin(userId: string, next: JoinRec) {
+  const id = await put<JoinRec>("squadjoin", next, { id: join.id ?? undefined, ws: null, expectedAccount: userId });
+  if (owns(userId)) join = { id, rec: next };
 }
 function show() {
   if (!ctx) return;
-  const inNow = !!ctx.rec();
-  const stage = autoStage(join.rec, problem?.kind ?? null, autoOn());
-  const auto: AutoView | null = inNow ? null : stage === "joining" && asked
+  const stage = autoStage(join.rec, problem?.kind ?? null);
+  const auto: AutoView | null = ctx.rec() ? null : stage === "joining" && asked
     ? { stage: "asked", error: null, code: asked.code || null }
-    : { stage, error: problem?.text ?? null };
+    : { stage: stage === "joining" && awaitingChoice ? "off" : stage, error: problem?.text ?? null };
   ctx.patch({ auto });
 }
-/** Settings, G Squad, "Join The G Squad automatically" (on unless switched off). Off: while not in, PS does nothing by
- *  itself (no join, no 3 minute wait for the squad key); a join already on its way waits until it is on again. */
-function autoOn() { return true; }   // PS 1.68: always (one squad for everyone); the old setting is no longer read
-/** PS 1.68: your vault session, so the hub can check you are a PS account and let you in at once. null on a project of your own. */
-async function account(): Promise<{ token: string; anon: string } | null> {
-  const token = (await sb.auth.getSession().catch(() => null))?.data.session?.access_token;
-  return token && PROJECT.key ? { token, anon: PROJECT.key } : null;
-}
-let admitTried = 0;   // the last time a waiting join showed the hub its account (at most every 10 minutes)
-const ADMIT_EVERY_MS = 10 * 60_000;
-function myName() {
-  return (settingsData(vaultStore.get()).ownerName || "").trim().split(/\s+/)[0] || "";
+
+/** Only send the shared project's own session. The hub independently checks its account and role. */
+async function account(userId: string) {
+  if (!onRedProject() || vaultStore.get().local || !PROJECT.key) return null;
+  const session = (await sb.auth.getSession().catch(() => null))?.data.session;
+  return session?.user.id === userId ? { token: session.access_token, anon: PROJECT.key } : null;
 }
 
-/** One pass: whatever is due now. Never two at once; a call while one runs runs once more after it. */
-export async function autoStep(): Promise<void> {
-  if (!ctx || !eligible()) return;
-  if (running) { again = true; return; }
-  running = true;
-  try {
-    readJoin();
-    if (ctx.rec()) await inSquad(ctx.rec()!); else await notIn();
-  } catch (e) {
-    if (e instanceof HubError) {
-      const s = sayAuto(e.status, e.message);
-      problem = { kind: s.problem, text: s.text };
-      if (s.problem === "removed" && join.rec) await saveJoin({ ...join.rec, removed: true, pending: null });
-    } else if (!(e instanceof TypeError || (e as { name?: string })?.name === "TimeoutError")) {
-      problem = { kind: "error", text: "Something went wrong. Try again." };
-    } else problem = { kind: "error", text: "G Squad could not be reached. Check your internet and try again." };
-  } finally {
-    running = false;
-    show();
-    restart();
-    if (again) { again = false; void autoStep(); }
+type Intent = { userId: string; name: string; squadId?: string };
+/** Serialize enrollment with polling so a retry uses the same keys. */
+export async function autoStep(intent?: Intent): Promise<boolean> {
+  const userId = eligible();
+  if (!ctx || !userId || (intent && intent.userId !== userId)) return false;
+  if (running) {
+    if (!intent) { again = true; return false; }
+    await running;
+    return autoStep(intent);
   }
+  running = Promise.resolve().then(async () => {
+    if (!owns(userId) || !ctx) return false;
+    if (owner !== userId) {
+      owner = userId;
+      problem = null;
+      asked = null;
+      awaitingChoice = false;
+      holdUntil = 0;
+      adminTried = "";
+    }
+    readJoin();
+    try {
+      const rec = ctx.rec();
+      return rec ? await inSquad(userId, rec) : await notIn(userId, intent);
+    } catch (e) {
+      if (!owns(userId)) return false;
+      if (e instanceof HubError) {
+        const s = sayAuto(e.status, e.message);
+        problem = { kind: s.problem, text: s.text };
+        if (s.problem === "removed" && join.rec) await saveJoin(userId, { ...join.rec, removed: true, pending: null });
+      } else {
+        problem = { kind: "error", text: "G Squad could not be reached. Try again in a moment." };
+      }
+      return false;
+    }
+  }).finally(() => {
+    running = null;
+    if (owns(userId)) { show(); restart(); }
+    if (again) { again = false; void autoStep(); }
+  });
+  return running;
 }
 
-async function inSquad(rec: SquadRec) {
+async function inSquad(userId: string, rec: SquadRec) {
   problem = null;
   asked = null;
-  let j = join.rec;
-  // In now: the join on its way is done (on this device or the other one).
-  if (j?.pending || j?.left || j?.removed) { j = { v: 1, ...(j.gs ? { gs: j.gs } : {}) }; await saveJoin(j); }
-  if (!j?.gs) {
-    const gs = await theSquadId(rec.sign);
-    if (!gs) return;
-    j = { ...(j ?? { v: 1 }), gs };
-    await saveJoin(j);
+  awaitingChoice = false;
+  const j = join.rec;
+  if (j?.pending || j?.left || j?.removed) await saveJoin(userId, { v: 1, gs: rec.squadId });
+  // An existing squad record keeps its own membership. Only the verified developer may claim admin.
+  if (!ctx!.view().creator && isRedAccount(vaultStore.get()) && adminTried !== rec.memberId) {
+    const credentials = await account(userId);
+    if (credentials && owns(userId) && isRedAccount(vaultStore.get()) && ctx!.rec()?.memberId === rec.memberId) {
+      adminTried = rec.memberId;
+      try { await ctx!.api()?.admin(credentials.token, credentials.anon); ctx!.pull(); } catch { /* next session tries again */ }
+    }
   }
-  if (rec.squadId !== j.gs) {
-    // An older squad (made with Create a squad before V1.47): out of it, then into The G Squad. Your shared tasks,
-    // Fitness and Leaderboard cards come from your own vault, so they go up again in The G Squad by themselves.
-    try { await ctx!.api()?.leave(); } catch { /* the older squad just sees you stop working */ }
-    await ctx!.drop();
-    again = true;
-    return;
-  }
-  // The developer's PS: the admin, checked by the hub with his vault (never a flag in PS alone).
-  const v = ctx!.view();
-  if (!v.creator && isRedAccount(vaultStore.get()) && adminTried !== rec.memberId) {
-    adminTried = rec.memberId;
-    const token = (await sb.auth.getSession().catch(() => null))?.data.session?.access_token;
-    if (token) { try { await ctx!.api()?.admin(token, PROJECT.key); ctx!.pull(); } catch { /* next session tries again */ } }
-  }
+  return true;
 }
 
-async function notIn() {
-  let j = join.rec;
-  if (!shouldJoin(false, j) && !j?.pending) return;   // left on purpose, or taken out
-  if (Date.now() < holdUntil) return;
-  if (!j) j = { v: 1 };
+async function notIn(userId: string, intent?: Intent) {
+  let j = join.rec ?? { v: 1 as const };
+  if (j.removed) return false;
+  if (Date.now() < holdUntil && !intent) return false;
   let p = j.pending ?? null;
-  if (!p) {
-    p = await newPending(myName());
-    j = { ...j, pending: p };
-    await saveJoin(j);   // the keys are in your vault before the hub ever sees them
+  const confirmingLegacy = !!intent && !!p && !p.requested;
+  if (intent) {
+    if (intent.squadId && (await theSquadId(p?.sign)) !== intent.squadId) return false;
+    if (!owns(userId)) return false;
+    if (!p) p = await newPending(intent.name);
+    p = { ...p, me: intent.name, requested: true, asked: p.me === intent.name ? p.asked : undefined };
+    j = { ...j, left: false, pending: p };
+    await saveJoin(userId, j);
+    awaitingChoice = false;
   }
-  if (!p.memberId) {
-    const s = vaultStore.get();
+  if (!p) return false;
+  if (!p.requested && (!p.asked || !squadNameFromSettings(p.me, isRedAccount(vaultStore.get())))) {
+    awaitingChoice = true;
+    return false;
+  }
+  if (shouldJoin(false, j) || confirmingLegacy) {
+    const who = await whoHash(PROJECT.url, userId);
+    const credentials = await account(userId);
+    if (!owns(userId) || ctx!.rec()) return false;
     try {
-      const r = await autoJoin(await whoHash(PROJECT.url, s.userId!), p, undefined, await account());
+      const r = await autoJoin(who, p, undefined, credentials);
       p = r.pending;
-      j = { ...j, pending: p, gs: r.pending.squadId };
-      await saveJoin(j);
+      j = { ...j, pending: p, gs: p.squadId };
+      await saveJoin(userId, j);
     } catch (e) {
       if (e instanceof HubError && e.status === 409 && /already in/.test(e.message)) {
-        // Your other device joined a moment ago: its record comes through your vault. Drop this one and wait.
-        await saveJoin({ ...j, pending: null });
+        // The other device's membership comes through the vault. A later, explicit retry can start again.
         holdUntil = Date.now() + OTHER_MS;
+        await saveJoin(userId, { ...j, left: true, pending: null });
         problem = null;
-        return;
+        return false;
       }
       throw e;
     }
   }
+  if (!p.memberId || !owns(userId) || ctx!.rec()) return false;
   problem = null;
   try {
     const out = await autoCheck(p);
+    if (!owns(userId) || ctx!.rec()) return false;
     if (out.state === "in") {
+      await ctx!.adopt(out.rec, userId);
+      await saveJoin(userId, { v: 1, gs: out.rec.squadId });
       asked = null;
-      await saveJoin({ v: 1, gs: out.rec.squadId });
-      await ctx!.adopt(out.rec);
-    } else if (out.admitted === false && Date.now() - admitTried > ADMIT_EVERY_MS && await account()) {
-      // PS 1.68: waiting since V1.57 (or a hub that has just learned the account step): the same keys again, now with the account.
-      admitTried = Date.now();
-      const s = vaultStore.get();
-      try { await autoJoin(await whoHash(PROJECT.url, s.userId!), p, undefined, await account()); again = true; }
-      catch { /* an older hub: keep waiting for the admin */ }
-      asked = { code: p.asked && p.squadId ? await checkCode(p.squadId, p.sign.pub, p.box.pub, p.asked) : "" };
-    } else if (out.admitted === false) {
-      // V1.57: waiting for the admin. Leave your name for them once (sealed to their key), then show the check code.
+      return true;
+    }
+    if (out.admitted === false) {
       if (!p.asked) {
-        const box = await askAdmin(p).catch(() => null);
-        if (box) { p = { ...p, asked: box }; j = { ...j, pending: p }; await saveJoin(j); }
+        const box = await askAdmin(p);
+        if (!owns(userId)) return false;
+        if (box) { p = { ...p, asked: box }; await saveJoin(userId, { ...j, pending: p }); }
       }
       asked = { code: p.asked && p.squadId ? await checkCode(p.squadId, p.sign.pub, p.box.pub, p.asked) : "" };
     } else asked = null;
+    return true;
   } catch (e) {
-    if (e instanceof HubError && e.status === 403 && /not a member/.test(e.message)) {
+    if (e instanceof HubError && e.status === 403 && e.message === "not a member") {
+      // Older hubs did not distinguish expiry from a decline. Stop in either case until a new Join action.
       asked = null;
-      await saveJoin({ ...j, pending: null });   // the hub let go of a join that waited a week: start over
-      again = true;
-      return;
+      await saveJoin(userId, { ...j, left: true, pending: null });
+      return false;
     }
     throw e;
   }
@@ -203,47 +197,40 @@ async function notIn() {
 function restart() {
   if (timer !== undefined) lpClear(timer);
   timer = undefined;
-  if (!ctx || ctx.rec() || !join.rec?.pending && !problem) return;
-  if (join.rec?.removed) return;
+  if (!ctx || !eligible() || ctx.rec() || join.rec?.removed || awaitingChoice || !join.rec?.pending) return;
   timer = lpInterval("squad-auto", () => void autoStep(), open ? OPEN_MS : WAIT_MS);
 }
 
-// ---------- what the engine tells this part ----------
 /** The pulse: k people are waiting for the squad key, and you hold it. */
 export function autoPulse(k: number | undefined) {
   if (!k || handing || !ctx) return;
   const rec = ctx.rec(), api = ctx.api();
   if (!rec || !api) return;
   handing = true;
-  void handOut(rec, api).then((n) => { if (n) ctx?.pull(); }).catch(() => { /* the next pulse tries again */ }).finally(() => { handing = false; });
+  void handOut(rec, api).then((n) => { if (n && ctx?.rec()?.memberId === rec.memberId) ctx.pull(); })
+    .catch(() => { /* the next pulse tries again */ }).finally(() => { handing = false; });
 }
-/** G Squad opened or closed: wait more often while it is open. */
 export function autoOpen(on: boolean) { open = on; restart(); if (on) void autoStep(); }
-/** Join again (after leaving), or Try again (after a problem). */
-export async function autoAgain() {
-  readJoin();
-  const j = join.rec ?? { v: 1 };
-  if (j.left || j.removed) await saveJoin({ v: 1, ...(j.gs ? { gs: j.gs } : {}) });
-  problem = null; holdUntil = 0;
-  show();
-  await autoStep();
-}
-/** The hub no longer knows you (taken out, or you left on another device): wait a moment for the vault first. */
-export function autoGone() { holdUntil = Date.now() + SETTLE_MS; }
-/** Something changed (the vault, your squad): look again. */
-export function autoSync() { if (ctx) void autoStep(); }
 
-/** Once, from the engine's start. */
+/** An explicit Join action, or a retry of an existing request. */
+export async function autoAgain(name?: string, squadId?: string) {
+  const s = vaultStore.get();
+  const userId = eligible();
+  if (!userId) return false;
+  const me = cleanName(name) || (squadId ? squadNameFromSettings(settingsData(s).ownerName, isRedAccount(s)) : "");
+  return me ? autoStep({ userId, name: me, squadId }) : autoStep();
+}
 export function startAuto(c: AutoCtx) {
   if (ctx) return;
   ctx = c;
   let last = "";
   vaultStore.subscribe(() => {
-    if (!eligible()) return;
-    // Only when your squad or join records changed, not on every task tick.
-    let sig = "";
-    for (const d of vaultStore.get().docs.values()) if (d.kind === "squad" || d.kind === "squadjoin") sig += `${d.id}:${d.updatedAt}:${d.pending ? 1 : 0};`;
-    sig = (sig || "none") + (autoOn() ? "" : "|off");   // the Settings switch counts too
+    const userId = eligible();
+    if (!userId) { last = ""; restart(); return; }
+    let sig = userId;
+    for (const d of vaultStore.get().docs.values()) {
+      if (d.kind === "squad" || d.kind === "squadjoin") sig += `|${d.id}:${d.updatedAt}:${d.pending ? 1 : 0}`;
+    }
     if (sig !== last) { last = sig; void autoStep(); }
   });
   window.addEventListener("online", () => void autoStep());

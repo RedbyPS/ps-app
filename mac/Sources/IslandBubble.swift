@@ -37,6 +37,8 @@ struct BubbleView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .help(meetingLink ? "Copy meeting link" : "")
+        .accessibilityHint(meetingLink ? "Copies the meeting link" : "")
         .id(key)
         // It splits off the island's side: from small at the island's edge, with a little overshoot.
         .transition(calm ? .opacity : .scale(scale: 0.2, anchor: anchor).combined(with: .opacity).combined(with: m.side == .below ? .offset(y: -10) : .offset(x: m.side == .right ? -14 : 14)))
@@ -48,6 +50,10 @@ struct BubbleView: View {
     .environment(\.colorScheme, .dark)
   }
   private var bubbleH: CGFloat { m.blob?.height ?? BubbleFit.h }
+  private var meetingLink: Bool {
+    if case .meet(_, let meeting) = m.b { return MeetingReminderRules.link(meeting.link) != nil }
+    return false
+  }
   /// The blob is the island's own black with no edge (blended in); the pill keeps its faint white edge.
   @ViewBuilder private var blobShape: some View {
     if let b = m.blob { RoundedRectangle(cornerRadius: b.radius, style: .continuous).fill(Color.black) } else { Capsule().fill(Color.black) }
@@ -65,7 +71,7 @@ struct BubbleView: View {
         .frame(width: BlobFit.iconW(l.sizes))
       VStack(alignment: .leading, spacing: BlobFit.spacing) {
         if mode == "join" {
-          Text(TimersCore.wJoin).font(.system(size: l.sizes.title, weight: .heavy)).foregroundColor(blue).lineLimit(1).fixedSize()
+          Text(TimersCore.wCopyLink).font(.system(size: l.sizes.title, weight: .heavy)).foregroundColor(blue).lineLimit(1).fixedSize()
         } else if let w = l.titleW {
           Text(mt.title).font(.system(size: l.sizes.title, weight: .semibold)).foregroundColor(Color.white.opacity(0.85)).lineLimit(1).truncationMode(.tail).frame(width: w, alignment: .leading)
         } else {
@@ -105,7 +111,7 @@ struct BubbleView: View {
       HStack(spacing: BubbleFit.spacing) {
         Image(systemName: "video.fill").font(.system(size: 10, weight: .bold)).foregroundColor(blue).frame(width: BubbleFit.iconW)
         if mode == "join" {
-          Text(TimersCore.wJoin).font(.system(size: 11.5, weight: .heavy)).foregroundColor(blue).fixedSize()
+          Text(TimersCore.wCopyLink).font(.system(size: 11.5, weight: .heavy)).foregroundColor(blue).fixedSize()
           IslandCountdown(endsAt: mt.start, short: true, size: 11, color: Color.white.opacity(0.7))
         } else if mode == "now" {
           IslandCountdown(endsAt: mt.end, short: true, size: 11.5, color: .white)

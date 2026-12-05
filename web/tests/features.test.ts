@@ -103,7 +103,7 @@ ok("the V1.57 picture: on the developer's account and on a friend's, every regis
       // default (V1.62); on the developer's account with no `own` (core) off, his build turns them on through `own`
       // (tests/own-features.test.ts); nobody signed in: off.
       const want = f.owner === "core" ? f.default === "on" : f.owner === "red" ? account === "red" : account === "other" && f.scope === "shared" && f.default === "on";
-      assert.equal(F.featureOn(f, who, undefined), want, `${f.id} on ${account}`);
+      assert.equal(F.featureOn(f, who, undefined), !f.suspended && want, `${f.id} on ${account}`);
     }
   }
 });
@@ -115,7 +115,7 @@ ok("squadList: only other people's shared features, newest first, then by name",
 });
 ok("squadList: since V1.60 it holds Jan's shared features, and none of the developer's own", () => {
   const reg = F.cleanRegistry([core, layer]);
-  const jan = reg.filter((f) => f.owner === "jan").map((f) => f.id).sort();
+  const jan = reg.filter((f) => f.owner === "jan" && !f.suspended).map((f) => f.id).sort();
   assert.ok(jan.length > 0);
   assert.deepEqual(F.squadList(reg, F.whoFor(red, "red")).map((f) => f.id).sort(), jan);
   assert.ok(F.squadList(reg, F.whoFor(gsquad, "other")).every((f) => f.owner !== "red"), "The developer's private ones never show");

@@ -45,11 +45,18 @@ object Remember {
         return json
     }
     fun background(c: Context): JSONObject? = if (Prefs.background(c)) Keys.read(c, BG)?.let { runCatching { JSONObject(it) }.getOrNull() } else null
+    fun backgroundReady(c: Context) = Prefs.background(c) && Keys.file(c, BG).isFile
     fun dropBackground(c: Context) = Keys.delete(c, BG)
     /** The keys without the fingerprint: only with Stay signed in on and PS not locked by hand. */
     fun stayKeys(c: Context): JSONObject? = if (Prefs.stay(c) && !Prefs.handLocked(c) && exists(c)) Keys.read(c, STAY)?.let { runCatching { JSONObject(it) }.getOrNull() } else null
     fun dropStay(c: Context) = Keys.delete(c, STAY)
-    fun forget(c: Context) { Keys.delete(c, FP); Keys.delete(c, BG); Keys.delete(c, STAY); Keys.dropFinger() }
+    /** Forget or permanent biometric key loss revokes the phone's local meeting authority too. */
+    fun forget(c: Context) {
+        StayAhead.drop()
+        runCatching { WebHost.forgetMeetingIdentity(c) }
+            .onFailure { Plog.i("remember: meeting cleanup failed (${it.javaClass.simpleName})") }
+        Keys.delete(c, FP); Keys.delete(c, BG); Keys.delete(c, STAY); Keys.dropFinger()
+    }
 }
 
 /** The page's current access token (never the refresh token), so the shell can ask vault_probe by itself. */

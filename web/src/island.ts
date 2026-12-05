@@ -6,13 +6,12 @@
 // Private mode: the island shows a mask and "Private mode" with Show instead of the hidden title; a click there comes
 // back as {type:"islandAction", action:"privateOff"} and turns private mode off, and the real task is sent at once.
 import { vaultStore, type Snapshot } from "./core/vault";
-import { calendarSnap, openReplies, settingsData, tabLayoutDoc, todos } from "./core/select";
+import { openReplies, settingsData, tabLayoutDoc, todos } from "./core/select";
+import { calendarMeetings } from "./core/meetingselect";
 import { mailOnSnap } from "./core/mailsnap";
 import { islandMailOk } from "./core/mailopen";
 import { cleanLayout } from "./core/tablayout";
 import { islandMeetings } from "./core/islandaway";
-import { visibleEvents } from "./core/meethide";
-import { meetingEvents } from "./core/calpick";
 import { saveSettings, toggleTodo } from "./core/actions";
 import { clockStart } from "./core/timesave";
 import { workingIdsOf, type Doc, type Reply, type Settings, type Todo } from "./core/model";
@@ -113,9 +112,8 @@ function sync(force = false) {
   shown = islandState({ todos: todos(s) as Doc<Todo>[], settings: st, today: todayISO(), land: landDayNow(s, now), mail, leads, event, now, taskOnly: feature("island-task-only") });   // the literal id, so the feature registry check finds the ask
   // V1.58: the meetings for "Disappear for this meeting" (core/islandaway.ts): the Meetings panel's own calendar copy,
   // the meetings taken off the panel left out. Only ids and times.
-  const cal = calendarSnap(s);
-  const meetEv = meetingEvents(cal ? cal.data.events : [], st.calChoices);   // only calendars set to Meetings (core/calpick.ts)
-  const meets = islandMeetings(visibleEvents(meetEv, st.meetHidden), now);
+  const meetEv = calendarMeetings(s);
+  const meets = islandMeetings(meetEv, now);
   // Pomodoro (V1.58, core/pomodoro.ts): the run with wall clock end times, so the island counts down by itself (ps-mac
   // IslandPomo.swift). Sent with the island off too: the Mac then says it with a pop-up. Sound: the setting, then Do Not Disturb.
   const soundOk = !dndMutes(st.dnd, "sounds", now);

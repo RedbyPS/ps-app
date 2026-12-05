@@ -70,7 +70,7 @@ object Notifier {
             // The Soundboard's timed plays (Soundboard.kt): PS plays the file itself on the alarm stream, so the channel is silent.
             NotificationChannel(Soundboard.RING, "Soundboard timed plays", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "A sound or video you set to play at a time of day. Stop ends it; a loop stops by itself after 10 minutes."; setSound(null, null); enableVibration(false) },
-        ))
+        ) + MeetingReminders.channels(c))
     }
 
     fun nid(id: String) = (id.hashCode() and 0x3fffffff) or 0x40000000
@@ -95,6 +95,7 @@ object Notifier {
     fun card(c: Context, card: JSONObject) {
         if (!can(c)) return
         val id = card.optString("id").take(40).ifEmpty { return }
+        if (id.startsWith("ms:") && MeetingReminders.ownsUpcoming) return
         // Do Not Disturb (Dnd below): the page holds its own cards; this catches the shell's call alarms too.
         if (Dnd.mutes(c, Dnd.kind(id))) return
         // Client emails, lead replies and finished chats ("m:", "n:", "c:", re-sent by the page until dismissed):
@@ -296,7 +297,13 @@ object Notifier {
  */
 object Dnd {
     private fun sp(c: Context) = c.getSharedPreferences("dnd", Context.MODE_PRIVATE)
-    fun set(c: Context, st: JSONObject?) { sp(c).edit().putString("state", (st ?: JSONObject()).toString()).apply() }
+    fun set(c: Context, st: JSONObject?) {
+        val text = (st ?: JSONObject()).toString()
+        val prefs = sp(c)
+        if (prefs.getString("state", null) == text) return
+        prefs.edit().putString("state", text).apply()
+        MeetingReminders.restore(c)
+    }
     fun kind(id: String) = when {
         id.startsWith("m:") -> "mail"
         id.startsWith("c:") -> "chats"
@@ -327,17 +334,27 @@ object Alarms {
         spans = LongArray(list.length() * 2).also { a -> for (i in 0 until list.length()) { val m = list.optJSONObject(i); a[2 * i] = m?.optLong("start") ?: 0; a[2 * i + 1] = m?.optLong("end") ?: 0 } }
     }
 
-    fun set(c: Context, list: JSONArray) {
+    @Synchronized fun set(c: Context, list: JSONArray) {
         val text = list.toString()
         if (!(last.same(text) && Keys.file(c, F).exists())) { Keys.write(c, F, text); last.wrote(text) }
         keep(list)
         arm(c, list)
     }
-    fun restore(c: Context) { Keys.read(c, F)?.let { runCatching { JSONArray(it).also { l -> keep(l); arm(c, l) } } } }
+    @Synchronized fun restore(c: Context) { Keys.read(c, F)?.let { runCatching { JSONArray(it).also { l -> keep(l); arm(c, l) } } } }
+
+    @Synchronized fun clear(c: Context) {
+        spans = null
+        last.forget()
+        Keys.delete(c, F)
+        arm(c, JSONArray())
+        if (!MeetingReminders.ownsUpcoming) cancelUpcoming(c)
+    }
 
     /** Is a real meeting on right now? ("Are you sure" stays quiet then.) Off the main thread. */
     fun inMeeting(c: Context): Boolean {
-        val s = spans ?: (Keys.read(c, F)?.let { runCatching { JSONArray(it) }.getOrNull() } ?: return false).let { keep(it); spans!! }
+        val s = spans ?: synchronized(this) {
+            spans ?: (Keys.read(c, F)?.let { runCatching { JSONArray(it) }.getOrNull() } ?: return false).let { keep(it); spans!! }
+        }
         val now = System.currentTimeMillis()
         for (i in 0 until s.size / 2) if (s[2 * i] <= now && s[2 * i + 1] > now) return true
         return false
@@ -350,6 +367,11 @@ object Alarms {
         sp.getStringSet("ids", emptySet())!!.forEach { am.cancel(Receivers.alarm(c, it)) }
         val now = System.currentTimeMillis()
         val ids = HashSet<String>()
+        if (MeetingReminders.ownsUpcoming) {
+            sp.edit().remove("ids").apply()
+            cancelUpcoming(c)
+            return
+        }
         for (i in 0 until list.length()) {
             val m = list.getJSONObject(i)
             val at = m.optLong("start") - 10 * 60_000
@@ -363,8 +385,14 @@ object Alarms {
         sp.edit().putStringSet("ids", ids).apply()
     }
 
+    private fun cancelUpcoming(c: Context) {
+        val nm = c.getSystemService(NotificationManager::class.java)
+        nm.activeNotifications.filter { it.tag?.startsWith("ms:") == true }.forEach { nm.cancel(it.tag, it.id) }
+    }
+
     /** The alarm went off: find the call in the sealed schedule and say so. */
-    fun fire(c: Context, id: String) {
+    @Synchronized fun fire(c: Context, id: String) {
+        if (MeetingReminders.ownsUpcoming || Nuke.done(c)) return
         val list = Keys.read(c, F)?.let { runCatching { JSONArray(it) }.getOrNull() } ?: return
         for (i in 0 until list.length()) {
             val m = list.getJSONObject(i)

@@ -16,7 +16,7 @@ import { logInbound, mailVerdict, ownAccounts, staleSenders, type MailSender } f
 import { DEFAULT_SETTINGS, uid } from "./model";
 import { OpenCache, mapPool, sameDoc } from "./opencache";
 import { SavedMark } from "./savedmark";
-import { IdLane, WriteWatch, carrySent, checksFirst, inDoubtBase, keepWritten, landedIn, markSent, mergeStale, sentAfterMerge, sentAfterOwn, settleSent, staleEditGone } from "./keepedits";
+import { IdLane, WriteWatch, askServerFirst, carrySent, checksFirst, copyStale, inDoubtBase, keepWritten, landedIn, markSent, mergeRecordEdit, sentAfterMerge, sentAfterOwn, settleSent, staleEditGone } from "./keepedits";
 import { notify } from "./notify";
 import { ownerInviteLink, publicBase, type OwnerInviteRow } from "./ownerInvite";
 import { parseRole } from "./account";
@@ -75,7 +75,7 @@ export const sb = createClient(SB_URL, SB_KEY, {
 });
 
 const OWNER_KINDS = new Set<Kind>(["client", "pprivate", "todo", "meeting", "draft", "settings", "reply", "brief", "calendar", "iemail", "ithread", "agenda", "journal", "quote", "note", "daylog", "screentime", "stline", "cstats", "cpage", "fup", "irep", "msender", "fprog", "fwork", "fit", "psnote", "tzperson", "tzzones", "tablayout", "remind", "fsleep", "squad", "squadask", "squadjoin", "fact", "phonelayout", "phonedev", "rout", "wachat", "srec", "srkey", "rwd", "sqpast", "bgdev", "rcpt", "mhist", "ttime", "ptpl",
-  "sdev", "spair", "sjob", "sjobst", "smsg", "sfile", "sack", "sstat", "scmd", "sidx", "sget", "sgot", "sbudget", "sojob", "sores"]);   // f*: Fitness (core/fitness.ts); s*: Second Computer (core/second.ts)
+  "sdev", "spair", "sjob", "sjobst", "smsg", "sfile", "sack", "sstat", "scmd", "sidx", "sget", "sgot", "sbudget", "sojob", "sores", "meetfire", "meetdismiss"]);   // f*: Fitness (core/fitness.ts); s*: Second Computer (core/second.ts)
 // Offline merge (Fitness, 31 Oct 2026): records two devices may change at the same time (a workout logged
 // on the phone with no signal while the Mac fixes a weight in it) merge instead of the last write winning.
 // A kind with a merger: a remote copy that arrives while this device still has an unsent change of the
@@ -153,9 +153,11 @@ async function kvGet<T>(key: string): Promise<T | undefined> {
     q.onerror = () => rej(q.error);
   });
 }
-async function kvSet(key: string, val: unknown): Promise<void> {
+async function kvSet(key: string, val: unknown, current?: () => boolean): Promise<void> {
+  if (current?.() === false) return;
   if (meta?.local) return localKv.set(key, val);
   const db = await idb();
+  if (current?.() === false) return;
   return new Promise((res, rej) => {
     const t = db.transaction("kv", "readwrite");
     t.objectStore("kv").put(val, key);
@@ -232,7 +234,8 @@ const kRows = (login: string) => `${login}:rows`;
 const kOut = (login: string) => `${login}:outbox`;
 const kLastUser = "last-username";
 
-async function persist(expectedAccount?: string) {
+async function persist(expectedAccount?: string, current?: () => boolean) {
+  if (current?.() === false) return;
   if (expectedAccount != null) {
     if (!meta || meta.userId !== expectedAccount || snap.status !== "unlocked") throw new Error("Vault changed.");
     // Bind disk keys and rows before the first async write. Signing in elsewhere cannot move an in-flight save.
@@ -240,16 +243,17 @@ async function persist(expectedAccount?: string) {
     if (owner.local) { await localKv.setMany([[kMeta(owner.login), owner], [kRows(owner.login), records], [kOut(owner.login), pending]]); return; }
     const sr = saved.snap(rows), so = saved.snap(outbox);
     saved.forget();
-    await kvSet(kMeta(owner.login), owner);
-    await kvSet(kRows(owner.login), records);
-    await kvSet(kOut(owner.login), pending);
-    saved.done(owner.login, sr, so);
+    await kvSet(kMeta(owner.login), owner, current);
+    await kvSet(kRows(owner.login), records, current);
+    await kvSet(kOut(owner.login), pending, current);
+    if (current?.() !== false) saved.done(owner.login, sr, so);
     return;
   }
   if (!meta) return;
   // The local vault: meta, records and unsaved changes in ONE transaction (on this device it is the only copy).
   if (meta.local) { await localKv.setMany([[kMeta(meta.login), meta], [kRows(meta.login), Object.fromEntries(rows)], [kOut(meta.login), Object.fromEntries(outbox)]]); return; }
-  await kvSet(kMeta(meta.login), meta);
+  await kvSet(kMeta(meta.login), meta, current);
+  if (current?.() === false) return;
   // PS 1.80 (core/savedmark.ts): on the phone, a save with no record changed since the last save skips the records.
   if (ONE_PAGE && meta && saved.same(meta.login, rows, outbox)) return;
   if (!meta) return;
@@ -259,9 +263,9 @@ async function persist(expectedAccount?: string) {
   const login = meta.login, records = Object.fromEntries(rows), pending = Object.fromEntries(outbox);
   const sr = saved.snap(rows), so = saved.snap(outbox);
   saved.forget();   // until both are on disk, nothing counts as saved
-  await kvSet(kRows(login), records);
-  await kvSet(kOut(login), pending);
-  saved.done(login, sr, so);
+  await kvSet(kRows(login), records, current);
+  await kvSet(kOut(login), pending, current);
+  if (current?.() !== false) saved.done(login, sr, so);
 }
 // The phone app is the only page on its vault copy (no second tab writing the same copy), so only there.
 const ONE_PAGE = import.meta.env.MODE === "gos";
@@ -324,13 +328,15 @@ async function fetchWsKeys(userId: string) {
 // is unchanged, and the scope rule below runs on every rebuild, cached or not.
 const opened = new OpenCache<CryptoKey>();
 /** `cached`: rebuildDocs only. The merges below always get a fresh copy, so a merger can never change a cached record. */
-async function decryptRow(r: Row, cached = false): Promise<Doc | null> {
+async function decryptRow(r: Row, cached = false, current?: () => boolean): Promise<Doc | null> {
+  if (current?.() === false) return null;
   const key = r.workspace_id ? WKS.get(r.workspace_id) : VK;
   if (!key) { undecryptable.add(r.id); return null; }
   try {
     let p = cached ? opened.get(r.id, r.ct, r.workspace_id, key) as { kind: Kind; data: unknown } | undefined : undefined;
     if (!p) {
       p = await C.decryptJson<{ kind: Kind; data: unknown }>(key, r.ct, C.aad.record(r.id, r.workspace_id));
+      if (current?.() === false) return null;
       // Only while that key is still the vault's (a lock meanwhile clears the keys: nothing is kept after it).
       if (cached && key === (r.workspace_id ? WKS.get(r.workspace_id) : VK)) opened.set(r.id, r.ct, r.workspace_id, key, p);
     }
@@ -339,7 +345,7 @@ async function decryptRow(r: Row, cached = false): Promise<Doc | null> {
     if (!scopeOk(p.kind, r)) return null;
     return { id: r.id, ws: r.workspace_id, kind: p.kind, data: p.data, author: r.author_id, updatedAt: r.updated_at };
   } catch {
-    undecryptable.add(r.id);
+    if (current?.() !== false) undecryptable.add(r.id);
     return null;
   }
 }
@@ -370,10 +376,14 @@ function scopeOk(kind: Kind, r: Row): boolean {
   return true;
 }
 
-async function loadWsKeys(list: { workspace_id: string; wrapped_key: string }[]) {
+async function loadWsKeys(list: { workspace_id: string; wrapped_key: string }[], current?: () => boolean) {
   for (const w of list) {
+    if (current?.() === false) return;
     if (WKS.has(w.workspace_id)) continue;
-    try { WKS.set(w.workspace_id, await C.unwrapKey(VK!, w.wrapped_key, C.aad.wk(w.workspace_id))); } catch { /* not ours */ }
+    try {
+      const key = await C.unwrapKey(VK!, w.wrapped_key, C.aad.wk(w.workspace_id));
+      if (current?.() !== false) WKS.set(w.workspace_id, key);
+    } catch { /* not ours */ }
   }
 }
 
@@ -382,9 +392,10 @@ async function loadWsKeys(list: { workspace_id: string; wrapped_key: string }[])
 const writes = new WriteWatch();
 const putLane = new IdLane();
 let rebuildSeq = 0, rebuiltSeq = 0;
-async function rebuildDocs() {
+async function rebuildDocs(active?: () => boolean) {
   const seq = ++rebuildSeq;
   const account = meta;   // a lock or another account while this ran: its documents never reach the screen
+  const current = () => meta === account && active?.() !== false;
   const written = writes.start();
   const docs = new Map<string, Doc>();
   try {
@@ -393,13 +404,14 @@ async function rebuildDocs() {
     const list: [Row, boolean][] = [];
     for (const r of rows.values()) { const pending = outbox.get(r.id); list.push([pending ?? r, !!pending]); }
     for (const [id, r] of outbox) if (!rows.has(id)) list.push([r, true]);
-    const out = await mapPool(list, 16, ([r]) => decryptRow(r, true));
+    const out = await mapPool(list, 16, ([r]) => decryptRow(r, true, current));
+    if (!current()) return;
     list.forEach(([, pending], i) => { const d = out[i]; if (d) docs.set(d.id, sameDoc(snap.docs.get(d.id), { ...d, pending })); });
     if (VK) opened.keepOnly(new Set(list.map(([r]) => r.id)));
   } finally {
     writes.stop(written);
   }
-  if (meta !== account) return;
+  if (!current()) return;
   if (seq < rebuiltSeq) return;
   rebuiltSeq = seq;
   emit({ docs: keepWritten(docs, snap.docs, written), pendingCount: outbox.size });
@@ -419,7 +431,7 @@ async function finishUnlock(login: string, username: string, userId: string, rol
   let moved: Row[] | null = null;
   if (moveGate && role === "owner" && !red) moved = await moveGate({ target: serverTarget(vk), userId, fresh });
   VK = vk;
-  seen = {}; lastResync = 0; inboxRetry = false;
+  seen = {}; lastResync = 0; recordsNeedRebuild = false; inboxRetry = false;
   const cached = await kvGet<Meta>(kMeta(login));
   markDevice(!!cached && cached.userId === userId && !!cached.lastSync);
   meta = {
@@ -484,7 +496,7 @@ export async function unlockLocal(head: LocalHead, vk: CryptoKey) {
   emit({ status: "busy" });
   try {
     VK = vk;
-    seen = {}; lastResync = 0; inboxRetry = false;
+    seen = {}; lastResync = 0; recordsNeedRebuild = false; inboxRetry = false;
     const login = localLogin(head), userId = localUserId(head);
     markDevice(Date.parse(head.createdAt) < Date.now() - 10 * 60_000);   // a local vault made just now is a brand new device
     const keys: KeysRow = { user_id: userId, kdf: { local: 1 }, wrapped_vk: "", wrapped_vk_recovery: null, recovery_check: null, public_key: null, wrapped_private_key: null };
@@ -956,11 +968,12 @@ export function lock() {
   stopLoops();
   VK = null; inboxPriv = null; WKS.clear(); meta = null; trustedAuthors = null; roleConfirmedFor = null;
   rows = new Map(); outbox = new Map(); undecryptable = new Set(); held.clear(); opened.clear(); saved.forget();
+  latestPull = null; if (freshTimer) { clearTimeout(freshTimer); freshTimer = null; }   // the next vault starts stale
   mailCache = new Map(); mailSkip = new Set(); mailGone = new Set(); sentCache = new Map();
   pkgQueue = []; importing.clear();
-  seen = {}; lastResync = 0; inboxRetry = false;
+  seen = {}; lastResync = 0; recordsNeedRebuild = false; inboxRetry = false;
   blobCache.clear();
-  emit({ status: "locked", docs: new Map(), role: null, red: false, primary: false, userId: null, pendingCount: 0, local: null });
+  emit({ status: "locked", docs: new Map(), role: null, red: false, primary: false, userId: null, pendingCount: 0, syncing: false, local: null });
 }
 
 export async function signOutAndForget() {
@@ -982,7 +995,7 @@ export async function signOutAndForget() {
 async function seedOwner(red: boolean, name?: string) {
   // V1.49: no name at sign up any more. Empty until they give one (G Squad asks for it in plain words); greetings
   // and email drafts read fine without it.
-  await put("settings", { ...DEFAULT_SETTINGS, ...(red ? {} : { ownerName: (name || "").trim().slice(0, 40) }) }, { ws: null });
+  await put("settings", { ...DEFAULT_SETTINGS, ownerName: red ? "Owner" : (name || "").trim().slice(0, 40) }, { ws: null });
   const now = new Date().toISOString();
   // The developer's own first tasks; everyone else starts with one neutral example they can delete.
   const seeds = red ? [
@@ -1330,11 +1343,14 @@ export async function settled(maxMs = 3000): Promise<boolean> {
   return true;
 }
 
-export function put<T>(kind: Kind, data: T, opts: { id?: string; ws?: string | null; expectedAccount?: string } = {}): Promise<string> {
+type PutOptions = { id?: string; ws?: string | null; expectedAccount?: string; current?: () => boolean };
+export function put<T>(kind: Kind, data: T, opts: PutOptions = {}): Promise<string> {
   return track(putRecord(kind, data, opts));
 }
-async function putRecord<T>(kind: Kind, data: T, opts: { id?: string; ws?: string | null; expectedAccount?: string }): Promise<string> {
-  const checkAccount = () => { if (opts.expectedAccount != null && (snap.status !== "unlocked" || snap.userId !== opts.expectedAccount)) throw new Error("Vault changed."); };
+async function putRecord<T>(kind: Kind, data: T, opts: PutOptions): Promise<string> {
+  const checkAccount = () => {
+    if (opts.current?.() === false || (opts.expectedAccount != null && (snap.status !== "unlocked" || snap.userId !== opts.expectedAccount))) throw new Error("Vault changed.");
+  };
   checkAccount();
   if (mirrored()) {
     const id = opts.id ?? uid(), old = snap.docs.get(id);
@@ -1372,6 +1388,7 @@ async function putRecord<T>(kind: Kind, data: T, opts: { id?: string; ws?: strin
   emit({ docs: docsMap });
   try {
     await putLane.run(id, async () => {
+      checkAccount();
       let out: unknown = data, made = base;
       // This device already holds a newer copy than the one this edit was made on: the unsent copy was merged with the
       // server's (mergeInto), or a download landed before the screen caught up. Keep both, never only this edit's copy.
@@ -1379,11 +1396,12 @@ async function putRecord<T>(kind: Kind, data: T, opts: { id?: string; ws?: strin
       const newer = (r: Row | undefined) => !!r && !r.deleted && r.updated_at !== null && (base === null || r.updated_at > base);
       const other = prev ? (newer(prev) ? prev : undefined) : newer(row) ? row : undefined;
       if (existing && other && checksFirst(kind) && (!mergers.has(kind) || kind === "settings")) {
-        const o = await decryptRow(other);
+        const o = await decryptRow(other, false, opts.current);
+        checkAccount();
         if (o && o.kind === kind) {
           out = kind === "settings"
             ? mergeSettings(data as Settings, o.data as Settings, changedSettings(existing.data as Settings, data as Settings), existing.data as Record<string, unknown>)
-            : mergeStale(existing.data, data, o.data);
+            : mergeRecordEdit(kind, existing.data, data, o.data);
           made = other.updated_at;
         }
       }
@@ -1398,17 +1416,19 @@ async function putRecord<T>(kind: Kind, data: T, opts: { id?: string; ws?: strin
   }
   checkAccount();
   if (snap.pendingCount !== outbox.size) emit({ pendingCount: outbox.size });
-  await persist(opts.expectedAccount);
+  await persist(opts.expectedAccount, opts.current);
   checkAccount();
   scheduleFlush();
   return id;
 }
 
-export function remove(id: string, expectedAccount?: string): Promise<void> {
-  return track(removeRecord(id, expectedAccount));
+export function remove(id: string, expectedAccount?: string, current?: () => boolean): Promise<void> {
+  return track(removeRecord(id, expectedAccount, current));
 }
-async function removeRecord(id: string, expectedAccount?: string) {
-  const checkAccount = () => { if (expectedAccount != null && (snap.status !== "unlocked" || snap.userId !== expectedAccount)) throw new Error("Vault changed."); };
+async function removeRecord(id: string, expectedAccount?: string, current?: () => boolean) {
+  const checkAccount = () => {
+    if (current?.() === false || (expectedAccount != null && (snap.status !== "unlocked" || snap.userId !== expectedAccount))) throw new Error("Vault changed.");
+  };
   checkAccount();
   if (mirrored()) {
     if (!snap.docs.has(id)) return;
@@ -1436,6 +1456,7 @@ async function removeRecord(id: string, expectedAccount?: string) {
   emit({ docs: docsMap });
   try {
     await putLane.run(id, async () => {
+      checkAccount();
       const ct = await C.encryptJson(key, { kind: "_deleted", data: null }, C.aad.record(id, existing.ws));
       checkAccount();
       outbox.set(id, { id, workspace_id: existing.ws, author_id: existing.author, ct, deleted: true, updated_at: existing.updatedAt });
@@ -1445,7 +1466,7 @@ async function removeRecord(id: string, expectedAccount?: string) {
   }
   checkAccount();
   if (snap.pendingCount !== outbox.size) emit({ pendingCount: outbox.size });
-  await persist(expectedAccount);
+  await persist(expectedAccount, current);
   checkAccount();
   scheduleFlush();
 }
@@ -1469,22 +1490,36 @@ function holdTimer() {
 // A sync that started more than STUCK_MS ago is never waited on again (requests have a limit, this is
 // the second guard): the next sync runs instead of seeing "already running" forever.
 const STUCK_MS = 90_000;
-let flushing = false, flushAt = 0;
+let flushAccount: Meta | null = null, flushAt = 0;
 async function flush() {
   if (meta?.local) return localFlush();
   if (!meta || !outbox.size || !navigator.onLine) return;
-  if (flushing && Date.now() - flushAt < STUCK_MS) return;
-  // An unsent change of a mergeable record: see the server's copy first (a tiny probe when nothing moved).
-  // Break-it 1.74: only when something can go now (a change held for the storage limit never asks on every try).
-  if (mergeable() && Date.now() - lastPull > 3000 && sendable(outbox.values(), held, Date.now()).length) await pull();
-  if (!meta || !outbox.size) return;
-  flushing = true; flushAt = Date.now();
+  if (flushAccount === meta && Date.now() - flushAt < STUCK_MS) return;
+  const owner = meta, startedAt = Date.now();
+  flushAccount = owner; flushAt = startedAt;
+  const current = () => meta === owner && flushAccount === owner && flushAt === startedAt;
   try {
+    // Own the flush before waiting for the server copy. Reconnect and scheduled sync cannot replay the same queue.
+    const now = Date.now();
+    const ready = sendable(outbox.values(), held, now);
+    const inDoubt = ready.some((r) => r.sent?.includes(r.ct));
+    const mergeFirst = ready.length > 0 && mergeable();
+    const needsPull = inDoubt || (mergeFirst && askServerFirst(accountPull(), now));
+    const requested = needsPull ? pull() : null;
+    // The inbox can flush after its own pull has confirmed records. Neither path needs the inbox to finish.
+    if (requested?.readyAt === null) await requested.beforeInbox;
+    if (!current() || !outbox.size || !navigator.onLine) return;
+    if ((needsPull && copyStale(requested)) || ((inDoubt || mergeFirst) && copyStale(accountPull()))) {
+      flushWhenFresh();
+      return;
+    }
     // The server's answer leaves out the ciphertext (egress): we already hold what we sent.
     const send = async (list: Row[]) => {
+      if (!current()) return [];
       const body = list.map((r) => ({ id: r.id, workspace_id: r.workspace_id, ct: r.ct, deleted: r.deleted }));
       for (const r of list) if (outbox.get(r.id) === r) markSent(r);   // in place, kept with the outbox
-      await persist();   // stored before the request: a page closed mid request still knows what it sent
+      await persist(undefined, current);   // stored before the request: a page closed mid request still knows what it sent
+      if (!current()) return [];
       const { data, error } = await sb.from("records").upsert(body, { onConflict: "id" }).select("id, workspace_id, author_id, deleted, updated_at");
       if (error) throw error;
       const sentCt = new Map(list.map((r) => [r.id, r.ct]));
@@ -1495,13 +1530,13 @@ async function flush() {
     const now0 = Date.now();
     const batch = sendable(outbox.values(), held, now0).slice(0, 200);
     if (!batch.length) { holdTimer(); emit({ pendingCount: outbox.size, syncError: heldWords(held) }); return; }
-    const kinds = new Set(batch.map((r) => String(snap.docs.get(r.id)?.kind ?? "")));
+    const kinds = new Map(batch.map((r) => [r.id, String(snap.docs.get(r.id)?.kind ?? "")]));
     let data: Row[] = [];
     let dropped = 0;
     try {
       data = await send(batch);
     } catch (e) {
-      if (isNetworkError(e)) throw e;
+      if (!current() || isNetworkError(e)) throw e;
       // One bad row must not block the rest: retry one by one and drop rows the server will
       // never accept (eg edits to a client that was destroyed on another device).
       for (const row of batch) {
@@ -1510,13 +1545,14 @@ async function flush() {
         if (outbox.get(row.id) !== row) continue;
         try { data.push(...await send([row])); }
         catch (e2) {
-          if (isNetworkError(e2)) throw e2;
+          if (!current() || isNetworkError(e2)) throw e2;
           const code = (e2 as { code?: string }).code;
           if ((row.workspace_id && !WKS.has(row.workspace_id)) || code === "42501" || code === "23503") { outbox.delete(row.id); dropped++; }
           else if (isQuotaRefusal(e2)) { const h = refusedAgain(held.get(row.id), e2, Date.now()); held.set(row.id, h); console.warn(heldLog(row.id, h, Date.now())); }
         }
       }
     }
+    if (!current()) return;
     if (dropped) console.warn(`vault: dropped ${dropped} change(s) the server refused`);
     for (const r of data) {
       held.delete(r.id);   // it went up: the account has room again
@@ -1529,16 +1565,17 @@ async function flush() {
       const d = snap.docs.get(r.id);
       if (d) d.updatedAt = r.updated_at, d.pending = outbox.has(r.id), d.author = r.author_id;
     }
-    await persist();
+    await persist(undefined, current);
+    if (!current()) return;
     for (const id of [...held.keys()]) if (!outbox.has(id)) held.delete(id);   // sent another way, or deleted
     emit({ pendingCount: outbox.size, syncError: heldWords(held) });
-    if (data.length) pokeSaved(kinds);
+    if (data.length) pokeSaved(new Set(data.map((r) => kinds.get(r.id) ?? "")));
     if (sendable(outbox.values(), held, Date.now()).length) scheduleFlush();
     else holdTimer();
   } catch (e) {
-    emit({ syncError: isNetworkError(e) ? "Offline. Changes are saved on this device and will sync." : String((e as Error).message || e) });
+    if (current()) emit({ syncError: isNetworkError(e) ? "Offline. Changes are saved on this device and will sync." : String((e as Error).message || e) });
   } finally {
-    flushing = false;
+    if (flushAccount === owner && flushAt === startedAt) flushAccount = null;
   }
 }
 
@@ -1693,7 +1730,7 @@ const FOLLOWUP: QueuedPkg["h"] = { kind: "followup", field: "leads", whole: true
 const IREPLIES: QueuedPkg["h"] = { kind: "instantly-replies", field: "replies", whole: true, fn: (p) => applySnapshot("irep", p as Record<string, unknown>) };
 
 const CALENDAR: QueuedPkg["h"] = { kind: "calendar", field: "events", whole: true, fn: (p) => applyCalendar(p as CalendarSnap & { kind?: string }) };
-async function applyCalendar(p: CalendarSnap & { kind?: string }) {
+async function applyCalendar(p: CalendarSnap & { kind?: string }, expectedAccount?: string) {
   // V1.55: another Google calendar the developer linked to one Meetings panel (account "feed:<id>") keeps its own copy beside the
   // usual one; the usual one (his Google calendar, or the Mac's Calendar) replaces only the usual one (core/calfeeds.ts).
   const mine = feedOfAccount(p.account);
@@ -1701,9 +1738,11 @@ async function applyCalendar(p: CalendarSnap & { kind?: string }) {
   const ex = all[0];
   if (ex && calendarNewerFirst(ex, { data: p }) < 0) return;
   const { kind: _k, ...snap } = p;
-  if (ex && JSON.stringify({ ...ex.data, at: "" }) === JSON.stringify({ ...snap, at: "" })) { for (const old of all.slice(1)) await remove(old.id); return; }
-  const rid = await put<CalendarSnap>("calendar", snap, { id: ex?.id, ws: null });
-  for (const old of all.slice(1)) await remove(old.id);
+  if (ex && JSON.stringify({ ...ex.data, at: "" }) === JSON.stringify({ ...snap, at: "" })) { for (const old of all.slice(1)) await remove(old.id, expectedAccount); return; }
+  const rid = await put<CalendarSnap>("calendar", snap, { id: ex?.id, ws: null, expectedAccount });
+  for (const old of all.slice(1)) await remove(old.id, expectedAccount);
+  const current = vaultStore.get();
+  if (expectedAccount !== undefined && (current.status !== "unlocked" || current.userId !== expectedAccount)) return;
   await flush();
   if (outbox.has(rid)) throw new Error("not on the server yet");
   // No "Calendar refreshed" pop-up any more (4 Nov 2026): the calendar now arrives within a minute of every change,
@@ -1718,15 +1757,17 @@ async function applyCalendar(p: CalendarSnap & { kind?: string }) {
 type Probe = { r: string | null; rfp: string | null; i: string | null; k: string | null };
 let seen: Partial<Probe> = {};       // the last probe values each part was brought up to date with
 let lastResync = 0;                  // full id list check (rows committed out of order, hard deletes)
+let recordsNeedRebuild = false;      // a pull can update rows and then be replaced before publishing the documents
 let inboxRetry = false;              // a package failed or waits for its records: look again on the next pull
 type Stamp = { id: string; updated_at: string | null; deleted: boolean };
 
-async function listStamps(since: string | null): Promise<Stamp[]> {
+async function listStamps(since: string | null, current?: () => boolean): Promise<Stamp[]> {
   const out: Stamp[] = [];
   for (let page = 0; page < 100; page++) {
     let q = sb.from("records").select("id, updated_at, deleted").order("updated_at").order("id").range(page * 1000, page * 1000 + 999);
     if (since) q = q.gt("updated_at", since);
     const { data, error } = await q;
+    if (current?.() === false) return [];
     if (error) throw error;
     out.push(...((data || []) as Stamp[]));
     if ((data || []).length < 1000) break;
@@ -1734,36 +1775,42 @@ async function listStamps(since: string | null): Promise<Stamp[]> {
   return out;
 }
 
-async function pullRecords(full: boolean): Promise<boolean> {
-  let cursor = meta!.cursor;
+async function pullRecords(full: boolean, account: Meta, current: () => boolean): Promise<boolean> {
+  let cursor = account.cursor;
   // One fixed window (5s overlap for rows committed out of order), totally ordered, ids and times only.
-  const stamps = await listStamps(full || !cursor ? null : new Date(Date.parse(cursor) - 5000).toISOString());
+  const stamps = await listStamps(full || !cursor ? null : new Date(Date.parse(cursor) - 5000).toISOString(), current);
+  if (!current()) return false;
   const want = stamps.filter((s) => { const o = rows.get(s.id); return !o || o.updated_at !== s.updated_at || o.deleted !== s.deleted; }).map((s) => s.id);
   let changed = false;
   for (let i = 0; i < want.length; i += 100) {
     const { data, error } = await sb.from("records").select("id, workspace_id, author_id, ct, deleted, updated_at").in("id", want.slice(i, i + 100));
+    if (!current()) return false;
     if (error) throw error;
     for (const r of (data || []) as Row[]) {
       const old = rows.get(r.id);
-      if (!old || old.ct !== r.ct || old.deleted !== r.deleted) changed = true;
-      rows.set(r.id, r);
+      if (!old || old.ct !== r.ct || old.deleted !== r.deleted) changed = recordsNeedRebuild = true;
       // PS 1.68: a task another device deleted (or moved to Dimension X) after the copy this device's unsent edit was made
       // on: the edit is dropped, or sending it would bring the task back and it would be in two places (core/dimxmove.ts).
       // Break-it 1.74: for every kind a person edits, not only tasks (core/keepedits.ts staleEditGone).
       const mine = outbox.get(r.id), kind = snap.docs.get(r.id)?.kind;
-      if (mine && staleEditGone(kind, !!kind && mergers.has(kind), { deleted: mine.deleted, base: mine.updated_at }, r)) { outbox.delete(r.id); changed = true; }
+      // The write may have arrived even if the phone lost its reply. Exact ciphertext identifies that queued copy.
+      if (mine && ((mine.ct === r.ct && mine.deleted === r.deleted) || staleEditGone(kind, !!kind && mergers.has(kind), { deleted: mine.deleted, base: mine.updated_at }, r))) {
+        outbox.delete(r.id); held.delete(r.id); changed = recordsNeedRebuild = true;
+      }
       // A write of it still on its way (put encrypting) is merged too, once it is in the outbox (same lane).
-      if ((outbox.has(r.id) || !putLane.idle(r.id)) && !r.deleted && (!old || old.ct !== r.ct)) await mergeInto(r, old);
+      if ((outbox.has(r.id) || !putLane.idle(r.id)) && !r.deleted && (!old || old.ct !== r.ct)) await mergeInto(r, old, current);
+      else rows.set(r.id, r);
+      if (!current()) return false;
     }
   }
   for (const s of stamps) if (s.updated_at && (!cursor || s.updated_at > cursor)) cursor = s.updated_at;
   if (full) {
     // Rows removed on the server (an owner hard delete) leave this device too.
     const live = new Set(stamps.map((s) => s.id));
-    for (const id of [...rows.keys()]) if (!live.has(id) && !outbox.has(id)) { rows.delete(id); changed = true; }
+    for (const id of [...rows.keys()]) if (!live.has(id) && !outbox.has(id)) { rows.delete(id); changed = recordsNeedRebuild = true; }
     lastResync = Date.now();
   }
-  meta!.cursor = cursor;
+  account.cursor = cursor;
   return changed;
 }
 
@@ -1771,18 +1818,20 @@ async function pullRecords(full: boolean): Promise<boolean> {
  *  `base`: the server's copy this device had before (the one its change was made on). A kind with its own merger uses
  *  it; every other kind keeps what this device changed since `base` and takes the rest from the server (PS 1.74,
  *  core/keepedits.ts mergeStale). It used to send its whole copy, which put back everything the other device changed. */
-async function mergeInto(remote: Row, base?: Row) {
+async function mergeInto(remote: Row, base: Row | undefined, active: () => boolean) {
+  const current = () => active() && rows.get(remote.id) === base;
   // Break-it 1.74: in the record's own lane, so a put of it never overlaps a merge (a put that picked its copy before the
   // merge landed wrote its unmerged copy over it, and no later download merged it again: the other device's change was
   // gone with the next send).
   await putLane.run(remote.id, async () => {
-    const mine = outbox.get(remote.id);
-    if (!mine || mine.deleted || mine.ct === remote.ct) return;
-    const inDoubt = [...(mine.sent ?? [])];   // copied now: an answer landing meanwhile never changes what this merge uses
-    const own = inDoubt.includes(remote.ct) || !!mine.past?.includes(remote.ct);   // settled sends: only known, never merged from
+    if (!current()) return;
     try {
-      const a = await decryptRow(mine);
-      if (!a) return;
+      const mine = outbox.get(remote.id);
+      if (!mine || mine.deleted || mine.ct === remote.ct) return;
+      const inDoubt = [...(mine.sent ?? [])];   // copied now: an answer landing meanwhile never changes what this merge uses
+      const own = inDoubt.includes(remote.ct) || !!mine.past?.includes(remote.ct);   // settled sends: only known, never merged from
+      const a = await decryptRow(mine, false, current);
+      if (!current() || !a) return;
       const fn = mergers.get(a.kind);
       // This device's own earlier send, whose answer was lost: what is unsent now was made on top of it. Never merged
       // (that would bring back what was changed since); it is the copy the unsent one is made on now.
@@ -1790,27 +1839,32 @@ async function mergeInto(remote: Row, base?: Row) {
         if (outbox.get(remote.id) === mine) outbox.set(a.id, { ...mine, updated_at: remote.updated_at, ...sentAfterOwn(mine, remote.ct) });
         return;
       }
-      const b = await decryptRow(remote);
-      if (!b || a.kind !== b.kind) return;
+      const b = await decryptRow(remote, false, current);
+      if (!current() || !b || a.kind !== b.kind) return;
       let data: unknown;
       const seen: string[] = [];   // sends the server's copy shows arrived (core/keepedits.ts landedIn)
       if (fn) {
-        const old = a.kind === "settings" && base && !base.deleted ? await decryptRow(base) : undefined;
+        const old = a.kind === "settings" && base && !base.deleted ? await decryptRow(base, false, current) : undefined;
+        if (!current()) return;
         data = fn(a.data, b.data, old?.kind === a.kind ? old.data : undefined);
       }
       else {
         if (!checksFirst(a.kind) || !base || base.deleted) return;   // no copy it was made on: as before
-        const o = await decryptRow(base);
-        if (!o || o.kind !== a.kind) return;
+        const o = await decryptRow(base, false, current);
+        if (!current() || !o || o.kind !== a.kind) return;
         // A send of this device still in doubt (its answer was lost) may be what the server built on: start from it there.
         const sent: unknown[] = [];
-        for (const ct of inDoubt) { const x = await decryptRow({ ...mine, ct }); if (x && x.kind === a.kind) { sent.push(x.data); if (landedIn(o.data, x.data, b.data)) seen.push(ct); } }
-        data = mergeStale(sent.length ? inDoubtBase(o.data, sent, b.data) : o.data, a.data, b.data);
+        for (const ct of inDoubt) {
+          const x = await decryptRow({ ...mine, ct }, false, current);
+          if (!current()) return;
+          if (x && x.kind === a.kind) { sent.push(x.data); if (landedIn(o.data, x.data, b.data)) seen.push(ct); }
+        }
+        data = mergeRecordEdit(a.kind, sent.length ? inDoubtBase(o.data, sent, b.data) : o.data, a.data, b.data);
       }
       const key = a.ws ? WKS.get(a.ws) : VK;
       if (!key) return;
       const ct = await C.encryptJson(key, { kind: a.kind, data }, C.aad.record(a.id, a.ws));
-      if (outbox.get(remote.id) !== mine) return;   // sent meanwhile: the server has it, leave it
+      if (!current() || outbox.get(remote.id) !== mine) return;
       if (fn && a.kind !== "settings") { outbox.set(a.id, { ...mine, ct }); return; }
       // Now made on the server's copy: the next newer copy merges against this one. Break-it 1.74: the sends in doubt stay
       // known (one may still be on its way and land after this copy; it comes down later as this device's own, never as
@@ -1821,56 +1875,147 @@ async function mergeInto(remote: Row, base?: Row) {
       const cur = writes.busyWith(a.id) ? undefined : snap.docs.get(a.id);   // a write on its way merges it itself (put)
       if (cur) { const docsMap = new Map(snap.docs); docsMap.set(a.id, { ...cur, data, updatedAt: remote.updated_at, pending: true }); emit({ docs: docsMap }); }
     } catch { /* leave the unsent copy as it is */ }
+    finally {
+      // Keep the old base if a replacement pull interrupted the merge. It still needs to reconcile this row.
+      if (current()) rows.set(remote.id, remote);
+    }
   });
 }
 
-let pulling = false, pullAt = 0;
-const pullStuck = () => pulling && Date.now() - pullAt >= STUCK_MS;
-async function pull() {
-  if (!meta || meta.local || !navigator.onLine) return;
-  if (pulling && !pullStuck()) return;
-  pulling = true; pullAt = Date.now();
-  lastPull = Date.now();
+type PullRun = {
+  account: Meta;
+  startedAt: number;
+  readyAt: number | null;   // ciphertext and pending writes reconciled, safe to send
+  snapshotReady: boolean;  // decrypted documents published, safe for task readers
+  beforeInbox: Promise<void>;
+  running: boolean;
+  readingInbox?: boolean;
+  reportsSync?: boolean;
+  done: Promise<void>;
+};
+let latestPull: PullRun | null = null;
+const accountPull = () => latestPull?.account === meta ? latestPull : null;
+/** A send after going offline has to check records even if they were recently confirmed before disconnect. */
+function invalidateRecordRead() {
+  const active = accountPull();
+  if (!active) return;
+  if (active.readingInbox) inboxRetry = true;
+  if (active.running) latestPull = null;
+  else active.readyAt = null;
+}
+let freshTimer: number | null = null;
+/** A change held by the flush gate above: tried again shortly (the download it waits for brings the server's copy in). */
+function flushWhenFresh() {
+  if (freshTimer) return;
+  freshTimer = window.setTimeout(() => { freshTimer = null; void flush(); }, accountPull()?.running ? 1500 : 10_000);
+}
+const pullStuck = (run: PullRun) => Date.now() - run.startedAt >= STUCK_MS;
+/** Join the current account's download, or start a replacement if it is stuck. Only the current run can publish. */
+function pull(refresh = false): PullRun | null {
+  if (!meta || meta.local || !navigator.onLine) return null;
+  const active = accountPull();
+  if (!refresh && active?.running && !pullStuck(active)) return active;
+  if (active?.readingInbox) inboxRetry = true;
+  let finishBeforeInbox!: () => void;
+  const beforeInbox = new Promise<void>((resolve) => { finishBeforeInbox = resolve; });
+  const run: PullRun = { account: meta, startedAt: Date.now(), readyAt: null, snapshotReady: false, beforeInbox,
+    running: true, reportsSync: active?.running && active.reportsSync, done: Promise.resolve() };
+  latestPull = run;
+  lastPull = run.startedAt;
+  run.done = pullNow(run, finishBeforeInbox);
+  return run;
+}
+/** True until the latest pull has published its task snapshot. Local vaults have only one copy. */
+export function syncStale(): boolean {
+  if (!meta || meta.local) return false;
+  return !accountPull()?.snapshotReady;
+}
+/** Wait for a published snapshot. A max age of zero asks the server again even if a previous pull just finished. */
+export async function freshCopy(maxAge = 30_000, timeout = 15_000): Promise<boolean> {
+  if (!meta || meta.local) return true;
+  const account = meta, recent = accountPull();
+  if (maxAge > 0 && recent?.snapshotReady && recent.readyAt !== null && Date.now() - recent.readyAt <= maxAge) return true;
+  const requested = pull(maxAge === 0);
+  if (!requested) {
+    if (maxAge === 0) invalidateRecordRead();
+    return false;
+  }
+  let t = 0;
+  await Promise.race([requested.beforeInbox, new Promise<void>((r) => { t = window.setTimeout(r, timeout); })]);
+  window.clearTimeout(t);
+  if (meta === account && maxAge === 0 && !navigator.onLine) {
+    invalidateRecordRead();
+    return false;
+  }
+  return meta === account && !syncStale();
+}
+async function pullNow(run: PullRun, finishBeforeInbox: () => void) {
+  const { account } = run;
+  const current = () => meta === account && latestPull === run;
   try {
     const { data: s } = await sb.auth.getSession();
-    if (!s.session) { emit({ syncError: "Signed out on the server. Lock and unlock to reconnect." }); return; }
+    if (!current()) return;
+    if (!s.session || s.session.user.id !== account.userId) { emit({ syncError: "Signed out on the server. Lock and unlock to reconnect." }); return; }
     const { data: pd, error: pe } = await sb.rpc("vault_probe");
+    if (!current()) return;
     // Older database without the probe: behave as if everything changed.
     const p: Probe = pe || !pd ? { r: null, rfp: null, i: null, k: null } : pd as Probe;
     const fresh = (v: string | null, old: string | null | undefined) => v === null || v !== old;
     let changed = false;
     if (fresh(p.k, seen.k)) {
-      const wsList = await fetchWsKeys(meta.userId);
+      const wsList = await fetchWsKeys(account.userId);
+      if (!current()) return;
       const before = WKS.size;
-      await loadWsKeys(wsList);
-      meta.wsKeys = wsList;
+      await loadWsKeys(wsList, current);
+      if (!current()) return;
+      account.wsKeys = wsList;
       changed = WKS.size !== before;
       seen.k = p.k ?? undefined;
     }
     if (fresh(p.rfp, seen.rfp)) {
       // The fingerprint moved but the newest time did not: a row landed out of order or vanished. Check every id.
-      const full = !meta.cursor || (p.r !== null && p.r === seen.r) || Date.now() - lastResync > 6 * 3_600_000;
-      changed = (await pullRecords(full)) || changed;
+      const full = !account.cursor || (p.r !== null && p.r === seen.r) || Date.now() - lastResync > 6 * 3_600_000;
+      changed = (await pullRecords(full, account, current)) || changed;
+      if (!current()) return;
       seen.r = p.r ?? undefined; seen.rfp = p.rfp ?? undefined;
     }
+    // The server's records are in (or the probe says nothing moved): changes made on this copy may go up now (flush), and this
+    // pull's own inbox step below may send without waiting for itself.
+    run.readyAt = Date.now();
+    if (changed || recordsNeedRebuild || undecryptable.size) await rebuildDocs(current);
+    if (!current()) return;
+    recordsNeedRebuild = false;
+    run.snapshotReady = true;
+    finishBeforeInbox();
+
     // The sealed inbox (Gmail, Telegram, Fireflies, Instantly, calendar, follow-ups, Claude's packages) is the developer's
     // only: sealed to his key and developer-only by RLS. Other owners never even ask for it (egress), unless they switched on
     // Client emails (core/mailswitch.ts): the primary owner of their own project, whose own functions sealed it to their own key.
-    if ((meta.red || (meta.primary && mailOnSnap(snap))) && (fresh(p.i, seen.i) || inboxRetry)) {
+    let inboxChanged = false;
+    if ((account.red || (account.primary && mailOnSnap(snap))) && (fresh(p.i, seen.i) || inboxRetry)) {
       inboxRetry = false;
-      const r = await pullInbox();
-      changed = r.changed || changed;
+      run.readingInbox = true;
+      const r = await pullInbox(current);
+      if (!current()) return;
+      run.readingInbox = false;
+      inboxChanged = r.changed;
       if (r.ok) seen.i = p.i ?? undefined;
     }
-    meta.lastSync = new Date().toISOString();
-    await persist();
-    if (changed || undecryptable.size) await rebuildDocs();
-    emit({ lastSync: meta.lastSync, syncError: null });
-    if (pkgQueue.length) void runPackages();
+    account.lastSync = new Date().toISOString();
+    await persist(undefined, current);
+    if (!current()) return;
+    if (inboxChanged) await rebuildDocs(current);
+    if (!current()) return;
+    emit({ lastSync: account.lastSync, syncError: null });
+    if (current() && pkgQueue.length) void runPackages();
   } catch (e) {
-    emit({ syncError: isNetworkError(e) ? "Offline. Showing your saved copy." : String((e as Error).message || e) });
+    if (current()) emit({ syncError: isNetworkError(e) ? "Offline. Showing your saved copy." : String((e as Error).message || e) });
   } finally {
-    pulling = false;
+    if (current()) {
+      run.running = false;
+      if (run.reportsSync) emit({ syncing: false });
+    }
+    finishBeforeInbox();
   }
 }
 
@@ -1916,19 +2061,22 @@ export function unmatchedMail(): GmailInbound[] {
   return [...mailCache.values()].map((m) => m.p).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 }
 
-async function deleteInbox(ids: string[]) {
+async function deleteInbox(ids: string[], current?: () => boolean) {
   for (let i = 0; i < ids.length; i += 100) {
+    if (current?.() === false) return;
     const chunk = ids.slice(i, i + 100);
     const { error } = await sb.from("inbox").delete().in("id", chunk);
-    if (!error) chunk.forEach((id) => mailCache.delete(id));
+    if (current?.() !== false && !error) chunk.forEach((id) => mailCache.delete(id));
   }
 }
 
 /** Match cached mail (and any new "The developer sent" markers) to clients and fold it into reply records. Senders on the developer's
  *  "Always notify me" list get a reply record too, with no client (core/mailrules.ts). Every sender is also noted in
  *  its "msender" record for Settings' "Who emails me", written only when a message is new to it. */
-async function processMail(sent: { inboxId: string; p: GmailSent }[] = []): Promise<boolean> {
+async function processMail(sent: { inboxId: string; p: GmailSent }[] = [], active?: () => boolean): Promise<boolean> {
   if (!meta || !VK) return false;
+  const account = meta, current = () => meta === account && active?.() !== false;
+  if (!current()) return false;
   const match = buildMatcher(docs<ClientRec>("client"));
   const rules = docs<Settings>("settings")[0]?.data.mailRules;
   const replyFor = (account: string, threadId: string) =>
@@ -1939,6 +2087,7 @@ async function processMail(sent: { inboxId: string; p: GmailSent }[] = []): Prom
   const own = ownAccounts(snap.docs.values(), inbound.map((m) => m.p.account));
   let wrote = false;
   for (const m of inbound) {
+    if (!current()) return false;
     const ex = replyFor(m.p.account, m.p.threadId);
     const email = parseAddress(m.p.from).email;
     const clientId = clientForInbound(match, m.p, ex?.data, own)
@@ -1947,35 +2096,40 @@ async function processMail(sent: { inboxId: string; p: GmailSent }[] = []): Prom
     const next = applyInbound(ex?.data, m.p, clientId);
     // A thread's record id comes from its account and thread when there is none yet: two devices that both see it first write the
     // SAME record (core/maildedupe.ts), so an email never has two cards.
-    done.set(m.inboxId, next ? await put<Reply>("reply", next, { id: ex?.id ?? await replyIdFor(m.p.account, m.p.threadId), ws: null }) : (ex?.id ?? ""));
+    done.set(m.inboxId, next ? await put<Reply>("reply", next, { id: ex?.id ?? await replyIdFor(m.p.account, m.p.threadId), ws: null, current }) : (ex?.id ?? ""));
   }
+  if (!current()) return false;
   // Who emails me: one small record per sender, changed only when one of their messages is new to it.
   const senders = new Map<string, Doc<MailSender>>();
   for (const d of docs<MailSender>("msender")) if (d.data?.email && !senders.has(d.data.email)) senders.set(d.data.email, d);
   for (const m of inbound) {
+    if (!current()) return false;
     const email = parseAddress(m.p.from).email;
     if (!email || own.has(email)) continue;
     const ex = senders.get(email);
     const next = logInbound(ex?.data, m.p);
     if (!next) continue;
-    const id = await put<MailSender>("msender", next, { id: ex?.id, ws: null });
+    const id = await put<MailSender>("msender", next, { id: ex?.id, ws: null, current });
     senders.set(email, { ...(ex || { id, ws: null, kind: "msender", author: null, updatedAt: null }), id, data: next } as Doc<MailSender>);
     wrote = true;
   }
-  for (const id of staleSenders(snap.docs.values())) { await remove(id); wrote = true; }
+  if (!current()) return false;
+  for (const id of staleSenders(snap.docs.values())) { await remove(id, undefined, current); wrote = true; }
   for (const s of sent) {
+    if (!current()) return false;
     const ex = replyFor(s.p.account, s.p.threadId);
     const next = applySent(ex?.data, s.p);
     if (!ex) { sentCache.set(s.inboxId, s.p); continue; }   // no client thread: keep it for the radar
-    done.set(s.inboxId, next ? await put<Reply>("reply", next, { id: ex.id, ws: null }) : "");
+    done.set(s.inboxId, next ? await put<Reply>("reply", next, { id: ex.id, ws: null, current }) : "");
   }
-  if (!done.size && !wrote) return false;
+  if (!current() || (!done.size && !wrote)) return false;
   await flush();
+  if (!current()) return false;
   // Only remove the sealed copy once its record is safely on the server.
   const del = [...done].filter(([, rid]) => !rid || !outbox.has(rid)).map(([iid]) => iid);
   del.forEach((id) => { mailGone.add(id); mailCache.delete(id); });
-  if (del.length) await deleteInbox(del);
-  return true;
+  if (del.length) await deleteInbox(del, current);
+  return current();
 }
 
 /** Re-run matching after a client's addresses change (no network unless something matches). */
@@ -1993,10 +2147,10 @@ function handlerReady(src: string) {
 const PKG_SOURCES = new Set(["import", "ops", "ops2", "ops3", "followup", "instantly-replies", "instantly-hook", "instantly", "instantly2", "calendar", "telegram", "fireflies", "whatsapp"]);
 /** V1.55: "calendar:<feed>" is one more Google calendar linked to one Meetings panel (calendar-inbox pollFeed). */
 const pkgSource = (src: string) => (isFeedSource(src) ? "calendar" : src);
-async function pullInbox(): Promise<{ changed: boolean; ok: boolean }> {
+async function pullInbox(current: () => boolean): Promise<{ changed: boolean; ok: boolean }> {
   if (!inboxPriv) return { changed: false, ok: true };
   const { data: list, error: listErr } = await sb.from("inbox").select("id, source, created_at").order("created_at");
-  if (listErr || !list) return { changed: false, ok: false };
+  if (!current() || listErr || !list) return { changed: false, ok: false };
   const live = new Set(list.map((r) => r.id));
   let dropped = false;
   for (const id of [...mailCache.keys()]) if (!live.has(id)) { mailCache.delete(id); dropped = true; }
@@ -2010,7 +2164,7 @@ async function pullInbox(): Promise<{ changed: boolean; ok: boolean }> {
   const data: { id: string; source: string; sealed: string; created_at: string }[] = [];
   for (let i = 0; i < want.length; i += 100) {
     const { data: part, error } = await sb.from("inbox").select("id, source, sealed, created_at").in("id", want.slice(i, i + 100).map((r) => r.id));
-    if (error) return { changed: dropped, ok: false };
+    if (!current() || error) return { changed: dropped, ok: false };
     data.push(...(part || []));
   }
   data.sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -2018,13 +2172,15 @@ async function pullInbox(): Promise<{ changed: boolean; ok: boolean }> {
   const sent: { inboxId: string; p: GmailSent }[] = [];
   let mailNew = false;
   for (const item of data) {
+    if (!current()) return { changed: dropped, ok: false };
     if (MAIL_SOURCES.has(item.source)) {
       try {
         const p = await C.openSealed<GmailInbound | GmailSent>(inboxPriv, item.sealed);
+        if (!current()) return { changed: dropped, ok: false };
         if (p.kind === "gmail-sent") sent.push({ inboxId: item.id, p });
         else if (p.kind === "gmail") { mailCache.set(item.id, { inboxId: item.id, p }); mailNew = true; }
         else mailSkip.add(item.id);
-      } catch { mailSkip.add(item.id); }
+      } catch { if (current()) mailSkip.add(item.id); }
       continue;
     }
     // "ops2" = edit packages that need this version (tasks, documents). Older app versions
@@ -2065,6 +2221,7 @@ async function pullInbox(): Promise<{ changed: boolean; ok: boolean }> {
     if (item.source !== "fireflies") continue; // unknown package types are left alone
     try {
       const p = await C.openSealed<any>(inboxPriv, item.sealed);
+      if (!current()) return { changed: dropped, ok: false };
       const ffId = p.id ? String(p.id) : null;
       if (ffId && [...snap.docs.values()].some((d) => d.kind === "meeting" && (d.data as { ffId?: string }).ffId === ffId)) {
         await sb.from("inbox").delete().eq("id", item.id);
@@ -2075,13 +2232,14 @@ async function pullInbox(): Promise<{ changed: boolean; ok: boolean }> {
         title: p.title || "Meeting", date: p.date ? new Date(p.date).toISOString() : item.created_at,
         url: p.url || null, overview: p.overview || null, actionItems, bullets: p.bullets || null,
         participants: p.participants || [], source: "fireflies", clientId: null, addedToTodo: [], ffId,
-      }, { ws: null });
+      }, { ws: null, current });
+      if (!current()) return { changed: dropped, ok: false };
       await flush();
       // Only remove the sealed copy once the meeting is safely stored on the server.
-      if (!outbox.has(mid)) await sb.from("inbox").delete().eq("id", item.id);
-    } catch { inboxRetry = true; /* leave it for next time */ }
+      if (current() && !outbox.has(mid)) await sb.from("inbox").delete().eq("id", item.id);
+    } catch { if (current()) inboxRetry = true; }
   }
-  if (mailNew || sent.length) await processMail(sent);
+  if (current() && (mailNew || sent.length)) await processMail(sent, current);
   return { changed: true, ok: true };
 }
 
@@ -2119,9 +2277,9 @@ export async function refreshCalendar(): Promise<{ ok: boolean; lastOk: string |
 
 /** This Mac's Calendar (core/localcal.ts, ps-mac LocalCalendar.swift) for any account but the developer's: kept in that
  *  person's own vault like the Google copy, written only when an event changed. The developer's account never takes it. */
-export async function saveLocalCalendar(cal: CalendarSnap): Promise<void> {
-  if (snap.status !== "unlocked" || snap.role !== "owner" || snap.red || snap.userId === "dev") return;
-  try { await applyCalendar(cal); } catch { /* offline: the outbox sends it later */ }
+export async function saveLocalCalendar(cal: CalendarSnap, expectedAccount: string): Promise<void> {
+  if (snap.status !== "unlocked" || snap.role !== "owner" || snap.red || snap.userId !== expectedAccount || expectedAccount === "dev") return;
+  try { await applyCalendar(cal, expectedAccount); } catch { /* offline: the outbox sends it later */ }
 }
 
 /** Link Google Calendar (4 Nov 2026): the developer pastes his calendar's "Secret address in iCal format" once. The server
@@ -2188,10 +2346,16 @@ export async function sync() {
   await runSync();
 }
 async function runSync() {
+  const account = meta;
   emit({ syncing: true, online: navigator.onLine });
   await flush();
-  await pull();
-  emit({ syncing: false });
+  if (meta !== account) return;
+  const run = pull();
+  if (run) {
+    run.reportsSync = true;
+    await run.done;
+    if (accountPull() === run && snap.syncing) emit({ syncing: false });
+  } else if (!accountPull()?.running) emit({ syncing: false });
 }
 
 // Poll pacing (egress): the probe is tiny, but there is no reason to ask every few seconds when nothing is
@@ -2209,7 +2373,8 @@ function pace(): number {
 }
 /** A paced pull: does nothing until the next one is due (PS's own 20 s nudge lands here). */
 export function nudge() {
-  if (snap.status !== "unlocked" || (pulling && !pullStuck())) return;
+  const active = accountPull();
+  if (snap.status !== "unlocked" || (active?.running && !pullStuck(active))) return;
   if (localOnly()) { if (outbox.size) void flush(); return; }
   if (Date.now() - lastPull < lowPower.syncEvery(pace())) { if (outbox.size) void flush(); return; }   // PS 1.65 Low power mode: every 4 minutes, still change only
   void runSync();
@@ -2217,7 +2382,7 @@ export function nudge() {
 
 // ---------- loops: sync, auto lock ----------
 function onActivity() { lastActivity = Date.now(); }
-function onOnline() { emit({ online: true }); void runSync(); }
+function onOnline() { invalidateRecordRead(); emit({ online: true }); void runSync(); }
 function onOffline() { emit({ online: false }); }
 function onVisible() { if (document.visibilityState === "visible") { checkAutoLock(); void sync(); void phoneCheck(); } }
 
@@ -2365,7 +2530,7 @@ export function pokeCardsAfterSave() { cardPokeWanted = true; }
 function pokeSaved(kinds: Set<string>) {
   const list = [...kinds];
   const fit = list.some((k) => pokeKinds.has(k)), pl = list.some((k) => phonePokeKinds.has(k));
-  const card = cardPokeWanted;
+  const card = cardPokeWanted || kinds.has("meetfire") || kinds.has("meetdismiss");
   cardPokeWanted = false;
   if (!meta || meta.local || (!fit && !pl && !card)) return;
   if (fit) pokeWhat.add("fit");

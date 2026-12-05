@@ -10,6 +10,7 @@ import type { ClientRec, Settings } from "../core/model";
 import { settingsData } from "../core/select";
 import { saveSettings } from "../core/actions";
 import { accessLog, agentWorkspaceCount, changePassphrase, createAgentInvites, docs, lock, revokeAgent, signOutAndForget, sync } from "../core/vault";
+import { GOS, gos } from "../gos/bridge";
 import { KDF_ITERS, passphraseScore, suggestPassphrase } from "../core/crypto";
 import { parseImportFile, planImport, runImport, type ImportFile, type ImportPlan, type ImportProgress, type ImportResult } from "../core/importer";
 import { Field, Icon, Modal, confirmAsk, copyText, fmtDateTime, toast, todayISO, useVault } from "../ui/kit";
@@ -565,7 +566,7 @@ function DevicePanel() {
   async function forget() {
     if (!confirmAsk("Sign out and remove the offline copy from this device? Anything not yet synced will be lost. You can sign in again any time with your passphrase.")) return;
     setBusy(true);
-    try { await signOutAndForget(); } catch (e) { toast(String((e as Error).message || e)); setBusy(false); }
+    try { if (GOS) gos.forget(); await signOutAndForget(); } catch (e) { toast(String((e as Error).message || e)); setBusy(false); }
   }
   return (
     <section className="panel stack" aria-labelledby="dev-h">

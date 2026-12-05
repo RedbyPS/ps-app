@@ -22,7 +22,7 @@ import { dndMutes } from "./core/dnd";
 import { sleepState } from "./sleepmode/engine";
 import type { Doc, Todo } from "./core/model";
 import {
-  CD_FEATURE, WORDS, answer, cdEffective, cdNow, cdZone, cleanAns, cleanCd, nextRemind, p1Deadline, remAck, remindDue,
+  CD_FEATURE, WORDS, answer, answeredYes, cdEffective, cdNow, cdZone, cleanAns, cleanCd, nextRemind, p1Deadline, remAck, remindDue,
   type CdAns, type CdNow, type CdPrefs,
 } from "./core/daycount";
 
@@ -110,7 +110,13 @@ export function dayAnswer(act: "yes" | "snooze", key?: string | null, checked = 
   if (act === "snooze" && !v.st.asking) return null;   // a snooze only from the card that is up
   if (act === "yes") { const r = countdownYes(end, checked); wake(); return r; }
   dropGate(end);
-  saving = saving.then(() => saveSettings({ cdAns: answer(v.ans, end, act, now) })).catch(() => {});
+  const account = s.userId;
+  if (!account) return null;
+  saving = saving.then(() => saveSettings((cur) => {
+    const ans = cleanAns(cur?.cdAns);
+    if ((ans.end && ans.end > end) || answeredYes(ans, end)) return null;
+    return { cdAns: { ...cur?.cdAns, ...answer(ans, end, act, now), yes: undefined } };
+  }, account)).catch(() => {});
   wake();
   return saving;
 }
@@ -122,7 +128,12 @@ export function dayRemAck(slot?: string | null) {
   const at = slot ? Date.parse(slot) : v.rem ?? NaN;
   if (!Number.isFinite(at)) return;
   if (v.ans.rem && Date.parse(v.ans.rem) >= at) return;
-  saving = saving.then(() => saveSettings({ cdAns: remAck(v.ans, at) })).catch(() => {});
+  const account = s.userId;
+  if (!account) return;
+  saving = saving.then(() => saveSettings((cur) => {
+    const ans = cleanAns(cur?.cdAns);
+    return ans.rem && Date.parse(ans.rem) >= at ? null : { cdAns: remAck({ ...cur?.cdAns, ...ans }, at) };
+  }, account)).catch(() => {});
   wake();
 }
 /** From the Mac's island: {type:"islandAction", action:"dayEnd"|"dayRem", id}. id: "yes|<iso>", "snooze|<iso>" or the reminder's ISO. */

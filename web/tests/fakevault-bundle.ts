@@ -16,9 +16,9 @@ export async function bundle(lines: string[]) {
   const vaultShim = join(dir, "vault.ts"), entry = join(dir, "entry.ts"), out = join(dir, "out.mjs");
   const vaultSrc = readFileSync(join(root, "src/core/vault.ts"), "utf8");
   const names = [...vaultSrc.matchAll(/^export (?:async )?(?:function|const|let|class) ([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
-  const mine = new Set(["vaultStore", "doc", "docs", "put", "remove", "settled", "NEEDS_SYNC", "sb", "PROJECT", "PROJECT_HANDLE", "BASE"]);
+  const mine = new Set(["vaultStore", "doc", "docs", "put", "remove", "settled", "freshCopy", "NEEDS_SYNC", "sb", "PROJECT", "PROJECT_HANDLE", "BASE"]);
   writeFileSync(vaultShim, `
-export const F = { snap: null, subs: new Set(), puts: 0, failPuts: false, failKind: null };
+export const F = { snap: null, subs: new Set(), puts: 0, failPuts: false, failKind: null, beforePut: null, freshCopy: null };
 let n = 0;
 const set = (docs) => { F.snap = { ...F.snap, docs }; F.subs.forEach((f) => f()); };
 export function load(list, extra = {}) {
@@ -30,18 +30,22 @@ export function doc(id) { return F.snap.docs.get(id); }
 export function docs(kind) { return [...F.snap.docs.values()].filter((d) => d.kind === kind); }
 export async function put(kind, data, o = {}) {
   await new Promise((r) => setTimeout(r, 1));   // encrypting takes a moment
+  F.beforePut?.(kind, data);
+  if (o.expectedAccount != null && (F.snap.status !== "unlocked" || F.snap.userId !== o.expectedAccount)) throw new Error("Vault changed.");
   if (F.failPuts && (!F.failKind || F.failKind === kind)) throw new Error("Saving failed: the fixture refused it.");
   F.puts++;
   const id = o.id ?? "rec-" + (++n);
   set(new Map(F.snap.docs).set(id, { id, kind, ws: o.ws ?? null, author: null, updatedAt: new Date().toISOString(), data: JSON.parse(JSON.stringify(data)) }));
   return id;
 }
-export async function remove(id) {
+export async function remove(id, expectedAccount) {
   await new Promise((r) => setTimeout(r, 1));
+  if (expectedAccount != null && (F.snap.status !== "unlocked" || F.snap.userId !== expectedAccount)) throw new Error("Vault changed.");
   if (F.failPuts && (!F.failKind || F.failKind === "remove")) throw new Error("Removing failed: the fixture refused it.");
   const m = new Map(F.snap.docs); m.delete(id); set(m);
 }
 export async function settled() {}
+export async function freshCopy() { return (await F.freshCopy?.()) ?? true; }
 export const NEEDS_SYNC = "This needs sync.";
 export const sb = new Proxy({}, { get: () => () => ({}) });
 export const PROJECT = { url: "", key: "", red: true }; export const PROJECT_HANDLE = "fixture"; export const BASE = "/client/";

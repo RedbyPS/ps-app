@@ -214,14 +214,17 @@ struct TimerMiddle: View {
     let f = DateFormatter(); f.timeStyle = .short; f.dateStyle = .none
     let when = "\(f.string(from: Date(timeIntervalSince1970: mt.start / 1000))) to \(f.string(from: Date(timeIntervalSince1970: mt.end / 1000)))"
     return HStack(spacing: 12) {
-      ZStack { Circle().fill(blue.opacity(0.22)); Image(systemName: "video.fill").font(.system(size: 13, weight: .bold)).foregroundColor(blue) }
-        .frame(width: 36, height: 36)
+      Button { IslandTimers.shared.copyMeetingLink(mt.link) } label: {
+        ZStack { Circle().fill(blue.opacity(0.22)); Image(systemName: "video.fill").font(.system(size: 13, weight: .bold)).foregroundColor(blue) }
+          .frame(width: 36, height: 36)
+      }.buttonStyle(.plain).disabled(mt.link == nil).accessibilityLabel("Copy meeting link")
       VStack(alignment: .leading, spacing: 2) {
         Text(mt.title).font(.system(size: 14, weight: .bold)).foregroundColor(fg).lineLimit(1)
         Text(when).font(.system(size: 12, weight: .medium)).foregroundColor(dim).lineLimit(1)
       }
       Spacer(minLength: 4)
       if let l = mt.link {
+        Button("Copy Link") { IslandTimers.shared.copyMeetingLink(l) }.buttonStyle(.plain).font(.system(size: 11, weight: .semibold))
         Button(action: { open(l) }) {
           Text(TimersCore.wJoin).font(.system(size: 12.5, weight: .bold)).padding(.horizontal, 13).padding(.vertical, 5)
             .background(blue).foregroundColor(.black).clipShape(Capsule())
@@ -454,10 +457,10 @@ final class IslandTimers {
   }
 
   // ---------- the bubble and the island's buttons ----------
-  /// A click on the bubble: Join opens the meeting; otherwise the meeting opens in the island for 10 seconds.
+  /// The meeting icon copies its link. If it has no link, tapping opens the details for 10 seconds.
   func tapBubble(_ b: TBubble) {
-    guard case .meet(let mode, let mt) = b else { return }
-    if mode == "join", let l = mt.link { openLink(l); return }
+    guard !Protected.front, !PrivateHold.shared.on, case .meet(_, let mt) = b else { return }
+    if let link = mt.link { copyMeetingLink(link); return }
     meetTimer?.cancel()
     withAnimation(.spring(response: 0.45, dampingFraction: 0.66)) { model.meetOpen = mt }
     Island.shared.timersChanged()
@@ -472,8 +475,13 @@ final class IslandTimers {
     Island.shared.timersChanged()
   }
   func openLink(_ l: String?) {
-    guard let s = TimersCore.openableLink(l), let u = URL(string: s) else { return }
+    guard !Protected.front, !PrivateHold.shared.on, let s = TimersCore.openableLink(l), let u = URL(string: s) else { return }
     if !test { NSWorkspace.shared.open(u) }
     closeMeet()
+  }
+
+  func copyMeetingLink(_ link: String?) {
+    guard let link = MeetingReminderRules.link(link) else { return }
+    MeetingReminders.copy(link)
   }
 }

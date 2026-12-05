@@ -12,6 +12,8 @@ import { FRIEND_BASE, GET_MAC_URL, GET_PHONE_URL, friendExpired } from "../core/
 import { vaultStore } from "../core/vault";
 import { settingsData } from "../core/select";
 import { useVault } from "../ui/kit";
+import { isRedAccount } from "../core/account";
+import { squadNameFromSettings } from "../core/squadauto";
 import { sfx } from "../ui/sfx";
 import { PS } from "../ps";
 import { squadOp, useSquad } from "../squad/mirror";
@@ -197,7 +199,8 @@ export function FriendJoinCard() {
         : dr === "expired" ? { state: "expired" } : dr === "name" ? "name" : dr === "busy" ? "busy" : { state: "error", message: "This code was used already or has run out. Ask them to show a new one." });
       return;
     }
-    if (!(settingsData(vaultStore.get()).ownerName || "").trim()) { setR("name"); return; }
+    const current = vaultStore.get();
+    if (!squadNameFromSettings(settingsData(current).ownerName, isRedAccount(current))) { setR("name"); return; }
     run("");
   }, [link, owner]);
   const close = () => { if (r === "name") dropFriendLink(); setR(null); };

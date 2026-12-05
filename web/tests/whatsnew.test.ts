@@ -83,6 +83,15 @@ ok("the bundled notes are checked again: no notes, a long dash or HTML means no 
   assert.equal(W.whatsNewTitle({ version: "1.36", keyword: "" }), "What's new in V1.36");
 });
 
+ok("a long approved line is trimmed for display and leaves the other five notes intact", () => {
+  const prefix = "x".repeat(217);
+  const long = `${prefix}👩‍💻${"a".repeat(90)}`;
+  const notes = ["First.", long, "Third.", "Fourth.", "Fifth.", "Sixth.", "Seventh."];
+  assert.deepEqual(W.cleanWhatsNew({ ...NOTES, notes })?.notes, ["First.", `${prefix}…`, ...notes.slice(2, 6)]);
+  assert.equal(W.cleanWhatsNew({ ...NOTES, notes: [`${long}<b>`] }), null, "the trimmed suffix still has to validate");
+  assert.equal(notes[1], long, "approved source text stays intact");
+});
+
 // ---------- the notes gate (scripts/ps-public.mjs), on a throwaway copy ----------
 const dir = mkdtempSync(join(tmpdir(), "ps-whatsnew-test-"));
 try {

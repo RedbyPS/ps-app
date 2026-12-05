@@ -2,7 +2,7 @@
 // a page swipe, a row swipe and a scroll apart.
 import assert from "node:assert/strict";
 import {
-  MAIN, PAGES_MAX, PLUS_LEFT, PLUS_RIGHT, addGroupFor, cleanPagesLooks, fingerDx, isPlus, movePage, pageOrder, pagerIds, placeAt, addPage, allPages, cleanNames, cleanPages, cleanSwipeDir, listMoveTarget, moveSec, pageDx,
+  MAIN, PAGES_MAX, PLUS_LEFT, PLUS_RIGHT, addGroupFor, cleanPagesLooks, fingerDx, isPlus, movePage, pageOrder, pagerIds, placeAt, addPage, allPages, cleanNames, cleanPages, cleanSwipeDir, listEdgeAt, listMoveTarget, moveSec, pageDx,
   pageGesture, pageOfSec, pageOfTask, pageOffset, prunePages, removePage, renamePage, secsByPage, settleIndex, shownName,
   springDone, springStart, springStep, stepIndex,
 } from "../src/core/lists.ts";
@@ -190,6 +190,13 @@ ok("an empty + page past each end, while there is room for another list", () => 
   const full = Array.from({ length: PAGES_MAX }, (_, i) => ({ id: `pg${String(i).padStart(3, "0")}`, name: "x", secs: [] }));
   assert.equal(pagerIds([MAIN, ...full.map((p) => p.id)], full).some(isPlus), false, "full: no + pages");
   assert.ok(isPlus(PLUS_LEFT) && isPlus(PLUS_RIGHT) && !isPlus(MAIN));
+});
+ok("a drop stays on the current page through both inside edges, with intentional drops outside still available", () => {
+  const page = { left: 150, right: 650 };
+  for (const x of [150, 151, 164, 636, 649, 650]) assert.equal(listEdgeAt(x, page), null);
+  for (const x of [40, 106, 142, 149]) assert.equal(listEdgeAt(x, page), "left");
+  for (const x of [651, 658, 694, 760]) assert.equal(listEdgeAt(x, page), "right");
+  for (const x of [39, 761]) assert.equal(listEdgeAt(x, page), null);
 });
 ok("a new list goes where its + page was; pages move one place left or right", () => {
   assert.deepEqual(placeAt([MAIN, "aaaa"], "left1", 0), ["left1", MAIN, "aaaa"], "the + on the left");

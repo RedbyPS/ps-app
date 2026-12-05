@@ -6,7 +6,7 @@
 //  - the cards: "<first name> did not complete their task" for other people's missed P1s, and your own gentle reminder two hours
 //    before your own deadline. Cards go the normal PS way (Mac: the top right card stack and the island when Island notifications
 //    is on; Android: the notification). PS never messages anyone: each person's own PS works their cards out from copies it holds.
-import { docs, vaultStore } from "../core/vault";
+import { docs, syncStale, vaultStore } from "../core/vault";
 import { updateTodo } from "../core/actions";
 import { settingsData } from "../core/select";
 import type { Doc, Todo } from "../core/model";
@@ -68,7 +68,8 @@ export function startP1(h: P1Hooks) {
 
   /** The clock on your own tasks (core/squadp1.ts p1Stamps). Runs after every change of your tasks. */
   async function reconcile() {
-    if (!owner()) return;
+    // P1 vanish (4 Dec 2026): never stamp the old copy a device opens with (the next change after the download runs it again).
+    if (!owner() || syncStale()) return;
     if (working) { again = true; return; }
     working = true;
     try {

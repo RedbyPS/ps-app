@@ -148,7 +148,12 @@ export function Tasks({ clientId, projectId, list, day, endHm, dayLine, call, sa
           </div>
         )}
         {remTask && <TaskReminderEditor task={remTask} onClose={() => setRemTask(null)}
-          onMakeDaily={() => void editClientTodo(remTask, { ...repeatPatch(ALL_WEEKDAYS, day), priority: null, doOn: null, deadline: null })} />}
+          onMakeDaily={() => {
+            // P1 vanish (4 Dec 2026): it keeps Priority 1 or 2, as the editor's own copy of this button does (it sent no priority,
+            // so a Priority 1 task made Every day from the Tasks column dropped out of Priority 1).
+            const d = s.docs.get(remTask) as Doc<Todo> | undefined, was = d ? taskPriority(d, listRanked) : null;
+            void editClientTodo(remTask, { ...repeatPatch(ALL_WEEKDAYS, day), priority: was === 1 || was === 2 ? was : null, doOn: null, deadline: null });
+          }} />}
         {remOpen && <DraftRemindPop title={title} once={add.kind !== "repeat"} startDate={patch.doOn} value={rem} onClose={() => setRemOpen(false)}
           onSave={(r, daily) => { setRem(r); if (daily) setAdd((d) => ({ ...d, kind: "repeat", days: ALL_WEEKDAYS })); }} />}
       </div>

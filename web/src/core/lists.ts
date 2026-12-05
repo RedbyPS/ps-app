@@ -170,6 +170,14 @@ export function prunePages(pages: ListPage[], groupIds: Set<string>): ListPage[]
   return pages.map((p) => ({ ...p, secs: p.secs.filter((k) => { const g = groupOf(k); return !g || groupIds.has(g); }) }));
 }
 
+/** An edge drop starts outside the current page. Its inside edge is still part of the task list. */
+export function listEdgeAt(x: number, page: { left: number; right: number }): "left" | "right" | null {
+  const reach = 110;
+  if (x < page.left && x >= page.left - reach) return "left";
+  if (x > page.right && x <= page.right + reach) return "right";
+  return null;
+}
+
 /** Where tasks moved to a list land: the first section on that page (in order) that takes all of them, at its end.
  *  A list with Priorities puts it there (never Priority 1 by a move); with only Priority 1, there. null: no section there takes
  *  them, so the caller makes a task group on that page first. */

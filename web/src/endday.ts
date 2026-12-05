@@ -11,25 +11,22 @@
 // longer repeats move on; finished one-offs clear; history and streaks as before), then the countdown's end of day is answered
 // Yes, so the card goes on every device and, ended early, the next day starts now (core/daycount.ts endedEarly). One close per
 // end of day: a second Yes for the same one (the island and the phone both answered, a double click) changes nothing.
-// Where "Reset automatically" ends the day (on, no rule book) the countdown's Yes only answers the card, as on 1.79: the
-// automatic Reset is that day's one close.
+// A manual close also covers the scheduled automatic Reset for that day.
 // Snooze, Esc, a reminder's Acknowledged and the clock passing zero never come here.
 //
 // Only the page that holds the vault runs it (the website, the phone's page, the Mac's main page). The Mac's Tab list sends
 // {type:"reset", id} and reads the result back from the mirror state (src/ps.ts, eodStore).
 // Nothing here reads or sends anything about 1Password or Signal.
 import { vaultStore } from "./core/vault";
-import { settingsData } from "./core/select";
-import { resetTodos, saveSettings } from "./core/actions";
-import { resetUndoSlot } from "./core/resetsave";
-import { answer, answeredYes, cleanAns, endKeyFor, type CdAns } from "./core/daycount";
+import { resetTodos } from "./core/actions";
+import { endKeyFor } from "./core/daycount";
 import { needsCheck } from "./core/rules";
 import { endDayGate, myRules, type RuleOwner } from "./rulegate";
 import { dayOn, dayView } from "./daycount";
 
 export type EodVia = "button" | "countdown";
 /** The last day close on this page (or, in the Mac's Tab list, the main page's, from the mirror). */
-/** `skipped`: no Reset ran for this answer (the end of day already had its close, or the automatic Reset ends this day). */
+/** `skipped`: this day already had its close. */
 export interface EodResult { id: string; ok: boolean; msg: string | null; at: number; via: EodVia; skipped?: boolean }
 
 export const EOD_WORDS = {
@@ -62,15 +59,12 @@ export function cleanEod(v: unknown): EodResult | null {
   if (typeof o.id !== "string" || o.id.length > 64 || typeof o.ok !== "boolean" || !Number.isFinite(o.at)) return null;
   return { id: o.id, ok: o.ok, msg: typeof o.msg === "string" ? o.msg.slice(0, 200) : null, at: o.at as number, via: o.via === "countdown" ? "countdown" : "button", ...(o.skipped === true ? { skipped: true } : {}) };
 }
-export const cleanGateKey = (v: unknown) => (typeof v === "string" && v.length <= 40 && Number.isFinite(Date.parse(v)) ? v : null);
+export const cleanGateKey = (v: unknown) => (typeof v === "string" && v.length <= 40 && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null);
 
 // ---------- the day close ----------
-const slot = resetUndoSlot();
-const doneKeys = new Set<string>();
-/** What each close answered on the countdown, so its Undo can put the answer back too. */
-const answered = new Map<string, { key: string; mark: string; prev: CdAns }>();
-/** Whose each close was (its Undo is the same account's only). */
-const closes = new Map<string, string>();
+type Close = { who: string | null; key: string | null; at: number; ids: Set<string>; buttonJoined: boolean; open: boolean; run: Promise<EodResult> };
+/** One Undo per Reset. Every button that joined it can take it back under its own ID. */
+const undos = new Map<Close, () => Promise<void>>();
 
 // One day close or Undo at a time, in the order they were asked for, each deciding from the vault as it stands when its turn
 // comes (which end of day, already ended or not, whose it is). End day, Undo and the countdown's Yes can be pressed faster
@@ -105,70 +99,56 @@ function words(e: unknown): string {
 /**
  * End the day: the Reset, then the countdown's end of day answered Yes. Never throws: the result says what happened (and is
  * published on eodStore). `key`: the end of day the press or the countdown card was for; left out, the one being asked about
- * or the next one ahead (End day before zero ends it early). `reset`: the Reset to run (tests); resetTodos by default.
+ * or the next one ahead (End day before zero ends it early).
  * Runs in the lane above: after every close and Undo asked for before it.
  */
-export function closeDay(o: { id?: string; key?: string | null; via: EodVia; reset?: () => Promise<() => Promise<void>>; now?: () => number }): Promise<EodResult> {
+export function closeDay(o: { id?: string; key?: string | null; via: EodVia }): Promise<EodResult> {
   const id = (o.id || crypto.randomUUID()).slice(0, 64);
-  const who = vaultStore.get().userId ?? "";
-  const key = o.key ?? null;
+  const who = vaultStore.get().userId;
+  const at = Date.now();
+  const key = o.key === undefined ? endKeyNow(at) : cleanGateKey(o.key);
   // Asked again while the very same close is still on its way and nothing else was asked in between (a second confirm, the
   // island's Yes beside the button): it is that close, never a second Reset behind it. The Reset lane always shared a
   // second Reset of the same kind (core/resetsave.ts); with no countdown there is no end of day to tell the two apart by.
   // A button gets the result under its own id as well (the Tab list waits for that id); a Yes publishes nothing more.
   const same = last;
   if (same && same.open && same.who === who && same.key === key) {
-    return o.via === "button" ? same.run.then((r) => publish({ ...r, id })) : same.run;
+    same.ids.add(id);
+    if (o.via === "button") same.buttonJoined = true;
+    return o.via === "button" ? same.run.then((r) => {
+      const joined = { ...r, id, via: o.via };
+      return vaultStore.get().userId === who ? told(joined) : joined;
+    }) : same.run;
   }
-  const mine = { who, key, open: true, run: null as unknown as Promise<EodResult> };
-  mine.run = inLane(() => closeNow(o, id, who)).finally(() => { mine.open = false; });
+  const mine: Close = { who, key, at, ids: new Set([id]), buttonJoined: false, open: true, run: inLane(() => closeNow(mine, id, o.via)) };
+  mine.run = mine.run.finally(() => { mine.open = false; });
   last = mine;
   return mine.run;
 }
 /** The newest thing asked for, while it is a day close (an Undo asked after it ends that: the next close is a new one). */
-let last: { who: string; key: string | null; open: boolean; run: Promise<EodResult> } | null = null;
-async function closeNow(o: { key?: string | null; via: EodVia; reset?: () => Promise<() => Promise<void>>; now?: () => number }, id: string, who: string): Promise<EodResult> {
-  const now = o.now ?? Date.now;
+let last: Close | null = null;
+async function closeNow(close: Close, id: string, via: EodVia): Promise<EodResult> {
+  const result = (ok: boolean, msg: string | null, skipped?: true): EodResult => ({ id, ok, msg, at: Date.now(), via, ...(skipped ? { skipped } : {}) });
   const s = vaultStore.get();
-  if (s.status !== "unlocked") return publish({ id, ok: false, msg: EOD_WORDS.locked, at: now(), via: o.via });
   // Asked for on another account (someone else signed in on this page while it waited its turn): never run on this vault.
-  if ((s.userId ?? "") !== who) return { id, ok: false, msg: EOD_WORDS.locked, at: now(), via: o.via };
-  const on = dayOn(s);
-  const v = on ? dayView(s, now()) : null;
-  const cur = v ? endKeyFor(v.st) : null;
+  if (s.userId !== close.who) return result(false, EOD_WORDS.locked);
+  if (s.status !== "unlocked") return publish(result(false, EOD_WORDS.locked));
+  const cur = endKeyNow();
   // The press's own end of day, but never one later than the vault would pick now: a press made while an Undo was still
   // reopening today saw today as ended and named tomorrow. An earlier one stays (ended meanwhile elsewhere: nothing to do).
-  let key = o.key !== undefined ? o.key : cur;
+  let key = close.key;
   if (key && cur && Date.parse(key) > Date.parse(cur)) key = cur;
-  // One close per end of day and per account: someone else signed in on this page later never inherits this answer.
-  const mark = key ? `${s.userId ?? ""}|${key}` : null;
-  // The same end of day answered twice (island and phone, a double click, a Yes that comes back after the card went): once.
-  if (key && mark && (doneKeys.has(mark) || (v && answeredYes(v.ans, key)))) {
-    if (eodGate.get() === key) eodGate.set(null);   // a rule check still waiting for this end of day is not wanted any more
-    return told({ id, ok: true, msg: null, at: now(), via: o.via, skipped: true });
-  }
-  // The countdown's Yes where "Reset automatically" ends the day (on, and no rule book: core/actions.ts maybeAutoReset,
-  // src/daycount.ts dayView): the automatic Reset closes that day at its own time, so the Yes only answers the card, as on
-  // 1.79. Running the Reset here too closed one day twice, and an every day task not ticked between the two lost its streak
-  // (core/repeat.ts resetPatch: not done at a Reset is missed). The End day buttons are a Reset by hand, as they always were.
-  const st = settingsData(s);
-  const autoEnds = o.via === "countdown" && st.autoReset === "midnight" && !st.rules?.length;
-  closes.set(id, s.userId ?? "");
-  if (closes.size > 10) closes.delete(closes.keys().next().value!);
   try {
-    if (!autoEnds) await slot.reset(o.reset ?? (() => resetTodos()), id);
-    if (key && mark && on) {
-      const k = key;
-      let prev: CdAns = {};
-      await saveSettings((cur2) => { prev = cleanAns(cur2?.cdAns); return { cdAns: answer(prev, k, "yes", now()) }; });
-      answered.set(id, { key: k, mark, prev });
-      if (answered.size > 10) answered.delete(answered.keys().next().value!);
-      doneKeys.add(mark);
-    }
+    const undo = await resetTodos({ endKey: dayOn(s) ? key : null, closeAt: close.at });
+    if (vaultStore.get().userId !== close.who) return result(false, EOD_WORDS.locked);
     if (key && eodGate.get() === key) eodGate.set(null);
-    return autoEnds ? told({ id, ok: true, msg: null, at: now(), via: o.via, skipped: true }) : publish({ id, ok: true, msg: null, at: now(), via: o.via });
+    if (!undo) return told(result(true, null, true));
+    undos.set(close, undo);
+    if (undos.size > 10) undos.delete(undos.keys().next().value!);
+    const r = result(true, null);
+    return via === "countdown" && close.buttonJoined ? r : publish(r);
   } catch (e) {
-    return publish({ id, ok: false, msg: words(e), at: now(), via: o.via });
+    return vaultStore.get().userId === close.who ? publish(result(false, words(e))) : result(false, EOD_WORDS.locked);
   }
 }
 
@@ -177,25 +157,15 @@ async function closeNow(o: { key?: string | null; via: EodVia; reset?: () => Pro
  *  finished, and before any End day pressed after it. */
 export function undoEndDay(id?: string): Promise<void> {
   last = null;   // an End day asked after this Undo is a close of its own
-  const who = vaultStore.get().userId ?? "";
-  return inLane(() => undoNow(id, who));
-}
-async function undoNow(id: string | undefined, who: string): Promise<void> {
-  // A close made on another account (someone else signed in on this page since): its Undo is not this vault's to run.
-  const owner = vaultStore.get().userId ?? "";
-  if (owner !== who) return;
-  const whose = id ? closes.get(id) : undefined;
-  if (whose !== undefined && whose !== owner) return;
-  await slot.undo(id);
-  const a = id ? answered.get(id) : undefined;
-  if (!a || !a.mark.startsWith(`${owner}|`)) return;
-  answered.delete(id!);
-  doneKeys.delete(a.mark);
-  await saveSettings((cur) => {
-    const now = vaultStore.get();
-    if (now.status !== "unlocked" || (now.userId ?? "") !== owner) return null;
-    const ans = cleanAns(cur?.cdAns);
-    return answeredYes(ans, a.key) ? { cdAns: { ...a.prev, ...(ans.rem ? { rem: ans.rem } : {}) } } : null;
+  const who = vaultStore.get().userId;
+  return inLane(async () => {
+    if (!id || !who || vaultStore.get().userId !== who) return;
+    for (const [close, undo] of undos) {
+      if (close.who !== who || !close.ids.has(id)) continue;
+      await undo();
+      undos.delete(close);
+      return;
+    }
   });
 }
 
@@ -226,4 +196,4 @@ export function countdownYes(key: string, checked = false): Promise<EodResult> |
 export function dropGate(key?: string | null) { if (!key || eodGate.get() === key) eodGate.set(null); }
 
 /** Tests only. */
-export function _resetEndDayForTests() { lane = Promise.resolve(); last = null; doneKeys.clear(); answered.clear(); closes.clear(); eodStore.set(null); eodGate.set(null); }
+export function _resetEndDayForTests() { lane = Promise.resolve(); last = null; undos.clear(); eodStore.set(null); eodGate.set(null); }

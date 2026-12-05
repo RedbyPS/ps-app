@@ -13,9 +13,9 @@ const ok = (name: string, fn: () => unknown) => { fn(); n++; console.log("ok -",
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 
 ok("the one squad is The G Squad", () => { assert.equal(S.THE_SQUAD, "The G Squad"); });
-ok("V1.49 not in yet: one stage at a time, joining unless something says otherwise", () => {
+ok("one stage at a time, with enrollment idle until the user asks", () => {
   assert.equal(S.notInStage({ in: true, auto: null }), null);
-  assert.equal(S.notInStage({ in: false, auto: null }), "joining");
+  assert.equal(S.notInStage({ in: false, auto: null }), "off");
   for (const st of ["joining", "left", "removed", "full", "error"] as const) assert.equal(S.notInStage({ in: false, auto: { stage: st } }), st);
 });
 ok("Squad settings: six simple pages in a fixed order (V1.62 adds Link my AI)", () => {
@@ -69,16 +69,17 @@ ok("appearance: every option on the Appearance page, each with a plain name", ()
 
 // ---------- source checks ----------
 const code = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
-ok("no way to make another squad, and nothing to ask or claim: PS joins The G Squad by itself", () => {
+ok("one squad with explicit named enrollment and no create or claim action", () => {
   const g = code(src("views/GSquad.tsx"));
   for (const gone of ["Create a squad", "See available squads", "Available squads", 'op: "create"', "Squad name", "Ask to join", "Claim code", "Have an invite link", 'op: "createListed"']) assert.ok(!g.includes(gone), gone);
   assert.match(g, /Getting you into \{THE_SQUAD\}/);
-  assert.match(g, /squadOp\(\{ op: "rejoin" \}\)/, "Join again and Try again");
+  assert.match(g, /squadOp\(\{ op: "rejoin", me: name \}\)/, "Join submits a name");
+  assert.match(g, /squadOp\(\{ op: "rejoin" \}\)/, "Try again resumes");
   const e = src("squad/engine.ts");
   assert.match(e, /case "create": return;/, "an older Tab list asking to create does nothing");
   assert.ok(!/createSquad\(/.test(e), "the engine never makes a squad");
   assert.match(e, /startAuto\(\{/, "the automatic join starts with the engine");
-  assert.match(src("views/GSquadLink.tsx"), /PS app puts you in The G Squad by itself/);
+  assert.match(src("views/GSquadLink.tsx"), /then open G Squad to join/);
 });
 ok("full screen: no Mac window buttons, no small size; grows from the button; Esc and the phone's back step back", () => {
   const w = src("views/GSquadWindow.tsx");

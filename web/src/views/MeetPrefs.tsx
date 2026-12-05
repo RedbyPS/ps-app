@@ -15,7 +15,6 @@ type Prefs = ReturnType<typeof meetPrefs>;
 const ROWS: { k: keyof Prefs; s?: keyof Prefs; label: string; note: string }[] = [
   { k: "booked", s: "sBooked", label: "Call booked", note: "A lead books or accepts a call (green)" },
   { k: "msg", s: "sMsg", label: "Lead wrote before a call", note: "A lead messages in the hours before a call; red if it reads as a cancel" },
-  { k: "soon", s: "sSoon", label: "Call in 10 minutes", note: "With the invite state, flagged if they never accepted" },
 ];
 
 export function MeetPrefsPanel() {
@@ -26,7 +25,7 @@ export function MeetPrefsPanel() {
   const set = (patch: Partial<Prefs>) => {
     sfx.click();
     const next = { ...p, ...patch };
-    if (PS && document.documentElement.classList.contains("ps-overlay")) psPost({ type: "meetPrefs", prefs: next });
+    if (PS && document.documentElement.classList.contains("ps-overlay")) psPost({ type: "meetPrefs", prefs: patch });
     else void saveSettings({ meetAlerts: next });
   };
   return (

@@ -1,7 +1,7 @@
 // This Mac's own Calendar for the Meetings panel (7 Nov 2026). The developer's meetings come from his Google calendar
 // through his own server; everyone else who uses the public PS gets theirs from the Calendar app on this Mac,
-// through EventKit, read only. The main page asks ({type:"localCal", op:"read", ask}) when it is not the developer's
-// account; this file answers with today's and the next 7 days' events ({type:"localCal", status, events}).
+// through EventKit, read only. The main page asks ({type:"localCal", op:"read", ask, session}) when it is
+// not the developer's account. Every answer echoes that opaque token.
 // The page puts them in that person's own encrypted vault (the calendar record, only when something changed);
 // nothing else leaves the Mac. Never a note's text: notes and the location are only searched for a call link.
 // macOS asks for Calendar access once, only when the person switches Meetings from your Calendar on (the page sends
@@ -20,17 +20,24 @@ final class LocalCalendar {
   private let test = ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil
   private let queue = DispatchQueue(label: "com.cincee.ps.localcal", qos: .utility)
   private lazy var store = EKEventStore()   // making one never asks; only requestFullAccessToEvents does
-  private var watching = false
-  private var watchToken: NSObjectProtocol?
+  private var scope = CalReadScope()
+  private var observers: [NSObjectProtocol] = []
   private var changeTimer: DispatchWorkItem?
-  private var reading = false
-  private var enabled = false
-  /// Set when PS asks macOS (for the log and older builds only). A "Don't Allow" is never asked again: macOS keeps it as
-  /// "denied" and the button opens System Settings instead (CalAccessCore.swift).
-  private let askedKey = "localCal.asked"
+  private var fetchWork: DispatchWorkItem?
+  private var refreshAfterFetch = false
 
   static let days = 8                        // today plus the next 7 days
   static let maxEvents = 200
+
+  /// From the authenticated main page's account announcement and native lock/navigation paths.
+  func accountChanged(_ value: Any?) {
+    if scope.accountChanged(value) { stopNativeWork() }
+  }
+
+  func ownerChanged() {
+    scope.invalidate()
+    stopNativeWork()
+  }
 
   /// From the page (main thread). op "read" (ask: may show macOS's question once), "settings" (opens the
   /// Calendars pane of Privacy & Security).
@@ -43,69 +50,102 @@ final class LocalCalendar {
     }
     // The Calendar switch went off (G Squad): stop watching the Calendar app, so nothing is read again until the page
     // asks after it is switched back on. macOS is never asked from here; only a read with ask:true does that.
-    if op == "off" { unwatch(); return }
+    if op == "off" {
+      if scope.turnOff(msg["session"]) { stopNativeWork() }
+      return
+    }
     guard op == "read" else { return }
-    if test { reply(["status": "test"]); return }             // a test copy never touches EventKit
-    if Owner.red { reply(["status": "red"]); return }         // The developer's meetings come from his Google calendar
-    enabled = true
-    read(ask: msg["ask"] as? Bool == true)
+    // An older page accepts any untagged calendar data into whichever vault is open. Finish
+    // its refresh with a status only. It must use the new bridge before PS can read Calendar.
+    guard let raw = msg["session"] else { reply(["status": test ? "test" : "error"], token: nil); return }
+    guard let token = CalReadScope.token(raw) else { return }
+    if test { reply(["status": "test"], token: token); return }
+    let previous = scope.session
+    guard let session = scope.activate(token) else { return }
+    if previous != session { stopNativeWork() }
+    if Owner.red { reply(["status": "red"], token: session.token); return }
+    read(ask: msg["ask"] as? Bool == true, session: session)
   }
 
-  // PS 1.72 (Jan): the rules are in CalAccessCore.swift. "Not decided" is never "Calendar access is off" any more:
-  // macOS says it only when it has no answer for this copy of PS (a new signature, a privacy reset), and then a click
-  // on the Calendar switch or the refresh icon asks again. A real "Don't Allow" is macOS's "denied", never asked again.
-  private func read(ask: Bool) {
-    guard enabled else { return }
-    let raw = EKEventStore.authorizationStatus(for: .event).rawValue
-    let d = CalAccessCore.decide(status: raw, ask: ask)
+  private static func access(ask: Bool = false) -> CalAccessCore.Decision {
+    CalAccessCore.decide(status: EKEventStore.authorizationStatus(for: .event).rawValue, ask: ask)
+  }
+
+  private func read(ask: Bool, session: CalReadScope.Session, calendarChanged: Bool = false) {
+    guard scope.session == session, !Owner.red else { return }
+    let d = Self.access(ask: ask)
     switch d {
     case .read:
-      fetch()
+      if calendarChanged, scope.work?.kind == .fetch { refreshAfterFetch = true; return }
+      fetch(session)
     case .askMacOS:
-      UserDefaults.standard.set(true, forKey: askedKey)
+      var requesting = session
+      if !observers.isEmpty || scope.work?.kind == .fetch {
+        guard let renewed = scope.permissionChanged(session) else { return }
+        stopNativeWork()
+        requesting = renewed
+      }
+      guard let request = scope.begin(.permission, in: requesting) else { return }
       psLog("PS calendar: asking macOS for Calendar access (Meetings panel)")
-      let done: (Bool, Error?) -> Void = { [weak self] ok, _ in
+      let done: (Bool, Error?) -> Void = { [weak self] _, _ in
         DispatchQueue.main.async {
-          psLog("PS calendar: Calendar access \(ok ? "allowed" : "refused")")
-          guard self?.enabled == true else { return }
-          if ok { self?.fetch() } else { self?.reply(["status": "denied"]) }
+          guard let self, self.scope.finish(request) else { return }
+          self.read(ask: false, session: request.session)
         }
       }
       if #available(macOS 14.0, *) { store.requestFullAccessToEvents(completion: done) }
       else { store.requestAccess(to: .event, completion: done) }
     case .off, .notAsked:
-      if d == .off { psLog("PS calendar: Calendar access is off in macOS (status \(raw))") }
-      reply(["status": CalAccessCore.reply(d) ?? "ask"])
+      permissionLost(d, session: session)
     }
   }
 
+  private func permissionLost(_ decision: CalAccessCore.Decision, session: CalReadScope.Session) {
+    guard let status = CalAccessCore.reply(decision), let current = scope.permissionChanged(session) else { return }
+    stopNativeWork()
+    reply(["status": status], token: current.token)
+  }
+
   /// Reads the events on PS's own queue and hands the answer to the page on main.
-  private func fetch() {
-    watch()
-    guard !reading else { return }
-    reading = true
-    queue.async { [weak self] in
+  private func fetch(_ session: CalReadScope.Session) {
+    watch(session)
+    guard let request = scope.begin(.fetch, in: session) else { return }
+    let eventStore = store
+    let work = DispatchWorkItem { [weak self] in
       guard let self else { return }
-      let cal = Calendar.current
-      let from = cal.startOfDay(for: Date())
-      let to = cal.date(byAdding: .day, value: Self.days, to: from) ?? from.addingTimeInterval(Double(Self.days) * 86400)
-      let pred = self.store.predicateForEvents(withStart: from, end: to, calendars: nil)
-      let list = self.store.events(matching: pred).sorted { $0.startDate < $1.startDate }.prefix(Self.maxEvents)
-      let events = list.map { Self.row($0) }
-      // The calendars themselves (identifier, name, colour, account: nothing else), so the page can offer Meetings, Show only or Off for each
-      // (web/src/core/calpick.ts). Read on this same queue; a calendar with no events in the next days is listed too.
-      let cals = CalPickCore.list(self.store.calendars(for: .event).compactMap { Self.calInfo($0) })
-      let iso = ISO8601DateFormatter()
-      let fromISO = iso.string(from: from), toISO = iso.string(from: to)
-      iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-      let msg: [String: Any] = ["status": "ok", "at": iso.string(from: Date()), "from": fromISO, "to": toISO, "events": events, "cals": cals]
+      let msg = Self.access() == .read ? Self.snapshot(eventStore) : nil
       DispatchQueue.main.async {
-        self.reading = false
-        guard self.enabled else { return }
-        psLog("PS calendar: read complete (\(events.count) events, \(cals.count) calendars)")
-        self.reply(msg)
+        guard self.scope.finish(request) else { return }
+        self.fetchWork = nil
+        guard !Owner.red else { self.ownerChanged(); return }
+        let access = Self.access()
+        guard access == .read else { self.permissionLost(access, session: session); return }
+        if self.refreshAfterFetch {
+          self.refreshAfterFetch = false
+          self.read(ask: false, session: session)
+        } else {
+          self.reply(msg ?? ["status": "error"], token: session.token)
+        }
       }
     }
+    fetchWork = work
+    queue.async(execute: work)
+  }
+
+  private static func snapshot(_ store: EKEventStore) -> [String: Any] {
+    let cal = Calendar.current
+    let from = cal.startOfDay(for: Date())
+    let to = cal.date(byAdding: .day, value: days, to: from) ?? from.addingTimeInterval(Double(days) * 86400)
+    let pred = store.predicateForEvents(withStart: from, end: to, calendars: nil)
+    let list = store.events(matching: pred).filter { $0.status != .canceled }
+      .sorted { $0.startDate < $1.startDate }.prefix(maxEvents)
+    let events = list.map { row($0) }
+    // Include calendars with no upcoming events so they can be chosen in settings.
+    let cals = CalPickCore.list(store.calendars(for: .event).compactMap { calInfo($0) })
+    let iso = ISO8601DateFormatter()
+    let fromISO = iso.string(from: from), toISO = iso.string(from: to)
+    iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return ["status": "ok", "at": iso.string(from: Date()), "from": fromISO, "to": toISO, "events": events, "cals": cals]
   }
 
   /// One event in the same shape as the Google copy (core/model.ts CalEvent). No notes; its calendar only by identifier, name and colour.
@@ -167,30 +207,41 @@ final class LocalCalendar {
   }
 
   /// Once allowed: a change in the Calendar app (a new, moved or cancelled event) reads again, 2 s after the last one.
-  private func watch() {
-    guard !watching else { return }
-    watching = true
-    watchToken = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { [weak self] _ in
-      guard let self, !Owner.red else { return }
+  private func watch(_ session: CalReadScope.Session) {
+    guard observers.isEmpty else { return }
+    let center = NotificationCenter.default
+    observers.append(center.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { [weak self] _ in
+      guard let self, self.scope.session == session, !Owner.red else { return }
+      let access = Self.access()
+      guard access == .read else { self.permissionLost(access, session: session); return }
       self.changeTimer?.cancel()
-      let w = DispatchWorkItem { [weak self] in self?.read(ask: false) }
+      let w = DispatchWorkItem { [weak self] in
+        guard let self, self.scope.session == session else { return }
+        self.changeTimer = nil
+        self.read(ask: false, session: session, calendarChanged: true)
+      }
       self.changeTimer = w
       DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: w)
-    }
+    })
+    observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+      guard let self, self.scope.session == session, !Owner.red else { return }
+      let access = Self.access()
+      if access != .read { self.permissionLost(access, session: session) }
+    })
   }
 
-  private func unwatch() {
-    enabled = false
+  private func stopNativeWork() {
     changeTimer?.cancel(); changeTimer = nil
-    if let t = watchToken { NotificationCenter.default.removeObserver(t) }
-    watchToken = nil
-    watching = false
-    psLog("PS calendar: switched off, no longer watching the Calendar app")
+    fetchWork?.cancel(); fetchWork = nil
+    refreshAfterFetch = false
+    observers.forEach { NotificationCenter.default.removeObserver($0) }
+    observers.removeAll()
   }
 
-  private func reply(_ m: [String: Any]) {
+  private func reply(_ m: [String: Any], token: String?) {
     var msg = m
     msg["type"] = "localCal"
+    if let token { msg["session"] = token }
     guard let d = try? JSONSerialization.data(withJSONObject: msg), let j = String(data: d, encoding: .utf8) else { return }
     toMain?(j)
   }

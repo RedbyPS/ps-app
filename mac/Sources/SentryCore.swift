@@ -40,6 +40,46 @@ enum SentryRules {
   /// After engaging, how long PS waits to become the active app before it counts another app in front as a way past
   /// the cover (the click on the AI button and the Tab list going away settle first).
   static let settle: Double = 1.5
+  /// Recheck an existing Sleep cover after wake. The foreground alone does not prove the clock is visible.
+  struct SleepCoverageCheck {
+    enum Action: Equatable { case wait, covered, restoreClock, lock }
+
+    private(set) var revision = 0
+    private var due: Double?
+    private var checking = false
+    private var retried = false
+    var pending: Bool { due != nil }
+
+    mutating func cancel() {
+      revision &+= 1
+      due = nil; checking = false; retried = false
+    }
+
+    mutating func arm(now: Double) {
+      cancel()
+      due = now + SentryRules.settle
+    }
+
+    mutating func begin(now: Double, ready: Bool) -> Int? {
+      guard ready, !checking, let due, now >= due else { return nil }
+      checking = true
+      return revision
+    }
+
+    mutating func finish(_ expected: Int, now: Double, ready: Bool, locked: Bool, protected: Bool, covering: Bool) -> Action {
+      guard expected == revision, checking else { return .wait }
+      checking = false
+      guard ready, !locked else {
+        due = now + SentryRules.settle
+        return .wait
+      }
+      if protected || (!covering && retried) { due = nil; return .lock }
+      if covering { due = nil; return .covered }
+      retried = true
+      due = now + SentryRules.settle
+      return .restoreClock
+    }
+  }
   /// How long PS waits for macOS to say the screen is locked after asking for the lock.
   static let lockWait: Double = 3
   /// The cover's backlight while dimmed (0 to 1), on screens whose brightness PS can set; never above the person's own.

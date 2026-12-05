@@ -17,8 +17,7 @@ import Foundation
 // How the hold is seen (TabBlocked.swift has the reasons):
 //  - hotkey: SafePeek's plain Tab hotkey (a Carbon hotkey: macOS does the matching in the window server and tells PS only
 //    "Tab went down" and "Tab came up"). Armed now also while the app in front holds Secure Input.
-//  - keyState: macOS's own record of which keys are down (CGEventSourceKeyState on the HID state), polled about 12 times
-//    a second only while PS is blind. macOS may hide it under Secure Input too; it is the way in for a lost permission.
+//  - keyState: the existing fallback for permission trouble while Secure Input is off.
 // The first signal to see Tab held for `holdFor` fires the card, once per hold, rate limited.
 
 enum TabBlockedCause: String, Equatable {
@@ -32,6 +31,7 @@ struct TabBlockedFacts: Equatable {
   var enabled = true          // the Tab overlay is on
   var holdsTab = true         // plain Tab is one of the hold keys
   var trusted = true          // macOS lets PS see keys (AXIsProcessTrusted)
+  var canPost = true          // macOS permits handing a quick Tab back to this app
   var deaf = false            // trusted, yet a fresh keyboard tap gets no keys while you type (TabWatch.deafCheck)
   var secureOn = false        // some app has Secure Input on
   var holderIsMe = false      // PS's own Sign in window holds it (you are typing the passphrase)
@@ -49,7 +49,12 @@ struct TabBlockedText: Equatable {
   var title: String
   var line: String
   var steps: [String]
-  var button: String?         // Open Settings (the permission card); nil: only OK
+  var button: TabBlockedAction? // nil: only OK
+}
+
+enum TabBlockedAction: String, Equatable {
+  case settings = "Open Settings"
+  case useTab = "Use Tab with PS"
 }
 
 /// Who holds Secure Input, as the card says it.
@@ -90,10 +95,14 @@ enum TabBlockedCore {
   static func blind(_ f: TabBlockedFacts) -> TabBlockedCause? {
     guard f.on, f.enabled, f.holdsTab, !f.testCopy else { return nil }
     if f.protectedFront || f.shown || f.kept || f.sleepUp || f.appActive || f.frontIgnored { return nil }
-    if !f.trusted || f.deaf { return .permission }
-    if f.secureOn && !f.holderIsMe { return .secureInput }
+    if f.holderIsMe && f.secureOn { return nil }
+    if !f.trusted || !f.canPost { return .permission }
+    if f.secureOn { return .secureInput }
+    if f.deaf { return .permission }
     return nil
   }
+
+  static func pollForHold(_ f: TabBlockedFacts) -> Bool { !f.secureOn && blind(f) == .permission }
 
   /// Terminals whose app menu has "Secure Keyboard Entry": while it is ticked they hold Secure Input all the time.
   static let secureEntryApps: Set<String> = ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty"]
@@ -130,23 +139,34 @@ enum TabBlockedCore {
   }
 
   /// The card's words.
-  static func text(_ cause: TabBlockedCause, holder: TabBlockedHolder?, appName: String, pane: String) -> TabBlockedText {
+  static func text(_ cause: TabBlockedCause, holder: TabBlockedHolder?, appName: String, pane: String,
+                   offer: Bool = false, unavailable: Bool = false) -> TabBlockedText {
     let hides = "which hides your keys from \(appName)."
     let again = "Then hold Tab again."
     switch cause {
     case .permission:
-      return TabBlockedText(title: "\(appName) can't see the Tab key",
+      let title: String
+      switch holder {
+      case .app(let n)?, .secureEntry(let n)?: title = "\(n) is blocking Tab"
+      default: title = "\(appName) can't see the Tab key"
+      }
+      return TabBlockedText(title: title,
                             line: "macOS turned off its keyboard permission.",
                             steps: ["Click Open Settings.", "Find \(appName) in \(pane).", "Turn it off, then on again."],
-                            button: "Open Settings")
+                            button: .settings)
     case .secureInput:
+      let offerSteps = ["Allow \(appName) to listen for a plain Tab hold here.", "Then hold Tab to open \(appName).", "Quick taps go to your app when macOS allows it."]
+      let unavailableSteps = ["\(appName) couldn't register the Tab shortcut.", "Switch apps or leave the secure field, then hold Tab."]
+      let button: TabBlockedAction? = offer ? .useTab : nil
       switch holder ?? .unknown {
       case .app(let n):
         return TabBlockedText(title: "\(n) is blocking Tab", line: "It turned on Secure Input, \(hides)",
-                              steps: ["Click outside the password box in \(n).", "Or quit \(n).", again], button: nil)
+                              steps: unavailable ? unavailableSteps : offer ? offerSteps :
+                                ["Click outside the password box in \(n).", "Or switch to another app.", again], button: button)
       case .secureEntry(let n):
         return TabBlockedText(title: "\(n) is blocking Tab", line: "Its Secure Keyboard Entry is on, \(hides)",
-                              steps: ["Click the \(n) menu at the top of the screen.", "Turn off Secure Keyboard Entry.", again], button: nil)
+                              steps: unavailable ? unavailableSteps : offer ? offerSteps :
+                                ["Switch to another app.", again], button: button)
       case .passwordApp:
         return TabBlockedText(title: "A password app is blocking Tab", line: "It turned on Secure Input, \(hides)",
                               steps: ["Click outside the password box in your password app.", "Or lock it or quit it.", again], button: nil)

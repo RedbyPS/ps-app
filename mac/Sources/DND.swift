@@ -14,6 +14,7 @@ final class DND {
   private var on = false
   private var until: Date?
   private var mute: [String: Bool] = [:]
+  private var sleepQuiet = false
   private var moonRaw: [String: Any]?
   private var endTimer: Timer?
   private let test = ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil
@@ -30,7 +31,12 @@ final class DND {
 
   /// Is this distraction muted right now? Kinds as in src/core/dnd.ts: chats, mail, leads, meetings,
   /// gsquad (V1.43, used by the page only), island, sounds, vault, system, followup, phone.
-  func mutes(_ kind: String) -> Bool { lock.lock(); defer { lock.unlock() }; return activeLocked && mute[kind] == true }
+  func mutes(_ kind: String) -> Bool {
+    lock.lock(); defer { lock.unlock() }
+    return (kind == "sounds" && sleepQuiet) || (activeLocked && mute[kind] == true)
+  }
+  var sleepSilencesSounds: Bool { lock.lock(); defer { lock.unlock() }; return sleepQuiet }
+  func setSleepQuiet(_ quiet: Bool) { lock.lock(); sleepQuiet = quiet; lock.unlock() }
 
   /// Which kind a pop-up card is (the same rules as cardKind in src/core/dnd.ts). nil: never muted.
   static func kind(id: String, tone: String?) -> String? {

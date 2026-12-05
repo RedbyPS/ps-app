@@ -9,10 +9,12 @@
 // Every row saves the same way as before (settings.island, synced; the island's spot on this Mac through
 // {type:"island:reset"}). While the island is away (right click > Disappear), the top row says until when and brings
 // it back now ({type:"island:show"}).
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { PS, psPost, usePsSettings } from "../ps";
 import { sfx } from "../ui/sfx";
+import { cancelIslandBurst } from "../ui/islandburst";
+import { settingsFolded, settingsIslandBurst } from "./settingsmotion";
 import { islandLookEdit, type IslandPrefs, type IslandPrefsPatch } from "../core/island";
 import { feature } from "../core/features";
 import { PROGRESS_FEATURE } from "../core/islandprogress";
@@ -189,78 +191,111 @@ function IslandSectionIcon({ id }: { id: IslSection }) {
  *  Esc steps back out of a look's editor first, then closes it; a click outside or the X closes it too. */
 export function IslandSettingsWindow({ prefs, save }: { prefs: IslandPrefs; save: IslandSave }) {
   const wanted = useWant();
-  const [out, setOut] = useState(false);
+  const [kept, setKept] = useState<IslSection | null>(null);
   const [edit, setEdit] = useState<LookKind | null>(null);
   const editing = useRef(edit);
   editing.current = edit;
   const win = useRef<HTMLDivElement>(null);
+  const dim = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLElement | null>(null);
-  const outTimer = useRef<number | undefined>(undefined);
+  const clickClose = useRef(false);
   const open = wanted !== null;
+  const present = open || kept !== null;
   const on = prefs.mode !== "off";
   const sections = islSections(PS, feature(PROGRESS_FEATURE));
-  const shown = sections.some((x) => x.id === wanted) ? wanted! : "look";
+  const selected = wanted ?? kept;
+  const shown = selected && sections.some((x) => x.id === selected) ? selected : "look";
   const pick = (id: IslSection) => { if (id === shown && !edit) return; sfx.click(); lastSection = id; setEdit(null); openIslandSettings(id); };
-  // Closes with a short fade and shrink (none with reduce motion), then leaves the page.
-  const close = () => {
-    if (outTimer.current !== undefined || want === null) return;
-    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    setOut(true);
-    outTimer.current = window.setTimeout(() => {
-      outTimer.current = undefined; setOut(false); setEdit(null); openIslandSettings(null);
-      back.current?.focus?.(); back.current = null;
-    }, calm ? 0 : OUT_MS);
-  };
-  const closeRef = useRef(close);
-  closeRef.current = close;
+  const close = () => openIslandSettings(null);
+  useLayoutEffect(() => { if (wanted !== null) setKept(wanted); }, [wanted]);
   // ps-mac Island.swift: Settings in the island's right click menu shows the Tab list and calls this.
   useEffect(() => {
     if (!PS) return;
     const g = window as Window & { __psOpenIslandSettings?: () => boolean };
     g.__psOpenIslandSettings = () => { openIslandSettings(); return true; };
-    return () => { if (g.__psOpenIslandSettings) delete g.__psOpenIslandSettings; };
+    return () => { if (g.__psOpenIslandSettings) delete g.__psOpenIslandSettings; openIslandSettings(null); };
   }, []);
-  useEffect(() => () => { if (outTimer.current !== undefined) window.clearTimeout(outTimer.current); }, []);
-  useEffect(() => {
-    if (!open) return;
+  useLayoutEffect(() => {
+    if (!present) return;
+    const panel = win.current;
     back.current = document.activeElement as HTMLElement | null;
-    win.current?.focus({ preventScroll: true });
+    return () => { if (panel) cancelIslandBurst(panel); };
+  }, [present]);
+  useLayoutEffect(() => {
+    const panel = win.current;
+    if (!panel) return;
+    const motion = settingsIslandBurst(panel, dim.current, open ? "in" : "out", ".isw-content");
+    if (!motion) {
+      cancelIslandBurst(panel);
+      panel.parentElement?.removeAttribute("data-island-burst");
+    }
+    if (open) { panel.focus({ preventScroll: true }); return; }
+    if (!motion && clickClose.current) sfx.click();
+    clickClose.current = false;
+    let active = true;
+    let timer: number | undefined;
+    const done = (finished: boolean) => {
+      if (!active || !panel.isConnected || want !== null) return;
+      if (finished) settingsFolded();
+      const previous = back.current;
+      back.current = null;
+      if (document.activeElement === document.body || panel.contains(document.activeElement)) previous?.focus({ preventScroll: true });
+      setEdit(null);
+      setKept(null);
+    };
+    if (motion) void motion.then(done);
+    else timer = window.setTimeout(() => done(false), window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : OUT_MS);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!present) return;
     // Esc steps back out of a look's editor first, then closes the window.
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); if (editing.current) setEdit(null); else closeRef.current(); } };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      if (want === null) return;
+      if (editing.current) setEdit(null);
+      else close();
+    };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [open]);
-  if (!open) return null;
+  }, [present]);
+  if (!present) return null;
   const here = sections.find((x) => x.id === shown)!;
   return createPortal(
-    <div className={`isw-back${out ? " out" : ""}`} onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}
+    <div className={`isw-back${open ? "" : " out"}`} onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}
       onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-      <div ref={win} className={`isw${out ? " out" : ""}`} role="dialog" aria-modal="true" aria-label="Dynamic Island settings" tabIndex={-1}>
-        <nav className="isw-side" aria-label="Dynamic Island settings sections">
-          <div className="isw-title">
-            <span className="tm-isl-h">Dynamic Island</span>
-            <span className={`isw-state${on ? " on" : ""}`}>{on ? "On" : "Off"}</span>
-          </div>
-          {sections.map((x) => (
-            <button key={x.id} type="button" className={`isw-tab${x.id === shown ? " sel" : ""}`} aria-current={x.id === shown ? "page" : undefined} onClick={() => pick(x.id)}>
-              <i className="isw-ico"><IslandSectionIcon id={x.id} /></i>
-              <span className="isw-tab-l">{x.name}<em>{x.line}</em></span>
-            </button>
-          ))}
-        </nav>
-        <section className="isw-main">
-          <header className="isw-head">
-            <h3>{here.name}</h3>
-            <button type="button" className="isw-x" aria-label="Close the island settings" title="Close (Esc)" onClick={() => { sfx.click(); close(); }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-            </button>
-          </header>
-          <div className="isw-pane isl-rows" key={`${shown}-${edit ?? ""}`}>
-            <IslandOffRow off={!on} />
-            <IslandAwayRow />
-            <IslandSectionRows id={shown} prefs={prefs} save={save} edit={edit} setEdit={setEdit} />
-          </div>
-        </section>
+      <div ref={dim} className="isw-dim" aria-hidden="true" />
+      <div ref={win} className={`isw${open ? "" : " out"}`} role="dialog" aria-modal="true" aria-label="Dynamic Island settings" tabIndex={-1} inert={!open}>
+        <div className="island-burst-tint" aria-hidden="true" />
+        <div className="island-burst-rim" aria-hidden="true" />
+        <div className="isw-content">
+          <nav className="isw-side" aria-label="Dynamic Island settings sections">
+            <div className="isw-title">
+              <span className="tm-isl-h">Dynamic Island</span>
+              <span className={`isw-state${on ? " on" : ""}`}>{on ? "On" : "Off"}</span>
+            </div>
+            {sections.map((x) => (
+              <button key={x.id} type="button" className={`isw-tab${x.id === shown ? " sel" : ""}`} aria-current={x.id === shown ? "page" : undefined} onClick={() => pick(x.id)}>
+                <i className="isw-ico"><IslandSectionIcon id={x.id} /></i>
+                <span className="isw-tab-l">{x.name}<em>{x.line}</em></span>
+              </button>
+            ))}
+          </nav>
+          <section className="isw-main">
+            <header className="isw-head">
+              <h3>{here.name}</h3>
+              <button type="button" className="isw-x" aria-label="Close the island settings" title="Close (Esc)" onClick={() => { clickClose.current = true; close(); }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            </header>
+            <div className="isw-pane isl-rows" key={`${shown}-${edit ?? ""}`}>
+              <IslandOffRow off={!on} />
+              <IslandAwayRow />
+              <IslandSectionRows id={shown} prefs={prefs} save={save} edit={edit} setEdit={setEdit} />
+            </div>
+          </section>
+        </div>
       </div>
     </div>, document.body);
 }

@@ -36,6 +36,7 @@ export function localEvent(v: unknown): CalEvent | null {
   return {
     id, title: str(o.title, 300) || "(no title)", start, end: iso(o.end) ?? start, allDay: o.allDay === true,
     link: link && link.startsWith("https://") ? link : null, place: str(o.place, 300),
+    ...(str(o.status, 20) ? { status: str(o.status, 20) } : {}),
     ...(str(o.acct, 80) ? { acct: str(o.acct, 80) } : {}),
     ...(str(o.cal, 200) ? { cal: str(o.cal, 200) } : {}),   // the calendar it is in (core/calpick.ts); an older Mac sends none
     attendees: (Array.isArray(o.attendees) ? o.attendees : []).slice(0, LOCAL_CAL.maxAttendees).map(attendee).filter((a): a is CalAttendee => !!a),
@@ -62,6 +63,23 @@ export type CalMode = "on" | "off" | "quiet";
 export const calMode = (v: unknown): CalMode => (v === true ? "on" : v === false ? "off" : "quiet");
 /** May this read ask macOS? Only a click on the switch (or the refresh icon) while it is on. */
 export const calMayAsk = (mode: CalMode, clicked: boolean) => mode === "on" && clicked;
+/** A cached EventKit copy can ring only after this Mac confirms read access. */
+export const localReminderAccess = (setting: unknown, connected: CalStatus["connected"]) => calMode(setting) !== "off" && connected === true;
+
+export type LocalCalendarScope = { account: string; mode: Exclude<CalMode, "off">; localSince: string | null };
+export type LocalCalendarSession = LocalCalendarScope & { session: string };
+const sameScope = (binding: LocalCalendarSession, scope: LocalCalendarScope) =>
+  binding.account === scope.account && binding.mode === scope.mode && binding.localSince === scope.localSince;
+
+/** The native watcher may reply more than once. Its token is valid only for the scope that started it. */
+export function bindLocalCalendar(binding: LocalCalendarSession | null, scope: LocalCalendarScope | null, newToken: () => string): LocalCalendarSession | null {
+  if (!scope) return null;
+  return binding && sameScope(binding, scope) ? binding : { ...scope, session: newToken() };
+}
+
+export function localCalendarReplyAccount(binding: LocalCalendarSession | null, scope: LocalCalendarScope | null, session: unknown): string | null {
+  return binding && scope && sameScope(binding, scope) && session === binding.session ? binding.account : null;
+}
 /** The empty copy saved when the switch goes off, so no old meeting stays on screen. */
 export const CAL_OFF_SNAP = (at: string): CalendarSnap => ({ account: LOCAL_CAL.account, at, from: at, to: at, events: [] });
 
@@ -70,10 +88,10 @@ export function localStatusPatch(m: unknown, now: number): Partial<CalStatus> {
   const o = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
   const st = localStatus(o.status);
   if (st === "ok" && localSnap(m)) return { connected: true, checkedAt: iso(o.at), error: null, busy: false, doneAt: now };
-  if (st === "denied") return { connected: false, error: null, busy: false, doneAt: now };
+  if (st === "denied") return { connected: false, checkedAt: null, error: null, busy: false, doneAt: now };
   if (st === "ask") return { connected: null, checkedAt: null, error: "Calendar access has not been granted", busy: false, doneAt: now };
   if (st === "test" || st === "red") return { connected: null, checkedAt: null, error: null, busy: false, doneAt: now };
-  return { error: "Could not read Calendar", busy: false, doneAt: now };
+  return { connected: null, checkedAt: null, error: "Could not read Calendar", busy: false, doneAt: now };
 }
 
 /** The small line under the Meetings heading when the meetings come from this Mac's Calendar. `settings`: show

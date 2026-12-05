@@ -65,11 +65,12 @@ final class SafePeek {
   private(set) var lastStatus: OSStatus = noErr
   /// Secure Input stuck on in the background (SecureInput.swift tells, debounced). Main thread.
   var secureStuck = false { didSet { if oldValue != secureStuck { refresh() } } }
-  /// PS 1.70: the app in front holds Secure Input (SecureInput.swift onFront, debounced). Main thread. The hotkey is
-  /// armed then only while the Tab blocked card is switched on, and only to see a hold (SafePeekCore.holdShowsCard).
-  var secureFront = false { didSet { if oldValue != secureFront { refresh() } } }
-  /// PS 1.70: this hold brings the Tab blocked card, not the list (decided when Tab went down).
-  private var cardHold = false
+  typealias FrontApp = SafePeekCore.FrontApp
+  var secureFrontPID: Int32? { didSet { if oldValue != secureFrontPID { foregroundChanged() } } }
+  private var allowedFront: FrontApp?
+  private var failedFront: FrontApp?
+  private var registeredFront: FrontApp?
+  private var frontPress: (app: FrontApp, action: SafePeekCore.FrontHold)?
   /// Tab is held right now, seen by the hotkey (TabBlocked leaves the hold to it then).
   var isDown: Bool { down }
   /// A quick tap is being sent on to a normal app: the hotkey is off until it has gone by.
@@ -99,11 +100,72 @@ final class SafePeek {
   private func inputs() -> SafePeekCore.Inputs? {
     guard let app else { return nil }
     let w = TabWatch.shared
+    let front = frontTarget
+    let secureHere = front != nil
+    let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    let waitingForFront = frontPID != nil && frontPID == SecureInputWatch.shared.holder?.pid && SecureInputWatch.isOn()
     return SafePeekCore.Inputs(protectedFront: Protected.front, secureStuck: secureStuck, enabled: w.enabled,
                                triggerKey: w.triggerKey, kept: app.kept, editing: w.editing, appActive: w.appActive,
-                               frontIgnored: w.frontIgnored, held: down, passingOn: passingOn, shown: app.shown,
+                               frontIgnored: front.map { w.ignoredApps.contains($0.bundleID) } ?? w.frontIgnored,
+                               held: down, passingOn: passingOn, shown: app.shown,
                                tabOverProtected: BuildRules.now.tabOverProtected,
-                               secureFront: secureFront && TabBlocked.shared.on)
+                               secureFront: secureHere || waitingForFront,
+                               frontHoldsTab: w.shortcutList.contains { $0.kind == .hold && $0.key == OpenKeysCore.TAB },
+                               frontCanPost: secureHere && Self.canPostTab, frontPromptOn: TabBlocked.shared.on,
+                               frontAllowed: secureHere && front == allowedFront, sleepUp: app.sleepUp)
+  }
+
+  private static var canPostTab: Bool { AXIsProcessTrusted() && CGPreflightPostEventAccess() }
+
+  private var foreground: FrontApp? {
+    guard !Protected.front, let front = NSWorkspace.shared.frontmostApplication,
+          front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+          let id = front.bundleIdentifier, !id.isEmpty, !Protected.matches(id) else { return nil }
+    return FrontApp(pid: front.processIdentifier, bundleID: id)
+  }
+
+  var frontTarget: FrontApp? {
+    guard let pid = secureFrontPID, let front = foreground, front.pid == pid, SecureInputWatch.isOn() else { return nil }
+    return front
+  }
+
+  func foregroundChanged(activatedPID: Int32? = nil) {
+    let front = frontTarget
+    let stillFront = activatedPID == nil || activatedPID == front?.pid
+    if !stillFront || allowedFront != front { allowedFront = nil }
+    if !stillFront || failedFront != front { failedFront = nil }
+    if let press = frontPress, !stillFront || press.app != front {
+      timer?.invalidate()
+      frontPress = nil
+      down = false
+      if showing { showing = false; app?.hideOverlay(giveBack: false) }
+    }
+    refresh()
+  }
+
+  private var frontTabRegistered: Bool {
+    registeredFront != nil && registeredFront == frontTarget && holdRefs[OpenKeysCore.TAB] != nil && handler != nil
+  }
+
+  func frontFailure(for target: FrontApp) -> SafePeekCore.FrontConsent? {
+    guard target == frontTarget, let i = inputs(), SafePeekCore.frontEligible(i), !i.shown else { return nil }
+    if !i.frontCanPost { return .permission }
+    return failedFront == target ? .unavailable : nil
+  }
+
+  func allowFrontTab(_ target: FrontApp) -> SafePeekCore.FrontConsent {
+    guard let i = inputs() else { return .changed }
+    let current = frontTarget
+    let eligible = SafePeekCore.frontEligible(i) && i.frontPromptOn && !i.shown &&
+      !TabWatch.shared.ignoredApps.contains(target.bundleID) && SecureInputWatch.isHolder(target.pid)
+    let decision = SafePeekCore.consent(target: target, current: current, eligible: eligible,
+                                        canPost: i.frontCanPost, registered: frontTabRegistered)
+    guard decision == .unavailable || decision == .allowed else { return decision }
+    if decision == .unavailable { failedFront = nil; refresh() }
+    guard frontTarget == target, SecureInputWatch.isHolder(target.pid) else { return .changed }
+    guard frontTabRegistered else { return .unavailable }
+    allowedFront = target
+    return .allowed
   }
 
   /// Registers or drops the two hotkeys to match the moment. Called on every change that matters.
@@ -116,8 +178,17 @@ final class SafePeek {
     if why == .secureFront { holds = holds.filter { $0 == OpenKeysCore.TAB } }   // PS 1.70: only Tab, only to see a hold
     var want = Set(SafePeekCore.wantTab(i) ? holds : [])
     if down { want.insert(downCode) }
+    registeredFront = why == .secureFront && want.contains(OpenKeysCore.TAB) ? frontTarget : nil
     for code in Set(holdRefs.keys).union(testHolds).subtracting(want) { hold(code, on: false) }
-    for code in want where holdRefs[code] == nil && !testHolds.contains(code) { hold(code, on: true) }
+    for code in want where holdRefs[code] == nil && !testHolds.contains(code) {
+      if why == .secureFront {
+        guard let target = frontTarget, failedFront != target else { continue }
+        if handler != nil { hold(code, on: true) }
+        if !frontTabRegistered { failedFront = target }
+      } else {
+        hold(code, on: true)
+      }
+    }
     combos(w.customList.map { OpenKeysCore.Plan($0).combos } ?? [],
            on: SafePeekCore.wantCombos(enabled: w.enabled, recording: recording, protectedFront: Protected.front,
                                        tabOverProtected: i.tabOverProtected))
@@ -183,25 +254,40 @@ final class SafePeek {
     let code = id == 1 ? OpenKeysCore.TAB : Int(id) - 1000
     if pressed {
       if down { return }        // the key repeating while held
+      if let target = registeredFront {
+        guard code == OpenKeysCore.TAB else { return }
+        // If Secure Input just ended, retain the quick Tab for the same app and release the stale hotkey.
+        if target != frontTarget { passOn(code, to: target); return }
+        guard frontTabRegistered, let i = inputs(),
+              let action = SafePeekCore.frontHold(i) else { return }
+        frontPress = (target, action)
+      }
       down = true
       downCode = code
       if app.shown {            // already up (pinned or kept): Tab puts it away
-        if !app.kept { app.hideOverlay() }
+        if !app.kept { app.hideOverlay(giveBack: frontPress == nil) }
         return
       }
-      // PS 1.70: with Secure Input held by the app in front, a hold brings the Tab blocked card (after a longer hold);
-      // anything shorter is a quick tap and goes on to the app below.
-      cardHold = code == OpenKeysCore.TAB && inputs().map { SafePeekCore.holdShowsCard(SafePeekCore.blind($0)) } == true
-      timer = Timer(timeInterval: cardHold ? TabBlockedCore.holdFor : HOLD_SECONDS, repeats: false) { [weak self] _ in
+      timer = Timer(timeInterval: frontPress?.action == .prompt ? TabBlockedCore.holdFor : HOLD_SECONDS, repeats: false) { [weak self] _ in
         guard let self, self.down, !app.shown else { return }
-        // Not blind any more (Secure Input went off a moment ago, before the next look): the list, as for any hold.
-        if self.cardHold && TabBlocked.shared.sawHold(signal: "hotkey") { return }
+        if let press = self.frontPress {
+          guard self.frontTabRegistered, let i = self.inputs(),
+                SafePeekCore.canFinish(press.action, target: press.app, current: self.frontTarget, inputs: i),
+                SecureInputWatch.isHolder(press.app.pid) else { return }
+          if press.action == .prompt { TabBlocked.shared.sawHold(signal: "hotkey"); return }
+          self.held(app, takeKeyboard: false)
+          return
+        }
+        // An old background registration can still receive a press before the front holder is observed.
+        if self.secureStuck, let front = self.foreground, SecureInputWatch.isHolder(front.pid) { return }
         self.held(app)
       }
       RunLoop.main.add(timer!, forMode: .common)
     } else {
       guard code == downCode else { return }   // another hold key let go while this one is held
       let wasDown = down
+      let front = frontPress?.app
+      frontPress = nil
       down = false
       let quick = timer?.isValid == true   // let go before the hold time: a tap, not a hold
       timer?.invalidate()
@@ -214,9 +300,9 @@ final class SafePeek {
         if !w.pinned && w.stays && !app.kept { w.pinned = true }
         let keep = w.pinned
         w.mu.unlock()
-        if !keep { app.hideOverlay() }
+        if !keep { app.hideOverlay(giveBack: front == nil) }
       } else if wasDown && quick && SafePeekCore.passOnTap(protectedFront: Protected.front) {
-        passOn(code)
+        passOn(code, to: front)
         return                  // passOn refreshes once the Tab has gone by
       }
       refresh()
@@ -249,7 +335,7 @@ final class SafePeek {
   }
 
   /// Tab held for the hold time: the same as the keyboard tap does over any other app.
-  private func held(_ app: App) {
+  private func held(_ app: App, takeKeyboard: Bool = true) {
     if Protected.front && !BuildRules.now.tabOverProtected { return }   // The developer's account: never over them (V1.58)
     let a = SafePeekCore.onHold(unlocked: app.vaultUnlocked, locked: TouchLock.cachedLocked,
                                 askingTouchID: TouchLock.isAsking, sleepUp: app.sleepUp)
@@ -257,7 +343,7 @@ final class SafePeek {
     switch a {
     case .showList:
       showing = true
-      app.showOverlay()
+      app.showOverlay(takeKeyboard: takeKeyboard)
     case .askTouchID:
       TabWatch.shared.noteOnce("PS tab: Tab held while PS is locked, asking for Touch ID")
       app.touchUnlock()
@@ -272,13 +358,26 @@ final class SafePeek {
   /// A quick tap over a normal app (Secure Input stuck on): the Tab goes on to the app, as the keyboard tap sends
   /// it on. The hotkey is dropped first so it cannot catch this Tab again, and comes back once it has gone by.
   /// Never over 1Password or Signal (the golden rule: PS never types into them).
-  private func passOn(_ code: Int = OpenKeysCore.TAB) {
+  private func passOn(_ code: Int = OpenKeysCore.TAB, to front: FrontApp? = nil) {
     guard !Protected.front else { refresh(); return }
     passingOn = true
     refresh()                   // drops the Tab hotkey (passingOn)
     if app?.selfTest == true { testPassed += 1 }
-    else {
+    else if let front {
+      let w = TabWatch.shared
+      if SafePeekCore.canReturnTap(to: front, current: foreground, canPost: Self.canPostTab,
+                                   excluded: w.appActive || w.ignoredApps.contains(front.bundleID)) {
+        // Only the plain Tab that the hotkey caught, targeted to the same process.
+        for down in [true, false] {
+          let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(OpenKeysCore.TAB), keyDown: down)
+          event?.flags = []
+          event?.setIntegerValueField(.eventSourceUserData, value: MAGIC)
+          event?.postToPid(front.pid)
+        }
+      }
+    } else {
       postQ.async {
+        guard !Protected.front else { return }
         let src = CGEventSource(stateID: .hidSystemState)
         for d in [true, false] {
           guard let ev = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(code), keyDown: d) else { continue }

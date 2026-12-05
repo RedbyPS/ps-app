@@ -12,7 +12,8 @@ const at = m.indexOf('"looks" where fromOverlay:\n');
 assert.ok(at > 0, "the Tab list's looks case is there");
 const body = m.slice(at, m.indexOf("case \"timeline:get\"", at));
 // sendToMain: no completion handler, so nothing knows the save never arrived.
-assert.match(m, /func sendToMain\(_ json: String\) \{\n\s*main\.callAsyncJavaScript\([^\n]*completionHandler: nil\)/);
+const direct = m.match(/func sendToMain\(_ json: String\) \{\n([\s\S]*?)\n  \}/)?.[1] ?? "";
+assert.match(direct, /main\.callAsyncJavaScript\([^\n]*completionHandler: nil\)/);
 assert.match(m, /func sendCardAction\(_ json: String\) \{ cardSend\.send\(json\) \}/);
 assert.match(body, /\["clientsOp", "mailRuleOp", "island", [^\n]+\{ sendCardAction\(text\) \} else \{ sendToMain\(text\) \}/, "a Clients op is tried again while the main page loads");
 // The retry only runs once window.__ps answers, so an op is never run twice.

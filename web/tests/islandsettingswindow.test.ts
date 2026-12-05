@@ -30,11 +30,12 @@ ok("every row the old menu had is still in it, saved the same way", () => {
 ok("a wide window in the middle, sections on the left", () => {
   assert.match(fn, /role="dialog" aria-modal="true"/);
   assert.match(fn, /<nav className="isw-side"/);
-  assert.match(css, /\.isw \{[^}]*grid-template-columns: 228px minmax\(0, 1fr\);[^}]*width: min\(840px, 100%\)/);
+  assert.match(css, /\.isw \{[^}]*width: min\(840px, 100%\)/);
+  assert.match(css, /\.isw-content \{[^}]*grid-template-columns: 228px minmax\(0, 1fr\)/);
   assert.match(css, /\.isw-back \{[^}]*place-items: center/);
 });
 ok("Esc steps out of a look's editor first, then closes; a click outside closes", () => {
-  assert.match(fn, /e\.key === "Escape"\) \{ e\.stopPropagation\(\); e\.preventDefault\(\); if \(editing\.current\) setEdit\(null\); else closeRef\.current\(\); \}/);
+  assert.match(fn, /if \(e\.key !== "Escape"\) return;\s*e\.stopImmediatePropagation\(\); e\.preventDefault\(\);\s*if \(want === null\) return;\s*if \(editing\.current\) setEdit\(null\);\s*else close\(\);/);
   assert.match(fn, /onPointerDown=\{\(e\) => \{ if \(e\.target === e\.currentTarget\) close\(\); \}\}/);
   assert.match(fn, /aria-label="Close the island settings"/);
 });

@@ -46,7 +46,11 @@ class MainActivity : FragmentActivity() {
     private val sbFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> val cb = sbFilesCb; sbFilesCb = null; cb?.invoke(uris) }
     private var sbTreeCb: ((Uri?) -> Unit)? = null
     private val sbTree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> val cb = sbTreeCb; sbTreeCb = null; cb?.invoke(uri) }
-    private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { WebHost.sendPerms(); Quiet.sync(this) }
+    private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        WebHost.sendPerms(); Quiet.sync(this)
+        val app = applicationContext
+        Work.post { MeetingReminders.restore(app) }
+    }
     // V1.55: the camera, only for the page's own scanner (Scan the code on your Mac). The page asks; the WebView request
     // waits here until the person answered Android's prompt, then gets exactly the video it asked for, or nothing.
     private var camReq: android.webkit.PermissionRequest? = null
@@ -163,6 +167,8 @@ class MainActivity : FragmentActivity() {
     }
     override fun onResume() {
         super.onResume()
+        val app = applicationContext
+        Work.post { MeetingReminders.restore(app) }
         showActiveAlarm()
         WebHost.sendPerms()
         overlayBack()
@@ -329,18 +335,27 @@ class MainActivity : FragmentActivity() {
             (StayAhead.take(app) ?: Remember.stayKeys(app))?.let { k -> StartClock.mark("stay keys to the page"); WebHost.post(JSONObject().put("type", "remember").put("username", k.optString("username")).put("auth", k.optString("auth")).put("kek", k.optString("kek"))); return@bg }
             val iv = Remember.iv(app) ?: return@bg
             val cipher = try { Keys.fingerDecrypt(iv) } catch (e: KeyPermanentlyInvalidatedException) {
-                // A new fingerprint was added to the phone: the old key is gone on purpose. Sign in again once.
-                Remember.forget(app); WebHost.post(JSONObject().put("type", "rememberStatus").put("exists", false)); return@bg
+                forgetInvalidatedSignIn(app)
+                return@bg
             } catch (e: Exception) { Plog.i("remember: ${e.javaClass.simpleName}"); return@bg }
             runOnUiThread { if (alive()) askToOpen(app, cipher) }
         }
     }
+
+    private fun forgetInvalidatedSignIn(app: android.content.Context) {
+        Remember.forget(app)
+        WebHost.post(JSONObject().put("type", "rememberStatus").put("exists", false))
+    }
+
     private fun askToOpen(app: android.content.Context, cipher: javax.crypto.Cipher) {
         BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {
                 val c = r.cryptoObject?.cipher ?: return
                 WebHost.bg {
-                    val keys = runCatching { Remember.open(app, c) }.getOrNull() ?: return@bg
+                    val keys = try { Remember.open(app, c) } catch (_: KeyPermanentlyInvalidatedException) {
+                        forgetInvalidatedSignIn(app)
+                        return@bg
+                    } catch (_: Exception) { return@bg }
                     Prefs.setHandLocked(app, false)
                     WebHost.post(JSONObject().put("type", "remember").put("username", keys.optString("username")).put("auth", keys.optString("auth")).put("kek", keys.optString("kek")))
                 }

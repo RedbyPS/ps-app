@@ -5,7 +5,7 @@
 // signed or installed, launchctl is never called.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -14,9 +14,11 @@ Object.assign(process.env, { GIT_AUTHOR_NAME: "Test", GIT_AUTHOR_EMAIL: "test@ex
 const tmp = mkdtempSync(join(tmpdir(), "ps-follow-test-"));
 const HOME = join(tmp, "home"), STATE = join(tmp, "state");
 Object.assign(process.env, { PS_FOLLOW_HOME: HOME, PS_FOLLOW_STATE: STATE, PS_FOLLOW_LOG: join(tmp, "follow.log") });
-const F = await import("../core-root/tools/follow.mjs");
-const A = await import("../core-root/tools/assemble.mjs");
-const tool = join(import.meta.dirname, "../core-root/tools/follow.mjs");
+const privateCore = join(import.meta.dirname, "../core-root");
+const coreRoot = existsSync(privateCore) ? privateCore : join(import.meta.dirname, "../..");
+const tool = join(coreRoot, "tools/follow.mjs");
+const F = await import(tool);
+const A = await import(join(coreRoot, "tools/assemble.mjs"));
 
 let n = 0;
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log("ok -", name); };
@@ -70,18 +72,80 @@ try {
     assert.match(A.channelProblem({ name: "mia" }), /no update channel/);
     assert.match(A.channelProblem({ name: "mia", channel: { kind: "url", url: "http://example.invalid/ps/" } }), /https/);
     assert.match(A.channelProblem({ name: "mia", channel: { kind: "folder", path: "/tmp/ps/" } }), /Application Support/);
-    const b = readFileSync(join(import.meta.dirname, "../core-root/tools/build.mjs"), "utf8");
+    const b = readFileSync(join(coreRoot, "tools/build.mjs"), "utf8");
     assert.match(b, /if \(opt\.layerPath && !check && \(part === "all" \|\| part === "mac" \|\| part === "phone"\)\)/);
-    // PS 1.80: a phone build carries the web app in its own files (the public phone apps up to 1.79 had none and opened on an
-    // empty page). Made before Gradle packs the app, never in a check, and a failure there never stops the build.
-    assert.match(b, /if \(!check\) phoneWeb\(join\(out, "web"\), dir\);\s+sh\(check \? "phone compile" : "phone build", "\.\/gradlew"/);
-    const pw = b.slice(b.indexOf("function phoneWeb("), b.indexOf("for (const p of parts)"));
-    assert.match(pw, /\["build", "--mode", "gos", "--logLevel", "warn"\]/);
-    assert.match(pw, /join\(phone, "app\/src\/main\/assets\/client"\)/);
-    assert.match(pw, /for \(const f of \["sw\.js", "manifest\.webmanifest"\]\) rmSync/, "as phone/scripts/build-web.sh");
-    assert.match(pw, /try \{[\s\S]+\} catch \(e\) \{[\s\S]+return false;\s+\}/, "said, never thrown");
-    assert.doesNotMatch(pw, /results\.push|process\.exit|stop\(/, "it cannot fail a build that used to go through");
-    assert.equal(A.channelProblem(JSON.parse(readFileSync(join(import.meta.dirname, "../core-root/layers/example/profile.json"), "utf8"))), null, "the example layer (CI) builds");
+    assert.equal(A.channelProblem(JSON.parse(readFileSync(join(coreRoot, "layers/example/profile.json"), "utf8"))), null, "the example layer (CI) builds");
+  });
+  ok("phone build stops before Gradle when the web build fails or has no index", () => {
+    const fixture = join(tmp, "phone-build");
+    put(fixture, {
+      "tools/build.mjs": readFileSync(join(coreRoot, "tools/build.mjs"), "utf8"),
+      "tools/assemble.mjs": 'export const assemble = () => ({ out: new URL("..", import.meta.url).pathname, name: "fixture" });\nexport const PARTS = ["web", "mac", "phone"], channelProblem = () => null, readLayer = () => null;\n',
+      "web/node_modules/.bin/vite": "#!/bin/sh\nexit 7\n",
+      "phone/gradlew": '#!/bin/sh\nprintf "%s\\n" "$@" > gradle-called\n',
+      "phone/app/src/main/assets/client/index.html": "stale web files",
+    });
+    const vite = join(fixture, "web/node_modules/.bin/vite"), gradle = join(fixture, "phone/gradlew");
+    const marker = join(fixture, "phone/gradle-called"), assets = join(fixture, "phone/app/src/main/assets/client");
+    chmodSync(vite, 0o755);
+    chmodSync(gradle, 0o755);
+    const buildPhone = (...args: string[]) => spawnSync(process.execPath, [join(fixture, "tools/build.mjs"), "gsquad", "phone", ...args],
+      { encoding: "utf8", timeout: 10_000 });
+
+    for (const [code, message] of [[7, /vite build --mode gos ended with 7/], [0, /no dist-gos\/index.html/]] as const) {
+      writeFileSync(vite, "#!/bin/sh\nexit " + code + "\n");
+      const failed = buildPhone();
+      assert.equal(failed.status, 1, failed.stdout + failed.stderr);
+      assert.match(failed.stderr, message);
+      assert.match(failed.stderr, /STOP, the phone web app did not build/);
+      assert.equal(existsSync(marker), false, "a stale index in the phone assets cannot make a failed build reach Gradle");
+    }
+    writeFileSync(vite, '#!/bin/sh\n[ "$*" = "build --mode gos --logLevel warn" ] || exit 8\nmkdir -p dist-gos/assets\nprintf fresh > dist-gos/index.html\ntouch dist-gos/sw.js dist-gos/manifest.webmanifest\n');
+    const success = buildPhone();
+    assert.equal(success.status, 0, success.stderr);
+    assert.match(readFileSync(marker, "utf8"), /assembleRelease/);
+    assert.equal(readFileSync(join(assets, "index.html"), "utf8"), "fresh");
+    for (const file of ["sw.js", "manifest.webmanifest"]) assert.equal(existsSync(join(assets, file)), false);
+
+    writeFileSync(vite, "#!/bin/sh\nexit 7\n");
+    const check = buildPhone("--check");
+    assert.equal(check.status, 0, check.stderr);
+    assert.match(readFileSync(marker, "utf8"), /:app:compileDebugKotlin/);
+  });
+  ok("the release rejects APK archives with missing, empty or changed web files before packing", () => {
+    const web = join(tmp, "built-web");
+    const files = {
+      "index.html": '<script type="module" src="/client/assets/entry.js"></script><link href="/client/assets/site.css" rel="stylesheet">',
+      "assets/entry.js": "export {};\n",
+      "assets/site.css": "body { margin: 0; }\n",
+      "assets/config.json": "{}\n",
+    };
+    put(web, files);
+    const verify = (name: string, packaged: Record<string, string>) => {
+      const archiveDir = join(tmp, name), apk = join(tmp, name + ".apk");
+      mkdirSync(join(archiveDir, "assets/client"), { recursive: true });
+      put(join(archiveDir, "assets/client"), packaged);
+      execFileSync("zip", ["-q", "-r", apk, "assets"], { cwd: archiveDir });
+      return spawnSync(process.execPath, [join(coreRoot, "tools/check-phone-web.mjs"), apk, web], { encoding: "utf8", timeout: 10_000 });
+    };
+    const exact = verify("exact", files);
+    assert.equal(exact.status, 0, exact.stderr);
+    assert.match(exact.stdout, /Verified all 4 built web files/);
+    const { "index.html": _index, ...noIndex } = files;
+    const { "assets/config.json": _config, ...missingFile } = files;
+    for (const [name, packaged, reason] of [
+      ["no-index", noIndex, /missing its web index/],
+      ["empty-script", { ...files, "assets/entry.js": "" }, /missing a nonempty web index asset: assets\/entry\.js/],
+      ["missing-file", missingFile, /web file count differs/],
+      ["changed-file", { ...files, "assets/config.json": "[]" }, /does not contain the exact built web file: assets\/config\.json/],
+    ] as const) {
+      const r = verify(name, packaged);
+      assert.equal(r.status, 1, name);
+      assert.match(r.stderr, reason);
+    }
+    const release = readFileSync(join(coreRoot, ".github/workflows/release.yml"), "utf8");
+    const phone = release.slice(release.indexOf("  build-phone:"), release.indexOf("  sign-mac:"));
+    assert.match(phone, /set -euo pipefail[\s\S]*node tools\/check-phone-web\.mjs "\$APK" \.build\/gsquad\/phone\/app\/src\/main\/assets\/client\s+mkdir -p phone-unsigned\s+cp "\$APK" phone-unsigned\//);
   });
   ok("it never pushes, claims, publishes or writes anywhere but your folder and its own", () => {
     const s = readFileSync(tool, "utf8");

@@ -67,6 +67,11 @@ export function nextResetAt(now: number, tz: string, atMin = 0): number {
   return at;
 }
 
+/** The first automatic Reset a manual countdown close covers. A close made early covers at most the next reset. */
+export function resetCoveredByClose(end: number, now: number, tz: string, atMin: number): number {
+  return nextResetAt(end <= now ? end - 1 : now, tz, atMin);
+}
+
 type ResetState = { autoReset?: string; autoResetAt?: unknown; lastResetAt?: string | null; lastResetDay?: unknown };
 
 /** The latest day already reset: the day the last Reset wrote, or (from a build before 8 Nov 2026, which only wrote

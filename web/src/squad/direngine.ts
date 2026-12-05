@@ -14,6 +14,7 @@
 // checked every 3 minutes (every 20 s while the pop-up is open), a few dozen bytes. The admin's requests are read
 // only when the pulse says the number changed, or when the pop-up opens.
 import { docs, put, remove, vaultStore } from "../core/vault";
+import { ownsVault } from "../core/account";
 import { askAgainAt, checkCode, cleanAskRec, LISTED_NAME, NO_NAME_ASK, openAsk, waitAsRequest, type AskRec, type AskView } from "../core/squaddir";
 import type { SquadRec } from "../core/squadrec";
 import type { HubApi } from "./hub";
@@ -27,9 +28,7 @@ export interface DirCtx {
   api: () => HubApi | null;
   view: () => SquadView;
   patch: (p: Partial<SquadView>) => void;
-  adopt: (r: SquadRec) => Promise<void>;
-  /** V1.44: swap the squad record you hold for a new one (the developer moving into The G Squad); the old one is forgotten. */
-  replace: (r: SquadRec) => Promise<void>;
+  adopt: (r: SquadRec, userId: string) => Promise<void>;
   pull: () => void;
   post: Post | null;
 }
@@ -41,6 +40,7 @@ let list: { id: string; name: string; adminBox: string }[] | null = null;
 let ask: AskRec | null = null, askId: string | null = null, askCode = "";
 let asks = new Map<string, AskView>();
 let asksKnown = -1;          // the number of requests the last list had (the pulse says when it changed)
+let askRefresh = 0;
 let open = false, busy: string | null = null, error: string | null = null;
 let timer: number | undefined, checking = false, retiring = false;
 const cards = new Map<string, string>();
@@ -75,25 +75,32 @@ function readAsk() {
     show();
   }
 }
-async function saveAsk(next: AskRec | null) {
+async function saveAsk(next: AskRec | null, userId: string) {
+  if (!ownsVault(vaultStore.get(), userId)) return;
   const id = askId;
   ask = next;
-  if (next) askId = await put<AskRec>("squadask", next, id ? { id, ws: null } : { ws: null });
-  else { askId = null; if (id) await remove(id).catch(() => {}); }
+  if (next) await put<AskRec>("squadask", next, { id: id ?? undefined, ws: null, expectedAccount: userId });
+  else { askId = null; if (id) await remove(id, userId).catch(() => {}); }
+  if (!ownsVault(vaultStore.get(), userId)) return;
   readAsk();
   show();
 }
 async function check() {
   if (!ctx || !ask || ask.state !== "open" || ctx.rec() || checking || !navigator.onLine) return;
+  const userId = vaultStore.get().userId;
+  if (!userId || !ownsVault(vaultStore.get(), userId)) return;
   checking = true;
   const a = ask;
   try {
     const out = await checkAsk(a);
-    if (ask !== a) return;
-    if (out.state === "in") { await saveAsk(null); await ctx.adopt(out.rec); return; }
-    if (out.state === "declined") await saveAsk({ ...a, state: "declined", settledAt: out.at });
-    else if (out.state === "cancelled") await saveAsk(null);
-    else if (out.state === "gone") await saveAsk(null);
+    if (ask !== a || !ownsVault(vaultStore.get(), userId)) return;
+    if (out.state === "in") {
+      await ctx.adopt(out.rec, userId);
+      if (ask === a) await saveAsk(null, userId);
+      return;
+    }
+    if (out.state === "declined") await saveAsk({ ...a, state: "declined", settledAt: out.at }, userId);
+    else if (out.state === "cancelled" || out.state === "gone") await saveAsk(null, userId);
   } catch { /* try again next time */ } finally { checking = false; }
 }
 function restart() {
@@ -109,11 +116,12 @@ async function refreshAsks() {
   if (!ctx) return;
   const rec = ctx.rec(), api = ctx.api();
   if (!rec || !api || !ctx.view().creator) { if (asks.size) { asks = new Map(); show(); } return; }
+  const refresh = ++askRefresh;
   try {
-    // V1.57: the people waiting (their PS joined by itself), each opened and checked against the hub's keys. One that
-    // left no name (PS before V1.57) or does not check out can only be declined.
+    // Each sealed request is checked against the hub's keys. A malformed request can only be declined.
     const rows = (await api.waitList()).rows ?? [];
     const list = await Promise.all(rows.map((r) => openAsk(rec, waitAsRequest(r, rec.box.pub))));
+    if (refresh !== askRefresh || ctx.rec()?.memberId !== rec.memberId) return;
     asks = new Map(list.map((a) => [a.id, a]));
     asksKnown = list.length;
     show();
@@ -158,15 +166,20 @@ export function dirCardMessage(m: { type?: string; id?: string; action?: string 
 // ---------- what the Tab list asks for ----------
 function setBusy(b: string | null, e: string | null = null) { busy = b; error = e; show(); }
 export async function runDirOp(o: SquadOp): Promise<void> {
-  if (!ctx) return;
+  const s = vaultStore.get(), userId = s.userId;
+  if (!ctx || !userId || !ownsVault(s, userId)) return;
   const rec = ctx.rec(), api = ctx.api();
   try {
     switch (o.op) {
       case "dir": {
         if (rec) return;
         setBusy("Looking", null);
-        try { list = await listSquads(ask?.sign); }
-        catch (e) { list = null; throw e; }   // V1.44: an error shows as an error with Retry, never as "no squads"
+        try {
+          const next = await listSquads(ask?.sign);
+          if (!ownsVault(vaultStore.get(), userId)) return;
+          list = next;
+        }
+        catch (e) { if (ownsVault(vaultStore.get(), userId)) list = null; throw e; }
         setBusy(null);
         return;
       }
@@ -176,20 +189,20 @@ export async function runDirOp(o: SquadOp): Promise<void> {
         if (!entry) { setBusy(null, "Open the list again and try once more."); return; }
         setBusy("Asking");
         const next = await askToJoin(entry, o.me, ask);
-        await saveAsk(next);
-        setBusy(null);
+        await saveAsk(next, userId);
+        if (ownsVault(vaultStore.get(), userId)) setBusy(null);
         return;
       }
       case "askCancel": {
         if (!ask || ask.state !== "open") return;
         setBusy("Cancelling");
         await cancelAsk(ask);
-        await saveAsk(null);
-        setBusy(null);
+        await saveAsk(null, userId);
+        if (ownsVault(vaultStore.get(), userId)) setBusy(null);
         return;
       }
       case "askClear": {
-        if (ask && ask.state !== "open") await saveAsk(null);
+        if (ask && ask.state !== "open") await saveAsk(null, userId);
         return;
       }
       case "approve": case "decline": {
@@ -198,6 +211,8 @@ export async function runDirOp(o: SquadOp): Promise<void> {
         if (!a) return;
         if (o.op === "approve" && !a.ok) return;
         if (o.op === "approve") await api.admit(a.id); else await api.turnAway(a.id);
+        if (ctx.rec()?.memberId !== rec.memberId) return;
+        ++askRefresh;
         asks.delete(a.id); asksKnown = asks.size;
         show();
         ctx.pull();
@@ -205,6 +220,7 @@ export async function runDirOp(o: SquadOp): Promise<void> {
       }
     }
   } catch (e) {
+    if (!ownsVault(vaultStore.get(), userId)) return;
     setBusy(null, sayDir(e));
     if (o.op === "approve" || o.op === "decline") { ctx.patch({ error: sayDir(e) }); void refreshAsks(); }
   }
@@ -216,13 +232,19 @@ export function startDir(c: DirCtx) {
   ctx = c;
   vaultStore.subscribe(() => {
     const s = vaultStore.get();
-    if (s.status !== "unlocked" || s.role !== "owner" || s.userId === "ps-overlay" || s.userId === "dev") {
+    const userId = s.userId;
+    if (!userId || !ownsVault(s, userId) || userId === "ps-overlay" || userId === "dev") {
       if (ask || list) { ask = null; askId = null; list = null; asks = new Map(); restart(); }
       return;
     }
     readAsk();
     // V1.49: a request from before (Ask to join) is called off; this PS joins The G Squad by itself instead.
-    if (ask && !retiring) { retiring = true; const a = ask; void (a.state === "open" ? cancelAsk(a) : Promise.resolve()).catch(() => {}).then(() => saveAsk(null)).finally(() => { retiring = false; }); }
+    if (ask && !retiring) {
+      retiring = true;
+      const a = ask;
+      void (a.state === "open" ? cancelAsk(a) : Promise.resolve()).catch(() => {})
+        .then(() => ask === a ? saveAsk(null, userId) : undefined).finally(() => { retiring = false; });
+    }
   });
   window.addEventListener("online", () => void check());
 }

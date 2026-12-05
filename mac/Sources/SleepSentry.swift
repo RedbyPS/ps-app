@@ -291,6 +291,8 @@ final class SleepSentry: NSObject, SleepGuard {
 
   // MARK: SleepGuard
 
+  func systemDidResume() { Sentry.shared.armSleepCoverage() }
+
   func attach(to v: NSView, plan: SleepPlanN) {
     detach()
     view = v

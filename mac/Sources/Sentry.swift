@@ -443,6 +443,8 @@ final class Sentry: NSObject {
   private var sawLock = false
   private var settledAt: Double = 0
   private var lockFinal = false, lockWhy = ""
+  private var sleepDisplayLock = false
+  private var sleepCoverage = SentryRules.SleepCoverageCheck()
   private var lockFails = 0
   private var asking = false
   /// Dim Screen: dark while the pointer rests on a cover's button, unless a key or click woke it (SentryRules.dimNext).
@@ -610,7 +612,9 @@ final class Sentry: NSObject {
     }
     // 2. Awake: never idle sleep (on battery too); the display too, so the Sentry screen stays on (Dim Screen dims it).
     if sysAssertion == nil { sysAssertion = sys.holdSystem() }
-    if dispAssertion == nil { dispAssertion = sys.holdDisplay() }
+    if !underSleep, dispAssertion == nil { dispAssertion = sys.holdDisplay() } // Sleep owns its display assertion.
+    sleepDisplayLock = false
+    sleepCoverage.cancel()
     // 3. The cover on every screen, in kiosk presentation.
     showCovers()
     sys.kiosk(true)
@@ -681,7 +685,10 @@ final class Sentry: NSObject {
     let now = Sentry.now()
     if now - lastPower >= SentryRules.powerEvery { lastPower = now; checkPower() }
     guard phase == .covered, !asking else { return }
-    if !test && NSApp.presentationOptions != SentrySystem.kioskOptions && sys.isActive() { NSApp.presentationOptions = SentrySystem.kioskOptions }
+    checkSleepCoverage(now: now)
+    if !test, !sleepDisplayLock, !sleepCoverage.pending, NSApp.presentationOptions != SentrySystem.kioskOptions, sys.isActive() {
+      NSApp.presentationOptions = SentrySystem.kioskOptions
+    }
     pointerMoved()
     if Int(now) % 5 == 0 { refreshStatus() }
   }
@@ -807,13 +814,55 @@ final class Sentry: NSObject {
 
   /// PS must be the app in front while the cover is up; after the settle time, anything else means a way past it.
   private func checkFront(again: Bool) {
-    guard phase == .covered, !asking, !test else { return }
+    guard phase == .covered, !asking, !test, !sleepCoverage.pending else { return }
     if sys.isActive() { return }
+    if underSleep, SleepScreen.shared.dimmingDisplays { frontLost("PS app could not stay in front"); return }
     if again {
       psLog("PS sentry: PS is not in front yet, asking once more")
       sys.kiosk(true)
       DispatchQueue.main.asyncAfter(deadline: .now() + SentryRules.settle) { [weak self] in self?.checkFront(again: false) }
     } else { lockMac("PS app could not stay in front") }
+  }
+
+  func armSleepCoverage() {
+    guard underSleep, phase == .covered, !test else { return }
+    let now = Sentry.now()
+    sleepCoverage.arm(now: now)
+    settledAt = now + SentryRules.settle
+  }
+
+  private var canCheckSleepCoverage: Bool {
+    underSleep && phase == .covered && !asking && !sleepDisplayLock && !SleepScreen.shared.waitingForSentryCoverage
+  }
+
+  private var coversOtherSleepDisplays: Bool {
+    guard let clock = hostDisplay?() else { return false }
+    let screens = NSScreen.screens.filter { Sentry.display(of: $0) != clock }
+    return covers.count == screens.count && screens.allSatisfy { screen in
+      covers.contains { $0.display == Sentry.display(of: screen) && $0.window.isVisible && $0.window.frame == screen.frame }
+    }
+  }
+
+  private func checkSleepCoverage(now: Double) {
+    guard sleepCoverage.pending, let revision = sleepCoverage.begin(now: now, ready: canCheckSleepCoverage) else { return }
+    let sys = self.sys
+    q.async { [weak self] in
+      let locked = sys.screenLocked()
+      DispatchQueue.main.async { [weak self] in
+        guard let self, self.sleepCoverage.revision == revision else { return }
+        let ready = self.canCheckSleepCoverage
+        let protected = ready && !locked && sys.protectedFront()
+        let covering = ready && !locked && !protected && sys.isActive()
+          && SleepScreen.shared.coversSentryDisplay && self.coversOtherSleepDisplays
+        switch self.sleepCoverage.finish(revision, now: Sentry.now(), ready: ready, locked: locked, protected: protected, covering: covering) {
+        case .restoreClock:
+          SleepScreen.shared.restoreSentryCoverage()
+          if !self.coversOtherSleepDisplays && !sys.protectedFront() { self.showCovers() }
+        case .lock: self.lockMac("Sleep cover could not return after wake")
+        case .wait, .covered: break
+        }
+      }
+    }
   }
 
   private func watch() {
@@ -833,10 +882,11 @@ final class Sentry: NSObject {
       guard let self, self.phase == .covered else { return }
       psLog("PS sentry: the screens changed, covering every screen again")
       if self.underSleep {
-        // Sleep mode moves its window to the screen under the pointer first (its own observer), then the rest are covered.
+        // Sleep mode fits its clock first, then the rest are covered.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
           guard let self, self.phase == .covered, self.underSleep else { return }
-          self.showCovers(); if !self.test { self.sys.kiosk(true) }
+          self.showCovers()
+          if !self.test, !self.sleepCoverage.pending, self.canCheckSleepCoverage, !self.sys.protectedFront() { self.sys.kiosk(true) }
         }
         return
       }
@@ -847,17 +897,36 @@ final class Sentry: NSObject {
     observers.append((dn.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
       guard let self, self.engaged else { return }
       self.sawLock = true
+      if self.phase == .covered, self.underSleep, SleepScreen.shared.dimmingDisplays { self.sleepDisplayLock = true }
       if self.phase == .locking { self.didLock() }
     }, dn))
     observers.append((dn.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
       guard let self, self.engaged else { return }
+      if self.phase == .covered, self.sleepDisplayLock {
+        self.sleepDisplayLock = false; self.sawLock = false
+        self.armSleepCoverage()
+        if self.restartArmed { self.restartArmed = false; SentryLid.shared.cancelRestart() }
+        return
+      }
       // Touch ID or the password on the real lock screen: the owner is back, Sentry mode ends.
       if self.phase == .locked || self.phase == .locking || self.sawLock { self.end(why: "unlock") }
     }, dn))
   }
   private func unwatch() { for (o, c) in observers { c.removeObserver(o) }; observers = [] }
   private func frontLost(_ why: String) {
-    guard phase == .covered, !asking, !test, Sentry.now() >= settledAt else { return }
+    guard phase == .covered, !asking, !test, !sleepDisplayLock, !sleepCoverage.pending, Sentry.now() >= settledAt else { return }
+    if underSleep, SleepScreen.shared.dimmingDisplays || SleepScreen.shared.displaysSleeping {
+      let sys = self.sys, session = since, revision = sleepCoverage.revision
+      q.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+        let locked = sys.screenLocked()
+        DispatchQueue.main.async {
+          guard let self, self.since == session, self.phase == .covered, !self.asking, self.sleepCoverage.revision == revision,
+                !locked, !self.sleepDisplayLock, !SleepScreen.shared.waitingForSentryCoverage, !sys.isActive() else { return }
+          self.lockMac(why)
+        }
+      }
+      return
+    }
     lockMac(why)
   }
 
@@ -877,6 +946,7 @@ final class Sentry: NSObject {
   /// ends once locked (the battery), else it stays engaged behind the lock screen until it is unlocked.
   private func lockMac(_ why: String, final: Bool = false) {
     guard phase == .covered else { return }
+    sleepCoverage.cancel()
     undimNow()
     phase = .locking; lockFinal = final; lockWhy = why
     psLog("PS sentry: locking the Mac (\(why))")
@@ -953,6 +1023,7 @@ final class Sentry: NSObject {
     dispatchPrecondition(condition: .onQueue(.main))
     guard engaged else { return }
     phase = .off
+    sleepCoverage.cancel()
     tick?.invalidate(); tick = nil
     unwatch()
     asking = false

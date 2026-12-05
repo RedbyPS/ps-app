@@ -143,7 +143,7 @@ final class Sfx {
   }
 
   func play(_ name: String, volume: Double) {
-    guard volume > 0, let list = players[name], !list.isEmpty else { return }
+    guard volume > 0, !DND.shared.sleepSilencesSounds, let list = players[name], !list.isEmpty else { return }
     if DND.cardSounds.contains(name) && DND.shared.mutes("sounds") { return }   // Do Not Disturb (DND.swift): card sounds only
     if testOnly { playLog.append(name); return }   // a self test copy never makes a sound (it only writes the name down)
     let i = (next[name] ?? 0) % list.count
@@ -166,8 +166,13 @@ final class Sfx {
   func clearPlayLog() { playLog = [] }
   private(set) var thunderLog: [String] = []
   func clearThunderLog() { thunderLog = [] }
+  func stopForSleep() {
+    for list in players.values { for player in list where player.isPlaying { player.stop() } }
+    for player in thunderPlayers.values where player.isPlaying { player.stop() }
+    thunderUntil = .distantPast
+  }
   func thunder(_ name: String, volume: Double) {
-    guard volume > 0, Date() >= thunderUntil else { return }
+    guard volume > 0, !DND.shared.sleepSilencesSounds, Date() >= thunderUntil else { return }
     let spec: (dur: Double, attack: Double, smooth: Double, crack: Bool)
     switch name {
     case "thunder-crack": spec = (2.6, 0.03, 0.08, true)

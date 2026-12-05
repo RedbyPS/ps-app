@@ -13,6 +13,7 @@ import type { BgCrop } from "./bgcrop";
 import type { CrmActivity, CrmAppearance } from "./crmdata";
 
 export type Kind =
+  | "meetfire" | "meetdismiss"  // expiring, owner-private occurrence signals (meetingreminders.ts)
   | "client" | "pprivate" | "todo" | "meeting" | "draft" | "settings" | "reply" | "brief" | "calendar" | "iemail" | "ithread" | "agenda" | "journal" | "quote" | "note" | "daylog" | "screentime" | "stline" | "cstats" | "cpage" | "fup" | "irep" | "msender" | "fprog" | "fwork" | "fit" | "psnote" | "tzperson" | "tzzones" | "tablayout" | "remind" | "fsleep" | "squad" | "squadask" | "squadjoin" | "fact" | "phonelayout" | "phonedev" | "rout" | "wachat" | "srec" | "srkey" | "sqpast" | "bgdev"   // owner private (vault key); bgdev: a device that opened PS, for backgrounds per device (core/devicebg.ts, PS 1.65); sqpast: one G Squad Past boards month, the owner publishes it to the squad (core/squadpast.ts, PS 1.64); srkey: the key that seals uploaded screen recordings, kept in the vault so every device can open them (core/recordings.ts, PS 1.60); srec: one screen recording's small details, never the media (core/recordings.ts, PS 1.60);  f*: Fitness (core/fitness.ts, fsleep: core/sleep.ts, fact: core/activity.ts); psnote: the developer's private release notes (core/privatenotes.ts); tzperson: Time zones people (core/tzpeople.ts); tzzones: your list of clocks (core/tzzones.ts); tablayout: the Tab list's Edit mode places (core/tablayout.ts); remind: the Annoying 15 min reminders and their answers (core/remind.ts); squad: your G Squad keys (core/squadrec.ts); squadask: your request to join a listed squad (core/squaddir.ts, older PS); squadjoin: your automatic join into The G Squad (core/squadauto.ts); phonelayout: a phone kind's own layout (core/phonelayout.ts); phonedev: a phone that opened PS (core/phonedevices.ts); wachat: one WhatsApp conversation per number, owner private (core/whatsapp.ts, PS 1.60); rout: a reply typed in the email panel on its way to a Mac that sends it (core/inlinereply.ts, V1.59)
   | "rcpt"  // A receipt (PS 1.65): one per receipt, owner private (vault key), the photo is a separate sealed file (core/receipts.ts)
   | "ttime"   // Time spent (PS 1.65): the task clocks now and, one per month, what each finished task really took, owner private (vault key), never sent to the squad (core/timeest.ts)
@@ -294,6 +295,7 @@ export interface CalAttendee { email: string; name?: string | null; rsvp?: strin
 export interface CalEvent {
   id: string; title: string; start: string | null; end: string | null; allDay: boolean;
   link?: string | null; place?: string | null; open?: string | null; attendees: CalAttendee[];
+  status?: string | null;
   /** V1.55: the Mac Calendar account it comes from (ps-mac LocalCalendar.swift), so a Meetings panel can show one. */
   acct?: string | null;
   /** The calendar of the Mac's Calendar app it comes from (its identifier), so a calendar can be set to Meetings, Show only or Off (core/calpick.ts). None: a meeting. */
@@ -444,7 +446,7 @@ export interface Settings {
   autoReset: "off" | "midnight";   // "midnight" = the automatic Reset is on, at autoResetAt (the name stays for older builds)
   autoResetAt?: string;            // "HH:MM" in your zone, missing = "00:00" (core/resetday.ts, 8 Nov 2026); your day starts then too
   lastResetAt?: string | null;
-  lastResetDay?: string;           // the day (by autoResetAt) the last Reset belongs to, so it never runs twice for one day
+  lastResetDay?: string;           // latest scheduled Reset day covered, including when End day closes it early
   dayEndsHour?: number;          // a Reset before this hour counts for the day before (night shifts), default 15
   // eodAsk, eodAt, eodSnoozeMin, eodSnoozedUntil: the "Shall I end my day now?" prompt, removed 2 Nov 2026 (old copies may still carry them; nothing reads them)
   theme: "system" | "light" | "dark";
@@ -510,6 +512,11 @@ export interface Settings {
   posture?: Partial<import("./posture").PosturePrefs>;   // Posture Reminder (core/posture.ts, PS 1.65): on, how often, from and to times (missing = on, every 45 minutes, 09:00 to 18:00)
   standup?: Partial<import("./standup").StandPrefs>;   // Stand-up reminders (core/standup.ts, V1.58): on, how often, how long, sound, active hours
   meetBubble?: Partial<import("./meetbubble").MeetBubblePrefs>;   // the next meeting bubble on the island (core/meetbubble.ts, V1.58): on, minutes before
+  meetingIdleMinutes?: number;
+  meetingIdleLeadMinutes?: number;
+  meetingPhoneHeadsUp?: boolean;
+  meetingLinkedPhoneAlarm?: boolean;
+  meetingReminderVolume?: number;
   pomoIntro?: boolean;           // the first Pomodoro card (it recommends the Dynamic Island) was answered
   welcomeBack?: Partial<import("./welcomeback").WelcomePrefs>;   // Welcome back on the Mac island after being away (core/welcomeback.ts, PS 1.60): on, minutes
   workoutMac?: Partial<import("./workoutsummary").SummaryPrefs>;   // Workout summary on the Mac after a workout on the phone (core/workoutsummary.ts, PS 1.60): on
@@ -612,7 +619,7 @@ export type TimelineKind = "event" | "birthday" | "anniversary" | "wedding" | "t
  *  yearly one (birthday, anniversary) the first one, so the age or the years can be counted. time is "HH:MM" or none.
  *  repeat: comes back every year (none means the kind's own default, see core/timelines.ts). */
 export interface TimelineItem { id: string; title: string; date: string /* YYYY-MM-DD */; createdAt: string; kind?: TimelineKind; time?: string; repeat?: boolean }
-export const DEFAULT_SETTINGS: Settings = { ownerName: "Owner", autoLockMin: 15, autoReset: "off", theme: "system" };
+export const DEFAULT_SETTINGS: Settings = { ownerName: "", autoLockMin: 15, autoReset: "off", theme: "system" };
 
 // ---------- stage templates ----------
 type T = Omit<Stage, "previews">;

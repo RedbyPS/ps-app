@@ -149,6 +149,10 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .tm-meet-n { grid-column: 1; font-size: calc(14.5px * var(--k-fs, 1)); font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
 .tm-meet-n em { font-style: normal; color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(60% * var(--k-ia, 1))), transparent); font-weight: 550; }
 .tm-meet-j { grid-column: 2; grid-row: 1 / span 2; font-size: calc(12.5px * var(--k-fs, 1)); font-weight: 750; color: var(--k-surface, #17121A); background: var(--k-fg, #FFFFFF); border-radius: calc(99px * var(--k-rd, 1)); padding: calc(5px * var(--k-dn, 1)) calc(12px * var(--k-dn, 1)); text-decoration: none; }
+.tm-meet-links { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 4px; align-items: center; }
+.tm-meet-copy { display: grid; place-items: center; width: 34px; min-height: 34px; padding: 0; border: 0; border-radius: 50%; color: inherit; background: transparent; cursor: pointer; }
+.tm-meet-copy:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+html.gos .tm-meet-copy { width: 44px; min-height: 44px; }
 .tm-meet li.live .tm-meet-j { background: var(--k-acc, #EC4E86); color: var(--k-on-acc, #FFFFFF); }
 /* side columns: clocks and meetings on the left, Urgent on the right; the list keeps clear of both */
 .tm-side { position: absolute; top: calc(20px + var(--safe-top, 0px)); bottom: 24px; z-index: 2; display: flex; flex-direction: column; gap: calc(14px * var(--k-dn, 1)); pointer-events: none; }
@@ -291,7 +295,7 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
    here as keyboard focus. The white "working on" glow is the only highlight. */
 .tm-overlay .tm-text:focus, .tm-overlay .tm-text:focus-visible,
 .tm-overlay .tm-tick:focus, .tm-overlay .tm-tick:focus-visible { outline: none; }
-.tm-meet li:has(.tm-meet-d) .tm-meet-j { grid-row: 2 / span 2; }
+.tm-meet li:has(.tm-meet-d) :is(.tm-meet-j, .tm-meet-links) { grid-row: 2 / span 2; }
 /* the headline: click it to change it */
 .tm-title-edit { cursor: text; outline: none; border-radius: calc(12px * var(--k-rd, 1)); padding: calc(2px * var(--k-dn, 1)) calc(8px * var(--k-dn, 1)); margin: 0 -8px; transition: background .15s ease, box-shadow .15s ease; }
 .tm-title-edit:hover { background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(6% * var(--k-ia, 1))), transparent); }

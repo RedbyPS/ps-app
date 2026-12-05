@@ -12,6 +12,7 @@ import { ASSIST_WORDS } from "./assist.ts";
 import { TOUR_FOLDS, TOUR_ID, TOUR_WORDS } from "./tour.ts";
 import { APPROVE_INTRO, APPROVE_PICKS } from "./autoapprove.ts";
 import { AM_WORDS } from "./activitymon.ts";
+import { ACTIVITY_FEATURE, featureAvailable } from "./features.ts";
 import { JOIN_ASK_ID, JOIN_ASK_WORDS } from "./gsquadjoin.ts";
 
 // The rules (all in nextIntro):
@@ -378,6 +379,7 @@ const has = (s: IntroFacts["notForThem"], id: string) => Array.isArray(s) ? s.in
 
 /** Could this intro still be shown to this person (ignoring the clock and the island)? Never after done, closed, or a second Later. */
 export function eligible(d: IntroDef, s: IntroState, f: Pick<IntroFacts, "notForThem">, now: number): boolean {
+  if (d.id === "activity-monitor-165" && !featureAvailable(ACTIVITY_FEATURE)) return false;
   if (has(f.notForThem, d.id)) return false;
   const r = s.recs[d.id];
   if (!r) return true;
@@ -442,7 +444,7 @@ export function retire(s: IntroState, id: string, now: number): IntroState {
 
 /** PS 1.65: the tour runs, so the intros it replaces are done for good (they never show as separate cards). */
 export function retireFolded(s: IntroState, now: number): IntroState {
-  return TOUR_FOLDS.reduce((acc, id) => retire(acc, id, now), s);
+  return TOUR_FOLDS.reduce((acc, id) => id === "activity-monitor-165" && !featureAvailable(ACTIVITY_FEATURE) ? acc : retire(acc, id, now), s);
 }
 
 /** The Mac's answer to "island:intro": queued behind another card, go (with where the island is, or none when the island

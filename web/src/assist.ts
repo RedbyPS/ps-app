@@ -334,13 +334,21 @@ export const removeKey = (pick: "claude" | "chatgpt") => psPost({ type: "assist:
 
 // ---------- Settings opens or closes ----------
 let opened = false;
+let opening = 0;
 /** Called when Settings opens (true) or closes (false) on this screen. */
-export function settingsOpened(open: boolean) {
+export function settingsOpened(open: boolean, motion: Promise<boolean> | null = null) {
   if (open === opened) return;
   opened = open;
+  const turn = ++opening;
   if (open) {
     askStatus();
-    if (PS && assistOn() && assistPrefs(settingsData(vaultStore.get()).assistant).pop) island("ask", ASSIST_WORDS.ask);
+    const pop = () => {
+      if (PS && assistOn() && assistPrefs(settingsData(vaultStore.get()).assistant).pop) island("ask", ASSIST_WORDS.ask);
+    };
+    if (motion) {
+      // Wait for the expanding window before opening the assistant's separate island card.
+      void motion.then((finished) => { if (finished && turn === opening && st.phase === "idle" && !islandShown) pop(); });
+    } else pop();
   } else {
     // A walk moves Settings itself, so only a real close ends things.
     if (st.phase !== "idle") cancel();

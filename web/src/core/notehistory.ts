@@ -20,11 +20,36 @@ export const MAX_BLOCKS = 20;
 export const UNKNOWN_BACK = 5;
 /** One version's own block stays short: at most this many lines of at most LINE_MAX characters. */
 export const BLOCK_LINES = 6;
-/** 300 like the current version's own notes (core/whatsnew.ts). V1.53: it was 220, which dropped V1.44's approved 222 character
- *  line and with it the whole V1.44 block from every list. */
-export const LINE_MAX = 300;
+/** The Mac update card's display budget, including the ellipsis when a line is cut. */
+export const LINE_MAX = 220;
 const VER = /^\d{1,3}\.\d{1,3}$/;
 const BAD = /[\u2013\u2014<>]/;
+const graphemes = new Intl.Segmenter();
+
+/** Validate the original line before trimming it for display, keeping whole graphemes. */
+export function displayNote(v: unknown): string | null {
+  if (typeof v !== "string" || BAD.test(v)) return null;
+  const line = v.trim();
+  if (!line || line.length <= LINE_MAX) return line || null;
+  let end = 0;
+  for (const { index, segment } of graphemes.segment(line)) {
+    if (index + segment.length >= LINE_MAX) break;
+    end = index + segment.length;
+  }
+  return `${line.slice(0, end).trimEnd()}…`;
+}
+
+/** Reject malformed blocks before capping the number of display lines. */
+export function displayNoteBlock(v: unknown): string[] | null {
+  if (!Array.isArray(v) || !v.length) return null;
+  const notes: string[] = [];
+  for (const line of v) {
+    const note = displayNote(line);
+    if (!note) return null;
+    if (notes.length < BLOCK_LINES) notes.push(note);
+  }
+  return notes;
+}
 
 /** "1.50" or "V1.50" is a version, anything else is not. */
 export function plainVersion(v: unknown): string | null {
@@ -45,13 +70,11 @@ export function cmp(a: string, b: string): number {
 export function cleanBlock(x: unknown): NoteBlock | null {
   const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
   const version = plainVersion(o.version);
-  if (!version || !Array.isArray(o.notes)) return null;
-  const notes = o.notes.filter((n): n is string => typeof n === "string" && !!n.trim()).map((n) => n.trim());
-  if (!notes.length || notes.length !== o.notes.length) return null;
-  if (notes.some((n) => BAD.test(n) || n.length > LINE_MAX)) return null;
+  const notes = displayNoteBlock(o.notes);
+  if (!version || !notes) return null;
   const kw = typeof o.keyword === "string" && !BAD.test(o.keyword) ? o.keyword.trim().slice(0, 30) : "";
   const made = cleanMade(o);
-  return { version, keyword: kw, notes: notes.slice(0, BLOCK_LINES), ...(made ? { by: made.by } : {}) };
+  return { version, keyword: kw, notes, ...(made ? { by: made.by } : {}) };
 }
 
 /** A list of blocks from a file or the shell: bad ones dropped, one per version, newest first, at most MAX_BLOCKS. */

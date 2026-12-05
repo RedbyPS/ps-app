@@ -5,7 +5,8 @@ import Foundation
 //
 // The page works out every feature's answer (web core/features.ts: the registry, this build's profile, who is
 // signed in and their own "From the squad" switches) and sends {type: "features", on: {"<id>": true | false}}
-// (src/featuresync.ts) whenever it changes. That answer wins, and is kept on this Mac so it holds from launch on.
+// (src/featuresync.ts) whenever it changes. For features the bundled registry permits, that answer wins and is kept
+// on this Mac so it holds from launch on.
 // Before the page has said anything: the bundled registry (Resources/ps-build.json "features") and profile decide.
 // Made by core or by this build's own person: its default. Made by someone else: on only when the profile's othersShared
 // is on (and the feature's default is on), or the profile switches it on. No profile, or an id nobody knows: off.
@@ -16,6 +17,7 @@ enum Features {
     let owner: String
     let shared: Bool
     let defaultOn: Bool
+    let suspended: Bool?
   }
 
   /// Registry entries from the build file's "features" (one file {schema, features}, a list of entries, or a list of files).
@@ -33,7 +35,8 @@ enum Features {
             let scope = f["scope"] as? String, scope == "shared" || scope == "private",
             let def = f["default"] as? String, def == "on" || def == "off", !seen.contains(id) else { return }
       seen.insert(id)
-      out.append(Entry(id: id, owner: owner, shared: scope == "shared", defaultOn: def == "on"))
+      let suspended = f["suspended"].flatMap { Profile.isBool($0) ? $0 as? Bool : nil }
+      out.append(Entry(id: id, owner: owner, shared: scope == "shared", defaultOn: def == "on", suspended: suspended))
     }
     if let any { add(any) }
     return out
@@ -41,16 +44,29 @@ enum Features {
 
   /// The answer from the bundled registry and profile alone (before the page says anything).
   static func bundled(_ id: String, registry: [Entry], profile: Profile?) -> Bool {
-    guard let e = registry.first(where: { $0.id == id }) else { return false }
-    if e.owner == "core" || e.owner == profile?.name { return profile?.features[id] ?? e.defaultOn }
-    guard e.shared, let p = profile else { return false }
-    return p.features[id] ?? (p.othersShared && e.defaultOn)
+    guard let entry = registry.first(where: { $0.id == id }), permitsRuntime(id, entry) else { return false }
+    return bundled(entry, profile: profile)
   }
 
-  /// The page's answer first, else the bundled one.
+  private static func bundled(_ e: Entry, profile: Profile?) -> Bool {
+    if e.owner == "core" || e.owner == profile?.name { return profile?.features[e.id] ?? e.defaultOn }
+    guard e.shared, let p = profile else { return false }
+    return p.features[e.id] ?? (p.othersShared && e.defaultOn)
+  }
+
+  /// Activity Monitor requires an explicit `suspended: false` to distinguish restoration from a pre-suspension bundle.
+  private static func permitsRuntime(_ id: String, _ entry: Entry?) -> Bool {
+    if id == "activity-monitor" { return entry?.suspended == false }
+    return entry?.suspended != true
+  }
+
+  /// Bundled suspension takes precedence. Then use the page's answer, with the bundled defaults as fallback.
   static func decide(_ id: String, told: [String: Bool]?, registry: [Entry], profile: Profile?) -> Bool {
+    let entry = registry.first { $0.id == id }
+    guard permitsRuntime(id, entry) else { return false }
     if let v = told?[id] { return v }
-    return bundled(id, registry: registry, profile: profile)
+    guard let entry else { return false }
+    return bundled(entry, profile: profile)
   }
 
   /// The page's answers from a message, only feature ids and real true or false, at most 200.
@@ -80,6 +96,9 @@ enum Features {
           let any = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
     return registry(from: any["features"])
   }()
+
+  /// Whether native entry points can run at all, independently of user or page choices.
+  static func runtimeAllowed(_ id: String) -> Bool { permitsRuntime(id, bundledRegistry.first { $0.id == id }) }
 
   static var told: [String: Bool]? {
     if test { return testTold }

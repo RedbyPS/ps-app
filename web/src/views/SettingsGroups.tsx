@@ -49,6 +49,7 @@ import { AiDoneSettings, type AiDoneState } from "./AiDone";
 import { AiNotesChoice } from "./AiMessage";
 import { AutoApproveSettings } from "./AutoApprove";
 import { MeetPrefsPanel } from "./MeetPrefs";
+import { MeetingReminderSettings } from "./MeetingReminderSettings";
 import { CalSwitch } from "./CalSwitch";
 import { CalPicker } from "./CalPicker";
 import { RemindSettings, RemTestCard } from "./RemindSettings";
@@ -344,6 +345,7 @@ export const CONTROLS: Controls = {
   },
   "card-looks": block(() => <NotifyPage />, false),
   "meetings": block(() => <div className="gs-meet"><MeetPrefsPanel /></div>, false),
+  "meeting-reminders": block(() => <MeetingReminderSettings />, false),
   "calendar": row(() => <CalSwitch />),
   "calendars": block(() => <CalPicker />),
   // V1.46: the daily reminder lives in Annoying 15 min reminder now (reminder one); this row takes you there.

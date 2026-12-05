@@ -27,6 +27,7 @@
 // the admin, or give up. A one time invite (Add friend) lets someone straight in; otherwise the admin lets them in
 // (admit) or turns them away (turn_away). Everyone in before stays in. The old Ask to join and Approve are closed:
 // V1.49+ admin PS approved those by itself.
+// V1.81: signed explicit enrollment, read-only directory discovery and durable declines (invite_003).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { allowedWhileWaiting, leaveRoute, pulseCounts, waitingKey } from "./gate.ts";
 
@@ -94,7 +95,7 @@ const int = (v: unknown, lo: number, hi: number) => { if (!Number.isInteger(v) |
 const uuid = (v: unknown) => { if (typeof v !== "string" || !UUID.test(v)) throw new Fail(400, "bad id"); return v.toLowerCase(); };
 const must = <T,>(r: { data: T; error: { message: string } | null }) => { if (r.error) throw new Fail(500, "database"); return r.data; };
 
-type Me = { id: string; squad_id: string; sign_pub: string; has_key: boolean; admitted: boolean };
+type Me = { id: string; squad_id: string; sign_pub: string; has_key: boolean; admitted: boolean; left_at: string | null };
 type Sq = { id: string; gen: number; rekey: boolean; meta_ct: string | null; meta_gen: number | null; created_by: string | null };
 async function squadOf(id: string): Promise<Sq> {
   const s = must(await db.from("squads").select("id, gen, rekey, meta_ct, meta_gen, created_by").eq("id", id).maybeSingle()) as Sq | null;
@@ -120,7 +121,7 @@ async function pulse(m: Me) {
   const admin = sq.created_by === m.id;
   const [kw, ask] = await Promise.all([
     m.has_key ? db.from("squad_members").select("id", { count: "exact", head: true }).eq("squad_id", m.squad_id).is("left_at", null).eq("has_key", false).eq("admitted", true) : null,
-    admin ? db.from("squad_members").select("id", { count: "exact", head: true }).eq("squad_id", m.squad_id).is("left_at", null).eq("admitted", false) : null]);
+    admin ? db.from("squad_members").select("id", { count: "exact", head: true }).eq("squad_id", m.squad_id).is("left_at", null).eq("admitted", false).not("ask_ct", "is", null) : null]);
   const c = pulseCounts({ has_key: m.has_key, admin }, kw?.count ?? 0, ask?.count ?? 0);
   return { n, h: hands.count ?? 0, g: sq.gen, rk: sq.rekey, q: admin ? asks.count ?? 0 : 0, k: c.k, w: c.w };
 }
@@ -130,11 +131,12 @@ const DIR_FAIL: Record<string, [number, string]> = {
   slow: [429, "wait"], busy: [429, "busy"], rekey: [409, "rekey first"], request: [404, "request"], full: [409, "full"],
   public: [400, "public name"],
   removed: [403, "removed"], started: [409, "started"], drops: [400, "drops"],
+  explicit: [403, "join required"],
 };
 async function dirRpc(fn: string, args: Record<string, unknown>) {
   const r = await db.rpc(fn, args);
   if (r.error) {
-    const w = /\b(claim|unlisted|admin|member|open|slow|busy|rekey|request|full|public|removed|started|drops)\b/.exec(r.error.message)?.[1];
+    const w = /\b(claim|unlisted|admin|member|open|slow|busy|rekey|request|full|public|removed|started|drops|explicit)\b/.exec(r.error.message)?.[1];
     const f = w ? DIR_FAIL[w] : r.error.message.includes("duplicate") ? [409, "taken"] as [number, string] : [500, "database"] as [number, string];
     throw new Fail(f[0], f[1]);
   }
@@ -157,11 +159,13 @@ async function handle(body: Record<string, unknown>) {
     if (BOX_ACTS.has(act) && (typeof args.box !== "string" || !PUB.test(args.box))) throw new Fail(400, "bad keys");
     pub = args.sign;
   } else {
-    me = must(await db.from("squad_members").select("id, squad_id, sign_pub, has_key, admitted").eq("id", uuid(member)).is("left_at", null).maybeSingle()) as Me | null;
+    const row = db.from("squad_members").select("id, squad_id, sign_pub, has_key, admitted, left_at").eq("id", uuid(member));
+    me = must(await (act === "auto_key" ? row : row.is("left_at", null)).maybeSingle()) as Me | null;
     if (!me) throw new Fail(403, "not a member");
     pub = me.sign_pub;
   }
   if (!(await verify(pub, act, member, ts, nonce, body.args ?? null, sig))) throw new Fail(401, "signature");
+  if (me?.left_at) throw new Fail(403, "removed");
   // V1.57: a waiting row (not let in yet) may only wait, leave its name for the admin, or give up.
   if (me && !me.admitted && !allowedWhileWaiting(act, me.id, args.target)) throw new Fail(403, "not let in");
   const used = await db.from("squad_nonces").insert({ member_key: await sha256hex(pub), nonce });
@@ -173,16 +177,10 @@ async function handle(body: Record<string, unknown>) {
       // V1.49: PS has one squad, The G Squad, and everyone is in it. Nobody makes another one (older PS versions).
       throw new Fail(403, "one squad");
     case "auto_join": {
-      // V1.49: into The G Squad at once. who: sha256 of a secret only this person's own vault holds (the same on their
-      // Mac and phone), so the admin's Take out keeps them out and two devices joining at once become one member.
       const who = typeof args.who === "string" && HEX64.test(args.who) ? args.who : null;
-      // PS 1.68 one squad for everyone (migration invite_002_every_ps_user.sql): a PS account on the developer's vault is let in at
-      // once. Its vault session is checked with the vault (who it is, and that it owns its vault) and must give the same who; the
-      // token is used for that one question and never stored or logged. Anything else waits for the admin, as since V1.57.
-      if (who && await isPsAccount(args.vault, args.anon, who)) {
-        return await dirRpc("auto_join_account", { p_sign_pub: args.sign, p_box_pub: args.box, p_who: who });
-      }
-      return await dirRpc("auto_join", { p_sign_pub: args.sign, p_box_pub: args.box, p_who: who });
+      // Legacy clients may resume their exact row. Only a signed explicit action can start enrollment.
+      const mode = args.request !== true ? "resume" : who && await isPsAccount(args.vault, args.anon, who) ? "account" : "request";
+      return await dirRpc("auto_enroll", { p_sign_pub: args.sign, p_box_pub: args.box, p_who: who, p_mode: mode });
     }
     case "join": {
       if (typeof args.token !== "string" || args.token.length > 100) throw new Fail(400, "bad token");
@@ -194,9 +192,10 @@ async function handle(body: Record<string, unknown>) {
       if (typeof args.code !== "string" || args.code.length < 20 || args.code.length > 100) throw new Fail(403, "claim");
       return await dirRpc("dir_create_listed", { p_id: uuid(args.id), p_sign_pub: args.sign, p_box_pub: args.box, p_meta_ct: ct(args.meta), p_code_hash: await sha256hex(args.code) });
     }
-    case "dir":
-      // V1.49: gs is The G Squad's id (made here if it does not exist yet), so a PS in an older squad knows to move.
-      return { squads: await dirRpc("dir_list", {}), gs: await dirRpc("auto_squad", {}) };
+    case "dir": {
+      const config = must(await db.from("dir_config").select("listed_squad").eq("id", true).maybeSingle());
+      return { squads: await dirRpc("dir_list", {}), gs: config?.listed_squad ?? null };
+    }
     case "ask": {
       // V1.57: the old Ask to join is closed (the database refuses it too). Older PS: "not open to join right now".
       throw new Fail(404, "unlisted");
@@ -406,13 +405,18 @@ async function handle(body: Record<string, unknown>) {
     case "auto_ask": {
       // The asker leaves their name for the admin, sealed to the admin's box key (the hub cannot open it).
       if (typeof args.sealed !== "string" || !args.sealed || args.sealed.length > 2000) throw new Fail(400, "bad ciphertext");
+      if (args.request !== true) {
+        // A legacy client can resend an existing ask but cannot turn an old automatic placeholder into a request.
+        const waiting = must(await db.from("squad_members").select("ask_ct").eq("id", m.id).maybeSingle());
+        if (!waiting?.ask_ct) throw new Fail(403, "join required");
+      }
       return await dirRpc("invite_ask", { p_member: m.id, p_sealed: args.sealed });
     }
     case "wait_list": {
       const sq = await squadOf(m.squad_id);
       if (sq.created_by !== m.id) throw new Fail(403, "admin");
       return { rows: must(await db.from("squad_members").select("id, sign_pub, box_pub, ask_ct, joined_at").eq("squad_id", m.squad_id).is("left_at", null)
-        .eq("admitted", false).order("joined_at").limit(20)) };
+        .eq("admitted", false).not("ask_ct", "is", null).order("joined_at").limit(20)) };
     }
     case "admit": case "turn_away": {
       // Let in (members' PS then hand them the key as before), or no (the row goes, that join id cannot ask again).

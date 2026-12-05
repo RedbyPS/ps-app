@@ -177,6 +177,7 @@ jobs:
           set -euo pipefail
           APK=.build/gsquad/phone/app/build/outputs/apk/release/app-release-unsigned.apk
           [ -f "$APK" ] || { echo "STOP: tools/build.mjs left no $APK"; exit 1; }
+          node tools/check-phone-web.mjs "$APK" .build/gsquad/phone/app/src/main/assets/client
           mkdir -p phone-unsigned
           cp "$APK" phone-unsigned/
           cp phone/version.properties phone-unsigned/

@@ -62,7 +62,7 @@ export function cleanAiView(v: unknown): AiView | null {
 }
 /** Where the automatic join stands, as the Tab list may take it from PS (squad/mirror.ts). V1.57: "asked" with its
  *  check code (the code only for that stage). */
-const AUTO_STAGES = new Set(["joining", "asked", "left", "removed", "full", "error"]);
+const AUTO_STAGES = new Set(["joining", "asked", "left", "removed", "full", "error", "off"]);
 export function cleanAutoView(v: unknown): SquadView["auto"] {
   const o = v as Record<string, unknown> | null;
   if (!o || typeof o !== "object" || typeof o.stage !== "string" || !AUTO_STAGES.has(o.stage)) return null;
@@ -106,7 +106,7 @@ export type SquadOp =
   | { op: "dir" } | { op: "ask"; squad: string; me: string } | { op: "askCancel" } | { op: "askClear" }
   | { op: "approve"; id: string } | { op: "decline"; id: string }
   // V1.49: Join again after leaving, or Try again after a problem joining
-  | { op: "rejoin" }
+  | { op: "rejoin"; me?: string }
   // V1.43 names
   | { op: "renameSquad"; name: string } | { op: "renameMe"; name: string }
   // V1.44 Add friend: a fresh code, and done with it
@@ -124,7 +124,8 @@ export function cleanSquadOp(v: unknown): SquadOp | null {
   const o = v as Record<string, unknown>;
   switch (o.op) {
     case "open": return { op: "open", on: o.on === true };
-    case "peek": case "refresh": case "invite": case "clearLink": case "leave": case "friend": case "friendClose": case "rejoin": return { op: o.op };
+    case "peek": case "refresh": case "invite": case "clearLink": case "leave": case "friend": case "friendClose": return { op: o.op };
+    case "rejoin": { const me = cleanName(o.me); return me ? { op: "rejoin", me } : { op: "rejoin" }; }
     case "create": return { op: "create", name: text(o.name, 40), me: text(o.me, 40) };
     case "join": { const link = text(o.link, 600); return link ? { op: "join", link, me: text(o.me, 40) } : null; }
     case "remove": return typeof o.member === "string" && UUID.test(o.member) ? { op: "remove", member: o.member.toLowerCase() } : null;

@@ -30,20 +30,16 @@ import Foundation
 // over every normal app, but SafePeek counted it always and dropped the hotkey: over 1Password and Signal nothing
 // opened PS, silently. Now `editing` only counts while the list is shown, as in the tap.
 //
-// PS 1.70 (the Tab blocked alert, TabBlockedCore.swift): a third blind case, the app in FRONT holding Secure Input (a
-// password box, or one left on: DuckDuckGo on 19 Nov). Before, PS took that as normal and holding Tab did nothing,
-// silently. Now the plain Tab hotkey is armed there too, but only to SEE a hold: a quick tap goes on to the app as
-// always, and a hold of TabBlockedCore.holdFor brings the Tab blocked card (which names the app and says how to fix
-// it), never the list. Only while the card's switch is on, never over 1Password or Signal, never in PS's own window or
-// an app on the ignore list.
+// In a frontmost Secure Input app, plain Tab offers the blocked card first. An explicit opt-in permits the overlay
+// for that app while it remains in front and holds Secure Input. A quick tap can still be sent to the same app.
 enum SafePeekCore {
   /// Why the keyboard tap cannot see Tab right now. nil: it can, SafePeek stays out of the way.
   enum Blind: String, Equatable { case protected, secureInput, secureFront }
 
   static func blind(protectedFront: Bool, secureStuck: Bool, secureFront: Bool = false) -> Blind? {
     if protectedFront { return .protected }
-    if secureStuck { return .secureInput }
     if secureFront { return .secureFront }
+    if secureStuck { return .secureInput }
     return nil
   }
 
@@ -71,8 +67,13 @@ enum SafePeekCore {
     var shown = false
     /// This account may open PS over 1Password and Signal (BuildRules: false for the developer, true for everyone else).
     var tabOverProtected = true
-    /// PS 1.70: the app in front has held Secure Input for a moment AND the Tab blocked card is switched on.
+    /// The current foreground app is also the Secure Input holder.
     var secureFront = false
+    var frontHoldsTab = true
+    var frontCanPost = true
+    var frontPromptOn = true
+    var frontAllowed = false
+    var sleepUp = false
   }
 
   /// The blind case for these inputs.
@@ -88,15 +89,48 @@ enum SafePeekCore {
       // The developer's account: never over them. Everyone else: any chosen key (Right Option cannot be seen over them, so
       // plain Tab is the way in there).
       return i.tabOverProtected
-    case .secureInput, .secureFront:
+    case .secureInput:
       // PS's own Sign in window and apps on the ignore list keep their Tab.
       return !i.appActive && !i.frontIgnored
+    case .secureFront:
+      return frontHold(i) != nil
     }
   }
 
-  /// PS 1.70: what a hold does in this blind case. Secure Input held by the app in front: the Tab blocked card, after
-  /// TabBlockedCore.holdFor (a shorter press is a quick tap and goes on to the app). Every other case: the list, as before.
-  static func holdShowsCard(_ why: Blind?) -> Bool { why == .secureFront }
+  struct FrontApp: Equatable {
+    let pid: Int32
+    let bundleID: String
+  }
+
+  enum FrontHold: Equatable { case prompt, overlay }
+
+  static func frontEligible(_ i: Inputs) -> Bool {
+    blind(i) == .secureFront && i.enabled && i.frontHoldsTab && !i.sleepUp && !i.kept &&
+      !(i.shown && i.editing) && !i.appActive && !i.frontIgnored
+  }
+
+  static func frontHold(_ i: Inputs) -> FrontHold? {
+    guard frontEligible(i), i.frontCanPost, !i.passingOn else { return nil }
+    if i.frontAllowed { return .overlay }
+    return i.frontPromptOn ? .prompt : nil
+  }
+
+  static func canFinish(_ action: FrontHold, target: FrontApp, current: FrontApp?, inputs: Inputs) -> Bool {
+    target == current && frontHold(inputs) == action
+  }
+
+  /// Approval is tied to the observed foreground holder, and requires an active Carbon registration.
+  enum FrontConsent: Equatable { case changed, permission, unavailable, allowed }
+
+  static func consent(target: FrontApp, current: FrontApp?, eligible: Bool, canPost: Bool, registered: Bool) -> FrontConsent {
+    guard target == current, eligible else { return .changed }
+    guard canPost else { return .permission }
+    return registered ? .allowed : .unavailable
+  }
+
+  static func canReturnTap(to target: FrontApp, current: FrontApp?, canPost: Bool, excluded: Bool) -> Bool {
+    target == current && canPost && !excluded
+  }
 
   /// Whether Esc is grabbed the same way (the tap cannot see it either): only while the list is up.
   /// The developer's account: never over 1Password or Signal (the list does not stay up there for him anyway).

@@ -47,7 +47,7 @@ ok("the corner is rounded in proportion to the height, never more than half the 
 
 // ---------- the words ----------
 ok("soon: the name and the time to start", BlobFit.words(.meet(mode: "soon", m: meet("Sync", in: 600_000)), now: T) == BlobFit.Words(title: "Sync", time: "10m", timeWide: BubbleFit.widestLeft(600_000)))
-ok("join: Join and the time to start", BlobFit.words(.meet(mode: "join", m: meet("Sync", in: 90_000)), now: T)?.title == "Join" && BlobFit.words(.meet(mode: "join", m: meet("Sync", in: 90_000)), now: T)?.time == "2m")
+ok("join: Copy link and the time to start", BlobFit.words(.meet(mode: "join", m: meet("Sync", in: 90_000)), now: T)?.title == "Copy link" && BlobFit.words(.meet(mode: "join", m: meet("Sync", in: 90_000)), now: T)?.time == "2m")
 ok("now: the name and the time left", BlobFit.words(.meet(mode: "now", m: meet("Sync", in: -600_000)), now: T)?.time == "20m left")
 ok("the count down is measured at its widest so it never cuts", { let w = BlobFit.words(.meet(mode: "soon", m: meet("Sync", in: 3_000_000)), now: T)!; return BubbleFit.shapeW(w.timeWide) >= BubbleFit.shapeW(w.time) }())
 ok("a stand-up count down or nothing is not a blob", BlobFit.words(.standSoon(at: T + 10_000), now: T) == nil && BlobFit.words(.none, now: T) == nil)

@@ -197,16 +197,19 @@ if (existsSync("dist/client/todolist-mobile/index.html")) {
     `<link rel="icon" href="/todolist-mobile/icon-cake-192.png" type="image/png" />`,   // PS 1.72: new names with each new icon, so no cache serves the old one
     `<link rel="apple-touch-icon" href="/todolist-mobile/icon-cake-180.png" />`,
   ].join("\n    ");
-  const html = readFileSync("dist/client/todolist-mobile/index.html", "utf8").replace(/\s*<!--psm-head:[\s\S]*?-->/, "").replace("</head>", `  ${head}\n  </head>`);
+  let html = readFileSync("dist/client/todolist-mobile/index.html", "utf8").replace(/\s*<!--psm-head:[\s\S]*?-->/, "").replace("</head>", `  ${head}\n  </head>`);
   if (!html.includes('rel="manifest"')) throw new Error("postbuild: the mobile page has no manifest");
-  writeFileSync("dist/todolist-mobile/index.html", html);
   rmSync("dist/client/todolist-mobile", { recursive: true, force: true });
-  for (const f of readdirSync("todolist-mobile/static")) if (f !== "sw.js") copyFileSync(`todolist-mobile/static/${f}`, `dist/todolist-mobile/${f}`);
+  const staticFiles = readdirSync("todolist-mobile/static").filter((f) => f !== "sw.js");
+  for (const f of staticFiles) copyFileSync(`todolist-mobile/static/${f}`, `dist/todolist-mobile/${f}`);
   // The service worker keeps this build's files: the page, its icons, and every code and style file of the build
-  // (the screens load some of them later, and offline they must already be there). Media over 2 MB is left to load when used.
-  const assets = readdirSync("dist/client/assets").filter((f) => /\.(js|css|woff2?|ttf|svg|png|webp)$/.test(f) && statSync(`dist/client/assets/${f}`).size <= 2_000_000);
-  const files = ["/todolist-mobile/", ...readdirSync("dist/todolist-mobile").filter((f) => f !== "index.html").map((f) => `/todolist-mobile/${f}`), ...assets.map((f) => `/client/assets/${f}`)];
+  // (the screens load some of them later, and offline they must already be there). Only media has a size limit.
+  const assets = readdirSync("dist/client/assets").filter((f) => /\.(js|css)$/.test(f)
+    || (/\.(woff2?|ttf|svg|png|webp)$/.test(f) && statSync(`dist/client/assets/${f}`).size <= 2_000_000));
+  const files = ["/todolist-mobile/", ...staticFiles.map((f) => `/todolist-mobile/${f}`), ...assets.map((f) => `/client/assets/${f}`)];
   const stamp = createHash("sha256").update(html).update(files.join("\n")).digest("hex").slice(0, 12);
+  html = html.replace("</head>", `  <meta name="psm-build" content="psm-${stamp}" />\n  </head>`);
+  writeFileSync("dist/todolist-mobile/index.html", html);
   const sw = readFileSync("todolist-mobile/static/sw.js", "utf8").replace("__PSM_CACHE__", `psm-${stamp}`).replace("__PSM_FILES__", JSON.stringify(files));
   writeFileSync("dist/todolist-mobile/sw.js", sw);
   console.log(`postbuild: G Squad mobile web app at /todolist-mobile/ (${files.length} files kept offline)`);

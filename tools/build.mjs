@@ -83,8 +83,7 @@ function webTests(dir) {
  * PS 1.80: the phone app shows the web app from its own files (assets/client: the web part's vite build --mode gos), the
  * way phone/scripts/build-web.sh puts it there for a build made by hand. This tool never did, so every phone app it built
  * up to 1.79 (the G Squad's, on GitHub) opened on an empty page: nothing answered /client/ inside the app.
- * It never stops the build: when the pages cannot be made, that is said and the app is built as it was before (without
- * them), so a release that used to go through still does.
+ * A phone build must stop if its web files cannot be made. An APK without them cannot open the app.
  */
 function phoneWeb(web, phone) {
   const into = join(phone, "app/src/main/assets/client");
@@ -103,7 +102,7 @@ function phoneWeb(web, phone) {
     console.log(`build: [${name} phone web] in the app's files (assets/client, ${readdirSync(into).length} entries)`);
     return true;
   } catch (e) {
-    console.log(`build: [${name} phone web] NOT in this build, so the app will open on an empty page: ${e.message}`);
+    console.error(`build: [${name} phone web] ${e.message}`);
     return false;
   }
 }
@@ -136,7 +135,7 @@ for (const p of parts) {
       sh("mac build", "bash", ["build.sh"], dir, env);
     }
   } else if (p === "phone") {
-    if (!check) phoneWeb(join(out, "web"), dir);
+    if (!check && !phoneWeb(join(out, "web"), dir)) stop("the phone web app did not build");
     sh(check ? "phone compile" : "phone build", "./gradlew", ["--no-daemon", "-q", check ? ":app:compileDebugKotlin" : "assembleRelease"], dir);
   }
 }
