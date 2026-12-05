@@ -1,0 +1,89 @@
+import { useEffect, useSyncExternalStore } from "react";
+import { GOS, MWEB } from "../gos/bridge";
+import { saveSettings } from "../core/actions";
+import { MEETING_IDLE_CHOICES, MEETING_LEAD_CHOICES, meetingTiming, reminderAudio, reminderOn } from "../core/meetingreminder";
+import { settingsData } from "../core/select";
+import { meetPrefs } from "../meetwatch";
+import { onWebMeetingChoice, setWebMeetingAutoOpen, webMeetingAutoOpen, type MeetingAutoOpen } from "../meetingweb";
+import { PS, psPost } from "../ps";
+import { useVault } from "../ui/kit";
+import { Choice, taskMapActions } from "./TaskMap";
+
+type MacState = { supported: boolean; autoOpen: MeetingAutoOpen; customSound: boolean; error?: string };
+let mac: MacState = { supported: false, autoOpen: "ask", customSound: false };
+const listeners = new Set<() => void>();
+const listenMac = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+if (typeof window !== "undefined") {
+  (window as Window & { __psMeetingReminders?: (m: unknown) => void }).__psMeetingReminders = (m) => {
+    if (!m || typeof m !== "object") return;
+    const { supported, autoOpen, customSound, error } = m as Record<string, unknown>;
+    mac = {
+      supported: supported === true, autoOpen: autoOpen === "allow" || autoOpen === "never" ? autoOpen : "ask",
+      customSound: customSound === true || typeof customSound === "string" && !!customSound,
+      ...(typeof error === "string" ? { error } : {}),
+    };
+    listeners.forEach((f) => f());
+  };
+}
+
+export function MeetingReminderSettings() {
+  const s = useVault();
+  const st = settingsData(s);
+  const timing = meetingTiming(st);
+  const macPrefs = useSyncExternalStore(listenMac, () => mac);
+  const choice = useSyncExternalStore(onWebMeetingChoice, () => webMeetingAutoOpen(s.userId));
+  useEffect(() => { if (PS) psPost({ type: "meetingReminders:get" }); }, []);
+  const set = (k: "soon" | "sSoon", on: boolean) => {
+    if (PS && document.documentElement.classList.contains("ps-overlay")) psPost({ type: "meetPrefs", prefs: { [k]: on } });
+    else if (s.userId) void saveSettings((cur) => ({ meetAlerts: { ...meetPrefs(cur ?? st), [k]: on } }), s.userId);
+  };
+  const toggle = (label: string, checked: boolean, change: (on: boolean) => void) => (
+    <label><input type="checkbox" checked={checked} onChange={(e) => change(e.target.checked)} /> {label}</label>
+  );
+  const opens = PS ? macPrefs.autoOpen : choice;
+  return (
+    <div className="gs-meet meeting-reminder-settings">
+      {toggle("Show meeting reminders", reminderOn(st), (on) => set("soon", on))}
+      {toggle("Play meeting reminder sounds", reminderAudio(st), (on) => set("sSoon", on))}
+      <label>{PS ? "Heads-up volume" : "Meeting reminder volume"} <select value={st.meetingReminderVolume ?? st.tmSound ?? 40}
+        onChange={(e) => void taskMapActions.looks({ meetingReminderVolume: Number(e.target.value) })}>
+        {[...new Set([0, 20, 40, 60, 80, 100, st.meetingReminderVolume ?? st.tmSound ?? 40])].sort((a, b) => a - b)
+          .map((v) => <option key={v} value={v}>{v}%</option>)}
+      </select></label>
+      {PS && <>
+        <p>If Mac output is muted or at zero, the idle alarm raises it to about 50% and unmutes it. An unmuted output above zero rings at full volume.
+          Your original volume and mute state return when the alarm ends. The alarm stays silent if PS is muted, meeting reminder sounds are off, or Heads-up volume is 0%.</p>
+        <label>Minutes without input before the Mac is idle <select value={timing.idleMinutes}
+          onChange={(e) => void taskMapActions.looks({ meetingIdleMinutes: Number(e.target.value) })}>
+          {MEETING_IDLE_CHOICES.map((n) => <option key={n} value={n}>{n} min</option>)}
+        </select></label>
+        <label>Minutes before a meeting to ring when idle <select value={timing.idleLeadMinutes}
+          onChange={(e) => void taskMapActions.looks({ meetingIdleLeadMinutes: Number(e.target.value) })}>
+          {MEETING_LEAD_CHOICES.map((n) => <option key={n} value={n}>{n} min</option>)}
+        </select></label>
+        <p>While you are active on the Mac, the Dynamic Island reminds you two minutes before the meeting.</p>
+      </>}
+      {(PS || GOS || MWEB) && toggle("Ring on linked phones when the idle Mac rings", timing.linkedPhoneAlarm,
+        (on) => void taskMapActions.looks({ meetingLinkedPhoneAlarm: on }))}
+      {GOS && toggle("Two-minute heads-up on this phone", timing.phoneHeadsUp,
+        (on) => void taskMapActions.looks({ meetingPhoneHeadsUp: on }))}
+      {GOS && <p>Linked ringing uses Background checks and Instant notifications. Allow notifications and full-screen alerts for the alarm screen.</p>}
+      {MWEB && <p>Meeting alerts and sound work while the app is visible. Your browser may need a tap to allow sound.</p>}
+      {!GOS && (!PS || macPrefs.supported) && <>
+        <span>Automatically open supported video links {PS ? "on this Mac" : "in this browser"}</span>
+        <div className="tm-ed-seg" role="radiogroup" aria-label="Automatically open video links">
+          {(["ask", "never", "allow"] as const).map((value) => <Choice key={value} selected={opens === value} onPick={() => {
+            if (PS) psPost({ type: "meetingReminders:autoOpen", choice: value });
+            else if (s.userId) setWebMeetingAutoOpen(s.userId, value);
+          }}>{value === "ask" ? "Ask first" : value === "never" ? "Off" : "On"}</Choice>)}
+        </div>
+        {!PS && <p>Pop-up settings may block automatic opening. Join stays available on every reminder with a link.</p>}
+      </>}
+      {PS && macPrefs.supported && <div className="row wrap-ok">
+        <button type="button" className="btn ghost sm" onClick={() => psPost({ type: "meetingReminders:sound", op: "choose" })}>{macPrefs.customSound ? "Change alarm sound" : "Choose an alarm sound"}</button>
+        {macPrefs.customSound && <button type="button" className="btn quiet sm" onClick={() => psPost({ type: "meetingReminders:sound", op: "clear" })}>Use default sound</button>}
+      </div>}
+      {macPrefs.error && <p role="status">{macPrefs.error}</p>}
+    </div>
+  );
+}

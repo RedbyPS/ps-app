@@ -3,8 +3,8 @@
 // config these rules give it). Travel.swift carries out what the rules return; TravelScene.swift draws the animations.
 //
 // What Travel mode is (macOS only, every build):
-//  - Turning it on switches Wi-Fi and Bluetooth off at once (the radios the person picked in Settings, both by default)
-//    and makes the restart helper (Helper/rebootd.swift, the auto reboot machinery) restart the Mac after 2 hours locked
+//  - Wi-Fi stays available. Bluetooth stays available by default and can be switched off by choice. Travel mode
+//    makes the restart helper (Helper/rebootd.swift, the auto reboot machinery) restart the Mac after 2 hours locked
 //    (editable). After that restart the Mac is in Before First Unlock: the disk stays encrypted until the password is
 //    typed. The helper never restarts an unlocked Mac and never restarts in Before First Unlock (no boot loop); unlocking
 //    resets its countdown. It does this on its own, with PS quit or crashed.
@@ -15,18 +15,17 @@
 //  - Turning Travel mode off, a longer timer, removing the restart helper and a Postpone all weaken the protection: off and
 //    a longer timer ask for the Mac password or Touch ID on this Mac (LocalAuthentication); removing the helper and a
 //    Postpone from another device are refused while it is on.
-//  - It never claims complete radio silence: only Wi-Fi and Bluetooth are switched off.
 import Foundation
 
 struct TravelPrefs: Equatable, Codable {
   /// Minutes locked before the restart (2 hours by default).
   var minutes = TravelCore.defaultMinutes
-  var wifi = true
-  var bluetooth = true
+  // Keep decoding the old field. Existing web builds also expect it in pageState.
+  var wifi = false
+  var bluetooth = false
 }
 
-/// Which radios Travel mode itself switched off when it came on (they come back on when it goes off; one the person
-/// switched off before stays off).
+/// Restore ownership. Wi-Fi is a receipt from 1.80 only. Keep both flags until the radio is verified on.
 struct TravelTook: Equatable, Codable {
   var wifi = false
   var bluetooth = false
@@ -51,10 +50,8 @@ enum TravelAction: Equatable {
   case save
   /// Send the effective auto reboot settings to the restart helper. Always BEFORE any radio call.
   case pushReboot
-  /// Switch these radios off (off the main thread). Their answers never hold anything else up.
-  case radiosOff(wifi: Bool, bluetooth: Bool)
-  /// Switch these radios back on (Travel mode went off, and it had switched them off itself).
-  case radiosOn(wifi: Bool, bluetooth: Bool)
+  case bluetoothOff
+  case restoreRadios
   /// The activation scenes: the plane in the middle of the screen, then the island card.
   case sceneOn
   case sceneOff
@@ -91,22 +88,21 @@ enum TravelCore {
   static func apply(_ s: TravelState, _ c: TravelChange, authed: Bool, now: Double) -> (state: TravelState, actions: [TravelAction])? {
     if needsAuth(s, c) && !authed { return nil }
     var n = s
+    n.prefs = clean(s.prefs)
     switch c {
     case .turnOn:
       if s.on { return (s, []) }   // already on: nothing again (no second scene, no second radio call)
       n.on = true; n.since = now
-      n.took = TravelTook(wifi: s.prefs.wifi, bluetooth: s.prefs.bluetooth)
       var a: [TravelAction] = [.save, .pushReboot]
-      if s.prefs.wifi || s.prefs.bluetooth { a.append(.radiosOff(wifi: s.prefs.wifi, bluetooth: s.prefs.bluetooth)) }
+      if s.took.wifi || (s.took.bluetooth && !s.prefs.bluetooth) { a.append(.restoreRadios) }
+      if s.prefs.bluetooth { a.append(.bluetoothOff) }
       a.append(.sceneOn)
       return (n, a)
     case .turnOff:
-      if !s.on { return (s, []) }
-      n.on = false; n.since = nil; n.took = TravelTook()
-      var a: [TravelAction] = [.save, .pushReboot]
-      if s.took.wifi || s.took.bluetooth { a.append(.radiosOn(wifi: s.took.wifi, bluetooth: s.took.bluetooth)) }
-      a.append(.sceneOff)
-      return (n, a)
+      if !s.on { return (s, s.took.wifi || s.took.bluetooth ? [.restoreRadios] : []) }
+      n.on = false; n.since = nil
+      // Always queue the restore behind any disable already in progress.
+      return (n, [.save, .pushReboot, .restoreRadios, .sceneOff])
     case .prefs(let p):
       n.prefs = clean(p)
       if n == s { return (s, []) }
@@ -114,18 +110,14 @@ enum TravelCore {
     }
   }
 
-  /// A radio that was already off when Travel mode came on (read just before Travel mode switched anything): the person
-  /// switched it off themselves, so it is not Travel mode's to switch back on later. Nothing changes once it is off again.
-  static func alreadyOff(_ s: TravelState, wifi: Bool, bluetooth: Bool) -> TravelState {
-    guard s.on else { return s }
-    var n = s
-    if wifi { n.took.wifi = false }
-    if bluetooth { n.took.bluetooth = false }
+  /// A late activation must never take ownership in a different session. Unknown or already-off Bluetooth stays alone.
+  static func takeBluetooth(_ s: TravelState, since: Double?, radio: String) -> TravelState? {
+    guard s.on, s.since == since, radio == "on" else { return nil }
+    var n = s; n.took.bluetooth = true
     return n
   }
 
-  /// A radio switched back on by the person (Settings, Travel mode): no password, Travel mode stays on. It is no longer
-  /// Travel mode's to switch back on later.
+  /// Verified on, from recovery or from the person's own choice. Travel mode gives up ownership.
   static func radioBackOn(_ s: TravelState, wifi: Bool) -> TravelState {
     var n = s
     if wifi { n.took.wifi = false } else { n.took.bluetooth = false }
@@ -163,24 +155,35 @@ enum TravelCore {
   // ---------- reading and writing ----------
 
   static func clamp(_ m: Int) -> Int { min(max(m, minuteRange.lowerBound), minuteRange.upperBound) }
-  static func clean(_ p: TravelPrefs) -> TravelPrefs { TravelPrefs(minutes: clamp(p.minutes), wifi: p.wifi, bluetooth: p.bluetooth) }
+  static func clean(_ p: TravelPrefs) -> TravelPrefs { TravelPrefs(minutes: clamp(p.minutes), bluetooth: p.bluetooth) }
 
-  /// The page's prefs change ({minutes?, wifi?, bluetooth?}) on top of the current ones. Anything odd is ignored.
+  /// The page's prefs change ({minutes?, bluetooth?}) on top of the current ones. Old Wi-Fi writes are ignored.
   static func prefs(from msg: [String: Any], over p: TravelPrefs) -> TravelPrefs {
     var n = p
     if let m = (msg["minutes"] as? NSNumber)?.intValue, minuteRange.contains(m) { n.minutes = m }
-    if let w = msg["wifi"] as? Bool { n.wifi = w }
     if let b = msg["bluetooth"] as? Bool { n.bluetooth = b }
-    return n
+    return clean(n)
   }
 
   static func decode(_ d: Data?) -> TravelState {
-    guard let d, var s = try? JSONDecoder().decode(TravelState.self, from: d) else { return TravelState() }
-    s.prefs = clean(s.prefs)
-    if !s.on { s.since = nil; s.took = TravelTook() }
-    return s
+    guard let d, let raw = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { return TravelState() }
+    let on = raw["on"] as? Bool ?? false
+    let p = raw["prefs"] as? [String: Any] ?? [:]
+    let took = raw["took"] as? [String: Any] ?? [:]
+    let prefs = TravelPrefs(minutes: clamp(p["minutes"] as? Int ?? defaultMinutes), bluetooth: p["bluetooth"] as? Bool ?? false)
+    return TravelState(on: on, since: on ? raw["since"] as? Double : nil, prefs: prefs,
+                       took: TravelTook(wifi: took["wifi"] as? Bool ?? false, bluetooth: took["bluetooth"] as? Bool ?? false))
   }
-  static func encode(_ s: TravelState) -> Data { (try? JSONEncoder().encode(s)) ?? Data() }
+  static func encode(_ s: TravelState, over saved: Data? = nil) -> Data {
+    var raw = saved.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] } ?? [:]
+    var prefs = raw["prefs"] as? [String: Any] ?? [:]
+    var took = raw["took"] as? [String: Any] ?? [:]
+    raw["on"] = s.on; raw["since"] = s.since
+    prefs["minutes"] = s.prefs.minutes; prefs["wifi"] = false; prefs["bluetooth"] = s.prefs.bluetooth
+    took["wifi"] = s.took.wifi; took["bluetooth"] = s.took.bluetooth
+    raw["prefs"] = prefs; raw["took"] = took
+    return (try? JSONSerialization.data(withJSONObject: raw)) ?? Data()
+  }
 
   /// What the page gets (window.__psTravel). radios: "on", "off" or "unknown" each; helper: AutoReboot's state.
   static func pageState(_ s: TravelState, wifi: String, bluetooth: String, helper: String, note: String?) -> [String: Any] {

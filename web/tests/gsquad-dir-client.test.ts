@@ -130,9 +130,13 @@ ok("V1.49: the Tab list can no longer ask for createListed", () => {
 });
 
 // ---------- the wiring (source checks: the engine and the screen need the vault and React) ----------
-ok("engine: a failed look clears the list; nothing offers Create The G Squad or moves the developer by claim any more", () => {
+ok("engine: directory replies update only the originating owner's list", () => {
   const e = read("src/squad/direngine.ts");
-  assert.match(e, /catch \(e\) \{ list = null; throw e; \}/, "a failed look never leaves an old empty list on screen");
+  const look = e.slice(e.indexOf('case "dir":'), e.indexOf('case "ask":'));
+  assert.match(look, /await listSquads\(ask\?\.sign\);\s*if \(!ownsVault\(vaultStore\.get\(\), userId\)\) return;\s*list = next;/);
+  assert.match(look, /catch \(e\) \{\s*if \(ownsVault\(vaultStore\.get\(\), userId\)\) list = null;\s*throw e;\s*\}/,
+    "a failed look clears the stale list and reports the failure only for the initiating account");
+  assert.match(e.slice(e.indexOf("export async function runDirOp")), /\} catch \(e\) \{\s*if \(!ownsVault\(vaultStore\.get\(\), userId\)\) return;\s*setBusy\(null, sayDir\(e\)\);/);
   assert.ok(!/moveToListed|createListed|listable/.test(e));
   assert.ok(!/listable|older: o\.older/.test(read("src/squad/mirror.ts")));
 });

@@ -11,7 +11,7 @@
 
 import { norm, stem, scoreOne, tokensOf } from "./searchscore.ts";
 import { SLEEP_ENTRIES } from "./sleepsettings.ts";
-import { NOTEBOOK_ON } from "./features.ts";
+import { ACTIVITY_FEATURE, featureAvailable, NOTEBOOK_ON } from "./features.ts";
 import { APPROVE_LINE } from "./autoapprove.ts";
 import { secondAllowed } from "./mailflag.ts";
 import { SECOND_HERE } from "./secondswitch.ts";
@@ -116,7 +116,7 @@ export const GROUPS: SetGroup[] = [
   // V1.48 Sentry mode (core/sentry.ts): the gear on the AI button opens this group. Every Mac, public and private.
   { id: "sentry", label: "Sentry mode", line: "Lock your Mac and keep AI jobs running", on: ["mac"], icon: "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM8.5 12s1.3-2.5 3.5-2.5 3.5 2.5 3.5 2.5-1.3 2.5-3.5 2.5-3.5-2.5-3.5-2.5z" },
   // PS 1.80 Travel mode (core/travel.ts, views/Travel.tsx): right click the button, Settings opens this group. Every Mac.
-  { id: "travel", label: "Travel mode", line: "Wi-Fi and Bluetooth off, and a restart after 2 hours locked", on: ["mac"], icon: "M21 15.5v-2l-8-5V3.5a1 1 0 0 0-2 0v5l-8 5v2l8-2.5v5l-2 1.5V21l3-1 3 1v-1.5l-2-1.5v-5z" },
+  { id: "travel", label: "Travel mode", line: "Restart after time locked, with optional Bluetooth shutoff.", on: ["mac"], icon: "M21 15.5v-2l-8-5V3.5a1 1 0 0 0-2 0v5l-8 5v2l8-2.5v5l-2 1.5V21l3-1 3 1v-1.5l-2-1.5v-5z" },
   { id: "gsquad", label: "G Squad", line: "What your squad can see", icon: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4.5-6.5" },
   { id: "phone", label: "This phone", line: "How the list opens, haptics, your Macs", on: ["phone"], icon: "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2" },
 ];
@@ -198,6 +198,7 @@ export const SETTINGS: SetEntry[] = [
   { id: "ai-done", group: "notify", name: "AI chat finished cards", line: "The AI's own message or a plain card when a Claude Code, Codex, Gemini or Cursor chat ends.", on: MAC, words: ["claude", "claude code", "codex", "openai", "chatgpt", "gemini", "cursor", "ai", "chat", "finished", "done", "hook", "notification", "disappear", "by themselves", "timer", "seconds", "stays", "auto hide", "message", "messages", "ai messages", "plain"] },
   { id: "card-looks", group: "notify", name: "Card colours and sounds", line: "Each kind of card: its colour, and its sound or none.", on: MAC, more: true, words: ["notification sound", "alert sound", "colour", "color", "cards", "chime"] },
   { id: "meetings", group: "notify", name: "Meetings", line: "Alerts before a meeting, private mode and your notes during a call.", on: MAC, words: ["meeting", "call", "zoom", "calendar", "reminder", "notes", "private", "alert"] },
+  { id: "meeting-reminders", group: "notify", name: "Meeting reminders", line: "Calendar alerts, alarm sound and opening meeting links.", words: ["meeting", "call", "calendar", "alarm", "idle", "audio", "linked", "join", "copy", "auto open"] },
   // PS 1.68 (core/privateends.ts): private mode turns itself off when the meeting it was on for ends. Words wait for the owner's approval.
   { id: "private-ends", group: "notify", parent: "meetings", name: "Private mode ends with the meeting", line: "Private mode turns itself off when the meeting ends. Back to back meetings keep it on.", on: MAC, words: ["private", "private mode", "mask", "meeting", "call", "off", "automatic", "end"] },
   { id: "calendar", group: "notify", name: "Meetings from this Mac's Calendar", line: "Show the meetings in the Calendar app on this Mac.", on: MAC, notRed: true, words: ["calendar", "ical", "events", "meetings"] },
@@ -436,8 +437,8 @@ export const SETTINGS: SetEntry[] = [
     words: ["travel", "travel mode", "plane", "flight", "airport", "wifi", "wi-fi", "bluetooth", "radios", "airplane", "security", "restart", "bfu"] },
   { id: "travel-timer", group: "travel", name: "Restart after", line: "A Mac left locked this long in Travel mode restarts by itself. 2 hours by default.", on: MAC,
     words: ["travel", "travel mode", "restart", "reboot", "timer", "hours", "locked", "stolen", "lost", "bfu"] },
-  { id: "travel-radios", group: "travel", name: "Switch off", line: "The radios Travel mode switches off when it comes on.", on: MAC,
-    words: ["travel", "travel mode", "wifi", "wi-fi", "bluetooth", "radios", "airplane", "flight"] },
+  { id: "travel-radios", group: "travel", name: "Switch off Bluetooth", line: "Choose whether Travel mode switches off Bluetooth.", on: MAC,
+    words: ["travel", "travel mode", "bluetooth", "hotspot", "radios", "airplane", "flight"] },
   { id: "travel-button", group: "travel", name: "Show the button", line: "Bottom left of your Tab screen. Right click it to remove it.", on: MAC,
     words: ["travel", "travel mode", "button", "plane", "remove", "bring back", "show", "hide"] },
   // Auto approve (the developer's friend, 12 Nov 2026; views/AutoApprove.tsx, ps-mac AutoApprove.swift): in AI mode, Sleep mode or always.
@@ -492,6 +493,7 @@ export const groupById = (id: GroupId): SetGroup => GROUPS.find((g) => g.id === 
 
 /** Whether this person, here, sees this setting (its group too). */
 export function visibleTo(e: SetEntry, ctx: Ctx): boolean {
+  if (e.id === "activity" && !featureAvailable(ACTIVITY_FEATURE)) return false;
   if (e.second && !secondAllowed()) return false;   // PS 1.65: Second Computer's switch (core/mailflag.ts, set by the vault)
   if (e.id === "second" && !SECOND_HERE) return false;   // a build without Second Computer's code has no row for it
   if (e.red && !ctx.red) return false;

@@ -43,7 +43,8 @@ import { saveSettings } from "../core/actions";
 import { cleanShareOpts } from "../core/squadshare";
 import { P1_FEATURE, p1Default } from "../core/squadp1";
 import { squadStore } from "../squad/engine";
-import { squadNow, squadOp } from "../squad/mirror";
+import { squadNow } from "../squad/mirror";
+import { openGSquad } from "./GSquad";
 import { isRedAccount } from "../core/account";
 import { JOIN_ASK_ID, joinAskProbe } from "../core/gsquadjoin";
 import type { Snapshot } from "../core/vault";
@@ -214,10 +215,10 @@ const CHOICES: Record<string, (yes: boolean, s: Snapshot, keep: string[]) => voi
       void saveSettings({ approveOff: approveOffAfter(before, sent) }).catch(() => { /* this Mac has it; the others ask themselves */ });
     }
   },
-  // PS 1.66 Join The G Squad ask: Join sends the normal Ask to join (the same as Join on the G Squad screen; the admin still lets them in).
+  // The island's Join opens the squad, where they can enter a name before enrolling.
   // Both answers end it on every device of the person (introsDone), so Not now never asks again.
   [JOIN_ASK_ID]: (yes, s) => {
-    if (yes) squadOp({ op: "rejoin" });
+    if (yes) openGSquad();
     const done = cleanDone(settingsData(s).introsDone);
     if (!done.includes(JOIN_ASK_ID)) void saveSettings({ introsDone: [...done, JOIN_ASK_ID] }).catch(() => { /* this device still never shows it again */ });
   },

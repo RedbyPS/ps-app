@@ -11,6 +11,7 @@
 // ADD A STEP = one entry in TOUR_STEPS, keyed by its feature id (core/features.ts). A step whose feature id this build does not know
 // is skipped, so a feature that lands on another branch later only needs its entry here to start showing up.
 import type { Where } from "./settingsindex.ts";
+import { ACTIVITY_FEATURE, featureAvailable } from "./features.ts";
 
 export const TOUR_ID = "tour-165";
 /** The tour's own switch (features.json). */
@@ -41,7 +42,7 @@ export const TOUR_STEPS: TourStep[] = [
   { ids: ["device-backgrounds"], title: "Backgrounds per device", line: "Pick which of your devices show each background.", where: "Settings, Appearance, Background, Background for each device" },
   { ids: ["receipts"], title: "Receipts and Purchases", line: "Scan receipts with your phone and see what you spend.", where: "The Purchases button (Tab list on a Mac, menu on a phone). Switch: Settings, Your list, Receipts and Purchases", owner: true },
   { ids: ["notif-stack"], title: "Stacked notifications", line: "With many waiting you see the newest and a +number. Point at the +number to open the rest.", where: "On the island. Switch: Settings, G Squad, From the squad", on: ["mac"] },
-  { ids: ["activity-monitor"], title: "Activity monitor", line: "See what your Mac is doing, live, and end a stuck app.", where: "The chart button next to Network, top right of the Tab list. Switch: Settings, Mac, Activity monitor", on: ["mac"] },
+  { ids: [ACTIVITY_FEATURE], title: "Activity monitor", line: "See what your Mac is doing, live, and end a stuck app.", where: "The chart button next to Network, top right of the Tab list. Switch: Settings, Mac, Activity monitor", on: ["mac"] },
   { ids: ["proton-bridge"], title: "Proton Mail", line: "Read your clients' Proton Mail in the email panel.", where: "Settings, Client emails, Link Proton Mail", on: ["mac"], mail: true },
   { ids: ["settings-assistant"], title: "Settings assistant", line: "Tell a little bot what you want and it finds the setting and takes you there.", where: "The bot at the top of Settings. Switch: Settings, Settings assistant" },
   { ids: ["time-estimates"], title: "Time estimates", line: "Give tasks an estimate, see how long they really took, and get a quiet line when the day is too full.", where: "A task's Edit (on a Mac also its right click menu), Estimate and Start. Switches: Settings, Your list" },
@@ -76,7 +77,8 @@ export interface TourFacts {
 
 /** The steps this person gets on this device: only features that are on in this build and fit this device. Order kept. */
 export function tourSteps(f: TourFacts, steps: readonly TourStep[] = TOUR_STEPS): TourStep[] {
-  return steps.filter((s) => s.ids.some((id) => f.on(id)) && (!s.on || s.on.includes(f.where)) && (!s.owner || f.owner) && (!s.mail || f.mail));
+  return steps.filter((s) => s.ids.some((id) => (id !== ACTIVITY_FEATURE || featureAvailable(id)) && f.on(id))
+    && (!s.on || s.on.includes(f.where)) && (!s.owner || f.owner) && (!s.mail || f.mail));
 }
 
 /** After Next on step `i` of `n`: the next step, or null when that was the last (Done). */

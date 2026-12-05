@@ -23,7 +23,9 @@ import { cleanMailRuleOp } from "./core/mailrules";
 import { cleanGroups, cleanSecOrder, type TaskMove } from "./core/groups";
 import { LIST_NAME_MAX, cleanPagesLooks, tidyName } from "./core/lists";
 import { gmailThreadLink, replierName } from "./core/mail";
-import { privateAskMessage, startMeetAlerts } from "./meetwatch";
+import { meetPrefs, privateAskMessage, startMeetAlerts } from "./meetwatch";
+import { meetingReminderMessage, refreshMeetingReminders, startMeetingReminders } from "./meetingreminders";
+import { cleanMeetingTiming } from "./core/meetingreminder";
 import { notify } from "./core/notify";
 import { primeSfx } from "./ui/sfx";
 import { validTz } from "./core/tz";
@@ -99,6 +101,7 @@ export function cleanLooks(p: Record<string, unknown>): Partial<Settings> {
   if (p.standup && typeof p.standup === "object") o.standup = standPrefs(p.standup);   // Stand-up reminders (core/standup.ts, V1.58)
   if (p.calChoices && typeof p.calChoices === "object") o.calChoices = cleanChoices(p.calChoices);   // which calendars are Show only or Off (core/calpick.ts, 15 Nov 2026)
   if (p.meetBubble && typeof p.meetBubble === "object") o.meetBubble = meetBubblePrefs(p.meetBubble);   // the next meeting bubble (core/meetbubble.ts, V1.58)
+  Object.assign(o, cleanMeetingTiming(p));
   if (Array.isArray(p.tmGroups)) o.tmGroups = cleanGroups(p.tmGroups);
   Object.assign(o, cleanPagesLooks(p));                                              // V1.55: the developer's lists, their names, the swipe direction (core/lists.ts)
   if (Array.isArray(p.tmSubOpen)) o.tmSubOpen = p.tmSubOpen.filter((x): x is string => typeof x === "string" && x.length <= 64).slice(-200);
@@ -188,7 +191,7 @@ import { rebootWarnMessage, startRebootWarn } from "./rebootwarn";
 import { ackGymDay, gymCardMessage, gymWake, startGymWatch } from "./gymwatch";
 import { rewindActive, rewindAys } from "./rewind";
 import { okFeedId } from "./core/calfeeds";
-import { calLinkNow, calRefreshIfStale, calRefreshNow, localCalAnswered, localCalNudge, setLocalCalReader, startCalRefresh } from "./calrefresh";
+import { calLinkNow, calRefreshIfStale, calRefreshNow, localCalAnswered, localCalNudge, localCalReplyOwner, pauseLocalCal, setLocalCalReader, startCalRefresh } from "./calrefresh";
 import { CAL_OFF_SNAP, localSnap, localStatusPatch } from "./core/localcal";
 import { calStatus, cleanCalStatus } from "./core/calstatus";
 import { applyMeetHide, cleanMeetHideOp } from "./core/meethide";
@@ -223,7 +226,7 @@ import { startExamples } from "./examples";
 import { deleteExamples, undoExamples, renameDevice } from "./core/actions";
 import { runClientsOp, setClientsRelay } from "./core/clientsact";
 import { applyCrmFileReply, cancelCrmFileRequests, clearCrmFileTransfers, runCrmFileRequest, setCrmFileRelay } from "./core/crmfilebridge";
-import { cleanClientsOp } from "./core/clientsop";
+import { cleanClientsOp, cleanDeadline } from "./core/clientsop";
 import { recentPrivate } from "./core/privatenotes";
 import { cleanTzOp } from "./core/tzpeople";
 import { cleanTzZonesOp } from "./core/tzzones";
@@ -374,7 +377,7 @@ type ShellMsg = { type: "tick"; id: string; done?: boolean } | { type: "work"; i
   | { type: "pull" } | { type: "wake" } | { type: "squadOpen" }
   | { type: "awareDone"; id: string; todoId: string } | { type: "awareUndone"; item: unknown; index: number; todoId: string }
   | { type: "awareToList"; id: string; order: number; kind?: string; p1?: boolean }
-  | { type: "localCal"; status?: unknown; at?: unknown; from?: unknown; to?: unknown; events?: unknown };   // this Mac's Calendar (ps-mac LocalCalendar.swift)
+  | { type: "localCal"; session?: unknown; status?: unknown; at?: unknown; from?: unknown; to?: unknown; events?: unknown };   // this Mac's Calendar (ps-mac LocalCalendar.swift)
 
 export function psPost(msg: object) {
   try { (window as W).webkit?.messageHandlers?.ps?.postMessage(JSON.stringify(msg)); } catch { /* not inside PS */ }
@@ -463,6 +466,8 @@ function cleanPatch(p: Record<string, unknown>) {
   if (p?.notes === null || typeof p?.notes === "string") o.notes = (p.notes as string | null) || null;
   if (p?.type === "once" || p?.type === "daily") o.type = p.type;
   if (p?.due === null || (typeof p?.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.due))) o.due = (p.due as string | null) || null;
+  const deadline = cleanDeadline(p?.deadline);
+  if (deadline !== undefined) o.deadline = deadline;
   if (p?.clientId === null || typeof p?.clientId === "string") o.clientId = (p.clientId as string | null) || null;
   if (typeof p?.order === "number" && Number.isFinite(p.order)) o.order = p.order;
   if (typeof p?.p1 === "boolean") o.p1 = p.p1;
@@ -689,6 +694,7 @@ export function startPsBridge() {
   psPost({ type: "proton:get" });   // PS 1.65: the main window needs the status too (Settings)
   (window as W).__ps = {
     apply(m) {
+      if (meetingReminderMessage(m as unknown as Record<string, unknown>)) return;
       if ((m as { type?: string }).type === "sleep:writeWake") { void writeMacWake(m as unknown as Parameters<typeof writeMacWake>[0]); return; }
       if ((m as { type?: string }).type === "sleep:writeOnce") { void writeMacOnce(m as unknown as Parameters<typeof writeMacOnce>[0]); return; }
       if (lowPowerShellMessage(m as { type?: string })) return;   // PS 1.65: macOS Low Power Mode went on or off (src/lowpower.ts)
@@ -783,14 +789,16 @@ export function startPsBridge() {
         if (patch.calRefresh === true) void calRefreshNow(true);   // pressed: straight to Google
         // The Calendar switch (core/localcal.ts): on saves the choice, then reads and may ask macOS once; off never reads
         // again, stops PS watching the Calendar app, and keeps no old meeting on screen.
-        if (patch.calendarOn === true) void saveSettings({ macCalendar: true }).then(() => calRefreshNow(true, true));
-        else if (patch.calendarOn === false) {
-          psPost({ type: "localCal", op: "off" });
-          void saveSettings({ macCalendar: false }).then(() => {
-            if (!vaultStore.get().red) void saveLocalCalendar(CAL_OFF_SNAP(new Date().toISOString()));
-          });
-          localCalAnswered();
-          calStatus.set({ connected: null, checkedAt: null, error: null, busy: false, doneAt: Date.now() });
+        if (typeof patch.calendarOn === "boolean") {
+          const current = vaultStore.get(), account = current.userId, on = patch.calendarOn;
+          if (current.status === "unlocked" && current.role === "owner" && !current.red && account && account !== "dev") {
+            const resume = on ? undefined : pauseLocalCal(account);
+            void saveSettings({ macCalendar: on }, account).then(() => {
+              if (vaultStore.get().userId !== account) return;
+              if (on) return calRefreshNow(true, true);
+              return saveLocalCalendar(CAL_OFF_SNAP(new Date().toISOString()), account);
+            }).finally(resume).catch(() => {});
+          }
         }
         if (typeof patch.calLink === "string" && patch.calLink.length <= 600) void calLinkNow(patch.calLink, okFeedId(patch.calFeed) ? patch.calFeed : undefined);   // the answer goes back in the state's cal (a panel's own calendar: it arrives as its copy)
         // Cincee Campaigns in the Tab list: read the live numbers now (they go back with the overlay's state).
@@ -952,11 +960,17 @@ export function startPsBridge() {
       }
       else if (m.type === "goals" && Array.isArray(m.list)) void saveSettings({ goals: cleanGoals(m.list) });
       else if (m.type === "meetPrefs" && m.prefs && typeof m.prefs === "object") {
-        const b = (k: string, d: boolean) => (typeof m.prefs[k] === "boolean" ? (m.prefs[k] as boolean) : d);
-        void saveSettings({ meetAlerts: { booked: b("booked", true), msg: b("msg", true), soon: b("soon", true), privacy: b("privacy", true), sBooked: b("sBooked", true), sMsg: b("sMsg", true), sSoon: b("sSoon", true),
-          notes: b("notes", true), notesBlur: b("notesBlur", true),
-          notesAfter: [1, 2, 3, 5, 10, 15].includes(m.prefs.notesAfter as number) ? (m.prefs.notesAfter as number) : 5,
-          notesSnooze: Array.isArray(m.prefs.notesSnooze) ? [...new Set((m.prefs.notesSnooze as unknown[]).filter((x): x is number => Number.isInteger(x) && (x as number) >= 5 && (x as number) <= 60))].sort((a, b) => a - b).slice(0, 12) : [5, 10, 15, 20, 25, 30, 40, 45, 50, 60] } });
+        const patch: Partial<ReturnType<typeof meetPrefs>> = {};
+        for (const key of ["booked", "msg", "soon", "privacy", "sBooked", "sMsg", "sSoon", "notes", "notesBlur"] as const) {
+          const value = m.prefs[key];
+          if (typeof value === "boolean") patch[key] = value;
+        }
+        const after = m.prefs.notesAfter;
+        if (typeof after === "number" && [1, 2, 3, 5, 10, 15].includes(after)) patch.notesAfter = after;
+        if (Array.isArray(m.prefs.notesSnooze)) {
+          patch.notesSnooze = [...new Set(m.prefs.notesSnooze.filter((x): x is number => typeof x === "number" && Number.isInteger(x) && x >= 5 && x <= 60))].sort((a, b) => a - b).slice(0, 12);
+        }
+        if (Object.keys(patch).length) void saveSettings((st) => ({ meetAlerts: { ...meetPrefs(st ?? settingsData(vaultStore.get())), ...patch } }));
       }
       else if (m.type === "backdrop" && Number.isFinite(m.v)) void saveSettings({ tmBackdrop: Math.max(0, Math.min(100, Math.round(m.v))) });
       else if (m.type === "stHours" && Number.isFinite(m.v)) void saveSettings({ tmStHours: Math.max(1, Math.min(24, Math.round(m.v))) });
@@ -969,23 +983,24 @@ export function startPsBridge() {
       else if (m.type === "screentime") saveScreenTimeMsg(m);
       else if (m.type === "sync") { void sync(); void refreshGmail(); calRefreshIfStale(); }   // Tab held: the latest, Gmail included, the calendar when over a minute old (never asks macOS: only the Calendar switch does)
       else if (m.type === "localCal") {
-        localCalAnswered();
+        const account = localCalReplyOwner(m.session);
+        if (!account) return;
         // This Mac's Calendar (ps-mac LocalCalendar.swift), any account but the developer's: into that person's own vault
         // (written only when an event changed) and the Meetings panel's status line.
-        const st = vaultStore.get();
-        if (st.status === "unlocked" && !st.red && settingsData(st).macCalendar !== false) {   // the Calendar switch is off: nothing read is kept
-          const cal = localSnap(m);
-          if (cal) {
-            void saveLocalCalendar(cal);
-            // A choice for a calendar that has been gone for a long time is dropped, and one still here is marked seen (core/calpick.ts).
-            const cur = settingsData(st).calChoices, tidy = tidyChoices(cur, cal.cals ?? []);
-            if (!sameChoices(cur, tidy)) void saveSettings({ calChoices: tidy });
-          }
-          calStatus.set(localStatusPatch(m, Date.now()));
+        const cal = localSnap(m);
+        if (cal) {
+          void saveLocalCalendar(cal, account);
+          // A choice for a calendar gone a long time is dropped, and one still here is marked seen.
+          const cur = settingsData(vaultStore.get()).calChoices;
+          if (!sameChoices(cur, tidyChoices(cur, cal.cals ?? []))) void saveSettings((st) => {
+            if (localCalReplyOwner(m.session) !== account) return null;
+            return { calChoices: tidyChoices(st?.calChoices, cal.cals ?? []) };
+          }, account).catch(() => {});
         }
+        localCalAnswered(m.session, localStatusPatch(m, Date.now()));
       }
-      else if (m.type === "pull") { nudge(); localCalNudge(); }                                  // PS's own 20 s nudge (the page may be throttled); paced in vault.ts
-      else if (m.type === "wake") { reconnect(); gymWake(); remWake(); boardWake(); calRefreshIfStale(); }   // the Mac woke: a fresh Realtime socket and a sync; the gym card looks again; the calendar when over a minute old
+      else if (m.type === "pull") { nudge(); localCalNudge(); refreshMeetingReminders(); }   // renew the native calendar plan alongside the existing 20 s nudge
+      else if (m.type === "wake") { reconnect(); gymWake(); remWake(); boardWake(); calRefreshIfStale(); refreshMeetingReminders(true); }
       else if (m.type === "replyHandled" && typeof m.id === "string") void setReplyHandled(m.id, true);
       else if (m.type === "tap") { tapOn = !!m.on; retrack(); }
       else if (m.type === "psSettings") { const hadRem = !!psSettings; psSettings = m.data; { const hn = cleanDevName((m.data as { hostName?: unknown })?.hostName); if (hn) setDeviceNameHint(hn); } settingsListeners.forEach((l) => l()); remWake(!hadRem); rewindAys((m.data as { ays?: { today?: unknown } })?.ays?.today); }   // Rewind: today's Are you sure count (src/rewind.ts)
@@ -1116,13 +1131,14 @@ export function startPsBridge() {
   startMailCards(psPost, undefined, () => { const a = psSettings?.taskApi; return a?.on ? cleanScopes(a.scopes) : { done: false, inbox: false, lists: false }; });   // client email cards that stay until dismissed (src/mailcards.ts)
   startReplyEngine(psPost, () => psSettingsNow()?.mailSend ?? null);   // Reply from PS: the compose window's email, signatures and responses (src/replyengine.ts)
   startNotesCard(psPost);   // meeting notes pop-up, top left (src/notescard.ts)
+  startMeetingReminders("mac", psPost);
   startMeetAlerts(psPost);   // meeting alert cards (src/meetwatch.ts)
   startGymWatch(psPost);   // the gym reminder card (src/gymwatch.ts, core/gym.ts)
   // The Annoying 15 min reminders (src/remwatch.ts, core/remind.ts): the plan for the Mac's cards.
   startRemWatch(psPost);
   startPostureWatch(psPost);   // the Posture reminder (src/posturewatch.ts, core/posture.ts, PS 1.65)
   startChkWatch(psPost);   // the Checklist reminder's clock: DO YOUR CHECKLIST on the Mac's card (src/chkwatch.ts, core/chkremind.ts, PS 1.65)
-  setLocalCalReader((ask) => psPost({ type: "localCal", op: "read", ask }), () => psPost({ type: "localCal", op: "off" }));   // not the developer: this Mac's Calendar (src/calrefresh.ts)
+  setLocalCalReader((ask, session) => psPost({ type: "localCal", op: "read", ask, session }), () => psPost({ type: "localCal", op: "off" }));
   startCalRefresh();   // asks for the calendar every 2 minutes and on wake; the server reads Google every minute (src/calrefresh.ts)
   startIsland(psPost);   // the Dynamic Island under the notch (src/island.ts)
   startDayCount(psPost, "mac");   // PS 1.70 the day countdown: End day now? and the reminders out of the island (src/daycount.ts, ps-mac DayCountdown.swift)

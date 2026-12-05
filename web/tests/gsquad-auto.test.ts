@@ -6,9 +6,11 @@
 // a key drop only for someone still waiting. No network. Names are fictional.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import * as S from "../src/core/squadcrypto.ts";
 import { openCard, planRekey } from "../src/core/squadrec.ts";
-import { autoStage, cleanJoinRec, dropsFor, hasCard, newPending, pickJoinRec, sayAuto, shouldJoin, THE_SQUAD, whoHash, type Pending } from "../src/core/squadauto.ts";
+import { autoStage, cleanJoinRec, dropsFor, hasCard, newPending, pickJoinRec, sayAuto, shouldJoin, squadNameFromSettings, THE_SQUAD, whoHash } from "../src/core/squadauto.ts";
+import { DEFAULT_SETTINGS } from "../src/core/model.ts";
 import { autoCheck, autoJoin, handOut, theSquadId } from "../src/squad/autoflows.ts";
 import { HubError, hubApi } from "../src/squad/hub.ts";
 
@@ -34,6 +36,7 @@ function memHub() {
     if (b.act === "auto_join" || b.act === "dir") {
       if (!(await S.verifyRequest(args.sign, b))) return fail(401, "signature");
       if (b.act === "dir") return ans({ squads: [], gs: sq.id });
+      assert.equal(args.request, true, "the signed request carries explicit intent");
       const same = live().find((r) => r.sign === args.sign);
       if (same) return ans({ squad: sq.id, member: same.id, gen: sq.gen, start: !sq.meta && !same.has_key, key: same.has_key });
       if (args.who && blocked.has(args.who)) return fail(403, "removed");
@@ -109,19 +112,29 @@ ok("join record: checked field by field; two devices' records settle on the one 
   const known = { ...p, squadId: S.newUuid(), memberId: S.newUuid() };
   const pick = pickJoinRec([{ id: "b", data: { v: 1, pending: p } }, { id: "c", data: { v: 1, pending: known } }, { id: "a", data: { v: 1 } }]);
   assert.equal(pick?.doc.id, "c", "the record with a member id wins");
+  assert.equal(pickJoinRec([pick!.doc, { id: "declined", data: { v: 1, removed: true } }])?.doc.id, "declined");
   assert.equal(pickJoinRec([{ id: "x", data: "junk" }]), null);
 });
-ok("who joins by itself: not when in, not after leaving or being taken out, not twice", () => {
-  assert.equal(shouldJoin(false, null), true, "a brand new PS joins");
+ok("only a saved explicit request can begin enrollment in the background", async () => {
+  assert.equal(shouldJoin(false, null), false);
   assert.equal(shouldJoin(true, null), false);
-  assert.equal(shouldJoin(false, { v: 1, left: true }), true, "PS 1.68 one squad for everyone: a left from an older PS joins again");
+  assert.equal(shouldJoin(false, { v: 1, left: true }), false);
   assert.equal(shouldJoin(false, { v: 1, removed: true }), false, "taken out");
-  assert.equal(shouldJoin(false, { v: 1, pending: {} as Pending }), false, "a join already on its way");
-  assert.equal(autoStage(null, null), "joining");
-  assert.equal(autoStage({ v: 1, left: true }, null), "joining", "PS 1.68: nobody stays left");
+  const pending = await newPending("Sam");
+  assert.equal(shouldJoin(false, { v: 1, pending }), false, "legacy unenrolled account");
+  assert.equal(shouldJoin(false, { v: 1, pending: { ...pending, requested: true } }), true);
+  assert.equal(shouldJoin(false, { v: 1, pending: { ...pending, requested: true, memberId: user() } }), false, "already enrolled");
+  assert.equal(autoStage(null, null), "off");
+  assert.equal(autoStage({ v: 1, left: true }, null), "off");
   assert.equal(autoStage({ v: 1, left: true }, "removed"), "removed");
   assert.equal(autoStage(null, "full"), "full");
   assert.equal(autoStage(null, "error"), "error");
+});
+ok("default and legacy placeholder names never identify another account as the developer", () => {
+  assert.equal(squadNameFromSettings(DEFAULT_SETTINGS.ownerName, false), "");
+  for (const name of ["Owner", "Owner", "Me", "New member"]) assert.equal(squadNameFromSettings(name, false), "");
+  assert.equal(squadNameFromSettings("Owner", true), "Owner");
+  assert.equal(squadNameFromSettings("Sam Example", false), "Sam");
 });
 ok("plain words for each refusal", () => {
   assert.equal(sayAuto(403, "removed").problem, "removed");
@@ -243,23 +256,68 @@ ok("edge function: admin only when the developer's vault says 'red' (fails close
   assert.match(f, /const KEY_ACTS = new Set\(\[[^\]]*"auto_join"\]\);/, "joining is signed with the new key itself");
   assert.ok(!/console\.log|token\)\s*;?\s*\/\/ store/.test(f), "the token is never logged");
 });
-ok("PS: only the developer's account sends the admin step, once per session; PS 1.68 nobody leaves, a PS account shows the hub who it is", () => {
+ok("only the verified developer can claim admin and only the shared vault supplies join credentials", () => {
   const e = read("src/squad/autoengine.ts");
-  assert.match(e, /if \(!v\.creator && isRedAccount\(vaultStore\.get\(\)\) && adminTried !== rec\.memberId\) \{/);
-  assert.match(e, /await ctx!\.api\(\)\?\.admin\(token, PROJECT\.key\)/);
-  assert.doesNotMatch(e, /left: true/);
-  assert.match(e, /autoJoin\(await whoHash\(PROJECT\.url, s\.userId!\), p, undefined, await account\(\)\)/, "the join carries the account");
-  assert.match(e, /Date\.now\(\) - admitTried > ADMIT_EVERY_MS/, "a waiting join shows its account at most every 10 minutes");
+  assert.match(e, /isRedAccount\(vaultStore\.get\(\)\) && adminTried !== rec\.memberId/);
+  assert.match(e, /if \(!onRedProject\(\) \|\| vaultStore\.get\(\)\.local \|\| !PROJECT\.key\) return null/);
+  assert.match(e, /session\?\.user\.id === userId/);
   const g = read("src/squad/engine.ts");
   assert.match(g, /case "leave": return;/);
   const hub = read("supabase/hub/functions/squad/index.ts");
-  assert.match(hub, /if \(who && await isPsAccount\(args\.vault, args\.anon, who\)\)/);
+  assert.match(hub, /args\.request !== true \? "resume" : who && await isPsAccount\(args\.vault, args\.anon, who\)/);
   assert.match(hub, /role !== "owner" && role !== "red"/, "only an account that owns its vault");
-  assert.match(hub, /sha256hex\(`gsquad-v1\|who\|\$\{RED_VAULT\}\|\$\{id\}`\)\) === who/, "the join id must be that account's own");
-  const sql = read("supabase/hub/migrations/invite_002_every_ps_user.sql");
-  assert.match(sql, /squad_blocked where squad_id = sid and who = p_who/, "Take out still keeps people out");
-  assert.match(sql, /grant execute on function public\.auto_join_account\(text, text, text\) to service_role;/);
+  assert.match(hub, /await sha256hex[\s\S]+=== who/, "the join id must be that account's own");
   assert.match(g, /autoPulse\(p\.k\);/);
+});
+ok("the hub resumes exact live legacy rows, refuses declines, and never creates a squad on discovery", () => {
+  const hub = read("supabase/hub/functions/squad/index.ts");
+  assert.doesNotMatch(hub, /dirRpc\("auto_squad"/);
+  assert.match(hub, /await verify[\s\S]+if \(me\?\.left_at\) throw new Fail\(403, "removed"\)/);
+  assert.match(hub, /not\("ask_ct", "is", null\)/);
+  assert.match(hub, /if \(!waiting\?\.ask_ct\) throw new Fail\(403, "join required"\)/);
+  const sql = read("supabase/hub/migrations/invite_003_explicit_enrollment.sql");
+  assert.match(sql, /where id = sid for update;\n  if not found then raise exception 'unlisted'/);
+  assert.match(sql, /p_mode = 'resume' then\s+if old\.id is null then raise exception 'explicit'/);
+  assert.match(sql, /grant execute on function public\.auto_enroll\(text, text, text, text\) to service_role;/);
+});
+ok("retired signing keys and explicit declines are blocked, while new keys can enroll after an ambiguous retirement", () => {
+  const sql = read("supabase/hub/migrations/invite_003_explicit_enrollment.sql");
+  const [enroll, decline] = sql.split("create or replace function public.invite_turn_away");
+  const gate = /if (exists \(select 1 from public\.squad_blocked[\s\S]+?) then\s*raise exception 'removed'/.exec(enroll)?.[1];
+  assert.ok(gate, "the actual SQL must check for a block before enrollment");
+  assert.match(enroll, /return public\.auto_join\(p_sign_pub, p_box_pub, p_who\);/, "an intentional request advances after the guard");
+  assert.match(decline, /sq\.created_by is distinct from me\.id then raise exception 'admin'/);
+  assert.match(decline, /set left_at = coalesce\(t\.left_at, now\(\)\), ask_ct = null/);
+  assert.match(decline, /insert into public\.squad_blocked \(squad_id, who\) values \(sq\.id, t\.who\)/);
+
+  // Run the portable SQL predicate itself on fictional rows, without a PostgreSQL service.
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("ATTACH DATABASE ':memory:' AS public;"
+      + "CREATE TABLE public.squad_blocked (squad_id TEXT, who TEXT);"
+      + "CREATE TABLE public.squad_members (squad_id TEXT, who TEXT, left_at TEXT, sign_pub TEXT, admitted BOOLEAN);"
+      + "INSERT INTO public.squad_blocked VALUES ('squad', 'declined');"
+      + "INSERT INTO public.squad_members VALUES ('squad', 'retired', 'yesterday', 'old-key', false);");
+    const predicate = gate.replace(/\bsid\b/g, ":squad").replace(/\bp_who\b/g, ":who").replace(/\bp_sign_pub\b/g, ":key");
+    const denied = db.prepare("SELECT " + predicate + " AS denied");
+    assert.equal(denied.get({ squad: "squad", who: "declined", key: "fresh-key" })?.denied, 1, "a previously explicit decline still blocks fresh keys");
+    assert.equal(denied.get({ squad: "squad", who: "retired", key: "old-key" })?.denied, 1, "the exact retired signing key cannot resume");
+    assert.equal(denied.get({ squad: "squad", who: "retired", key: "fresh-key" })?.denied, 0, "a retired row alone cannot block a new request");
+  } finally {
+    db.close();
+  }
+  assert.doesNotMatch(enroll, /(?:insert into|delete from) public\.squad_blocked/i, "the migration never changes old block decisions");
+
+  const hub = read("supabase/hub/functions/squad/index.ts");
+  const invite = hub.slice(hub.indexOf('case "join":'), hub.indexOf('case "create_listed":'));
+  assert.match(invite, /db\.rpc\("squad_join"/, "a valid one-time invite still takes its own admission path");
+  assert.doesNotMatch(invite, /auto_enroll|squad_blocked/);
+});
+ok("the hub migration and rollback guard their order before changing RPCs", () => {
+  const forward = read("supabase/hub/migrations/invite_003_explicit_enrollment.sql");
+  const back = read("supabase/hub/migrations/invite_002_rollback.sql");
+  assert.match(forward, /to_regprocedure\('public\.auto_join_account\(text,text,text\)'\) is null[\s\S]+create or replace function public\.auto_enroll/);
+  assert.match(back, /to_regprocedure\('public\.auto_enroll\(text,text,text,text\)'\) is not null[\s\S]+drop function if exists public\.auto_join_account/);
 });
 ok("the join pop up and shared tasks off still apply: the vote starts when a card arrives, sharing still starts off", () => {
   const c = read("supabase/hub/migrations/chat_001_chat.sql");

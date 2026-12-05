@@ -107,6 +107,31 @@ check("clean", Features.clean(json(#"{"a-b":true,"Bad":true,"c":1,"d":false}"#))
 check("clean-not-a-dict", Features.clean(json(#"[1]"#)) == nil)
 check("handle-other-type", !Features.handle("looks", [:]))
 
+// Registry suspension outranks every source of feature enablement. The monitor's old bundles lack the explicit bit.
+let monitorID = "activity-monitor"
+let monitorOverride = Profile(name: "red", display: "Owner", channel: .local, othersShared: false, features: [monitorID: true, "jan-thing": true], rules: [:])
+func monitorRegistry(_ suspended: Any? = nil) -> [Features.Entry] {
+  var entry: [String: Any] = ["id": monitorID, "owner": "jan", "scope": "shared", "default": "on"]
+  entry["suspended"] = suspended
+  return Features.registry(from: [entry])
+}
+let suspended = monitorRegistry(true)
+let restored = monitorRegistry(false)
+for (label, entries) in [("suspended", suspended), ("missing", []), ("stale", monitorRegistry()),
+                         ("numeric", monitorRegistry(0)), ("string", monitorRegistry("false")), ("null", monitorRegistry(NSNull()))] {
+  check("activity-\(label)-blocks-cached-true", !Features.decide(monitorID, told: [monitorID: true], registry: entries, profile: gsquad))
+  check("activity-\(label)-blocks-profile-and-default", !Features.bundled(monitorID, registry: entries, profile: monitorOverride)
+    && !Features.bundled(monitorID, registry: entries, profile: gsquad))
+}
+check("activity-restored-uses-default-and-profile", Features.bundled(monitorID, registry: restored, profile: gsquad)
+  && Features.bundled(monitorID, registry: restored, profile: monitorOverride)
+  && !Features.bundled(monitorID, registry: restored, profile: red))
+check("activity-restored-honors-cached-choice", Features.decide(monitorID, told: [monitorID: true], registry: restored, profile: red)
+  && !Features.decide(monitorID, told: [monitorID: false], registry: restored, profile: gsquad))
+let anotherSuspended = Features.registry(from: json(#"[{"id":"jan-thing","owner":"jan","scope":"shared","default":"on","suspended":true}]"#))
+check("other-suspended-feature-cannot-be-overridden", !Features.decide("jan-thing", told: ["jan-thing": true], registry: anotherSuspended, profile: monitorOverride))
+check("activity-suspension-does-not-affect-island-moments", Features.decide("island-moments", told: ["island-moments": true], registry: suspended, profile: nil))
+
 // MARK: V1.61 the page's answers reach the app (main.swift routes {type: "features"} to Features.handle)
 // tests/profile-test.sh runs this with PS_SELFTEST set, so handle keeps the answers in memory, never in the real settings.
 check("selftest-env", ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil)
@@ -130,6 +155,10 @@ let redAnswers = Dictionary(uniqueKeysWithValues: janIds.map { ($0, $0 != "whats
 check("bundle-after-page-follows", janIds.allSatisfy { Features.decide($0, told: redAnswers, registry: coreReg, profile: nil) == ($0 != "whatsapp") })
 // Client emails is on by default since 1.62 (registry "default": "on"), so the G Squad build starts with both on.
 check("gsquad-bundle-before-page", Features.decide("island-moments", told: nil, registry: coreReg, profile: gsquad) && Features.decide("client-emails", told: nil, registry: coreReg, profile: gsquad))
+let monitorRuntimeAllowed = coreReg.first { $0.id == monitorID }?.suspended == false
+check("native-reads-activity-runtime-from-bundle", Features.runtimeAllowed(monitorID) == monitorRuntimeAllowed)
+check("native-activity-cache-respects-bundle", Features.handle("features", ["on": [monitorID: true, "island-moments": true]])
+  && Features.on(monitorID) == monitorRuntimeAllowed && Features.on("island-moments"))
 
 // BuildRules.fromProfile (protected-158's place, fed from the build: PS 1.71, the build decides when it says)
 let pub = BuildRules.rules(red: false), redAcct = BuildRules.rules(red: true)

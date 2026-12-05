@@ -9,6 +9,7 @@
 // (`sel`, inside the dock); a row whose button is not there (a feature switched off, the developer's own on someone else's
 // account, the website) is left out. The same idea as the phone's menu (gos/menu.ts).
 // Pure: no React, no DOM, so tests/topmenu.test.ts checks it.
+import { ACTIVITY_FEATURE, featureAvailable } from "./features.ts";
 
 export type TopMenuId =
   | "afk" | "brief" | "endday"
@@ -69,7 +70,7 @@ export const TOP_MENU_WORDS = {
 
 /** The rows for this page, in order: only those whose real button is in the dock. */
 export function topMenuItems(has: (sel: string) => boolean): TopMenuItem[] {
-  return TOP_MENU.filter((m) => has(m.sel));
+  return TOP_MENU.filter((m) => (m.id !== "activity" || featureAvailable(ACTIVITY_FEATURE)) && has(m.sel));
 }
 
 /** What a row shows on its right, read from its real button as the menu draws (the button keeps its own state). */

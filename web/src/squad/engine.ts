@@ -19,11 +19,12 @@ import { clientTerms, squadTitle } from "../core/squadanon";
 import { HubError, type HubApi, type HubMemberRow, type Pulse, type Since } from "./hub";
 import { apiFor, handTask, handView, joinSquad, makeInvite, memberView, refreshCard, rekeyIfNeeded, renameMe, renameSquad, squadName, takeDrops, taskView, type HandView, type MemberView, type TaskView } from "./flows";
 import { listSquads } from "./dirflows";
-import { THE_SQUAD } from "../core/squadauto";
+import { squadNameFromSettings, THE_SQUAD } from "../core/squadauto";
+import { isRedAccount, ownsVault } from "../core/account";
 import { acceptFriend, callOffFriendCode, captureFriendLink, dropFriendLink, makeFriendCode, pendingFriendLink, type FriendCodeResult, type FriendResult } from "./addfriend";
 import { DIR_OPS, EMPTY_VIEW, type FriendView, type SquadOp, type SquadView } from "./view";
 import { dirCardMessage, dirOpen, dirPulse, dirSync, runDirOp, startDir } from "./direngine";
-import { autoAgain, autoGone, autoOpen, autoPulse, startAuto } from "./autoengine";
+import { autoAgain, autoOpen, autoPulse, startAuto } from "./autoengine";
 import { hasCard } from "../core/squadauto";
 import { feature } from "../core/features";
 import { P1_FEATURE, p1Panel, p1Rows, type P1Row } from "../core/squadp1";
@@ -192,22 +193,27 @@ async function dropRec(msg: string | null) {
 }
 /** A squad just made or joined on this device: saved in your vault, then everything starts from that record
  *  (readRec sees a new squad: view, beat, push, pull). */
-async function adopt(r: SquadRec) {
+async function adopt(r: SquadRec, userId: string) {
+  assertSquadOwner(userId);
   rec = null; recId = null;
-  await put<SquadRec>("squad", r, { ws: null });
+  await put<SquadRec>("squad", r, { ws: null, expectedAccount: userId });
+  assertSquadOwner(userId);
   readRec();
 }
-/** V1.44: the developer moved into The G Squad from his own squad (squad/direngine.ts): the old record goes from the vault so
- *  the Mac and the phone both settle on the new one. */
-async function replace(r: SquadRec) {
-  const old = recId;
-  await adopt(r);
-  if (old) await remove(old).catch(() => {});
-  void pull();
+function assertSquadOwner(userId: string) {
+  if (!ownsVault(vaultStore.get(), userId)) throw new Error("Vault changed.");
+}
+/** Keep the invite, signed card and local membership tied to the same vault owner. */
+async function joinInVault(link: string, name: string, userId: string) {
+  const joined = await joinSquad(link, name, (url, init) => {
+    assertSquadOwner(userId);
+    return fetch(url, init);
+  });
+  await adopt(joined, userId);
 }
 /** The hub no longer knows you (taken out, or the squad is gone): your squad record goes too. */
 function gone(e: unknown) {
-  if (e instanceof HubError && e.status === 403 && /not a member/.test(e.message)) { autoGone(); void dropRec("You are no longer in The G Squad."); return true; }
+  if (e instanceof HubError && e.status === 403 && /not a member/.test(e.message)) { void dropRec("You are no longer in The G Squad."); return true; }
   return false;
 }
 
@@ -347,7 +353,7 @@ function setOpen(on: boolean) {
   void pull();
   pullTimer = lpInterval("gsquad", () => { if (document.visibilityState !== "hidden" || PS_PAGE) void pull(); }, OPEN_PULL_MS);
 }
-const PS_PAGE = import.meta.env.MODE === "ps";   // PS's main page is never on screen, yet it is the one that runs this
+const PS_PAGE = import.meta.env?.MODE === "ps";   // PS's main page is never on screen, yet it is the one that runs this
 
 // ---------- your shared tasks: change only, through the gate (V1.43: the Tasks switch AND Share with G Squad) ----------
 function schedulePush() {
@@ -381,11 +387,13 @@ async function push() {
 
 // ---------- what the Tab list asks for ----------
 function myName(asked: string) {
-  return asked || (settings().ownerName || "").trim().split(/\s+/)[0] || "";
+  const s = vaultStore.get();
+  return asked || squadNameFromSettings(settingsData(s).ownerName, isRedAccount(s));
 }
 export async function runSquadOp(o: SquadOp): Promise<void> {
   const st = vaultStore.get();
-  if (st.status !== "unlocked" || st.role !== "owner") return;
+  const userId = st.userId;
+  if (!userId || !ownsVault(st, userId)) return;
   if (DIR_OPS.has(o.op)) return runDirOp(o);   // V1.42 squad directory (squad/direngine.ts)
   try {
     switch (o.op) {
@@ -394,7 +402,7 @@ export async function runSquadOp(o: SquadOp): Promise<void> {
       case "refresh": void pull(); return;
       case "clearLink": set({ link: null }); return;
       // V1.49: Join again (after leaving) or Try again (after a problem joining)
-      case "rejoin": await autoAgain(); return;
+      case "rejoin": await autoAgain(o.me); return;
       case "friend": { set({ friend: { kind: "busy" } }); const f = await friendCode(); if (f !== CLOSED) set({ friend: f }); return; }
       case "friendClose": await friendClose(); set({ friend: null }); return;
       // V1.62 Link my AI (squad/devlink.ts). Errors stay on the page, never the squad's own error line.
@@ -424,7 +432,8 @@ export async function runSquadOp(o: SquadOp): Promise<void> {
       case "join": {
         if (rec) return;
         set({ busy: "Joining", error: null });
-        await adopt(await joinSquad(o.link, myName(o.me)));
+        await joinInVault(o.link, myName(o.me), userId);
+        if (!ownsVault(vaultStore.get(), userId)) return;
         set({ busy: null }); void pull();
         return;
       }
@@ -514,6 +523,7 @@ export async function runSquadOp(o: SquadOp): Promise<void> {
       }
     }
   } catch (e) {
+    if (o.op === "join" && !ownsVault(vaultStore.get(), userId)) return;
     if (!gone(e)) set({ busy: null, error: say(e) });
   }
 }
@@ -568,27 +578,30 @@ export async function acceptFriendLink(name = ""): Promise<FriendResult> {
   const link = pendingFriendLink();
   if (!link) return { state: "none" };
   const st = vaultStore.get();
-  if (st.status !== "unlocked" || st.role !== "owner") return { state: "error", message: "Open PS app first." };
+  const userId = st.userId;
+  if (!userId || !ownsVault(st, userId)) return { state: "error", message: "Open PS app first." };
   startSquad();
   readRec();
-  const me = myName(name) || "Me";
+  const me = myName(name);
+  if (!me && !rec) return { state: "error", message: "Enter your name to join The G Squad." };
   const r = await acceptFriend(link, me, {
     inSquad: () => !!rec,
     async join(l, n) {
-      await adopt(await joinSquad(l, n));
+      await joinInVault(l, n, userId);
+      assertSquadOwner(userId);
       await pull();
+      assertSquadOwner(userId);
       return view.name || "G Squad";
     },
-    // V1.49: no asking any more. Scanning a code is a clear yes, so PS joins The G Squad by itself now (even after
-    // leaving it before).
-    async ask(_squadId, n) {
-      if (n && !(settings().ownerName || "").trim()) void saveSettings({ ownerName: n }).catch(() => {});
-      await autoAgain();
-      return THE_SQUAD;
+    async ask(squadId, n) {
+      if (await autoAgain(n, squadId)) return THE_SQUAD;
+      if (view.auto?.error) throw new Error(view.auto.error);
+      return null;
     },
     say: (e) => (e instanceof HubError && e.status === 403 && /invite/.test(e.message) ? "This code was used already or has run out. Ask them to show a new one."
       : e instanceof HubError ? say(e) : e instanceof Error && e.message.length < 160 ? e.message : say(e)),
   });
+  if (!ownsVault(vaultStore.get(), userId)) return { state: "error", message: "Vault changed." };
   if (!(r.state === "error" && /could not be reached|clock/.test(r.message))) dropFriendLink();
   return r;
 }
@@ -600,14 +613,13 @@ export function startSquad(post: ((m: object) => void) | null = null) {
   if (started) return;
   started = true;
   // V1.42 squad directory: See available squads, your request, the admin's Approve and Decline (and their Mac card).
-  startDir({ rec: () => rec, api: () => api, view: () => view, patch: (p) => set(p), adopt, replace, pull: () => void pull(), post });
-  // V1.49 one squad, everyone in: joins The G Squad by itself, hands the squad key to people waiting, the developer's admin step.
-  startAuto({ rec: () => rec, api: () => api, view: () => view, patch: (p) => set(p), adopt, drop: () => dropRec(null), pull: () => void pull() });
+  startDir({ rec: () => rec, api: () => api, view: () => view, patch: (p) => set(p), adopt, pull: () => void pull(), post });
+  startAuto({ rec: () => rec, api: () => api, view: () => view, patch: (p) => set(p), adopt, pull: () => void pull() });
   let lastTodos = "";
   vaultStore.subscribe(() => {
     const s = vaultStore.get();
     if (s.status !== "unlocked" || s.role !== "owner" || s.userId === "ps-overlay" || s.userId === "dev") {
-      if (rec) { rec = null; recId = null; api = null; view = { ...EMPTY_VIEW }; emit(); restartBeat(); tell("rec", null); }
+      if (rec || view.busy === "Joining") { rec = null; recId = null; api = null; view = { ...EMPTY_VIEW }; emit(); restartBeat(); tell("rec", null); }
       return;
     }
     readRec();

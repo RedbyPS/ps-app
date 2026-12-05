@@ -62,7 +62,7 @@ enum BlobFit {
   static func words(_ b: TBubble, now: Double) -> Words? {
     guard case .meet(let mode, let m) = b else { return nil }
     switch mode {
-    case "join": return Words(title: TimersCore.wJoin, time: TimersCore.shortLeft(max(0, m.start - now)), timeWide: BubbleFit.widestLeft(m.start - now))
+    case "join": return Words(title: TimersCore.wCopyLink, time: TimersCore.shortLeft(max(0, m.start - now)), timeWide: BubbleFit.widestLeft(m.start - now))
     case "now": return Words(title: m.title, time: TimersCore.shortLeft(max(0, m.end - now)) + " " + BubbleFit.wLeftWord, timeWide: BubbleFit.widestLeft(m.end - now) + " " + BubbleFit.wLeftWord)
     default: return Words(title: m.title, time: TimersCore.shortLeft(max(0, m.start - now)), timeWide: BubbleFit.widestLeft(m.start - now))
     }

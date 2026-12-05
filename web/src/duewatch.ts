@@ -12,7 +12,7 @@ import { resetAtOf } from "./core/resetday";
 import { dayPrefs, dayZone } from "./daycount";
 import { autoTask, dueNagItems, dueP1Items, dueTasks, p1OwnStamps, type DueCtx, type DueTask } from "./core/duealerts";
 import type { AlarmRing, PlanItem } from "./core/remind";
-import { vaultStore } from "./core/vault";
+import { syncStale, vaultStore } from "./core/vault";
 import { clientDueTasks, dayRuleOf, landDayNow } from "./clients/clientsday";
 import { dayStartAt } from "./core/clientwork";
 import { schedCut, scheduledOn, waitsForDay, withoutWaiting } from "./core/scheduled";
@@ -77,6 +77,7 @@ function landedAt(s: Snapshot, now: number, land: string): { landStart?: number;
 export function stampP1Own(s: Snapshot) {
   if (stamping || s.status !== "unlocked" || s.role !== "owner" || s.userId === "ps-overlay" || s.userId === "dev") return;
   if (s.syncing || !(s.lastSync || s.local)) return;   // never on a list that has not really come yet
+  if (syncStale()) return;   // P1 vanish: lastSync is the saved one at open, so also wait for this session's first download
   const now = Date.now();
   // PS 1.75: a scheduled task gets no clock until its day; on that day it starts when the day started (core/scheduled.ts).
   const on = scheduledOn(), day = landDayNow(s, now);

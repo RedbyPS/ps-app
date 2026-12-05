@@ -44,7 +44,7 @@ enum BubbleFit {
       return [Piece(text: wider(String(max(0, Int(((at - now) / 1000).rounded(.up)))), "15"), size: 12, weight: .heavy, digits: true)]
     case .meet(let mode, let m):
       if mode == "join" {
-        return [Piece(text: TimersCore.wJoin, size: 11.5, weight: .heavy), Piece(text: widestLeft(m.start - now), size: 11, weight: .bold, digits: true)]
+        return [Piece(text: TimersCore.wCopyLink, size: 11.5, weight: .heavy), Piece(text: widestLeft(m.start - now), size: 11, weight: .bold, digits: true)]
       }
       if mode == "now" {
         return [Piece(text: widestLeft(m.end - now), size: 11.5, weight: .bold, digits: true), Piece(text: wLeftWord, size: 11, weight: .semibold)]

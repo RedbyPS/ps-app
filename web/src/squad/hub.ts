@@ -98,7 +98,7 @@ export function hubApi(who: HubIdent, fetcher?: Fetcher) {
     /** The developer's PS only: a token of his own vault session; the hub asks his vault project whether it is the developer's. */
     admin: (token: string, anon: string) => call<{ ok: true }>("admin", { token, anon }),
     // V1.57 invite only: the asker leaves their name for the admin; the admin's list, Approve (admit) and Decline
-    autoAsk: (sealed: string) => call<{ ok: true }>("auto_ask", { sealed }),
+    autoAsk: (sealed: string) => call<{ ok: true }>("auto_ask", { sealed, request: true }),
     waitList: () => call<{ rows: HubWaitRow[] }>("wait_list", {}),
     admit: (id: string) => call<{ ok: true }>("admit", { id }),
     turnAway: (id: string) => call<{ ok: true }>("turn_away", { id }),
@@ -136,7 +136,7 @@ export function hubAskStatus(sign: KeyPair, fetcher?: Fetcher) {
  *  straight in (never stored or logged there). Without it (a project of your own) the admin lets you in, as before. */
 export function hubAutoJoin(sign: KeyPair, box: string, who: string, fetcher?: Fetcher, acct?: { token: string; anon: string } | null) {
   return hubCall<{ squad: string; member: string; gen: number; start: boolean; key: boolean; admitted?: boolean }>({ member: "", priv: sign.priv }, "auto_join",
-    { sign: sign.pub, box, who, ...(acct ? { vault: acct.token, anon: acct.anon } : {}) }, fetcher);
+    { sign: sign.pub, box, who, request: true, ...(acct ? { vault: acct.token, anon: acct.anon } : {}) }, fetcher);
 }
 export function hubAskCancel(sign: KeyPair, fetcher?: Fetcher) {
   return hubCall<{ ok: true }>({ member: "", priv: sign.priv }, "ask_cancel", { sign: sign.pub }, fetcher);

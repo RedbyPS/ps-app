@@ -98,7 +98,7 @@ final class ScreenTime {
     LowPower.shared.every("screentime", 60, catchUp: false) { [weak self] in
       self?.save()
       // PS 1.65: the Activity monitor's App history rides this minute (no timer of its own; its own queue, only while screen time is on).
-      if self?.enabled == true { ActivityMonitor.shared.historyTick() }
+      if ActivityMonitor.runtimeEnabled, self?.enabled == true { ActivityMonitor.shared.historyTick() }
     }
     LowPower.shared.every("screentime", 3 * 60) { [weak self] in self?.send() }
   }

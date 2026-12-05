@@ -407,7 +407,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private var ringEnd: DispatchWorkItem?
   /// Its sound once, at its loudness share of this Mac's volume (the volume itself is never touched). A `ring` card loops it.
   private func play(_ i: RemMath.Item) {
-    guard testDir == nil, i.sound != "none" else { return }
+    guard testDir == nil, i.sound != "none", !DND.shared.sleepSilencesSounds else { return }
     if ringId != nil && !i.ring && i.id != Reminders.testId { return }   // a ringing alarm is never cut off by another card's chime
     let ringing = i.ring && i.id != Reminders.testId
     let id = i.id == Reminders.testId ? (testSoundId ?? i.id) : i.id
@@ -416,6 +416,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       if i.sound == "own", let d = try? Data(contentsOf: ownURL(id)), d.count > 44 { data = d }
       if data == nil { data = SleepSound.shared.ringData(i.sound == "alarm" ? "alarm" : "soft", own: false) }
       DispatchQueue.main.async { [self] in
+        guard !DND.shared.sleepSilencesSounds else { return }
         player?.stop()
         player = data.flatMap { try? AVAudioPlayer(data: $0) }
         player?.volume = Float(i.vol)
@@ -436,6 +437,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
   }
   private func stopSound() { ringEnd?.cancel(); ringEnd = nil; ringId = nil; player?.stop(); player = nil }
+  func stopForSleep() { stopSound() }
 
   // ---------- Test (Settings) ----------
   private var testSoundId: String?

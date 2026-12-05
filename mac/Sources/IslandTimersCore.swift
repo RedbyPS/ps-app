@@ -66,7 +66,7 @@ enum TimersCore {
   static let wStandUp = "Stand up"
   static let wStandIgnore = "Ignore", standIgnorePhrase = "Yes, ignore"
   static let wShort = "Short break", wLong = "Long break", wReady = "Break ready", wLongReady = "Long break ready", wStart = "Start"
-  static let wJoin = "Join"
+  static let wJoin = "Join", wCopyLink = "Copy link"
   static let wTimeShort = "Time for a short break", wTimeLong = "Time for a long break", wStandPop = "Time to stand up"
   static func wStandFor(_ min: Int) -> String { "Stand for \(min) minute\(min == 1 ? "" : "s")." }
   static func wIn(_ name: String) -> String { "\(name) in" }

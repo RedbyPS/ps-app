@@ -265,7 +265,6 @@ export function TravelStatusSetting() {
       ))}
       {helperMissing(t) && <div className="tv-status"><span>{WORDS.helperMissing}</span><button type="button" className="gs-open" onClick={goHelper}>{WORDS.setUp}</button></div>}
       {t.note && <p className="tv-line">{NOTES[t.note]}</p>}
-      <p className="tv-line">{WORDS.notSilent}</p>
     </div>
   );
 }
@@ -285,13 +284,18 @@ export function TravelTimerSetting() {
   );
 }
 
-/** Which radios go off: Wi-Fi, Bluetooth (both by default). */
+/** Bluetooth is optional. Wi-Fi can be turned back on from the status row for older setups. */
 export function TravelRadiosSetting() {
   const t = useTravel();
   return (
-    <div className="tm-ed-seg" role="group" aria-label="Switch off">
-      <Choice selected={t.wifi} onPick={() => { travelSfx("travel-tick"); psPost({ type: "travel:prefs", wifi: !t.wifi }); }}>{WORDS.wifi}</Choice>
-      <Choice selected={t.bluetooth} onPick={() => { travelSfx("travel-tick"); psPost({ type: "travel:prefs", bluetooth: !t.bluetooth }); }}>{WORDS.bluetooth}</Choice>
+    <div className="tv-set-block">
+      <div className="tm-ed-seg" role="radiogroup" aria-label="Switch off Bluetooth">
+        {[true, false].map((bluetooth) => <Choice key={String(bluetooth)} selected={t.bluetooth === bluetooth} onPick={() => {
+          if (t.bluetooth === bluetooth) return;
+          travelSfx("travel-tick"); psPost({ type: "travel:prefs", bluetooth });
+        }}>{bluetooth ? "Switch off" : "Keep on"}</Choice>)}
+      </div>
+      <p className="tv-line">{WORDS.hotspot}</p>
     </div>
   );
 }

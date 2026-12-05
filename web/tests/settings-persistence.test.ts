@@ -5,7 +5,7 @@ import { changedSettings, mergeSettings } from "../src/core/cardsync.ts";
 import { islandPrefs, patchIslandPrefs } from "../src/core/island.ts";
 import { mergeStale } from "../src/core/keepedits.ts";
 import { mergeMailRules, ruleFor, setRule, type MailRules } from "../src/core/mailrules.ts";
-import { calMode, localLine, localSnap, localStatusPatch } from "../src/core/localcal.ts";
+import { calMode, localLine, localReminderAccess, localSnap, localStatusPatch } from "../src/core/localcal.ts";
 import { CAL_IDLE } from "../src/core/calstatus.ts";
 import type { Settings } from "../src/core/model.ts";
 
@@ -49,14 +49,22 @@ assert.equal(localLine(needsAccess, stale, t, "quiet").text, "Calendar access ha
 const response = { status: "ok", at: "2026-11-29T00:00:00Z", from: "2026-11-29T00:00:00Z", to: "2026-12-07T00:00:00Z", events: [] };
 assert.equal(localLine({ ...CAL_IDLE, ...localStatusPatch(response, t) }, stale, t).text, "From your Mac's Calendar · just now");
 assert.equal(localSnap({ ...response, events: [{}] }), null, "invalid event array must not delete a valid previous copy");
-assert.equal(localStatusPatch({ ...response, events: [{}] }, t).connected, undefined);
+const invalid = localStatusPatch({ ...response, events: [{}] }, t);
+assert.equal(invalid.connected, null, "a malformed reply revokes the previous connection status");
+assert.equal(invalid.error, "Could not read Calendar");
+assert.equal(localReminderAccess("on", invalid.connected), false, "invalid Calendar data cannot enable reminders");
+assert.equal(localReminderAccess("on", localStatusPatch(response, t).connected), true);
 assert.equal(localSnap(response)?.events.length, 0, "a genuine empty calendar is still valid");
 
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 const actions = src("core/actions.ts");
 assert.match(actions, /saveSettings\(\(current\) => \(\{ mailRules: setRule\(current\?\.mailRules/);
 assert.match(actions, /updateClient\(clientId, \(current\) =>/);
-assert.match(src("ps.ts"), /localCalAnswered\(\);/);
-assert.match(src("ps.ts"), /m\.type === "pull"\) \{ nudge\(\); localCalNudge\(\); \}/);
+const bridge = src("ps.ts");
+const calReply = bridge.slice(bridge.indexOf('else if (m.type === "localCal")'), bridge.indexOf('else if (m.type === "pull")', bridge.indexOf('else if (m.type === "localCal")')));
+assert.match(calReply, /const account = localCalReplyOwner\(m\.session\);\s*if \(!account\) return;/);
+assert.match(calReply, /if \(cal\) \{\s*void saveLocalCalendar\(cal, account\);/);
+assert.match(calReply, /localCalAnswered\(m\.session, localStatusPatch\(m, Date\.now\(\)\)\);/);
+assert.match(bridge, /m\.type === "pull"\) \{\s*nudge\(\);\s*localCalNudge\(\);\s*refreshMeetingReminders\(\);\s*\}/);
 assert.match(src("calrefresh.ts"), /vaultStore\.subscribe\(check\);\s*check\(\);/);
 console.log("settings-persistence: passed");

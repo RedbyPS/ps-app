@@ -184,7 +184,7 @@ ok("Undo of the day log: the missed list goes back unless it changed since", () 
 ok("resetTodos saves through saveResetPuts and its Undo through undoResetPuts and undoLog (never the copy from the start)", () => {
   const a = readFileSync(new URL("../src/core/actions.ts", import.meta.url), "utf8");
   const r = a.slice(a.indexOf("async function resetTodosNow"), a.indexOf("// ---------- suggested tasks"));
-  assert.match(r, /saveResetPuts\(plan\.puts, before, io\)/);
+  assert.match(r, /saveResetPuts\(plan\.puts, before, io, written\)/);
   assert.match(r, /undoResetPuts\(written, io\)/);
   assert.match(r, /undoLog\(/);
   assert.doesNotMatch(r, /for \(const x of plan\.puts\) await put/);

@@ -156,6 +156,48 @@ check("refusals have their sentence", SleepSentryRules.refusedLine(s, code: "bat
 // ---------- the words: no em or en dashes ----------
 check("no em or en dashes in the words", SleepSentryRules.words.values.allSatisfy { !$0.contains("\u{2014}") && !$0.contains("\u{2013}") })
 
+// A fixture clock drives the same wake check that Sentry's timer uses. There are no timers or system calls here.
+do {
+  var coverage = SentryRules.SleepCoverageCheck()
+  check("wake arms a fresh check even if the dim-time check already retired", coverage.begin(now: 10, ready: true) == nil)
+  coverage.arm(now: 11)
+  check("wake waits for settle and for displays and authentication to be ready",
+        coverage.begin(now: 12, ready: true) == nil && coverage.begin(now: 13, ready: false) == nil && coverage.pending)
+  let wake = coverage.begin(now: 13, ready: true)!
+  check("duplicate ticks cannot start a second system lock read", coverage.begin(now: 14, ready: true) == nil)
+  check("the native display sleep lock does not trigger another lock",
+        coverage.finish(wake, now: 14, ready: true, locked: true, protected: true, covering: false) == .wait)
+
+  coverage.arm(now: 20) // macOS unlocks the display sleep lock
+  let unlock = coverage.begin(now: 22, ready: true)!
+  check("a pre-unlock answer cannot act on the restored session",
+        wake != unlock && coverage.finish(wake, now: 22, ready: true, locked: false, protected: true, covering: false) == .wait)
+  check("a visible clock and covers after native unlock need no lock or focus change",
+        coverage.finish(unlock, now: 22, ready: true, locked: false, protected: false, covering: true) == .covered && !coverage.pending)
+  coverage.arm(now: 24)
+  let hidden = coverage.begin(now: 26, ready: true)!
+  check("a clock left hidden is given one attempt to return",
+        coverage.finish(hidden, now: 26, ready: true, locked: false, protected: false, covering: false) == .restoreClock && coverage.pending)
+  let restored = coverage.begin(now: 28, ready: true)!
+  check("a successful restore completes the check without relocking",
+        coverage.finish(restored, now: 28, ready: true, locked: false, protected: false, covering: true) == .covered)
+  coverage.arm(now: 30)
+  let first = coverage.begin(now: 32, ready: true)!
+  _ = coverage.finish(first, now: 32, ready: true, locked: false, protected: false, covering: false)
+  let retry = coverage.begin(now: 34, ready: true)!
+  check("a still-uncovered screen enters Sentry's existing safety lock once",
+        coverage.finish(retry, now: 34, ready: true, locked: false, protected: false, covering: false) == .lock && !coverage.pending)
+  coverage.arm(now: 40)
+  let protected = coverage.begin(now: 42, ready: true)!
+  check("a protected foreground never receives a clock focus override",
+        coverage.finish(protected, now: 42, ready: true, locked: false, protected: true, covering: true) == .lock)
+  coverage.arm(now: 50)
+  let departed = coverage.begin(now: 52, ready: true)!
+  coverage.cancel()
+  check("closing Sentry invalidates a pending hardware answer",
+        coverage.finish(departed, now: 52, ready: true, locked: false, protected: true, covering: false) == .wait && !coverage.pending)
+}
+
 // ---------- the wiring (read from the sources) ----------
 check("sources found", !sleep.isEmpty && !sentry.isEmpty && !ss.isEmpty && !main.isEmpty)
 check("main.swift hands the sleep screen its guardian", main.contains("SleepScreen.shared.guardian = SleepSentry.shared"))
@@ -170,6 +212,24 @@ check("battery: Sleep's own stop only when not protected", sleep.contains("if !s
 check("Stop alarm still needs no Touch ID (unchanged)", sleep.contains("@objc private func stopTapped() { stopRing(); poke() }"))
 check("one cover at a time: no Sentry cover on Sleep mode's screen, and Sleep keeps the keys", sentry.contains("let skip = underSleep ? hostDisplay?() : nil") && sentry.contains("if !test, !underSleep, let key ="))
 check("under Sleep mode the Tab list call and the cover's fade stay out", sentry.contains("if !underSleep { onOpen?() }") && sentry.contains("if old.isEmpty && !underSleep {"))
+check("hover invokes documented display sleep while keeping the system idle assertion for alarms",
+      sleep.contains("sys.sleepDisplays") && sleep.contains("kIOPMAssertionTypePreventUserIdleSystemSleep"))
+check("the display's own lock resumes the existing clock and Sentry coverage",
+      sleep.contains("com.apple.screenIsUnlocked") && sleep.contains("self?.resumeAfterSystemWake(locked: false)")
+      && sentry.contains("if self.phase == .covered, self.sleepDisplayLock {")
+      && sentry.contains("if !underSleep, dispAssertion == nil"))
+check("both real wake notifications and display-sleep unlock rearm the running timer before focus recovery",
+      sleep.contains("[NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification]")
+      && sleep.contains("self.resumeAfterSystemWake(locked: self.sys.screenLocked(), screensWoke: name == NSWorkspace.screensDidWakeNotification)")
+      && sleep.contains("guardian?.systemDidResume()")
+      && sleep.contains("if screensWoke { displayAsleep = false }\n    sessionLocked = locked\n    if !displayAsleep { resumeClock(revalidateFront: true) }")
+      && ss.contains("func systemDidResume() { Sentry.shared.armSleepCoverage() }")
+      && sentry.contains("self.sleepDisplayLock = false; self.sawLock = false\n        self.armSleepCoverage()")
+      && sentry.contains("checkSleepCoverage(now: now)"))
+check("coverage verifies the foreground, clock window and other connected displays",
+      sentry.contains("SleepScreen.shared.coversSentryDisplay && self.coversOtherSleepDisplays")
+      && sleep.contains("w.isVisible && w.isKeyWindow && w.frame == screen.frame")
+      && sleep.contains("revalidateFront || !stepAside"))
 check("Sentry tells Sleep mode: locked, ended, aside, let sleep", sentry.contains("host?(.locked(lockWhy))") && sentry.contains("h?(.ended(why))") && sentry.contains("host?(.aside(true))") && sentry.contains("host?(.aside(false))") && sentry.contains("host?(.letSleep)"))
 check("the end clears the host so nothing stays tied to a gone screen", sentry.contains("host = nil; hostDisplay = nil; underSleep = false"))
 check("leaving from Sleep mode only while covered, through lockMac", sentry.contains("guard underSleep, phase == .covered else { return }") && sentry.contains("lockMac(SleepSentryRules.lockWhy(sleepWhy))"))

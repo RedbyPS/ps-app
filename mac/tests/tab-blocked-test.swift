@@ -15,7 +15,14 @@ check("secure-input", blind { $0.secureOn = true } == .secureInput)
 check("no-permission", blind { $0.trusted = false } == .permission)
 check("deaf-is-permission", blind { $0.deaf = true } == .permission)
 check("permission-before-secure", blind { $0.trusted = false; $0.secureOn = true } == .permission)
+check("post-permission-required", blind { $0.canPost = false; $0.secureOn = true } == .permission)
+check("secure-input-explains-deaf-tap", blind { $0.deaf = true; $0.secureOn = true } == .secureInput)
 check("ps-own-passphrase-box", blind { $0.secureOn = true; $0.holderIsMe = true } == nil)
+check("ps-own-passphrase-box-no-permission-card", blind { $0.secureOn = true; $0.holderIsMe = true; $0.trusted = false } == nil)
+var pollFacts = TabBlockedFacts(); pollFacts.trusted = false
+check("permission-poll-works-outside-secure-input", T.pollForHold(pollFacts))
+pollFacts.secureOn = true
+check("no-key-state-poll-in-secure-input-even-without-permission", !T.pollForHold(pollFacts))
 // Golden rule: never anything while 1Password or Signal is in front, whatever else is wrong.
 check("protected-front-secure", blind { $0.secureOn = true; $0.protectedFront = true } == nil)
 check("protected-front-permission", blind { $0.trusted = false; $0.protectedFront = true } == nil)
@@ -93,15 +100,24 @@ let all: [TabBlockedText] = [
 ]
 let ddgText = all[0]
 check("ddg-title", ddgText.title == "DuckDuckGo is blocking Tab")
-check("ddg-steps", ddgText.steps == ["Click outside the password box in DuckDuckGo.", "Or quit DuckDuckGo.", "Then hold Tab again."])
+check("ddg-steps", ddgText.steps == ["Click outside the password box in DuckDuckGo.", "Or switch to another app.", "Then hold Tab again."])
 check("ddg-no-settings-button", ddgText.button == nil)
-check("permission-button", all[5].button == "Open Settings")
-check("terminal-steps", all[7].steps == ["Click the Terminal menu at the top of the screen.", "Turn off Secure Keyboard Entry.", "Then hold Tab again."])
+check("permission-button", all[5].button?.rawValue == "Open Settings")
+check("terminal-steps", all[7].steps == ["Switch to another app.", "Then hold Tab again."])
+let prompt = T.text(.secureInput, holder: .app("Orca"), appName: "PS", pane: pane27, offer: true)
+let failed = T.text(.secureInput, holder: .app("Orca"), appName: "PS", pane: pane27, offer: true, unavailable: true)
+let denied = T.text(.permission, holder: .app("Orca"), appName: "PS", pane: pane27, offer: true)
+check("named-consent-card", prompt.title == "Orca is blocking Tab" && prompt.button?.rawValue == "Use Tab with PS" && prompt.steps.contains("Then hold Tab to open PS."))
+check("registration-failure-explains-and-allows-retry", failed.title == prompt.title && failed.steps.contains("PS couldn't register the Tab shortcut.") && failed.button == .useTab)
+check("permissions-card-keeps-the-name-and-settings-action", denied.title == prompt.title && denied.button == .settings)
+for holder in [TabBlockedHolder.passwordApp, .lockScreen, .unknown] {
+  check("ineligible-holder-has-no-consent-\(holder)", T.text(.secureInput, holder: holder, appName: "PS", pane: pane27, offer: true).button == nil)
+}
 check("permission-pane-27", all[5].steps.contains("Find PS in Device Control and Data Access."))
 check("permission-pane-older", all[6].steps.contains("Find PS in Accessibility."))
 check("permission-off-on", all[5].steps.last == "Turn it off, then on again.")
 check("unknown-default", all[4] == all[3].with(app: "PS app"))
-var words = all.flatMap { [$0.title, $0.line] + $0.steps + [$0.button ?? ""] } + [T.ok, T.fixed, T.closeHelp]
+var words = (all + [prompt, failed, denied]).flatMap { [$0.title, $0.line] + $0.steps + [$0.button?.rawValue ?? ""] } + [T.ok, T.fixed, T.closeHelp]
 for cause in [TabBlockedCause.secureInput, .permission] {
   for h in [TabBlockedHolder.app("DuckDuckGo"), .secureEntry("Terminal"), .passwordApp, .lockScreen, .unknown] {
     words.append(T.logShow(cause, holder: h, signal: "hotkey"))
@@ -112,7 +128,7 @@ let dashes = words.filter { $0.contains("\u{2014}") || $0.contains("\u{2013}") |
 check("no-em-or-en-dashes", dashes.isEmpty)
 let secret = words.filter { let l = $0.lowercased(); return l.contains("1password") || l.contains("signal") || l.contains("agilebits") || l.contains("whispersystems") }
 check("never-names-1password-or-signal", secret.isEmpty)
-check("short-steps", all.allSatisfy { $0.steps.count == 3 && $0.steps.allSatisfy { $0.count <= 60 } })
+check("short-steps", (all + [prompt, failed, denied]).allSatisfy { $0.steps.count <= 3 && $0.steps.allSatisfy { $0.count <= 60 } })
 check("short-titles", all.allSatisfy { $0.title.count <= 40 })
 check("ends-with-a-full-stop", all.allSatisfy { $0.line.hasSuffix(".") && $0.steps.allSatisfy { $0.hasSuffix(".") } })
 
@@ -138,7 +154,16 @@ typealias S = SafePeekCore
 func want(_ f: (inout S.Inputs) -> Void) -> Bool { var i = S.Inputs(); f(&i); return S.wantTab(i) }
 check("sp-front-armed", want { $0.secureFront = true })
 check("sp-front-why", { var i = S.Inputs(); i.secureFront = true; return S.blind(i) }() == .secureFront)
-check("sp-front-card-not-list", S.holdShowsCard(.secureFront) && !S.holdShowsCard(.secureInput) && !S.holdShowsCard(.protected) && !S.holdShowsCard(nil))
+var front = S.Inputs(); front.secureFront = true
+check("sp-front-prompts-first", S.frontHold(front) == .prompt)
+front.frontPromptOn = false
+check("sp-suppressed-prompt-no-tab-claim", S.frontHold(front) == nil && !S.wantTab(front))
+front.frontAllowed = true
+check("sp-accepted-overlay-with-card-turned-off", S.frontHold(front) == .overlay && S.wantTab(front))
+front.frontCanPost = false
+check("sp-no-permission-no-tab-claim", S.frontHold(front) == nil && !S.wantTab(front))
+check("sp-front-off-no-tab-shortcut", !want { $0.secureFront = true; $0.frontHoldsTab = false })
+check("sp-front-off-while-asleep", !want { $0.secureFront = true; $0.sleepUp = true })
 check("sp-front-off-tab-off", !want { $0.secureFront = true; $0.enabled = false })
 check("sp-front-off-kept", !want { $0.secureFront = true; $0.kept = true })
 check("sp-front-off-ps-window", !want { $0.secureFront = true; $0.appActive = true })
@@ -148,10 +173,31 @@ check("sp-front-off-typing-in-list", !want { $0.secureFront = true; $0.editing =
 // Protected first: over 1Password or Signal the old rules decide (the developer: never armed), never the card.
 check("sp-protected-wins", { var i = S.Inputs(); i.secureFront = true; i.protectedFront = true; return S.blind(i) }() == .protected)
 check("sp-red-protected-front-never", !want { $0.secureFront = true; $0.protectedFront = true; $0.tabOverProtected = false })
-check("sp-stuck-wins", { var i = S.Inputs(); i.secureFront = true; i.secureStuck = true; return S.blind(i) }() == .secureInput)
+check("sp-front-wins-over-stale-stuck", { var i = S.Inputs(); i.secureFront = true; i.secureStuck = true; return S.blind(i) }() == .secureFront)
 check("sp-quick-tap-goes-on", S.passOnTap(protectedFront: false))
 check("sp-log-front", S.logLine(armed: true, why: .secureFront).contains("watching for a hold"))
 check("sp-log-never-names", !S.logLine(armed: true, why: .secureFront).lowercased().contains("1password"))
+
+let target = S.FrontApp(pid: 102, bundleID: "example.orca")
+let relaunched = S.FrontApp(pid: 103, bundleID: target.bundleID)
+let other = S.FrontApp(pid: 104, bundleID: "example.other")
+func consent(_ current: S.FrontApp?, eligible: Bool = true, canPost: Bool = true, registered: Bool = true) -> S.FrontConsent {
+  S.consent(target: target, current: current, eligible: eligible, canPost: canPost, registered: registered)
+}
+check("consent-requires-the-same-front-holder", consent(other) == .changed && consent(relaunched) == .changed && consent(nil) == .changed)
+check("consent-requires-eligible-card", consent(target, eligible: false) == .changed)
+check("consent-requires-post-permission", consent(target, canPost: false) == .permission)
+check("consent-requires-a-real-hotkey-registration", consent(target, registered: false) == .unavailable)
+check("consent-works-on-current-eligible-registered-holder", consent(target) == .allowed)
+front.frontCanPost = true
+check("overlay-hold-cannot-finish-on-app-change", !S.canFinish(.overlay, target: target, current: other, inputs: front))
+check("prompt-hold-cannot-turn-into-overlay-hold", !S.canFinish(.prompt, target: target, current: target, inputs: front))
+check("approved-hold-must-still-be-eligible", S.canFinish(.overlay, target: target, current: target, inputs: front))
+front.appActive = true
+check("focus-on-ps-sign-in-cancels-hold", !S.canFinish(.overlay, target: target, current: target, inputs: front))
+check("quick-tab-targets-original-eligible-app", S.canReturnTap(to: target, current: target, canPost: true, excluded: false))
+check("quick-tab-never-redirects-on-focus-change", !S.canReturnTap(to: target, current: other, canPost: true, excluded: false))
+check("quick-tab-honors-protected-ignore-and-permissions", !S.canReturnTap(to: target, current: target, canPost: true, excluded: true) && !S.canReturnTap(to: target, current: target, canPost: false, excluded: false))
 
 // ---------- PS 1.71: per BUILD (Profile.allows, BuildRules.now) ----------
 // The 1.70 changes against the developer's rule (Tab and the island over 1Password and Signal: on in the G Squad build, off in
@@ -178,11 +224,11 @@ for (b, prof, layer, on) in [("gsquad-build", gsqP, nil, true), ("red-build", ni
     var i = S.Inputs(); i.protectedFront = true; i.secureFront = true; i.tabOverProtected = r.tabOverProtected
     check("\(t)-secure-front-leftover-protected-wins", S.blind(i) == .protected)
     check("\(t)-secure-front-leftover-\(on ? "armed" : "never")", S.wantTab(i) == on)
-    check("\(t)-secure-front-leftover-list-not-card", !S.holdShowsCard(S.blind(i)))
+    check("\(t)-secure-front-leftover-list-not-card", S.frontHold(i) == nil)
     check("\(t)-secure-front-leftover-esc", S.wantEsc(protectedFront: true, secureStuck: false, shown: true, tabOverProtected: r.tabOverProtected) == on)
     // Back in DuckDuckGo with its password box: the 1.70 card rule is the same on both builds and every account.
     var d = S.Inputs(); d.secureFront = true; d.tabOverProtected = r.tabOverProtected
-    check("\(t)-duckduckgo-card-unchanged", S.wantTab(d) && S.holdShowsCard(S.blind(d)))
+    check("\(t)-duckduckgo-card-before-consent", S.wantTab(d) && S.frontHold(d) == .prompt)
   }
 }
 

@@ -2,7 +2,7 @@
 // native updater in ps-mac Sources/Updater.swift). Pure, so tests/macupdate.test.ts can run it.
 export type MacUpdateState = "idle" | "checking" | "none" | "available" | "downloading" | "verifying" | "installing"
   | "ready" | "relaunching" | "done" | "error";
-import { cleanBlocks, type NoteBlock } from "./notehistory.ts";
+import { BLOCK_LINES, cleanBlocks, displayNote, type NoteBlock } from "./notehistory.ts";
 import { cleanMade } from "./releaseby.ts";
 
 export type MacUpdate = {
@@ -31,7 +31,7 @@ export function cleanMacUpdate(x: unknown): MacUpdate {
     kind: o.kind === "web" ? "web" : o.kind === "app" ? "app" : undefined,
     size: num(o.size) && num(o.size)! > 0 ? num(o.size) : undefined,
     progress: p === undefined ? undefined : Math.max(0, Math.min(1, p)),
-    notes: Array.isArray(o.notes) ? o.notes.map((n) => word(n, 220)).filter((n): n is string => !!n).slice(0, 6) : undefined,
+    notes: Array.isArray(o.notes) ? o.notes.map(displayNote).filter((n): n is string => n !== null).slice(0, BLOCK_LINES) : undefined,
     history: Array.isArray(o.history) && o.history.length ? cleanBlocks(o.history) : undefined,
     error: word(o.error, 240), unseen: o.unseen === true,
     ...(cleanMade(o) ? { by: cleanMade(o)!.by } : {}),

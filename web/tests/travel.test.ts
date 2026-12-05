@@ -32,9 +32,9 @@ ok("no em or en dashes in any Travel mode words", () => {
 ok("the card shows the approved words as they are", () => {
   assert.ok(src("views/Travel.tsx").includes("{CARD_WORDS}"));
 });
-ok("never claims complete radio silence", () => {
-  assert.match(WORDS.notSilent, /Only Wi-Fi and Bluetooth/);
-  assert.ok(!/all radios|every radio|complete silence/i.test(JSON.stringify(WORDS)));
+ok("explains that Instant Hotspot requires both radios", () => {
+  assert.equal(WORDS.hotspot, "Instant Hotspot needs Wi-Fi and Bluetooth. Keep Bluetooth on to use it.");
+  assert.ok(!/wi-fi and bluetooth off|all radios|every radio|complete silence/i.test(JSON.stringify(WORDS)));
 });
 
 // ---------- the slot ----------
@@ -168,6 +168,9 @@ ok("the page never switches anything itself: only asks the Mac", () => {
   const v = src("views/Travel.tsx");
   for (const t of ["travel:on", "travel:off", "travel:prefs", "travel:radio", "travel:get", "travel:sfx"]) assert.ok(v.includes(`"${t}"`), t);
   assert.ok(!/navigator\.bluetooth|wifi\s*=/.test(v));
+  assert.ok(!/type: "travel:prefs", wifi/.test(v));
+  assert.equal(travelOf({ on: false }).bluetooth, false);
+  assert.equal(travelOf({ on: false }).wifi, false);
 });
 
 console.log(`travel: ${n} passed`);

@@ -3,7 +3,9 @@
 // control, Show me how waits for the person's click, Esc ends anywhere, reduced motion jumps. Fake data only.
 import { STEP_MS, buildWalk, nextTimeLine, startWalk, walkSay, walkStep, type Effect, type Mode, type WalkState } from "../src/core/assistwalk.ts";
 import { GROUPS, SETTINGS, groupById, landingOf, visibleTo, type Ctx } from "../src/core/settingsindex.ts";
-import { pathOf } from "../src/core/assist.ts";
+import { pathOf, recheck } from "../src/core/assist.ts";
+import { ACTIVITY_FEATURE } from "../src/core/features.ts";
+import { setBuildForTests } from "../src/core/profile.ts";
 // PS 1.65: rows marked second (Your Macs) show once Second Computer is switched on (core/mailflag.ts, set by the vault).
 import { setSecondAllowed } from "../src/core/mailflag.ts";
 setSecondAllowed(true);
@@ -13,9 +15,18 @@ const ok = (name: string, c: boolean) => { n++; if (!c) { fails++; console.log(`
 const base = { pf: true, ck: true, te: true, sr: true, mail: true, mailCan: true };
 const CTXS: Ctx[] = [];
 for (const red of [false, true]) for (const where of ["mac", "web", "phone"] as const) for (const shell of where === "phone" ? (["gos", "mweb"] as const) : [undefined]) CTXS.push({ ...base, red, where, shell });
-const reachable = SETTINGS.filter((e) => CTXS.some((c) => visibleTo(e, c)));
+const activity = { id: ACTIVITY_FEATURE, name: "Activity monitor", owner: "jan", scope: "shared", since: "1.65", parts: ["web", "mac"], default: "on" };
+const unreachable = () => SETTINGS.filter((e) => !CTXS.some((c) => visibleTo(e, c))).map((e) => e.id);
 
-ok("every setting in the list can be reached by someone", reachable.length === SETTINGS.length);
+setBuildForTests({ features: [{ ...activity, suspended: true }] });
+ok("Activity Monitor is the only suspended setting in this fixture", JSON.stringify(unreachable()) === '["activity"]');
+ok("the assistant refuses an Activity Monitor plan while it is suspended", CTXS.every((ctx) => {
+  const { plan, dropped } = recheck({ kind: "show", settingId: "activity" }, ctx);
+  return plan.kind === "none" && dropped.includes("setting:activity");
+}));
+setBuildForTests({ features: [{ ...activity, suspended: false }] });
+ok("the assistant can land on Activity Monitor when it returns", recheck({ kind: "show", settingId: "activity" }, CTXS[0]).plan.kind === "show");
+ok("every setting can be reached when Activity Monitor is restored", unreachable().length === 0);
 ok("a second a step", STEP_MS === 1000);
 
 for (const e of SETTINGS) {
@@ -62,4 +73,5 @@ ok("click while running does nothing", (() => { const s = play("do"); return wal
 ok("an unknown setting has no walk", buildWalk("nope", CTXS[0]) === null);
 ok("group count matches the walk tabs", GROUPS.length > 20);
 console.log(fails ? `${fails} of ${n} FAILED` : `ok: ${n} checks`);
+setBuildForTests(undefined);
 process.exit(fails ? 1 : 0);

@@ -63,7 +63,7 @@ ok("Clear clipboard says what the button does: it empties the clipboard (NSPaste
 });
 ok("a row shows only when its real button is there (a switched off feature, the developer's own elsewhere, the website)", () => {
   const all = M.topMenuItems(() => true);
-  assert.equal(all.length, M.TOP_MENU.length);
+  assert.deepEqual(all.map((m) => m.id), M.TOP_MENU.filter((m) => m.id !== "activity").map((m) => m.id));
   const some = M.topMenuItems((sel) => sel === ".nm-btn" || sel === ".dnd-btn");
   assert.deepEqual(some.map((m) => m.id), ["net", "dnd"]);
   assert.deepEqual(M.topMenuItems(() => false), []);

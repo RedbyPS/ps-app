@@ -59,7 +59,7 @@ const text = (v: unknown, max: number): string | null => (typeof v === "string" 
 const int = (v: unknown, max = 500): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= max ? v : null);
 const STATUS = new Set(["on_track", "action_needed", "at_risk"]);
 
-function cleanDeadline(v: unknown): Deadline | null | undefined {
+export function cleanDeadline(v: unknown): Deadline | null | undefined {
   if (v === null) return null;
   if (!isObj(v) || !okDay(v.date)) return undefined;
   const d: Deadline = { date: v.date };

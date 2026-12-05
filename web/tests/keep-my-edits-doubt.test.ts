@@ -219,7 +219,7 @@ ok("X8 same, but S1 reached the server before B: both changes stay", async () =>
   assert.deepEqual([s.title, s.subtasks[0].done, s.done], ["Morning routine", true, true]);
 });
 
-// Round 4: Red's PS 1.73 writes (delete one mini task and its Undo, p1Since, the Clients checklist) through the merge.
+// Round 4: PS 1.73 writes (delete one mini task and its Undo, p1Since, the Clients checklist) through the merge.
 const T0 = "2026-11-21T09:00:00.000Z";
 const ids = (v: ReturnType<typeof vault>) => v.serverData("t").subtasks.map((x: any) => `${x.id}${x.done ? "+" : ""}:${x.title}`).join(" ");
 ok("R1 a mini task deleted here, ticked and renamed on another device: it stays deleted, the rest of the task is kept", async () => {
@@ -414,7 +414,7 @@ ok("S1 the records upsert body lists its fields (no sent)", () => {
 ok("S2 the answer never clears the in-doubt list in place, and the list is stored before the request", () => {
   assert.ok(!vsrc.includes("delete sent.sent"));
   assert.ok(vsrc.includes("const inDoubt = [...(mine.sent ?? [])];"));
-  assert.match(vsrc, /markSent\(r\);   \/\/ in place, kept with the outbox\n\s+await persist\(\);/);
+  assert.match(vsrc, /markSent\(r\);   \/\/ in place, kept with the outbox\n\s+await persist\(undefined, current\);/);
   assert.ok(vsrc.includes("inDoubtBase(o.data, sent, b.data)"));
   assert.ok(vsrc.includes("else if (sent) settleSent(sent, r.ct);"), "an answer settles the sends up to it on a newer copy");
   assert.ok(vsrc.includes("updated_at: remote.updated_at, ...sentAfterMerge(mine, seen) });"), "a merge settles every send so far");

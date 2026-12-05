@@ -1,0 +1,148 @@
+package com.cincee.ps.gos
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URI
+import java.security.MessageDigest
+
+/** The versioned meeting bridge. Calendar times never stand in for a Mac fire signal. */
+internal object MeetingClock {
+    const val VERSION = 1
+    const val MINUTE = 60_000L
+    const val HEADS_UP_LEAD = 2 * MINUTE
+    const val FIRE_TTL = 2 * MINUTE
+    private const val IDLE_FIRE_WINDOW = 2 * MINUTE
+    const val SKEW = 10_000L
+    const val CHECKPOINT_DELAY = 45_000L
+    const val CHECKPOINT_SLACK = 30_000L
+    const val RING_FOR = 45_000L
+    private const val HORIZON = 2 * 86_400_000L
+    private const val LAST_DATE = 253402300799999L
+
+    data class Event(val account: String, val id: String, val start: Long, val end: Long, val link: String?) {
+        val key: String = eventKey(account, id, start)
+        fun json() = JSONObject().put("id", id).put("start", start).put("end", end).put("link", link)
+    }
+
+    data class Plan(val account: String, val enabled: Boolean, val linked: Boolean, val headsUp: Boolean, val privateMode: Boolean,
+                    val alertMuted: Boolean, val soundMuted: Boolean, val audioEnabled: Boolean, val dndUntil: Long,
+                    val lead: Long, val events: List<Event>) {
+        fun json() = JSONObject().put("version", VERSION).put("account", account).put("enabled", enabled)
+            .put("linkedPhoneAlarm", linked).put("phoneHeadsUp", headsUp).put("privateMode", privateMode)
+            .put("alertMuted", alertMuted).put("soundMuted", soundMuted).put("sound", audioEnabled).put("volume", if (audioEnabled) 1 else 0)
+            .put("dndUntil", dndUntil).put("idleLeadMinutes", lead / MINUTE)
+            .put("events", JSONArray(events.map { it.json() }))
+        fun alertsOff(now: Long) = alertMuted && (dndUntil == 0L || now < dndUntil)
+        fun soundsOff(now: Long) = !audioEnabled || (soundMuted && (dndUntil == 0L || now < dndUntil))
+    }
+
+    data class Fire(val account: String, val id: String, val start: Long, val firedAt: Long, val expiresAt: Long, val discreet: Boolean)
+    data class Dismissal(val account: String, val id: String, val start: Long, val dismissedAt: Long) {
+        val expiresAt get() = start + HEADS_UP_LEAD
+        val key get() = eventKey(account, id, start)
+        fun json() = JSONObject().put("version", VERSION).put("account", account).put("id", id)
+            .put("start", start).put("dismissedAt", dismissedAt)
+    }
+    enum class Step { CHECKPOINT, RING, HEADS_UP }
+    enum class VaultAccess { LOCKED, OWNER, NON_OWNER }
+    data class DisplayAccess(val account: String? = null, val linksUnlocked: Boolean = false) {
+        fun allows(account: String) = linksUnlocked && this.account == account
+    }
+
+    fun vaultAccess(unlocked: Boolean, owner: Boolean) = when {
+        !unlocked -> VaultAccess.LOCKED
+        owner -> VaultAccess.OWNER
+        else -> VaultAccess.NON_OWNER
+    }
+
+    fun showDetails(focused: Boolean, screenOn: Boolean, keyguardLocked: Boolean, authorized: Boolean) =
+        focused && screenOn && !keyguardLocked && authorized
+
+    data class Due(val event: Event, val step: Step, val at: Long, val until: Long) {
+        val key get() = "${event.key}:${step.name}"
+    }
+
+    fun parse(m: JSONObject): Plan? {
+        if (m.optInt("version") != VERSION) return null
+        val account = opaque(m, "account") ?: return null
+        val flags = listOf("enabled", "privateMode", "alertMuted", "soundMuted")
+        if (flags.any { m.opt(it) !is Boolean }) return null
+        val rows = m.optJSONArray("events") ?: return null
+        val privateMode = m.optBoolean("privateMode")
+        val events = (0 until minOf(rows.length(), 80)).mapNotNull { index ->
+            val row = rows.optJSONObject(index) ?: return@mapNotNull null
+            val id = opaque(row, "id") ?: return@mapNotNull null
+            val start = row.optLong("start")
+            val end = row.optLong("end")
+            if (start !in 1..LAST_DATE || end !in start..LAST_DATE) return@mapNotNull null
+            Event(account, id, start, end, if (privateMode) null else link(row.opt("link") as? String))
+        }.distinctBy { it.key }.sortedBy { it.start }.take(40)
+        return Plan(account, m.optBoolean("enabled"), m.opt("linkedPhoneAlarm") == true, m.opt("phoneHeadsUp") == true,
+            privateMode, m.optBoolean("alertMuted"), m.optBoolean("soundMuted"), m.opt("sound") == true && m.optDouble("volume", 0.0) > 0,
+            m.optLong("dndUntil").coerceAtLeast(0), m.optLong("idleLeadMinutes", 10).coerceIn(3, 60) * MINUTE, events)
+    }
+
+    fun parseFire(m: JSONObject): Fire? {
+        if (m.optInt("version") != VERSION) return null
+        val discreet = m.opt("discreet") as? Boolean ?: return null
+        return Fire(opaque(m, "account") ?: return null, opaque(m, "id") ?: return null,
+            m.optLong("start"), m.optLong("firedAt"), m.optLong("expiresAt"), discreet)
+    }
+
+    fun parseDismissal(m: JSONObject, now: Long): Dismissal? {
+        if (m.optInt("version") != VERSION) return null
+        val start = m.optLong("start")
+        val dismissed = m.optLong("dismissedAt")
+        if (start !in 1..LAST_DATE || now >= start + HEADS_UP_LEAD || dismissed > now + SKEW ||
+            dismissed !in (start - 60 * MINUTE - SKEW) until (start + HEADS_UP_LEAD)) return null
+        return Dismissal(opaque(m, "account") ?: return null, opaque(m, "id") ?: return null, start, dismissed)
+    }
+
+    fun matchesDismissal(plan: Plan?, dismissal: Dismissal) = plan?.account == dismissal.account &&
+        plan.events.any { it.id == dismissal.id && it.start == dismissal.start }
+
+    fun match(plan: Plan?, fire: Fire, now: Long): Due? {
+        if (plan == null || !plan.enabled || !plan.linked || plan.alertsOff(now) || plan.privateMode || fire.account != plan.account) return null
+        val event = plan.events.firstOrNull { it.id == fire.id && it.start == fire.start } ?: return null
+        val target = event.start - plan.lead
+        val headsUpAt = event.start - HEADS_UP_LEAD
+        val fireDeadline = minOf(target + IDLE_FIRE_WINDOW, headsUpAt)
+        if (fire.firedAt !in (target - 1000) until fireDeadline || fire.firedAt > now + SKEW) return null
+        if (fire.expiresAt != minOf(fire.firedAt + FIRE_TTL, headsUpAt)) return null
+        if (now >= fire.expiresAt || fire.expiresAt <= fire.firedAt) return null
+        return Due(event, Step.RING, fire.firedAt, fire.expiresAt)
+    }
+
+    fun steps(plan: Plan?, now: Long, background: Boolean): List<Due> {
+        if (plan == null || !plan.enabled) return emptyList()
+        val steps = mutableListOf<Due>()
+        for (e in plan.events) {
+            if (e.start <= now || e.start > now + HORIZON) continue
+            if (plan.headsUp) steps.add(Due(e, Step.HEADS_UP, e.start - HEADS_UP_LEAD, e.start))
+            if (plan.linked && background && !plan.privateMode && plan.audioEnabled) {
+                val target = e.start - plan.lead + CHECKPOINT_DELAY
+                steps.add(Due(e, Step.CHECKPOINT, target, minOf(target + CHECKPOINT_SLACK, e.start - HEADS_UP_LEAD)))
+            }
+        }
+        return steps.filter { now < it.until && it.at < it.until && !plan.alertsOff(maxOf(now, it.at)) }.sortedBy { it.at }
+    }
+
+    fun keeps(plan: Plan?, step: Step, key: String, now: Long): Event? {
+        if (plan == null || !plan.enabled || plan.alertsOff(now)) return null
+        if (step == Step.RING && (!plan.linked || plan.privateMode)) return null
+        if (step == Step.HEADS_UP && !plan.headsUp) return null
+        return plan.events.firstOrNull { it.end > now && it.key == key }
+    }
+
+    private fun opaque(m: JSONObject, key: String) = (m.opt(key) as? String)?.takeIf { it.length in 1..200 && it.none(Char::isISOControl) }
+    private fun eventKey(account: String, id: String, start: Long) = digest(JSONArray(listOf(account, id, start)).toString())
+    private fun digest(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
+        .take(16).joinToString("") { "%02x".format(it) }
+
+    fun link(value: String?): String? {
+        if (value == null || value.length !in 1..2048 || value.any { it.isWhitespace() || it.isISOControl() || it == '\\' }) return null
+        val u = runCatching { URI(value) }.getOrNull() ?: return null
+        val host = u.host ?: return null
+        return value.takeIf { u.scheme.equals("https", true) && u.rawUserInfo == null && !host.endsWith('.') }
+    }
+}

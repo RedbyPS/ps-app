@@ -80,6 +80,8 @@ function startNative() {
 // ---------- what the screens call ----------
 const endListeners = new Set<(r: RestNow) => void>();
 export const rest = {
+  /** Pick up the countdown when an open workout or its bubble mounts after a reload. */
+  resume() { if (native()) startNative(); else arm(); },
   /** A set was ticked: rest for `sec`, with what to show on the lock screen. */
   start(o: { sec: number; exercise: string; set: number; of: number; exId: string; setId: string }) {
     startNative();
@@ -121,7 +123,7 @@ export const rest = {
 };
 
 export function useRest(): RestNow | null {
-  useEffect(() => { startNative(); }, []);
+  useEffect(() => { rest.resume(); }, []);
   return useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => cur, () => cur);
 }
 /** Seconds left, redrawn on each whole second (in step with the lock screen's clock). */

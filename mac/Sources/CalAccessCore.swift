@@ -1,3 +1,5 @@
+import Foundation
+
 // What PS does with macOS's answer about Calendar access (PS 1.72, Jan 21 Nov 2026: "Calendar access is off" with Open
 // settings, although Calendar access is on in macOS settings and PS shows his calendar items). Pure, no EventKit, so
 // tests/calaccess-test.swift runs it with plain numbers (EKAuthorizationStatus raw values).
@@ -33,5 +35,89 @@ enum CalAccessCore {
     case .notAsked: return "ask"
     case .read, .askMacOS: return nil
     }
+  }
+}
+
+/// The main-thread Calendar bridge owns one request scope and one operation in that scope.
+/// The page's token is echoed; the native generations also distinguish successive watches and reads.
+struct CalReadScope {
+  struct Session: Equatable {
+    let token: String
+    fileprivate let generation = UUID()
+  }
+
+  struct Work: Equatable {
+    enum Kind { case permission, fetch }
+    let session: Session
+    let kind: Kind
+    fileprivate let generation = UUID()
+  }
+
+  private(set) var account: String?
+  private(set) var session: Session?
+  private(set) var work: Work?
+  private var retired: [String] = []
+
+  static func token(_ value: Any?) -> String? {
+    guard let text = value as? String, (1...128).contains(text.utf8.count),
+          text.utf8.allSatisfy({ (33...126).contains($0) }) else { return nil }
+    return text
+  }
+
+  @discardableResult
+  mutating func accountChanged(_ value: Any?) -> Bool {
+    let next = Self.token(value).flatMap { $0 == "ps-overlay" ? nil : $0 }
+    guard next != account else { return false }
+    invalidate()
+    account = next
+    return true
+  }
+
+  mutating func activate(_ token: String) -> Session? {
+    guard account != nil, !retired.contains(token) else { return nil }
+    if let session, session.token == token { return session }
+    invalidate()
+    let next = Session(token: token)
+    session = next
+    return next
+  }
+
+  mutating func invalidate() {
+    if let session {
+      retired.append(session.token)
+      if retired.count > 64 { retired.removeFirst() }
+    }
+    session = nil
+    work = nil
+  }
+
+  mutating func turnOff(_ value: Any?) -> Bool {
+    if let value {
+      guard let token = Self.token(value), session?.token == token else { return false }
+    }
+    invalidate()
+    return true
+  }
+
+  /// Keep the token for the denied status, but invalidate the former watcher and every completion.
+  mutating func permissionChanged(_ previous: Session) -> Session? {
+    guard session == previous else { return nil }
+    work = nil
+    let next = Session(token: previous.token)
+    session = next
+    return next
+  }
+
+  mutating func begin(_ kind: Work.Kind, in session: Session) -> Work? {
+    guard self.session == session, work == nil else { return nil }
+    let next = Work(session: session, kind: kind)
+    work = next
+    return next
+  }
+
+  mutating func finish(_ completed: Work) -> Bool {
+    guard session == completed.session, work == completed else { return false }
+    work = nil
+    return true
   }
 }

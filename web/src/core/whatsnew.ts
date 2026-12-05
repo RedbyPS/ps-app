@@ -13,13 +13,14 @@
 // five. tests/notesfromany.test.ts runs every old version's stored state through it.
 
 import { cleanMade } from "./releaseby.ts";
+import { BLOCK_LINES, displayNoteBlock } from "./notehistory.ts";
 
 /** `by` (V1.58): who made this release; missing for releases from before V1.58. */
 export type WhatsNew = { version: string; keyword: string; notes: string[]; by?: string };
 export type WhatsNewStep = "show" | "record" | "quiet";
 
 /** The panel shows at most this many points (the developer: "a few bullet points"; the gate asks for 3 to 6). */
-export const MAX_POINTS = 6;
+export const MAX_POINTS = BLOCK_LINES;
 const VER = /^\d{1,3}\.\d{1,3}$/;
 
 /** A version as the developer writes it ("1.36"), anything else is not one. */
@@ -40,19 +41,15 @@ export function lastSeen(local: unknown, synced: unknown): string | null {
   return newest(cleanVersion(local), cleanVersion(synced));
 }
 
-/** The bundled notes, checked again before anything shows: a real version, plain short sentences, no long
- *  dashes (the developer bans them) and nothing that looks like HTML. Any bad point means no panel at all, never a
- *  partly shown list. */
+/** The bundled notes, checked again before anything shows. Long approved lines are shortened for display. */
 export function cleanWhatsNew(x: unknown): WhatsNew | null {
   const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
   const version = cleanVersion(o.version);
-  if (!version || !Array.isArray(o.notes)) return null;
-  const notes = o.notes.filter((n): n is string => typeof n === "string" && !!n.trim()).map((n) => n.trim());
-  if (!notes.length || notes.length !== o.notes.length) return null;
-  if (notes.some((n) => /[\u2013\u2014<>]/.test(n) || n.length > 300)) return null;
+  const notes = displayNoteBlock(o.notes);
+  if (!version || !notes) return null;
   const keyword = typeof o.keyword === "string" && !/[\u2013\u2014<>]/.test(o.keyword) ? o.keyword.trim().slice(0, 30) : "";
   const made = cleanMade(o);
-  return { version, keyword, notes: notes.slice(0, MAX_POINTS), ...(made ? { by: made.by } : {}) };
+  return { version, keyword, notes, ...(made ? { by: made.by } : {}) };
 }
 
 /** The heading: "What's new in V1.36 · Keyword". */

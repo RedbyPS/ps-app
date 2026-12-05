@@ -39,6 +39,8 @@
 // Pure: no DOM, no React. The clock and the timers are handed in (tests use a fake clock), the default instance uses
 // globalThis's. Saving the per device choice (localStorage) is the app glue's job (src/lowpower.ts).
 
+import { ACTIVITY_FEATURE, featureAvailable } from "./features.ts";
+
 export type LpGroup = "squad" | "mail" | "system" | "looks" | "alarms";
 export interface LpFeed {
   id: string; name: string; group: LpGroup;
@@ -189,7 +191,7 @@ export interface LowPower {
 }
 
 export function createLowPower(clock: Clock = realClock, start?: { prefs?: Partial<LpPrefs>; os?: { mac?: boolean; phone?: boolean } }): LowPower {
-  const feeds = new Map<string, LpFeed>(FEEDS.map((f) => [f.id, f]));
+  const feeds = new Map<string, LpFeed>(FEEDS.filter((f) => f.id !== "activity" || featureAvailable(ACTIVITY_FEATURE)).map((f) => [f.id, f]));
   let prefs: LpPrefs = cleanPrefs({ ...DEFAULT_PREFS, ...(start?.prefs ?? {}) });
   const os = { mac: !!start?.os?.mac, phone: !!start?.os?.phone };
   /** Wake everything while the system's mode is on: that mode is ignored until it goes off and on again. */

@@ -1,0 +1,33 @@
+.meeting-reminder-settings { display: grid; gap: .65rem; }
+.meeting-reminder-settings p { margin: 0; }
+.meeting-reminder-settings label { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.meeting-web-reminder {
+  position: fixed;
+  top: max(14px, calc(env(safe-area-inset-top) + 10px));
+  left: 50%;
+  z-index: 1600;
+  width: min(360px, calc(100vw - 24px));
+  padding: 10px 13px;
+  color: #fff;
+  background: #1c1523;
+  border: 1px solid #a374b380;
+  border-radius: 22px;
+  box-shadow: 0 10px 32px #160b2170;
+  transform: translateX(-50%);
+  animation: meeting-reminder-in .32s cubic-bezier(.2, .85, .25, 1) both;
+}
+.meeting-web-reminder.linked { border-color: #f3a7ce; }
+.meeting-web-header, .meeting-web-actions { display: flex; align-items: center; gap: 8px; }
+.meeting-web-header > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.meeting-web-header span { display: block; font-size: .78rem; color: #eed4ee; }
+.meeting-web-reminder .btn.quiet, .meeting-web-reminder .btn.ghost { color: #fff; }
+.meeting-web-actions { justify-content: flex-end; margin-top: 8px; }
+.meeting-web-choice { margin-top: 8px; padding-top: 8px; border-top: 1px solid #ffffff32; }
+.meeting-web-choice .meeting-web-actions { margin-top: 2px; }
+@keyframes meeting-reminder-in {
+  from { opacity: 0; transform: translate(-50%, -8px) scale(.92); }
+  to { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meeting-web-reminder { animation: none; }
+}

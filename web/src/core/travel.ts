@@ -30,7 +30,7 @@ export const WORDS = {
   turnOff: "Turn off",
   turnOn: "Turn on",
   close: "Close",
-  settingsLine: "Wi-Fi and Bluetooth off, and a restart after 2 hours locked",
+  settingsLine: "Restarts after 2 hours locked by default. Bluetooth can be switched off.",
   statusOff: "Off",
   statusOn: (since: string) => `On since ${since}`,
   restartLine: (m: number) => `Restarts after ${minutesLabel(m)} locked. Unlocking starts the time again.`,
@@ -43,7 +43,7 @@ export const WORDS = {
   radioUnknown: "Not known yet",
   radioNone: "None on this Mac",
   backOn: "Turn back on",
-  notSilent: "Only Wi-Fi and Bluetooth are switched off. Other radios and sensors are not.",
+  hotspot: "Instant Hotspot needs Wi-Fi and Bluetooth. Keep Bluetooth on to use it.",
   authNote: "Turning it off or a longer time asks for your Mac password.",
   button: "Show the button",
   buttonLine: "Bottom left of your Tab screen. Right click it to remove it.",
@@ -74,7 +74,7 @@ export type TravelState = {
   on: boolean; since: number | null; minutes: number; wifi: boolean; bluetooth: boolean;
   radios: { wifi: Radio; bluetooth: Radio }; helper: string; note: string | null;
 };
-export const TRAVEL_OFF: TravelState = { on: false, since: null, minutes: DEFAULT_MINUTES, wifi: true, bluetooth: true, radios: { wifi: "unknown", bluetooth: "unknown" }, helper: "unknown", note: null };
+export const TRAVEL_OFF: TravelState = { on: false, since: null, minutes: DEFAULT_MINUTES, wifi: false, bluetooth: false, radios: { wifi: "unknown", bluetooth: "unknown" }, helper: "unknown", note: null };
 const radio = (v: unknown): Radio => (v === "on" || v === "off" || v === "none" ? v : "unknown");
 export function travelOf(m: unknown): TravelState {
   if (!m || typeof m !== "object") return TRAVEL_OFF;
@@ -85,8 +85,8 @@ export function travelOf(m: unknown): TravelState {
     on: o.on === true,
     since: o.on === true && typeof o.since === "number" && Number.isFinite(o.since) ? o.since : null,
     minutes: mins,
-    wifi: o.wifi !== false,
-    bluetooth: o.bluetooth !== false,
+    wifi: o.wifi === true,   // legacy preference, read only
+    bluetooth: o.bluetooth === true,
     radios: { wifi: radio(r.wifi), bluetooth: radio(r.bluetooth) },
     helper: typeof o.helper === "string" ? o.helper.slice(0, 20) : "unknown",
     note: typeof o.note === "string" && o.note in NOTES ? o.note : null,

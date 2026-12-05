@@ -1,19 +1,43 @@
 // G Squad (the mobile web app at /todolist-mobile/): keeps the app itself on the phone so it opens offline.
 // It never caches API traffic: your list is kept separately, encrypted, by the app (the same as the website).
 // scripts/postbuild.mjs fills in the cache name (this build's fingerprint) and the files this build needs, so an
-// update arrives as a new cache and the old one is deleted.
+// update arrives as a new cache. Keep the previous build's chunks for pages that are still open.
 const CACHE = "__PSM_CACHE__";
 const FILES = __PSM_FILES__;
 const SHELL = "/todolist-mobile/";
-const OCR = "psocr-1";
-const NAV_WAIT_MS = 1500;   // PS 1.80: how long the page waits for the network before opening the saved copy   // its own cache: an app update keeps it (the reader files are versioned by folder)
+const OCR = "psocr-1";   // Versioned reader files survive app updates.
+const NAV_WAIT_MS = 1500;
+const isCode = (path) => /\.(js|css)$/.test(path);
+const codeResponse = (path, r) => (path.endsWith(".css") ? /^text\/css\b/i : /(?:java|ecma)script\b/i).test(r.headers.get("content-type") || "");
 
 self.addEventListener("install", (e) => {
-  // Everything up front, so even a screen never opened online works offline later. One failed file does not stop it.
-  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(new Request(f, { cache: "reload" })).catch(() => {})))).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const shell = await fetch(new Request(SHELL, { cache: "reload" }));
+    // The HTML may already be from a newer deploy than this worker. Keep the previous worker in that case.
+    if (!shell.ok || !(await shell.clone().text()).includes(`<meta name="psm-build" content="${CACHE}"`)) throw new Error("Mobile shell does not match this build");
+    const cache = await caches.open(CACHE);
+    await Promise.all(FILES.filter((f) => f !== SHELL).map(async (f) => {
+      const req = new Request(f, { cache: "reload" });
+      if (!isCode(f)) { await cache.add(req).catch(() => {}); return; }
+      const r = await fetch(req);
+      if (!r.ok || !codeResponse(f, r)) throw new Error(`Missing app asset: ${f}`);
+      await cache.put(req, r);
+    }));
+    // Publish the offline shell only after every code and style file needed by it is on disk.
+    await cache.put(SHELL, shell);
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("psm-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil((async () => {
+    const older = (await caches.keys()).filter((k) => k.startsWith("psm-") && k !== CACHE).reverse();
+    let keptPrevious = false;
+    for (const key of older) {
+      if (!keptPrevious && await (await caches.open(key)).match(SHELL)) keptPrevious = true;
+      else await caches.delete(key);
+    }
+    await self.clients.claim();
+  })());
 });
 self.addEventListener("fetch", (e) => {
   const req = e.request;
@@ -21,17 +45,11 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET" || url.origin !== location.origin) return;   // Supabase and anything else: straight through
   if (req.mode === "navigate") {
     if (!url.pathname.startsWith(SHELL)) return;
-    // Network first so updates arrive; the saved page when offline (every path here is the same app).
-    // PS 1.80: and when the network is slow (a gym basement with one bar): after 1.5 s the saved page opens, and the
-    // network answer, when it comes, is still kept for next time. Before, a weak signal held the page blank until the
-    // request finished or failed, often many seconds.
-    const net = fetch(req).then((r) => {
-      if (r.ok && (r.headers.get("content-type") || "").startsWith("text/html")) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(SHELL, copy))); }
-      return r;
-    });
+    // A fast network can open the newest page. Offline fallbacks stay pinned to the installed build's full set of files.
+    const saved = () => caches.open(CACHE).then((c) => c.match(SHELL));
+    const net = fetch(req).then(async (r) => r.ok && (r.headers.get("content-type") || "").startsWith("text/html") ? r : (await saved()) || r);
     e.respondWith(new Promise((done) => {
       let settled = false;
-      const saved = () => caches.match(SHELL, { ignoreSearch: true });
       const t = setTimeout(() => saved().then((hit) => { if (hit && !settled) { settled = true; done(hit); } }), NAV_WAIT_MS);
       net.then((r) => { clearTimeout(t); if (!settled) { settled = true; done(r); } }, () => {
         clearTimeout(t);
@@ -44,17 +62,25 @@ self.addEventListener("fetch", (e) => {
   // so a scan at the gym with no signal still works. About 6 MB, so it is not fetched up front.
   if (url.pathname.startsWith("/client/ocr/")) {
     e.respondWith(caches.open(OCR).then((c) => c.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((r) => {
-      if (r.ok) c.put(req, r.clone());
+      if (r.ok) e.waitUntil(c.put(req, r.clone()).catch(() => {}));
       return r;
     }))));
     return;
   }
   // The app's hashed files never change: from the cache first. Its icons and manifest too.
   if (url.pathname.startsWith("/client/assets/") || (url.pathname.startsWith(SHELL) && !url.pathname.endsWith("/sw.js"))) {
-    e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((r) => {
-      if (r.ok && url.pathname.startsWith("/client/assets/")) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+    e.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const opts = { ignoreSearch: true };
+      const hit = (await cache.match(req, opts)) || (await caches.match(req, opts));
+      const code = isCode(url.pathname);
+      if (hit && (!code || codeResponse(url.pathname, hit))) return hit;
+      const r = await fetch(req);
+      if (r.ok && url.pathname.startsWith("/client/assets/") && (!code || codeResponse(url.pathname, r))) {
+        e.waitUntil(cache.put(req, r.clone()).catch(() => {}));
+      }
       return r;
-    })));
+    })());
   }
 });
 

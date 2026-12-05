@@ -308,6 +308,7 @@ enum SleepRules {
     if input || state.woke { return DimState(dark: false, woke: true) }
     return DimState(dark: true, woke: false)
   }
+  static let dimResumed = DimState(dark: false, woke: true)
   static func pointerHides(secs: Int, stillFor ms: Double) -> Bool { secs > 0 && ms >= Double(secs) * 1000 }
   /// On battery at or below 20 percent: stop (or never start).
   static func batteryStops(onBattery: Bool, pct: Int?) -> Bool { onBattery && (pct ?? 100) <= stopPct }
@@ -316,6 +317,7 @@ enum SleepRules {
 /// Everything the window asks of the system, so a test copy can swap it.
 struct SleepSystem {
   var holdAwake: () -> IOPMAssertionID?
+  var holdSystemAwake: () -> IOPMAssertionID?
   var releaseAwake: (IOPMAssertionID) -> Void
   /// Read on a background queue only.
   var power: () -> (onBattery: Bool, pct: Int?)
@@ -329,8 +331,9 @@ struct SleepSystem {
   /// background queue.
   var fontDir: () -> URL? = { SleepHW.fontDir() }
   var reduceMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-  var volumeGet: () -> (volume: Float, muted: Bool)? = { SleepHW.volume() }
-  var volumeSet: (Float, Bool) -> Void = { SleepHW.setVolume($0, muted: $1) }
+  var sleepDisplays: (@escaping (Bool) -> Void) -> Void = { SleepHW.sleepDisplays($0) }
+  var screenLocked: () -> Bool = { SleepHW.screenLocked() }
+  var quietAudio: (Bool, @escaping (Bool) -> Void) -> Void = { SleepHW.setQuiet($0, done: $1) }
   var brightGet: (CGDirectDisplayID) -> Float? = { SleepHW.brightness($0) }
   var brightSet: (CGDirectDisplayID, Float) -> Void = { SleepHW.setBrightness($0, $1) }
 
@@ -339,6 +342,12 @@ struct SleepSystem {
       var id: IOPMAssertionID = 0
       let ok = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
                                            "PS Sleep mode is on (a bedside clock)" as CFString, &id)
+      return ok == kIOReturnSuccess ? id : nil
+    },
+    holdSystemAwake: {
+      var id: IOPMAssertionID = 0
+      let ok = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                                         "PS Sleep mode is on (scheduled alarms)" as CFString, &id)
       return ok == kIOReturnSuccess ? id : nil
     },
     releaseAwake: { IOPMAssertionRelease($0) },
@@ -377,7 +386,7 @@ struct SleepSystem {
     })
 
   static let test = SleepSystem(
-    holdAwake: { nil }, releaseAwake: { _ in },
+    holdAwake: { nil }, holdSystemAwake: { nil }, releaseAwake: { _ in },
     power: {
       let e = ProcessInfo.processInfo.environment["PS_SELFTEST_POWER"] ?? "mains"   // mains, battery50, battery15
       return e.hasPrefix("battery") ? (true, Int(e.dropFirst(7)) ?? 50) : (false, nil)
@@ -385,8 +394,9 @@ struct SleepSystem {
     auth: { reason, done in TouchLock.evaluate(reason) { ok, why in done(ok, why, ok ? nil : LAError.userCancel.rawValue) } },   // TouchLock fakes it in a test copy (PS_SELFTEST_TOUCHID)
     protectedFront: { false },
     mouseScreen: { NSScreen.main ?? NSScreen.screens.first },
-    // A test copy never touches the real volume or brightness.
-    kiosk: { _ in }, fontDir: { nil }, reduceMotion: { false }, volumeGet: { nil }, volumeSet: { _, _ in }, brightGet: { _ in nil }, brightSet: { _, _ in })
+    // A test copy never touches the real displays, audio, or brightness.
+    kiosk: { _ in }, fontDir: { nil }, reduceMotion: { false }, sleepDisplays: { $0(false) }, screenLocked: { false },
+    quietAudio: { _, done in done(false) }, brightGet: { _ in nil }, brightSet: { _, _ in })
 }
 
 /// Takes every key and click: nothing reaches an app behind. They only brighten the controls.
@@ -445,6 +455,8 @@ protocol SleepGuard: AnyObject {
   var isBusy: Bool { get }
   /// The screen was built (or rebuilt): add the button to it.
   func attach(to v: NSView, plan: SleepPlanN)
+  /// Arm the guard before the clock restores focus after the system wakes or unlocks.
+  func systemDidResume()
   /// Every redraw: the plan, whether the controls are lit, the words' colour at full strength, the drift.
   func draw(plan: SleepPlanN, lit: Bool, ink: NSColor, drift: CGPoint)
   /// The screen is going.
@@ -573,6 +585,7 @@ final class SleepScreen: NSObject {
   var onWoke: (() -> Void)?
   /// Set by main.swift: the Tab list goes away when Sleep mode opens.
   var onOpen: (() -> Void)?
+  var onAudioQuiet: ((Bool) -> Void)?
   /// Set by main.swift: Esc left Sleep mode, so PS locks (the padlock's lock: Touch ID or the password opens it again).
   var onEscaped: (() -> Void)?
 
@@ -591,7 +604,17 @@ final class SleepScreen: NSObject {
   private var dimButton: SleepButton?
   private var dimCover = SleepDimCover()
   private var dimState = SleepRules.DimState()
-  private var assertion: IOPMAssertionID?
+  private var dimRequest: DispatchWorkItem?
+  private var dimRequestID = 0
+  private var dimDisplayCycle = false
+  private var displayAsleep = false
+  private var sessionLocked = false
+  private var clockDisplay: CGDirectDisplayID?
+  private var keepDisplayAwake = true
+  private var assertion: IOPMAssertionID? // power queue only
+  private var systemAssertion: IOPMAssertionID? // power queue only
+  private var quietAvailable: Bool?
+  private var quietActive = false
   private var tick: Timer?
   private var powerTick = 0
   private var onBattery = false, pct: Int?
@@ -600,9 +623,9 @@ final class SleepScreen: NSObject {
   private var ringStyle = "chime"
   private var peekUntil: Double = 0
   private var observers: [(NotificationCenter, NSObjectProtocol)] = []
-  private var player: AVAudioPlayer?
-  /// V1.47: this ring's length (a playlist's whole file rings until it ends), its fade in, and whether it plays once.
-  private var ringLen = SleepRules.ringFor, ringFade = 0, ringOnce = false
+  private var lockObservers: [NSObjectProtocol] = []
+  private let playback = SleepPlayback()
+  private var ringLen = SleepRules.ringFor, ringFade = 0
   private var asking = false
   private let q = DispatchQueue(label: "ps.sleep.power", qos: .utility)
   private let test = UpdatePaths.test
@@ -643,7 +666,7 @@ final class SleepScreen: NSObject {
   private var lightDark = false
   private var dawn: SleepPlanN.Ring?
   private var ringRing: SleepPlanN.Ring?
-  private var savedVolume: (volume: Float, muted: Bool)?
+  private var alarmLease: UUID?
   private var savedBright: (display: CGDirectDisplayID, level: Float)?
   private var laidFor = ""                  // the look and screen size the face was last laid out for
   private var faceBase: CGFloat = 0         // the face's y before the drift
@@ -673,10 +696,10 @@ final class SleepScreen: NSObject {
     switch type {
     case "sleep:start":
       guard let p = SleepPlanN.parse(msg["plan"]) else { psLog("PS sleep: start without a usable plan"); send(); return true }
-      if isUp { plan = p; draw(); send(); return true }
+      if isUp { plan = p; setQuietAudio(!p.alarmOnly); draw(); send(); return true }
       start(p)
     case "sleep:plan":
-      if isUp, let p = SleepPlanN.parse(msg["plan"]) { plan = p; draw() }
+      if isUp, let p = SleepPlanN.parse(msg["plan"]) { plan = p; setQuietAudio(!p.alarmOnly); draw() }
     case "sleep:stop":
       // V1.52: while Sentry mode protects it, the page (a Wake up on another device) never leaves the Mac open.
       if protected { psLog("PS sleep: the page asked to stop while protected, the lock screen opens"); guardian?.leave("page") } else { close(why: "page") }
@@ -750,6 +773,8 @@ final class SleepScreen: NSObject {
     if !p.alarmOnly, wakeResult.entry?.value.durable == true { wakeResult.clear() }
     if !p.alarmOnly { sessionAccount = currentAccount }
     authBehind = false; dimState = SleepRules.DimState()
+    dimDisplayCycle = false; displayAsleep = false; sessionLocked = sys.screenLocked(); keepDisplayAwake = true
+    clockDisplay = displayID(screen)
     plan = p; done = alarmFired; ring = nil; dawn = nil; lightDark = false; peekUntil = Date().timeIntervalSince1970 * 1000 + 8000
     onOpen?()
     let frame = test ? NSRect(x: -20000, y: -20000, width: screen.frame.width, height: screen.frame.height) : screen.frame
@@ -793,10 +818,13 @@ final class SleepScreen: NSObject {
         return e
       }
     }
-    if !test { w.orderFrontRegardless(); w.makeKey(); w.makeFirstResponder(v) }
-    sys.kiosk(true)
-    NSAnimationContext.runAnimationGroup { $0.duration = 1.2; w.animator().alphaValue = 1 }
-    if assertion == nil { assertion = sys.holdAwake() }
+    if !sessionLocked {
+      if !test { w.orderFrontRegardless(); w.makeKey(); w.makeFirstResponder(v) }
+      sys.kiosk(true)
+    }
+    NSAnimationContext.runAnimationGroup { $0.duration = sys.reduceMotion() ? 0.12 : 1.2; w.animator().alphaValue = 1 }
+    displayAssertion(hold: !sessionLocked)
+    setQuietAudio(!p.alarmOnly)
     alarmTimer?.invalidate(); alarmTimer = nil  // the open clock owns ringing
     watch()
     draw()
@@ -828,13 +856,14 @@ final class SleepScreen: NSObject {
     unwatch()
     showPointer()
     if let m = moveMon { NSEvent.removeMonitor(m); moveMon = nil }
-    if let a = assertion { sys.releaseAwake(a); assertion = nil }
+    displayAssertion(hold: false)
+    setQuietAudio(false)
     sys.kiosk(false)
     psLog("PS sleep: off (\(why))")
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.scheduleAlarm() }
     send(stopped: why == "page" || why == "wake" || (guardClosing && ["customise", "settings", "security", "once"].contains(why)) ? nil : why)
     if !guardClosing, why == "wake", let woke { rememberWake(woke, since: plan?.since, account: sessionAccount) }
-    NSAnimationContext.runAnimationGroup({ $0.duration = 0.35; w.animator().alphaValue = 0 }, completionHandler: { [weak self] in
+    NSAnimationContext.runAnimationGroup({ $0.duration = sys.reduceMotion() ? 0.12 : 0.35; w.animator().alphaValue = 0 }, completionHandler: { [weak self] in
       if w.isKeyWindow { w.resignKey() }
       w.orderOut(nil)
       w.contentView = nil
@@ -850,6 +879,18 @@ final class SleepScreen: NSObject {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
       guard let self, !self.isUp, self.screenGeneration == generation else { return }
       self.onWoke?()
+    }
+  }
+  private func setQuietAudio(_ quiet: Bool) {
+    guard quiet != quietActive else { return }
+    quietActive = quiet; quietAvailable = nil
+    systemSleepAssertion(hold: quiet && keepDisplayAwake)
+    onAudioQuiet?(quiet)
+    let generation = screenGeneration
+    sys.quietAudio(quiet) { [weak self] available in
+      guard let self, self.isUp, self.quietActive, quiet, self.screenGeneration == generation else { return }
+      self.quietAvailable = available
+      self.draw()
     }
   }
   /// Called only after Sentry reports an actual unlock or successful system authentication.
@@ -914,13 +955,12 @@ final class SleepScreen: NSObject {
     guard isUp, let w = window else { return }
     authBehind = on
     resetDim()
-    guard !stepAside else { return }
+    guard !stepAside, !sessionLocked, !displayAsleep else { return }
     // Out of the way entirely (not only lower): the prompt can never open under it or lose focus to it.
-    if on { w.level = .normal; sys.kiosk(false); w.orderOut(nil); showPointer() }
+    if on { displayAssertion(hold: false); w.level = .normal; sys.kiosk(false); w.orderOut(nil); showPointer() }
     else {
       w.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue)
-      sys.kiosk(true)
-      if !test { w.orderFrontRegardless(); w.makeKey() }
+      resumeClock()
     }
   }
   @objc private func stopTapped() { stopRing(); poke() }
@@ -981,8 +1021,6 @@ final class SleepScreen: NSObject {
     if let r = ring, now >= r.start + ringLen { stopRing() }
     // V1.47: an alarm with Sleep mode off that has nothing left to ring or light (a missed one): the screen goes.
     if p.alarmOnly, ring == nil, dawn == nil, SleepRules.ringDue(p, now: now, done: done) == nil, SleepRules.dawnDue(p, now: now, done: done) == nil { close(why: "alarmStop"); return }
-    // V1.47 "Play the whole file": when the file has played to its end, the alarm is over.
-    if let r = ring, ringOnce, let pl = player, !pl.isPlaying, now - r.start > 2000 { psLog("PS sleep: the playlist file ended"); stopRing() }
     if ring == nil, let due = SleepRules.ringDue(p, now: now, done: done) {
       let key = SleepRules.key(due); done.insert(key); alarmFired.insert(key); startRing(due, now: now)
     }
@@ -993,14 +1031,14 @@ final class SleepScreen: NSObject {
       if let dw { psLog("PS sleep: sunrise starts (\(dw.label))"); poke() }
       lightNow()
     }
-    if let r = ring, let pl = player {
+    if let r = ring, !test {
       let loud = WakeRules.spec(ringStyle).loud
-      pl.volume = Float(WakeRules.volume(ringStyle, now - r.start) * (loud ? 1 : ListMath.fadeAt(now - r.start, fade: ringFade)))
+      playback.setVolume(Float(WakeRules.volume(ringStyle, now - r.start) * (loud ? 1 : ListMath.fadeAt(now - r.start, fade: ringFade))))
     }
     powerTick += 1
     if powerTick % 60 == 0 { checkPower() }
     updateDim(input: false)
-    if !cursorHidden, !asking, !authBehind, !stepAside, !test, SleepRules.pointerHides(secs: p.look.pointer, stillFor: now - lastMove) {
+    if !cursorHidden, !asking, !authBehind, !stepAside, !sessionLocked, !displayAsleep, !test, SleepRules.pointerHides(secs: p.look.pointer, stillFor: now - lastMove) {
       NSCursor.setHiddenUntilMouseMoves(true); cursorHidden = true
     }
     draw()
@@ -1031,32 +1069,39 @@ final class SleepScreen: NSObject {
     psLog("PS sleep: alarm \(r.label) (\(r.style))")
     poke()
     lightNow()
-    // V1.44: every style that makes a sound sets the Mac's volume to the alarm loudness (Loud: 100%) while it rings.
-    if spec.sound != "none" { SleepSound.shared.stopTest(); holdVolume(Float(AlarmMath.ringLevel(loud: spec.loud, level: plan?.level ?? AlarmMath.levelDef))) }
     if spec.bright { holdBrightness() }
-    ringLen = SleepRules.ringFor; ringFade = 0; ringOnce = false
+    ringLen = SleepRules.ringFor; ringFade = 0
     guard !test, spec.sound != "none" else { return }
-    // V1.47: this alarm's own sound (SleepRules.ringPlay): built in, your own, the day's playlist file or one library
-    // file. A custom sound that loops rings until Stop; a file this Mac does not have rings your usual sound.
-    let pl = SleepRules.ringPlay(sound: r.sound, list: plan?.list, day: ListMath.day(now), haveOwn: SleepSound.shared.own() != nil)
-    if pl.kind == "track", let id = pl.id, let f = AlarmListStore.shared.listFile(id), let p = try? AVAudioPlayer(contentsOf: f) {
-      player = p
-      p.numberOfLoops = pl.loop ? -1 : 0
-      ringOnce = !pl.loop; ringFade = pl.fade
-      ringLen = pl.loop ? .infinity : ListMath.ringFor(end: "whole", secs: p.duration > 0 ? p.duration : pl.len / 1000)
-      p.volume = Float(WakeRules.volume(r.style, 0) * (spec.loud ? 1 : ListMath.fadeAt(0, fade: pl.fade)))
-      psLog("PS sleep: a playlist file rings\(pl.loop ? ", looping until Stop" : ", the whole file")")
-      p.play()
-      return
+    SleepSound.shared.stopTest()
+    let key = SleepRules.key(r), list = plan?.list, generation = screenGeneration
+    let level = Float(AlarmMath.ringLevel(loud: spec.loud, level: plan?.level ?? AlarmMath.levelDef))
+    var began = false
+    let begin = { [weak self] in
+      guard let self, !began, self.screenGeneration == generation, self.ring?.key == key, self.ring?.start == now else { return }
+      began = true
+      self.playback.start({
+        let sounds = SleepSound.shared, haveOwn = sounds.own() != nil
+        let pl = SleepRules.ringPlay(sound: r.sound, list: list, day: ListMath.day(now), haveOwn: haveOwn)
+        if pl.kind == "track", let id = pl.id, let file = AlarmListStore.shared.listFile(id), let player = try? AVAudioPlayer(contentsOf: file) {
+          let volume = Float(WakeRules.volume(r.style, 0) * (spec.loud ? 1 : ListMath.fadeAt(0, fade: pl.fade)))
+          let limit = pl.loop ? .infinity : ListMath.ringFor(end: "whole", secs: player.duration > 0 ? player.duration : pl.len / 1000)
+          return SleepPlayback.Item(player: player, loop: pl.loop, volume: volume, fade: pl.fade, limit: limit)
+        }
+        let own = pl.kind == "own" || (pl.kind == "track" && haveOwn)
+        guard let player = try? AVAudioPlayer(data: sounds.ringData(spec.sound, own: own)) else { return nil }
+        return SleepPlayback.Item(player: player, loop: true, volume: Float(WakeRules.volume(r.style, 0)), limit: own ? .infinity : SleepRules.ringFor)
+      }, ready: { [weak self] fade, limit in
+        self?.ringFade = fade; self?.ringLen = limit
+      }, ended: { [weak self] in self?.stopRing() })
     }
-    // Your own sound (looping until Stop) or the built in one, both at the one level (SleepSound.swift).
-    let own = pl.kind == "own" || (pl.kind == "track" && SleepSound.shared.own() != nil)
-    if own { ringLen = .infinity }
-    player = try? AVAudioPlayer(data: SleepSound.shared.ringData(spec.sound, own: own))
-    player?.numberOfLoops = -1
-    player?.volume = Float(WakeRules.volume(r.style, 0))
-    psLog("PS sleep: \(own ? "your own sound rings until Stop" : "the built in sound rings")")
-    player?.play()
+    alarmLease = AlarmOutputLease.shared.acquire(owner: .sleepAlarm, volume: level, onPreempt: { [weak self] in
+      self?.stopRing()
+    }) { [weak self] token, _ in
+      guard self?.alarmLease == token else { return }
+      begin()
+    }
+    if alarmLease == nil { begin() }
+    else { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: begin) }
   }
   /// Stop alarm (no Touch ID), the ring ending by itself, Wake up, Esc or closing: the sound, the light, and the
   /// volume and brightness Loud or Bright white changed, all back.
@@ -1064,7 +1109,8 @@ final class SleepScreen: NSObject {
     if let d = dawn { done.insert(SleepRules.key(d)); alarmFired.insert(SleepRules.key(d)); dawn = nil }
     if let r = ringRing { alarmFired.insert(SleepRules.key(r)) }
     ring = nil; ringRing = nil
-    player?.stop(); player = nil
+    playback.stop()
+    if let token = alarmLease { alarmLease = nil; AlarmOutputLease.shared.release(token) }
     giveBack()
     lightNow()
     draw()
@@ -1074,21 +1120,6 @@ final class SleepScreen: NSObject {
       DispatchQueue.main.async { [weak self] in
         guard let self, self.screenGeneration == generation, self.isUp, self.plan?.alarmOnly == true, self.ring == nil, self.dawn == nil else { return }
         self.close(why: "alarmStop")
-      }
-    }
-  }
-  /// The alarm loudness (V1.44; V1.43: Loud only, to full): this Mac's output volume to `to` (unmuted) for the alarm;
-  /// the old level is kept to put back.
-  private func holdVolume(_ to: Float) {
-    guard let request = ring else { return }
-    q.async { [weak self] in
-      guard let self else { return }
-      let old = self.sys.volumeGet()
-      DispatchQueue.main.async {
-        guard self.ring?.key == request.key, self.ring?.start == request.start, self.savedVolume == nil, let old else { return }
-        self.savedVolume = old
-        psLog("PS sleep: volume to \(Int(to * 100))% for the alarm")
-        self.q.async { self.sys.volumeSet(to, false) }
       }
     }
   }
@@ -1106,7 +1137,6 @@ final class SleepScreen: NSObject {
     }
   }
   private func giveBack() {
-    if let v = savedVolume { savedVolume = nil; psLog("PS sleep: volume back"); q.async { [sys] in sys.volumeSet(v.volume, v.muted) } }
     if let b = savedBright { savedBright = nil; q.async { [sys] in sys.brightSet(b.display, b.level) } }
   }
   /// The light over the screen: on (20 times a second) while a ring or a sunrise has one, off otherwise.
@@ -1528,7 +1558,7 @@ final class SleepScreen: NSObject {
     dim.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
     dim.frame = NSRect(x: 150, y: v.bounds.height - 56, width: 150, height: 32)
     dim.autoresizingMask = [.maxXMargin, .minYMargin]
-    dim.toolTip = "Hover to make the screen black. Move away, click or press a key to bring it back."
+    dim.toolTip = "Hover to put your displays to sleep. Move the pointer or press a key to wake them. Your Mac may ask you to unlock."
     v.addSubview(dim); dimButton = dim
     dimCover = SleepDimCover(frame: v.bounds); dimCover.wantsLayer = true
     dimCover.layer?.backgroundColor = NSColor.black.cgColor
@@ -1690,7 +1720,8 @@ final class SleepScreen: NSObject {
     let gl = guardian?.lines(onBattery: onBattery)   // V1.52: Sentry mode's own words while it protects this screen
     battery.stringValue = gl?.battery ?? (onBattery ? p.word("battery", "On battery. Plug in to keep Sleep mode on all night. It stops at 20%.") : "")
     battery.textColor = SleepScreen.glow(0.7)
-    hint.stringValue = lit && !p.alarmOnly ? (gl?.hint ?? p.word("locked", "Wake up asks for Touch ID or your Mac password.")) : ""
+    let audioHint = quietAvailable == false ? " App audio muting needs System Audio Recording access and macOS 14.2 or later." : ""
+    hint.stringValue = lit && !p.alarmOnly ? (gl?.hint ?? p.word("locked", "Wake up asks for Touch ID or your Mac password.")) + audioHint : ""
     if let note = onceNote, note.until > now { hint.stringValue = note.text }
     else { onceNote = nil }
     hint.textColor = ink(b * 0.436)
@@ -1699,26 +1730,74 @@ final class SleepScreen: NSObject {
       dim.isHidden = p.alarmOnly
       dim.fill = ink(lit ? 0.12 : 0.04); dim.edge = ink(lit ? 0.3 : 0.1); dim.ink = ink(lit ? 0.9 : 0.4); dim.needsDisplay = true
     }
-    if ringing || dawn != nil { resetDim() }
+    if (ringing || dawn != nil), dimState.dark { resetDim(resuming: true); displayAssertion(hold: true) }
     placeOnce()
   }
   @objc private func dimTapped() { updateDim(input: true) }
   private func updateDim(input: Bool) {
     guard let b = dimButton, let w = window, !test else { return }
     let hit = NSMouseInRect(NSEvent.mouseLocation, w.convertToScreen(b.convert(b.bounds, to: nil)), false)
-    let allowed = isUp && !b.isHidden && !authBehind && !stepAside && !asking && !onceLatch.busy && onceBox == nil && wiPanel == nil && guardian?.isBusy != true && ring == nil && dawn == nil
+    let allowed = isUp && !b.isHidden && !authBehind && !stepAside && !sessionLocked && !displayAsleep && !asking && !onceLatch.busy && onceBox == nil && wiPanel == nil && guardian?.isBusy != true && ring == nil && dawn == nil
     let next = SleepRules.dimNext(dimState, onButton: hit, input: input, allowed: allowed)
     let changed = next.dark != dimState.dark
     dimState = next
     if changed {
-      NSAnimationContext.runAnimationGroup { $0.duration = sys.reduceMotion() ? 0.12 : (next.dark ? 0.35 : 0.15); dimCover.animator().alphaValue = next.dark ? 1 : 0 }
+      let duration = sys.reduceMotion() ? 0.12 : (next.dark ? 0.35 : 0.15)
+      NSAnimationContext.runAnimationGroup { $0.duration = duration; dimCover.animator().alphaValue = next.dark ? 1 : 0 }
+      if next.dark { requestDisplaySleep(after: duration) }
+      else {
+        cancelDisplaySleep()
+        if !displayAsleep && !sessionLocked { dimDisplayCycle = false }
+        displayAssertion(hold: true)
+      }
     }
     if next.dark { NSCursor.setHiddenUntilMouseMoves(true); cursorHidden = true }
     else if changed { showPointer(); poke() }
   }
-  private func resetDim() {
+  private func resetDim(resuming: Bool = false) {
+    cancelDisplaySleep()
     if dimState.dark { showPointer() }
-    dimState = SleepRules.DimState(); dimCover.alphaValue = 0
+    dimState = resuming ? SleepRules.dimResumed : SleepRules.DimState()
+    dimCover.alphaValue = 0
+  }
+  private func cancelDisplaySleep() {
+    dimRequest?.cancel(); dimRequest = nil; dimRequestID &+= 1
+  }
+  private func requestDisplaySleep(after duration: Double) {
+    cancelDisplaySleep()
+    dimDisplayCycle = true
+    let sys = self.sys, request = dimRequestID
+    let work = DispatchWorkItem { [weak self] in
+      guard let self else { return }
+      self.updateAssertion(hold: false, sys: sys)
+      sys.sleepDisplays { [weak self] ok in
+        DispatchQueue.main.async { [weak self] in
+          guard let self, self.isUp, self.dimRequestID == request else { return }
+          self.dimRequest = nil
+          if !ok {
+            psLog("PS sleep: macOS declined display sleep")
+            self.resumeClock()
+          }
+        }
+      }
+    }
+    dimRequest = work
+    q.asyncAfter(deadline: .now() + duration, execute: work)
+  }
+  private func displayAssertion(hold: Bool) {
+    let sys = self.sys, wanted = hold && keepDisplayAwake && !displayAsleep && !sessionLocked
+    q.async { [self] in updateAssertion(hold: wanted, sys: sys) }
+  }
+  private func updateAssertion(hold: Bool, sys: SleepSystem) {
+    if hold { if assertion == nil { assertion = sys.holdAwake() } }
+    else if let a = assertion { sys.releaseAwake(a); assertion = nil }
+  }
+  private func systemSleepAssertion(hold: Bool) {
+    let sys = self.sys
+    q.async { [self] in
+      if hold { if systemAssertion == nil { systemAssertion = sys.holdSystemAwake() } }
+      else if let a = systemAssertion { sys.releaseAwake(a); systemAssertion = nil }
+    }
   }
   private func layoutPanel() {
     let pw = panel.frame.width
@@ -1744,8 +1823,20 @@ final class SleepScreen: NSObject {
 
   /// The display this screen is on (Sentry covers only the others). Nil while nothing is up or in a test copy.
   var display: CGDirectDisplayID? {
-    (window?.screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+    isUp && !test ? clockDisplay : nil
   }
+  private func displayID(_ screen: NSScreen) -> CGDirectDisplayID? {
+    (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+  }
+  /// Sentry distinguishes macOS's display-sleep handoff from an app taking focus.
+  var dimmingDisplays: Bool { isUp && dimDisplayCycle }
+  var displaysSleeping: Bool { isUp && displayAsleep }
+  var waitingForSentryCoverage: Bool { isUp && (displayAsleep || sessionLocked || authInProgress) }
+  var coversSentryDisplay: Bool {
+    guard isUp, !waitingForSentryCoverage, !stepAside, let w = window, let screen = w.screen else { return false }
+    return w.isVisible && w.isKeyWindow && w.frame == screen.frame && clockDisplay == displayID(screen)
+  }
+  func restoreSentryCoverage() { resumeClock(revalidateFront: true) }
   /// The screen goes for Sentry mode's reason (the Mac is locked, or Sentry mode ended). Never asks again.
   func closeFromGuard(_ why: String, woke: Double?) {
     guard isUp else { return }
@@ -1756,7 +1847,7 @@ final class SleepScreen: NSObject {
   /// Step aside for Sentry mode's Touch ID fallback sheet (true), or come back (false).
   func stepBehind(_ on: Bool) { behind(on) }
   /// Sentry's battery stop could not lock the Mac: let it sleep (macOS asks for the password when it wakes).
-  func letSleep() { if let a = assertion { sys.releaseAwake(a); assertion = nil; psLog("PS sleep: keep awake let go (Sentry mode's battery stop)") } }
+  func letSleep() { keepDisplayAwake = false; displayAssertion(hold: false); systemSleepAssertion(hold: false) }
   /// Like Settings: Touch ID or the password (unless switched off), then the screen goes and the Tab list shows.
   func askFromGuard(_ why: String) { ask(why) }
   /// A tap on the button: the controls brighten like any other tap.
@@ -1775,15 +1866,78 @@ final class SleepScreen: NSObject {
       let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
       self?.appActivated(app?.bundleIdentifier, pid: app?.processIdentifier ?? 0, me: me)
     }))
-    // The screens changed (a display unplugged): fit the window to the screen under the mouse again.
+    // Keep the clock on its display if that display is still present.
     observers.append((nc, nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-      guard let self, let w = self.window, !self.test, let s = self.sys.mouseScreen() else { return }
-      w.setFrame(s.frame, display: true)
+      self?.fitDisplay()
     }))
-    // Woke from sleep (lid opened): check the power at once.
-    observers.append((ws, ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.checkPower() }))
+    observers.append((ws, ws.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
+      guard let self else { return }
+      self.displayAsleep = true
+      self.displayAssertion(hold: false)
+    }))
+    for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification] {
+      observers.append((ws, ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+        guard let self else { return }
+        self.resumeAfterSystemWake(locked: self.sys.screenLocked(), screensWoke: name == NSWorkspace.screensDidWakeNotification)
+        if name == NSWorkspace.didWakeNotification { self.checkPower() }
+      }))
+    }
+    let notifications = DistributedNotificationCenter.default()
+    lockObservers.append(notifications.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
+      guard let self, self.isUp else { return }
+      self.sessionLocked = true
+      self.resetDim(resuming: true)
+      self.displayAssertion(hold: false)
+      self.sys.kiosk(false)
+      self.window?.orderOut(nil)
+    })
+    lockObservers.append(notifications.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+      self?.resumeAfterSystemWake(locked: false)
+    })
   }
-  private func unwatch() { for (c, o) in observers { c.removeObserver(o) }; observers = [] }
+  private func unwatch() {
+    for (c, o) in observers { c.removeObserver(o) }
+    observers = []
+    for o in lockObservers { DistributedNotificationCenter.default().removeObserver(o) }
+    lockObservers = []
+  }
+
+  private func fitDisplay() {
+    guard let w = window, !test, !displayAsleep else { return }
+    let same = clockDisplay.flatMap { id in NSScreen.screens.first { displayID($0) == id } }
+    guard let screen = same ?? sys.mouseScreen() else { return }
+    clockDisplay = displayID(screen)
+    if w.frame != screen.frame { w.setFrame(screen.frame, display: true) }
+  }
+
+  private func resumeAfterSystemWake(locked: Bool, screensWoke: Bool = true) {
+    guardian?.systemDidResume()
+    // A system wake can do background work with its displays still asleep.
+    if screensWoke { displayAsleep = false }
+    sessionLocked = locked
+    if !displayAsleep { resumeClock(revalidateFront: true) }
+  }
+
+  private func resumeClock(revalidateFront: Bool = false) {
+    guard isUp, let w = window else { return }
+    resetDim(resuming: true)
+    guard !sessionLocked, !displayAsleep, !authBehind, revalidateFront || !stepAside else { return }
+    if sys.protectedFront() {
+      stepAside = true
+      displayAssertion(hold: false)
+      sys.kiosk(false)
+      w.orderOut(nil)
+      return
+    }
+    stepAside = false
+    dimDisplayCycle = false
+    fitDisplay()
+    lastMove = now()
+    w.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue)
+    if !test, !NSApp.isActive || !w.isVisible || !w.isKeyWindow { sys.kiosk(true); w.orderFrontRegardless(); w.makeKey() }
+    displayAssertion(hold: true)
+    poke()
+  }
 
   /// Golden rule: 1Password or Signal in front, Sleep mode steps aside at once (ordered out, keyboard theirs); any
   /// other app coming forward (it should not, with app switching off) puts the clock back in front.
@@ -1792,15 +1946,13 @@ final class SleepScreen: NSObject {
     if Protected.matches(bundleId) {
       stepAside = true
       resetDim()
+      displayAssertion(hold: false)
       sys.kiosk(false)
       w.orderOut(nil)
       psLog("PS sleep: stepped aside for a protected app")
     } else if stepAside {
       stepAside = false
-      if !authBehind {
-        if !test { w.orderFrontRegardless(); w.makeKey() }
-        sys.kiosk(true)
-      }
+      resumeClock()
     }
   }
 }

@@ -54,7 +54,7 @@ for (label, left) in [("1m", 1 * MIN), ("15m", 15 * MIN), ("1h 5m", 65 * MIN)] {
   ok("soon, in \(label): the count down never outgrows it", worst)
 }
 let join = BubbleFit.pieces(.meet(mode: "join", m: meet("X", start: T0 + 90_000, end: T0 + 30 * MIN, link: "https://meet.google.com/abc")), now: T0)
-ok("Join and its time fit whole", fits(join, BubbleFit.size(join, measure: M)))
+ok("Copy link and its time fit whole", join.first?.text == "Copy link" && fits(join, BubbleFit.size(join, measure: M)))
 let soonStand = BubbleFit.pieces(.standSoon(at: T0 + 9_000), now: T0)
 ok("the stand-up tab keeps room for two digits", soonStand.first?.text.count == 2 && fits(soonStand, BubbleFit.size(soonStand, measure: M)))
 

@@ -9,7 +9,7 @@ import { cleanGroups, cleanSecOrder, groupKey, planMove, planUngroup, tabLists, 
 import { clientBridgeOps } from "./clientsop";
 import { addPage, cleanPages, moveSec } from "./lists";
 import { moveLeftovers, taskToIdea } from "./dimxmove";
-import { createWorkspace, deleteBlob, doc, docs, put, putBlob, rematchMail, remove, roleConfirmed, setMerger, vaultStore } from "./vault";
+import { createWorkspace, deleteBlob, doc, docs, freshCopy, put, putBlob, rematchMail, remove, roleConfirmed, setMerger, syncStale, vaultStore } from "./vault";
 import { parseMatchEntry } from "./mail";
 import { agendas, allTodos, dayLogs, extraSettingsIds, tzZonesDoc, journal, notes, projectViews, quotes, rawScreenTimeDays, settings, todos } from "./select";
 import { addDays, todayISO } from "../ui/kit";
@@ -27,9 +27,10 @@ import { addEvent, historyOn, type EvKind } from "./taskhist";
 import { feature } from "./features";
 import { dndApply, type DndOp } from "./dnd";
 import { overdueZone } from "./overdue";
-import { autoResetDue, resetDayOf, resetMinOf } from "./resetday";
+import { autoResetDue, lastResetDayOf, resetCoveredByClose, resetDayOf, resetMinOf } from "./resetday";
 import { planReset } from "./resetplan";
-import { resetLane, saveResetPuts, undoLog, undoResetPuts } from "./resetsave";
+import { resetLane, saveResetPuts, undoLog, undoResetPuts, type ResetWrite } from "./resetsave";
+import { answer, answeredYes, cleanAns } from "./daycount";
 import { cleanTzPerson, type TzPerson } from "./tzpeople";
 import { cleanTzZones, sameZones, zonesOf, type TzZones } from "./tzzones";
 import type { Zone } from "./tz";
@@ -312,7 +313,7 @@ function wsOwnerName(): { ownerName?: string } {
   const s = vaultStore.get();
   if (s.red || !roleConfirmed()) return {};
   const n = (settings(s)?.data.ownerName || "").trim();
-  return { ownerName: n && n !== DEFAULT_SETTINGS.ownerName ? n : "your project lead" };
+  return { ownerName: n && n !== "Owner" ? n : "your project lead" };
 }
 export async function addClient(input: { name: string; contactName?: string; email?: string; greetingName?: string; notes?: string; timezone?: string }, opts: { id?: string } = {}): Promise<string> {
   const ws = await createWorkspace();
@@ -807,6 +808,7 @@ export function moveIdeaToTask(id: string, place: { order: number; p1?: boolean 
 /** Finishes half done moves (core/dimxmove.ts moveLeftovers): only a card and a task with the same id and words. */
 export function tidyMoves(): Promise<void> { return inDimxLane(tidyNow); }
 async function tidyNow() {
+  if (syncStale()) return;   // P1 vanish: deletes are never worked out from the old copy a device opens with
   const s = vaultStore.get(), st = settings(s)?.data;
   if (!st?.dimx?.length) return;
   const l = moveLeftovers(st.dimx, todos(s));
@@ -823,57 +825,121 @@ export async function deleteTodo(id: string, o: { moved?: boolean } = {}) {
 }
 
 /**
- * RESET (core/resetplan.ts says what it does to each task). Returns an undo function.
+ * RESET (core/resetplan.ts says what it does to each task). Returns an undo function, or null if already done.
  * auto: the automatic Reset at your reset time (core/resetday.ts): each tick is filed into its own day and anything
- * ticked since today started is left alone.
+ * ticked since today started is left alone. endKey: the countdown occurrence closed by a manual Reset.
  */
-// Break-it 1.74 (core/resetsave.ts resetLane): one Reset at a time, a second one asked for meanwhile gets the same run and Undo.
-const resetOne = resetLane<() => Promise<void>>();
-export function resetTodos(opts: { auto?: boolean } = {}): Promise<() => Promise<void>> {
+type ResetOptions = { auto?: boolean; endKey?: string | null; closeAt?: number };
+type ResetUndo = () => Promise<void>;
+const resetOne = resetLane<ResetUndo | null, string | symbol>();
+const closeAlreadyAnswered = (ans: ReturnType<typeof cleanAns>, key: string) =>
+  !!ans.end && (ans.end > key || answeredYes(ans, key));
+function checkResetAccount(account: string | null): asserts account is string {
+  const s = vaultStore.get();
+  if (!account || s.status !== "unlocked" || s.userId !== account) throw new Error("Vault changed.");
+}
+export function resetTodos(opts: ResetOptions = {}): Promise<ResetUndo | null> {
+  const account = vaultStore.get().userId;
   // A CRM tick can still be queued behind another overlay command before it reaches taskCompletion.
   const beforeReset = Promise.all([taskCompletion, clientBridgeOps.settled()]);
-  return resetOne(!!opts.auto, async () => {
+  return resetOne(JSON.stringify([account, !!opts.auto, opts.endKey ?? null]), async () => {
     await beforeReset;
-    return resetTodosNow(opts);
+    checkResetAccount(account);
+    // A bulk Reset needs a snapshot checked for this action. A recent sync can predate a reopen on another device.
+    const fresh = await freshCopy(0);
+    checkResetAccount(account);
+    if (navigator.onLine && (!fresh || syncStale())) {
+      if (opts.auto) return null;   // the next scheduled check can try again
+      throw new Error("Your list is still syncing.");
+    }
+    return resetTodosNow(opts, account);
   });
 }
-async function resetTodosNow(opts: { auto?: boolean }): Promise<() => Promise<void>> {
+async function resetTodosNow(opts: ResetOptions, account: string): Promise<ResetUndo | null> {
+  const t = now(), ms = Date.parse(t);
+  const st = settings(vaultStore.get())?.data;
+  const tz = overdueZone(st?.tmHomeTz), atMin = resetMinOf(st);
+  // A Reset that waited behind another one or a download must check the latest settings before deciding on any tasks.
+  if (opts.auto && (!autoResetDue(st, ms, tz) || st?.rules?.length)) return null;
+  const endKey = opts.endKey || null;
+  if (endKey && closeAlreadyAnswered(cleanAns(st?.cdAns), endKey)) return null;
+  const coveredAt = endKey && st?.autoReset === "midnight" && !st.rules?.length
+    ? resetCoveredByClose(Date.parse(endKey), opts.closeAt ?? ms, tz, atMin) : null;
+  const coveredDay = coveredAt !== null ? resetDayOf(coveredAt, tz, atMin) : null;
+  const lastDay = st ? lastResetDayOf(st, tz) : null;
+  // The automatic Reset can win the race at the boundary while the countdown's Yes is already in flight.
+  if (coveredAt !== null && coveredAt <= ms && coveredDay && lastDay && lastDay >= coveredDay) return null;
+
   const list = allTodos(vaultStore.get()).filter(({ data }) => !data.clearedAt ||
     (!opts.auto && data.type === "daily" && !!data.clientId && data.done));
-  const t = now();
   const before = new Map(list.map((d) => [d.id, structuredClone(d.data)]));
-  const st = settings(vaultStore.get())?.data;
-  // Break-it 1.74 round 2: an automatic Reset that waited in the lane behind one pressed by hand is no longer due once that one
-  // closed the day. Run anyway, it marked every daily task as missed yesterday (the hand Reset had just unticked them).
-  if (opts.auto && !autoResetDue(st, Date.now(), overdueZone(st?.tmHomeTz))) return async () => {};
-  const plan = planReset(list, { at: t, tz: overdueZone(st?.tmHomeTz), atMin: resetMinOf(st), auto: opts.auto, dayEndsHour: st?.dayEndsHour });
+  const plan = planReset(list, { at: t, tz, atMin, auto: opts.auto, dayEndsHour: st?.dayEndsHour });
   // History first: every ticked task goes into the log of its day.
-  const logUndo: { prev: Doc<DayLog> | undefined; id: string | null; wrote: DayLog }[] = [];
+  const logUndo: { prev: DayLog | undefined; id: string; wrote: DayLog }[] = [];
+  const written: ResetWrite[] = [];
   const recordMissed = feature("fuller-history") && historyOn(st);
   const logDays = new Map(plan.logs);
   if (recordMissed && !logDays.has(plan.missedDay)) logDays.set(plan.missedDay, []);   // a day with nothing ticked still gets its missed list
-  for (const [date, its] of logDays) {
-    const prevLog = dayLogs(vaultStore.get()).get(date);
-    const nextLog = addToLog(prevLog?.data, date, its, t, date === plan.missedDay && recordMissed ? plan.missed : undefined);
-    if (!nextLog) continue;
-    logUndo.push({ prev: prevLog, id: await put<DayLog>("daylog", nextLog, { id: prevLog?.id, ws: null }), wrote: nextLog });
-  }
   // PS 1.74 (core/resetsave.ts): each task is saved on its copy as it is at that moment, never the one read at the start, so a
   // mini task ticked, added or renamed while Reset runs stays, and a task deleted meanwhile is not brought back.
-  const io = { get: (id: string) => doc<Todo>(id)?.data, put: (id: string, data: Todo) => put<Todo>("todo", data, { id, ws: null }) };
-  const written = await saveResetPuts(plan.puts, before, io);
-  await saveSettings({ lastResetAt: t, lastResetDay: plan.today });
-  // Undo takes back only what Reset changed, on the newest copies (an edit made since the Reset stays).
-  return async () => {
+  const io = {
+    get: (id: string) => { checkResetAccount(account); return doc<Todo>(id)?.data; },
+    put: (id: string, data: Todo) => put<Todo>("todo", data, { id, ws: null, expectedAccount: account }),
+  };
+  type ResetStamp = Pick<Settings, "lastResetAt" | "lastResetDay" | "cdAns">;
+  let previous: ResetStamp | undefined;
+  let resetDay = plan.today;
+  let skipClose = false;
+  const undoWrites = async (restoreStamp: boolean) => {
+    checkResetAccount(account);
     await undoResetPuts(written, io);
     for (const l of logUndo) {
-      if (!l.id) continue;
+      checkResetAccount(account);
       const cur = doc<DayLog>(l.id);
       if (!cur) continue;
-      const back = undoLog(l.prev?.data, l.wrote, cur.data);
-      if (back) await put<DayLog>("daylog", back, { id: l.id, ws: null });
-      else await remove(l.id);
+      const back = undoLog(l.prev, l.wrote, cur.data);
+      if (back) await put<DayLog>("daylog", back, { id: l.id, ws: null, expectedAccount: account });
+      else await remove(l.id, account);
     }
+    if (!restoreStamp || !previous) return;
+    await saveSettings((cur) => {
+      if (cur?.lastResetAt !== t || cur.lastResetDay !== resetDay) return null;
+      const a = cleanAns(cur.cdAns);
+      if (endKey && !answeredYes(a, endKey)) return null;
+      const cdAns = endKey ? { ...previous?.cdAns, ...(a.rem ? { rem: a.rem } : {}) } : cur.cdAns;
+      return { ...previous, cdAns };
+    }, account);
+  };
+  try {
+    for (const [date, its] of logDays) {
+      checkResetAccount(account);
+      const prevLog = dayLogs(vaultStore.get()).get(date);
+      const nextLog = addToLog(prevLog?.data, date, its, t, date === plan.missedDay && recordMissed ? plan.missed : undefined);
+      if (!nextLog) continue;
+      const id = prevLog?.id ?? uid();
+      logUndo.push({ prev: prevLog?.data, id, wrote: nextLog });
+      await put<DayLog>("daylog", nextLog, { id, ws: null, expectedAccount: account });
+    }
+    await saveResetPuts(plan.puts, before, io, written);
+    // Save the countdown answer and the automatic reset stamp together. An auto Reset that waited in the lane sees both.
+    await saveSettings((cur) => {
+      const latest = cleanAns(cur?.cdAns);
+      if (endKey && closeAlreadyAnswered(latest, endKey)) { skipClose = true; return null; }
+      previous = { lastResetAt: cur?.lastResetAt, lastResetDay: cur?.lastResetDay, cdAns: cur?.cdAns };
+      const latestDay = cur ? lastResetDayOf(cur, tz) : null;
+      resetDay = coveredDay && coveredDay > plan.today ? coveredDay : plan.today;
+      if (latestDay && latestDay > resetDay) resetDay = latestDay;
+      const cdAns = endKey ? { ...cur?.cdAns, ...answer(latest, endKey, "yes", ms), snooze: undefined } : cur?.cdAns;
+      return { lastResetAt: t, lastResetDay: resetDay, cdAns };
+    }, account);
+  } catch (error) {
+    // A retry must not treat the ticks from a partly saved Reset as missed tasks.
+    await undoWrites(true).catch(() => {});
+    throw error;
+  }
+  if (skipClose) return null;
+  return async () => {
+    await resetOne(Symbol(), async () => { await undoWrites(!!endKey); return null; });
   };
 }
 
@@ -1062,12 +1128,18 @@ export async function migrateClaudeAdds() {
  *  button). Called every minute and when PS starts, so a device that slept through the time catches up once. */
 let autoResetting = false;
 export async function maybeAutoReset() {
-  const s = settings(vaultStore.get())?.data;
+  const snap = vaultStore.get();
+  const s = settings(snap)?.data;
   if (!s || s.autoReset !== "midnight" || autoResetting) return;
+  if (syncStale()) return;   // P1 vanish: never on the old copy a device opens or wakes with (tried again each minute)
   if (s.rules?.length) return;   // with rules written, only the rule check ends the day (views/RuleBook.tsx)
   if (!autoResetDue(s, Date.now(), overdueZone(s.tmHomeTz))) return;
   autoResetting = true;   // one at a time: the next minute's check waits for this one's lastResetDay
-  try { await resetTodos({ auto: true }); } finally { autoResetting = false; }
+  try { await resetTodos({ auto: true }); }
+  catch (error) {
+    const current = vaultStore.get();
+    if (current.status === "unlocked" && current.userId === snap.userId) throw error;
+  } finally { autoResetting = false; }
 }
 
 export async function reorderTodo(id: string, dir: -1 | 1) {

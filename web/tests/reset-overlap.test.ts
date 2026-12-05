@@ -72,6 +72,7 @@ await ok("resetTodos goes through the lane", () => {
   assert.match(src, /resetLane/);
   const reset = src.slice(src.indexOf("export function resetTodos("), src.indexOf("async function resetTodosNow("));
   assert.match(reset, /Promise\.all\(\[taskCompletion, clientBridgeOps\.settled\(\)\]\)/);
-  assert.match(reset, /return resetOne\([^]*await beforeReset;\s*return resetTodosNow\(opts\)/);
+  // P1 vanish (4 Dec 2026): between the two, the Reset also waits for the server's copy (core/vault.ts freshCopy).
+  assert.match(reset, /return resetOne\([^]*await beforeReset;[^]*await freshCopy\(0\);\s*checkResetAccount\(account\);[^]*return resetTodosNow\(opts, account\)/);
 });
 console.log(`${n} passed`);

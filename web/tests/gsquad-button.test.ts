@@ -74,7 +74,7 @@ ok("every account in PS gets the button: gated only on PS and the floating list,
 });
 
 ok("not in yet: the button says Joining The G Squad (hover card, screen reader) and shows a plus", () => {
-  assert.match(gs, /export const NO_SQUAD = "Joining The G Squad";/);   // V1.49: PS joins by itself
+  assert.match(gs, /export const NO_SQUAD = "Join The G Squad";/);
   const body = gs.slice(gs.indexOf("export function GSquadButton()"), gs.indexOf("\nfunction SquadLayers"));
   assert.match(body, /: `The G Squad\. \$\{outLine\}`\}/, "aria-label");
   assert.match(body, /data-tip-line=\{v\.in \? workingLine\(n\) : outLine\}/, "hover card line");

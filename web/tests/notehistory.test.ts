@@ -45,19 +45,27 @@ ok("versions compare as numbers (1.9 before 1.10)", () => {
   assert.deepEqual(H.catchUp(b, "1.9", "1.11").map((x) => x.version), ["1.11", "1.10"]);
 });
 
-ok("bad blocks never show: a long dash, HTML, a non string line, an empty list, a bad version, a long line", () => {
+ok("bad blocks never show: a long dash, HTML, a non string line, an empty list or a bad version", () => {
   assert.equal(H.cleanBlock({ version: "1.50", keyword: "K", notes: ["A long dash — here."] }), null);
   assert.equal(H.cleanBlock({ version: "1.50", keyword: "K", notes: ["An en dash – here."] }), null);
   assert.equal(H.cleanBlock({ version: "1.50", keyword: "K", notes: ["<b>bold</b>"] }), null);
   assert.equal(H.cleanBlock({ version: "1.50", keyword: "K", notes: ["Fine.", 3] }), null);
   assert.equal(H.cleanBlock({ version: "1.50", keyword: "K", notes: [] }), null);
   assert.equal(H.cleanBlock({ version: "x.y", keyword: "K", notes: ["Fine."] }), null);
-  assert.equal(H.cleanBlock({ version: "1.50", keyword: "K", notes: ["x".repeat(301)] }), null);
-  assert.ok(H.cleanBlock({ version: "1.44", keyword: "K", notes: ["x".repeat(222)] }), "V1.44 line of 222 characters is a real approved line");
   assert.equal(H.cleanBlock(null), null);
   assert.equal(H.cleanBlock({ version: "1.50", keyword: "Bad—word", notes: ["Fine."] })!.keyword, "");
   // One bad block among good ones is dropped alone.
   assert.deepEqual(H.cleanBlocks([blk("1.50"), { version: "1.49", notes: ["<i>x</i>"] }, blk("1.48")]).map((b) => b.version), ["1.50", "1.48"]);
+});
+
+ok("approved history keeps long notes and the surrounding lines within the Mac card budget", () => {
+  const long = "x".repeat(301);
+  const notes = ["Opening.", long, "Closing."];
+  const truncated = `${"x".repeat(H.LINE_MAX - 1)}…`;
+  const history = [blk("1.50"), blk("1.49", "K", notes)];
+  assert.deepEqual(H.catchUp(history, "1.48", "1.50")[1].notes, ["Opening.", truncated, "Closing."]);
+  assert.deepEqual(cleanMacUpdate({ state: "available", notes, history }).notes, ["Opening.", truncated, "Closing."]);
+  assert.equal(cleanMacUpdate({ state: "available", history }).history?.[1].notes[1], truncated);
 });
 
 ok("each version's own block stays short, one block per version, at most 20 versions", () => {

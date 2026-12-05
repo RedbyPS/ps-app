@@ -53,8 +53,8 @@ const useWantTab = () => useSyncExternalStore((l) => { popSubs.add(l); return ()
 /** Opens or closes the pop-up (also used by the self test and the setup menu), on a given tab if asked. */
 export function openGSquad(v = true, tab?: string) { if (tab) { wantTab = tab; popSubs.forEach((l) => l()); } setPop(v); }
 
-/** What the button says before you are in (V1.49: PS joins The G Squad by itself): hovering it and a screen reader. */
-export const NO_SQUAD = "Joining The G Squad";
+/** What the button says before you are in. */
+export const NO_SQUAD = "Join The G Squad";
 
 /** The G Squad button. It always draws (no squad yet, hub not reachable, any account): never return null here. */
 export function GSquadButton() {
@@ -71,7 +71,7 @@ export function GSquadButton() {
   useEffect(() => { if (!shown) setPop(false); }, [shown]);
   const n = v.in ? v.count : null;
   const live = (n ?? 0) > 0;
-  const outLine = v.in ? "" : v.auto?.stage === "removed" ? "Not in The G Squad" : NO_SQUAD;
+  const outLine = v.in ? "" : v.auto?.stage === "removed" ? "Not in The G Squad" : v.auto?.stage === "joining" ? "Joining The G Squad" : NO_SQUAD;
   return (
     <span className="gs-wrap">
       <button ref={btn} type="button" className={`gs-btn${open ? " open" : ""}${live ? " live" : ""}${v.in ? "" : " gs-none"}`} aria-haspopup="dialog" aria-expanded={open}
@@ -150,15 +150,22 @@ function AskList({ view }: { view: SquadView }) {
   );
 }
 
-// ---------- not in yet (V1.49: one squad, everyone in) ----------
-// The developer 11 Nov 2026: "I want to make it there's automatically one squad already and we're all automatically in it." No
-// list, no Create a squad, no Ask to join, no claim code, no approval: PS joins The G Squad by itself as soon as you are
-// signed in (squad/autoengine.ts), so this screen only shows how that is going (squad/single.ts notInStage).
+// ---------- not in yet ----------
 function JoinScreen({ v }: { v: SquadView }) {
-  const stage = notInStage(v) ?? "joining";
+  const [name, setName] = useState("");
+  const stage = notInStage(v) ?? "off";
   const again = () => { sfx.click(); squadOp({ op: "rejoin" }); };
   return (
     <div className="gs-welcome">
+      {(stage === "off" || stage === "left") && (
+        <form className="gs-card" onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) { sfx.click(); squadOp({ op: "rejoin", me: name }); }
+        }}>
+          <label className="gs-field">Your name in The G Squad<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="given-name" /></label>
+          <button type="submit" className="gs-go" disabled={!name.trim()}>Join The G Squad</button>
+        </form>
+      )}
       {stage === "joining" && (
         <div className="gs-card gs-looking" role="status">
           <i className="gs-spin" aria-hidden="true" />

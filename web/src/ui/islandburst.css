@@ -1,0 +1,4 @@
+.island-burst-tint, .island-burst-rim { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.island-burst-tint { z-index: 5; background: #000; }
+.island-burst-rim { z-index: 6; border-radius: inherit;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #5CB8FF 85%, #FFF), 0 0 46px 2px color-mix(in srgb, #5CB8FF 55%, transparent), inset 0 0 60px color-mix(in srgb, #B99BFF 30%, transparent); }

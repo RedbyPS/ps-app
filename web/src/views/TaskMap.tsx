@@ -45,7 +45,7 @@ import { addTodo, approveSuggestion, awareDone, awareToList, awareUndone, sugges
 import { EOD_WORDS, closeDay, endDayAsk, endKeyNow, eodGate, eodStore, undoEndDay } from "../endday";
 import { ISLAND_TONES } from "../core/islandtimers";
 import { accepts, cleanGroups, dropAbovePrioIsP1, groupKey, hitSection, mergeOrder, newGroupId, sectionOrder, tabLists, type TabLists, type TaskMove } from "../core/groups";
-import { fmtDate, todayISO, useVault } from "../ui/kit";
+import { copyText, fmtDate, Icon, todayISO, useVault } from "../ui/kit";
 import { GSquadButton, GSquadHost } from "./GSquad";
 import { isPhoneBuild } from "../squad/phonehost";
 import "./GSquadBoard";   // G Squad Leaderboard and Screen time (V1.40); last month's amount is added there (V1.43)
@@ -60,6 +60,7 @@ import { onRedProject } from "../core/project";
 import { CAL_WORDS, calMode, localLine } from "../core/localcal";
 import { applyMeetHide, meetKey, visibleEvents, MEET_HIDE, type MeetHideOp } from "../core/meethide";
 import { meetingEvents } from "../core/calpick";
+import { timedMeeting } from "../core/meetingreminder";
 import { ackGym } from "../core/gym";
 import { isRedAccount } from "../core/account";
 import { mailOnSnap } from "../core/mailsnap";
@@ -99,7 +100,7 @@ import { ROW_CONTROLS, TICK_PEND_MS, TICK_STAY_MS, clickAlreadyHandled, pressMov
 import { allCompletedList, completedList, completedOn, listPrefs, nextRollAt, openOnList, resurrectList } from "../core/completed";
 import { resetMinOf } from "../core/resetday";
 import { landDayNow, useLandTick } from "../clients/clientsday";
-import { deadlinePill } from "../core/clientwork";
+import { deadlinePill, editDeadlineDate } from "../core/clientwork";
 import { Completed } from "./Completed";
 import { Scheduled } from "./Scheduled";
 import { schedCut, scheduledList, scheduledOn } from "../core/scheduled";
@@ -204,7 +205,7 @@ import { okTaskId } from "../core/remind";
 
 // What a tick or a click does. The PS Mac app's floating window swaps these for messages to
 // its main window, which holds the keys (see src/ps.ts).
-export type TodoPatch = Partial<Pick<Todo, "title" | "notes" | "due" | "type" | "clientId" | "order" | "repeat" | "p1" | "unranked" | "prioGroup" | "group" | "aiInbox" | "est" | "estBy" | "checkEvery">>;
+export type TodoPatch = Partial<Pick<Todo, "title" | "notes" | "due" | "deadline" | "type" | "clientId" | "order" | "repeat" | "p1" | "unranked" | "prioGroup" | "group" | "aiInbox" | "est" | "estBy" | "checkEvery">>;
 
 /** The order value that puts a task at priority p (1 = top) in a ranked list, between its new
  *  neighbours, so only that one task changes. */
@@ -1979,10 +1980,10 @@ function EndDayHost({ dayEnds, docked }: { dayEnds: number; docked?: boolean }) 
   // The result for the End day pressed here.
   useEffect(() => {
     if (!mine || !pending) return;
-    const done = (ok: boolean, msg: string | null) => {
+    const done = (ok: boolean, msg: string | null, skipped = false) => {
       setEodMine(null);
-      if (ok) {
-        setFail(null);
+      if (ok) setFail(null);
+      if (ok && !skipped) {
         if (eodReduced()) return;
         setDawn((n) => n + 1);
         window.setTimeout(() => {
@@ -1995,9 +1996,9 @@ function EndDayHost({ dayEnds, docked }: { dayEnds: number; docked?: boolean }) 
       }
       undoStack = undoStack.map((x) => (x.id === pending.id ? { ...x, used: true } : x));
       undoEmit();
-      setFail({ msg: msg || EOD_WORDS.failed, owner: pending.owner, dayEnds: pending.dayEnds, key: pending.key });
+      if (!ok) setFail({ msg: msg || EOD_WORDS.failed, owner: pending.owner, dayEnds: pending.dayEnds, key: pending.key });
     };
-    if (res && res.id === pending.id) { done(res.ok, res.msg); return; }
+    if (res && res.id === pending.id) { done(res.ok, res.msg, res.skipped); return; }
     const t = window.setTimeout(() => done(false, EOD_WORDS.noAnswer), Math.max(0, pending.at + EOD_WAIT_MS - Date.now()));
     return () => window.clearTimeout(t);
   }, [mine, pending, res]);
@@ -2248,7 +2249,14 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
     void Promise.resolve(id).then((x) => {
       if (typeof x !== "string") return;
       showRow(x);
-      pushUndoAction(`add:${x}`, `Added ${v}`, () => { void taskMapActions.remove(x); });
+      // P1 vanish (4 Dec 2026): Undo takes back the add only while the task is still as it was added. Pressed later (Cmd+Z after
+      // other things that have no Undo of their own), it deleted a task that had since been made Priority 1, renamed or ticked.
+      const p1At = !!(at ? at.p1 : sh.p1);
+      pushUndoAction(`add:${x}`, `Added ${v}`, () => {
+        const now = savedTodo(x);
+        if (now && (!!now.p1 !== p1At || now.title !== v || !!now.done)) return;
+        void taskMapActions.remove(x);
+      });
     }).catch(() => {});
   };
   const keys = (e: React.KeyboardEvent) => {
@@ -3527,6 +3535,7 @@ function startBundle(e: React.PointerEvent, id: string): boolean {
     const stop = (c: MouseEvent) => { c.stopPropagation(); c.preventDefault(); };
     window.addEventListener("click", stop, { capture: true, once: true });
     window.setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 50);
+    if (ev.type === "pointerup" && "clientX" in ev) { x = ev.clientX; y = ev.clientY; }
     listDragHint(null);
     const tl = ev.type === "pointerup" ? listDropAt(x, y) : null;
     const t = ev.type === "pointerup" && !tl ? find() : null;
@@ -4097,19 +4106,27 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
   const [pPicked, setP] = useState<number | null>(null);   // null until the picker is touched: a list that changes while editing moves nothing
   const p = pPicked ?? startP;
   const [p1, setP1] = useState(!!t.p1);
+  // P1 vanish (4 Dec 2026): what the switch showed when the editor opened. Save changes Priority 1 only when the switch was
+  // flipped here: a task made Priority 1 on another device (or the Tab list) while this editor was open used to lose it on Save.
+  const [p1Start] = useState(!!t.p1);
   const [title, setTitle] = useState(t.title);
   const [notes, setNotes] = useState(t.notes || "");
-  const [rule, setRule] = useState<RepeatDraft>(() => draftOf(t, todayISO()));
+  const [pickedRule, setRule] = useState<RepeatDraft>();
+  const rule = pickedRule ?? draftOf(t, todayISO());
   const kind = rule.kind;
   const type: Todo["type"] = kind === "once" ? "once" : "daily";
-  const [due, setDue] = useState(t.due || "");
+  const [pickedDue, setDue] = useState<string>();
+  const due = pickedDue ?? t.due ?? "";
+  const [pickedDeadline, setDeadline] = useState<string>();
+  const deadlineDate = pickedDeadline ?? t.deadline?.date ?? "";
   const [clientId, setClientId] = useState(t.clientId || "");
   const [sure, setSure] = useState(false);
-  const [est, setEst] = useState<number | null>(() => cleanEst(t.est));   // PS 1.65 time estimates, saved with Save
+  const [pickedEst, setEst] = useState<number | null>();
+  const est = pickedEst === undefined ? cleanEst(t.est) : pickedEst;
   const [every, setEvery] = useState<number | null>(() => cleanCheckEvery(t.checkEvery));   // PS 1.77 the island check-in interval, saved with Save
   const reminder = useTaskReminder(d.id);
   const schedOn = scheduledOn();   // PS 1.75: the date is when it is scheduled for (feature "scheduled-tasks")
-  const pick = (k: RepeatDraft["kind"]) => { setRule((r) => ({ ...r, kind: k, from: k === "repeat" && r.kind !== "repeat" ? due || todayISO() : r.from })); sfx.hover(); };
+  const pick = (k: RepeatDraft["kind"]) => { setRule({ ...rule, kind: k, from: k === "repeat" && kind !== "repeat" ? due || todayISO() : rule.from }); sfx.hover(); };
   // Today and Tomorrow are the calendar's, as in 1.74: a task is never kept out on its own date (core/scheduled.ts schedCut).
   const plus = (n: number) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toLocaleDateString("en-CA"); };
   // V1.57: P1, P2 or P3 typed in the name works when editing too (the same parser as Add task, core/typedprio.ts).
@@ -4129,7 +4146,11 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
     if (!name) return;
     const r = patchOf(rule, todayISO(), t);
     const dueNow = nlEditDue(typedN, due);
-    const patch: TodoPatch = { title: name, notes: notes.trim() || null, type: r.type, repeat: r.repeat, due: r.type === "once" ? dueNow || null : r.due ?? null, clientId: clientId || null };
+    const patch: TodoPatch = { title: name, notes: notes.trim() || null, clientId: clientId || null };
+    if (pickedRule) Object.assign(patch, { type: r.type, repeat: r.repeat, due: r.type === "once" ? dueNow || null : r.due ?? null });
+    else if (type === "once" && (pickedDue !== undefined || typedN?.due || typedN?.noDate)) patch.due = dueNow || null;
+    const deadline = editDeadlineDate(pickedDeadline, t.deadline);
+    if (deadline !== undefined) patch.deadline = deadline;
     if (est !== cleanEst(t.est)) { patch.est = est; patch.estBy = est === null ? "off" : null; }   // PS 1.77: No time set picked stays none (never learned over)
     if (every !== cleanCheckEvery(t.checkEvery)) patch.checkEvery = every;
     // A new priority number moves just this task between its new neighbours.
@@ -4137,13 +4158,13 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
       const e = typedEdit(ranked.map((x) => ({ id: x.id, ...x.data })), d.id, typedP.prio);
       if (e) { patch.p1 = e.p1; patch.order = e.order; patch.prioGroup = e.prioGroup; if (e.pair) void taskMapActions.update(e.pair.id, { prioGroup: e.pair.prioGroup }); }
       if (t.unranked) patch.unranked = false;
-    } else if (ranked && type === "once" && p1 && !t.p1) {
+    } else if (ranked && type === "once" && p1 && !p1Start && !t.p1) {
       // Priority 1 on: to the end of the P1 group. (A one-off only.)
       const rest = ranked.filter((x) => x.id !== d.id);
       patch.p1 = true;
       patch.order = orderForPriority(rest, rest.filter((x) => x.data.p1).length + 1);
       patch.prioGroup = null;
-    } else if (ranked && type === "once" && !p1 && (!!t.p1 || (pPicked !== null && pPicked !== startP))) {
+    } else if (ranked && type === "once" && !p1 && ((p1Start && !!t.p1) || (pPicked !== null && pPicked !== startP))) {
       // PS 1.77: a priority number picked (or Priority 1 switched off): it joins the tasks showing that number, at their
       // end; one past the last level is a level of its own at the end (core/prio.ts levelMove).
       const e = levelMove(ranked.map((x) => ({ id: x.id, ...x.data })), d.id, p);
@@ -4151,7 +4172,7 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
       if (e) { patch.order = e.order; patch.prioGroup = e.prioGroup; if (e.pair) void taskMapActions.update(e.pair.id, { prioGroup: e.pair.prioGroup }); }
       if (t.unranked) patch.unranked = false;
     }
-    if (type !== "once" && t.p1) patch.p1 = false;
+    if (pickedRule && type !== "once" && t.type === "once" && t.p1) patch.p1 = false;
     const before: TodoPatch = {};
     const changed: TodoPatch = {};
     const remember = <K extends keyof TodoPatch>(key: K) => {
@@ -4201,6 +4222,11 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
           )}
         </div>
         {kind === "repeat" && <RepeatPicker value={rule} onChange={setRule} cls={TM_REPEAT} />}
+        <div className="tm-ed-row">
+          <span className="tm-ed-lab">Deadline</span>
+          <input type="date" className="tm-ed-date" value={deadlineDate} onChange={(e) => setDeadline(e.target.value)} aria-label="Deadline" />
+          {deadlineDate && <button type="button" className="tm-ed-chip" onClick={() => setDeadline("")}>Clear deadline</button>}
+        </div>
         <EditTime d={d} title={title} est={est} setEst={setEst} every={every} setEvery={setEvery} />
         {ranked && type === "once" && (
           <div className="tm-ed-row">
@@ -4448,15 +4474,13 @@ function upcoming(s: ReturnType<typeof useVault>, events?: CalEvent[]): Upcoming
   const tzOf = new Map(clients.map((c) => [c.client!.id, c.client!.data.timezone || null]));
   // Meetings the developer took off the panel stay off it (core/meethide.ts); his calendar keeps them.
   return visibleEvents(events ?? snap!.data.events, settingsData(s).meetHidden)
-    .filter((e) => !e.allDay && e.start)
-    .map((e) => ({ e, start: new Date(e.start!), end: new Date(e.end || e.start!) }))
-    .filter(({ end }) => end.getTime() > now)
-    .sort((a, b) => a.start.getTime() - b.start.getTime())
+    .flatMap((e) => { const time = timedMeeting(e); return time && time.end > now ? [{ e, ...time }] : []; })
+    .sort((a, b) => a.start - b.start)
     .slice(0, 40)
-    .map(({ e, start, end }) => {
+    .map(({ e, start, end, link }) => {
       const other = e.attendees.find((a) => !a.self && match(a.email));
       const cid = other ? match(other.email) : null;
-      return { key: meetKey(e), title: e.title, start, end, endIso: e.end, link: e.link || null, client: cid ? nameOf.get(cid) || null : null, clientTz: cid ? tzOf.get(cid) || null : null };
+      return { key: meetKey(e), title: e.title, start: new Date(start), end: new Date(end), endIso: e.end, link, client: cid ? nameOf.get(cid) || null : null, clientTz: cid ? tzOf.get(cid) || null : null };
     });
 }
 
@@ -4567,7 +4591,10 @@ function MeetingsPeek({ list: usual, notes, standing, privateOn, calAt, local, w
                   </span>}
                   {m.title}{m.client && <em> · {m.client}</em>}
                 </span>
-                {m.link && <a className="tm-meet-j" href={m.link} target="_blank" rel="noopener noreferrer">Join</a>}
+                {m.link && <span className="tm-meet-links">
+                  <button type="button" className="tm-meet-copy" title="Copy meeting link" aria-label="Copy meeting link" onClick={() => void copyText(m.link!)}><Icon name="meetings" size={16} /></button>
+                  <a className="tm-meet-j" href={m.link} target="_blank" rel="noopener noreferrer">Join</a>
+                </span>}
                 <button type="button" className="tm-meet-x" onClick={() => hide(m)} aria-label={`Remove ${m.title} from this panel`}
                   title={`Remove from ${appName()} (your calendar keeps it)`}>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>

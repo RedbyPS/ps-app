@@ -70,10 +70,10 @@ await ok("sameDoc keeps the earlier object only when every field is the same", (
 // ---------- the vault uses it ----------
 await ok("core/vault.ts: rebuildDocs opens through the cache a few at a time, and lock clears it", () => {
   const v = readFileSync(new URL("../src/core/vault.ts", import.meta.url), "utf8");
-  const rb = v.slice(v.indexOf("async function rebuildDocs()"), v.indexOf("// ---------- unlock / lock ----------"));
-  assert.match(rb, /await mapPool\(list, \d+, \(\[r\]\) => decryptRow\(r, true\)\)/);
+  const rb = v.slice(v.indexOf("async function rebuildDocs("), v.indexOf("// ---------- unlock / lock ----------"));
+  assert.match(rb, /await mapPool\(list, \d+, \(\[r\]\) => decryptRow\(r, true, current\)\)/);
   assert.match(rb, /sameDoc\(snap\.docs\.get\(d\.id\)/);
-  assert.match(rb, /if \(meta !== account\) return;/, "a lock while it ran never puts the old documents back");
+  assert.match(rb, /const current = \(\) => meta === account && active\?\.\(\) !== false;/, "a lock or replaced pull never puts the old documents back");
   const lk = v.slice(v.indexOf("export function lock()"), v.indexOf("export async function signOutAndForget"));
   assert.match(lk, /opened\.clear\(\)/, "no opened copy outlives a lock");
   // PS 1.80 merge: ios and gos-perf each added a cache; ONE is left, inside the one decrypt function.

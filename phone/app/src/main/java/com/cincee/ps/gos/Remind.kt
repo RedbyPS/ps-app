@@ -398,7 +398,9 @@ class RemTime : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action != Intent.ACTION_TIME_CHANGED && i.action != Intent.ACTION_TIMEZONE_CHANGED) return
         Soundboard.restore(c.applicationContext)   // the Soundboard's timed plays follow the phone's clock too
-        val p = goAsync(); Remind.restore(c.applicationContext) { p.finish() }
+        val app = c.applicationContext
+        val p = goAsync()
+        Work.post { try { MeetingReminders.restore(app) } finally { Remind.restore(app) { p.finish() } } }
     }
 }
 /** Remind me in, the confirm button, the typed word, or a swipe, on a reminder or the test. */

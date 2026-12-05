@@ -55,10 +55,15 @@ object Receivers {
     /** 10 minutes before a call. The schedule is sealed (Keystore), so it is read on the work thread, never the main one. */
     class Alarm : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            val id = i.getStringExtra("id") ?: return
+            val step = i.getStringExtra("meetingStep")
+            val id = i.getStringExtra("id")
+            if (step == null && id == null) return
             val app = c.applicationContext
             val done = goAsync()
-            Work.post { try { Alarms.fire(app, id) } finally { done.finish() } }
+            Work.post {
+                try { if (step != null) MeetingReminders.wake(app, step) else id?.let { Alarms.fire(app, it) } }
+                finally { done.finish() }
+            }
         }
     }
 
@@ -119,7 +124,7 @@ object Receivers {
             val updated = i.action == Intent.ACTION_MY_PACKAGE_REPLACED
             val done = goAsync()
             Work.post {
-                try { Alarms.restore(app); if (updated) Updater.cleanup(app) }
+                try { MeetingReminders.restore(app); Alarms.restore(app); if (updated) Updater.cleanup(app) }
                 finally { Gym.restore(app) { done.finish() } }
             }
             Pulse.schedule(c); Quiet.sync(c); WatchService.sync(c); LiveService.sync(c); Reminds.restore(c); Fitness.restore(c); Sleep.restore(c); Remind.restore(c); Soundboard.restore(c); DayEnd.restore(c)

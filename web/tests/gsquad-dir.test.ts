@@ -39,10 +39,17 @@ ok("listing lock: one config row ever, a one-time claim, and a trigger that refu
   assert.ok(!/grant[^;]*dir_config[^;]*to (anon|authenticated)/.test(m), "no client role is granted anything");
   assert.ok(!/[0-9a-f]{64}/.test(m), "no claim hash is committed with the migration");
 });
-ok("listing lock: the hub only lists through the claim, hashes the code, and lists one slot", () => {
+ok("listing lock: claims use a hash and directory discovery reads the config without changing it", () => {
   const f = read("supabase/hub/functions/squad/index.ts");
   assert.match(f, /dirRpc\("dir_create_listed", \{[^}]*p_code_hash: await sha256hex\(args\.code\)/);
-  assert.ok(!/from\("dir_config"\)/.test(f), "the function never writes the config row itself");
+  const lookup = f.slice(f.indexOf('case "dir":'), f.indexOf('case "ask":'));
+  const readConfig = /\.from\(\s*["']dir_config["']\s*\)\s*\.select\("listed_squad"\)\s*\.eq\("id", true\)\s*\.maybeSingle\(\)/;
+  assert.match(lookup, readConfig, "discover the listed id with a read of the single config row");
+  assert.doesNotMatch(f.replace(readConfig, ""), /\.from\(\s*["']dir_config["']\s*\)/, "the hub has no additional direct access to the config row");
+  assert.doesNotMatch(lookup, /\.(?:insert|update|upsert|delete)\s*\(/, "discovery never writes");
+  assert.deepEqual([...lookup.matchAll(/(?:\bdirRpc|\bdb\.rpc)\(\s*"([^"]+)"/g)].map(([, name]) => name), ["dir_list"],
+    "discovery never calls the squad creation RPC");
+  assert.match(lookup, /gs: config\?\.listed_squad \?\? null/, "no listing returns an empty id");
   const m = read("supabase/hub/migrations/dir_001_directory.sql");
   assert.match(m, /dir_list\(\)[\s\S]*'slot', 'gsquad'/);
   assert.match(m, /if not exists \(select 1 from public\.dir_config where id and listed_squad = p_squad\) then raise exception 'unlisted'/, "only the listed squad takes asks");

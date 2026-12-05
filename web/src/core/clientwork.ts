@@ -151,6 +151,15 @@ export interface Deadline {
   title?: string | null;        // the call's name
   gone?: boolean;               // the call was cancelled in the calendar
 }
+
+/** A date picked in the regular task editor changes the deadline only. An untouched picker follows the latest copy. */
+export function editDeadlineDate(picked: string | undefined, current?: Deadline | null): Deadline | null | undefined {
+  if (picked === undefined || picked === (current?.date ?? "")) return undefined;
+  if (picked === "") return null;
+  if (!isISO(picked)) return undefined;
+  // Picking a date by hand replaces a calendar-linked deadline, as in the CRM date picker.
+  return current?.eventId ? { date: picked } : { ...current, date: picked };
+}
 /** Days between the do date and the deadline (0 = the deadline day). */
 export function gapOf(t: { doOn?: string | null; deadline?: Deadline | null }): number {
   if (!t.deadline || !isISO(t.deadline.date) || !isISO(t.doOn)) return 0;

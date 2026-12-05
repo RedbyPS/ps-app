@@ -218,6 +218,9 @@ if (check === "registry") {
     if (typeof f.name !== "string" || !f.name.trim()) hit(`features.json: "${id}" has no name`);
     if (f.since !== undefined && !VER.test(String(f.since))) hit(`features.json: "${id}" has a bad since ${JSON.stringify(f.since)}`);
     if (f.default !== undefined && f.default !== "on" && f.default !== "off") hit(`features.json: "${id}" default must be "on" or "off"`);
+    if ((id === "activity-monitor" || f.suspended !== undefined) && typeof f.suspended !== "boolean") {
+      hit(`features.json: "${id}" suspended must be a boolean`);
+    }
   }
   // Where the code asks: web feature("id"), Mac Features.on("id"), phone Features.on(ctx, "id"). Tests are left out.
   const ASKS = [

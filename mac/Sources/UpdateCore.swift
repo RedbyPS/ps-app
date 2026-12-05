@@ -525,8 +525,8 @@ struct UpdateManifest: Equatable {
                           version: version, keyword: keyword, notes: cleanNotes(p["notes"]), history: cleanHistory(p["history"]),
                           by: by, shared: by == nil ? nil : (p["shared"] as? Bool) ?? true, channel: channel)
   }
-  /// The earlier versions' notes (V1.52): a real version, plain short lines, no long dash or HTML. A bad block is
-  /// left out whole; one per version, newest first, at most 20, and at most 6 lines of 220 characters each.
+  /// The earlier versions' notes (V1.52): a real version, plain lines, no long dash or HTML. A malformed block is
+  /// left out whole; one per version, newest first, at most 20. Valid long lines are shortened for display.
   static func cleanHistory(_ x: Any?) -> [NoteBlock] {
     var seen = Set<String>(), out: [NoteBlock] = []
     for e in ((x as? [Any]) ?? []) {
@@ -535,11 +535,11 @@ struct UpdateManifest: Equatable {
       let lines = ((o["notes"] as? [Any]) ?? []).compactMap { $0 as? String }.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
       let bad = CharacterSet(charactersIn: "\u{2013}\u{2014}<>")
       guard !lines.isEmpty, lines.count == ((o["notes"] as? [Any]) ?? []).count,
-            !lines.contains(where: { $0.count > 220 || $0.rangeOfCharacter(from: bad) != nil }) else { continue }
+            !lines.contains(where: { $0.rangeOfCharacter(from: bad) != nil }) else { continue }
       let kw = (o["keyword"] as? String).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
       guard kw.rangeOfCharacter(from: bad) == nil else { continue }
       seen.insert(v)
-      out.append(NoteBlock(version: v, keyword: String(kw.prefix(30)), notes: Array(lines.prefix(6)), by: PSVersion.byName(o["by"]) == nil ? nil : o["by"] as? String))
+      out.append(NoteBlock(version: v, keyword: String(kw.prefix(30)), notes: lines.prefix(6).map(shortenNote), by: PSVersion.byName(o["by"]) == nil ? nil : o["by"] as? String))
     }
     return Array(out.sorted { PSVersion.hundredths($0.version) > PSVersion.hundredths($1.version) }.prefix(20))
   }
@@ -554,10 +554,20 @@ struct UpdateManifest: Equatable {
       && !blocks.contains(where: { $0.version == h.version }) { blocks.append(h) }
     return blocks.sorted { PSVersion.hundredths($0.version) > PSVersion.hundredths($1.version) }
   }
-  /// Patch notes as the gear menu shows them: plain lines, at most 6 of 220 characters (text, never HTML).
+  /// Patch notes as the gear menu shows them: at most 6 plain lines, each within a 220 UTF-16 unit budget.
   static func cleanNotes(_ x: Any?) -> [String] {
     ((x as? [Any]) ?? []).compactMap { $0 as? String }.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-      .filter { !$0.isEmpty }.prefix(6).map { String($0.prefix(220)) }
+      .filter { !$0.isEmpty }.prefix(6).map(shortenNote)
+  }
+
+  private static func shortenNote(_ line: String) -> String {
+    guard line.utf16.count > 220 else { return line }
+    var budget = 219   // leave room for the ellipsis
+    let prefix = line.prefix { character in
+      budget -= character.utf16.count
+      return budget >= 0
+    }
+    return prefix.trimmingCharacters(in: .whitespacesAndNewlines) + "…"
   }
   /// File names inside the Drive folder only: no "..", no absolute paths.
   static func safeFile(_ f: String) -> Bool {

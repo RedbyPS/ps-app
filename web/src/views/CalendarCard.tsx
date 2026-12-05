@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { CalEvent } from "../core/model";
 import { calendarSnap, clientViews } from "../core/select";
 import { buildMatcher } from "../core/mail";
-import { Icon, toast, useVault } from "../ui/kit";
+import { copyText, Icon, toast, useVault } from "../ui/kit";
+import { meetingCancelled, meetingHttps } from "../core/meetingreminder";
 import { calRefreshIfStale, calRefreshNow } from "../calrefresh";
 import { calLine, calStatus } from "../core/calstatus";
 import { Chevron, Collapse } from "./Accordion";
@@ -45,7 +46,7 @@ export function CalendarCard() {
   const today = dayKey(new Date(now));
   const tomorrow = dayKey(new Date(now + 864e5));
   const horizon = now + 14 * 864e5;
-  const events = snap.data.events.filter((e) => startOf(e));
+  const events = snap.data.events.filter((e) => !meetingCancelled(e) && startOf(e));
   const upcoming = events.filter((e) => (endOf(e)!.getTime() > now) && startOf(e)!.getTime() < horizon);
   const earlier = events.filter((e) => endOf(e)!.getTime() <= now).reverse();
   const group = (list: CalEvent[]) => {
@@ -63,6 +64,7 @@ export function CalendarCard() {
     const soon = !live && st.getTime() - now < 30 * 60_000 && st.getTime() > now;
     const who = e.attendees.filter((a) => !a.self);
     const client = clientOf(e);
+    const link = meetingHttps(e.link), open = meetingHttps(e.open);
     return (
       <li key={e.id + (e.start || "")} className={`cal-ev${live ? " live" : ""}`}>
         <span className="cal-time num">{e.allDay ? "All day" : <>{hm(st)}<small>{hm(en)}</small></>}</span>
@@ -77,8 +79,11 @@ export function CalendarCard() {
           </span>
         </span>
         <span className="cal-act">
-          {e.link && en.getTime() > now && <a className={`btn sm ${live || soon ? "primary" : "ghost"}`} href={e.link} target="_blank" rel="noopener noreferrer"><Icon name="link" size={14} /> Join</a>}
-          {e.open && <a className="btn quiet icon sm" href={e.open} target="_blank" rel="noopener noreferrer" aria-label={`Open ${e.title} in Google Calendar`}><Icon name="arrow" size={15} /></a>}
+          {link && en.getTime() > now && <>
+            <button type="button" className="btn quiet icon sm" title="Copy meeting link" aria-label="Copy meeting link" onClick={() => void copyText(link)}><Icon name="meetings" size={15} /></button>
+            <a className={`btn sm ${live || soon ? "primary" : "ghost"}`} href={link} target="_blank" rel="noopener noreferrer">Join</a>
+          </>}
+          {open && <a className="btn quiet icon sm" href={open} target="_blank" rel="noopener noreferrer" aria-label={`Open ${e.title} in Google Calendar`}><Icon name="arrow" size={15} /></a>}
         </span>
       </li>
     );

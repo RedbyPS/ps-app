@@ -21,6 +21,7 @@ import { settingsData, todos } from "../core/select";
 import { mailCardMessage, refreshMailCards, startMailCards } from "../mailcards";
 import { chatCardMessage, setNotePost } from "../squad/chatengine";
 import { startMeetAlerts } from "../meetwatch";
+import { clearPhoneMeetingReminders, hasNativeMeetingReminders, meetingReminderMessage, refreshMeetingReminders, startMeetingReminders } from "../meetingreminders";
 import { startDnd } from "../dnd";
 import { startSquad } from "../squad/engine";
 import { setP1Post } from "../squad/p1engine";
@@ -124,6 +125,7 @@ async function pulse(m: Record<string, unknown>) {
       await unlockOnDevice(m.username, m.auth, m.kek);
     }
     await sync();
+    refreshMeetingReminders();
     refreshMailCards();                              // a reminded email card may be due with nothing changed in the vault
     gymWake();                                       // the gym plan for the shell (and an Acknowledge waiting to be saved)
     remWake();                                       // the reminders' plan (a Yes on the Mac clears the notification here)
@@ -154,7 +156,7 @@ function sendSchedule() {
   const list = visibleEvents(meetingEvents(cal ? (cal.data as CalendarSnap).events : [], settingsData(s).calChoices), settingsData(s).meetHidden)
     .filter((e) => isMeeting(e) && Date.parse(e.end!) > now && Date.parse(e.start!) < now + 2 * 864e5)
     .slice(0, 40)
-    .map((e) => ({ id: `ms:${shortHash(e.id)}`, title: String(e.title || "Call").slice(0, 120), start: Date.parse(e.start!), end: Date.parse(e.end!) }));
+    .map((e) => ({ id: `ms:${shortHash(e.id)}`, title: hasNativeMeetingReminders() || settingsData(s).privateMode ? "" : String(e.title || "Call").slice(0, 120), start: Date.parse(e.start!), end: Date.parse(e.end!) }));
   const json = JSON.stringify(list);
   if (json === lastSchedule) return;
   lastSchedule = json;
@@ -197,6 +199,10 @@ function screenTime(m: Record<string, unknown>) {
 
 
 function onMessage(m: Record<string, unknown>) {
+  if (meetingReminderMessage(m)) {
+    if (m.type === "meetingReminderReady") sendSchedule();
+    return;
+  }
   if (localKeyMessage(m) || fileSavedMessage(m)) return;   // local first: the Keystore's answer for the local vault key (src/core/localholders.ts), a saved backup
   switch (m.type) {
     case "hello":
@@ -237,7 +243,7 @@ function onMessage(m: Record<string, unknown>) {
         void unlockOnDevice(m.username, m.auth, m.kek).then(() => { gosPost({ type: "log", text: `fingerprint sign in: ok (open ${Math.round(performance.now() - t0)} ms, ${Math.round(performance.now())} ms after the page started)` }); gosPhoneCheck(String(m.username)); }).catch((e: unknown) => {
           const msg = e instanceof Error ? e.message : "";
           gosPost({ type: "log", text: `fingerprint sign in failed: ${msg.slice(0, 120)}` });
-          if (/wrong username or passphrase|no vault keys/i.test(msg)) gosPost({ type: "remember:forget" });
+          if (/wrong username or passphrase|no vault keys/i.test(msg)) { clearPhoneMeetingReminders(); gosPost({ type: "remember:forget" }); }
         });
       }
       break;
@@ -264,7 +270,7 @@ export function startGos() {
   // Sign in once: the derived keys (never the passphrase) go to the phone's Keystore behind the fingerprint.
   setPsRememberHook((username, auth, kek) => gosPost({ type: "remember:save", username, auth, kek }));
   // V1.55: a phone signed in from the Mac and then removed there forgets its Keystore keys (core/vault.ts phoneStillLinked).
-  setOnPhoneRemoved(() => gosPost({ type: "remember:forget" }));
+  setOnPhoneRemoved(() => { clearPhoneMeetingReminders(); gosPost({ type: "remember:forget" }); });
   // The shell's own tiny vault_probe call needs the current access token (never the refresh token).
   sb.auth.onAuthStateChange((_e, session) => gosPost({ type: "session", access: session?.access_token ?? null, exp: session?.expires_at ?? 0 }));
   // Cards: client emails and meeting alerts become notifications. A lock hides PS's Mac cards; here a
@@ -276,6 +282,13 @@ export function startGos() {
   };
   let cardsOn = false, lastStatus = "", wasOpen = false;
   let lastRed: boolean | null = null;
+  const publishStatus = () => {
+    const s = vaultStore.get(), st = `${s.status}|${s.role}`;
+    if (st === lastStatus) return;
+    lastStatus = st;
+    gosPost({ type: "status", unlocked: s.status === "unlocked", busy: s.status === "busy", owner: s.role === "owner" });
+    if (s.status === "unlocked" && s.role === "owner" && phoneScreenTimeOn(state.prefs?.screenTime)) gosPost({ type: "screentime:get" });
+  };
   vaultStore.subscribe(() => {
     const s = vaultStore.get();
     // Locked on screen (the Lock button, or the website's own Lock): the next open asks for the fingerprint
@@ -283,13 +296,7 @@ export function startGos() {
     const open = s.status === "unlocked";
     if (wasOpen && s.status === "locked" && state.visible && !pulsing) gosPost({ type: "lock", byHand: true });
     if (open || s.status === "locked") wasOpen = open;
-    const st = `${s.status}|${s.role}`;
-    if (st !== lastStatus) {
-      lastStatus = st;
-      gosPost({ type: "status", unlocked: s.status === "unlocked", busy: s.status === "busy", owner: s.role === "owner" });
-      // Screen time (V1.31): the count the shell sent while the vault was still opening was not saved, so ask again now.
-      if (s.status === "unlocked" && s.role === "owner" && phoneScreenTimeOn(state.prefs?.screenTime)) gosPost({ type: "screentime:get" });
-    }
+    publishStatus();
     if (s.status === "unlocked" && s.role === "owner") {
       if (!cardsOn) {
         cardsOn = true;
@@ -316,6 +323,8 @@ export function startGos() {
       sendTasks();
     } else { lastSchedule = ""; lastTasks = ""; }
   });
+  // This subscriber follows the status subscriber, including when Pulse unlocks a headless WebView.
+  startMeetingReminders("phone", (m) => { publishStatus(); gosPost(m); }, () => state.visible);
   addEventListener("online", () => set({ online: true }));
   addEventListener("offline", () => set({ online: false }));
   gosPost({ type: "ready" });
@@ -373,7 +382,7 @@ export const gos = {
   openAppSettings: () => gosPost({ type: "perm", which: "app" }),
   checkUpdate: () => gosPost({ type: "update:check" }),
   installUpdate: () => gosPost({ type: "update:install" }),
-  forget: () => gosPost({ type: "remember:forget" }),
+  forget: () => { clearPhoneMeetingReminders(); gosPost({ type: "remember:forget" }); },
   lock: () => { gosPost({ type: "lock", byHand: true }); lock(); },
   backNone: () => gosPost({ type: "back:none" }),
 };

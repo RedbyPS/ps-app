@@ -491,11 +491,18 @@ class GymAction : BroadcastReceiver() {
 class GymRingActivity : ComponentActivity() {
     companion object {
         private val open = HashSet<GymRingActivity>()
-        fun closeAll() { open.toList().forEach { it.finish() } }
+        fun closeAll() { open.toList().filter { it.meeting == null }.forEach { it.finish() } }
         fun refreshAll() { open.toList().forEach { it.refresh() } }
+        fun refreshMeetingPrivacy() { open.toList().forEach { it.meeting?.refreshPrivacy() } }
+        fun closeMeetingCards(keys: Set<String>? = null) {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                open.toList().filter { it.meeting?.let { card -> keys == null || card.key in keys } == true }.forEach { it.finish() }
+            }
+        }
     }
     private var displayed: GymRing? = null
     private var displayedAlarms = emptyList<AlarmItem>()
+    private var meeting: MeetingRingCard? = null
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -506,11 +513,11 @@ class GymRingActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { finish() }
         })
-        refresh()
+        route(intent)
     }
 
     private fun refresh() {
-        if (isFinishing || isDestroyed) return
+        if (isFinishing || isDestroyed || meeting != null) return
         val ring = Gym.ring(this)
         if (ring == null || !Gym.ringing(this)) { finish(); return }
         val alarms = Gym.ringAlarms(this, ring)
@@ -635,8 +642,20 @@ class GymRingActivity : ComponentActivity() {
             v.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(700).withEndAction { if (!isFinishing && v.isAttachedToWindow) breathe(v) }.start()
         }.start()
     }
-    override fun onResume() { super.onResume(); refresh() }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); refresh() }
-    override fun onDestroy() { open.remove(this); super.onDestroy() }
+    override fun onResume() { super.onResume(); refresh(); meeting?.refreshPrivacy() }
+    override fun onPause() { meeting?.redact(); super.onPause() }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); route(intent) }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) meeting?.focused() else meeting?.redact()
+    }
+    private fun route(i: Intent) {
+        val wasMeeting = meeting != null
+        meeting?.dispose()
+        meeting = MeetingReminders.request(i)?.let { MeetingRingCard(this, it) }
+        if (wasMeeting) displayed = null
+        if (meeting == null) refresh() else meeting?.open()
+    }
+    override fun onDestroy() { meeting?.dispose(); open.remove(this); super.onDestroy() }
 }
 

@@ -92,7 +92,8 @@ ok("a stray or forged answer opens nothing", async () => {
 ok("the vault engine: local mode never talks to a server and signing out never deletes the local copy", async () => {
   const v = read("src/core/vault.ts");
   assert.match(v, /async function flush\(\) \{\s*if \(meta\?\.local\) return localFlush\(\);/, "saves commit on the device");
-  assert.match(v, /async function pull\(\) \{\s*if \(!meta \|\| meta\.local \|\| !navigator\.onLine\) return;/, "no pull");
+  assert.match(v, /function pull\(refresh = false\): PullRun \| null \{\s*if \(!meta \|\| meta\.local \|\| !navigator\.onLine\) return null;/, "no pull");
+  assert.match(v, /function pull\(refresh = false\)[^]*run\.done = pullNow\(run, finishBeforeInbox\);/, "only an accepted pull starts the download");
   assert.match(v, /export async function signOutAndForget\(\) \{\s*if \(meta\?\.local\) \{ lock\(\); return; \}/, "sign out keeps it");
   assert.match(v, /if \(meta\.local\) \{ await localKv\.setMany\(\[\[kMeta\(meta\.login\), meta\], \[kRows\(meta\.login\)/, "one transaction");
   assert.match(v, /if \(!meta\?\.red \|\| meta\.local\) return;\s*rtChannel = sb\.channel/, "no realtime");

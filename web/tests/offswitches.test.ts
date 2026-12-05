@@ -23,21 +23,17 @@ ok("on unless switched off: missing, true and odd values are on, only false is o
   }
 });
 
-ok("G Squad (PS 1.68 one squad for everyone): the old Off switch and a left no longer keep anyone out, only Take out does", () => {
-  assert.equal(Q.shouldJoin(false, null), true);
-  assert.equal(Q.shouldJoin(false, null, false), true, "the old Off is not read");
-  assert.equal(Q.shouldJoin(false, { v: 1, left: true }, false), true);
+ok("G Squad enrolls only after an explicit Join, with no automatic switch in Settings", () => {
+  assert.equal(Q.shouldJoin(false, null), false);
+  assert.equal(Q.shouldJoin(false, { v: 1, left: true }), false);
   assert.equal(Q.shouldJoin(false, { v: 1, removed: true }), false);
-  assert.equal(Q.shouldJoin(true, null, true), false);
-  assert.equal(Q.autoStage(null, null, false), "joining");
-  assert.equal(Q.autoStage(null, "error", false), "error");
-  assert.equal(Q.autoStage({ v: 1, left: true }, null, false), "joining");
-  assert.equal(Q.autoStage({ v: 1, removed: true }, null, false), "removed");
+  assert.equal(Q.autoStage(null, null), "off");
+  assert.equal(Q.autoStage(null, "error"), "error");
+  assert.equal(Q.autoStage({ v: 1, removed: true }, null), "removed");
   const e = rd("../src/squad/autoengine.ts");
-  assert.match(e, /function autoOn\(\) \{ return true; \}/);
   assert.doesNotMatch(e, /squadAutoJoin/);
   const v = rd("../src/views/GSquad.tsx");
-  assert.ok(!/stage === "off"|stage === "left"|Join again/.test(v), "no Join or Join again on the G Squad screen");
+  assert.match(v, /squadOp\(\{ op: "rejoin", me: name \}\)/);
   assert.ok(!/gs-auto-join/.test(rd("../src/core/settingsindex.ts")), "no Join automatically switch in Settings");
 });
 

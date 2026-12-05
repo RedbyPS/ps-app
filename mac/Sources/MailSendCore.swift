@@ -207,7 +207,7 @@ enum MailMime {
     if t.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value < 127 }) { return t }
     return "=?UTF-8?B?\(Data(t.utf8).base64EncodedString())?="
   }
-  /// "Jane Doe <person6@x.com>", the name quoted (or encoded) as needed.
+  /// "Jane Doe <person7@x.com>", the name quoted (or encoded) as needed.
   static func address(_ email: String, name: String?) -> String {
     let e = oneLine(email)
     guard let n = name.map(oneLine), !n.isEmpty, !n.contains("@") else { return e }

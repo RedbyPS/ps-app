@@ -7,8 +7,10 @@
 // anything else looks at it (PS on the Mac already dropped them at its first read). Only the whole Mac totals include them.
 import { isProtectedApp } from "./protected.ts";
 import type { EditTone } from "./editsounds.ts";
+import { ISLAND_BURST_SOUNDS } from "./islandburst.ts";
+export { burstFrames, islandBox, type Place } from "./islandburst.ts";
 
-export const ACTIVITY_FEATURE = "activity-monitor";
+export { ACTIVITY_FEATURE } from "./features.ts";
 
 // ---------- what PS on the Mac sends ----------
 /** One row's live numbers: pid, CPU % of the whole Mac, memory bytes, disk read and write per second, network received and
@@ -388,52 +390,9 @@ export function startupRows(items: unknown): StartupItem[] {
     .sort((a, b) => Number(a.off) - Number(b.off) || a.name.localeCompare(b.name));
 }
 
-// ---------- the burst out of the island ----------
-export type Place = { x: number; bottom: number; w: number; h?: number };
-/** The box the window starts from (and folds back into): the island's own shape, in the page's points. Bad numbers: null (the
- *  window then grows out of its button). */
-export function islandBox(p: unknown): { left: number; top: number; width: number; height: number } | null {
-  if (!p || typeof p !== "object") return null;
-  const { x, bottom, w, h } = p as Place;
-  if (![x, bottom, w].every((n) => typeof n === "number" && Number.isFinite(n)) || w < 20) return null;
-  const height = typeof h === "number" && Number.isFinite(h) && h > 8 ? h : 32;
-  return { left: x - w / 2, top: bottom - height, width: w, height };
-}
-
-/** The burst's keyframes (the developer: "the island stretches into a glowing frame that unfolds into the full window"). Two parts:
- *  first the island's black shape stretches sideways and only a little down (still attached at the top), then it unfolds into the
- *  window with a soft overshoot. `win`: the window's box, `isl`: the island's box. Transform only (plus round corners on the Mac),
- *  sampled along the curve; "out" is the same path backwards. Pure, so tests can hold its ends. */
-export function burstFrames(win: { left: number; top: number; width: number; height: number }, isl: { left: number; top: number; width: number; height: number },
-  dir: "in" | "out", radius = 26): { transform: string; borderRadius: string; offset: number }[] {
-  const N = 32, split = 0.36, out: { transform: string; borderRadius: string; offset: number }[] = [];
-  const back = (x: number) => { const c1 = 0.9, c3 = c1 + 1; return 1 + c3 * (x - 1) ** 3 + c1 * (x - 1) ** 2; };
-  const cx = isl.left + isl.width / 2;
-  const midW = Math.max(isl.width, win.width * 0.56), midH = Math.max(isl.height, Math.min(win.height, isl.height * 1.7));
-  for (let k = 0; k <= N; k++) {
-    const t = k / N;
-    let w: number, h: number, left: number, top: number;
-    if (t <= split) {
-      const u = easeOut(t / split);
-      w = isl.width + (midW - isl.width) * u; h = isl.height + (midH - isl.height) * u; left = cx - w / 2; top = isl.top;
-    } else {
-      const u = back((t - split) / (1 - split));
-      w = midW + (win.width - midW) * u; h = midH + (win.height - midH) * u;
-      left = (cx - midW / 2) + (win.left - (cx - midW / 2)) * u; top = isl.top + (win.top - isl.top) * u;
-    }
-    const sx = Math.max(0.001, w / win.width), sy = Math.max(0.001, h / win.height);
-    const r = t <= split ? isl.height / 2 : isl.height / 2 + (radius - isl.height / 2) * Math.min(1, (t - split) / (1 - split));
-    out.push({ transform: `translate(${(left - win.left).toFixed(2)}px, ${(top - win.top).toFixed(2)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`,
-      borderRadius: `${(r / sx).toFixed(2)}px / ${(r / sy).toFixed(2)}px`, offset: t });
-  }
-  return dir === "in" ? out : out.reverse().map((f, i) => ({ ...f, offset: i / N }));
-}
-
-// ---------- sounds (short and quiet; the Tab list's sound volume in Settings, 0 is off) ----------
-// The same numbers as mac/Sources/Sfx.swift "am-*" (PS plays them itself; the website plays these).
+// The open and close cues are shared with Settings. Keep the Activity Monitor controls on this sound table.
 export const AM_SOUNDS: Record<"am-open" | "am-close" | "am-tab" | "am-end", EditTone[]> = {
-  "am-open": [{ f: 900, to: 2400, dur: 0.26, peak: 0.05, wave: 3, at: 0 }, { f: 523.25, to: 784, dur: 0.16, peak: 0.06, wave: 0, at: 0.05 }, { f: 1568, dur: 0.22, peak: 0.035, wave: 0, at: 0.17 }],
-  "am-close": [{ f: 2200, to: 700, dur: 0.24, peak: 0.045, wave: 3, at: 0 }, { f: 784, to: 440, dur: 0.18, peak: 0.05, wave: 0, at: 0.04 }],
+  ...ISLAND_BURST_SOUNDS,
   "am-tab": [{ f: 1760, to: 1480, dur: 0.03, peak: 0.04, wave: 1, at: 0 }],
   "am-end": [{ f: 330, to: 140, dur: 0.16, peak: 0.12, wave: 0, at: 0 }, { f: 1200, to: 600, dur: 0.06, peak: 0.03, wave: 1, at: 0.01 }],
 };

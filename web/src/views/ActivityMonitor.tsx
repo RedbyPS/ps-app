@@ -16,12 +16,14 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncEx
 import { createPortal } from "react-dom";
 import { psPost, useAppIcons } from "../ps";
 import { toneSfx } from "../ui/sfx";
+import { islandBurst } from "../ui/islandburst";
+import { islandBox, type BurstBox } from "../core/islandburst";
 import { morph, reduced } from "./DimensionX";
 import { useVault } from "../ui/kit";
 import { screenTimeDays } from "../core/select";
 import {
-  AM_SOUNDS, AM_WORDS, COLUMNS, burstFrames, DEFAULT_SORT, GRAPH_POINTS, PRESSURE_WORD, SPEEDS, applySnap, bytes, canEnd, cleanCols, cleanSpeed, duration, easeAt, END_WAIT_MS, endStep, endWords,
-  graphPaths, heat, historyRows, holdOrder, islandBox, mem, nextSort, niceMax, pct, perfItems, pushPoint, rate, startupRows, tableLines, watts,
+  AM_SOUNDS, AM_WORDS, COLUMNS, DEFAULT_SORT, GRAPH_POINTS, PRESSURE_WORD, SPEEDS, applySnap, bytes, canEnd, cleanCols, cleanSpeed, duration, easeAt, END_WAIT_MS, endStep, endWords,
+  graphPaths, heat, historyRows, holdOrder, mem, nextSort, niceMax, pct, perfItems, pushPoint, rate, startupRows, tableLines, watts,
   type Col, type EndEvent, type EndState, type HistoryMsg, type Line, type MetaMap, type PerfId, type Proc, type Snap, type Sort, type Speed, type StartupItem,
 } from "../core/activitymon";
 import "./cstats.css";
@@ -70,30 +72,7 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: "history", label: AM_WORDS.tabs.history, icon: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></> },
   { id: "startup", label: AM_WORDS.tabs.startup, icon: <><path d="M12 3v8" /><path d="M7.5 6.2a7.5 7.5 0 1 0 9 0" /></> },
 ];
-const MORPH = { body: ".cs-content", tint: ".am-morph" };
-type Box = { left: number; top: number; width: number; height: number };
-/** Out of the island and back in (core/activitymon.ts burstFrames): the black island shape stretches, a glowing frame lights up, the
- *  window unfolds and its content fades in as the graphs draw themselves. All by transform and opacity on the window's own layer. */
-function burst(win: HTMLElement | null, isl: Box, dim: HTMLElement | null, dir: "in" | "out"): Promise<void> {
-  if (!win) return Promise.resolve();
-  win.getAnimations().forEach((a) => a.cancel());
-  const p = win.getBoundingClientRect();
-  const ms = dir === "in" ? 820 : 520, fill = dir === "out" ? "forwards" as const : "none" as const;
-  win.style.transformOrigin = "0 0";
-  dim?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dir === "in" ? 520 : 420, easing: "ease", fill, direction: dir === "out" ? "reverse" : "normal" });
-  const a = win.animate(burstFrames(p, isl, dir), { duration: ms, easing: "linear", fill });
-  const body = win.querySelector<HTMLElement>(".cs-content"), tint = win.querySelector<HTMLElement>(".am-morph"), frame = win.querySelector<HTMLElement>(".am-frame");
-  if (dir === "in") {
-    tint?.animate([{ opacity: 1 }, { opacity: 1, offset: 0.34 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }], { duration: ms });
-    body?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.46 }, { opacity: 1 }], { duration: ms });
-    frame?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0.95, offset: 0.62 }, { opacity: 0 }], { duration: ms + 380 });
-  } else {
-    body?.animate([{ opacity: 1 }, { opacity: 0, offset: 0.3 }, { opacity: 0 }], { duration: ms, fill });
-    tint?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.55 }, { opacity: 1 }], { duration: ms, fill });
-    frame?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 0.4 }], { duration: ms, fill });
-  }
-  return a.finished.then(() => {}, () => {});
-}
+const MORPH = { body: ".cs-content", tint: ".island-burst-tint" };
 
 /** The chart button next to Network (a Slot, so Edit mode can move it). Click opens the monitor; it never opens on hover. */
 export function ActivityButton({ speed, cols, save }: { speed?: number; cols?: string[]; save: (p: { activitySpeed?: Speed; activityCols?: string[] }) => void }) {
@@ -102,7 +81,7 @@ export function ActivityButton({ speed, cols, save }: { speed?: number; cols?: s
   phaseRef.current = phase;
   const btn = useRef<HTMLButtonElement>(null), win = useRef<HTMLElement>(null), dim = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
-  const from = useRef<Box | null>(null);
+  const from = useRef<BurstBox | null>(null);
   const [drawing, setDrawing] = useState(false);
   const startTab = useRef<Tab>("procs");
   useLayoutEffect(() => { setHost(btn.current?.closest<HTMLElement>(".tm-overlay") ?? document.body); }, []);
@@ -126,7 +105,7 @@ export function ActivityButton({ speed, cols, save }: { speed?: number; cols?: s
         if (!placed && performance.now() - t0 < 160) { raf = requestAnimationFrame(go); return; }
         const box = placed ? islandBox(am.place) : null;
         from.current = box;
-        if (box && !reduced()) burst(win.current, box, dim.current, "in");
+        if (box && win.current && !reduced()) void islandBurst(win.current, box, dim.current, "in", MORPH);
         else void morph(win.current, btn.current, dim.current, "in", MORPH);
       };
       if (win.current) win.current.style.opacity = "0";
@@ -138,7 +117,8 @@ export function ActivityButton({ speed, cols, save }: { speed?: number; cols?: s
       psPost({ type: "dimx", open: false });
       ask("close");
       const box = from.current;
-      void (box && !reduced() ? burst(win.current, box, dim.current, "out") : morph(win.current, btn.current, dim.current, "out", MORPH)).then(() => {
+      void (box && win.current && !reduced() ? islandBurst(win.current, box, dim.current, "out", MORPH) : morph(win.current, btn.current, dim.current, "out", MORPH)).then((finished) => {
+        if (finished === false) return;
         if (box) ask("folded");          // the island gulps it back
         setPhase((p) => (p === "closing" ? "closed" : p));
       });
@@ -184,8 +164,8 @@ export function ActivityButton({ speed, cols, save }: { speed?: number; cols?: s
         <div className="dx-layer cs-layer am-layer" onMouseDown={(e) => e.stopPropagation()}>
           <div ref={dim} className="cs-dim" onMouseDown={close} aria-hidden="true" />
           <section ref={win} className={`cs-win am-win${drawing ? " am-drawin" : ""}`} role="dialog" aria-modal="true" aria-label="Activity monitor">
-            <div className="am-morph" aria-hidden="true" />
-            <div className="am-frame" aria-hidden="true" />
+            <div className="island-burst-tint" aria-hidden="true" />
+            <div className="island-burst-rim" aria-hidden="true" />
             <div className="cs-glow am-glow" aria-hidden="true" />
             <div className="cs-content am-content"><Monitor start={startTab.current} onClose={close} speed={sp} cols={cleanCols(cols)} save={save} inner={inner} /></div>
           </section>

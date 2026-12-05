@@ -46,9 +46,14 @@ export function moveLeftovers(dimx: DimxItem[], tasks: Doc<Todo>[]): { dimx: Dim
   for (const c of dimx) {
     const t = byId.get(c.id);
     if (!t || t.data.done || !same(c.text, t.data.title || "")) continue;
-    const card = when(c.createdAt), task = when(t.data.createdAt);
+    // P1 vanish (4 Dec 2026): the task "arrived" at its newest write, not only when it was first made. A task put back by Undo
+    // (it keeps its old createdAt) or made Priority 1 again after the card was written was deleted as the older copy. A task
+    // with a write still on its way (pending) is never the one taken away.
+    const made = when(t.data.createdAt), wrote = when(t.updatedAt);
+    const card = when(c.createdAt), task = Number.isFinite(wrote) && (!Number.isFinite(made) || wrote > made) ? wrote : made;
     if (!Number.isFinite(card) || !Number.isFinite(task) || card === task) continue;
-    if (card > task) dropTasks.push(t.id); else dropCards.add(c.id);
+    if (card > task) { if (t.pending !== true) dropTasks.push(t.id); }
+    else dropCards.add(c.id);
   }
   return { dimx: dropCards.size ? dimx.filter((c) => !dropCards.has(c.id)) : null, tasks: dropTasks };
 }

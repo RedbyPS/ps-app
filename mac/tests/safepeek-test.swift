@@ -163,7 +163,7 @@ for (b, prof, layer, on) in builds2 {
         check("1.71-\(t)-\(cn)-protected-wins", C.blind(i) == .protected)
         check("1.71-\(t)-\(cn)-\(on ? "armed" : "never")", armedKeys(i, [], legacy: true) == (on ? [tabK] : []))
         check("1.71-\(t)-\(cn)-other-keys", armedKeys(i, otherKeys, legacy: false) == (on ? [f5, tabK] : []))
-        check("1.71-\(t)-\(cn)-list-not-card", !C.holdShowsCard(C.blind(i)))
+        check("1.71-\(t)-\(cn)-list-not-card", C.frontHold(i) == nil)
         check("1.71-\(t)-\(cn)-esc", C.wantEsc(protectedFront: pf, secureStuck: i.secureStuck, shown: true, tabOverProtected: r.tabOverProtected) == on)
       }
       // Locked or signed out never changes arming (the Inputs have no lock at all); the hold asks or shows the card.

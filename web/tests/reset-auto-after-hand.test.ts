@@ -28,6 +28,6 @@ ok("the old way: the automatic Reset after the hand one marks a daily done yeste
 ok("core/actions.ts: the automatic Reset checks again that it is due when its turn in the lane comes", () => {
   const a = readFileSync(new URL("../src/core/actions.ts", import.meta.url), "utf8");
   const body = a.slice(a.indexOf("async function resetTodosNow"), a.indexOf("const plan = planReset", a.indexOf("async function resetTodosNow")));
-  assert.match(body, /opts\.auto && !autoResetDue\(/, "a waiting automatic Reset runs even after a hand Reset closed the day");
+  assert.match(body, /opts\.auto && \(!autoResetDue\(/, "a waiting automatic Reset checks whether a hand Reset already closed the day");
 });
 console.log(`${n} passed`);

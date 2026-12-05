@@ -692,6 +692,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
   }
   private func startRing(_ p: SbMath.Plan, _ f: URL) {
+    guard !DND.shared.sleepSilencesSounds else { return }
     if ring != nil { stopRing("replaced") }   // never two at once
     SleepSound.shared.stopTest()
     ringGen += 1

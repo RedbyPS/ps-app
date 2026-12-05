@@ -151,15 +151,14 @@ final class SleepSound: NSObject {
   var deliver: ((String) -> Void)?
   /// Set by main.swift: the Tab list steps aside for the Open panel.
   var beforePanel: () -> Void = {}
-  var volumeGet: () -> (volume: Float, muted: Bool)? = { SleepHW.volume() }
-  var volumeSet: (Float, Bool) -> Void = { SleepHW.setVolume($0, muted: $1) }
   private let q = DispatchQueue(label: "ps.sleep.sound", qos: .utility)
   private let test = UpdatePaths.test
-  private var player: AVAudioPlayer?
-  private var saved: (volume: Float, muted: Bool)?
+  private let playback = SleepPlayback()
+  private var previewLease: UUID?
   private var testEnd: DispatchWorkItem?
   private var testGen = 0
-  private var builtIns: [String: Data] = [:]
+  private static let softData = AlarmMath.wav(AlarmMath.builtIn("soft"), rate: Int(AlarmMath.rate))
+  private static let alarmData = AlarmMath.wav(AlarmMath.builtIn("alarm"), rate: Int(AlarmMath.rate))
   private(set) var testing = false
 
   /// PS's own folder (a test copy: a folder of its own under the temporary folder, never the real one).
@@ -179,10 +178,7 @@ final class SleepSound: NSObject {
   /// The Annoying 15 min reminders ask with own false: their own sounds are their own (Reminders.swift).
   func ringData(_ kind: String, own useOwn: Bool = true) -> Data {
     if useOwn, own() != nil, let d = try? Data(contentsOf: ownFile), d.count > 44 { return d }
-    if let d = builtIns[kind] { return d }
-    let d = AlarmMath.wav(AlarmMath.builtIn(kind), rate: Int(AlarmMath.rate))
-    builtIns[kind] = d
-    return d
+    return kind == "alarm" ? Self.alarmData : Self.softData
   }
 
   // MARK: the bridge
@@ -277,7 +273,7 @@ final class SleepSound: NSObject {
   func startTest(style: String, level: Double, ms: Double, track: String? = nil) {
     stopTest(silent: true)
     let spec = WakeRules.spec(style)
-    guard spec.sound != "none" else { send(); return }
+    guard spec.sound != "none", !DND.shared.sleepSilencesSounds else { send(); return }
     testing = true; testGen += 1
     let gen = testGen, to = Float(AlarmMath.ringLevel(loud: spec.loud, level: level))
     psLog("PS sleep: test \(style) at \(Int(to * 100))%")
@@ -286,30 +282,80 @@ final class SleepSound: NSObject {
     DispatchQueue.main.asyncAfter(deadline: .now() + ms / 1000, execute: end)
     send()
     if test { return }   // a test copy: no sound, no volume
-    q.async { [self] in
-      let old = volumeGet()
-      volumeSet(to, false)
-      DispatchQueue.main.async { [self] in
-        guard testing, gen == testGen else { if let old { q.async { self.volumeSet(old.volume, old.muted) } }; return }
-        if saved == nil { saved = old }
-        if let track, let f = AlarmListStore.shared.listFile(track), let p = try? AVAudioPlayer(contentsOf: f) {
-          player = p; p.numberOfLoops = 0   // a playlist file plays from its start (Test, Preview)
-        } else {
-          player = try? AVAudioPlayer(data: ringData(spec.sound))
-          player?.numberOfLoops = -1
+    previewLease = AlarmOutputLease.shared.acquire(owner: .sleepPreview, volume: to, onPreempt: { [weak self] in
+      self?.stopTest()
+    }) { [weak self] token, _ in
+      guard let self, self.testing, gen == self.testGen, self.previewLease == token else { return }
+      self.playback.start({
+        if let track, let file = AlarmListStore.shared.listFile(track), let p = try? AVAudioPlayer(contentsOf: file) {
+          return SleepPlayback.Item(player: p, loop: false, volume: 1)
         }
-        player?.volume = 1
-        player?.play()
+        guard let p = try? AVAudioPlayer(data: self.ringData(spec.sound)) else { return nil }
+        return SleepPlayback.Item(player: p, loop: true, volume: 1)
+      }, ready: { _, _ in }) { [weak self] in
+        guard let self, self.testGen == gen else { return }
+        self.stopTest()
       }
     }
+    if previewLease == nil { stopTest() }
   }
   /// Stop (the page's Stop or Esc), the time up, Sleep mode opening or an alarm ringing: quiet, and the volume back.
   func stopTest(silent: Bool = false) {
     testEnd?.cancel(); testEnd = nil
-    player?.stop(); player = nil
-    if let v = saved { saved = nil; q.async { [self] in volumeSet(v.volume, v.muted) } }
+    playback.stop()
+    if let token = previewLease { previewLease = nil; AlarmOutputLease.shared.release(token) }
     let was = testing
     testing = false; testGen += 1
     if was && !silent { send() }
+  }
+}
+
+/// Alarm and preview playback run on one queue so a cancelled preview stops before the alarm begins.
+final class SleepPlayback {
+  struct Item {
+    let player: AVAudioPlayer
+    let loop: Bool
+    let volume: Float
+    var fade = 0
+    var limit = SleepRules.ringFor
+  }
+  private static let q = DispatchQueue(label: "ps.sleep.playback", qos: .userInitiated)
+  private let lock = NSLock()
+  private var token: UUID?
+  private var player: AVAudioPlayer?
+  private var ending: DispatchWorkItem?
+
+  private func isCurrent(_ id: UUID) -> Bool {
+    lock.lock(); defer { lock.unlock() }; return token == id
+  }
+
+  func start(_ load: @escaping () -> Item?, ready: @escaping (Int, Double) -> Void, ended: @escaping () -> Void) {
+    let id = UUID()
+    lock.lock(); token = id; lock.unlock()
+    let finish = { DispatchQueue.main.async { if self.isCurrent(id) { ended() } } }
+    Self.q.async { [self] in
+      guard isCurrent(id) else { return }
+      guard let item = load() else { finish(); return }
+      let p = item.player
+      p.numberOfLoops = item.loop ? -1 : 0
+      p.volume = item.volume
+      p.prepareToPlay()
+      guard isCurrent(id) else { return }
+      player = p
+      guard p.play() else { finish(); return }
+      DispatchQueue.main.async { if self.isCurrent(id) { ready(item.fade, item.limit) } }
+      if !item.loop {
+        let end = DispatchWorkItem(block: finish)
+        ending = end
+        Self.q.asyncAfter(deadline: .now() + p.duration, execute: end)
+      }
+    }
+  }
+
+  func setVolume(_ volume: Float) { Self.q.async { [self] in player?.volume = volume } }
+
+  func stop() {
+    lock.lock(); token = nil; lock.unlock()
+    Self.q.async { [self] in ending?.cancel(); ending = nil; player?.stop(); player = nil }
   }
 }

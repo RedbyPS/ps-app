@@ -40,7 +40,8 @@ ok("settings ids stay unique", new Set(SETTINGS.map((e) => e.id)).size === SETTI
 // ---- which steps a person gets
 const allOn = (where: TourFacts["where"], over: Partial<TourFacts> = {}): TourFacts => ({ where, on: () => true, owner: true, mail: true, ...over });
 const titles = (f: TourFacts) => tourSteps(f).map((s) => s.title);
-ok("Mac with everything on: all but the phone's Edit mode, in order", titles(allOn("mac")).join("|") === TOUR_STEPS.filter((s) => !s.on || s.on.includes("mac")).map((s) => s.title).join("|") && !titles(allOn("mac")).includes("Edit mode on your phone"));
+ok("Mac tour skips phone Edit mode and the suspended monitor", titles(allOn("mac")).join("|") === TOUR_STEPS
+  .filter((s) => (!s.on || s.on.includes("mac")) && !s.ids.includes("activity-monitor")).map((s) => s.title).join("|"));
 ok("phone: no Mac only steps, no Posture or Checklist, has Edit mode", (() => { const t = titles(allOn("phone")); return !t.includes("Proton Mail") && !t.includes("Stacked notifications") && !t.includes("Posture reminder") && !t.includes("Checklist reminder") && t.includes("Edit mode on your phone"); })());
 ok("website: no Mac only steps and no phone Edit mode", (() => { const t = titles(allOn("web")); return !t.includes("Proton Mail") && !t.includes("Stacked notifications") && !t.includes("Edit mode on your phone") && t.includes("Posture reminder"); })());
 ok("a feature that is off skips only its own step", (() => { const t = titles(allOn("mac", { on: (id) => id !== "receipts" })); return !t.includes("Receipts and Purchases") && t.includes("Fuller history") && t.length === titles(allOn("mac")).length - 1; })());
@@ -88,7 +89,7 @@ ok("Show the tour again: with its record gone it is eligible again", (() => { co
 
 // ---- the four old intros are folded in
 const s2 = retireFolded(markShown(active(), TOUR_ID, T0), T0);
-ok("running the tour marks every 1.65 intro done", TOUR_FOLDS.every((id) => s2.recs[id]?.closed === true) && TOUR_FOLDS.length === 10);
+ok("running the tour marks available 1.65 intros done", TOUR_FOLDS.filter((id) => id !== "activity-monitor-165").every((id) => s2.recs[id]?.closed === true) && !s2.recs["activity-monitor-165"]);
 ok("none of them can show on its own after that", INTROS.filter((d) => TOUR_FOLDS.includes(d.id)).every((d) => !eligible(d, s2, facts(), T0 + 90 * GAP_MS)));
 ok("other intros are left alone", !s2.recs["whatsapp"] && !s2.recs["squad-p1"]);
 ok("folding is safe twice", JSON.stringify(retireFolded(s2, T0 + 5)) === JSON.stringify(s2) || TOUR_FOLDS.every((id) => retireFolded(s2, T0 + 5).recs[id]?.closed));

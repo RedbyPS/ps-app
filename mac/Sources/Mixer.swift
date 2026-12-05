@@ -40,6 +40,7 @@ struct MixApp { let pid: pid_t; let bundle: String; let name: String; let regula
 protocol MixTap: AnyObject { func stop() }
 protocol MixBackend: AnyObject {
   func processes() -> [MixProc]
+  func isPlaying(_ process: MixProc) -> Bool
   func outputDevices() -> [MixDevice]
   func defaultOutput() -> MixDevice?
   /// The app a process belongs to (macOS's responsible process), or nil.
@@ -147,6 +148,7 @@ final class Mixer {
   private var open = false
   private var permission = "unknown"
   private var asked = false                       // the explanation was shown and the developer said go
+  private var sleepQuiet = false                  // temporary gain override, never written to mixer.levels
   private var pendingWhileAsking: [(String, Level)] = []
   private var timer: DispatchSourceTimer?
   private var quietSince: [String: Date] = [:]    // a tapped app that stopped playing, since when
@@ -190,6 +192,20 @@ final class Mixer {
     d.set(asked, forKey: "mixer.asked")
   }
 
+  /// Sleep uses the same taps as the mixer. Never ask for recording permission while the clock is up.
+  func setSleepQuiet(_ quiet: Bool, done: ((Bool) -> Void)? = nil) {
+    q.async { [self] in
+      guard let backend else { DispatchQueue.main.async { done?(false) }; return }
+      sleepQuiet = quiet
+      if quiet { permission = backend.permission() }
+      refresh()
+      let available: Bool
+      if #available(macOS 14.2, *) { available = permission == "ok" }
+      else { available = false }
+      DispatchQueue.main.async { done?(available) }
+    }
+  }
+
   // ---------- the apps making sound ----------
   /// GOLDEN RULE: 1Password and Signal never get past here, by the process or by its app. PS itself neither.
   private func excluded(_ s: String) -> Bool { Protected.matches(s) || s.lowercased().hasPrefix("com.cincee.ps") }
@@ -204,7 +220,7 @@ final class Mixer {
       var g = next[key] ?? groups[key] ?? Group(key: key, bundle: a.bundle, name: a.name + (tag.map { " (\($0))" } ?? ""), pid: a.pid, tag: tag, objects: [], playing: false, lastPlayed: nil)
       if next[key] == nil { g.objects = []; g.playing = false }
       g.objects.append(p.object)
-      if p.playing { g.playing = true; g.lastPlayed = Date() }
+      if backend.isPlaying(p) { g.playing = true; g.lastPlayed = Date() }
       g.pid = a.pid
       next[key] = g
       if icons[key] == nil, let i = backend.icon(a.pid) { icons[key] = i }
@@ -224,22 +240,25 @@ final class Mixer {
     let def = backend.defaultOutput()
     let physical = physicalOutput()
     var want: [String: (objects: [AudioObjectID], device: String)] = [:]
+    var watched: [AudioObjectID] = []
     if permission == "ok" {
       for (k, g) in groups {
-        guard let l = levels[k], l.gain != 1 || l.muted || l.hide, cant[k] == nil, !g.objects.isEmpty else { continue }
-        backend.watchPlaying(g.objects)
+        let l = levels[k] ?? Level()
+        guard sleepQuiet || l.gain != 1 || l.muted || l.hide, cant[k] == nil, !g.objects.isEmpty else { continue }
+        watched.append(contentsOf: g.objects)
         // Only while it plays, or for quietHold seconds after (no IO, so the Mac can sleep).
         guard g.playing || (taps[k] != nil && quietSince[k].map { Date().timeIntervalSince($0) < quietHold } ?? true) else { continue }
         guard let dev = l.hide ? physical : def?.uid else { continue }
         want[k] = (g.objects, dev)
       }
     }
+    backend.watchPlaying(watched)
     for (k, t) in taps where want[k] == nil || want[k]!.objects != t.objects || want[k]!.device != t.device {
       t.tap.stop(); taps[k] = nil
     }
     for (k, w) in want where taps[k] == nil {
       let l = levels[k] ?? Level()
-      let v = MixVoice(gain: l.muted ? 0 : l.gain)
+      let v = MixVoice(gain: sleepQuiet || l.muted ? 0 : l.gain)
       MixRefusal.last = ""
       if let tap = backend.startTap(w.objects, deviceUID: w.device, voice: v) {
         taps[k] = Tapped(tap: tap, voice: v, device: w.device, objects: w.objects, started: Date(), rate: backend.sampleRate(w.device))
@@ -248,7 +267,7 @@ final class Mixer {
         cant[k] = Date(); psLog("PS mixer: could not adjust \(groups[k]?.name ?? k)\(MixRefusal.last.isEmpty ? "" : ", macOS refused the \(MixRefusal.last)")")
       }
     }
-    for (k, t) in taps { let l = levels[k] ?? Level(); t.voice.setGain(l.muted ? 0 : l.gain) }
+    for (k, t) in taps { let l = levels[k] ?? Level(); t.voice.setGain(sleepQuiet || l.muted ? 0 : l.gain) }
   }
   /// The physical device for "Keep out of recordings": the default output when it is real; the real
   /// device inside a multi-output; else the first real output (Bluetooth, then built in).
@@ -273,7 +292,7 @@ final class Mixer {
 
   // ---------- every second: safety, meters ----------
   private func tick() {
-    if testDir == nil && LowPower.shared.asleep("mixer") { return }   // PS 1.65 Low power mode: no audio taps are read while asleep
+    if !sleepQuiet && testDir == nil && LowPower.shared.asleep("mixer") { return }
     let now = Date()
     // The output device changed its sample rate (AirPods switching modes): rebuild those taps.
     var rebuilt = false
@@ -286,8 +305,9 @@ final class Mixer {
       if age > 1.5 && t.voice.callbacks == 0 { fail(k, "the tap never ran"); continue }
       if age > 4, groups[k]?.playing == true, !t.voice.heardSound { fail(k, "silent while playing (protected audio)"); continue }
     }
-    cant = cant.filter { now.timeIntervalSince($0.value) < 120 }        // tried again after two minutes, or on the next slider move
-    if open { refresh() }                                                // who is playing, and the meters, while the pop-up is open
+    let refused = cant.count
+    cant = cant.filter { now.timeIntervalSince($0.value) < 120 }
+    if open || (sleepQuiet && refused != cant.count) { refresh() }
   }
   private func fail(_ k: String, _ why: String) {
     taps[k]?.tap.stop(); taps[k] = nil
@@ -397,10 +417,14 @@ final class CoreAudioMix: MixBackend {
   }
 
   func processes() -> [MixProc] {
-    ids(Self.sys, kAudioHardwarePropertyProcessObjectList).map { o in
-      MixProc(object: o, pid: get(o, kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal, pid_t(0)), bundle: string(o, kAudioProcessPropertyBundleID),
-              playing: get(o, kAudioProcessPropertyIsRunningOutput, kAudioObjectPropertyScopeGlobal, UInt32(0)) != 0)
+    ids(Self.sys, kAudioHardwarePropertyProcessObjectList).compactMap { o in
+      let bundle = string(o, kAudioProcessPropertyBundleID)
+      guard !Protected.matches(bundle), !bundle.lowercased().hasPrefix("com.cincee.ps") else { return nil }
+      return MixProc(object: o, pid: get(o, kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal, pid_t(0)), bundle: bundle, playing: false)
     }
+  }
+  func isPlaying(_ p: MixProc) -> Bool {
+    get(p.object, kAudioProcessPropertyIsRunningOutput, kAudioObjectPropertyScopeGlobal, UInt32(0)) != 0
   }
   func outputDevices() -> [MixDevice] {
     ids(Self.sys, kAudioHardwarePropertyDevices).compactMap { d in
@@ -431,7 +455,8 @@ final class CoreAudioMix: MixBackend {
   func app(of pid: pid_t) -> MixApp? {
     var r = responsible?(pid) ?? pid
     if r <= 0 { r = pid }
-    guard let a = NSRunningApplication(processIdentifier: r) ?? NSRunningApplication(processIdentifier: pid), let b = a.bundleIdentifier else { return nil }
+    guard let a = NSRunningApplication(processIdentifier: r) ?? NSRunningApplication(processIdentifier: pid),
+          let b = a.bundleIdentifier, !Protected.matches(b) else { return nil }
     return MixApp(pid: a.processIdentifier, bundle: b, name: a.localizedName ?? b, regular: a.activationPolicy == .regular)
   }
   func instanceTag(_ pid: pid_t) -> String? {
@@ -485,17 +510,21 @@ final class CoreAudioMix: MixBackend {
   private var listening = false
   private let listenQ = DispatchQueue(label: "PS mixer listen")
   private var change: (() -> Void)?
-  private var watchedProcs: Set<AudioObjectID> = []    // the mixer's queue only
+  private var watchedProcs: [AudioObjectID: AudioObjectPropertyListenerBlock] = [:] // mixer's queue only
   /// The processes of an app with a level set say when they start or stop playing, so its tap starts
   /// within tens of milliseconds and the mixer hears it go quiet. Only apps PS may adjust are ever
   /// passed here (1Password, Signal and PS never are). Listening only.
   func watchPlaying(_ list: [AudioObjectID]) {
     guard change != nil else { return }
-    let alive = Set(ids(Self.sys, kAudioHardwarePropertyProcessObjectList))
-    watchedProcs.formIntersection(alive)                 // gone processes are forgotten (their listeners go with the object)
-    for o in list where !watchedProcs.contains(o) {
-      var a = addr(kAudioProcessPropertyIsRunningOutput)
-      if AudioObjectAddPropertyListenerBlock(o, &a, listenQ, { [weak self] _, _ in self?.change?() }) == noErr { watchedProcs.insert(o) }
+    let wanted = Set(list)
+    var a = addr(kAudioProcessPropertyIsRunningOutput)
+    for (o, listener) in watchedProcs where !wanted.contains(o) {
+      AudioObjectRemovePropertyListenerBlock(o, &a, listenQ, listener)
+      watchedProcs[o] = nil
+    }
+    for o in wanted where watchedProcs[o] == nil {
+      let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.change?() }
+      if AudioObjectAddPropertyListenerBlock(o, &a, listenQ, listener) == noErr { watchedProcs[o] = listener }
     }
   }
   func onChange(_ f: @escaping () -> Void) {
@@ -567,6 +596,7 @@ final class FakeMix: MixBackend {
   private(set) var started: [Tap] = []
   private var change: (() -> Void)?
   func processes() -> [MixProc] { procs }
+  func isPlaying(_ p: MixProc) -> Bool { p.playing }
   func outputDevices() -> [MixDevice] { devices }
   func defaultOutput() -> MixDevice? { devices.first { $0.uid == defaultUID } }
   func app(of pid: pid_t) -> MixApp? { apps[pid] }
@@ -594,7 +624,7 @@ final class FakeMix: MixBackend {
     for _ in 0..<times { v.render(&il, &ol) }
   }
   private(set) var watched: Set<AudioObjectID> = []
-  func watchPlaying(_ objects: [AudioObjectID]) { watched.formUnion(objects) }
+  func watchPlaying(_ objects: [AudioObjectID]) { watched = Set(objects) }
   func onChange(_ f: @escaping () -> Void) { change = f }
   func changed() { change?() }
   func runningBundles() -> Set<String> { running }

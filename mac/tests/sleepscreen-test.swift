@@ -43,6 +43,11 @@ ok("Sleep dim: hover darkens, input wakes until leaving, ring or authentication 
     && SleepRules.dimNext(woke, onButton: false, input: false, allowed: true) == idle
     && SleepRules.dimNext(dark, onButton: true, input: false, allowed: false) == idle
 }
+ok("Display wake and unlock latch the hover until the pointer leaves") {
+  let resumed = SleepRules.dimResumed
+  return SleepRules.dimNext(resumed, onButton: true, input: false, allowed: true) == resumed
+    && SleepRules.dimNext(resumed, onButton: false, input: false, allowed: true) == SleepRules.DimState()
+}
 ok("the pointer hides after the chosen seconds, never with 0") {
   !SleepRules.pointerHides(secs: 3, stillFor: 2_999) && SleepRules.pointerHides(secs: 3, stillFor: 3_000)
   && !SleepRules.pointerHides(secs: 0, stillFor: 9_999_999)
@@ -142,8 +147,11 @@ ok("an older page's plan still works: no styles, no timer, the fallback suggesti
   let p = SleepPlanN.parse(["since": 1000, "rings": [["id": "a", "at": 5000, "label": "07:00"]]] as [String: Any])!
   return p.rings[0].style == "chime" && p.rings[0].from == 5000 && p.timer == nil && p.wakeIn.count == 7 && p.wave == "#4f7cff"
 }
-ok("a test copy never touches the real volume or brightness") {
-  SleepSystem.test.volumeGet() == nil && SleepSystem.test.brightGet(1) == nil
+ok("a test copy never touches the real display, audio or brightness") {
+  var slept = true, quiet = true
+  SleepSystem.test.sleepDisplays { slept = $0 }
+  SleepSystem.test.quietAudio(true) { quiet = $0 }
+  return !slept && !quiet && SleepSystem.test.brightGet(1) == nil
 }
 ok("the analogue face (V1.43): parsed and checked, sized by the slider, the hands' angles, the labels") {
   let l = SleepPlanN.Look.parse(["face": "analogue", "dial": "roman", "hand": "none", "ink": "#112233", "handInk": "#FF0000", "digi": false])
@@ -231,8 +239,7 @@ ok("V1.44 Test in a test copy: says it plays, never plays or touches the volume,
   let snd = SleepSound.shared
   var lines: [String] = []
   snd.deliver = { lines.append($0) }
-  var vol: [String] = []
-  snd.volumeSet = { v, m in vol.append("\(v) \(m)") }
+  let volumeRequests = AlarmOutputLease.shared.requests
   _ = snd.handle("sleep:test", ["style": "chime", "level": 0.5, "ms": 1000])
   let on = snd.testing
   _ = snd.handle("sleep:testStop", [:])
@@ -242,7 +249,45 @@ ok("V1.44 Test in a test copy: says it plays, never plays or touches the volume,
   _ = snd.handle("sleep:test", ["style": "loud", "level": 0.2, "ms": 1000])
   let until = Date().addingTimeInterval(3)
   while snd.testing && Date() < until { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
-  return on && off && light && !snd.testing && vol.isEmpty && lines.contains { $0.contains("\"testing\":true") } && lines.last?.contains("\"testing\":false") == true
+  return on && off && light && !snd.testing && AlarmOutputLease.shared.requests == volumeRequests
+    && lines.contains { $0.contains("\"testing\":true") } && lines.last?.contains("\"testing\":false") == true
+}
+ok("Sleep quiet blocks alarm preview") {
+  let snd = SleepSound.shared
+  DND.shared.sleepSilencesSounds = true
+  defer { DND.shared.sleepSilencesSounds = false }
+  snd.startTest(style: "loud", level: 1, ms: 1000)
+  return !snd.testing
+}
+
+ok("Sleep quiet shares mixer taps, follows output, and keeps the person's mixer levels") {
+  let mixer = Mixer(), fake = FakeMix()
+  let regular = MixApp(pid: 10, bundle: "test.regular", name: "Regular", regular: true)
+  let other = MixApp(pid: 20, bundle: "test.other", name: "Other", regular: true)
+  let protected = MixApp(pid: 30, bundle: "test.protected", name: "Protected fixture", regular: true)
+  let alarm = MixApp(pid: 40, bundle: "com.cincee.ps", name: "PS", regular: true)
+  fake.apps = [10: regular, 20: other, 30: protected, 40: alarm]
+  fake.procs = [regular, other, protected, alarm].map { MixProc(object: UInt32($0.pid), pid: $0.pid, bundle: $0.bundle, playing: true) }
+  fake.devices = ["speakers", "headphones"].enumerated().map { MixDevice(id: UInt32($0.offset + 100), uid: $0.element, name: $0.element, transport: 0, subUIDs: []) }
+  fake.defaultUID = "speakers"; fake.perm = "ok"
+  mixer.start(testDir: "unused-mixer-fixture", backend: fake); mixer.syncForTest()
+  mixer.handle(["op": "gain", "key": regular.bundle, "value": 0.6]); mixer.syncForTest()
+  let normalTap = fake.started.last
+  mixer.setSleepQuiet(true); mixer.setSleepQuiet(true); mixer.syncForTest()
+  let quiet = mixer.voice(regular.bundle)?.gain == 0 && mixer.voice(other.bundle)?.gain == 0
+    && fake.started.count == 2 && normalTap?.stopped == false
+    && fake.started.allSatisfy { !$0.objects.contains(30) && !$0.objects.contains(40) }
+  fake.defaultUID = "headphones"; fake.changed(); mixer.syncForTest()
+  let followed = normalTap?.stopped == true && mixer.tapDevices.values.allSatisfy { $0 == "headphones" }
+  mixer.handle(["op": "gain", "key": regular.bundle, "value": 0.8]); mixer.syncForTest()
+  let stillQuiet = mixer.voice(regular.bundle)?.gain == 0
+  mixer.setSleepQuiet(false); mixer.setSleepQuiet(false); mixer.syncForTest()
+  let restored = mixer.voice(regular.bundle)?.gain == 0.8 && mixer.voice(other.bundle) == nil
+    && mixer.level(regular.bundle)?.gain == 0.8 && mixer.level(other.bundle) == nil
+  fake.perm = "denied"
+  let starts = fake.started.count
+  mixer.setSleepQuiet(true); mixer.syncForTest()
+  return quiet && followed && stillQuiet && restored && fake.started.count == starts && mixer.tapDevices.isEmpty && fake.perm == "denied"
 }
 
 // V1.47 alarm playlists (Sources/AlarmList.swift; the page's rules are in web core/alarmlist.ts).

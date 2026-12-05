@@ -3,6 +3,8 @@
 // panel's own settings (a Meetings panel's own calendar), buttons dragged out of a panel and back in, and the
 // migration of a layout from before V1.55 with nothing lost.
 import assert from "node:assert/strict";
+import { ACTIVITY_FEATURE } from "../src/core/features.ts";
+import { setBuildForTests } from "../src/core/profile.ts";
 import {
   MAIN_PAGE, MAX_EXTRA, SIZE_MAX, SIZE_MIN, SLOTS, addPanel, canHide, cfgOf, cleanLayout, cleanLayoutOp, dropPage, emptyLayout, gallery, hideSlot,
   isDefault, kindOf, moveSlot, onPage, outOf, pageOf, pullOut, pushIn, putOnPage, removeCopy, resetLayout, sameLayout, setCfg, setSize, sizeOf,
@@ -132,15 +134,26 @@ ok("removing: the original goes to the gallery as removed; a copy goes for good;
   assert.equal(g.here, 1);
   assert.ok(canHide(c.id!) && !canHide("gear"));
 });
-ok("the gallery lists every panel and button always, the developer's own only for him, the gear and Tab and Lock never", () => {
-  const g = gallery(emptyLayout(), MAIN_PAGE, false, true);
-  const kinds = new Set(g.map((x) => x.kind));
-  for (const s of SLOTS) {
-    if (s.off || s.keep || s.red) assert.ok(!kinds.has(s.id), s.id);
-    else assert.ok(kinds.has(s.id), s.id);
+ok("the gallery hides a suspended Activity Monitor and restores its existing placement when enabled", () => {
+  const activity = { id: ACTIVITY_FEATURE, name: "Activity monitor", owner: "jan", scope: "shared", since: "1.65", parts: ["web", "mac"], default: "on" };
+  const copy = "activity.old1", position = { x: 0.5, y: 0.5, w: 100, h: 30 };
+  const l = cleanLayout({ ...emptyLayout(), extra: [copy], page: { [copy]: P2 }, pos: { [copy]: position } });
+  try {
+    for (const suspended of [true, false]) {
+      setBuildForTests({ features: [{ ...activity, suspended }] });
+      const kinds = new Set(gallery(l, P2, false, true).map((x) => x.kind));
+      for (const s of SLOTS) {
+        assert.equal(kinds.has(s.id), !(s.off || s.keep || s.red || (s.id === "activity" && suspended)), s.id);
+      }
+      assert.equal(onPage(l, P2, false, pages).includes(copy), !suspended);
+      assert.equal(!!addPanel(l, "activity", P2, AT, undefined, rnd).id, !suspended);
+      assert.deepEqual(cleanLayout(l).pos[copy], position, "suspension preserves the saved copy");
+      assert.ok(gallery(l, MAIN_PAGE, true, true).some((x) => x.kind === "brief"));
+      assert.ok(!gallery(l, MAIN_PAGE, true, false).some((x) => x.kind === "islandsw"), "the island switch only in PS on a Mac");
+    }
+  } finally {
+    setBuildForTests(undefined);
   }
-  assert.ok(gallery(emptyLayout(), MAIN_PAGE, true, true).some((x) => x.kind === "brief"));
-  assert.ok(!gallery(emptyLayout(), MAIN_PAGE, true, false).some((x) => x.kind === "islandsw"), "the island switch only in PS on a Mac");
 });
 ok("there is a limit on copies, and a cleaned record never names a copy that does not exist", () => {
   let l = emptyLayout();

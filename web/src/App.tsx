@@ -59,6 +59,7 @@ import { programFromPlan, type PlanIn } from "./fitness/lib";
 import { lpClear, lpInterval } from "./core/lowpower.ts";
 import { startLowPower } from "./lowpower";
 import { saveBeforeLeaving } from "./core/savenow";
+import { WebMeetingReminder } from "./views/WebMeetingReminder";
 
 // V1.44 Add friend: a scanned QR code opens cincee.com/client/#add=... (or #ask=...). Read it before anything else
 // looks at the address (the hash router would take it for a page), keep it, and take the key out of the address bar.
@@ -771,6 +772,7 @@ function OwnerShell() {
       </header>
       <main className="page wrap" key={page}><WebUpdateBanner /><Wait>{body}</Wait></main>
       <NotesDock />
+      {import.meta.env.MODE !== "gos" && <WebMeetingReminder />}
       {/* Holding Tab in the browser (V1.44): the developer's own, and not on To-do, which is the list already. Everyone else has
           the list on To-do, with the keyboard's Tab left for moving between buttons. */}
       {red && page !== "todo" && <TaskMap />}

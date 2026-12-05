@@ -9,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -46,6 +47,33 @@ class BridgeTest {
         // Anything new or unknown defaults to the bridge thread, never the main thread.
         assertEquals(On.BRIDGE, BridgeRoutes.of("something:new"))
         assertEquals(On.BRIDGE, BridgeRoutes.of(""))
+    }
+
+    @Test fun `biometric key loss and Forget share the local meeting wipe`() {
+        fun source(name: String) = File("src/main/java/com/cincee/ps/gos/$name.kt").readText()
+        val unlock = source("MainActivity").substringAfter("fun rememberUnlock()").substringBefore("fun signCmd(")
+        assertEquals(2, Regex("KeyPermanentlyInvalidatedException\\) \\{\\s*forgetInvalidatedSignIn\\(app\\)").findAll(unlock).count())
+        assertTrue(unlock.substringAfter("private fun forgetInvalidatedSignIn(").contains("Remember.forget(app)"))
+
+        val forget = source("Background").substringAfter("fun forget(c: Context)").substringBefore("object Session")
+        assertTrue(forget.contains("StayAhead.drop()"))
+        assertTrue(forget.contains("WebHost.forgetMeetingIdentity(c)"))
+        val host = source("WebHost")
+        assertTrue(host.substringAfter("\"remember:forget\" ->").substringBefore("\"localkey:get\"").contains("Remember.forget(c)"))
+        assertTrue(source("Nuke").substringAfter("fun run(c: Context)").substringBefore("fun stop(").contains("Remember.forget(c)"))
+        val wipe = host.substringAfter("internal fun forgetMeetingIdentity(").substringBefore("private fun setMeetingAccess(")
+        assertTrue(wipe.contains("setMeetingAccess(null, false)"))
+        assertTrue(wipe.contains("MeetingReminders.clear(c, activateNative)"))
+        assertTrue(wipe.contains("Alarms.clear(c)"))
+    }
+
+    @Test fun `nonowner bridge clears the old plan while lock only redacts it`() {
+        val host = File("src/main/java/com/cincee/ps/gos/WebHost.kt").readText()
+        val status = host.substringAfter("\"status\" ->").substringBefore("\"tasks\" ->")
+        assertTrue(status.contains("MeetingClock.VaultAccess.LOCKED -> setMeetingAccess(null, false)"))
+        assertTrue(status.contains("MeetingClock.VaultAccess.NON_OWNER -> clearMeetingIdentity(c)"))
+        assertTrue(host.contains("\"schedule\" -> if (meetingOwnerUnlocked) Alarms.set"))
+        assertTrue(host.contains("onMain { GymRingActivity.refreshMeetingPrivacy() }"))
     }
 
     // ---------- dispatcher ----------

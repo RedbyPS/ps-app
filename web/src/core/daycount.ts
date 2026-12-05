@@ -18,6 +18,7 @@
 // Nothing here reads or sends anything about 1Password or Signal.
 
 import { P1_WINDOW_MS, cleanStart } from "./squadp1.ts";
+import { mergeStale, same } from "./keepedits.ts";
 
 export const CD_FEATURE = "day-countdown";
 export const RED_TZ = "Asia/Dubai";
@@ -217,6 +218,22 @@ export function cleanAns(v: unknown): CdAns {
   if (a.end && isoOk(o.snooze)) a.snooze = new Date(Date.parse(o.snooze)).toISOString();
   if (isoOk(o.rem)) a.rem = new Date(Date.parse(o.rem)).toISOString();
   return a;
+}
+
+/** The end answer and reminder are independent. An Undo can reopen its own answer while keeping a newer reminder. */
+export function mergeCountdownAnswers(base: unknown, local: CdAns | undefined, remote: CdAns | undefined): CdAns {
+  const { rem: _before, ...b } = cleanAns(base);
+  const { rem: localRem, ...l } = cleanAns(local);
+  const { rem: remoteRem, ...r } = cleanAns(remote);
+  let end = r;
+  if (!same(l, b)) {
+    if (same(r, b)) end = l;
+    else if (l.end && l.end !== r.end && l.end > (r.end ?? "")) end = l;
+    else if (l.end && l.end === r.end && (l.yes || (!r.yes && (l.snooze ?? "") > (r.snooze ?? "")))) end = l;
+  }
+  const rem = (localRem ?? "") > (remoteRem ?? "") ? localRem : remoteRem;
+  const { end: _end, yes: _yes, snooze: _snooze, rem: _rem, ...unknown } = mergeStale(base ?? {}, local ?? {}, remote ?? {});
+  return { ...unknown, ...end, ...(rem ? { rem } : {}) };
 }
 const iso = (t: number) => new Date(t).toISOString();
 
