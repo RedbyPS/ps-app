@@ -517,6 +517,7 @@ export interface Settings {
   meetingPhoneHeadsUp?: boolean;
   meetingLinkedPhoneAlarm?: boolean;
   meetingReminderVolume?: number;
+  meetingTitleKeywords?: string[];
   pomoIntro?: boolean;           // the first Pomodoro card (it recommends the Dynamic Island) was answered
   welcomeBack?: Partial<import("./welcomeback").WelcomePrefs>;   // Welcome back on the Mac island after being away (core/welcomeback.ts, PS 1.60): on, minutes
   workoutMac?: Partial<import("./workoutsummary").SummaryPrefs>;   // Workout summary on the Mac after a workout on the phone (core/workoutsummary.ts, PS 1.60): on

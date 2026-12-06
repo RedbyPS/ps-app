@@ -1548,6 +1548,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if msg["version"] as? Int == MeetingReminderPlan.version { MeetingReminders.shared.clear() }
     case "meetingReminderDismiss" where message.webView === main && message.frameInfo.isMainFrame && meetingBridgeUnlocked:
       MeetingReminders.shared.remoteDismiss(msg)
+    case "meetingKeywordsSaved" where message.webView === main && message.frameInfo.isMainFrame && vaultUnlocked:
+      if text.utf8.count <= 160 { sendToOverlay(text) }
     case "meetingReminders:get", "meetingReminders:autoOpen", "meetingReminders:sound":
       if message.frameInfo.isMainFrame && (message.webView === main || fromOverlay) {
         MeetingReminders.shared.settings(type, msg, unlocked: meetingBridgeUnlocked)

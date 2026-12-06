@@ -1,6 +1,7 @@
 .meeting-reminder-settings { display: grid; gap: .65rem; }
 .meeting-reminder-settings p { margin: 0; }
 .meeting-reminder-settings label { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.meeting-reminder-settings textarea { flex-basis: 100%; resize: vertical; }
 .meeting-web-reminder {
   position: fixed;
   top: max(14px, calc(env(safe-area-inset-top) + 10px));

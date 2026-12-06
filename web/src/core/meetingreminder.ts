@@ -7,10 +7,35 @@ const MINUTE = 60_000;
 export const MEETING_REMINDER = { activeLeadMinutes: 2, idleMinutes: 10, idleLeadMinutes: 10, relayMs: 2 * MINUTE } as const;
 export const MEETING_IDLE_CHOICES = [2, 5, 10, 15, 20, 30, 60] as const;
 export const MEETING_LEAD_CHOICES = [3, 5, 10, 15, 20, 30, 60] as const;
+export const MEETING_KEYWORD_LIMIT = 30;
+export const MEETING_KEYWORD_LENGTH = 80;
 type SharedFields = Pick<Settings, "meetingIdleMinutes" | "meetingIdleLeadMinutes" | "meetingPhoneHeadsUp" | "meetingLinkedPhoneAlarm" | "meetingReminderVolume">;
 type ReminderFields = SharedFields & Pick<Settings, "meetAlerts" | "privateMode" | "dnd" | "tmSound" | "tmMuted">;
 
 const pick = (list: readonly number[], v: unknown): v is number => typeof v === "number" && list.includes(v);
+export function cleanMeetingTitleKeywords(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set(["preply"]);
+  const keywords: string[] = [];
+  for (const raw of value) {
+    if (typeof raw !== "string") continue;
+    const keyword = raw.trim().replace(/\s+/g, " ").slice(0, MEETING_KEYWORD_LENGTH).trimEnd();
+    const key = keyword.toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    keywords.push(keyword);
+    if (keywords.length === MEETING_KEYWORD_LIMIT) break;
+  }
+  return keywords;
+}
+
+export function meetingTitleKeywordPatch(value: unknown, account: string | null) {
+  if (!account || !value || typeof value !== "object") return null;
+  const op = value as { account?: unknown; id?: unknown; keywords?: unknown };
+  if (op.account !== account || typeof op.id !== "string" || !/^[a-f0-9-]{36}$/.test(op.id) || !Array.isArray(op.keywords)) return null;
+  return { id: op.id, patch: { meetingTitleKeywords: cleanMeetingTitleKeywords(op.keywords) } };
+}
+
 export function cleanMeetingTiming(raw: Record<string, unknown>): SharedFields {
   return {
     ...(pick(MEETING_IDLE_CHOICES, raw.meetingIdleMinutes) ? { meetingIdleMinutes: raw.meetingIdleMinutes } : {}),
@@ -77,8 +102,9 @@ function occurrenceId(e: CalEvent, start: number): string {
 }
 
 /** Source order is newest first. Compare equivalent date stamps across copies without changing hide keys. */
-export function reminderEvents(events: readonly CalEvent[], st: Pick<Settings, "meetHidden" | "calChoices">, now: number): ReminderEvent[] {
+export function reminderEvents(events: readonly CalEvent[], st: Pick<Settings, "meetHidden" | "calChoices" | "meetingTitleKeywords">, now: number): ReminderEvent[] {
   const hidden = hiddenKeys(st.meetHidden);
+  const keywords = ["preply", ...cleanMeetingTitleKeywords(st.meetingTitleKeywords).map((keyword) => keyword.toLowerCase())];
   const excluded = new Set<string>();
   const byId = new Map<string, ReminderEvent>();
   for (const e of events) {
@@ -86,12 +112,20 @@ export function reminderEvents(events: readonly CalEvent[], st: Pick<Settings, "
     if (!e.id || e.allDay || !(start < now + 2 * 86_400_000)) continue;
     const id = occurrenceId(e, start);
     if (hidden.has(meetKey(e))) { excluded.add(id); byId.delete(id); continue; }
-    if (excluded.has(id) || byId.has(id) || calUse(st.calChoices, e.cal) !== "meeting") continue;
+    if (excluded.has(id) || calUse(st.calChoices, e.cal) !== "meeting") continue;
+    const existing = byId.get(id);
+    if (existing?.link) continue;
     if (meetingCancelled(e) || declined(e)) { excluded.add(id); continue; }
     const timing = timedMeeting(e);
-    if (!timing || timing.end <= now || (!timing.link && !attendees(e).some((a) => !a.self))) continue;
-    const title = typeof e.title === "string" ? e.title.replace(/\s+/g, " ").trim().slice(0, 120) : "";
-    byId.set(id, { id, ...timing, title: title || "Meeting" });
+    if (!timing || timing.end <= now) continue;
+    if (existing) {
+      if (timing.link) byId.set(id, { ...existing, link: timing.link });
+      continue;
+    }
+    const title = typeof e.title === "string" ? e.title.replace(/\s+/g, " ").trim() : "";
+    const searchTitle = title.toLowerCase();
+    if (!timing.link && !attendees(e).some((a) => !a.self) && !keywords.some((keyword) => searchTitle.includes(keyword))) continue;
+    byId.set(id, { id, ...timing, title: title.slice(0, 120) || "Meeting" });
   }
   return [...byId.values()].sort((a, b) => a.start - b.start || a.id.localeCompare(b.id)).slice(0, 40);
 }

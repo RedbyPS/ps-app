@@ -12,6 +12,7 @@ final class MeetingReminderWindow {
     var selected: Event
     let status: String
     let ask: Bool
+    var size: CGSize { CGSize(width: 356, height: ask ? 198 : 128) }
   }
 
   fileprivate final class Model: ObservableObject {
@@ -56,7 +57,10 @@ final class MeetingReminderWindow {
       p.hasShadow = true
       p.hidesOnDeactivate = false
       p.isReleasedWhenClosed = false
-      p.contentView = IslandHost(rootView: MeetingReminderCard(model: model))
+      let host = IslandHost(rootView: MeetingReminderCard(model: model))
+      // The island positions the panel. SwiftUI's ideal size must not resize it during a content update.
+      host.sizingOptions = []
+      p.contentView = host
       p.escape = { [weak self] in
         guard let self, let key = self.selectedKey else { return }
         self.model.perform?(key, .dismiss)
@@ -89,7 +93,7 @@ final class MeetingReminderWindow {
 
   private func place() {
     guard let content = model.content, let panel else { return }
-    let size = CGSize(width: 356, height: content.ask ? 198 : 128)
+    let size = content.size
     let column = IslandColumn.shared
     // A ringing alarm needs immediate Dismiss access. It can use the same corner as other PS cards.
     if content.mode == .headsUp, !DND.shared.mutes("island"),
@@ -127,6 +131,7 @@ private struct MeetingReminderCard: View {
     ZStack {
       if let data = model.content { card(data) }
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .environment(\.colorScheme, .dark)
   }
 
@@ -184,7 +189,7 @@ private struct MeetingReminderCard: View {
       }
     }
     .padding(16)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .frame(width: data.size.width, height: data.size.height, alignment: .topLeading)
     .background {
       RoundedRectangle(cornerRadius: 25, style: .continuous)
         .fill(LinearGradient(colors: [accent.opacity(0.19), .clear], startPoint: .topLeading, endPoint: .bottomTrailing))
