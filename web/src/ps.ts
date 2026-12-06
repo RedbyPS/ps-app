@@ -25,7 +25,7 @@ import { LIST_NAME_MAX, cleanPagesLooks, tidyName } from "./core/lists";
 import { gmailThreadLink, replierName } from "./core/mail";
 import { meetPrefs, privateAskMessage, startMeetAlerts } from "./meetwatch";
 import { meetingReminderMessage, refreshMeetingReminders, startMeetingReminders } from "./meetingreminders";
-import { cleanMeetingTiming } from "./core/meetingreminder";
+import { cleanMeetingTiming, meetingTitleKeywordPatch } from "./core/meetingreminder";
 import { notify } from "./core/notify";
 import { primeSfx } from "./ui/sfx";
 import { validTz } from "./core/tz";
@@ -345,6 +345,7 @@ type W = Window & {
   __psUpdateReady?: boolean;
 };
 type ShellMsg = { type: "tick"; id: string; done?: boolean } | { type: "work"; id: string | null }
+  | { type: "meetingKeywordsSaved"; id: string; ok: boolean }
   | { type: "reorder"; ids: string[]; p1?: unknown; level?: unknown } | { type: "p1Style"; id: string } | { type: "looks"; patch: unknown } | { type: "tmScale"; v: number } | { type: "tmClockScale"; v: number }
   | { type: "update"; id: string; patch: Record<string, unknown>; onlyIf?: Record<string, unknown> } | { type: "remove"; id: string }
   | { type: "aware"; list: { id: string; text: string; createdAt: string }[] }
@@ -609,6 +610,7 @@ export function startPsOverlay() {
     apply(m) {
       if (protonShellMessage(m as { type?: string })) return;   // PS 1.65 Proton Mail through Bridge: the unread rows, a reply's answer (core/protonmail.ts)
       if (applyCrmFileReply(m as { type?: string })) return;
+      if (m.type === "meetingKeywordsSaved") { window.dispatchEvent(new CustomEvent("ps-meeting-keywords-saved", { detail: m })); return; }
       if (apiOverlayMessage(m as { type?: string })) return;   // Settings, AI task API: the key, shown when asked (src/taskapi.ts)
       if (m.type === "tab") { tabState = { enabled: m.enabled, trusted: m.trusted }; settingsListeners.forEach((l) => l()); }
       else if (m.type === "mailOpen") requestMailOpen((m as { via?: unknown }).via);   // PS 1.61: the island's envelope or reply arrow: the email panel opens its newest email (core/mailopen.ts)
@@ -786,6 +788,15 @@ export function startPsBridge() {
         if (Array.isArray(patch.rules)) void saveSettings({ rules: cleanRules(patch.rules) });
         // The Meetings panel: a meeting taken off it or put back (applied to the newest copy), and its refresh button.
         { const o = cleanMeetHideOp(patch.meetHideOp); if (o) void saveSettings({ meetHidden: applyMeetHide(settingsData(vaultStore.get()).meetHidden, o) }); }
+        if (patch.meetingKeywordsOp) {
+          const s = vaultStore.get();
+          const account = s.status === "unlocked" && s.role === "owner" ? s.userId : null;
+          const keywords = meetingTitleKeywordPatch(patch.meetingKeywordsOp, account);
+          if (account && keywords) {
+            const reply = (ok: boolean) => psPost({ type: "meetingKeywordsSaved", id: keywords.id, ok });
+            void saveSettings(keywords.patch, account).then(() => reply(true), () => reply(false));
+          }
+        }
         if (patch.calRefresh === true) void calRefreshNow(true);   // pressed: straight to Google
         // The Calendar switch (core/localcal.ts): on saves the choice, then reads and may ask macOS once; off never reads
         // again, stops PS watching the Calendar app, and keeps no old meeting on screen.

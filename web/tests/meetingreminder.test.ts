@@ -6,7 +6,7 @@ import { CAL_IDLE } from "../src/core/calstatus.ts";
 import { bindLocalCalendar, localCalendarReplyAccount, localReminderAccess, localStatusPatch, type LocalCalendarScope } from "../src/core/localcal.ts";
 import { hideMeeting, meetKey } from "../src/core/meethide.ts";
 import {
-  autoMeetingLink, cleanMeetingTiming, foregroundMeetingReminder, macMeetingFire, meetingHttps,
+  autoMeetingLink, cleanMeetingTiming, cleanMeetingTitleKeywords, foregroundMeetingReminder, macMeetingFire, meetingHttps, meetingTitleKeywordPatch,
   meetingSignalMessages, meetingTiming, readMeetingDismiss, readMeetingFire, reminderEvents, reminderPlan,
 } from "../src/core/meetingreminder.ts";
 import type { CalEvent, CalendarSnap, Settings } from "../src/core/model.ts";
@@ -59,6 +59,68 @@ test("normalizes matching source copies and keeps a recurring occurrence indepen
   assert.equal(reminderEvents([event({ allDay: true }), event({ end: "bad" }), event({ link: "javascript:bad" })], {}, now).length, 0);
   const calChoices = { hidden: { u: "off" as const, seen: iso(0) }, show: { u: "show" as const, seen: iso(0) } };
   assert.equal(reminderEvents([event({ cal: "hidden" }), event({ cal: "show" })], { calChoices }, now).length, 0);
+});
+
+test("Preply titles qualify for regular reminders with no link or guests", () => {
+  const lesson = event({ title: "Psychology lesson on pRePlY", link: null, attendees: [] });
+  const [eligible] = reminderEvents([lesson], {}, now);
+  assert.equal(eligible?.title, lesson.title);
+  assert.equal(eligible.link, null);
+
+  const macPlan = reminderPlan("fixture-owner", [eligible], {}, "mac", now, false);
+  const linked = macMeetingFire({ ...callback, id: eligible.id, start: eligible.start }, macPlan, now);
+  assert.ok(linked);
+  const phonePlan = reminderPlan("fixture-owner", [eligible], {}, "phone", now, false);
+  assert.equal(meetingSignalMessages(phonePlan, [linked], [], false)[0]?.type, "meetingReminderFire");
+  const webPlan = reminderPlan("fixture-owner", [eligible], {}, "web", now, false);
+  assert.equal(foregroundMeetingReminder(webPlan, [], [], new Set(), now + 8 * minute, true, false)?.event.id, eligible.id);
+
+  assert.equal(reminderEvents([{ ...lesson, title: "Solo study" }], {}, now).length, 0);
+  for (const patch of [{ allDay: true }, { status: "cancelled" }, { end: "bad" },
+    { attendees: [{ self: true, email: "me@example.test", rsvp: "declined" }] }]) {
+    assert.equal(reminderEvents([{ ...lesson, ...patch }], {}, now).length, 0);
+  }
+  assert.equal(reminderEvents([lesson], { meetHidden: hideMeeting([], meetKey(lesson), lesson.end, now) }, now).length, 0);
+  assert.equal(reminderEvents([{ ...lesson, cal: "personal" }], { calChoices: { personal: { u: "show", seen: iso(0) } } }, now).length, 0);
+});
+
+test("custom title phrases use case-insensitive substring matching without replacing Preply", () => {
+  const st = { meetingTitleKeywords: cleanMeetingTitleKeywords(["  Team   sync ", "TEAM SYNC", "Workshop", "preply", null, " "]) };
+  assert.deepEqual(st.meetingTitleKeywords, ["Team sync", "Workshop"]);
+  const events = [
+    event({ id: "sync", title: "Roadmap: TEAM  sync", link: null, attendees: [] }),
+    event({ id: "lesson", title: "Preply lesson", link: null, attendees: [] }),
+    event({ id: "solo", title: "Team planning", link: null, attendees: [] }),
+  ];
+  assert.deepEqual(reminderEvents(events, st, now).map((e) => e.title).sort(), ["Preply lesson", "Roadmap: TEAM sync"]);
+  assert.deepEqual(reminderEvents(events, { meetingTitleKeywords: [] }, now).map((e) => e.title), ["Preply lesson"]);
+  assert.deepEqual(cleanMeetingTitleKeywords("not a list"), []);
+  assert.equal(cleanMeetingTitleKeywords(Array.from({ length: 32 }, (_, i) => `keyword ${i}`)).length, 30);
+  assert.equal(cleanMeetingTitleKeywords(["a".repeat(81)])[0].length, 80);
+});
+
+test("a title-only meeting retains its latest title and inherits a safe link from an eligible copy", () => {
+  const latest = event({ title: "Preply tomorrow", link: null, attendees: [] });
+  const link = "https://preply.com/edu/psychology/classroom-v2/12345?sig=fixture";
+  const copy = { ...latest, title: "Older lesson title", link, cal: "work" };
+  assert.deepEqual(reminderEvents([latest, copy], {}, now).map((e) => [e.title, e.link]), [[latest.title, link]]);
+  const shownOnly = { calChoices: { work: { u: "show" as const, seen: iso(0) } } };
+  assert.equal(reminderEvents([latest, copy], shownOnly, now)[0].link, null);
+  assert.equal(reminderEvents([latest, { ...copy, status: "cancelled" }], {}, now)[0].link, null);
+  assert.equal(reminderEvents([latest, { ...copy, start: iso(11) }], {}, now).length, 2);
+});
+
+test("the overlay keyword operation is scoped to its originating owner and only carries the keyword patch", () => {
+  const id = "cc5c6420-9026-4d53-a2d5-fa1d974a92fa";
+  const op = { id, account: "owner-a", keywords: [" Staff sync ", "staff sync", "Preply"], tmMuted: true };
+  assert.deepEqual(meetingTitleKeywordPatch(op, "owner-a"), { id, patch: { meetingTitleKeywords: ["Staff sync"] } });
+  assert.equal(meetingTitleKeywordPatch(op, null), null);
+  assert.equal(meetingTitleKeywordPatch(op, "owner-b"), null);
+  assert.equal(meetingTitleKeywordPatch({ ...op, id: "wrong" }, "owner-a"), null);
+  assert.equal(meetingTitleKeywordPatch({ ...op, keywords: "bad" }, "owner-a"), null);
+  assert.deepEqual(cleanMeetingTiming({ meetingTitleKeywords: op.keywords }), {});
+  const bridge = readFileSync(new URL("../src/ps.ts", import.meta.url), "utf8");
+  assert.match(bridge, /saveSettings\(keywords\.patch, account\)\.then\(\(\) => reply\(true\)/);
 });
 
 test("uses the latest usual and visible linked Google copies, with Mac accounts in the usual copy", () => {

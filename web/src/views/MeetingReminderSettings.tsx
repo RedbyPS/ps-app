@@ -1,11 +1,11 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { GOS, MWEB } from "../gos/bridge";
 import { saveSettings } from "../core/actions";
-import { MEETING_IDLE_CHOICES, MEETING_LEAD_CHOICES, meetingTiming, reminderAudio, reminderOn } from "../core/meetingreminder";
+import { cleanMeetingTitleKeywords, MEETING_IDLE_CHOICES, MEETING_KEYWORD_LIMIT, MEETING_LEAD_CHOICES, meetingTiming, reminderAudio, reminderOn } from "../core/meetingreminder";
 import { settingsData } from "../core/select";
 import { meetPrefs } from "../meetwatch";
 import { onWebMeetingChoice, setWebMeetingAutoOpen, webMeetingAutoOpen, type MeetingAutoOpen } from "../meetingweb";
-import { PS, psPost } from "../ps";
+import { PS, psInOverlay, psPost, psSleepAccountNow } from "../ps";
 import { useVault } from "../ui/kit";
 import { Choice, taskMapActions } from "./TaskMap";
 
@@ -26,6 +26,63 @@ if (typeof window !== "undefined") {
   };
 }
 
+function MeetingTitleKeywords({ account, saved, overlay }: { account: string | null; saved: string; overlay: boolean }) {
+  const [keywordDraft, setKeywordDraft] = useState<string | null>(null);
+  const [keywordSaving, setKeywordSaving] = useState(false);
+  const [keywordError, setKeywordError] = useState(false);
+  const [request, setRequest] = useState<{ id: string; account: string; keywords: string[] } | null>(null);
+  useEffect(() => {
+    if (!request) return;
+    const finish = (ok: boolean) => {
+      setRequest(null);
+      setKeywordError(!ok);
+      if (ok) setKeywordDraft(null);
+    };
+    const receive = (event: Event) => {
+      const ack = (event as CustomEvent<{ id: string; ok: boolean }>).detail;
+      if (ack.id === request.id) finish(ack.ok === true);
+    };
+    window.addEventListener("ps-meeting-keywords-saved", receive);
+    const timer = window.setTimeout(() => finish(false), 20_000);
+    psPost({ type: "looks", patch: { meetingKeywordsOp: request } });
+    return () => { window.removeEventListener("ps-meeting-keywords-saved", receive); window.clearTimeout(timer); };
+  }, [request]);
+  const saving = keywordSaving || request !== null;
+  async function saveKeywords() {
+    if (!account || keywordDraft === null || saving) return;
+    setKeywordError(false);
+    const keywords = cleanMeetingTitleKeywords(keywordDraft.split("\n"));
+    const next = keywords.join("\n");
+    if (next === saved && !keywordError) { setKeywordDraft(null); return; }
+    if (overlay) {
+      if (psSleepAccountNow() !== account) return;
+      setRequest({ id: crypto.randomUUID(), account, keywords });
+      return;
+    }
+    setKeywordSaving(true);
+    try {
+      await saveSettings({ meetingTitleKeywords: keywords }, account);
+      setKeywordDraft(null);
+    } catch {
+      setKeywordError(true);
+    } finally {
+      setKeywordSaving(false);
+    }
+  }
+  return <>
+    <label>Meeting title keywords
+      <textarea className="input" rows={3} value={keywordDraft ?? saved} disabled={!account || saving}
+        onChange={(e) => setKeywordDraft(e.target.value)} placeholder="One word or phrase per line" />
+    </label>
+    <p>Preply is included. Add up to {MEETING_KEYWORD_LIMIT} more words or phrases that appear in the titles of meetings you want reminders for.</p>
+    <div className="row wrap-ok">
+      <button type="button" className="btn ghost sm" disabled={!account || saving || keywordDraft === null || (keywordDraft === saved && !keywordError)}
+        onClick={() => void saveKeywords()}>{saving ? "Saving keywords…" : "Save keywords"}</button>
+      {keywordError && <span role="status">Couldn’t save meeting keywords. Try again.</span>}
+    </div>
+  </>;
+}
+
 export function MeetingReminderSettings() {
   const s = useVault();
   const st = settingsData(s);
@@ -33,6 +90,8 @@ export function MeetingReminderSettings() {
   const macPrefs = useSyncExternalStore(listenMac, () => mac);
   const choice = useSyncExternalStore(onWebMeetingChoice, () => webMeetingAutoOpen(s.userId));
   useEffect(() => { if (PS) psPost({ type: "meetingReminders:get" }); }, []);
+  const overlay = PS && psInOverlay();
+  const account = s.status === "unlocked" && s.role === "owner" ? (overlay ? psSleepAccountNow() : s.userId) : null;
   const set = (k: "soon" | "sSoon", on: boolean) => {
     if (PS && document.documentElement.classList.contains("ps-overlay")) psPost({ type: "meetPrefs", prefs: { [k]: on } });
     else if (s.userId) void saveSettings((cur) => ({ meetAlerts: { ...meetPrefs(cur ?? st), [k]: on } }), s.userId);
@@ -45,6 +104,7 @@ export function MeetingReminderSettings() {
     <div className="gs-meet meeting-reminder-settings">
       {toggle("Show meeting reminders", reminderOn(st), (on) => set("soon", on))}
       {toggle("Play meeting reminder sounds", reminderAudio(st), (on) => set("sSoon", on))}
+      <MeetingTitleKeywords key={account} account={account} saved={account ? cleanMeetingTitleKeywords(st.meetingTitleKeywords).join("\n") : ""} overlay={overlay} />
       <label>{PS ? "Heads-up volume" : "Meeting reminder volume"} <select value={st.meetingReminderVolume ?? st.tmSound ?? 40}
         onChange={(e) => void taskMapActions.looks({ meetingReminderVolume: Number(e.target.value) })}>
         {[...new Set([0, 20, 40, 60, 80, 100, st.meetingReminderVolume ?? st.tmSound ?? 40])].sort((a, b) => a - b)
