@@ -65,7 +65,7 @@ export function tabLists(every: Doc<Todo>[], groups: TaskGroup[], today: string,
   const known = new Set(groups.map((g) => g.id));
   const gid = (t: Todo) => (t.group && known.has(t.group) ? t.group : null);
   const clientDaily = (t: Todo) => t.type === "daily" && isClientTask(t);
-  // PS 1.83 (core/repeatp1.ts, feature "repeat-p1"): a repeating task with a longer rule may be Priority 1. Like a repeating client
+  // Repeating tasks, including Every day, can be Priority 1. Like a repeating client
   // task it leaves the list once ticked (Completed shows it), and it is never kept out on its own calendar date (core/scheduled.ts).
   const rp1 = repeatP1On();
   const p1Rep = (t: Todo) => !clientDaily(t) && isRepeatP1(t, rp1);
@@ -103,7 +103,7 @@ export function mergeOrder(full: string[], shown: string[]): string[] {
 }
 
 /** Groups take any task. Priority 1 and Priorities take one-off tasks, Every day repeating ones. PS 1.83 (core/repeatp1.ts): Priority 1
- *  also takes a repeating task with a longer rule ("repeat", core/repeatp1.ts moveKind), while that switch is on. */
+ *  also takes repeating tasks ("repeat", core/repeatp1.ts moveKind) while that switch is on. */
 export function accepts(key: string, types: MoveKind[]): boolean {
   if (key.startsWith("g:")) return true;
   if (key === "daily") return types.every((t) => t === "daily" || t === "repeat");

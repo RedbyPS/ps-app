@@ -35,6 +35,7 @@ import { CampaignsNotForYou, CampaignsPageView, ClientDetailView, ClientPortal, 
 import { WebUpdateBanner, WebUpdateNote } from "./views/WebUpdateNote";
 import { WhatsNewHost } from "./views/WhatsNew";
 import { FeatureIntroHost } from "./views/FeatureIntro";
+import { ProductivityIntroWindow, ProductivityWebIntro } from "./views/ProductivityIntro";
 import { PosturePopupHost } from "./views/PosturePopup";
 import { ChecklistReminderHost } from "./views/ChecklistReminder";
 import { TipsHost } from "./views/Tips";
@@ -71,12 +72,14 @@ startFeatureSync();
 startDeviceBeat();   // PS 1.65: this device tells the account it exists, for Backgrounds per device (src/devicebeat.ts)
 
 // Dev page: every exercise picture in every look (src/dev/expics.tsx). Lazy so it never reaches a release build.
+const MeetingFollowups = lazy(() => import("./views/MeetingFollowups").then((m) => ({ default: m.MeetingFollowups })));
+
 const ExPicsDev = import.meta.env.DEV ? lazy(() => import("./dev/expics")) : null;
 // Dev page: the Activity monitor over a made up Mac (src/dev/activity-dev.tsx, PS 1.65). Lazy, never in a release build.
 const ActivityDev = import.meta.env.DEV ? lazy(() => import("./dev/activity-dev")) : null;
 const ClientsDev = import.meta.env.DEV ? lazy(() => import("./clients/ClientsScreen").then((m) => ({ default: m.ClientsScreen }))) : null;
 
-function route(): "demo" | "join" | "join-owner" | "app" | "overlay" | "campaigns" | "fitview" | "second-window" | "reply-window" | "gsquad" | "expics" | "activity-dev" | "clients-dev" {
+function route(): "demo" | "join" | "join-owner" | "app" | "overlay" | "campaigns" | "fitview" | "second-window" | "reply-window" | "productivity-intro" | "gsquad" | "expics" | "activity-dev" | "clients-dev" {
   const p = location.pathname.replace(BASE, "/").replace(/\/+$/, "");
   // cincee.com/campaigns (also /client/campaigns): the Cincee Campaigns dashboard, owner only.
   if (!PS && (/^\/campaigns(\/|$)/.test(location.pathname) || p === "/campaigns")) return "campaigns";
@@ -90,6 +93,7 @@ function route(): "demo" | "join" | "join-owner" | "app" | "overlay" | "campaign
   if (PS && p === "/fitview") return "fitview"; // PS self test only: Fitness over fictional data it hands in (no vault)
   if (PS && p === "/second-window") return "second-window";   // PS Mac app: the Second Computer window (views/SecondWindow.tsx)
   if (PS && p === "/reply-window") return "reply-window";     // PS Mac app: Reply from PS, the compose window (views/ReplyWindow.tsx)
+  if (PS && p === "/productivity-intro") return "productivity-intro";
   if (import.meta.env.DEV && p === "/dev-reply-window") { void import("./dev/reply-fake").then((f) => setTimeout(f.loadReplyFake, 200)); return "reply-window"; }   // fictional email
   if (import.meta.env.DEV && p === "/dev-second-window") {     // the same window with fictional data
     void Promise.all([import("./dev/fake"), import("./dev/second-fake"), import("./core/vault"), import("./second/store")]).then(([f, sf, v, st]) => {
@@ -184,11 +188,11 @@ const opsTally: { done: number; missing: string[]; parts: string[]; timer?: Retu
 export default function App() {
   const [r, setR] = useState(route);
   useTheme();
-  useEffect(() => { if (r !== "overlay" && r !== "second-window" && r !== "reply-window") { startPsBridge(); startPsPresence(); } }, [r]);
+  useEffect(() => { if (r !== "overlay" && r !== "second-window" && r !== "reply-window" && r !== "productivity-intro") { startPsBridge(); startPsPresence(); } }, [r]);
   // PS 1.65 Low power mode (src/lowpower.ts): this page decides (the Tab list on the Mac mirrors it, see ps.ts).
-  useEffect(() => { if (r !== "overlay" && r !== "second-window" && r !== "reply-window" && r !== "fitview") startLowPower(); }, [r]);
+  useEffect(() => { if (r !== "overlay" && r !== "second-window" && r !== "reply-window" && r !== "productivity-intro" && r !== "fitview") startLowPower(); }, [r]);
   // Rewind (PS 1.64): the private history for the yearly recap, in the main page only (src/rewind.ts, core/rewind.ts).
-  useEffect(() => { if (r !== "overlay" && r !== "second-window" && r !== "reply-window" && r !== "fitview" && r !== "expics" && r !== "activity-dev") startRewind(); }, [r]);
+  useEffect(() => { if (r !== "overlay" && r !== "second-window" && r !== "reply-window" && r !== "productivity-intro" && r !== "fitview" && r !== "expics" && r !== "activity-dev") startRewind(); }, [r]);
   if (r === "overlay") { startPsOverlay(); return <PsOverlay />; }
   if (r === "fitview") { startPsOverlay(); return <Wait><FitnessTestView /></Wait>; }
   if (r === "expics" && ExPicsDev) return <Suspense fallback={null}><ExPicsDev /></Suspense>;
@@ -196,6 +200,7 @@ export default function App() {
   if (r === "activity-dev" && ActivityDev) return <Suspense fallback={null}><ActivityDev /></Suspense>;
   if (r === "second-window") { startPsSecondWindow(); return <PsSecondWindow />; }
   if (r === "reply-window") { startReplyWindow(); return <ReplyWindow />; }
+  if (r === "productivity-intro") return <ProductivityIntroWindow />;
   if (r === "demo") return <><Wait><DemoPage /></Wait><Toasts /></>;
   if (r === "gsquad") return <Wait><GSquadLink /></Wait>;
   if (r === "join-owner") return <><Wait><JoinOwnerScreen onDone={() => { history.replaceState(null, "", BASE); setR("app"); }} /></Wait><Toasts /></>;
@@ -723,7 +728,7 @@ function OwnerShell() {
     return () => { setImportHandler(null); setOpsHandler(null); };
   }, []);
   // PS Mac app: the To-do page only, same data and same top bar tools.
-  if (PS) return <PsLayout tools={<><SyncPill /><RefreshButton /><ThemeToggle /></>} />;
+  if (PS) return <PsLayout tools={<><SyncPill /><RefreshButton /><ThemeToggle /><Suspense fallback={null}><MeetingFollowups /></Suspense></>} />;
   // Meetings (Fireflies, his calendar) are the developer's own; other owners never see the page.
   const red = isRedAccount(s);
   void hash;   // useHash above redraws this on every page change
@@ -780,6 +785,7 @@ function OwnerShell() {
       {WEBSITE_WN && import.meta.env.MODE !== "gos" && !MWEB && <PosturePopupHost />}{/* the Posture reminder pop-up on the website (PS 1.65); the Mac draws its own card */}
       {WEBSITE_WN && import.meta.env.MODE !== "gos" && !MWEB && <ChecklistReminderHost />}{/* the Checklist reminder's pop-up on the website (PS 1.65, views/ChecklistReminder.tsx); the Mac draws its own */}
       {WEBSITE_WN && <FeatureIntroHost />}{/* the same "Did you know?" intro, plain, for the website and the phone */}
+      {WEBSITE_WN && !PS && <ProductivityWebIntro />}
       {WEBSITE_WN && <NewPopupsHost />}{/* the "new in this version" pop-ups (V1.56): only the open source one can show on the website */}
       {WEBSITE_WN && <TipsHost />}{/* the first use tips (V1.55, views/Tips.tsx): only where the list shows them something to point at */}
       {red && <RuleBookHost owner="docked" />}

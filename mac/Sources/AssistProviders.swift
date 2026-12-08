@@ -7,6 +7,7 @@
 // Keys: only this Mac's Keychain (service below, one item per provider), saved and removed here, never read back to the page,
 // never in a log (every log line goes through AssistRedact), handed over to the next build like the AI task API key.
 // Only the person's words and the settings list ever leave the Mac, and only to the provider they picked.
+import CoreFoundation
 import Foundation
 import Security
 import WebKit
@@ -254,9 +255,67 @@ final class AssistService {
   private var lastTest: (AssistPick, Bool, String)?
 
   private static let pickKey = "assist.pick"
+  private static let backupKey = "assist.useBackup"
+  private static let setupOff = "assist.setupDeclined"
+  private static let setupLater = "assist.setupLaterUntil"
+  private static let setupLinked = "assist.setupHasLinked"
   private static func howKey(_ p: AssistPick) -> String { "assist.how." + p.rawValue }
   var pick: AssistPick { AssistPick(rawValue: UserDefaults.standard.string(forKey: Self.pickKey) ?? "") ?? .apple }
   private func how(_ p: AssistPick) -> AssistHow? { UserDefaults.standard.string(forKey: Self.howKey(p)).flatMap(AssistHow.init) }
+  func profile(_ p: AssistPick) -> AssistModelProfile {
+    let d = UserDefaults.standard
+    return AssistModelProfile(model: d.string(forKey: "assist.model." + p.rawValue), effort: d.string(forKey: "assist.effort." + p.rawValue))
+  }
+  func writeProfile(_ p: AssistPick, _ profile: AssistModelProfile) {
+    let d = UserDefaults.standard
+    d.set(profile.model, forKey: "assist.model." + p.rawValue)
+    d.set(profile.effort, forKey: "assist.effort." + p.rawValue)
+    sendStatus()
+  }
+  var backupEnabled: Bool { UserDefaults.standard.bool(forKey: Self.backupKey) }
+  func prefer(_ p: AssistPick, backup: Bool) {
+    UserDefaults.standard.set(p.rawValue, forKey: Self.pickKey)
+    UserDefaults.standard.set(backup && p != .apple, forKey: Self.backupKey)
+    sendOffer()
+    sendStatus()
+  }
+
+  /// This reply never consults Keychain or launches a provider process.
+  private func sendOffer(now: Date = Date()) {
+    let d = UserDefaults.standard
+    let eligible = !test && pick == .apple && !d.bool(forKey: Self.setupLinked) && !d.bool(forKey: Self.setupOff)
+      && how(.claude) == nil && how(.chatgpt) == nil
+    let later = d.double(forKey: Self.setupLater)
+    let show = eligible && now.timeIntervalSince1970 >= later
+    var reply: [String: Any] = ["type": "assist:offer", "show": show]
+    if eligible && !show { reply["retryAt"] = later * 1000 }
+    send(reply)
+  }
+
+  func setupDecision(later: Bool) {
+    if later { UserDefaults.standard.set(Date().timeIntervalSince1970 + 3 * 60 * 60, forKey: Self.setupLater) }
+    else { UserDefaults.standard.set(true, forKey: Self.setupOff) }
+    sendOffer()
+  }
+
+  /// Never handles a real key in self tests. The link panel receives only a Boolean receipt.
+  func connect(_ p: AssistPick, key raw: String?, done: @escaping (Bool) -> Void) {
+    guard !test, p != .apple else { done(false); return }
+    work.async { [self] in
+      let ok: Bool
+      if let raw { ok = AssistKey.clean(raw).map { keys.write(p, $0) } ?? false }
+      else { proc.forget(); ok = AssistCLI.hasLogin(p, exec: proc) }
+      if ok {
+        let d = UserDefaults.standard
+        d.set(raw == nil ? AssistHow.cli.rawValue : AssistHow.key.rawValue, forKey: Self.howKey(p))
+        d.set(true, forKey: Self.setupLinked)
+        if pick == .apple { d.set(p.rawValue, forKey: Self.pickKey) }
+      }
+      DispatchQueue.main.async { done(ok) }
+      sendOffer()
+      sendStatus()
+    }
+  }
 
   /// From main.swift's message switch. True when the message was the assistant's.
   @discardableResult func handle(_ type: String, _ msg: [String: Any], from web: WKWebView?) -> Bool {
@@ -265,20 +324,20 @@ final class AssistService {
     pages.removeAll { $0.web == nil }
     switch type {
     case "assist:ask": ask(msg)
+    case "assist:meeting": meeting(msg)
     case "assist:cancel":
       if let id = msg["id"] as? String { lock.lock(); let c = running.removeValue(forKey: id); lock.unlock(); c?.cancel() }
-    case "assist:provider":
-      guard let p = (msg["pick"] as? String).flatMap(AssistPick.init) else { return true }
-      UserDefaults.standard.set(p.rawValue, forKey: Self.pickKey)
-      if let h = (msg["how"] as? String).flatMap(AssistHow.init), p != .apple { UserDefaults.standard.set(h.rawValue, forKey: Self.howKey(p)) }
-      psLog("PS assistant: provider \(p.rawValue)")
-      sendStatus()
+    case "assist:offer": sendOffer()
+    case "assist:order":
+      if let p = (msg["pick"] as? String).flatMap(AssistPick.init) { prefer(p, backup: msg["backup"] as? Bool == true) }
+    case "assist:model":
+      if let p = (msg["pick"] as? String).flatMap(AssistPick.init), p != .apple {
+        writeProfile(p, AssistModelProfile(model: msg["model"] as? String, effort: msg["effort"] as? String))
+      }
     case "assist:status":   // Settings opened: what is ready now
       sendStatus()
     case "assist:test":
       if let p = (msg["pick"] as? String).flatMap(AssistPick.init) { runTest(p) } else { sendStatus() }
-    case "assist:key:set":
-      keySet(msg)
     case "assist:key:remove":
       if let p = (msg["pick"] as? String).flatMap(AssistPick.init), p != .apple, !test { keys.remove(p); psLog("PS assistant: key removed (\(p.rawValue))") }
       sendStatus()
@@ -289,29 +348,17 @@ final class AssistService {
     return true
   }
 
-  // MARK: keys (never echoed, never logged)
-
-  private func keySet(_ msg: [String: Any]) {
-    guard let p = (msg["pick"] as? String).flatMap(AssistPick.init), p != .apple else { return }
-    guard let raw = msg["key"] as? String, let k = AssistKey.clean(raw) else { send(["type": "assist:status", "providers": [:], "pick": pick.rawValue, "tested": ["pick": p.rawValue, "ok": false, "line": AssistWords.badKey]]); return }
-    work.async { [self] in
-      let ok = !test && keys.write(p, k)
-      psLog("PS assistant: key \(ok ? "saved" : "not saved") (\(p.rawValue))")
-      lock.lock(); lastTest = (p, ok, ok ? AssistWords.keySaved : AssistWords.badKey); lock.unlock()
-      sendStatus()
-    }
-  }
-
   // MARK: ask
 
   private func providers(for p: AssistPick) -> AssistProvider {
+    let settings = profile(p)
     switch p {
     case .apple: return AssistAppleProvider()
     case .claude:
-      let cli = AssistClaudeCLIProvider(exec: proc), key = AssistKeyProvider(pick: .claude, keys: keys, http: http)
+      let cli = AssistClaudeCLIProvider(exec: proc, profile: settings), key = AssistKeyProvider(pick: .claude, keys: keys, http: http, profile: settings)
       return AssistChain(parts: how(.claude) == .key ? [key, cli] : [cli, key])
     case .chatgpt:
-      let cli = AssistCodexCLIProvider(exec: proc, scratch: Self.scratch), key = AssistKeyProvider(pick: .chatgpt, keys: keys, http: http)
+      let cli = AssistCodexCLIProvider(exec: proc, scratch: Self.scratch, profile: settings), key = AssistKeyProvider(pick: .chatgpt, keys: keys, http: http, profile: settings)
       return AssistChain(parts: how(.chatgpt) == .key ? [key, cli] : [cli, key])
     }
   }
@@ -332,10 +379,12 @@ final class AssistService {
     lock.lock(); let old = running.updateValue(cancel, forKey: r.id); lock.unlock()
     old?.cancel()
     let p = pick
+    let backup: AssistPick = backupEnabled && p != .apple ? (p == .claude ? .chatgpt : .claude) : p
     var provs: [AssistPick: AssistProvider] = [.apple: AssistAppleProvider()]
     if p != .apple { provs[p] = providers(for: p) }
+    if backup != p { provs[backup] = providers(for: backup) }
     psLog("PS assistant: ask via \(p.rawValue) (\(r.settings.count) settings)")   // never the person's words
-    AssistRunner().run(r, pick: p, providers: provs, cancel: cancel) { [weak self] out in
+    AssistRunner(timeout: backup == p ? nil : 34).run(r, pick: p, backup: backup, providers: provs, cancel: cancel) { [weak self] out in
       guard let self else { return }
       self.lock.lock(); let mine = self.running[r.id] === cancel; if mine { self.running[r.id] = nil }; self.lock.unlock()
       guard mine else { return }
@@ -344,13 +393,58 @@ final class AssistService {
     }
   }
 
+  /// The browser sends only local-time candidate labels, never a recording, meeting title, guest or URL.
+  private func meeting(_ msg: [String: Any]) {
+    guard let id = msg["id"] as? String, UUID(uuidString: id) != nil,
+          let labels = msg["slots"] as? [String], (1...10).contains(labels.count),
+          labels.allSatisfy({ $0.range(of: #"^[A-Za-z0-9 +:/,.-]{1,80}$"#, options: .regularExpression) != nil }) else { return }
+    let p = pick
+    guard !test, p != .apple else { send(["type": "assist:meetingResult", "id": id]); return }
+    let candidates = labels.enumerated().map { "\($0.offset): \($0.element)" }.joined(separator: "\n")
+    let prompt = """
+    Choose one free slot for a follow-up call. Slot 0 is the closest match to the usual time if available.
+    Prefer the usual local weekday and time, otherwise choose a nearby working-hours slot.
+    Only return a JSON object with one integer field called slot.
+    \(candidates)
+    """
+    let r = AssistRequest(id: id, text: "", settings: [])
+    let cancel = AssistCancel()
+    lock.lock(); let old = running.updateValue(cancel, forKey: id); lock.unlock()
+    old?.cancel()
+    let backup = p == .claude ? AssistPick.chatgpt : .claude
+    let order = backupEnabled ? [p, backup] : [p]
+    func tryNext(_ index: Int) {
+      guard !cancel.isCancelled, index < order.count else { finish(nil); return }
+      let provider = providers(for: order[index])
+      AssistRunner.attempt(provider, r, prompt: prompt, timeout: order.count > 1 ? 34 : provider.budget, cancel: cancel, decode: { text -> Int? in
+        guard let n = AssistCore.firstJSONObject(text)?["slot"] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(),
+              let slot = Int(exactly: n.doubleValue), labels.indices.contains(slot) else { return nil }
+        return slot
+      }) { result in
+        switch result {
+        case .success(let slot): finish(slot)
+        case .failure(.cancelled): break
+        case .failure: tryNext(index + 1)
+        }
+      }
+    }
+    func finish(_ slot: Int?) {
+      lock.lock(); let mine = running[id] === cancel; if mine { running[id] = nil }; lock.unlock()
+      guard mine, !cancel.isCancelled else { return }
+      var result: [String: Any] = ["type": "assist:meetingResult", "id": id]
+      if let slot { result["slot"] = slot }
+      send(result)
+    }
+    tryNext(0)
+  }
+
   // MARK: status and Test
 
   private func statuses() -> [AssistPick: AssistProviderStatus] {
     let apple = AssistAppleProvider.whyNot()
     var s: [AssistPick: AssistProviderStatus] = [.apple: AssistProviderStatus(ready: apple == nil, how: nil, why: apple)]
-    s[.claude] = AssistStatus.claudeOrChatGPT(.claude, prefer: how(.claude), cliFound: proc.find("claude") != nil, keySaved: !test && keys.read(.claude) != nil)
-    s[.chatgpt] = AssistStatus.claudeOrChatGPT(.chatgpt, prefer: how(.chatgpt), cliFound: proc.find("codex") != nil, keySaved: !test && keys.read(.chatgpt) != nil)
+    s[.claude] = AssistStatus.claudeOrChatGPT(.claude, prefer: how(.claude), cliFound: AssistCLI.hasLogin(.claude, exec: proc), keySaved: !test && keys.read(.claude) != nil)
+    s[.chatgpt] = AssistStatus.claudeOrChatGPT(.chatgpt, prefer: how(.chatgpt), cliFound: AssistCLI.hasLogin(.chatgpt, exec: proc), keySaved: !test && keys.read(.chatgpt) != nil)
     return s
   }
   func sendStatus() {
@@ -358,7 +452,13 @@ final class AssistService {
       if test { send(AssistStatus.json([.apple: AssistProviderStatus(ready: false, how: nil, why: AssistWords.appleUnknown)], pick: pick)); return }
       proc.forget()
       lock.lock(); let t = lastTest; lastTest = nil; lock.unlock()
-      send(AssistStatus.json(statuses(), pick: pick, tested: t))
+      var status = AssistStatus.json(statuses(), pick: pick, tested: t)
+      status["backup"] = backupEnabled
+      status["models"] = Dictionary(uniqueKeysWithValues: [AssistPick.claude, .chatgpt].map { p in
+        let pref = profile(p)
+        return (p.rawValue, ["model": pref.model ?? "", "effort": pref.effort ?? ""])
+      })
+      send(status)
     }
   }
   /// Test: one tiny made up question through the provider (a few words of the person's own account for Claude or ChatGPT).

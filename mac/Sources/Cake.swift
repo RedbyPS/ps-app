@@ -222,8 +222,7 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   /// The scene starts to fade: what comes next comes up under it.
   private func exiting() {
     win?.ignoresMouseEvents = true
-    stopEsc()
-    if case .boot(.snowstorm) = kind {
+    if successfulUpdate, case .boot(.snowstorm) = kind {
       let next = SnowstormWeather.afterScene(snowstormWeather, release: CakeCore.versionLine(PSVersion.name))
       if next != snowstormWeather { snowstormWeather = next; app?.sendSettings() }
     }
@@ -262,7 +261,10 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     call("skip")
     exiting()
     releaseIsland()
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in if self?.playing == true { self?.end() } }
+    let run = startedAt
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+      if let self, self.playing, self.skipping, self.startedAt == run { self.end() }
+    }
   }
 
   // MARK: the end

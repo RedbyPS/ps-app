@@ -1225,8 +1225,6 @@ ok("1.83 POST: clear errors, and one bad task in a batch adds none", () => rp1(a
   await bad({ title: "X", repeat: { unit: "week", days: [] }, due: T }, "repeat");
   await bad({ title: "X", repeat: "monthly", due: T }, "repeat");
   await bad({ title: "X", kind: "once", repeat: { unit: "month" }, due: T }, "repeat");
-  await bad({ title: "X", kind: "daily", p1: true }, "p1");
-  await bad({ title: "X", repeat: { unit: "day" }, p1: true }, "p1");
   await bad({ title: "X", repeat: { unit: "day" }, due: T }, "due");
   await bad({ title: "X", repeat: { unit: "month" }, due: "2026-02-30" }, "due");
   const before = s.docs.size;
@@ -1235,6 +1233,13 @@ ok("1.83 POST: clear errors, and one bad task in a batch adds none", () => rp1(a
   assert.equal(s.docs.size, before, "nothing added");
   const w = await call(s, "POST", "/v1/tasks", { tasks: [{ title: "Good one", list: "main" }, { title: "Monthly", repeat: { unit: "month" }, due: T, section: "prio" }] }, EDIT);
   assert.deepEqual([w.status, w.body.error.code, s.docs.size], [409, "wrong_section", before], "a section that cannot take it: none added");
+}));
+ok("a daily Priority 1 task can be added with either daily syntax", () => rp1(async () => {
+  const s = world();
+  for (const spec of [{ kind: "daily" }, { repeat: { unit: "day" } }]) {
+    const r = await call(s, "POST", "/v1/tasks", { title: "Check inbox", ...spec, p1: true, list: "main" }, EDIT);
+    assert.deepEqual([r.status, r.body.task.kind, r.body.task.section, r.body.task.p1], [201, "daily", "p1", true]);
+  }
 }));
 ok("1.83 POST: switch off, a repeating task cannot be Priority 1 (as in 1.82); a repeat alone still works", () => rp1(async () => {
   const s = world();
@@ -1281,10 +1286,9 @@ ok("1.83 PATCH: make a one-off repeat monthly (keeps its day and P1), then a one
   r = await call(s, "PATCH", "/v1/tasks/a2", { section: "prio" }, EDIT);
   assert.deepEqual([r.status, r.body.error.code], [409, "wrong_section"]);
   r = await call(s, "PATCH", "/v1/tasks/a2", { repeat: { unit: "day" } }, EDIT);
-  assert.deepEqual([r.status, r.body.task.p1, r.body.task.section, r.body.task.due], [200, false, "daily", null]);
-  assert.match(r.body.warnings[0], /left Priority 1/);
+  assert.deepEqual([r.status, r.body.task.p1, r.body.task.section, r.body.task.due], [200, true, "p1", null]);
   r = await call(s, "PATCH", "/v1/tasks/gym", { p1: true }, EDIT);
-  assert.deepEqual([r.status, r.body.error.field], [400, "p1"], "every day: never P1");
+  assert.deepEqual([r.status, r.body.task.section, r.body.task.p1], [200, "p1", true], "an existing Every day task can become Priority 1");
 }));
 ok("1.83 PATCH: the 31st stays the 31st; switch off refuses a P1 repeat unless p1 false goes with it", () => rp1(async () => {
   const s = world();
@@ -1349,7 +1353,7 @@ ok("1.83 break-it: a repeating Priority 1 task sent into a task group is not Pri
   assert.deepEqual(inboxMove({ type: "daily", repeat: M6 as never }, "work01", ctx, () => "zz")!.patch, { group: "errand1", order: 0, p1: false, aiInbox: false });
   assert.deepEqual(inboxMove({ type: "daily", repeat: M6 as never }, "empty1", ctx, () => "newg1")!.patch, { group: "newg1", order: 0, p1: false, aiInbox: false });
   assert.deepEqual(inboxMove({ type: "once" }, "work01", ctx, () => "zz")!.patch, { group: "errand1", order: 0, aiInbox: false }, "one-offs as before");
-  assert.deepEqual(inboxMove({ type: "daily" }, "work01", ctx, () => "zz")!.patch, { group: "errand1", order: 0, aiInbox: false }, "every day tasks as before");
+  assert.deepEqual(inboxMove({ type: "daily" }, "work01", ctx, () => "zz")!.patch, { group: "errand1", order: 0, p1: false, aiInbox: false }, "filing a daily task into a regular group clears Priority 1");
   await rp1(async () => {
     assert.deepEqual(inboxMove({ type: "daily", repeat: M6 as never }, "work01", ctx, () => "zz")!.patch, { group: "errand1", order: 0, p1: false, aiInbox: false }, "switch off: the flag still goes off");
     const s = repWorld();
@@ -1406,7 +1410,7 @@ ok("1.83 break-it: a one-off made to repeat cannot be sent to Priorities in the 
   assert.deepEqual([r3.status, r3.body.task.section, r3.body.task.p1], [200, "p1", true], "Priority 1 takes it");
   const s5 = repWorld();
   const r5 = await call(s5, "PATCH", "/v1/tasks/inv", { repeat: { unit: "day" }, section: "p1" }, EDIT);
-  assert.deepEqual([r5.status, r5.body.error?.code, s5.docs.get("inv")!.data.p1], [409, "wrong_section", true], "made every day, it cannot be sent to Priority 1");
+  assert.deepEqual([r5.status, r5.body.task.section, s5.docs.get("inv")!.data.p1], [200, "p1", true], "changing to every day keeps Priority 1");
   const s4 = repWorld();
   const r4 = await call(s4, "PATCH", "/v1/tasks/a1", { repeat: { unit: "month" }, due: "2026-12-20", list: "main" }, EDIT);
   assert.deepEqual([r4.status, r4.body.task.section, r4.body.task.p1], [200, "p1", true], "its own list named: it stays Priority 1");

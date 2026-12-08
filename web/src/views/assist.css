@@ -77,3 +77,44 @@
 .as-reqs { display: grid; gap: calc(8px * var(--k-dn, 1)); width: 100%; } .as-req.squad li span { flex: 1; }
 /* during a walk the card stays in view at the top of the page, so the path and "click the glowing control" can be read */
 .as-card.walking { position: sticky; top: calc(6px * var(--k-dn, 1)); z-index: 6; background: color-mix(in srgb, var(--k-bg, #1A1020) 88%, var(--k-acc, #EC4E86)); }
+
+.assist-link-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .55rem 1rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: .4rem auto .85rem;
+  padding: .55rem .65rem .55rem .9rem;
+  color: #f2f4ff;
+  border-radius: 20px;
+  border: 1px solid #b2a9ff66;
+  background: linear-gradient(115deg, #283458f2, #43345af2 64%, #30465af2);
+  box-shadow: 0 6px 24px #28275938;
+  animation: as-link-in .48s cubic-bezier(.2, .84, .33, 1) both;
+}
+.as-link-copy, .as-link-actions { display: flex; align-items: center; gap: .5rem; }
+.as-link-copy span { color: #bcdeff; text-shadow: 0 0 12px #b3ccff; }
+.as-link-actions { flex-wrap: wrap; }
+.as-link-actions button {
+  border: 0;
+  border-radius: 12px;
+  padding: .35rem .65rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.as-link-actions button:first-child { background: #d5e9ff; color: #1e3151; }
+.as-link-actions button:hover { box-shadow: inset 0 0 0 1px #e6efff77; }
+.as-model { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; margin-top: .65rem; }
+.as-model label { display: grid; gap: .25rem; font-size: .85em; }
+.as-backup { display: flex; align-items: center; gap: .5rem; }
+@keyframes as-link-in {
+  from { opacity: 0; transform: translateY(-6px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .assist-link-offer { animation: none; } }

@@ -56,11 +56,13 @@ function cue(step: number, tones: OscillatorNode[]) {
   });
 }
 
-export function ProductivityDemo({ feature }: { feature: ProductivityFeature }) {
+export function ProductivityDemo({ feature, autoplay = false, silent = false }: {
+  feature: ProductivityFeature; autoplay?: boolean; silent?: boolean;
+}) {
   const stageId = useId();
   const scenes = demos[feature];
-  const [step, setStep] = useState<number | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const [step, setStep] = useState<number | null>(autoplay ? 0 : null);
+  const [playing, setPlaying] = useState(() => autoplay && !window.matchMedia(REDUCED).matches);
   const [heard, setHeard] = useState(false);
   const [reduced, setReduced] = useState(() => window.matchMedia(REDUCED).matches);
   const tones = useRef<OscillatorNode[]>([]);
@@ -93,18 +95,17 @@ export function ProductivityDemo({ feature }: { feature: ProductivityFeature }) 
   useEffect(() => {
     if (step === null) return;
     stopSound();
-    if (heard && document.visibilityState === "visible") cue(step, tones.current);
+    if (!silent && heard && document.visibilityState === "visible") cue(step, tones.current);
     if (!playing || step >= scenes.length - 1) return;
     const timer = window.setTimeout(() => {
       if (document.visibilityState === "visible" && !window.matchMedia(REDUCED).matches) setStep(step + 1);
       else setPlaying(false);
     }, 2350);
     return () => window.clearTimeout(timer);
-  }, [step, playing, heard, scenes.length]);
+  }, [step, playing, heard, scenes.length, silent]);
   const activate = () => {
     window.dispatchEvent(new CustomEvent(PLAY, { detail: stageId }));
-    primeSfx();
-    setHeard(true);
+    if (!silent) { primeSfx(); setHeard(true); }
   };
   const play = () => {
     activate();
@@ -121,8 +122,8 @@ export function ProductivityDemo({ feature }: { feature: ProductivityFeature }) 
     setPlaying(true);
   };
   return <>
-    <button type="button" className="tm-ed-chip productivity-demo-open" aria-expanded={step !== null}
-      aria-controls={stageId} onClick={step === null ? play : close}>{step === null ? "Watch how it works" : "Close demo"}</button>
+    {!autoplay && <button type="button" className="tm-ed-chip productivity-demo-open" aria-expanded={step !== null}
+      aria-controls={stageId} onClick={step === null ? play : close}>{step === null ? "Watch how it works" : "Close demo"}</button>}
     {step !== null && <div id={stageId} className="productivity-demo">
     <div className="productivity-demo-stage" data-stage={step} aria-hidden="true">
       <div className="productivity-demo-panel" key={step}>

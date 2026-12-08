@@ -88,6 +88,26 @@ export function nextAfter(r: Repeat, after: string) {
 
 /** Every day is the plain daily task (no rule, or every 1 day). */
 export const isEveryDay = (t: RepeatTask) => t.type === "daily" && (!t.repeat || (t.repeat.unit === "day" && t.repeat.every === 1));
+type DailyPriority = RepeatTask & { clientId?: string | null; p1?: boolean; dailyP1?: true };
+
+export function readDailyPriority<T>(data: T): T {
+  const task = data as DailyPriority | null;
+  if (task?.dailyP1 !== true || task.clientId || task.p1 === true || !isEveryDay(task)) return data;
+  return { ...data, p1: true };
+}
+
+export function writeDailyPriority<T>(data: T): T {
+  const task = data as DailyPriority | null;
+  if (!task) return data;
+  if (task.p1 === true && !task.clientId && isEveryDay(task)) {
+    return task.dailyP1 === true ? data : { ...data, dailyP1: true };
+  }
+  if (task.dailyP1 === undefined) return data;
+  const copy = { ...data };
+  delete (copy as DailyPriority).dailyP1;
+  return copy;
+}
+
 export const isRepeating = (t: RepeatTask) => t.type === "daily";
 
 /** Should it show as something to do today? Longer repeats wait out of sight until they are due. */

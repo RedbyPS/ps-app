@@ -32,6 +32,17 @@ export const PRODUCTIVITY = {
 export type ProductivityFeature = keyof typeof PRODUCTIVITY;
 export type ProductivityChoices = Partial<Record<ProductivityFeature, boolean>>;
 export const PRODUCTIVITY_IDS = Object.keys(PRODUCTIVITY) as ProductivityFeature[];
+export const PRODUCTIVITY_TOUR_GAP_MS = 10 * 60_000;
+
+export function pendingProductivity(settings: { productivity?: ProductivityChoices } | undefined): ProductivityFeature[] {
+  return PRODUCTIVITY_IDS.filter((id) => typeof settings?.productivity?.[id] !== "boolean");
+}
+
+export function nextProductivity(pending: readonly ProductivityFeature[], previous: ProductivityFeature | null) {
+  const last = previous ? PRODUCTIVITY_IDS.indexOf(previous) : -1;
+  const ring = [...PRODUCTIVITY_IDS.slice(last + 1), ...PRODUCTIVITY_IDS.slice(0, last + 1)];
+  return ring.find((id) => pending.includes(id)) ?? null;
+}
 
 export function productivityOn(settings: { productivity?: ProductivityChoices } | null | undefined, id: ProductivityFeature): boolean {
   return settings?.productivity?.[id] === true;

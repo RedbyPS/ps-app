@@ -29,7 +29,7 @@ export function assistPrefs(v: unknown): AssistPrefs {
 }
 export type AiPick = "apple" | "claude" | "chatgpt";
 export const PICKS: AiPick[] = ["apple", "claude", "chatgpt"];
-export const PICK_NAME: Record<AiPick, string> = { apple: "Apple (on this Mac)", claude: "Claude", chatgpt: "ChatGPT" };
+export const PICK_NAME: Record<AiPick, string> = { apple: "Apple (on this Mac)", claude: "Claude", chatgpt: "Codex" };
 
 // ---------- what may be changed ----------
 /** One setting the assistant may change. Everything else it can only find, show and walk to. */

@@ -100,15 +100,19 @@ export function eventDay(at: number, st: Settings | undefined | null): string {
   if (st?.autoReset === "midnight") return resetDayOf(at, overdueZone(st?.tmHomeTz), resetMinOf(st));
   return workDayOf(at, st?.dayEndsHour ?? DAY_ENDS_DEFAULT);
 }
-export function logTaskEvent(kind: EvKind, ev: { id: string; title: string; p1?: boolean; clientId?: string | null }): Promise<void> {
+export function logTaskEvent(kind: EvKind, ev: { id: string; title: string; p1?: boolean; clientId?: string | null },
+                             account = vaultStore.get().userId): Promise<void> {
   const run = async () => {
     try {
-      if (!feature("fuller-history") || !historyOn(settings(vaultStore.get())?.data)) return;
+      const current = vaultStore.get();
+      if (!account || current.status !== "unlocked" || current.userId !== account || !feature("fuller-history")) return;
+      const st = settings(current)?.data;
+      if (!historyOn(st)) return;
       const t = Date.now();
-      const date = eventDay(t, settings(vaultStore.get())?.data);
-      const prev = dayLogs(vaultStore.get()).get(date);
+      const date = eventDay(t, st);
+      const prev = dayLogs(current).get(date);
       const next = addEvent(prev?.data, date, kind, ev, new Date(t).toISOString());
-      if (next) await put<DayLog>("daylog", next, { id: prev?.id, ws: null });
+      if (next) await put<DayLog>("daylog", next, { id: prev?.id, ws: null, expectedAccount: account });
     } catch { /* history is a bonus, never a reason to fail */ }
   };
   const p = eventLane.then(run, run);
@@ -578,25 +582,26 @@ export async function approveStage(projectId: string, ws: string, stageKey: stri
 // ---------- to-do list ----------
 /** id (PS 1.68): an idea card that becomes a task gives the task its own id (core/dimxmove.ts). */
 let todoAddLane: Promise<unknown> = Promise.resolve();
-export function addTodo(t: Partial<Todo> & { title: string }, opts: { id?: string } = {}) {
+export function addTodo(t: Partial<Todo> & { title: string }, opts: { id?: string; expectedAccount?: string } = {}) {
   const run = todoAddLane.then(() => addTodoNow(t, opts));
   todoAddLane = run.catch(() => {});
   return run;
 }
-async function addTodoNow(t: Partial<Todo> & { title: string }, opts: { id?: string }) {
+async function addTodoNow(t: Partial<Todo> & { title: string }, opts: { id?: string; expectedAccount?: string }) {
   const snap = vaultStore.get();
+  if (opts.expectedAccount && (snap.status !== "unlocked" || snap.userId !== opts.expectedAccount)) throw new Error("Vault changed.");
   if (opts.id && snap.docs.has(opts.id)) return opts.id;
   const list = todos(snap);
   const rank = newTaskRank(t, tabListsNow(snap).ranked.map((row) => ({ id: row.id, ...row.data })));
   const order = t.order ?? rank?.order ?? (list.length ? Math.max(...list.map((x) => x.data.order ?? 0)) + 1 : 0);
-  if (rank?.pair) await setLevelTag(rank.pair.id, rank.pair.prioGroup);
+  if (rank?.pair) await setLevelTag(rank.pair.id, rank.pair.prioGroup, opts.expectedAccount);
   if (rank?.prioGroup) t = { ...t, prioGroup: rank.prioGroup };
   // Time estimates (PS 1.65, core/timeest.ts): a name used before gets the usual time, marked as learned ("Usually takes about").
   const usual = !t.example && t.est == null ? learnedEst(t.title) : null;
   const id = await put<Todo>("todo", {
     type: "once", done: false, source: "manual", ...t, ...(usual ? { est: usual, estBy: "past" as const } : {}), order, createdAt: now(),
-  } as Todo, { ws: null, ...(opts.id ? { id: opts.id } : {}) });
-  if (!t.example && id) void logTaskEvent("added", { id, title: t.title, p1: t.p1, clientId: t.clientId });
+  } as Todo, { ws: null, expectedAccount: opts.expectedAccount, ...(opts.id ? { id: opts.id } : {}) });
+  if (!t.example && id) void logTaskEvent("added", { id, title: t.title, p1: t.p1, clientId: t.clientId }, opts.expectedAccount ?? snap.userId);
   return id;
 }
 /** Drag to reorder: the list's new order, top first. `p1` also sets the moved task's Priority 1
@@ -687,9 +692,9 @@ export async function migrateP1() {
   await saveSettings({ p1Migrated: true }).finally(() => { migratingP1 = false; });
 }
 /** PS 1.73: one task's level tag only (the other half of a level that just became a group of two). */
-export async function setLevelTag(id: string, prioGroup: string | null) {
+export async function setLevelTag(id: string, prioGroup: string | null, expectedAccount?: string) {
   const d = doc<Todo>(id);
-  if (d && (d.data.prioGroup ?? null) !== prioGroup) await put<Todo>("todo", { ...d.data, prioGroup }, { id, ws: null });
+  if (d && (d.data.prioGroup ?? null) !== prioGroup) await put<Todo>("todo", { ...d.data, prioGroup }, { id, ws: null, expectedAccount });
 }
 export async function saveResumeContext(account: string, task: string, value: unknown, before: unknown) {
   const s = vaultStore.get();
@@ -1197,6 +1202,35 @@ export async function actionItemToTodo(meetingId: string, item: string, due?: st
   if (!m) return;
   await addTodo({ title: item, source: "fireflies", due: due ?? null, clientId: m.data.clientId ?? null });
   await put<Meeting>("meeting", { ...m.data, addedToTodo: [...(m.data.addedToTodo || []), item] }, { id: meetingId, ws: null });
+}
+
+/** Resolve one reviewed action item in the account where the review opened. */
+export function finishMeetingFollowup(account: string, meetingId: string, item: string,
+                                      task?: { title: string; p1: boolean; due: string | null }) {
+  return inLane(async () => {
+    const current = () => {
+      const s = vaultStore.get();
+      if (s.status !== "unlocked" || s.userId !== account) throw new Error("Vault changed.");
+      const m = doc<Meeting>(meetingId);
+      if (m?.kind !== "meeting" || m.ws !== null || !m.data.actionItems.includes(item)) throw new Error("Meeting changed.");
+      return m;
+    };
+    let m = current();
+    if (m.data.addedToTodo?.includes(item)) return;
+    if (task) {
+      // A retry after a partial save reuses the same item identity.
+      const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(["meeting-followup", meetingId, item])));
+      const hex = Array.from(new Uint8Array(bytes).slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
+      const id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+      m = current();
+      if (m.data.addedToTodo?.includes(item)) return;
+      await addTodo({ ...task, source: "fireflies", clientId: m.data.clientId ?? null, notes: "From Fireflies: " + m.data.title.slice(0, 150) },
+        { id, expectedAccount: account });
+    }
+    m = current();
+    const addedToTodo = [...new Set([...(m.data.addedToTodo ?? []), item])];
+    await put<Meeting>("meeting", { ...m.data, addedToTodo }, { id: meetingId, ws: null, expectedAccount: account });
+  });
 }
 
 // ---------- email drafts (never sent by the app: Rule Zero) ----------

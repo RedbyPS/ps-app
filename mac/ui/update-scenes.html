@@ -10,7 +10,10 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:100%;height:100%;overflow:hidden;background:#090b15;color:#fff;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 #desk{position:fixed;inset:0;background:radial-gradient(ellipse at 48% 45%,#33445d 0%,#1a263b 46%,#0b1123 100%)}
-#desk.snowstorm{background:radial-gradient(ellipse at 48% 48%,rgba(116,186,221,.48),transparent 55%),linear-gradient(#101b32,#243f5a 62%,#63849c)}
+#desk.snowstorm{background:radial-gradient(ellipse at 50% 45%,#99d4e638,transparent 48%),linear-gradient(168deg,#0b152b 4%,#254257 51%,#7399ad 82%,#bdcfd8)}
+#desk.snowstorm::before,#desk.snowstorm::after{content:"";position:absolute;inset:auto 0 0;height:18%;pointer-events:none}
+#desk.snowstorm::before{background:linear-gradient(#7697aa,#49677e);clip-path:polygon(0 26%,8% 38%,17% 8%,20% 17%,23% 13%,34% 54%,46% 63%,57% 48%,67% 57%,80% 18%,84% 26%,90% 9%,100% 40%,100% 100%,0 100%)}
+#desk.snowstorm::after{height:12%;background:linear-gradient(#3f596d,#233e52);clip-path:polygon(0 29%,11% 48%,19% 41%,34% 70%,47% 82%,61% 64%,70% 70%,84% 34%,92% 41%,100% 22%,100% 100%,0 100%)}
 html.liquid,html.liquid body{background:transparent}
 #desk.liquid{background:radial-gradient(ellipse at 50% 46%,#183f54 0%,#0c2437 45%,#050e1b 88%)}
 .liquid-drop{position:absolute;left:0;top:0;border-radius:50%;will-change:transform}
@@ -47,8 +50,14 @@ html.liquid,html.liquid body{background:transparent}
 .a3 .bv{font-weight:700;line-height:1}
 .a3 .shine{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,0) 42%),radial-gradient(circle at 70% 80%,rgba(120,150,200,.12),rgba(0,0,0,0) 60%)}
 .haze{position:absolute;inset:0;opacity:0}
-.hazeA{background:radial-gradient(120% 90% at 30% 40%,rgba(236,190,128,.92),rgba(196,132,70,.95))}
-.hazeB{background:linear-gradient(180deg,rgba(38,26,40,.94) 0%,rgba(92,54,46,.9) 55%,rgba(160,98,54,.88) 100%)}
+.hazeA{background:linear-gradient(166deg,transparent 30%,#f5cf9566 56%,transparent 72%),radial-gradient(ellipse at 22% 59%,#f7d59f 0%,#cc935e 46%,#735047 100%)}
+.hazeB{background:
+  radial-gradient(circle at 22% 59%,#ffe4aa 0 2.5vmin,transparent 2.8vmin),
+  radial-gradient(ellipse at 22% 59%,#ffc383a8,transparent 44%),
+  linear-gradient(#292438 0%,#79505a 40%,#dd996c 68%,#b66e4e 100%)}
+.hazeB::after{content:"";position:absolute;inset:0;background:
+  radial-gradient(ellipse 80% 36% at 91% 111%,#a26955 99%,transparent 100%),
+  radial-gradient(ellipse 76% 39% at 5% 108%,#bb8063 99%,transparent 100%)}
 #ver.lift .strip span,#ver.lift .dot,#ver.lift .lbl{transition:color .7s,text-shadow .7s}
 #ver.sand .digits{filter:none}
 #ver.sand .strip span,#ver.sand .dot{color:#6b4320;text-shadow:0 1px 0 rgba(255,236,204,.6),0 -1px 0 rgba(60,30,10,.35)}
@@ -85,13 +94,14 @@ async function play(el, kf, opts, id){
 }
 function loop(id, fn){
   return new Promise((res, rej) => {
-    let t = 0, last = null;
+    let start = null, last = null;
     function f(ts){
       if (id !== RUN) return rej(new Cancel());
-      if (last === null) last = ts;
+      if (last === null) start = last = ts;
       if (ts - last < 30) { requestAnimationFrame(f); return; }
-      const dt = Math.min(50, ts - last) * SPEED; last = ts; t += dt;
-      if (fn(t, dt) === true) return res();
+      // Particles cap their physics step. Choreography follows real elapsed time.
+      const dt = Math.min(50, ts - last) * SPEED; last = ts;
+      if (fn((ts - start) * SPEED, dt) === true) return res();
       requestAnimationFrame(f);
     }
     requestAnimationFrame(f);
@@ -715,14 +725,18 @@ async function anim4(id){
     ctx.globalAlpha = 1;
     if (st.duneH > 1){
       const top = H - st.duneH * 1.05, g2 = ctx.createLinearGradient(0, top, 0, H);
-      g2.addColorStop(0, '#eec993'); g2.addColorStop(.5, '#d6a568'); g2.addColorStop(1, '#a8723f');
+      g2.addColorStop(0, '#f4d6a2'); g2.addColorStop(.32, '#e1b67c'); g2.addColorStop(1, '#ad7049');
       ctx.beginPath(); ctx.moveTo(0, H);
       for (let x = 0; x <= W + 16; x += 16) ctx.lineTo(x, surf(x));
       ctx.lineTo(W + 16, H); ctx.closePath(); ctx.fillStyle = g2; ctx.fill();
-      ctx.strokeStyle = 'rgba(150,98,50,.28)'; ctx.lineWidth = 1;
-      for (const d of [.12, .3, .52]){
+      for (const d of [.07, .13, .22, .36, .55]){
+        ctx.strokeStyle = 'rgba(140,79,44,' + (.2 - d * .22) + ')'; ctx.lineWidth = 1;
         ctx.beginPath();
-        for (let x = 0; x <= W + 16; x += 16){ const y = surf(x) + st.duneH * d + 3 * Math.sin(x * .03 + d * 20); x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+        for (let x = 0; x <= W + 16; x += 16){
+          const ripple = 1 + .34 * Math.sin(x / W * 9 + d * 5);
+          const y = surf(x) + st.duneH * d * ripple;
+          x ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        }
         ctx.stroke();
       }
       ctx.beginPath();
@@ -806,12 +820,12 @@ async function anim4(id){
   const apexY = groundY - ph;
   const maxPts = Math.min(N, 900), step = Math.max(3, Math.sqrt(ph * hw / maxPts));
   st.step = step;
-  const LIGHT = ['#f2d4a0', '#ecc994', '#f6dcb0'], SHADE = ['#c8935c', '#bd8752', '#d09d66'];
+  const LIGHT = ['#f2d4a0', '#ebc995', '#f3d8ab'], SHADE = ['#cd9a70', '#c99568', '#d2a176'];
   const tg = [];
   for (let y = apexY + step / 2, row = 0; y < groundY; y += step, row++){
     const hwy = hw * (y - apexY) / ph;
     for (let x = cx - hwy + step / 2; x < cx + hwy; x += step){
-      const left = x < cx, course = row % 4 === 3;
+      const left = x < cx + hwy * .32, course = row % 4 === 3;
       tg.push({ tx: x, ty: y, c: course ? (left ? '#d9b47e' : '#a87444') : (left ? LIGHT : SHADE)[Math.floor(Math.random() * 3)], rf: (y - apexY) / ph });
     }
   }
@@ -883,6 +897,7 @@ async function animSnowstorm(id) {
   }));
   const points = [];
   const radius = Math.min(160, H * .20, W * .22);
+  const facets = [];
   const arm = (angle, length, x, y) => {
     for (let d = 0; d <= length; d += 3) {
       points.push({
@@ -894,6 +909,13 @@ async function animSnowstorm(id) {
   };
   for (let spoke = 0; spoke < 6; spoke++) {
     const angle = spoke * Math.PI / 3 - Math.PI / 2;
+    const nextAngle = angle + Math.PI / 3;
+    const facet = new Path2D();
+    facet.moveTo(cx, cy);
+    facet.lineTo(cx + Math.cos(angle) * radius * .42, cy + Math.sin(angle) * radius * .42);
+    facet.lineTo(cx + Math.cos(nextAngle) * radius * .42, cy + Math.sin(nextAngle) * radius * .42);
+    facet.closePath();
+    facets.push(facet);
     arm(angle, radius, cx, cy);
     for (const part of [.45, .72]) {
       const x = cx + Math.cos(angle) * radius * part;
@@ -906,20 +928,25 @@ async function animSnowstorm(id) {
   let phase = "gusts", gather = 0, rise = 0;
   bg(loop(id, (elapsed, delta) => {
     ctx.clearRect(0, 0, W, H);
-    const gust = phase === "gusts" ? 1.5 + .7 * Math.sin(elapsed / 220) : .38;
+    const gust = lerp(1.5 + .7 * Math.sin(elapsed / 220), .38, gather);
     for (const flake of flakes) {
       flake.x += (gust + .45 * Math.sin(elapsed / 510 + flake.phase)) * flake.depth * delta / 3;
       flake.y += (.65 + flake.depth) * delta / 11;
       if (flake.x > W + 5) flake.x = -5;
       if (flake.y > H + 5) flake.y = -5;
+      const size = .45 + flake.depth * flake.depth * 2;
       ctx.fillStyle = `rgba(235,250,255,${flake.depth * .75})`;
       ctx.beginPath();
-      ctx.arc(flake.x, flake.y, .45 + flake.depth * 2.4, 0, Math.PI * 2);
+      ctx.ellipse(flake.x, flake.y, size * (1 + gust * flake.depth), size, .35 + gather * .43, 0, Math.PI * 2);
       ctx.fill();
     }
     if (phase !== "gusts" && phase !== "landed") {
-      ctx.shadowColor = "#92d9ff";
-      ctx.shadowBlur = 7;
+      const facetOpacity = eIO(clamp((gather - .66) / .34)) * (1 - clamp(rise * 4));
+      facets.forEach((facet, index) => {
+        ctx.globalAlpha = facetOpacity * (.13 + .32 * (1 + Math.cos(index * Math.PI / 3)) / 2);
+        ctx.fillStyle = "#b7ecff";
+        ctx.fill(facet);
+      });
       ctx.fillStyle = "#f2fbff";
       for (const [index, point] of points.entries()) {
         const settled = eOut(clamp((gather - point.delay) / (1 - point.delay)));
@@ -929,10 +956,10 @@ async function animSnowstorm(id) {
         const x = lerp(lerp(point.startX, point.x, settled), across, rising);
         const y = lerp(lerp(point.startY, point.y, settled), above, rising) - Math.sin(rising * Math.PI) * 34;
         ctx.globalAlpha = clamp(settled * 2) * (1 - rising * .25);
-        ctx.fillRect(x - 1.7, y - 1.7, 3.4, 3.4);
+        const size = 1.1 + settled * .55;
+        ctx.fillRect(x - size, y - size, size * 2, size * 2);
       }
       ctx.globalAlpha = 1;
-      ctx.shadowBlur = 0;
     }
   }));
 

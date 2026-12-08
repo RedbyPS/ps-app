@@ -258,6 +258,7 @@ export interface Todo {
   claudeNote?: string | null;    // what Claude did, eg "CLIENTSIX MOOD AI agents proposal created"
   pushes?: number;               // how many times the date was pushed back
   p1?: boolean;                  // in the Priority 1 group at the top of the Tab list (optional: none is fine), see core/prio.ts
+  dailyP1?: true;                // survives an older client clearing p1 during an unrelated daily task edit
   unranked?: boolean;            // no priority yet: shows no P number and sits below the numbered tasks until dragged among them (core/prio.ts)
   prioGroup?: string | null;     // PS 1.73: the priority level it shares with its neighbours (core/prio.ts levelTag): numbered tasks next to each other with the same tag show one P number in one box
   subtasks?: Subtask[];          // mini tasks under it, in order (the developer, 24 Oct 2026), see core/subtasks.ts
