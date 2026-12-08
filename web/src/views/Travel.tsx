@@ -88,13 +88,18 @@ export function TravelButton({ docked, layout }: { docked?: boolean; layout: Tab
 }
 
 /** The button's face: also the one inside the 1.80 card, which is dragged out of it. */
-function TravelFace({ refBtn, on, anim, onClick, onMenu, onPointerDown, ghost }: {
+function TravelFace({ refBtn, on, anim, onClick, onMenu, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, ghost }: {
   refBtn?: React.Ref<HTMLButtonElement>; on: boolean; anim?: string; onClick?: () => void; onMenu?: (e: React.MouseEvent) => void;
-  onPointerDown?: (e: RPointerEvent<HTMLButtonElement>) => void; ghost?: boolean;
+  onPointerDown?: (e: RPointerEvent<HTMLButtonElement>) => void;
+  onPointerMove?: (e: RPointerEvent<HTMLButtonElement>) => void;
+  onPointerUp?: (e: RPointerEvent<HTMLButtonElement>) => void;
+  onPointerCancel?: (e: RPointerEvent<HTMLButtonElement>) => void;
+  ghost?: boolean;
 }) {
   return (
     <button ref={refBtn} type="button" className={`tv-btn${on ? " on" : ""}${anim ? ` ${anim}` : ""}${ghost ? " ghost" : ""}`}
       onClick={onClick} onContextMenu={onMenu} onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onLostPointerCapture={onPointerCancel}
       onMouseDown={(e) => e.stopPropagation()}
       aria-pressed={on} aria-label={on ? `${BUTTON_WORDS}: ${WORDS.on}` : BUTTON_WORDS} data-tip={on ? WORDS.turnOff : WORDS.settingsLine}>
       <Plane size={64} className="tv-bg" />
@@ -177,44 +182,73 @@ export function TravelFirstLook({ layout, ready }: { layout: TabLayout; ready: b
 }
 
 // ---------- the 1.80 card ----------
-type Drag = { dx: number; dy: number; x: number; y: number; w: number; h: number };
-export function TravelCard({ layout, ready, shown }: { layout: TabLayout; ready: boolean; shown: boolean }) {
+type Drag = { pointer: number; startX: number; startY: number; dx: number; dy: number; x: number; y: number; w: number; h: number };
+export function TravelCard({ layout, ready, shown, page, onDrag }: {
+  layout: TabLayout; ready: boolean; shown: boolean; page: string; onDrag: (active: boolean) => void;
+}) {
   const editing = useEditing();
   const [drag, setDrag] = useState<Drag | null>(null);
   const [leaving, setLeaving] = useState(false);
-  const face = useRef<HTMLButtonElement>(null);
+  const active = useRef<Drag | null>(null);
+  const card = useRef<HTMLDivElement>(null);
   const due = PS && ready && cardDue(layout) && !editing;
   const visible = due && shown;
   useEffect(() => { if (visible && !reduced()) travelSfx("travel-tick"); }, [visible]);
+  useEffect(() => {
+    const cancel = () => {
+      if (!active.current) return;
+      active.current = null;
+      setDrag(null);
+      onDrag(false);
+    };
+    window.addEventListener("blur", cancel);
+    return () => { window.removeEventListener("blur", cancel); cancel(); };
+  }, [visible, page, onDrag]);
   if (!due && !leaving) return null;
-  const start = (e: RPointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    const r = e.currentTarget.getBoundingClientRect();
-    travelSfx("travel-press");
-    setDrag({ dx: e.clientX - r.left, dy: e.clientY - r.top, x: r.left, y: r.top, w: r.width, h: r.height });
-  };
-  const move = (e: { clientX: number; clientY: number }) => {
-    if (!drag) return;
-    setDrag({ ...drag, x: e.clientX - drag.dx, y: e.clientY - drag.dy });
-  };
-  const drop = () => {
-    if (!drag) return;
-    const pos = toPos({ left: drag.x, top: drag.y, width: drag.w, height: drag.h }, innerWidth, innerHeight);
+  const stop = (pointer: number) => {
+    if (active.current?.pointer !== pointer) return null;
+    const current = active.current;
+    active.current = null;
     setDrag(null);
+    onDrag(false);
+    return current;
+  };
+  const start = (e: RPointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 || active.current || !visible) return;
+    e.preventDefault();
+    e.stopPropagation();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { return; }
+    const r = e.currentTarget.getBoundingClientRect();
+    active.current = { pointer: e.pointerId, startX: e.clientX, startY: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top,
+      x: r.left, y: r.top, w: r.width, h: r.height };
+    onDrag(true);
+    travelSfx("travel-press");
+    setDrag(active.current);
+  };
+  const move = (e: RPointerEvent<HTMLButtonElement>) => {
+    const d = active.current;
+    if (!d || d.pointer !== e.pointerId) return;
+    setDrag({ ...d, x: e.clientX - d.dx, y: e.clientY - d.dy });
+  };
+  const drop = (e: RPointerEvent<HTMLButtonElement>) => {
+    const d = stop(e.pointerId);
+    if (!d || !visible || Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 5) return;
+    const box = card.current?.getBoundingClientRect();
+    if (box && e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom) return;
+    const pos = toPos({ left: e.clientX - d.dx, top: e.clientY - d.dy, width: d.w, height: d.h }, innerWidth, innerHeight);
     travelSfx("travel-place");
     setLeaving(true);
     window.setTimeout(() => setLeaving(false), reduced() ? 60 : 520);
-    changeLayoutNow(placeButton(layout, pos, now()));
+    changeLayoutNow(placeButton(layout, pos, now(), page));
   };
   const close = () => { travelSfx("travel-tick"); setLeaving(true); window.setTimeout(() => setLeaving(false), reduced() ? 60 : 520); changeLayoutNow(removeButton(layout, now())); };
   return createPortal(
     <div className={`tv-card-layer${leaving ? " out" : ""}${visible || leaving ? "" : " hide"}`} onMouseDown={(e) => e.stopPropagation()}>
-      <div className="tv-card" role="dialog" aria-label={BUTTON_WORDS}>
+      <div ref={card} className="tv-card" role="dialog" aria-label={BUTTON_WORDS}>
         <Plane size={140} className="tv-card-bg" />
         <p className="tv-card-words">{CARD_WORDS}</p>
         <div className={`tv-card-slot${drag ? " empty" : ""}`}>
-          <TravelFace refBtn={face} on={false} onPointerDown={start} />
+          <TravelFace on={false} onPointerDown={start} onPointerMove={move} onPointerUp={drop} onPointerCancel={(e) => stop(e.pointerId)} />
         </div>
         <button type="button" className="tv-x tv-card-x" onClick={close} aria-label={WORDS.close}>
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -225,8 +259,6 @@ export function TravelCard({ layout, ready, shown }: { layout: TabLayout; ready:
           <TravelFace on={false} ghost />
         </div>
       )}
-      {/* While dragging, one layer over everything takes the pointer, so the drop lands wherever it is let go. */}
-      {drag && <div className="tv-drag-catch" onPointerMove={move} onPointerUp={drop} onPointerCancel={() => setDrag(null)} />}
     </div>, document.body);
 }
 

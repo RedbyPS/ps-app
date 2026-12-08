@@ -293,7 +293,7 @@ ok("core/vault.ts: the flush gate asks through askServerFirst, holds a stale cop
 });
 ok("the writers wait: resetTodos asks freshCopy, maybeAutoReset, tidy, the P1 stamps skip a stale copy", async () => {
   const a = read("src/core/actions.ts");
-  assert.match(a, /await beforeReset;[^]*const fresh = await freshCopy\(0\);\s*checkResetAccount\(account\);\s*if \(navigator\.onLine && \(!fresh \|\| syncStale\(\)\)\)[^]*return resetTodosNow\(opts, account\);/, "Reset checks a new snapshot before deciding on tasks");
+  assert.match(a, /await beforeReset;[^]*let fresh = await freshCopy\(0\);\s*checkResetAccount\(account\);[^]*if \(navigator\.onLine && \(!fresh \|\| syncStale\(\)\)\)[^]*return resetTodosNow\(opts, account\);/, "Reset checks a new snapshot before deciding on tasks");
   assert.ok(/autoResetting\) return;\s*if \(syncStale\(\)\) return;/.test(a), "automatic Reset");
   assert.ok(/async function tidyNow\(\) \{\s*if \(syncStale\(\)\) return;/.test(a), "Dimension X tidy");
   assert.ok(read("src/squad/p1engine.ts").includes("if (!owner() || syncStale()) return;"), "squad P1 clock");

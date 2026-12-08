@@ -72,7 +72,6 @@
 .tv-card-x { position: absolute; top: 10px; right: 10px; }
 .tv-drag { position: fixed; z-index: 2147483001; pointer-events: none; }
 .tv-drag .tv-btn { transform: scale(1.08) rotate(-2deg); box-shadow: 0 18px 40px rgba(0, 0, 0, .55); cursor: grabbing; }
-.tv-drag-catch { position: fixed; inset: 0; z-index: 2147483002; cursor: grabbing; }
 
 /* Settings, Travel mode */
 .tv-set-block { display: flex; flex-direction: column; gap: 8px; }

@@ -95,6 +95,41 @@ ok("the chime comes with the Face ID tick, never at the open", IslandMotionCore.
 ok("the sound switch and Do Not Disturb silence the Face ID chime", !IslandMotionCore.chimes(.faceID, soundOn: false, dndMutesSounds: false) && !IslandMotionCore.chimes(.faceID, soundOn: true, dndMutesSounds: true))
 ok("the grow starts after the squeeze has begun", WelcomeBackCore.growDelay > 0 && WelcomeBackCore.growDelay >= IslandMotionCore.steps(.welcomeBack, reduceMotion: false)[0].response)
 ok("the words come in after the panel starts to grow", WelcomeBackCore.contentDelay > WelcomeBackCore.growDelay)
+// Resume context uses the current owner's working task and the state at click time.
+let resume: [String: Any] = ["account": "owner-a", "contextOn": true, "tasks": [
+  ["id": "a", "title": "Task A", "context": ["action": "Review it", "source": "https://example.org/doc"]],
+  ["id": "b", "title": "Task B", "context": ["action": "Other task"]]]]
+let resumeInput = WelcomeBackCore.parse(resume, active: "a")
+let clicked = resumeInput.tasks[0]
+func openSource(_ latest: WelcomeInput, protected: Bool = false, block: WelcomeBlock = WelcomeBlock()) -> URL? {
+  WelcomeBackCore.sourceForClick(task: clicked, displayed: resumeInput, latest: latest, islandOn: true, protectedFront: protected, block: block)
+}
+ok("only the active working task has context", clicked.context?.action == "Review it" && resumeInput.tasks[1].context == nil)
+ok("a click opens the expected HTTPS source", openSource(resumeInput)?.absoluteString == "https://example.org/doc")
+ok("lock, screen sharing and protected front app block a click", openSource(resumeInput, block: WelcomeBlock(screenLocked: true)) == nil &&
+   openSource(resumeInput, block: WelcomeBlock(screenSharing: true)) == nil && openSource(resumeInput, protected: true) == nil)
+for optIn in [false, nil] as [Bool?] {
+  var off = resume
+  off["contextOn"] = optIn
+  let latest = WelcomeBackCore.parse(off, active: "a")
+  ok("Off or missing opt-in removes only context, preserving checks", !latest.contextOn &&
+     latest.tasks.map(\.id) == ["a", "b"] && latest.tasks.allSatisfy { $0.context == nil } &&
+     WelcomeBackCore.ticked(latest.tasks, marks: ["b"]) == ["b"] &&
+     WelcomeBackCore.updatePanel(from: resumeInput, to: latest, islandOn: true, privateMode: false, finishing: false) == .refresh &&
+     openSource(latest) == nil)
+}
+let hidden = WelcomeBackCore.parse(resume, active: "a", redacted: true)
+ok("private payload discards both fields", hidden.tasks.allSatisfy { $0.context == nil } && openSource(hidden) == nil)
+let switched = WelcomeBackCore.parse(resume, active: "b")
+var otherOwner = resumeInput; otherOwner.account = "owner-b"
+ok("open card is dismissed on private mode, lock, account or task switch", [hidden, WelcomeBackCore.parse(nil), otherOwner, switched].allSatisfy {
+  WelcomeBackCore.updatePanel(from: resumeInput, to: $0, islandOn: true, privateMode: $0 == hidden, finishing: false) == .dismiss && openSource($0) == nil })
+var removed = resumeInput; removed.tasks[0].context = nil
+ok("removing context refreshes existing checklist and invalidates old click", WelcomeBackCore.updatePanel(from: resumeInput, to: removed, islandOn: true, privateMode: false, finishing: false) == .refresh && openSource(removed) == nil)
+ok("older task has no context", WelcomeBackCore.parse(["tasks": [["id": "a"]]], active: "a").tasks[0].context == nil)
+ok("next action works without a link", ResumeContext.read(["action": "Continue"])?.action == "Continue")
+ok("unsafe or oversized source is refused", ["file:///tmp/a", "http://example.org", "ps://anything", "javascript:go", "https://bad@example.org", "https:///x", "https://", "https://example.org/" + String(repeating: "x", count: 2048)].allSatisfy { ResumeContext.read(["action": "Next", "source": $0]) == nil })
+ok("oversized action is refused", ResumeContext.read(["action": String(repeating: "x", count: 161)]) == nil)
 // ---------- screen sharing ----------
 ok("Apple's Screen Sharing or Zoom's share helper running", ScreenShareCore.isSharing(processes: ["Finder", "screensharingd"], windowTitles: []) && ScreenShareCore.isSharing(processes: ["CptHost"], windowTitles: []))
 ok("a conferencing app's 'you are sharing' window", ScreenShareCore.isSharing(processes: [], windowTitles: ["You are sharing your screen"]) && ScreenShareCore.isSharing(processes: [], windowTitles: ["Stop sharing"]))

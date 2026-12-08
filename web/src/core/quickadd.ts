@@ -57,12 +57,3 @@ export function addGate(ms = 700) {
 /** What was typed but not added when the window closed (Esc, back, a tap outside): it is there again next time. */
 let draft = "";
 export const addDraft = { get: () => draft, set: (s: string) => { draft = s.slice(0, 500); } };
-
-/** How far to scroll the list so the newly added row sits in the part of the list still visible above the
- *  window (the phone's sheet covers the bottom). 0 = it is already in view. `view` is the visible band. */
-export function revealBy(row: { top: number; bottom: number }, view: { top: number; bottom: number }, pad = 12): number {
-  if (view.bottom - view.top < row.bottom - row.top + pad * 2) return 0;   // no room to show it: leave the list alone
-  if (row.bottom > view.bottom - pad) return row.bottom - (view.bottom - pad);
-  if (row.top < view.top + pad) return row.top - (view.top + pad);
-  return 0;
-}

@@ -185,7 +185,7 @@ final class Updater {
     if (j.phase == "swapped" || j.phase == "healthy" || j.phase == "ok") && j.to == mine {
       j.shown = true; j.write()
       updatedThisRun = true   // the setup offer may follow (offerSetup)
-      // main.swift plays the regular start animation for the updated build.
+      // main.swift uses updatedThisRun to select the update animation.
       DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
         // The sign in may still be on its way from the old build (UpdateHandoff, its own thread).
         DispatchQueue.global(qos: .utility).async {

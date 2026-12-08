@@ -1,0 +1,37 @@
+import { saveSettings } from "./core/actions";
+import { productivityChoice } from "./core/productivity";
+import { vaultStore, type Snapshot } from "./core/vault";
+import { psInOverlay, psPost, psSleepAccountNow } from "./ps";
+
+export function productivityAccount(s: Snapshot): string | null {
+  if (s.status !== "unlocked" || s.role !== "owner") return null;
+  return psInOverlay() ? psSleepAccountNow() : s.userId;
+}
+
+export async function saveProductivityPreference(account: string, input: unknown) {
+  const choice = productivityChoice(input);
+  if (!choice || !account || productivityAccount(vaultStore.get()) !== account) throw new Error("Preference could not be saved.");
+  await saveSettings((current) => ({ productivity: { ...current?.productivity, [choice.id]: choice.on } }), account);
+}
+
+export async function chooseProductivity(account: string, input: unknown) {
+  const choice = productivityChoice(input);
+  if (!choice || !account || productivityAccount(vaultStore.get()) !== account) throw new Error("Preference could not be saved.");
+  if (!psInOverlay()) return saveProductivityPreference(account, choice);
+  const id = crypto.randomUUID();
+  return new Promise<void>((resolve, reject) => {
+    const finish = (ok: boolean) => {
+      window.clearTimeout(timeout);
+      window.removeEventListener("ps-productivity-saved", receive);
+      if (ok && productivityAccount(vaultStore.get()) === account) resolve();
+      else reject(new Error("Preference could not be saved."));
+    };
+    const receive = (event: Event) => {
+      const result = (event as CustomEvent<{ id: string; ok: boolean }>).detail;
+      if (result?.id === id) finish(result.ok === true);
+    };
+    const timeout = window.setTimeout(() => finish(false), 10_000);
+    window.addEventListener("ps-productivity-saved", receive);
+    psPost({ type: "looks", patch: { productivityOp: { id, account, choice } } });
+  });
+}

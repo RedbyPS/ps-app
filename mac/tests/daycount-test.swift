@@ -21,6 +21,11 @@ ok("card: a reminder", DayCard.from(["kind": "rem", "key": key, "title": "x", "e
 ok("card: a bad key or kind is no card", DayCard.from(["kind": "end", "key": "javascript:1"]) == nil && DayCard.from(["kind": "x", "key": key]) == nil)
 ok("card: missing words take the defaults", DayCard.from(["kind": "end", "key": key])?.yes == "Yes" && DayCard.from(["kind": "end", "key": key])?.title == "End day now?")
 ok("card: the same card again changes nothing", e!.same(DayCard.from(["kind": "end", "key": key, "title": "other"])))
+let closing = DayCard.from(["kind": "end", "key": key, "confirmsClose": true, "closing": true, "note": "Ending your day…"])
+ok("card: a modern close can send progress without recreating the question",
+   closing?.confirmsClose == true && closing?.closing == true && closing?.note == "Ending your day…" && e!.same(closing))
+let legacy = DayCard.from(["kind": "end", "key": key, "closing": true, "note": "Not a reply-capable card"])
+ok("card: an older page keeps its existing answer behavior", legacy?.confirmsClose == false && legacy?.closing == false && legacy?.note == nil)
 
 // answers
 ok("answer: Yes", DayCore.answer(e!, "yes")! == ("dayEnd", "yes|\(key)"))

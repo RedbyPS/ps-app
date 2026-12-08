@@ -12,7 +12,7 @@
 //   so moving some other panel later never takes the button out of its row.
 // - On, off, the timer and the radios live on the Mac only (never synced): a longer timer or Off asks for the Mac
 //   password there, which a synced setting could get around.
-import { hideSlot, isDefault, moveSlot, showSlot, setCfg, type SlotPos, type TabLayout } from "./tablayout.ts";
+import { hideSlot, isDefault, moveSlot, putOnPage, showSlot, setCfg, type SlotPos, type TabLayout } from "./tablayout.ts";
 
 export const TRAVEL_SLOT = "travel";
 
@@ -126,7 +126,10 @@ export function firstLook(l: TabLayout, at: string): TabLayout | null {
   return setCfg(l, TRAVEL_SLOT, { place: movedFromDefault(l) ? "card" : "row" }, at);
 }
 /** The card's drop: the button lives where it was let go. */
-export const placeButton = (l: TabLayout, p: SlotPos, at: string) => moveSlot(l, TRAVEL_SLOT, p, at);
+export const placeButton = (l: TabLayout, p: SlotPos, at: string, page?: string) => {
+  const placed = moveSlot(l, TRAVEL_SLOT, p, at);
+  return page ? putOnPage(placed, TRAVEL_SLOT, page, at) : placed;
+};
 /** Right click, Remove (or the card's Close): off the screen. Settings, Show the button brings it back. */
 export const removeButton = (l: TabLayout, at: string) => hideSlot(l, TRAVEL_SLOT, at);
 /** Settings, Show the button: back where it was, or at the bottom left. */

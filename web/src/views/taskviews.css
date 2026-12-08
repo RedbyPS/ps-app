@@ -1,0 +1,34 @@
+.tv-bar, .tv-filter-row, .tv-stats { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.tv-bar { justify-content: center; }
+.tv-bar button, .tv-dialog input, .tv-dialog select { font: inherit; }
+.tv-bar button {
+  color: inherit; border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: .6rem; background: transparent; padding: .45rem .8rem; cursor: pointer;
+  overflow-wrap: anywhere; max-width: 100%;
+}
+.tv-bar > button { font-size: .86rem; }
+.tv-bar button:focus-visible, .tv-dialog :is(input, select):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.tv-bar button:disabled { opacity: .55; cursor: default; }
+.tv-dialog {
+  box-sizing: border-box; width: min(38rem, calc(100% - 1.5rem)); max-height: 84dvh; margin: auto;
+  padding: 0; color: var(--k-fg, #f2f2f2); background: var(--k-bg, #191a20);
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 1rem;
+  box-shadow: 0 1.5rem 4rem #0006; text-align: left; overscroll-behavior: contain;
+}
+.tv-dialog::backdrop { background: #0008; }
+.tv-sheet, .tv-tools { display: grid; gap: .8rem; }
+.tv-sheet { padding: clamp(.9rem, 4vw, 1.5rem); }
+.tv-sheet > header { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.tv-sheet h2, .tv-sheet p { margin: 0; }
+.tv-sheet p, .tv-task small { font-size: .92rem; }
+.tv-stats strong { color: var(--k-bad, #e48670); }
+.tv-tools { margin: 0; padding: .75rem 0; border: 0; min-width: 0; justify-items: start; }
+.tv-tools legend { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.tv-dialog :is(input, select) { max-width: 100%; min-width: 0; padding: .4rem; }
+.tv-dialog .tv-rows { list-style: none; padding: 0; margin: 0; }
+.tv-rows > li { overflow-wrap: anywhere; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); padding: .5rem 0; }
+.tv-rows .tv-task { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: .8rem; text-align: left; border: 0; padding: .35rem 0; }
+.tv-task small { flex-shrink: 0; }
+.tv-detail { display: block; }
+.tv-dialog .tv-start { text-align: left; justify-self: start; font-weight: 600; }
+@media (pointer: coarse) { .tv-bar button, .tv-tools select, .tv-tools input:not([type="checkbox"]) { min-height: 44px; } }

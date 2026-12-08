@@ -14,14 +14,15 @@ const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const map = src("../src/views/SeriesMap.tsx"), ps = src("../src/ps.ts"), act = src("../src/core/actions.ts");
 
 // The month key, exactly as the Map makes it.
-const keyLine = map.match(/const mKey = \(y: number, m: number\) => `m:\$\{y\}-\$\{pad\(m \+ 1\)\}`;/);
+const keyLine = map.match(/const mKey = \(y: number, m: number\) => `m:\$\{String\(y\)\.padStart\(4, "0"\)\}-\$\{pad\(m \+ 1\)\}`;/);
 const pad = (x: number) => String(x).padStart(2, "0");
-const mKey = (y: number, m: number) => `m:${y}-${pad(m + 1)}`;
+const mKey = (y: number, m: number) => `m:${String(y).padStart(4, "0")}-${pad(m + 1)}`;
 // The main window's check, taken from ps.ts as it is.
 const re = new RegExp(ps.match(/\/\^\(d:\\d\{4\}-\\d\{2\}-\\d\{2\}\|w:\\d\{4\}-\\d\{2\}-\\d\{2\}\|m:\\d\{4\}-\\d\{2\}\)\$\//)![0].slice(1, -1));
 
 ok("the month key is m:YYYY-MM in both the Year view and the Month view (one MonthTitle for both)", () => {
   assert.ok(keyLine, "mKey changed: check the Year view still reads what is saved");
+  assert.equal(mKey(42, 0), "m:0042-01");
   const year = map.slice(map.indexOf("function YearView"));
   assert.match(year, /<MonthTitle y=\{year\} m=\{m\} j=\{j\} \/>/);
   const title = map.slice(map.indexOf("function MonthTitle"), map.indexOf("function NoteBox"));

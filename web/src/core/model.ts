@@ -237,6 +237,7 @@ export interface Goal {
 export interface AwayEntry { s: number; e: number; reason: string; back?: number }   // back: AFK timer, first input after it started (seconds); e is the "Back in the game" click
 
 export interface Todo {
+  resumeContext?: import("./resumecontext").ResumeContext | null;
   title: string;
   createdAt?: string;
   type: "daily" | "once";        // daily = repeating: stays forever, reset only unticks it
@@ -417,6 +418,7 @@ export type AiNotes = "messages" | "plain" | "off";
 export interface TaskGroup { id: string; name: string }
 
 export interface Settings {
+  [key: `smartView-${string}`]: unknown; // One encrypted field per pin, validated by savedViews.
   crmAppearance?: Partial<CrmAppearance>;
   squadShare?: import("./squadshare").ShareOpts;   // G Squad (V1.40): what you share, one switch per piece (missing = on, except Tasks: missing = off since V1.43)
   receipts?: boolean;   // Settings, "Receipts and Purchases": false = off (core/receipts.ts receiptsOn; missing = on, PS 1.65)
@@ -519,7 +521,11 @@ export interface Settings {
   meetingReminderVolume?: number;
   meetingTitleKeywords?: string[];
   routineBlocks?: import("./routines").RoutineBlocks;
+  mapTimeBlocks?: import("./routines").RoutineBlocks;
+  productivity?: import("./productivity").ProductivityChoices;
   routineLessons?: import("./routines").RoutineLessons;
+  routineWidgetColour?: string | null;
+  routineWidgetEffect?: import("./routineappearance").RoutineWidgetEffect;
   pomoIntro?: boolean;           // the first Pomodoro card (it recommends the Dynamic Island) was answered
   welcomeBack?: Partial<import("./welcomeback").WelcomePrefs>;   // Welcome back on the Mac island after being away (core/welcomeback.ts, PS 1.60): on, minutes
   workoutMac?: Partial<import("./workoutsummary").SummaryPrefs>;   // Workout summary on the Mac after a workout on the phone (core/workoutsummary.ts, PS 1.60): on

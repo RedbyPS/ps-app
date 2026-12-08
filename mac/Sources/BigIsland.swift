@@ -68,6 +68,10 @@ final class BigIslandModel: ObservableObject {
   @Published var ticks = Set<String>()
   @Published var over: String?
   @Published var tickDraw: CGFloat = 0
+  var openSource: (WelcomeTask) -> Void = { _ in }
+  var welcomeHeight: CGFloat {
+    WelcomeBackCore.panelH(rows: tasks.count) + (tasks.contains { $0.context != nil } ? 116 : 0)
+  }
   // Workout summary
   @Published var summary: WorkoutSummaryIn?
   /// 0 nothing yet, 1 the congratulation, 2 the totals, 3 + i: exercise i is in.
@@ -82,7 +86,7 @@ final class BigIslandModel: ObservableObject {
     if !open { return islandSize }
     switch (kind, phase) {
     case (.welcome, .face): return CGSize(width: WelcomeBackCore.faceSize, height: h + WelcomeBackCore.faceSize - 8)
-    case (.welcome, _): return CGSize(width: WelcomeBackCore.panelW, height: h + WelcomeBackCore.panelH(rows: tasks.count))
+    case (.welcome, _): return CGSize(width: WelcomeBackCore.panelW, height: h + welcomeHeight)
     case (.workout, .announce): return CGSize(width: WorkoutSummaryCore.announceSize.width, height: h + WorkoutSummaryCore.announceSize.height)
     case (.workout, _): return CGSize(width: WorkoutSummaryCore.panelW, height: h + (summary.map { WorkoutSummaryCore.panelH($0) } ?? 120))
     }
@@ -100,7 +104,7 @@ struct BigIslandView: View {
   static func window(for m: BigIslandModel) -> CGSize {
     // Big enough for every phase of this kind, so the window never has to change while the shape moves.
     switch m.kind {
-    case .welcome: return CGSize(width: max(WelcomeBackCore.panelW, WelcomeBackCore.faceSize) + 2 * pad, height: m.islandSize.height + max(WelcomeBackCore.panelH(rows: m.tasks.count), WelcomeBackCore.faceSize) + 2 * pad)
+    case .welcome: return CGSize(width: max(WelcomeBackCore.panelW, WelcomeBackCore.faceSize) + 2 * pad, height: m.islandSize.height + max(m.welcomeHeight, WelcomeBackCore.faceSize) + 2 * pad)
     case .workout: return CGSize(width: WorkoutSummaryCore.panelW + 2 * pad, height: m.islandSize.height + (m.summary.map { WorkoutSummaryCore.panelH($0) } ?? 120) + 2 * pad)
     }
   }
@@ -139,7 +143,20 @@ struct BigIslandView: View {
       }
       .frame(height: WelcomeBackCore.headH, alignment: .center)
       VStack(spacing: WelcomeBackCore.rowGap) {
-        ForEach(m.tasks, id: \.id) { t in taskRow(t) }
+        ForEach(m.tasks, id: \.id) { t in
+          taskRow(t)
+          if let context = t.context {
+            VStack(alignment: .leading, spacing: 4) {
+              Text("Next action").font(.caption.bold()).foregroundColor(.secondary)
+              ScrollView { Text(context.action).font(.body).frame(maxWidth: .infinity, alignment: .leading) }
+              if let host = context.source?.host {
+                Button { m.openSource(t) } label: {
+                  Label("Open " + host, systemImage: "arrow.up.right.square").lineLimit(1)
+                }.buttonStyle(.plain).foregroundColor(green)
+              }
+            }.frame(height: 108).padding(.horizontal, 12)
+          }
+        }
       }
       .padding(.horizontal, WelcomeBackCore.pad)
       Spacer(minLength: 0)
@@ -440,6 +457,35 @@ final class WelcomeBack {
   private var workoutTimer: Timer?
   private var wasSleepMode = false, wasSentry = false
   private var activeWelcome = false
+  private var mainAccount: String?
+  private var revision = 0
+  private var pendingSource: (id: String, input: WelcomeInput, task: WelcomeTask, until: TimeInterval)?
+  private var finishingWelcome = false
+
+  func invalidateWelcome() {
+    revision &+= 1
+    pendingSource = nil
+    if activeWelcome { BigIslandWindow.shared.drop() }
+  }
+
+  func protectedChanged() {
+    if Protected.front && (input.tasks.contains { $0.context != nil } || !BuildRules.now.islandOverProtected) {
+      invalidateWelcome()
+    }
+  }
+
+  func accountChanged(_ account: String?) {
+    guard account != mainAccount else { return }
+    vaultClosed()
+    mainAccount = account
+  }
+
+  func vaultClosed() {
+    mainAccount = nil
+    input = WelcomeBackCore.parse(nil)
+    invalidateWelcome()
+  }
+
   private static let shownKey = "workout.summary.shown"
   private var shownHere: [String] {
     get { UserDefaults.standard.stringArray(forKey: WelcomeBack.shownKey) ?? [] }
@@ -450,8 +496,30 @@ final class WelcomeBack {
   /// Every state from the page: the Welcome back input, the workout waiting, the island's sound switch and mode.
   func fromPage(_ d: [String: Any]) {
     guard !test else { return }
-    input = WelcomeBackCore.parse(d["welcome"])
+    let old = input
+    let task = d["task"] as? [String: Any]
+    let active = task?["dim"] as? Bool == false ? task?["id"] as? String : nil
+    let priv = d["private"] as? Bool == true
+    let welcome = d["welcome"] as? [String: Any]
+    let account = welcome?["account"] as? String
+    input = WelcomeBackCore.parse(account == nil || account == mainAccount ? welcome : nil, active: active, redacted: priv || Protected.front)
+
     islandOn = (d["mode"] as? String) != "off"
+    if old != input || !islandOn {
+      let change = WelcomeBackCore.updatePanel(from: old, to: input, islandOn: islandOn, privateMode: priv, finishing: finishingWelcome)
+      if change == .dismiss { revision &+= 1 }
+      pendingSource = nil
+      if activeWelcome {
+        let w = BigIslandWindow.shared
+        switch change {
+        case .dismiss: w.drop()
+        case .refresh:
+          w.m.tasks = input.tasks
+          w.follow()
+        case .keep: break
+        }
+      }
+    }
     sounds = (d["sounds"] as? Bool) != false
     pendingWorkout = WorkoutSummaryCore.parse(d["workout"])
     start()
@@ -463,6 +531,7 @@ final class WelcomeBack {
     started = true
     sample()
     sampler = Timer.scheduledTimer(withTimeInterval: AwayTracker.interval, repeats: true) { [weak self] _ in self?.sample() }
+    DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.invalidateWelcome() }
     NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.trigger(.wake) }
     DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.trigger(.unlock) }
   }
@@ -490,40 +559,65 @@ final class WelcomeBack {
     case .skip: tracker.returned(now: now)
     case .show:
       tracker.returned(now: now); lastShown = Date()
-      let tasks = input.tasks
-      DispatchQueue.main.asyncAfter(deadline: .now() + (t == .unlock ? 0.6 : WelcomeBackCore.wakeDelay)) { [weak self] in self?.askWelcome(tasks) }
+      let generation = revision
+      DispatchQueue.main.asyncAfter(deadline: .now() + (t == .unlock ? 0.6 : WelcomeBackCore.wakeDelay)) { [weak self] in self?.askWelcome(generation) }
     }
     if t == .unlock || t == .wake { evaluateWorkout() }
   }
-  private func askWelcome(_ tasks: [WelcomeTask]) {
-    guard !activeWelcome else { return }
+  private func askWelcome(_ generation: Int) {
+    guard !activeWelcome, generation == revision else { return }
     let id = "welcome"
     let b = MacState.block()
     guard !b.any, !b.screenLocked else { psLog("PS welcome back: not shown, \(b)"); return }
-    let o = IslandQueue.shared.enqueue(id: id, kind: "welcome", priority: .normal, ttl: 45, show: { [weak self] in self?.showWelcome(tasks) },
+    let o = IslandQueue.shared.enqueue(id: id, kind: "welcome", priority: .normal, ttl: 45, show: { [weak self] in self?.showWelcome(generation) },
                                        visible: { [weak self] in self?.activeWelcome == true || BigIslandWindow.shared.isOpen })
-    if o == .showNow { showWelcome(tasks) }
+    if o == .showNow { showWelcome(generation) }
   }
-  private func showWelcome(_ tasks: [WelcomeTask]) {
+  private func showWelcome(_ generation: Int) {
     let w = BigIslandWindow.shared
     let b = MacState.block()
-    if b.any || b.screenLocked { IslandQueue.shared.finish("welcome"); return }   // it was not its turn in time
+    if generation != revision || !islandOn || !input.on || input.tasks.isEmpty || (Protected.front && input.tasks.contains { $0.context != nil }) || b.any || b.screenLocked { IslandQueue.shared.finish("welcome"); return }   // it was not its turn in time
     activeWelcome = true
-    w.m.tasks = tasks
+    finishingWelcome = false
+    w.m.tasks = input.tasks
     let ok = w.open(kind: .welcome, phase: .panel, moment: .welcomeBack, setUp: { w.m.ticks = [] }, wordsIn: {})
-    guard ok else { activeWelcome = false; IslandQueue.shared.finish("welcome"); return }
-    psLog("PS welcome back: shown, \(tasks.count) tasks")
-    w.m.toggle = { id in withAnimation(.easeOut(duration: 0.12)) { w.m.ticks = WelcomeBackCore.toggle(w.m.ticks, id: id, tasks: tasks) } }
-    w.m.done = { [weak self] in self?.welcomeDone(tasks) }
+    guard ok else { w.m.tasks = []; activeWelcome = false; IslandQueue.shared.finish("welcome"); return }
+    psLog("PS welcome back: shown, \(input.tasks.count) tasks")
+    w.m.toggle = { id in withAnimation(w.m.reduce ? nil : .easeOut(duration: 0.12)) { w.m.ticks = WelcomeBackCore.toggle(w.m.ticks, id: id, tasks: w.m.tasks) } }
+    w.m.done = { [weak self] in self?.welcomeDone(w.m.tasks) }
+    w.m.openSource = { [weak self] task in self?.requestSource(task) }
     w.m.close = { [weak self] in self?.welcomeEnd() }
     w.onEscape = { [weak self] in self?.welcomeEnd() }
-    w.onGone = { [weak self] in self?.activeWelcome = false; IslandQueue.shared.finish("welcome") }
+    w.onGone = { [weak self] in
+      self?.activeWelcome = false
+      self?.pendingSource = nil
+      w.m.tasks = []; w.m.ticks = []; w.m.openSource = { _ in }
+      IslandQueue.shared.finish("welcome")
+    }
     w.schedule(WelcomeBackCore.autoClose) { [weak self] in if self?.activeWelcome == true { self?.welcomeEnd() } }
   }
+  private func requestSource(_ task: WelcomeTask) {
+    guard activeWelcome, input.contextOn, !finishingWelcome, BigIslandWindow.shared.m.inside, input.tasks.contains(task),
+          task.context?.source != nil, !Protected.front, !MacState.locked() else { return }
+    let id = UUID().uuidString
+    pendingSource = (id, input, task, ProcessInfo.processInfo.systemUptime + 5)
+    Island.shared.onAction?("welcomeSource", id)
+  }
+
+  func sourceReady(_ id: String?) {
+    guard let request = pendingSource, request.id == id else { return }
+    pendingSource = nil
+    guard ProcessInfo.processInfo.systemUptime <= request.until, activeWelcome, !finishingWelcome, BigIslandWindow.shared.m.inside,
+          let url = WelcomeBackCore.sourceForClick(task: request.task, displayed: request.input, latest: input,
+                                                  islandOn: islandOn, protectedFront: Protected.front, block: MacState.block()) else { return }
+    NSWorkspace.shared.open(url)
+  }
+
   /// Done: the ticks go to the page, then the Face ID style moment (a rounded square, a big tick, a chime), then back to normal.
   private func welcomeDone(_ tasks: [WelcomeTask]) {
     let w = BigIslandWindow.shared
     guard activeWelcome, w.m.phase == .panel else { return }
+    pendingSource = nil; finishingWelcome = true
     w.m.done = {}; w.m.toggle = { _ in }   // a second click in the same moment must not tick everything a second time (a tick toggles)
     let ids = WelcomeBackCore.ticked(tasks, marks: w.m.ticks)
     if !ids.isEmpty { Island.shared.onAction?("welcomeDone", WelcomeBackCore.doneJSON(ids)) }
@@ -539,7 +633,7 @@ final class WelcomeBack {
     w.schedule(0.12 + WelcomeBackCore.faceHold) { w.close() }
   }
   /// Esc, a timeout: closes everything, nothing is ticked.
-  private func welcomeEnd() { BigIslandWindow.shared.close() }
+  private func welcomeEnd() { pendingSource = nil; BigIslandWindow.shared.close() }
 
   // ---------- Workout summary ----------
   private func armWorkoutTimer() {

@@ -47,9 +47,10 @@ function dropSprite(rgb: [number, number, number]): HTMLCanvasElement {
 type Falling = { x: Float32Array; y: Float32Array; z: Float32Array; len: Float32Array; v: Float32Array };
 type Beads = { x: Float32Array; y: Float32Array; r: Float32Array; vy: Float32Array; top: Float32Array; a: Float32Array; wob: Float32Array };
 
-export function Rain({ kind, amount }: { kind: RainId; amount: number }) {
+export function Rain({ kind, amount, standalone = false }: { kind: RainId; amount: number; standalone?: boolean }) {
   const cv = useRef<HTMLCanvasElement>(null), flash = useRef<HTMLDivElement>(null);
-  const shown = useOverlayShown();
+  const overlayShown = useOverlayShown();
+  const shown = standalone || overlayShown;
   const amt = useRef(amount);
   amt.current = amount;
   useEffect(() => {

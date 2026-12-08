@@ -14,7 +14,8 @@ import { saveSettings, setJournal } from "../core/actions";
 import { GoalsTimeline, goalsEsc } from "./Goals";
 import { RoutineCalendar } from "./Routines";
 import { DatePicker } from "./DatePicker";
-import { routineDay, routineDayStart, routineOccurrences, shiftRoutineDay } from "../core/routines";
+import { blockOnDay, cleanRoutineOp, mapCalendarEvents, routineDay, routineDayStart, routineOccurrences, shiftRoutineDay, visibleRoutineBlocks } from "../core/routines";
+import { productivityOn } from "../core/productivity";
 import { routineSources, routineZone } from "../routinewatch";
 import { Icon, useVault } from "../ui/kit";
 import { parseYmd, utcDay } from "../core/calendar-date";
@@ -77,7 +78,8 @@ export function SeriesMap({ onClose, embedded, saves = SAVES, escRef, routines =
     const start = routineDayStart(iso(monday(first)), tz);
     const until = routineDayStart(shiftRoutineDay(iso(monday(first)), 42), tz);
     const st = settingsData(s);
-    for (const block of routineOccurrences(st.routineBlocks ?? {}, st.routineLessons ?? {}, routineSources(s), start, until)) {
+    for (const block of routineOccurrences(visibleRoutineBlocks(st), st.routineLessons ?? {}, routineSources(s), start, until)) {
+      if (block.block?.kind === "event") continue;
       const d = routineDay(block.start, tz);
       counts.set(d, (counts.get(d) ?? 0) + 1);
     }
@@ -85,16 +87,34 @@ export function SeriesMap({ onClose, embedded, saves = SAVES, escRef, routines =
   }, [cur, s, tz, view]);
 
   // What happened on a day: calendar events and ticked off to-dos.
-  const snap = calendarSnap(s);
   const events = useMemo(() => {
     const m = new Map<string, string[]>();
-    for (const e of snap?.data.events || []) {
+    const st = settingsData(s);
+    if (!productivityOn(st, "map-blocks")) {
+      for (const e of calendarSnap(s)?.data.events ?? []) {
+        if (!e.start) continue;
+        const k = e.allDay ? e.start.slice(0, 10) : iso(new Date(e.start));
+        m.set(k, [...(m.get(k) ?? []), e.title]);
+      }
+      return m;
+    }
+    const blocks = visibleRoutineBlocks(st);
+    for (const [id, block] of Object.entries(blocks)) {
+      if (block?.kind !== "event") continue;
+      const op = cleanRoutineOp({ type: "block", id, block });
+      if (op?.type !== "block" || !op.block) continue;
+      const item = blockOnDay(id, op.block, op.block.date);
+      if (!item) continue;
+      const k = routineDay(item.start, tz);
+      m.set(k, [...(m.get(k) ?? []), item.title]);
+    }
+    for (const e of mapCalendarEvents(blocks, routineSources(s))) {
       if (!e.start) continue;
-      const k = e.allDay ? e.start.slice(0, 10) : iso(new Date(e.start));
+      const k = e.allDay ? e.start.slice(0, 10) : routineDay(Date.parse(e.start), tz);
       m.set(k, [...(m.get(k) || []), e.title]);
     }
     return m;
-  }, [snap]);
+  }, [s, tz]);
   // What got done each work day: the logs Reset writes, plus what is ticked now (it counts for the
   // work day in progress), plus older finished tasks from before the logs existed (by tick date).
   const dayEnds = settingsData(s).dayEndsHour ?? DAY_ENDS_DEFAULT;

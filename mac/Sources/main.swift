@@ -928,6 +928,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     d["slashKeys"] = ["slash": k.slash, "dot": k.dot, "layout": k.name]
     d["screenTime"] = ScreenTime.shared.enabled
     d["launchScene"] = Cake.shared.launchOn
+    if let snow = Cake.shared.snowstormWeather { d["snowstormWeather"] = ["release": snow.release, "choice": snow.choice.rawValue] }
     d["helperRemind"] = HelperAlert.shared.remind   // Security > Remind me to set up the restart helper (HelperAlert.swift)
     d["tabBlocked"] = TabBlocked.shared.on   // PS 1.70: Keyboard and Tab > Tell me when Tab is blocked (TabBlocked.swift)
     d["afk"] = Afk.shared.settingsJSON()
@@ -1474,6 +1475,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   func sendCardAction(_ json: String) { cardSend.send(json) }
 
   private func lockMeetingBridge() {
+    WelcomeBack.shared.vaultClosed()
     awaitingMeetingLock = vaultUnlocked
     MeetingReminders.shared.clear()
   }
@@ -1515,7 +1517,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // The authenticated alarm writer ACK can only come from the actual main page, not another view treated as main.
     if type == "sleep:account" {
       if message.webView === main {
-        if message.frameInfo.isMainFrame { LocalCalendar.shared.accountChanged(msg["account"]) }
+        if message.frameInfo.isMainFrame {
+          LocalCalendar.shared.accountChanged(msg["account"])
+          WelcomeBack.shared.accountChanged(msg["account"] as? String)
+        }
         SleepScreen.shared.accountNow(msg["account"])
       }
       return
@@ -1548,12 +1553,18 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if msg["version"] as? Int == MeetingReminderPlan.version { MeetingReminders.shared.clear() }
     case "meetingReminderDismiss" where message.webView === main && message.frameInfo.isMainFrame && meetingBridgeUnlocked:
       MeetingReminders.shared.remoteDismiss(msg)
-    case "meetingKeywordsSaved", "routineSaved":
+    case "meetingKeywordsSaved", "routineSaved", "productivitySaved":
       if message.webView === main && message.frameInfo.isMainFrame && vaultUnlocked && text.utf8.count <= 160 { sendToOverlay(text) }
+    case "planTodaySaved":
+      if message.webView === main && message.frameInfo.isMainFrame && vaultUnlocked && text.utf8.count <= 320 { sendToOverlay(text) }
     case "meetingReminders:get", "meetingReminders:autoOpen", "meetingReminders:sound":
       if message.frameInfo.isMainFrame && (message.webView === main || fromOverlay) {
         MeetingReminders.shared.settings(type, msg, unlocked: meetingBridgeUnlocked)
       }
+    case "resumeContextWrite" where fromOverlay && message.frameInfo.isMainFrame && meetingBridgeUnlocked && !selfTest:
+      if text.utf8.count <= 24 * 1024 { sendToMain(text) }
+    case "resumeContextSaved" where message.webView === main && message.frameInfo.isMainFrame && meetingBridgeUnlocked:
+      if text.utf8.count <= 160 { sendToOverlay(text) }
     case "crm:request" where fromOverlay && vaultUnlocked && !selfTest:
       if text.utf8.count <= 64 * 1024 { sendToMain(text) }
     case "crm:reply" where fromMain && vaultUnlocked && !selfTest:
@@ -1680,6 +1691,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if let on = msg["on"] as? Bool { TabBlocked.shared.setOn(on); sendSettings() }
     case "psSettings:launchScene" where fromMain || fromOverlay:
       if let on = msg["on"] as? Bool { Cake.shared.launchOn = on; sendSettings() }
+    case "psSettings:snowstorm" where (fromMain || fromOverlay) && vaultUnlocked:
+      if let release = msg["release"] as? String, release.count <= 40, let choice = msg["choice"] as? String {
+        Cake.shared.answerSnowstorm(release: release, choice: choice)
+        sendSettings()
+      }
     case "psSettings:replayHatch" where fromMain || fromOverlay:   // Settings, About and updates
       Cake.shared.replayBoot(app: self)
     case "psSettings:replayReveal" where fromMain || fromOverlay:   // PS Cake: Settings > About and updates > Replay the logo reveal (Cake.swift)
@@ -1885,7 +1901,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       LowPower.shared.fromPage(msg)
     case "lowpower:get" where fromMain:         // and macOS Low Power Mode right now
       LowPower.shared.tellOs()
-    case "island" where fromMain:               // the Dynamic Island's state (src/island.ts, Island.swift)
+    case "welcomeSourceReady" where message.webView === main && message.frameInfo.isMainFrame && meetingBridgeUnlocked:
+      WelcomeBack.shared.sourceReady(msg["id"] as? String)
+    case "island" where message.webView === main && message.frameInfo.isMainFrame:               // the Dynamic Island's state (src/island.ts, Island.swift)
       if let st = msg["state"] as? [String: Any] { Island.shared.fromPage(st); SetupIsland.shared.islandState(st); AssistIsland.shared.islandState(st); Afk.shared.islandState(st) }
     case "setupIsland" where fromMain || fromOverlay:   // the setup menu opened or closed (views/Welcome.tsx, SetupIsland.swift)
       SetupIsland.shared.menu(open: msg["menu"] as? Bool ?? false)

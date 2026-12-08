@@ -45,6 +45,9 @@ struct DayCard: Equatable {
   var yes = DayCore.wYes
   var snooze = DayCore.wSnooze
   var ack = DayCore.wAck
+  var confirmsClose = false
+  var closing = false
+  var note: String?
   /// A reminder's end of day (ms), so its words keep moving while it is up.
   var end: Double?
 
@@ -60,6 +63,10 @@ struct DayCard: Equatable {
     c.yes = str(d["yes"], 30, DayCore.wYes)
     c.snooze = str(d["snooze"], 40, DayCore.wSnooze)
     c.ack = str(d["ack"], 30, DayCore.wAck)
+    c.confirmsClose = k == .end && d["confirmsClose"] as? Bool == true
+    c.closing = c.confirmsClose && d["closing"] as? Bool == true
+    let note = str(d["note"], 200, "")
+    c.note = c.confirmsClose && !note.isEmpty ? note : nil
     if let n = (d["end"] as? NSNumber)?.doubleValue, n.isFinite, n > 0 { c.end = n }
     if k == .rem && c.end == nil { return nil }
     return c

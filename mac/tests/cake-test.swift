@@ -23,6 +23,33 @@ for _ in 0..<3000 { let s = CakeCore.pick(last: last, roll: Double.random(in: 0.
 ok("3000 starts: never the same twice in a row", repeats == 0)
 ok("3000 starts: each scene plays roughly a third", count[1...3].allSatisfy { $0 > 800 && $0 < 1200 })
 ok("the names", CakeScene.nightDrive.name == "Night drive" && CakeScene.harborLights.name == "Harbor lights" && CakeScene.citySwarm.name == "City swarm")
+// An expanded island on a display above and left of the primary changes both local axes.
+let secondScreen = CGRect(x: -1280, y: 300, width: 1280, height: 800)
+let rest = CGRect(x: -1260, y: 1030, width: 270, height: 30)
+let localRest = CGRect(x: 65, y: 6, width: 270, height: 30)
+let current = CGRect(x: 45, y: 40, width: 310, height: 110)
+let expanded = CakeCore.LiquidAim.revealRect(rest: rest, localRest: localRest, current: current)
+let placement = CakeCore.LiquidAim(screen: secondScreen, shape: expanded).options
+ok("Liquid addresses the expanded native center on the second display", placement["target"] as? [String: Double] == ["x": 0, "y": 74, "w": 310, "h": 110])
+ok("Liquid approaches from inside the display", (placement["from"] as? [String: Double])?["x"] ?? 0 > 0)
+ok("no visible island gives Liquid no destination", CakeCore.LiquidAim(screen: secondScreen, shape: nil).options.isEmpty)
+ok("a shape elsewhere cannot become a target on this screen", CakeCore.LiquidAim(screen: secondScreen, shape: CGRect(x: 10, y: 500, width: 320, height: 30)).options.isEmpty)
+ok("Liquid plays on every ordinary startup of its release", (0..<40).allSatisfy { CakeCore.pick(last: CakeScene.liquid.rawValue, roll: Double($0) / 40, releaseName: "Liquid") == .liquid })
+ok("Liquid is locked to the water scene for this update", (0..<40).allSatisfy { CakeCore.pick(last: nil, roll: Double($0) / 40, afterUpdate: true, releaseName: "Liquid") == .liquid })
+ok("Sandstorm and Snowstorm can each be selected by a named update",
+   CakeCore.pick(last: nil, roll: 0, afterUpdate: true, releaseName: "Sandstorm") == .sandstorm
+     && CakeCore.pick(last: nil, roll: 0, afterUpdate: true, releaseName: "Snowstorm") == .snowstorm)
+ok("an unnamed update cycles the standard restored scenes without repeating the last",
+   Set((0..<40).map { CakeCore.pick(last: CakeScene.liquid.rawValue, roll: Double($0) / 40, afterUpdate: true) }) == [.hatch, .stardust])
+ok("a normal startup still chooses from the three original scenes", Set((0..<30).map { CakeCore.pick(last: nil, roll: Double($0) / 30) }) == [.nightDrive, .harborLights, .citySwarm])
+ok("relaunching a release called Snowstorm is still a normal startup", CakeCore.pick(last: nil, roll: 0, releaseName: "Snowstorm") == .nightDrive)
+let snowy = SnowstormWeather.afterScene(nil, release: "PS 2.01")
+let kept = snowy.answered(release: "PS 2.01", choice: .keep)
+let off = kept.answered(release: "PS 2.01", choice: .off)
+ok("the Snowstorm effect offers snow once and can be kept or turned off",
+   snowy.choice == .offer && kept.choice == .keep && off.choice == .off)
+ok("an old popup cannot change the current Snowstorm, and a replay cannot enable snow again",
+   kept.answered(release: "PS 2.00", choice: .off) == kept && SnowstormWeather.afterScene(off, release: "PS 2.01") == off)
 
 // 2. fixed speed: each scene's own length, the same every time
 ok("Night drive is 6.0 s", CakeCore.seconds(.nightDrive) == 6.0)

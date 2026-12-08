@@ -27,7 +27,7 @@ import SwiftUI
 // screen, so it means the same on any screen size), clamped so the island and its open view are always fully on screen.
 // V1.58 (a friend: "It doesn't let me move it more to the corner than this", and not up into the black strip): the pill
 // goes right into the corners and up into the top strip, beside the notch, never on the camera (IslandPlace.clamp). The
-// window stays on the screen and the pill moves inside it (IslandModel.anchor), so the open view still fits.
+// window stays on the screen and the pill moves inside it (IslandModel.movedLayout), so the open view still fits.
 // In the lower half it opens upwards. Dropped near the top centre it snaps home (around the notch again). Reset: Mac
 // settings, the Tab list's Edit mode, or the page's {type:"island:reset"}. While the Tab list is in Edit mode
 // ({type:"island:edit"}) the island shows even with nothing to show, so it can be found and moved.
@@ -298,7 +298,7 @@ final class IslandModel: ObservableObject {
   @Published var growUp = false             // free in the lower half of the screen: it opens upwards
   /// Moved (V1.58): where the resting pill's centre sits in the panel (top left origin). The panel stays on the screen
   /// and the pill moves inside it, so the pill reaches the screen's edges, corners and top strip (IslandPlace.layout).
-  @Published var anchor: CGPoint?
+  @Published var movedLayout: IslandPlace.Layout?
   @Published var editing = false            // the Tab list is in Edit mode: shown even with nothing to show, to be moved
   @Published var dragging = false           // being dragged by its grab line: it stays shut
   /// V1.55: a card just dropped out of the island (1) or went back into it (a smaller gulp): the island swells for a
@@ -405,7 +405,7 @@ final class IslandModel: ObservableObject {
 
   var pillW: CGFloat { st.pillLook.compact ? 270 : 330 }
   var pillH: CGFloat { st.pillLook.compact ? 28 : 34 }
-  var pillOpenW: CGFloat { st.pillLook.compact ? 380 : 400 }
+  var pillOpenW: CGFloat { st.pillLook.compact ? 380 : IslandPlace.openPillW }
 
   /// Around the notch, in two parts: the neck (the notch itself, plus the Slim look's wings) inside the menu
   /// bar, and the body below the menu bar. Only the Slim wings ever sit in the menu bar beside the notch, so
@@ -435,7 +435,10 @@ final class IslandModel: ObservableObject {
     if pill {
       w = expanded ? (faceID ? IslandTimerLayout.faceW : pillOpenW) : pillW
       h = expanded ? expandedH() : pillH
-      if free, fs == .off, let a = anchor { return IslandPlace.movedShape(anchor: a, w: w, h: h, pillW: pillW, pillH: pillH, up: growUp) }
+      if free, fs == .off, let layout = movedLayout {
+        let rect = IslandPlace.movedShape(anchor: layout.anchor, w: w, h: h, pillW: pillW, pillH: pillH, up: growUp)
+        return expanded ? IslandPlace.avoidNotch(rect, in: layout, on: geo) : rect
+      }
       // Moved: the pill sits at the panel's top edge, or (lower half) its bottom edge, so it opens away from the screen's edge.
       top = !free || fs != .off ? (geo.notch ? geo.notchH : geo.menuH) + 6 : growUp ? IslandModel.panelH - IslandModel.freeGap - h : IslandModel.freeGap
     } else {
@@ -1432,7 +1435,7 @@ final class Island {
   /// 1Password or Signal came to the front or went. Where the island shows over them (the G Squad build) nothing
   /// about it depends on that, so nothing runs at all: no window is looked at and no line is written at that moment.
   func protectedChanged() {
-    if Protected.front { StandIgnoreWindow.shared.close() }
+    if Protected.front { StandIgnoreWindow.shared.close(); WelcomeBack.shared.protectedChanged() }
     IslandProgress.shared.protectedChanged()
     SquadIsland.shared.protectedChanged()
     IslandGhostBar.shared.refreshSoon()   // PS 1.80: the grey bar is never over 1Password or Signal
@@ -1718,16 +1721,18 @@ final class Island {
   var onMoved: (() -> Void)?
   private func applyFree() {
     let free = pos != nil && model.fs == .off, up = pos.map(IslandPlace.opensUp) ?? false   // over a full screen app: the bar, not the spot
-    let a = movedAnchor()
-    if model.free != free || model.growUp != up || model.anchor != a { withAnimation(anim) { model.free = free; model.growUp = up; model.anchor = a } }
+    let layout = movedLayout()
+    if model.free != free || model.growUp != up || model.movedLayout != layout {
+      withAnimation(anim) { model.free = free; model.growUp = up; model.movedLayout = layout }
+    }
   }
-  /// Where the moved pill sits in its panel for the kept spot on this screen (nil at home).
-  private func movedAnchor() -> CGPoint? { pos.map { IslandPlace.moved($0, model.geo, pillW: model.pillW, pillH: model.pillH).anchor } }
-  /// The anchor follows the screen and the pill's size (a screen change, the compact look) at once, never animated.
+  /// The moved panel and its resting anchor on this screen (nil at home).
+  private func movedLayout() -> IslandPlace.Layout? { pos.map { IslandPlace.moved($0, model.geo, pillW: model.pillW, pillH: model.pillH) } }
+  /// The layout follows screen and pill-size changes without animating the resting anchor.
   private func syncAnchor() {
-    guard drag?.moving != true, let a = movedAnchor(), model.anchor != a else { return }
+    guard drag?.moving != true, let layout = movedLayout(), model.movedLayout != layout else { return }
     var t = Transaction(); t.disablesAnimations = true
-    withTransaction(t) { model.anchor = a }
+    withTransaction(t) { model.movedLayout = layout }
   }
   /// The moved pill's room, centre and kept spot, and the panel's frame: IslandPlace.swift.
   func frameFor(_ g: IslandGeo) -> NSRect { IslandPlace.frame(model.fs, g, pos: pos, pillW: model.pillW, pillH: model.pillH) }
@@ -1815,7 +1820,7 @@ final class Island {
       drag = d
       // The panel stays on the screen; near an edge the pill moves inside it (redrawn only when that changes).
       let l = IslandPlace.layout(c, g, pillH: ph, up: false)
-      if model.anchor != l.anchor { var t = Transaction(); t.disablesAnimations = true; withTransaction(t) { model.anchor = l.anchor } }
+      if model.movedLayout != l { var t = Transaction(); t.disablesAnimations = true; withTransaction(t) { model.movedLayout = l } }
       p.setFrameOrigin(l.frame.origin)
       return true
     case .leftMouseUp:
@@ -1855,7 +1860,7 @@ final class Island {
     model.dragging = false
     let free = true, up = pos.map(IslandPlace.opensUp) ?? false
     var t = Transaction(); t.disablesAnimations = true
-    withTransaction(t) { model.free = free; model.growUp = up; model.anchor = movedAnchor() }
+    withTransaction(t) { model.free = free; model.growUp = up; model.movedLayout = movedLayout() }
     if let p = panel { p.setFrame(frameFor(g), display: true) }
     place()
     rejoinAfterMove("drag")

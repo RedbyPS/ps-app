@@ -15,11 +15,12 @@ import { ACTIVITY_FEATURE, featureAvailable, NOTEBOOK_ON } from "./features.ts";
 import { APPROVE_LINE } from "./autoapprove.ts";
 import { secondAllowed } from "./mailflag.ts";
 import { SECOND_HERE } from "./secondswitch.ts";
+import { PRODUCTIVITY, PRODUCTIVITY_IDS } from "./productivity.ts";
 export { norm, stem };
 
 /** Where PS is running: on a Mac (the Tab list), the website, or the phone (PS GOS and the iPhone web app). */
 export type Where = "mac" | "web" | "phone";
-export type GroupId = "friend" | "list" | "controls" | "looks" | "notify" | "remind" | "chkremind" | "telegram" | "api" | "time" | "shortcuts" | "keys" | "island" | "mac" | "screenrec" | "sync" | "privacy" | "fitness" | "pomodoro" | "standup" | "posture" | "sleep" | "sentry" | "travel" | "gsquad" | "phone" | "about" | "assistant" | "power" | "countdown";
+export type GroupId = "friend" | "list" | "productivity" | "controls" | "looks" | "notify" | "remind" | "chkremind" | "telegram" | "api" | "time" | "shortcuts" | "keys" | "island" | "mac" | "screenrec" | "sync" | "privacy" | "fitness" | "pomodoro" | "standup" | "posture" | "sleep" | "sentry" | "travel" | "gsquad" | "phone" | "about" | "assistant" | "power" | "countdown";
 /** What a setting opens instead of a row in Settings: a screen of its own. */
 export type Go = "fitness" | "security" | "dnd" | "gsquad" | "sleepSettings" | "phone" | "vault" | "macApp";
 
@@ -79,6 +80,7 @@ export const GROUPS: SetGroup[] = [
   // V1.44 Add friend (the developer: "in Settings, an Add friend tab; click it and a QR comes up"); first until V1.51, now right under About and updates.
   { id: "friend", label: "Add friend", line: "A QR code: they scan it and join your G Squad", icon: "M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21a7 7 0 0 1 12.5-4.3M19 14v6M16 17h6" },
   { id: "list", label: "Your list", line: "Ticking, Completed, task size and sounds", icon: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" },
+  { id: "productivity", label: "Productivity", line: "Planning, time blocks, task context and pinned views", icon: "M5 6h14v14H5zM9 3v6m6-6v6M8 13h8m-8 4h5" },
   // V1.57 (the developer, 13 Nov 2026: "make an option in settings, in another tab in the settings menu, to make it inverted").
   { id: "controls", label: "Controls", line: "How swipes move your pages", icon: "M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18" },
   // PS 1.65 Settings assistant (request of the developer's AI, 17 Nov 2026): the bot's own switches. Words wait for the owner's approval.
@@ -128,6 +130,10 @@ const MAC: Where[] = ["mac"], WEB: Where[] = ["web"], PHONE: Where[] = ["phone"]
 const GOS_ONLY = { on: PHONE, shell: "gos" as const }, MWEB_ONLY = { on: PHONE, shell: "mweb" as const };
 
 export const SETTINGS: SetEntry[] = [
+  ...PRODUCTIVITY_IDS.map((id): SetEntry => ({
+    id, group: "productivity", name: PRODUCTIVITY[id].name, line: PRODUCTIVITY[id].summary,
+    words: [PRODUCTIVITY[id].how, PRODUCTIVITY[id].off, ...PRODUCTIVITY[id].search, "walkthrough", "demo"],
+  })),
   // ---------- Settings assistant (PS 1.65) ----------
   { id: "assist-on", group: "assistant", name: "Settings assistant", line: "A small bot that finds a setting, shows where it lives and can change it for you.", words: ["assistant", "bot", "help", "ai", "ask", "find a setting", "settings help", "chat"] },
   { id: "assist-pop", group: "assistant", name: "Pop out when Settings opens", line: "The bot comes out of the island when you open Settings.", on: MAC, words: ["assistant", "bot", "island", "pop out", "pop up", "open settings"] },
@@ -169,6 +175,7 @@ export const SETTINGS: SetEntry[] = [
   { id: "crm-appearance", group: "looks", name: "CRM appearance", line: "Match PS or choose a look for the CRM.", words: ["crm", "clients", "theme", "colour", "color", "dark", "light", "design"] },
   { id: "phone-layout", group: "looks", name: "Layout", line: "Compact, Cards, Focus or Simple: how the tasks sit on this phone.", on: PHONE, words: ["layout", "compact", "cards", "focus", "simple", "density", "rows", "list style"] },
   { id: "accent", group: "looks", name: "Accent colour", line: "The colour of buttons, ticks and highlights.", words: ["accent", "colour", "color", "tint", "highlight", "pink"] },
+  { id: "routine-widget", group: "looks", name: "Routines widget", line: "Choose a colour and effect for the widget beside your countdown.", words: ["routines", "widget", "countdown", "colour", "color", "effects", "glow", "shimmer", "sparkles"] },
   { id: "layout-text", group: "looks", name: "Layout and text", line: "Density, text size and font for every look.", words: ["font", "density", "spacing", "compact", "text size", "typeface", "bigger text", "readable"] },
   { id: "working-on", group: "looks", name: "Working on", line: "How the task you are working on stands out.", words: ["working", "current task", "focus", "glow", "highlight"] },
   { id: "mouse-trail", group: "looks", name: "Mouse trail", line: "What follows your mouse over your tasks: the soft Glow, sparks, lightning, a blade and more.", on: NOT_PHONE, words: ["mouse", "cursor", "pointer", "trail", "hover", "follow", "effect", "effects", "sparks", "lightning", "sparkler", "fire", "blade", "sword", "katana", "comet", "neon", "laser", "orb", "embers", "stardust", "bubbles", "snow", "rainbow", "pixels", "particles", "shadow", "spotlight", "glow"] },
@@ -302,7 +309,7 @@ export const SETTINGS: SetEntry[] = [
   // PS Cake (the developer, 21 Nov 2026): the switch now governs the boot animation (ps-mac Cake.swift), one of three scenes at random.
   // PS 1.77 progress check-ins and task timers (core/islandprogress.ts, views/IslandProgressSettings.tsx): on by default.
   { id: "island-progress", group: "island", name: "Progress check-ins", line: "The island checks in while you work on a task, and counts down a task with an expected time. No sound.", on: MAC, words: ["progress", "check in", "check-in", "checkin", "buzz", "nudge", "remind", "every 30 minutes", "interval", "how long", "working on", "timer", "countdown", "count down", "expected time", "estimate", "ring", "sand timer", "hourglass", "time left", "line", "shake", "middle", "off", "turn off", "disable", "stopwatch", "turn on timer", "timer design", "do not disturb", "dnd", "detach", "move timer"] },
-  { id: "start-animation", group: "island", name: "Start animation", line: "Shows the release name in one of three scenes whenever the app opens. Press Esc to skip.", on: MAC, words: ["start", "startup", "launch", "opens", "animation", "intro", "hatch", "icon", "logo", "splash", "off", "turn off", "disable", "boot", "cake", "night drive", "harbor", "city"] },
+  { id: "start-animation", group: "island", name: "Start animation", line: "Plays a scene with the release name when PS opens. Press Esc to skip.", on: MAC, words: ["start", "startup", "launch", "opens", "animation", "intro", "hatch", "icon", "logo", "splash", "off", "turn off", "disable", "boot", "cake", "night drive", "harbor", "city", "liquid"] },
   // PS 1.60 (pull request 12a, views/ScreenRec.tsx): one block with every choice; the rows below are only found by the search.
   { id: "screenrec", group: "screenrec", name: "Screen recording", line: "Record calls. Off until you switch it on: PS asks macOS for nothing while it is off.", on: MAC, sr: true,
     words: ["record", "recording", "screen", "recorder", "meeting", "call", "video", "zoom", "capture", "privacy", "permission", "microphone"] },
@@ -472,7 +479,7 @@ export const SETTINGS: SetEntry[] = [
   // V1.54 (the developer, 12 Nov 2026): how often PS looks for a new version; one choice for every device (core/updateevery.ts).
   { id: "update-every", group: "about", name: "Check for updates every", line: "Minutes between looks for a new version. Off: no automatic looks, Check now still works.", words: ["update", "check", "how often", "minutes", "frequency", "interval", "delay", "new version", "every", "off", "automatic", "never"] },
   { id: "whats-new", group: "about", name: "What's new", line: "The changes in this version.", on: NOT_PHONE, words: ["changelog", "release notes", "changes", "news", "new"] },
-  { id: "replay-update", group: "about", name: "Replay the start animation", line: "Plays one of the three start scenes. Press Esc to skip.", on: MAC, words: ["replay", "again", "play", "watch", "update", "animation", "hatch", "icon", "island", "intro", "show"] },
+  { id: "replay-update", group: "about", name: "Replay the start animation", line: "Plays the start animation again. Press Esc to skip.", on: MAC, words: ["replay", "again", "play", "watch", "update", "animation", "hatch", "icon", "island", "intro", "show"] },
   // PS Cake (the developer, 21 Nov 2026): the logo reveal (the old PS icon turns into the knight globe, ps-mac Cake.swift) again. Mac only, every build.
   { id: "replay-reveal", group: "about", name: "Replay the logo reveal", line: "Plays the logo reveal again: the old PS icon turns into the new one. Esc skips it.", on: MAC, words: ["replay", "again", "play", "watch", "logo", "reveal", "icon", "new icon", "knight", "globe", "cake", "animation", "intro", "show"] },
   { id: "setup", group: "about", name: "Setup menu", line: "The few settings that matter, in plain words, one at a time.", on: MAC, words: ["welcome", "tour", "onboarding", "setup", "start"] },

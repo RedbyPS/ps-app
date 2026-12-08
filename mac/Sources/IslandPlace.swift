@@ -226,6 +226,7 @@ enum IslandPlace {
   static let edgeGap: CGFloat = 4, topGap: CGFloat = 2
   /// Next to the notch the pill keeps this far from the camera; over it, it stays this far below it.
   static let notchGap: CGFloat = 4
+  static let openPillW: CGFloat = 400
 
   /// The area the moved pill's centre may take: the whole screen less a small edge, the top strip included.
   static func room(_ g: IslandGeo, pillW: CGFloat, pillH: CGFloat) -> CGRect {
@@ -278,6 +279,14 @@ enum IslandPlace {
   static func layout(_ c: CGPoint, _ g: IslandGeo, pillH: CGFloat, up: Bool) -> Layout {
     var x = c.x - panelW / 2
     var y = up ? c.y - pillH / 2 - freeGap : c.y + pillH / 2 + freeGap - panelH
+    if g.notch, g.notchW > 0, c.y + pillH / 2 > g.frame.maxY - g.notchH - notchGap {
+      // Give the expanded pill room on its side of the notch. Only the transparent panel moves.
+      if c.x < g.notchLeft {
+        x = min(x, g.notchLeft - notchGap - openPillW)
+      } else if c.x > g.notchLeft + g.notchW {
+        x = max(x, g.notchLeft + g.notchW + notchGap + openPillW - panelW)
+      }
+    }
     x = max(g.frame.minX, min(x, g.frame.maxX - panelW))
     y = max(g.frame.minY, min(y, g.frame.maxY - panelH))
     let f = CGRect(x: x, y: y, width: panelW, height: panelH)
@@ -296,6 +305,27 @@ enum IslandPlace {
     x = max(0, min(x, panelW - w))
     let y = max(0, min(up ? a.y + pillH / 2 - h : a.y - pillH / 2, panelH - h))
     return CGRect(x: x, y: y, width: w, height: h)
+  }
+
+  /// Move the expanded panel to the closest camera-free position inside the window.
+  static func avoidNotch(_ shape: CGRect, in layout: Layout, on g: IslandGeo) -> CGRect {
+    guard g.notch, g.notchW > 0 else { return shape }
+    let window = layout.frame
+    let left = g.notchLeft - window.minX - notchGap
+    let right = g.notchLeft + g.notchW - window.minX + notchGap
+    let below = window.maxY - (g.frame.maxY - g.notchH) + notchGap
+    guard shape.minY < below, shape.minX < right, shape.maxX > left else { return shape }
+
+    let leftX = left - shape.width, rightX = right
+    let fitsLeft = leftX >= 0, fitsRight = rightX + shape.width <= window.width
+    if fitsLeft && (!fitsRight || abs(leftX - shape.minX) <= abs(rightX - shape.minX)) {
+      return shape.offsetBy(dx: leftX - shape.minX, dy: 0)
+    }
+    if fitsRight { return shape.offsetBy(dx: rightX - shape.minX, dy: 0) }
+
+    // A small screen may not have space beside the camera. Use the space below it.
+    let y = min(below, window.height)
+    return CGRect(x: shape.minX, y: y, width: shape.width, height: min(shape.height, window.height - y))
   }
 
   /// The bar island's centre across: its right end 10 points left of the notch.
