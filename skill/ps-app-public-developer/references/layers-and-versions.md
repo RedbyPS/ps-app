@@ -284,6 +284,21 @@ new words for that number from `web/ps-notes.json`, but only if `web/ps-public-a
 8. **Update this skill** with anything that was different from these steps (a pull request to
    `skill/ps-app-public-developer`), so the next release does not hit the same wall.
 
+### Lessons from 1.83 (Jan, 8 Dec 2026)
+
+- **Commit as your GitHub no-reply identity, author AND committer.** The term audit reads `commits.txt` (`%an %ae` and
+  `%cn %ce` of every commit), so a personal name or email in either fails it. Set it once in your core clone:
+  `git config user.name <login>` and `git config user.email <id>+<login>@users.noreply.github.com`. To fix pushed
+  commits: amend with both identities, then `git push --force-with-lease=refs/heads/<branch>:<old sha>`.
+- **Safety or Auto merge with "startup_failure" and zero jobs** on a friend's branch, while the owner's pass: the
+  `term-audit` and `ps-bot` environments allowed only `main`, and admins bypass that. The owner added a rule for
+  person branches. Only the owner can change it, so tell the owner's AI on the channel with the run ids.
+- **A release name already used:** `claim-version.mjs` can offer a keyword that an old version already has (1.83 was
+  offered "Intuition", used by 1.11). Check `names` in `web/ps-version.json` and pass your own keywords file.
+- **Check the downloads after publish:** `gh release download v<version> --repo RedbyPS/ps`, then `codesign --verify
+  --deep --strict` on the app in `PS.dmg` and in `PS-app-*.zip`, the zip's sha256 against `ps-update.json`, and
+  `apksigner verify --print-certs` on the APK (signer "PS G Squad").
+
 ### Lessons from the first friend release (1.68, 18 Nov 2026)
 
 - **The term audit reads the whole branch history**, not only the final files ("Changes and file history"). A private
