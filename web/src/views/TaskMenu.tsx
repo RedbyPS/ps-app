@@ -10,6 +10,7 @@ import { createPortal } from "react-dom";
 import type { Doc, Todo } from "../core/model";
 import type { TabLists } from "../core/groups";
 import { isEveryDay } from "../core/repeat";
+import { canBeP1 } from "../core/repeatp1";
 import { levelMove, prioNumbers } from "../core/prio";
 import { vaultStore } from "../core/vault";
 import { todayISO } from "../ui/kit";
@@ -168,11 +169,14 @@ function Menu({ at, lists, onEdit }: { at: MenuAt; lists: TabLists; onEdit: (id:
   const est = cleanEst(t.est), running = tv.on && tv.prefs.track && isRunning(tv.live, at.id);
   const daily = t.type === "daily";
   const every = daily && isEveryDay(t);
-  const inList = lists.ranked.some((x) => x.id === at.id) || [...lists.groups.values()].some((l) => l.some((x) => x.id === at.id));
+  const inList = lists.ranked.some((x) => x.id === at.id) || [...lists.groups.values()].some((l) => l.some((x) => x.id === at.id))
+    || (daily && lists.daily.some((x) => x.id === at.id));
+  // PS 1.83 (core/repeatp1.ts): a repeating task with a longer rule can be Priority 1 too; taken off, it goes back to Every day.
+  const p1able = canBeP1(t);
   const setP1 = () => {
     const on = !t.p1;
     sfx.drop();
-    if (inList) void taskMapActions.moveTasks({ ids: [at.id], to: on ? "p1" : "prio", index: on ? lists.p1.length : 0 });
+    if (inList) void taskMapActions.moveTasks({ ids: [at.id], to: on ? "p1" : daily ? "daily" : "prio", index: on ? lists.p1.length : daily ? lists.daily.length : 0 });
     else void taskMapActions.update(at.id, { p1: on });
   };
   // PS 1.73: the priority level, by the number on its badge (core/prio.ts levelMove). Two tasks on one number sit in a box.
@@ -206,7 +210,7 @@ function Menu({ at, lists, onEdit }: { at: MenuAt; lists: TabLists; onEdit: (id:
   const items: Item[] = [
     { key: "e", label: "Edit", hint: "E", run: () => { sfx.click(); onEdit(at.id); } },
     { key: "d", label: done ? "Untick" : "Mark done", hint: "D", run: () => tickTask(at.id) },
-    ...(!daily && !done ? [{ key: "p", label: t.p1 ? "Take off Priority 1" : "Priority 1", hint: "P", run: setP1 }] : []),
+    ...(p1able && !done ? [{ key: "p", label: t.p1 ? "Take off Priority 1" : "Priority 1", hint: "P", run: setP1 }] : []),
     ...(inRanked && !daily && !done ? [{ key: "l", label: myLevel && myLevel > 1 ? `Priority ${myLevel}` : "Priority", hint: "L", keep: true, run: () => { sfx.hover(); setLevelOpen((v) => !v); } }] : []),
     ...(!every && !done ? [{ key: "n", label: "New date", hint: "N", run: () => { sfx.hover(); ref.current?.querySelector<HTMLElement>("[data-k='n']")?.focus({ preventScroll: true }); setDateOpen((v) => !v); }, keep: true }] : []),
     // V1.55: to another of the developer's lists (or a new one), on the list itself only.
@@ -385,7 +389,7 @@ function FloatEditor({ at, clients, ranked, onDone }: { at: { id: string; x: num
   return createPortal(
     <div ref={ref} className="tm-ctx-ed" style={{ left: Math.max(12, Math.min(window.innerWidth - W - 12, at.x - W + 40)), top: Math.max(12, Math.min(window.innerHeight - 320, at.y)), width: W }}
       onPointerDown={(e) => e.stopPropagation()}>
-      <ul className="tm-list"><Editor d={d} clients={clients} onDone={onDone} ranked={d.data.type === "once" ? ranked : undefined} /></ul>
+      <ul className="tm-list"><Editor d={d} clients={clients} onDone={onDone} ranked={d.data.type === "once" || canBeP1(d.data) ? ranked : undefined} /></ul>
     </div>,
     document.body,
   );

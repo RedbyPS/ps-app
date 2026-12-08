@@ -78,7 +78,8 @@ export function nextAfter(r: Repeat, after: string) {
   // Jump close first, then step: keeps a ten year old "every day" rule fast.
   const [fy, fm] = parts(r.from), [ay, am] = parts(after);
   const spanDays = (Date.UTC(ay, am - 1, parts(after)[2]) - Date.UTC(fy, fm - 1, parts(r.from)[2])) / 86400000;
-  const unitDays = r.unit === "day" ? 1 : r.unit === "week" ? 7 : r.unit === "month" ? 28 : 365;
+  // The longest a month or year can be, so the jump always lands early, never past a round (28 skipped months of old monthly rules).
+  const unitDays = r.unit === "day" ? 1 : r.unit === "week" ? 7 : r.unit === "month" ? 31 : 366;
   let k = Math.max(0, Math.floor(spanDays / (unitDays * r.every)) - 2);
   let d = occurrence(r, k);
   while (d <= after) d = occurrence(r, ++k);

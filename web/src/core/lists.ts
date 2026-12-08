@@ -24,6 +24,7 @@
 // - Clearly sideways first (10 px, well more across than down): a page swipe, on a row, a header or the empty space.
 // - Over the side panels, a text box or something that scrolls sideways itself: nothing.
 // Pure: no React, no DOM.
+import type { MoveKind } from "./repeatp1.ts";
 import type { Todo } from "./model";
 import { accepts, groupKey, groupOf, type TabLists } from "./groups.ts";
 
@@ -181,9 +182,10 @@ export function listEdgeAt(x: number, page: { left: number; right: number }): "l
 /** Where tasks moved to a list land: the first section on that page (in order) that takes all of them, at its end.
  *  A list with Priorities puts it there (never Priority 1 by a move); with only Priority 1, there. null: no section there takes
  *  them, so the caller makes a task group on that page first. */
-export function listMoveTarget(lists: TabLists, pageSecs: string[], types: Todo["type"][]): { to: string; index: number } | null {
+export function listMoveTarget(lists: TabLists, pageSecs: string[], types: MoveKind[]): { to: string; index: number } | null {
   for (const k of pageSecs) {
-    if (!accepts(k, types) || (k === "p1" && pageSecs.includes("prio"))) continue;   // never Priority 1 by a move to a list
+    // Never Priority 1 by a move to a list (PS 1.83: nor a repeating task, which goes to Every day or a group).
+    if (!accepts(k, types) || (k === "p1" && (pageSecs.includes("prio") || types.includes("repeat")))) continue;
     const g = groupOf(k);
     const len = k === "p1" ? lists.p1.length : k === "prio" ? lists.prio.length : k === "daily" ? lists.daily.length : lists.groups.get(g!)?.length;
     if (len === undefined) continue;

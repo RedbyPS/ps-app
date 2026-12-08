@@ -18,6 +18,8 @@
 // Nothing here reads or sends anything about 1Password or Signal.
 
 import { P1_WINDOW_MS, cleanStart } from "./squadp1.ts";
+import { repeatP1Start } from "./repeatp1.ts";
+import type { Repeat } from "./repeat.ts";
 import { mergeStale, same } from "./keepedits.ts";
 
 export const CD_FEATURE = "day-countdown";
@@ -362,7 +364,12 @@ export function livelyStage(leftMs: number, asking: boolean): 0 | 1 | 2 | 3 {
 /** A Priority 1 task's own clock: the moment its 24 hours run out (ms), or null when it has none (not P1, done, daily, or no start
  *  yet: the clock starts while Priority 1 is shared with the squad, core/squadp1.ts). At 24 hours nothing changes on the task:
  *  the row says Missed, as the squad panel does, and the day log counts it once (core/taskhist.ts), exactly as before. */
-export function p1Deadline(t: { p1?: boolean; p1At?: string | null; p1Since?: string | null; done?: boolean; type?: string }, now: number): number | null {
+/** PS 1.83 (core/repeatp1.ts): with `tz` (the Tab list's zone), a repeating Priority 1 task's 24 hours run from 00:00 on its day. */
+export function p1Deadline(t: { p1?: boolean; p1At?: string | null; p1Since?: string | null; done?: boolean; type?: string; repeat?: Repeat | null; due?: string | null; clientId?: string | null }, now: number, tz?: string): number | null {
+  if (t.p1 === true && !t.done && t.type === "daily" && tz) {
+    const s = repeatP1Start(t as Parameters<typeof repeatP1Start>[0], tz, now);
+    return s === null ? null : s + P1_WINDOW_MS;
+  }
   if (t.p1 !== true || t.done || t.type === "daily") return null;
   // PS 1.73: the squad's clock first, else your own (Todo.p1Since, core/duealerts.ts), so a P1 that is not shared has its timer
   // too, and it is the same 24 hours the Priority 1 alarm rings for.

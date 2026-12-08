@@ -23,6 +23,7 @@
 // Nothing here reads or sends anything about 1Password or Signal.
 import { wall, zonedToTs } from "./tz.ts";
 import { P1_WINDOW_MS, cleanStart } from "./squadp1.ts";
+import { repeatP1Start } from "./repeatp1.ts";
 import {
   ALARM_LATER, ALL_DAYS, DUE_HOURS_DEF, DUE_LEAD_DEF, DUE_NAG_ID, DUE_NAG_PILL, DUE_P1_ID, DUE_P1_TEXT, DUE_P1_TITLE,
   DUE_P1_WORD, DUE_P1_YES, OPEN_WORDS, REM_ACCENT, REM_BG, REM_SNOOZE_DEF, REM_VOL_DEF, cleanReminder, inkFor, laterOf, oneLine, plainOf, wordOf, yesOf,
@@ -51,6 +52,8 @@ export interface DueCtx {
   dayEndAfter: (t: number) => number | null;
   /** The last day end at or before a moment (core/daycount.ts prevEnd). Without it a day is taken as 24 hours. */
   dayEndAtOrBefore?: (t: number) => number | null;
+  /** PS 1.83: the Tab list's zone (core/overdue.ts overdueZone), where a repeating Priority 1 task's day starts. Without it, `tz`. */
+  listTz?: string;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -90,6 +93,16 @@ export function dueTasks(todos: { id: string; data: DueTodo }[], ctx: DueCtx, ex
       // Only moments still to come: a P1 whose 24 hours already ran out (Missed) still rings before each day end until it is done.
       const at = [clock, ctx.dayEndAfter(ctx.now), dated].filter((x): x is number => x !== null && x > ctx.now).reduce((a, b) => Math.min(a, b), Infinity);
       if (Number.isFinite(at)) add({ id, title, kind: "p1", dueAt: at, ...(s ? { start: Date.parse(s) } : {}) });
+      continue;
+    }
+    // PS 1.83 (core/repeatp1.ts, feature "repeat-p1"): a repeating Priority 1 task is due like a one-off P1, its 24 hours counted from
+    // 00:00 on its day (worked out, never saved). Before its day, or a client's repeat: nothing here, as before.
+    if (t.type === "daily" && t.p1 === true) {
+      const s = repeatP1Start(t as Parameters<typeof repeatP1Start>[0], ctx.listTz ?? ctx.tz, ctx.now);
+      if (s !== null) {
+        const at = [s + P1_WINDOW_MS, ctx.dayEndAfter(ctx.now), dated].filter((x): x is number => x !== null && x > ctx.now).reduce((a, b) => Math.min(a, b), Infinity);
+        if (Number.isFinite(at)) add({ id, title, kind: "p1", dueAt: at, start: s });
+      }
       continue;
     }
     // Repeating tasks are never nagged here. Client tasks (repeating ones and the one day ones with Todo.doOn) come only through the

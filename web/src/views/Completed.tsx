@@ -11,7 +11,7 @@
 // (core/completed.ts completedView). Nothing in the last 24 hours: a quiet line and More. The section opens on 24
 // hours every time it is mounted again. Resurrect and Clear act on the rows shown.
 import type { Doc, Settings, Todo } from "../core/model";
-import { COMPLETE_ALL_ASK, KEEP_LABEL, LONG_PRESS_MS, completedView, historySlice, isPickClick, listPrefs, longPressMoved, moreCompleted, nextAgeOutAt, resurrectTargets, type KeepFor } from "../core/completed";
+import { COMPLETE_ALL_ASK, KEEP_LABEL, LONG_PRESS_MS, canClear, completedView, historySlice, isPickClick, listPrefs, longPressMoved, moreCompleted, nextAgeOutAt, resurrectTargets, type KeepFor } from "../core/completed";
 import { TICK_SOUNDS, tickSoundOf } from "../core/ticksound";
 import { ADD_ANIMS, ADD_COLORS, ADD_COLOR_DEFAULT, addAnimOf, addColorOf, addInkOn, type AddAnim } from "../core/addbutton";
 import { p1Color } from "../core/prio";
@@ -62,7 +62,9 @@ export function Completed({ list, back, history, open, keep, editing, onEdit, cl
   }, [age, tick]);
   const view = completedView(list, clock, expanded);
   const shownList = view.shown;
-  const ids = shownList.map((d) => d.id);
+  // Break-it 1.83: only the rows Clear can take (core/completed.ts canClear). A repeating Priority 1 task stays until the Reset.
+  const clearList = shownList.filter((d) => canClear(d.data));
+  const ids = clearList.map((d) => d.id);
   const name = (l: Doc<Todo>[]) => (l.length === 1 ? l[0].data.title : `${l.length} tasks`);
   const picked = useSelection();
   const more = moreCompleted(history, list);
@@ -84,7 +86,7 @@ export function Completed({ list, back, history, open, keep, editing, onEdit, cl
     if (!ids.length) return;
     sfx.click();
     sendClear(ids, true);
-    pushUndoAction(`clr:${ids[0]}:${ids.length}`, `Clear ${name(shownList)}`, () => sendClear(ids, false));
+    pushUndoAction(`clr:${ids[0]}:${ids.length}`, `Clear ${name(clearList)}`, () => sendClear(ids, false));
   };
   const backTitle = picking
     ? `Bring back only the ${targets.length === 1 ? "task" : `${targets.length} tasks`} you picked (Esc lets them go; Undo takes ${targets.length === 1 ? "it" : "them"} off again)`
@@ -106,7 +108,7 @@ export function Completed({ list, back, history, open, keep, editing, onEdit, cl
             {RESURRECT_ICON}<span>{picking ? "Resurrect picked" : "Resurrect"}</span><b className="num">{targets.length}</b>
           </button>
         )}
-        {shownList.length > 0 && <button type="button" className="tm-done-clear" onClick={clear} title="Take these off Completed (Undo brings them back)">Clear</button>}
+        {ids.length > 0 && <button type="button" className="tm-done-clear" onClick={clear} title="Take these off Completed (Undo brings them back)">Clear</button>}
         <CompleteAll open={open} />
         {extra}
       </div>
