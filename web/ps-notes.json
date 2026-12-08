@@ -418,5 +418,13 @@
    "Do Not Disturb now shows a purple moon in your Tab screen and on your island. Drag the timer by its grey bar anywhere on your screen. When the island is hidden, right click its grey bar to turn it back on.",
    "Panel colours for Meetings, Emails and other panels in Settings, Appearance. iPhone: scan gym equipment with the camera. Phone app: faster to sign in. Fixed: a background video could stop the Tab screen from opening."
   ]
+ },
+ "1.83": {
+  "en": [
+   "Tasks that repeat every week, month or year can now be Priority 1. They show up on their day, and once you tick one off, it comes back next time.",
+   "Your AI can now add a monthly task, like an invoice on the 6th.",
+   "The menu at the top right now always shows on top, even with a panel like Client emails under it.",
+   "The people you picked for Client emails now stay picked after an update."
+  ]
  }
 }
