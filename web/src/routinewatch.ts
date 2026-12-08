@@ -26,18 +26,19 @@ export function routineSources(s: Snapshot) {
 
 export const routineZone = (tz?: string | null) => tz && validTz(tz) ? tz : DEVICE_TZ;
 
-export const routineSyncHealthy = (s: Snapshot) => s.online && !s.syncing && !s.syncError;
+export const routineSyncHealthy = (s: Snapshot) => s.online && !s.syncError;
 let routineMirrorSyncHealthy = false;
 export function setRoutineMirrorSync(value: unknown) { routineMirrorSyncHealthy = value === true; }
 
-export function noticesFor(s: Snapshot, now: number) {
+export function noticesFor(s: Snapshot, now: number, waitForSync = false) {
   if (s.status !== "unlocked" || s.role !== "owner") return [];
   const st = settingsData(s), status = calStatus.get(), sources = routineSources(s);
   const tz = routineZone(st.tmHomeTz);
   // Calendar reads that find no changes do not produce a new sealed snapshot.
   const synced = Date.parse(s.lastSync || "");
   const syncHealthy = s.userId === "ps-overlay" ? routineMirrorSyncHealthy : routineSyncHealthy(s);
-  const freshSync = syncHealthy && now - synced < 10 * 60_000;
+  // Keep the current widget visible during a refresh. New native alerts wait for the result.
+  const freshSync = syncHealthy && (!waitForSync || !s.syncing) && now - synced < 10 * 60_000;
   const canInfer = (account: string) => !!s.red && freshSync && calendarReadIsCurrent(status, account, now);
   const notices = routineNotices(sources, st.routineLessons ?? {}, tz, now, canInfer, (id) => calUse(st.calChoices, id) === "off");
   if (s.local || freshSync) {
@@ -101,7 +102,7 @@ export function routineNoticeCards(post: (m: object) => void, device: "mac" | "p
       post({ type: "sfx", name: "meet-booked", vol: volume / 100, card: true });
     }
   }
-  for (const item of noticesFor(s, now).filter((n) => !told.has(n.id)).slice(0, 3)) {
+  for (const item of noticesFor(s, now, true).filter((n) => !told.has(n.id)).slice(0, 3)) {
     markRoutine(s.userId, device, item.id);
     post({ type: "meetCard", card: { id: item.id, title: item.title, sub: item.detail, tone: "warn", life: 12,
       discreet: false, discreetText: "A routine changed", quiet } });
