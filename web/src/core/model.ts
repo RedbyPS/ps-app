@@ -301,7 +301,7 @@ export interface CalEvent {
   /** The calendar of the Mac's Calendar app it comes from (its identifier), so a calendar can be set to Meetings, Show only or Off (core/calpick.ts). None: a meeting. */
   cal?: string | null;
 }
-export interface CalendarSnap { account: string; at: string; from: string; to: string; events: CalEvent[]; /** The Mac's calendars: names and colours only (core/calpick.ts). */ cals?: import("./calpick").CalInfo[] }
+export interface CalendarSnap { account: string; at: string; from: string; to: string; events: CalEvent[]; routineChanges?: import("./routines").RoutineChange[]; /** The Mac's calendars: names and colours only (core/calpick.ts). */ cals?: import("./calpick").CalInfo[] }
 
 /** One email from the Instantly Unibox, kept forever in the vault (owner private). */
 export interface IEmail {
@@ -518,6 +518,8 @@ export interface Settings {
   meetingLinkedPhoneAlarm?: boolean;
   meetingReminderVolume?: number;
   meetingTitleKeywords?: string[];
+  routineBlocks?: import("./routines").RoutineBlocks;
+  routineLessons?: import("./routines").RoutineLessons;
   pomoIntro?: boolean;           // the first Pomodoro card (it recommends the Dynamic Island) was answered
   welcomeBack?: Partial<import("./welcomeback").WelcomePrefs>;   // Welcome back on the Mac island after being away (core/welcomeback.ts, PS 1.60): on, minutes
   workoutMac?: Partial<import("./workoutsummary").SummaryPrefs>;   // Workout summary on the Mac after a workout on the phone (core/workoutsummary.ts, PS 1.60): on

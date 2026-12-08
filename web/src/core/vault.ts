@@ -1,3 +1,4 @@
+import { routineChanges } from "./routines";
 // The vault engine: sign in, unlock, encrypted sync with an offline copy, invites.
 // Keys live only in memory while unlocked (non-extractable where possible) and are
 // dropped on lock. The local copy in IndexedDB is ciphertext only.
@@ -1737,9 +1738,11 @@ async function applyCalendar(p: CalendarSnap & { kind?: string }, expectedAccoun
   const all = docs<CalendarSnap>("calendar").filter((d) => feedOfAccount(d.data.account) === mine).sort(calendarNewerFirst);
   const ex = all[0];
   if (ex && calendarNewerFirst(ex, { data: p }) < 0) return;
-  const { kind: _k, ...snap } = p;
-  if (ex && JSON.stringify({ ...ex.data, at: "" }) === JSON.stringify({ ...snap, at: "" })) { for (const old of all.slice(1)) await remove(old.id, expectedAccount); return; }
-  const rid = await put<CalendarSnap>("calendar", snap, { id: ex?.id, ws: null, expectedAccount });
+  const { kind: _k, routineChanges: _incoming, ...snap } = p;
+  const before = ex ? { ...ex.data, at: "", routineChanges: undefined } : null;
+  if (before && JSON.stringify(before) === JSON.stringify({ ...snap, at: "" })) { for (const old of all.slice(1)) await remove(old.id, expectedAccount); return; }
+  const changes = routineChanges(ex?.data, snap);
+  const rid = await put<CalendarSnap>("calendar", changes.length ? { ...snap, routineChanges: changes } : snap, { id: ex?.id, ws: null, expectedAccount });
   for (const old of all.slice(1)) await remove(old.id, expectedAccount);
   const current = vaultStore.get();
   if (expectedAccount !== undefined && (current.status !== "unlocked" || current.userId !== expectedAccount)) return;

@@ -441,9 +441,10 @@ enum PSVersion {
           let v = o["version"] as? String, hundredths(v) > 0 else { return nil }
     return (v, keyword(o["keyword"]))
   }
-  /// One plain word ("Wisdom"), nothing else.
+  /// A short release title made of words separated by single spaces.
   static func keyword(_ x: Any?) -> String? {
-    guard let s = x as? String, s.range(of: #"^[A-Za-z]{1,20}$"#, options: .regularExpression) != nil else { return nil }
+    guard let s = x as? String, s.count <= 20,
+          s.range(of: #"\A[A-Za-z]+(?: [A-Za-z]+)*\z"#, options: .regularExpression) != nil else { return nil }
     return s
   }
   /// "1.02" as 102 (0 when it is not like that).

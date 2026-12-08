@@ -1,3 +1,4 @@
+import { saveRoutine } from "./routinewatch";
 // PS, the Mac app. It runs this same code (built with `--mode ps`) inside a small native shell
 // (~/Projects/ps/mac) and shows only the To-do page. The shell also has a see-through window
 // that floats over every app while Tab is held; it shows the same task map, fed from here.
@@ -346,7 +347,7 @@ type W = Window & {
   __psUpdateReady?: boolean;
 };
 type ShellMsg = { type: "tick"; id: string; done?: boolean } | { type: "work"; id: string | null }
-  | { type: "meetingKeywordsSaved"; id: string; ok: boolean }
+  | { type: "meetingKeywordsSaved" | "routineSaved"; id: string; ok: boolean }
   | { type: "reorder"; ids: string[]; p1?: unknown; level?: unknown } | { type: "p1Style"; id: string } | { type: "looks"; patch: unknown } | { type: "tmScale"; v: number } | { type: "tmClockScale"; v: number }
   | { type: "update"; id: string; patch: Record<string, unknown>; onlyIf?: Record<string, unknown> } | { type: "remove"; id: string }
   | { type: "aware"; list: { id: string; text: string; createdAt: string }[] }
@@ -611,6 +612,7 @@ export function startPsOverlay() {
     apply(m) {
       if (protonShellMessage(m as { type?: string })) return;   // PS 1.65 Proton Mail through Bridge: the unread rows, a reply's answer (core/protonmail.ts)
       if (applyCrmFileReply(m as { type?: string })) return;
+      if (m.type === "routineSaved") { window.dispatchEvent(new CustomEvent("ps-routine-saved", { detail: m })); return; }
       if (m.type === "meetingKeywordsSaved") { window.dispatchEvent(new CustomEvent("ps-meeting-keywords-saved", { detail: m })); return; }
       if (apiOverlayMessage(m as { type?: string })) return;   // Settings, AI task API: the key, shown when asked (src/taskapi.ts)
       if (m.type === "tab") { tabState = { enabled: m.enabled, trusted: m.trusted }; settingsListeners.forEach((l) => l()); }
@@ -789,6 +791,14 @@ export function startPsBridge() {
         if (Array.isArray(patch.rules)) void saveSettings({ rules: cleanRules(patch.rules) });
         // The Meetings panel: a meeting taken off it or put back (applied to the newest copy), and its refresh button.
         { const o = cleanMeetHideOp(patch.meetHideOp); if (o) void saveSettings({ meetHidden: applyMeetHide(settingsData(vaultStore.get()).meetHidden, o) }); }
+        if (patch.routineOp && typeof patch.routineOp === "object") {
+          const request = patch.routineOp as { account?: unknown; id?: unknown; value?: unknown };
+          if (typeof request.id === "string" && /^[0-9a-f-]{36}$/.test(request.id) && typeof request.account === "string") {
+            const id = request.id;
+            const reply = (ok: boolean) => psPost({ type: "routineSaved", id, ok });
+            void saveRoutine(request.account, request.value).then(() => reply(true), () => reply(false));
+          }
+        }
         if (patch.meetingKeywordsOp) {
           const s = vaultStore.get();
           const account = s.status === "unlocked" && s.role === "owner" ? s.userId : null;

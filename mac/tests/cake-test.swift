@@ -55,6 +55,8 @@ ok("the last scene key is separate from the old updater key", CakeCore.lastKey !
 ok("the headline follows the release instead of staying fixed", CakeCore.headline("V1.78 · Lighthouse") == "Lighthouse" &&
    CakeCore.headline("V1.79 · Solstice") == "Solstice")
 ok("the maker does not appear in the headline", CakeCore.headline("V1.74 by Jan · Aurora") == "Aurora")
+ok("a two-word release name keeps the space", CakeCore.headline("V1.82 · On Cue") == "On Cue")
+ok("malformed release names fall back to the app initials", ["On  Cue", "On\tCue", "On Cue\n", "A Very Long Release Name"].allSatisfy { CakeCore.headline("V1.82 · " + $0) == "PS" })
 ok("unnamed builds use the app initials", CakeCore.headline("V1.79") == "PS" && CakeCore.headline("V1.79 · <script>") == "PS")
 ok("the version line reads the running version", CakeCore.versionLine("V1.73 · Something") == "PS 1.73" && CakeCore.versionLine("1.80") == "PS 1.80")
 ok("no version known: just PS", CakeCore.versionLine("") == "PS")

@@ -20,6 +20,7 @@ import org.json.JSONObject
 object Notifier {
     const val MAIL = "mail"
     const val CALLS = "calls"
+    private const val ROUTINES_QUIET = "routines-quiet"
     const val QUIET = "ps"
     // V1.33: the update notice is quiet (no sound, no pop up) and comes once per version. Android does not
     // let an app lower a channel it made, so it is a new channel and the old loud one goes.
@@ -35,6 +36,7 @@ object Notifier {
         nm.createNotificationChannels(listOf(
             NotificationChannel(MAIL, "Client emails", NotificationManager.IMPORTANCE_HIGH).apply { description = "A client wrote to you. Stays until you dismiss it."; lightColor = Color.parseColor("#EC4E86"); enableLights(true) },
             NotificationChannel(CALLS, "Calls and meetings", NotificationManager.IMPORTANCE_HIGH).apply { description = "Booked, declined, a lead messaged about a call, and 10 minutes before." },
+            NotificationChannel(ROUTINES_QUIET, "Quiet routine updates", NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) },
             NotificationChannel(QUIET, "PS list", NotificationManager.IMPORTANCE_MIN).apply { description = "The quiet line that opens your list."; setShowBadge(false) },
             NotificationChannel(UPDATES, "Updates", NotificationManager.IMPORTANCE_LOW).apply { description = "A quiet note when a new PS app is out. It installs only when you tap Update now."; setShowBadge(true) },
             NotificationChannel(SQUAD, "G Squad messages", NotificationManager.IMPORTANCE_HIGH).apply { description = "Someone wrote in G Squad. The lock screen only says there is a new message." },
@@ -114,13 +116,19 @@ object Notifier {
         // "n:" an Instantly reply from a lead (src/core/leadcards.ts): like a client email, Remind me in and Dismiss.
         val lead = id.startsWith("n:")
         val mail = id.startsWith("m:") || lead
+        val routine = id.startsWith("rt:")
         val discreet = card.optString("discreetText").ifEmpty { if (lead) "New lead reply" else if (mail) "New client email" else "PS app" }
         // During a call the phone shows only the plain line, like the Mac's discreet cards.
         val inCall = Ays.inMeeting
         val title = if (inCall) discreet else card.optString("title")
         val text = if (inCall) "" else listOf(card.optString("sub"), card.optString("body")).filter { it.isNotBlank() && it != "null" }.joinToString("\n")
-        val pub = Notification.Builder(c, if (mail) MAIL else CALLS).setSmallIcon(R.drawable.ic_stat_ps).setContentTitle(discreet).setColor(Color.parseColor("#EC4E86")).build()
-        val b = Notification.Builder(c, if (mail) MAIL else CALLS)
+        val channel = when {
+            routine && (card.optBoolean("quiet") || Dnd.mutes(c, "sounds")) -> ROUTINES_QUIET
+            mail -> MAIL
+            else -> CALLS
+        }
+        val pub = Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_ps).setContentTitle(discreet).setColor(Color.parseColor("#EC4E86")).build()
+        val b = Notification.Builder(c, channel)
             .setSmallIcon(R.drawable.ic_stat_ps)
             .setColor(Color.parseColor("#EC4E86"))
             .setContentTitle(title)
@@ -131,7 +139,7 @@ object Notifier {
             .setOnlyAlertOnce(quiet)
             .setAutoCancel(!mail)
             .setCategory(if (mail) Notification.CATEGORY_EMAIL else Notification.CATEGORY_EVENT)
-            .setContentIntent(openIntent(c, "inbox", nid(id)))
+            .setContentIntent(openIntent(c, if (routine) "list" else "inbox", nid(id)))
             .setGroup(if (mail) "mail" else "calls")
         // Swiped away (or Clear all) = Dismiss, on every device, as on the Mac's stack and the chat cards. Without
         // it a swipe only left this shade: the vault never heard, the Mac kept the card, and the next revision of it

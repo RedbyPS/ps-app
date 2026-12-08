@@ -3,7 +3,7 @@
 // hold a note on what happened. Year, Month and Week views. Everything is saved encrypted.
 // The Tab list opens the same map in a window (SeriesPill.tsx): embedded, with its saves sent
 // through PS to the main window, which holds the keys.
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Doc, Goal, JournalEntry, ScreenTimeDay, Todo } from "../core/model";
 import { calendarSnap, dayLogs, journal, screenTimeDays, settingsData } from "../core/select";
 import { ScreenTimeBars, fmtDur, totalSecs } from "./ScreenTime";
@@ -12,10 +12,15 @@ import { historyOn, readDay } from "../core/taskhist";
 import { feature } from "../core/features";
 import { saveSettings, setJournal } from "../core/actions";
 import { GoalsTimeline, goalsEsc } from "./Goals";
+import { RoutineCalendar } from "./Routines";
+import { DatePicker } from "./DatePicker";
+import { routineDay, routineDayStart, routineOccurrences, shiftRoutineDay } from "../core/routines";
+import { routineSources, routineZone } from "../routinewatch";
 import { Icon, useVault } from "../ui/kit";
+import { parseYmd, utcDay } from "../core/calendar-date";
 import "./series.css";
 
-type View = "year" | "month" | "week" | "timeline";
+type View = "year" | "month" | "week" | "day" | "timeline";
 /** How the map saves: straight to the vault on the website, through PS in the Tab list. */
 export interface MapSaves { journal: (key: string, patch: { title?: string | null; note?: string | null }) => Promise<unknown>; goals: (list: Goal[]) => Promise<unknown> }
 const SAVES: MapSaves = { journal: setJournal, goals: (list) => saveSettings({ goals: list }) };
@@ -27,31 +32,57 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const mKey = (y: number, m: number) => `m:${y}-${pad(m + 1)}`;
+const iso = (d: Date) => `${String(d.getFullYear()).padStart(4, "0")}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const mKey = (y: number, m: number) => `m:${String(y).padStart(4, "0")}-${pad(m + 1)}`;
 const dKey = (d: Date) => `d:${iso(d)}`;
-const monday = (d: Date) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+const localDay = (y: number, m: number, d = 1) => { const x = new Date(0); x.setHours(12, 0, 0, 0); x.setFullYear(y, m, d); return x; };
+const monday = (d: Date) => localDay(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
 const wKey = (d: Date) => `w:${iso(monday(d))}`;
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const dateInView = (date: string, view: View, tz: string) => view === "day" || view === "week"
+  ? new Date(routineDayStart(date, tz) + 6 * 3600_000)
+  : new Date(`${date}T12:00:00`);
 const weekNo = (d: Date) => { // ISO week number
-  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const t = utcDay({ y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() });
   t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
-  return Math.ceil(((t.getTime() - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+  return Math.ceil(((t.getTime() - utcDay({ y: t.getUTCFullYear(), m: 1, d: 1 }).getTime()) / 864e5 + 1) / 7);
 };
 
-export function SeriesMap({ onClose, embedded, saves = SAVES, escRef }: {
+export function SeriesMap({ onClose, embedded, saves = SAVES, escRef, routines = false }: {
   onClose: () => void;
   /** In a window of its own (the Tab list): fills it, and its host owns the keyboard and Esc. */
-  embedded?: boolean; saves?: MapSaves;
+  embedded?: boolean; saves?: MapSaves; routines?: boolean;
   /** Embedded: the host calls this on Esc. It clears the search, then closes a note, then the map. */
   escRef?: React.MutableRefObject<(() => void) | null>;
 }) {
   const s = useVault();
   const j = journal(s);
-  const [view, setView] = useState<View>("month");
+  const [view, setView] = useState<View>(routines ? "day" : "month");
   const [cur, setCur] = useState(() => new Date());
+  const [dateOpen, setDateOpen] = useState(false);
   const [edit, setEdit] = useState<string | null>(null); // a "d:" or "w:" key open in the side panel
   const today = iso(new Date());
+  const routineEsc = useRef<(() => boolean) | null>(null);
+  const motion = useRef<HTMLDivElement>(null);
+  const tz = routineZone(settingsData(s).tmHomeTz);
+  const selectedDay = routineDay(cur.getTime(), tz);
+  const routineView = view === "day" || view === "week";
+  const shownDate = routineView ? selectedDay : iso(cur);
+  const weekStart = shiftRoutineDay(selectedDay, -((new Date(selectedDay + "T00:00:00Z").getUTCDay() + 6) % 7));
+  const weekNoteStart = new Date(`${weekStart}T12:00:00`);
+  const routineCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (view !== "month") return counts;
+    const first = localDay(cur.getFullYear(), cur.getMonth());
+    const start = routineDayStart(iso(monday(first)), tz);
+    const until = routineDayStart(shiftRoutineDay(iso(monday(first)), 42), tz);
+    const st = settingsData(s);
+    for (const block of routineOccurrences(st.routineBlocks ?? {}, st.routineLessons ?? {}, routineSources(s), start, until)) {
+      const d = routineDay(block.start, tz);
+      counts.set(d, (counts.get(d) ?? 0) + 1);
+    }
+    return counts;
+  }, [cur, s, tz, view]);
 
   // What happened on a day: calendar events and ticked off to-dos.
   const snap = calendarSnap(s);
@@ -100,23 +131,42 @@ export function SeriesMap({ onClose, embedded, saves = SAVES, escRef }: {
 
   useEffect(() => {
     // The goals Timeline first steps back by itself (its ghost, then its open goal).
-    if (escRef) escRef.current = () => { if (goalsEsc()) return; if (q) setQ(""); else if (edit) setEdit(null); else onClose(); };
+    if (escRef) escRef.current = () => { if (dateOpen) { setDateOpen(false); return; } if (routineEsc.current?.() || goalsEsc()) return; if (q) setQ(""); else if (edit) setEdit(null); else onClose(); };
   });
   useEffect(() => {
     if (embedded) return;
     // PS 1.74: a title or note being typed is saved first (it saves on blur), then the panel or the map closes.
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); if (goalsEsc()) return; (document.activeElement as HTMLElement | null)?.blur?.(); if (edit) setEdit(null); else onClose(); } };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); if (dateOpen) { setDateOpen(false); return; } if (routineEsc.current?.() || goalsEsc()) return; (document.activeElement as HTMLElement | null)?.blur?.(); if (edit) setEdit(null); else onClose(); } };
     document.addEventListener("keydown", key);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", key); document.body.style.overflow = prev; };
-  }, [edit, onClose, embedded]);
+  }, [dateOpen, edit, onClose, embedded]);
 
-  const step = (dir: -1 | 1) => setCur((c) => view === "year" ? new Date(c.getFullYear() + dir, c.getMonth(), 1)
-    : view === "month" ? new Date(c.getFullYear(), c.getMonth() + dir, 1) : addDays(c, 7 * dir));
+  useLayoutEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const animation = motion.current?.animate?.([{ opacity: .45, transform: "translateY(7px)" }, { opacity: 1, transform: "translateY(0)" }],
+      { duration: 320, easing: "cubic-bezier(.19,1,.35,1)" });
+    return () => animation?.cancel();
+  }, [shownDate, view]);
+
+  const step = (dir: -1 | 1) => setCur((c) => {
+    if (routineView) {
+      const next = shiftRoutineDay(routineDay(c.getTime(), tz), (view === "day" ? 1 : 7) * dir);
+      return parseYmd(next) ? dateInView(next, view, tz) : c;
+    }
+    const next = view === "year" ? localDay(c.getFullYear() + dir, c.getMonth()) : localDay(c.getFullYear(), c.getMonth() + dir);
+    return parseYmd(iso(next)) ? next : c;
+  });
   const heading = view === "timeline" ? "Goals timeline" : view === "year" ? String(cur.getFullYear())
     : view === "month" ? `${MONTHS[cur.getMonth()]} ${cur.getFullYear()}`
-    : `Week ${weekNo(cur)}, ${monday(cur).getDate()} ${MONTHS[monday(cur).getMonth()].slice(0, 3)}`;
+    : view === "day" ? new Intl.DateTimeFormat(undefined, { timeZone: tz, weekday: "long", day: "numeric", month: "long" }).format(cur)
+    : `Week ${weekNo(weekNoteStart)}, ${weekNoteStart.getDate()} ${MONTHS[weekNoteStart.getMonth()].slice(0, 3)}`;
+  const goToDate = (date: string) => {
+    setCur(dateInView(date, view, tz));
+    setEdit(null);
+    setQ("");
+  };
 
   return (
     <Saves.Provider value={saves}><Hist.Provider value={hist}>
@@ -132,28 +182,42 @@ export function SeriesMap({ onClose, embedded, saves = SAVES, escRef }: {
             onKeyDown={(e) => { if (e.key === "Escape" && q) { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setQ(""); } }} />
         </label>
         <div className="tabs" role="tablist" aria-label="View">
-          {(["year", "month", "week", "timeline"] as View[]).map((v) => (
-            <button key={v} role="tab" className="tab" aria-selected={view === v} onClick={() => { setView(v); if (v !== "month") setEdit(null); }}>{v === "timeline" ? "Goals timeline" : v[0].toUpperCase() + v.slice(1)}</button>
+          {(["year", "month", "week", "day", "timeline"] as View[]).map((v) => (
+            <button key={v} role="tab" type="button" className="tab" aria-selected={view === v} onClick={() => {
+              if (v !== view) { setCur(dateInView(shownDate, v, tz)); setView(v); }
+              setDateOpen(false);
+              if (v !== "month") setEdit(null);
+            }}>{v === "timeline" ? "Goals timeline" : v[0].toUpperCase() + v.slice(1)}</button>
           ))}
         </div>
-        <div className="row" style={{ gap: 4 }}>
-          <button type="button" className="btn quiet icon" onClick={() => step(-1)} aria-label="Previous"><Icon name="back" size={17} /></button>
-          <button type="button" className="btn ghost sm" onClick={() => setCur(new Date())}>Today</button>
-          <button type="button" className="btn quiet icon" onClick={() => step(1)} aria-label="Next"><Icon name="arrow" size={17} /></button>
+        <div className="row sm-date-nav" style={{ gap: 4 }}>
+          <button type="button" className="btn quiet icon" onClick={() => { setDateOpen(false); step(-1); }} aria-label="Previous"><Icon name="back" size={17} /></button>
+          <button type="button" className="btn ghost sm" onClick={() => { setDateOpen(false); setCur(new Date()); }}>Today</button>
+          {view !== "timeline" && <div className="sm-date-jump">
+            <DatePicker date={shownDate} today={routineView ? routineDay(Date.now(), tz) : today} buttonText="Jump to date" label="Jump to map date"
+              first={view === "year" ? "year" : view === "month" ? "month" : "day"} guided={routineView}
+              open={dateOpen} onOpen={setDateOpen} onDate={goToDate} />
+          </div>}
+          <button type="button" className="btn quiet icon" onClick={() => { setDateOpen(false); step(1); }} aria-label="Next"><Icon name="arrow" size={17} /></button>
           <button type="button" className="btn quiet icon sm-close" onClick={onClose} aria-label="Close the map"><Icon name="x" /></button>
         </div>
       </header>
 
       <div className={`sm-body${edit ? " has-panel" : ""}`}>
         <div className="sm-main">
+          <div ref={motion}>
           {view === "timeline" ? <div className="sm-goals"><GoalsTimeline goals={settingsData(s).goals || []} onSave={(list) => void saves.goals(list)} /></div>
           : q.trim() ? <SearchResults q={q.trim()} j={j} events={events} ticked={ticked} onPick={jump} /> : <>
-          {view === "year" && <YearView year={cur.getFullYear()} j={j} ticked={ticked} onPick={(m) => { setCur(new Date(cur.getFullYear(), m, 1)); setView("month"); }} />}
-          {view === "month" && <MonthView y={cur.getFullYear()} m={cur.getMonth()} j={j} today={today} events={events} ticked={ticked} screen={screen} onEdit={setEdit} active={edit} />}
-          {view === "week" && <WeekView start={monday(cur)} j={j} today={today} events={events} ticked={ticked} screen={screen} />}
+          {view === "year" && <YearView year={cur.getFullYear()} j={j} ticked={ticked} onPick={(m) => { setCur(localDay(cur.getFullYear(), m)); setView("month"); }} />}
+          {view === "month" && <MonthView y={cur.getFullYear()} m={cur.getMonth()} j={j} today={today} events={events} ticked={ticked} screen={screen} onEdit={setEdit} active={edit} routines={routineCounts} />}
+          {(view === "day" || view === "week") && <RoutineCalendar day={view === "week" ? weekStart : selectedDay} week={view === "week"} editRef={routineEsc} />}
+          {view === "week" && <WeekView start={weekNoteStart} j={j} today={today} events={events} ticked={ticked} screen={screen} />}
           </>}
+          </div>
         </div>
-        {edit && <NotePanel k={edit} j={j} events={events} ticked={ticked} screen={screen} onClose={() => setEdit(null)} />}
+        {edit && <NotePanel k={edit} j={j} events={events} ticked={ticked} screen={screen} onClose={() => setEdit(null)} onDay={() => {
+          setCur(dateInView(edit.slice(2), "day", tz)); setView("day"); setEdit(null);
+        }} />}
       </div>
     </div>
     </Hist.Provider></Saves.Provider>
@@ -219,12 +283,12 @@ function YearView({ year, j, ticked, onPick }: { year: number; j: Map<string, Do
 
 type Screen = Map<string, Doc<ScreenTimeDay>>;
 
-function MonthView({ y, m, j, today, events, ticked, screen, onEdit, active }: {
+function MonthView({ y, m, j, today, events, ticked, screen, onEdit, active, routines }: {
   y: number; m: number; j: Map<string, Doc<JournalEntry>>; today: string;
-  events: Map<string, string[]>; ticked: Map<string, string[]>; screen: Screen; onEdit: (k: string) => void; active: string | null;
+  events: Map<string, string[]>; ticked: Map<string, string[]>; screen: Screen; onEdit: (k: string) => void; active: string | null; routines: Map<string, number>;
 }) {
   const hist = useContext(Hist);
-  const first = new Date(y, m, 1);
+  const first = localDay(y, m);
   const start = monday(first);
   const weeks: Date[][] = [];
   for (let w = 0; w < 6; w++) {
@@ -251,6 +315,7 @@ function MonthView({ y, m, j, today, events, ticked, screen, onEdit, active }: {
               const ds = iso(d);
               const note = j.get(k)?.data.note;
               const ev = events.get(ds)?.length || 0;
+              const rt = routines.get(ds) ?? 0;
               const tk = ticked.get(ds)?.length || 0;
               const ms = hist.get(ds)?.totals?.missed || 0;
               const sc = totalSecs(screen.get(ds)?.data.apps || []);
@@ -259,8 +324,9 @@ function MonthView({ y, m, j, today, events, ticked, screen, onEdit, active }: {
                   onClick={() => onEdit(k)} aria-label={`${d.getDate()} ${MONTHS[d.getMonth()]}${note ? ", has a note" : ""}`}>
                   <span className="sm-dnum num">{d.getDate()}</span>
                   {note && <span className="sm-dnote">{note}</span>}
-                  {(ev > 0 || tk > 0 || ms > 0 || sc >= 60) && (
+                  {(ev > 0 || rt > 0 || tk > 0 || ms > 0 || sc >= 60) && (
                     <span className="sm-dmeta xs num">
+                      {rt > 0 && <span className="rt-month-count">{rt} {rt === 1 ? "routine" : "routines"}</span>}
                       {ev > 0 && <span title="Calendar events">{ev} on calendar</span>}
                       {tk > 0 && <span title="Ticked off">{tk} done</span>}
                       {ms > 0 && <span className="sm-missed" title="Not done that day">{ms} missed</span>}
@@ -355,8 +421,8 @@ function SearchResults({ q, j, events, ticked, onPick }: {
   );
 }
 
-function NotePanel({ k, j, events, ticked, screen, onClose }: {
-  k: string; j: Map<string, Doc<JournalEntry>>; events: Map<string, string[]>; ticked: Map<string, string[]>; screen: Screen; onClose: () => void;
+function NotePanel({ k, j, events, ticked, screen, onClose, onDay }: {
+  k: string; j: Map<string, Doc<JournalEntry>>; events: Map<string, string[]>; ticked: Map<string, string[]>; screen: Screen; onClose: () => void; onDay: () => void;
 }) {
   const isWeek = k.startsWith("w:");
   const date = new Date(k.slice(2) + "T12:00:00");
@@ -371,6 +437,7 @@ function NotePanel({ k, j, events, ticked, screen, onClose }: {
         <button type="button" className="btn quiet icon sm" onClick={onClose} aria-label="Close"><Icon name="x" size={16} /></button>
       </div>
       <NoteBox key={k} k={k} j={j} rows={9} label={`Note for ${title}`} placeholder={isWeek ? "What happened this week?" : "What happened today?"} />
+      {!isWeek && <button type="button" className="btn ghost sm" onClick={onDay}>Show day and routines</button>}
       {!isWeek && <Happened ev={events.get(ds)} tk={ticked.get(ds)} ds={ds} all />}
       {!isWeek && <DayScreen apps={screen.get(ds)?.data.apps} />}
       {isWeek && <WeekScreen start={date} screen={screen} />}

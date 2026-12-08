@@ -8,6 +8,7 @@ import { PS, psPost } from "../ps";
 import { sfx } from "../ui/sfx";
 import { Icon } from "../ui/kit";
 import { morph, reduced } from "./DimensionX";
+import { ROUTINE_MAP_EVENT } from "./Routines";
 import { SeriesMap, type MapSaves } from "./SeriesMap";
 import "./seriespill.css";
 
@@ -15,7 +16,20 @@ export function SeriesPill({ docked, saves }: { docked?: boolean; saves: MapSave
   const [phase, setPhase] = useState<"closed" | "open" | "closing">("closed");
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  const [routineOpen, setRoutineOpen] = useState(0);
+  const anchor = useRef<HTMLElement | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const show = (event: Event) => {
+      const trigger = (event as CustomEvent<HTMLElement | undefined>).detail;
+      if (event.defaultPrevented || (trigger && btn.current?.closest(".tm-overlay") !== trigger.closest(".tm-overlay"))) return;
+      event.preventDefault();
+      anchor.current = trigger ?? null;
+      setRoutineOpen((n) => n + 1); setPhase("open");
+    };
+    window.addEventListener(ROUTINE_MAP_EVENT, show);
+    return () => window.removeEventListener(ROUTINE_MAP_EVENT, show);
+  }, []);
   const win = useRef<HTMLElement>(null);
   const dim = useRef<HTMLDivElement>(null);
   const esc = useRef<(() => void) | null>(null);
@@ -24,7 +38,7 @@ export function SeriesPill({ docked, saves }: { docked?: boolean; saves: MapSave
   const [host, setHost] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => { setHost(docked ? document.body : btn.current?.closest<HTMLElement>(".tm-overlay") ?? document.body); }, [docked]);
 
-  const open = () => { if (phaseRef.current === "closed") { sfx.click(); setPhase("open"); } };
+  const open = () => { if (phaseRef.current === "closed") { sfx.click(); setRoutineOpen(0); anchor.current = null; setPhase("open"); } };
   const close = () => { if (phaseRef.current === "open") { sfx.drop(); setPhase("closing"); } };
   const closeRef = useRef(close);
   closeRef.current = close;
@@ -34,12 +48,12 @@ export function SeriesPill({ docked, saves }: { docked?: boolean; saves: MapSave
       // PS: pin the list and give it the keyboard (for notes; never over 1Password or Signal, PS
       // decides) and send the first Esc here, the same way Dimension X and Numerology do.
       if (PS) psPost({ type: "dimx", open: true });
-      void morph(win.current, btn.current, dim.current, "in", { body: ".sp-content", tint: ".sp-tint" });
+      void morph(win.current, anchor.current?.isConnected ? anchor.current : btn.current, dim.current, "in", { body: ".sp-content", tint: ".sp-tint" });
     } else if (phase === "closing") {
       if (PS) psPost({ type: "dimx", open: false });
       const a = document.activeElement as HTMLElement | null;
       if (a && win.current?.contains(a)) a.blur();   // a note being typed saves on blur
-      void morph(win.current, btn.current, dim.current, "out", { body: ".sp-content", tint: ".sp-tint" }).then(() => {
+      void morph(win.current, anchor.current?.isConnected ? anchor.current : btn.current, dim.current, "out", { body: ".sp-content", tint: ".sp-tint" }).then(() => {
         setPhase((p) => (p === "closing" ? "closed" : p));
         if (!reduced()) btn.current?.animate([{ transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(1)" }], { duration: 340, easing: "cubic-bezier(.22,1,.36,1)" });
       });
@@ -71,7 +85,7 @@ export function SeriesPill({ docked, saves }: { docked?: boolean; saves: MapSave
           <section ref={win} className="sp-win">
             <div className="sp-tint" aria-hidden="true" />
             <div className="sp-content">
-              <SeriesMap embedded saves={saves} escRef={esc} onClose={close} />
+              <SeriesMap key={String(routineOpen)} embedded routines={routineOpen > 0} saves={saves} escRef={esc} onClose={close} />
             </div>
           </section>
         </div>, host)}

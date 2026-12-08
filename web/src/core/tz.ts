@@ -1,3 +1,5 @@
+import { utcDay } from "./calendar-date.ts";
+
 // Time zone maths for the Tab list clocks. Everything goes through Intl with the IANA zone names,
 // so daylight saving is always right. Formatters are cached: making them is the slow part.
 
@@ -79,12 +81,13 @@ export function wall(ts: number, tz: string): Wall {
 /** Minutes ahead of UTC at that moment (London in summer = 60, New York in winter = -300). */
 export function offsetMin(ts: number, tz: string) {
   const w = wall(ts, tz);
-  return Math.round((Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi, w.s) - Math.floor(ts / 1000) * 1000) / 60000);
+  const local = utcDay({ y: w.y, m: w.mo, d: w.d }).getTime() + (w.h * 3600 + w.mi * 60 + w.s) * 1000;
+  return Math.round((local - Math.floor(ts / 1000) * 1000) / 60000);
 }
 
 /** A wall clock time in a zone ("17 Oct, 14:00 in New York") to the real moment. */
 export function zonedToTs(y: number, mo: number, d: number, h: number, mi: number, tz: string) {
-  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  const guess = utcDay({ y, m: mo, d }).getTime() + (h * 60 + mi) * 60000;
   let ts = guess - offsetMin(guess, tz) * 60000;
   ts = guess - offsetMin(ts, tz) * 60000;   // second pass settles daylight saving edges
   return ts;
