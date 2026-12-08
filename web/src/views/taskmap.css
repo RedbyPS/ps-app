@@ -197,6 +197,13 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
 /* top right: task size, clear clipboard (and PS's Tab and Lock) */
 /* z-index 5: over the glass bar (4), so a pop-up from these buttons (End your day, screen time...) is never under it. */
 .tm-tr { position: absolute; top: calc(20px + var(--safe-top, 0px)); right: 24px; z-index: 5; display: flex; align-items: center; gap: 8px; /* k-keep: the row under the bar (.tm-tr2) uses the same gap */ justify-content: flex-end; }
+/* PS 1.83 (Jan: "I can't see anything that is in the hamburger menu because of the client emails"). A side column
+   comes up to z-index 5 when it holds a panel moved in Edit mode, 6 while its Timelines or time zones are open and 7
+   while a panel is dragged (editmode.css, above). The right column comes after this row in the page, so at the same
+   5 it was drawn over the open menu, and the Client emails card sat on top of its rows. While the menu or any pop-up
+   of this row is open, the row is above every column, the open time zones too (tz.css, 30). Closed, it goes back to 5
+   and the panels work as before. */
+.tm-overlay.tm-overlay .tm-tr:has(.tm-menu-pop, .tm-pop, .hover-pop.open, [aria-expanded="true"]) { z-index: 32; }
 /* The row under the top bar (V1.42, TaskMap.tsx tm-tr2): the padlock, Second Computer, G Squad and the moon. On the
    website and in a narrow window it is not a box at all (the buttons stay in the bar). On the floating list the bar
    is full, so they sit in one row just under its right end and the right column moves down to make room. One flex

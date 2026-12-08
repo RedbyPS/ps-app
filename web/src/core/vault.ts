@@ -12,7 +12,7 @@ import { secondOnSnap } from "./secondsnap";
 import { waOnSnap } from "./wasnap";
 import { applyInbound as applyWaInbound, applyStatus, chatKey, groupChats, matchClient, prefsOf, waChatIdFor, type WaChat, type WaEvent, type WaStatusEvent } from "./whatsapp";
 import { applyInbound, applySent, buildMatcher, clientForInbound, parseAddress, type GmailInbound, type GmailSent } from "./mail";
-import { logInbound, mailVerdict, ownAccounts, staleSenders, type MailSender } from "./mailrules";
+import { logInbound, mailRulesOf, mailVerdict, ownAccounts, staleSenders, type MailSender } from "./mailrules";
 import { DEFAULT_SETTINGS, uid } from "./model";
 import { OpenCache, mapPool, sameDoc } from "./opencache";
 import { SavedMark } from "./savedmark";
@@ -2078,7 +2078,7 @@ async function processMail(sent: { inboxId: string; p: GmailSent }[] = [], activ
   const account = meta, current = () => meta === account && active?.() !== false;
   if (!current()) return false;
   const match = buildMatcher(docs<ClientRec>("client"));
-  const rules = docs<Settings>("settings")[0]?.data.mailRules;
+  const rules = mailRulesOf(docs<Settings>("settings", null));   // every settings record, joined (core/mailrules.ts mailRulesOf)
   const replyFor = (account: string, threadId: string) =>
     docs<Reply>("reply").find((d) => d.data.account === account && d.data.threadId === threadId);
   const done = new Map<string, string>(); // inbox id -> record id it landed in ("" = nothing to store)
