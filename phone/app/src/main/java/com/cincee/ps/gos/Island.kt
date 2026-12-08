@@ -2,6 +2,7 @@ package com.cincee.ps.gos
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.KeyguardManager
 import android.app.Service
 import android.app.usage.UsageEvents
@@ -153,25 +154,34 @@ class LiveService : Service() {
     }
 
     override fun onBind(i: Intent?): IBinder? = null
-    override fun onCreate() {
-        super.onCreate()
-        running = true
-        self = this
-        startForeground(Quiet.ID, Quiet.build(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+    override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
+        if (self === this) return START_STICKY
+        try {
+            startForeground(Quiet.ID, Quiet.build(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } catch (_: ForegroundServiceStartNotAllowedException) {
+            // Eligibility can change after startForegroundService. MainActivity retries when PS returns to the foreground.
+            Plog.i("live service: foreground start denied")
+            stopSelf(id)
+            return START_NOT_STICKY
+        }
         registerReceiver(screen, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) })
         screenOn = getSystemService(PowerManager::class.java).isInteractive
         since = System.currentTimeMillis() - 10_000
+        self = this
+        running = true
         settings()
+        return START_STICKY
     }
-    override fun onStartCommand(i: Intent?, f: Int, id: Int): Int = START_STICKY
     override fun onDestroy() {
-        running = false
-        self = null
-        h.removeCallbacksAndMessages(null)
-        runCatching { unregisterReceiver(screen) }
-        LiveLink.stop()
-        view?.let { v -> view = null; v.leave() }
-        Quiet.sync(this)
+        if (self === this) {
+            running = false
+            self = null
+            h.removeCallbacksAndMessages(null)
+            unregisterReceiver(screen)
+            LiveLink.stop()
+            view?.let { v -> view = null; v.leave() }
+            Quiet.sync(this)
+        }
         super.onDestroy()
     }
 
