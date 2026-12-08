@@ -164,7 +164,7 @@ export function dayIsland(s: Snapshot, taskId: string | null | undefined, now: n
   let p1: number | null = null;
   if (v.prefs.p1 && taskId) {
     const d = s.docs.get(taskId) as Doc<Todo> | undefined;
-    if (d?.kind === "todo" && d.data) p1 = p1Deadline(d.data, now);
+    if (d?.kind === "todo" && d.data) p1 = p1Deadline(d.data, now, overdueZone(settingsData(s).tmHomeTz));   // PS 1.83: repeating P1 tasks too
   }
   const end = v.on && v.prefs.island ? v.st.target : null;
   if (end === null && p1 === null) return null;

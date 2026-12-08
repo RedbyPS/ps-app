@@ -15,6 +15,7 @@
 //   tmDoneKeep  "today" (default), "7d" or "30d"
 import type { Doc, Settings, Todo } from "./model";
 import { addDays, dayStartAt, nextResetAt, resetDayOf } from "./resetday.ts";
+import { isRepeatP1 } from "./repeatp1.ts";
 
 export type TickMode = "completed" | "vanish";
 export type KeepFor = "today" | "7d" | "30d";
@@ -56,12 +57,13 @@ export function nextRollAt(now: number, tz: string, atMin = 0): number {
   return nextResetAt(now, tz, atMin);
 }
 
-type Task = Pick<Todo, "type" | "done" | "doneAt"> & { clearedAt?: string | null; clientId?: string | null };
+type Task = Pick<Todo, "type" | "done" | "doneAt"> & { clearedAt?: string | null; clientId?: string | null; p1?: boolean; repeat?: Todo["repeat"] };
 const doneMs = (t: Task) => (t.doneAt ? Date.parse(t.doneAt) : NaN);
 
 /** Does this task belong in Completed right now? */
 export function isCompleted(t: Task, since: number): boolean {
-  if ((t.type === "daily" && !t.clientId) || !t.done || t.clearedAt) return false;
+  // PS 1.83: a repeating Priority 1 task leaves Priority 1 when ticked and shows here, as a repeating client task does (core/repeatp1.ts).
+  if ((t.type === "daily" && !t.clientId && !isRepeatP1(t)) || !t.done || t.clearedAt) return false;
   const at = doneMs(t);
   return Number.isFinite(at) && at >= since;
 }
@@ -141,7 +143,7 @@ export function resurrectSince(keep: KeepFor, now: number, tz: string, atMin = 0
 export function resurrectList<T extends Task>(all: Doc<T>[], p: ListPrefs, now: number, tz: string, atMin = 0): Doc<T>[] {
   if (completedOn(p)) { const c = completedList(all, p.keep, now, tz, atMin); if (c.length) return c; }
   const since = resurrectSince(p.keep, now, tz, atMin);
-  return all.filter((d) => (d.data.type !== "daily" || !!d.data.clientId) && d.data.done && doneMs(d.data) >= since)
+  return all.filter((d) => (d.data.type !== "daily" || !!d.data.clientId || isRepeatP1(d.data)) && d.data.done && doneMs(d.data) >= since)
     .sort((a, b) => doneMs(b.data) - doneMs(a.data)).slice(0, COMPLETED_MAX);
 }
 
@@ -160,8 +162,14 @@ export const HISTORY_PAGE = 40;
  *  A task with no tick time sorts last. */
 export function allCompletedList<T extends Task>(all: Doc<T>[]): Doc<T>[] {
   const ms = (d: Doc<T>) => { const t = doneMs(d.data); return Number.isFinite(t) ? t : -Infinity; };
-  return all.filter((d) => (d.data.type !== "daily" || !!d.data.clientId) && d.data.done).sort((a, b) => ms(b) - ms(a) || (a.id < b.id ? -1 : 1));
+  return all.filter((d) => (d.data.type !== "daily" || !!d.data.clientId || isRepeatP1(d.data)) && d.data.done).sort((a, b) => ms(b) - ms(a) || (a.id < b.id ? -1 : 1));
 }
+
+/** Can Clear take this row off Completed (core/actions.ts clearTodos)? One-offs and client tasks only. Break-it 1.83: a repeating
+ *  Priority 1 task shows in Completed too, and is never cleared: the Reset unticks it and moves it on to its next day, and it
+ *  leaves cleared tasks alone, so a cleared one would never come back. The Clear button leaves its row where it is (it used to
+ *  hide it for a moment and then show it again). */
+export const canClear = (t: Task): boolean => (t.type === "once" || !!t.clientId) && !!t.done && !t.clearedAt;
 
 /** How many completed tasks the history has beyond the ones Completed already shows (0: no "Show all completed" row). */
 export function moreCompleted(history: Doc<Task>[], shown: Doc<Task>[]): number {

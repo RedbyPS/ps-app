@@ -7,7 +7,9 @@ import { INBOX, inboxMove, inboxTasks, openInboxCount } from "../src/core/aiinbo
 import { aiConnect, aiGuide, KEY_SLOT } from "../src/core/taskapidoc.ts";
 import { AI_MSG } from "../src/core/aimessage.ts";
 import { tabLists } from "../src/core/groups.ts";
-import { setScheduledGate } from "../src/core/scheduled.ts";
+import type { Todo } from "../src/core/model.ts";
+import { setScheduledGate, setSchedWall } from "../src/core/scheduled.ts";
+import { setRepeatP1Gate } from "../src/core/repeatp1.ts";
 import { cleanRemind, type RemindRec } from "../src/core/remind.ts";
 
 let n = 0;
@@ -1180,6 +1182,247 @@ ok("Copy for AI 1.75: the scheduled field is explained while it is on, and not t
   setScheduledGate(() => false);
   try { assert.ok(!aiGuide({ scopes: DEFAULT_SCOPES, today: T }).includes("\"scheduled\"")); } finally { setScheduledGate(null); }
 });
+
+
+// ---------- PS 1.83: repeats and repeating Priority 1 tasks (core/repeatp1.ts) ----------
+const EDIT = { ...DEFAULT_SCOPES, lists: true, edit: true, done: true };
+const rp1 = async (fn: () => Promise<void>, on = true) => { setRepeatP1Gate(() => on); try { await fn(); } finally { setRepeatP1Gate(null); } };
+ok("1.83 POST: every month on the 6th, Priority 1, on the main list; repeat and due come back", () => rp1(async () => {
+  const s = world();
+  const r = await call(s, "POST", "/v1/tasks", { title: "Send Acme invoice", repeat: { unit: "month" }, due: "2026-12-06", p1: true, list: "main" }, EDIT);
+  assert.equal(r.status, 201);
+  const t = r.body.task;
+  assert.deepEqual([t.kind, t.due, t.p1, t.section, t.repeat], ["daily", "2026-12-06", true, "p1", { every: 1, unit: "month", from: "2026-12-06" }]);
+  assert.deepEqual([t.waitsUntil, t.overdue, r.body.warnings], ["2026-12-06", false, []]);
+  const saved = s.docs.get(t.id)!.data;
+  assert.deepEqual([saved.type, saved.p1, saved.due, saved.group ?? null], ["daily", true, "2026-12-06", null]);
+  assert.ok(tabLists(s.todos(), [], "2026-12-06").p1.some((d) => d.id === t.id), "in Priority 1 on its day");
+}));
+ok("1.83 POST: a repeat needs its first day; past first days move on with a warning; weekly, yearly and weekdays work", () => rp1(async () => {
+  const s = world();
+  let r = await call(s, "POST", "/v1/tasks", { title: "Pay rent invoice", repeat: { unit: "month" } });
+  assert.deepEqual([r.status, r.body.error.code, r.body.error.field], [400, "bad_field", "due"]);
+  r = await call(s, "POST", "/v1/tasks", { title: "Pay rent invoice", repeat: { unit: "month" }, due: "2026-11-01" });
+  assert.deepEqual([r.status, r.body.task.due, r.body.task.repeat.from], [201, "2026-12-01", "2026-11-01"]);
+  assert.match(r.body.warnings[0], /2026-11-01 is past.*2026-12-01/);
+  r = await call(s, "POST", "/v1/tasks", { title: "Renew domain", repeat: { unit: "year" }, due: "2027-03-01" });
+  assert.deepEqual([r.body.task.due, r.body.task.repeat.unit], ["2027-03-01", "year"]);
+  r = await call(s, "POST", "/v1/tasks", { title: "Team call", repeat: { unit: "week", every: 2, days: [1, 4] }, due: "2026-11-12" });
+  assert.deepEqual(r.body.task.repeat, { every: 2, unit: "week", from: "2026-11-12", days: [1, 4] });
+  r = await call(s, "POST", "/v1/tasks", { title: "Stretch", repeat: { unit: "day" } });
+  assert.deepEqual([r.status, r.body.task.kind, r.body.task.repeat, r.body.task.due], [201, "daily", null, null], "every 1 day is every day");
+}));
+ok("1.83 POST: clear errors, and one bad task in a batch adds none", () => rp1(async () => {
+  const s = world();
+  const bad = async (body: unknown, field: string) => { const r = await call(s, "POST", "/v1/tasks", body, EDIT); assert.equal(r.status, 400, JSON.stringify(body)); assert.equal(r.body.error.field, field, JSON.stringify(body)); };
+  await bad({ title: "X", repeat: { unit: "fortnight" }, due: T }, "repeat");
+  await bad({ title: "X", repeat: { unit: "month", every: 0 }, due: T }, "repeat");
+  await bad({ title: "X", repeat: { unit: "month", every: 1.5 }, due: T }, "repeat");
+  await bad({ title: "X", repeat: { unit: "month", on: 6 }, due: T }, "repeat");
+  await bad({ title: "X", repeat: { unit: "month", days: [1] }, due: T }, "repeat");
+  await bad({ title: "X", repeat: { unit: "week", days: [7] }, due: T }, "repeat");
+  await bad({ title: "X", repeat: { unit: "week", days: [1, "x"] }, due: T }, "repeat");
+  await bad({ title: "X", repeat: { unit: "week", days: [] }, due: T }, "repeat");
+  await bad({ title: "X", repeat: "monthly", due: T }, "repeat");
+  await bad({ title: "X", kind: "once", repeat: { unit: "month" }, due: T }, "repeat");
+  await bad({ title: "X", kind: "daily", p1: true }, "p1");
+  await bad({ title: "X", repeat: { unit: "day" }, p1: true }, "p1");
+  await bad({ title: "X", repeat: { unit: "day" }, due: T }, "due");
+  await bad({ title: "X", repeat: { unit: "month" }, due: "2026-02-30" }, "due");
+  const before = s.docs.size;
+  const r = await call(s, "POST", "/v1/tasks", { tasks: [{ title: "Good one", repeat: { unit: "month" }, due: T }, { title: "Bad", repeat: { unit: "month" } }] });
+  assert.equal(r.status, 400);
+  assert.equal(s.docs.size, before, "nothing added");
+  const w = await call(s, "POST", "/v1/tasks", { tasks: [{ title: "Good one", list: "main" }, { title: "Monthly", repeat: { unit: "month" }, due: T, section: "prio" }] }, EDIT);
+  assert.deepEqual([w.status, w.body.error.code, s.docs.size], [409, "wrong_section", before], "a section that cannot take it: none added");
+}));
+ok("1.83 POST: switch off, a repeating task cannot be Priority 1 (as in 1.82); a repeat alone still works", () => rp1(async () => {
+  const s = world();
+  const r = await call(s, "POST", "/v1/tasks", { title: "Send invoice", repeat: { unit: "month" }, due: T, p1: true });
+  assert.deepEqual([r.status, r.body.error.field], [400, "p1"]);
+  assert.match(r.body.error.message, /Repeating tasks in Priority 1/);
+  const r2 = await call(s, "POST", "/v1/tasks", { title: "Send invoice", repeat: { unit: "month" }, due: T, list: "main" }, EDIT);
+  assert.deepEqual([r2.status, r2.body.task.section, r2.body.task.p1], [201, "daily", false]);
+}, false));
+ok("1.83 short titles: more than 4 words is saved as sent with a warning, never refused or cut", () => rp1(async () => {
+  const s = world();
+  const long = "Send the December invoice to the Acme team";
+  const r = await call(s, "POST", "/v1/tasks", { title: long });
+  assert.deepEqual([r.status, r.body.task.title], [201, long]);
+  assert.match(r.body.warnings[0], /8 words/);
+  const b = await call(s, "POST", "/v1/tasks", { tasks: [{ title: "Short one" }, { title: long }] });
+  assert.deepEqual([b.body.warnings.length, b.body.warnings[0].startsWith("tasks[1]: ")], [1, true]);
+  const e = await call(s, "PATCH", "/v1/tasks/a2", { title: long }, EDIT);
+  assert.deepEqual([e.status, e.body.warnings.length], [200, 1]);
+  const e2 = await call(s, "PATCH", "/v1/tasks/a2", { title: "Send invoice" }, EDIT);
+  assert.deepEqual(e2.body.warnings, []);
+}));
+ok("1.83 PATCH: make a one-off repeat monthly (keeps its day and P1), then a one-off again", () => rp1(async () => {
+  const s = world();
+  let r = await call(s, "PATCH", "/v1/tasks/a1", { repeat: { unit: "month" }, due: "2027-01-31" }, EDIT);
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.body.task.kind, r.body.task.p1, r.body.task.section, r.body.task.due, r.body.task.waitsUntil], ["daily", true, "p1", "2027-01-31", "2027-01-31"]);
+  r = await call(s, "PATCH", "/v1/tasks/a1", { due: "2027-02-15" }, EDIT);
+  assert.deepEqual(r.body.task.repeat, { every: 1, unit: "month", from: "2027-02-15" }, "due moves the rule's day");
+  r = await call(s, "PATCH", "/v1/tasks/a1", { due: null }, EDIT);
+  assert.deepEqual([r.status, r.body.error.field], [400, "due"]);
+  r = await call(s, "PATCH", "/v1/tasks/a1", { repeat: null }, EDIT);
+  assert.deepEqual([r.body.task.kind, r.body.task.repeat, r.body.task.due, r.body.task.p1, r.body.task.section], ["once", null, "2027-02-15", true, "p1"]);
+  r = await call(s, "PATCH", "/v1/tasks/a2", { repeat: { unit: "week" } }, EDIT);
+  assert.deepEqual([r.status, r.body.error.field], [400, "due"], "no day yet: must send due");
+  r = await call(s, "PATCH", "/v1/tasks/a2", { repeat: { unit: "week" }, due: T }, EDIT);
+  assert.deepEqual([r.body.task.kind, r.body.task.section, r.body.task.p1], ["daily", "daily", false], "not P1: to Every day");
+  r = await call(s, "PATCH", "/v1/tasks/a2", { p1: true }, EDIT);
+  assert.deepEqual([r.body.task.section, r.body.task.p1], ["p1", true]);
+  r = await call(s, "PATCH", "/v1/tasks/a2", { section: "daily" }, EDIT);
+  assert.deepEqual([r.body.task.section, r.body.task.p1], ["daily", false]);
+  r = await call(s, "PATCH", "/v1/tasks/a2", { section: "p1" }, EDIT);
+  assert.deepEqual([r.body.task.section, r.body.task.p1], ["p1", true]);
+  r = await call(s, "PATCH", "/v1/tasks/a2", { section: "prio" }, EDIT);
+  assert.deepEqual([r.status, r.body.error.code], [409, "wrong_section"]);
+  r = await call(s, "PATCH", "/v1/tasks/a2", { repeat: { unit: "day" } }, EDIT);
+  assert.deepEqual([r.status, r.body.task.p1, r.body.task.section, r.body.task.due], [200, false, "daily", null]);
+  assert.match(r.body.warnings[0], /left Priority 1/);
+  r = await call(s, "PATCH", "/v1/tasks/gym", { p1: true }, EDIT);
+  assert.deepEqual([r.status, r.body.error.field], [400, "p1"], "every day: never P1");
+}));
+ok("1.83 PATCH: the 31st stays the 31st; switch off refuses a P1 repeat unless p1 false goes with it", () => rp1(async () => {
+  const s = world();
+  await call(s, "PATCH", "/v1/tasks/a2", { repeat: { unit: "month" }, due: "2027-01-31" }, EDIT);
+  const t = s.docs.get("a2")!.data as unknown as Todo;
+  assert.equal(t.due, "2027-01-31");
+  let x = await call(s, "PATCH", "/v1/tasks/a2", { due: "2027-02-28" }, EDIT);
+  assert.deepEqual([x.body.task.due, x.body.task.repeat.from], ["2027-02-28", "2027-01-31"], "its own round: the rule stays on the 31st");
+  x = await call(s, "PATCH", "/v1/tasks/a2", { repeat: { unit: "month" } }, EDIT);
+  assert.deepEqual([x.body.task.due, x.body.task.repeat.from], ["2027-02-28", "2027-01-31"], "the same rule again changes nothing");
+  x = await call(s, "PATCH", "/v1/tasks/a2", { repeat: { unit: "month" }, due: "2027-03-31" }, EDIT);
+  assert.deepEqual([x.body.task.due, x.body.task.repeat.from], ["2027-03-31", "2027-01-31"]);
+  x = await call(s, "PATCH", "/v1/tasks/a2", { repeat: { unit: "month", every: 2 } }, EDIT);
+  assert.deepEqual([x.body.task.due, x.body.task.repeat], ["2027-03-31", { every: 2, unit: "month", from: "2027-03-31" }], "a new rule starts on its round");
+  setRepeatP1Gate(() => false);
+  const r = await call(s, "PATCH", "/v1/tasks/a1", { repeat: { unit: "month" }, due: T }, EDIT);
+  assert.deepEqual([r.status, r.body.error.field], [400, "p1"]);
+  const r2 = await call(s, "PATCH", "/v1/tasks/a1", { repeat: { unit: "month" }, due: T, p1: false }, EDIT);
+  assert.deepEqual([r2.status, r2.body.task.p1, r2.body.task.section], [200, false, "daily"]);
+}));
+ok("1.83 GET: overdue and waitsUntil say what the Priority 1 screen shows", () => rp1(async () => {
+  const s = fake({ settings: { tmHomeTz: "UTC" }, todos: [
+    d("late", 0, { type: "daily", repeat: { every: 1, unit: "month", from: "2026-11-01" }, due: "2026-11-01", p1: true }),
+    d("soon", 1, { type: "daily", repeat: { every: 1, unit: "month", from: "2026-11-20" }, due: "2026-11-20", p1: true }),
+    d("now", 2, { type: "daily", repeat: { every: 1, unit: "month", from: "2026-11-12" }, due: "2026-11-12", p1: true }),
+    d("one", 3, { due: "2026-11-09" }),
+  ] });
+  const r = await call(s, "GET", "/v1/tasks", undefined, { ...DEFAULT_SCOPES, lists: true });
+  const by = new Map(r.body.tasks.map((t: { id: string }) => [t.id, t]));
+  const pick = (id: string) => { const t = by.get(id) as { overdue: boolean; waitsUntil: string | null; section: string }; return [t.overdue, t.waitsUntil, t.section]; };
+  assert.deepEqual(pick("late"), [true, null, "p1"]);
+  assert.deepEqual(pick("soon"), [false, "2026-11-20", "p1"]);
+  assert.deepEqual(pick("now"), [false, null, "p1"]);
+  assert.deepEqual(pick("one"), [true, null, "prio"], "one-offs too (09 Nov, 48 hours past the end of its day)");
+}));
+ok("1.83 Copy for AI: the repeat field, overdue, and the 2 to 4 word rule are explained", () => rp1(async () => {
+  const g = aiGuide({ scopes: DEFAULT_SCOPES, today: T });
+  for (const w of ["\"repeat\": null, or {", "\"overdue\": false, or true", "2 to 4 words", "\"repeat\": {\"unit\": \"month\"}", "warnings", "the 31st"]) assert.ok(g.includes(w), w);
+  assert.ok(!/[\u2013\u2014]/.test(g));
+}));
+
+// ---------- PS 1.83 break-it (tester round): found by attacking the change, each one failed before its fix ----------
+const M6 = { every: 1, unit: "month", from: "2026-11-06" };
+const repWorld = () => fake({ settings: SETTINGS, todos: [d("a1", 0, { p1: true }), d("a2", 1), d("gym", 0, { type: "daily" }), d("e1", 0, { group: "errand1" }),
+  d("inv", 2, { type: "daily", repeat: M6, due: "2026-12-06", p1: true }),
+  d("inb", 6, { type: "daily", repeat: M6, due: "2026-12-06", p1: true, ai: true, aiInbox: true })] });
+ok("1.83 break-it: a repeating Priority 1 task sent into a task group is not Priority 1 there", () => rp1(async () => {
+  // Left on, it vanished from the group when ticked, rang the Priority 1 alarm from inside the group, and jumped into Priority 1
+  // when the group was taken apart (core/groups.ts tabLists and planUngroup, core/duealerts.ts). The Tab list's drag takes it off too.
+  for (const [id, body] of [["inv", { section: "g:errand1" }], ["inv", { list: "work01" }], ["inb", { section: "g:errand1" }], ["inb", { list: "work01" }]] as const) {
+    const s = repWorld();
+    const r = await call(s, "PATCH", `/v1/tasks/${id}`, body, EDIT);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(s.docs.get(id)!.data.group, "errand1");
+    assert.equal(s.docs.get(id)!.data.p1, false, `${id} ${JSON.stringify(body)}: p1 goes off in a group`);
+  }
+  // The inbox's own Move to list (core/aiinbox.ts inboxMove): the same, into a group that is there and into a new one.
+  const groups = [{ id: "errand1", name: "Errands" }];
+  const lists = tabLists([d("a2", 3) as never], groups, T);
+  const pages = [{ id: "work01", name: "Work", secs: ["g:errand1"] }, { id: "empty1", name: "Empty", secs: [] }];
+  const ctx = { lists, full: ["p1", "prio", "daily", "g:errand1"], pages, groups };
+  assert.deepEqual(inboxMove({ type: "daily", repeat: M6 as never }, "work01", ctx, () => "zz")!.patch, { group: "errand1", order: 0, p1: false, aiInbox: false });
+  assert.deepEqual(inboxMove({ type: "daily", repeat: M6 as never }, "empty1", ctx, () => "newg1")!.patch, { group: "newg1", order: 0, p1: false, aiInbox: false });
+  assert.deepEqual(inboxMove({ type: "once" }, "work01", ctx, () => "zz")!.patch, { group: "errand1", order: 0, aiInbox: false }, "one-offs as before");
+  assert.deepEqual(inboxMove({ type: "daily" }, "work01", ctx, () => "zz")!.patch, { group: "errand1", order: 0, aiInbox: false }, "every day tasks as before");
+  await rp1(async () => {
+    assert.deepEqual(inboxMove({ type: "daily", repeat: M6 as never }, "work01", ctx, () => "zz")!.patch, { group: "errand1", order: 0, p1: false, aiInbox: false }, "switch off: the flag still goes off");
+    const s = repWorld();
+    await call(s, "PATCH", "/v1/tasks/inb", { section: "g:errand1" }, EDIT);
+    assert.equal(s.docs.get("inb")!.data.p1, false, "switch off, through the API too");
+  }, false);
+}));
+ok("1.83 break-it: out of the inbox into section daily, a repeating Priority 1 task lands in Every day, as asked", () => rp1(async () => {
+  const s = repWorld();
+  const r = await call(s, "PATCH", "/v1/tasks/inb", { section: "daily" }, EDIT);
+  assert.deepEqual([r.status, r.body.task.section, s.docs.get("inb")!.data.p1], [200, "daily", false]);
+  const s2 = repWorld();
+  const r2 = await call(s2, "PATCH", "/v1/tasks/inb", { section: "daily", p1: true }, EDIT);
+  assert.deepEqual([r2.status, r2.body.task.section], [200, "p1"], "p1 true sent with it still wins, as in POST");
+  const s3 = repWorld();
+  const r3 = await call(s3, "PATCH", "/v1/tasks/inb", { list: "main" }, EDIT);
+  assert.deepEqual([r3.status, r3.body.task.section, s3.docs.get("inb")!.data.p1], [200, "p1", true], "a list alone keeps its Priority 1");
+}));
+ok("1.83 break-it: waitsUntil is null once the task is in Priority 1, also between midnight and the day end", () => rp1(async () => {
+  // 02:00 on its day with a 05:00 day end: the land day is still yesterday, but a repeating Priority 1 task is never kept out on its
+  // own calendar date (core/groups.ts tabLists, core/scheduled.ts schedCut). The API said it still waited.
+  const s = fake({ settings: { tmHomeTz: "UTC" }, todos: [
+    d("m12", 0, { type: "daily", repeat: { every: 1, unit: "month", from: "2026-11-12" }, due: "2026-11-12", p1: true }),
+    d("w12", 1, { type: "daily", repeat: { every: 1, unit: "week", from: "2026-11-12" }, due: "2026-11-12" }),
+    d("m13", 2, { type: "daily", repeat: { every: 1, unit: "month", from: "2026-11-13" }, due: "2026-11-13", p1: true }),
+  ] });
+  (s as unknown as { land: () => string }).land = () => "2026-11-11";
+  setSchedWall(() => "2026-11-12");
+  try {
+    const r = await call(s, "GET", "/v1/tasks", undefined, { ...DEFAULT_SCOPES, lists: true });
+    const by = new Map(r.body.tasks.map((t: { id: string; waitsUntil: string | null }) => [t.id, t.waitsUntil]));
+    assert.equal(by.get("m12"), null, "in Priority 1 from 00:00 on its day");
+    assert.equal(by.get("w12"), "2026-11-12", "not Priority 1: lands with the day end, as before");
+    assert.equal(by.get("m13"), "2026-11-13", "tomorrow's still waits");
+    const lists = tabLists([...s.docs.values()] as never, [], T, undefined, "2026-11-11");
+    assert.deepEqual(lists.p1.map((x) => x.id), ["m12"], "the list agrees");
+    await rp1(async () => {
+      const off = await call(s, "GET", "/v1/tasks/m12", undefined, { ...DEFAULT_SCOPES, lists: true });
+      assert.equal(off.body.task.waitsUntil, "2026-11-12", "switch off: it lands with the day end like any repeat");
+    }, false);
+  } finally { setSchedWall(null); }
+}));
+ok("1.83 break-it: a one-off made to repeat cannot be sent to Priorities in the same call", () => rp1(async () => {
+  // a2 is in Priorities. repeat + section prio answered 200 and put it in Every day without a word.
+  const s = repWorld();
+  const r = await call(s, "PATCH", "/v1/tasks/a2", { repeat: { unit: "month" }, due: "2026-12-20", section: "prio" }, EDIT);
+  assert.deepEqual([r.status, r.body.error?.code], [409, "wrong_section"]);
+  assert.equal(s.docs.get("a2")!.data.type, "once", "nothing was saved");
+  const s2 = repWorld();
+  const r2 = await call(s2, "PATCH", "/v1/tasks/gym", { repeat: null, section: "daily" }, EDIT);
+  assert.deepEqual([r2.status, r2.body.error?.code], [409, "wrong_section"], "and an every day task made a one-off cannot stay in Every day");
+  const s3 = repWorld();
+  const r3 = await call(s3, "PATCH", "/v1/tasks/a1", { repeat: { unit: "month" }, due: "2026-12-20", section: "p1" }, EDIT);
+  assert.deepEqual([r3.status, r3.body.task.section, r3.body.task.p1], [200, "p1", true], "Priority 1 takes it");
+  const s5 = repWorld();
+  const r5 = await call(s5, "PATCH", "/v1/tasks/inv", { repeat: { unit: "day" }, section: "p1" }, EDIT);
+  assert.deepEqual([r5.status, r5.body.error?.code, s5.docs.get("inv")!.data.p1], [409, "wrong_section", true], "made every day, it cannot be sent to Priority 1");
+  const s4 = repWorld();
+  const r4 = await call(s4, "PATCH", "/v1/tasks/a1", { repeat: { unit: "month" }, due: "2026-12-20", list: "main" }, EDIT);
+  assert.deepEqual([r4.status, r4.body.task.section, r4.body.task.p1], [200, "p1", true], "its own list named: it stays Priority 1");
+}));
+ok("1.83 break-it: a batch adds nothing when one of its tasks needs a new group and 30 are there already", () => rp1(async () => {
+  const groups = Array.from({ length: 30 }, (_, i) => ({ id: `grp${String(i).padStart(3, "0")}`, name: `G${i}` }));
+  const s = fake({ settings: { tmGroups: groups, tmPages: [{ id: "work01", name: "Work", secs: [] }, { id: "work02", name: "Work 2", secs: [] }], tmPageOrder: ["main", "work01", "work02"] }, todos: [d("a1", 0)] });
+  const r = await call(s, "POST", "/v1/tasks", { tasks: [{ title: "Good one", list: "main" }, { title: "Send invoice", repeat: { unit: "month" }, due: "2026-12-20", list: "work01" }] }, EDIT);
+  assert.deepEqual([r.status, r.body.error?.code, s.docs.size], [409, "too_many", 1], "nothing added");
+  // 29 groups: one new group fits, two (two lists that each need one) do not; two tasks for the same list share the one.
+  const s2 = fake({ settings: { tmGroups: groups.slice(0, 29), tmPages: [{ id: "work01", name: "Work", secs: [] }, { id: "work02", name: "Work 2", secs: [] }], tmPageOrder: ["main", "work01", "work02"] }, todos: [d("a1", 0)] });
+  const two = await call(s2, "POST", "/v1/tasks", { tasks: [{ title: "First", list: "work01" }, { title: "Second", list: "work02" }] }, EDIT);
+  assert.deepEqual([two.status, two.body.error?.code, s2.docs.size], [409, "too_many", 1]);
+  const same = await call(s2, "POST", "/v1/tasks", { tasks: [{ title: "First", list: "work01" }, { title: "Second", list: "work01" }] }, EDIT);
+  assert.deepEqual([same.status, same.body.count, s2.docs.size], [201, 2, 3]);
+}));
 
 for (const [name, fn] of tests) { await fn(); n++; console.log("ok -", name); }
 console.log(`${n} passed`);

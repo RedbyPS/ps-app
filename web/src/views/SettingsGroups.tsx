@@ -234,6 +234,12 @@ export const CONTROLS: Controls = {
     const mine = cleanSwitches(settingsData(v).squadFeatures);
     return <SetRow e={e} right={<OnOff label={e.name} on={feature("scheduled-tasks")} ready={v.status === "unlocked"} set={(on) => save({ squadFeatures: { ...mine, "scheduled-tasks": on } })} />} />;
   },
+  // PS 1.83 repeating tasks in Priority 1 (core/repeatp1.ts). The same switch as in From the squad (squadFeatures).
+  "repeat-p1": function RepeatP1({ e }) {
+    const v = useVault();
+    const mine = cleanSwitches(settingsData(v).squadFeatures);
+    return <SetRow e={e} right={<OnOff label={e.name} on={feature("repeat-p1")} ready={v.status === "unlocked"} set={(on) => save({ squadFeatures: { ...mine, "repeat-p1": on } })} />} />;
+  },
   // PS 1.65 voice capture (views/VoiceCapture.tsx, core/voicecapture.ts). The same switch as in From the squad (squadFeatures).
   "voice-capture": function VoiceCaptureRow({ e }) {
     const v = useVault();

@@ -15,6 +15,8 @@ import { agendas, allTodos, dayLogs, extraSettingsIds, tzZonesDoc, journal, note
 import { addDays, todayISO } from "../ui/kit";
 import { typedOrder } from "./typedprio";
 import { tickPatch } from "./repeat";
+import { isRepeatP1 } from "./repeatp1";
+import { canClear } from "./completed";
 import { tickParentSubs, withSubOp, type SubOp } from "./subtasks";
 import { nextApps, planSplit } from "./screentime";
 import { planLines, toHours, type Timeline } from "./stline";
@@ -724,7 +726,7 @@ export async function clearTodos(ids: string[], on = true) {
   const t = new Date().toISOString();
   for (const id of ids) {
     const d = doc<Todo>(id);
-    if (!d || (d.data.type !== "once" && !d.data.clientId) || (on ? !d.data.done || !!d.data.clearedAt : !d.data.clearedAt)) continue;
+    if (!d || (on ? !canClear(d.data) : (d.data.type !== "once" && !d.data.clientId) || !d.data.clearedAt)) continue;
     await put<Todo>("todo", { ...d.data, clearedAt: on ? t : null }, { id, ws: null });
   }
 }
@@ -733,7 +735,7 @@ export async function clearTodos(ids: string[], on = true) {
 export async function reviveTodos(ids: string[]) {
   for (const id of ids) {
     const d = doc<Todo>(id);
-    if (!d || (d.data.type !== "once" && !d.data.clientId)) continue;
+    if (!d || (d.data.type !== "once" && !d.data.clientId && !isRepeatP1(d.data))) continue;   // PS 1.83: a repeating Priority 1 task unticks too
     if (d.data.clearedAt) await put<Todo>("todo", { ...d.data, clearedAt: null }, { id, ws: null });
     await setTodoDone(id, false);
   }

@@ -36,7 +36,7 @@ addDueSource("clients", (ctx) => clientDueTasks(vaultStore.get(), ctx.now));
 export function dueCtx(s: Snapshot, now: number): DueCtx {
   const p = dayPrefs(s), tz = dayZone(s, p);
   const eff = cdEffective(p, resetAtOf(settingsData(s)));
-  return { now, tz, dayEndAfter: (t) => nextEnd(eff, tz, t), dayEndAtOrBefore: (t) => prevEnd(eff, tz, t) };
+  return { now, tz, dayEndAfter: (t) => nextEnd(eff, tz, t), dayEndAtOrBefore: (t) => prevEnd(eff, tz, t), listTz: overdueZone(settingsData(s).tmHomeTz) };
 }
 
 let last: { items: PlanItem[] } = { items: [] };
