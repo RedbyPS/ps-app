@@ -1,4 +1,4 @@
-import { saveRoutine } from "./routinewatch";
+import { routineCalendarDocs, saveRoutine } from "./routinewatch";
 // PS, the Mac app. It runs this same code (built with `--mode ps`) inside a small native shell
 // (~/Projects/ps/mac) and shows only the To-do page. The shell also has a see-through window
 // that floats over every app while Tab is held; it shows the same task map, fed from here.
@@ -1066,6 +1066,7 @@ export function startPsBridge() {
       || d.kind === "journal"   // PS 1.74: the Map pill's month titles and notes (views/SeriesMap.tsx). Left out before, so a title typed there was saved but looked deleted the next time the map opened
       || (d.kind === "stline" && Number((d.data as { hour?: number }).hour) > Date.now() - 25 * 3600_000)) : [];
     if (cal) docs.push(cal);
+    for (const extra of routineCalendarDocs(s)) if (extra.id !== cal?.id) docs.push(extra);
     // V1.59 Reply in the email panel (core/inlinereply.ts): how each reply went ("Replied", "Not sent"), never its words.
     if (s.status === "unlocked") for (const d of s.docs.values()) if (d.kind === "rout") { const { job: _j, ...rest } = d.data as { job?: unknown }; docs.push({ ...d, data: rest }); }
     // And the newest morning brief, for the Tab list's brief window (the sun button).

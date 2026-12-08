@@ -2263,14 +2263,14 @@ export async function refreshGmail() {
 /** Meetings refresh: asks the calendar-inbox function to read Google Calendar now (owner only), then syncs so a
  *  new snapshot lands before this returns. `connected` is false when Google is not linked (the server cannot read
  *  it; PS only has Claude's daily copy) and undefined when the server could not be asked. */
-export async function refreshCalendar(): Promise<{ ok: boolean; lastOk: string | null; connected?: boolean; error?: string }> {
-  let out: { ok: boolean; lastOk: string | null; connected?: boolean; error?: string } = { ok: false, lastOk: null };
+export async function refreshCalendar(): Promise<{ ok: boolean; lastOk: string | null; feedsCheckedAt?: unknown; connected?: boolean; error?: string }> {
+  let out: Awaited<ReturnType<typeof refreshCalendar>> = { ok: false, lastOk: null };
   if (!snap.red) return out;
   try {
     const { data, error } = await sb.functions.invoke("calendar-inbox", { body: { op: "refresh" } });
     if (error) throw error;
     const off = data?.connected === false || data?.skipped === "not connected";
-    out = { ok: !!data?.ok, lastOk: data?.lastOk ?? null, connected: !off, error: data?.error };
+    out = { ok: !!data?.ok, lastOk: data?.lastOk ?? null, feedsCheckedAt: data?.feedsCheckedAt, connected: !off, error: data?.error };
   } catch (e) {
     out.error = isNetworkError(e) ? "Offline" : String((e as Error).message || e);
   }

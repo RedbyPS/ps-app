@@ -17,7 +17,7 @@ export type RoutineLessons = Record<string, string>;
 export type RoutineOp =
   | { type: "block"; id: string; block: RoutineBlock | null }
   | { type: "label"; key: string; label: string | null };
-export type RoutineChange = { id: string; key: string; title: string; cal?: string; before: number; after: number | null; at: number; kind: "moved" | "cancelled" | "removed" };
+export type RoutineChange = { id: string; key: string; title: string; cal?: string; eventId?: string; before: number; after: number | null; at: number; kind: "moved" | "cancelled" | "removed" };
 export type RoutineNotice = { id: string; title: string; detail: string };
 export type RoutineOccurrence = { id: string; title: string; start: number; end: number; source: "block" | "lesson"; block?: RoutineBlock };
 
@@ -214,8 +214,9 @@ export function routineChanges(prev: CalendarSnap | undefined, next: CalendarSna
   const at = timestamp(next.at);
   if (!prev || next.account === "mac" || prev.account !== next.account || !(at > timestamp(prev.at))) return [];
   const was = lessonEvents(prev), now = lessonEvents(next);
-  const out = (prev.routineChanges ?? []).filter((c) => c.at > at - 2 * DAY
-    && !now.some((e) => e.live && e.tutor.key === c.key && e.start === c.before));
+  const recent = (prev.routineChanges ?? []).filter((c) => c.at > at - 2 * DAY);
+  const out = recent.filter((c) =>
+    !now.some((e) => e.live && e.tutor.key === c.key && e.start === c.before));
   for (const old of was) {
     if (!old.live || old.start <= at || old.start >= at + 7 * DAY || !covers(prev, old.start) || !covers(next, old.start)) continue;
     const matches = now.filter((e) => e.event.id === old.event.id && e.tutor.key === old.tutor.key);
@@ -223,8 +224,15 @@ export function routineChanges(prev: CalendarSnap | undefined, next: CalendarSna
     const moved = matches.filter((e) => e.live && e.start !== old.start && !was.some((p) => p.live && p.event.id === e.event.id && p.start === e.start));
     const kind = moved.length === 1 ? "moved" : matches.some((e) => !e.live && e.start === old.start) ? "cancelled" : "removed";
     const after = kind === "moved" ? moved[0].start : null;
-    const id = `rt:${shortHash(`${next.account}|${old.event.id}|${old.start}|${after}|${kind}`)}`;
-    if (!out.some((c) => c.id === id)) out.push({ id, key: old.tutor.key, title: old.event.title, cal: old.event.cal || undefined, before: old.start, after, at, kind });
+    const prior = recent.find((c) => c.eventId === old.event.id && c.key === old.tutor.key && c.after === old.start);
+    const priorIndex = prior ? out.indexOf(prior) : -1;
+    if (priorIndex >= 0) out.splice(priorIndex, 1);
+    const before = prior?.before ?? old.start;
+    if (before === after) continue;
+    const id = `rt:${shortHash(`${next.account}|${old.event.id}|${before}|${old.start}|${after}|${kind}`)}`;
+    if (!out.some((c) => c.id === id)) {
+      out.push({ id, key: old.tutor.key, title: old.event.title, cal: old.event.cal || undefined, eventId: old.event.id, before, after, at, kind });
+    }
   }
   return out.slice(-40);
 }

@@ -16,6 +16,7 @@ import { lpInterval, lowPower } from "./core/lowpower.ts";
 export const CAL_REFRESH = { every: 2 * 60_000, staleOnOpen: 60_000, minGap: 15_000, pressGap: 3_000 } as const;
 let askedAt = 0;
 let inFlight: Promise<unknown> | null = null;
+let serverEpoch = 0;
 let localTimeout: ReturnType<typeof setTimeout> | null = null;
 function clearLocalTimeout() { if (localTimeout !== null) clearTimeout(localTimeout); localTimeout = null; }
 
@@ -49,7 +50,7 @@ function syncLocalSession() {
     clearLocalTimeout();
     grantedSession = null;
     askedAt = 0;
-    calStatus.set({ connected: null, checkedAt: null, error: null, busy: false });
+    calStatus.set({ connected: null, checkedAt: null, feedsCheckedAt: {}, error: null, busy: false });
   }
   return localSession;
 }
@@ -118,9 +119,11 @@ export function calRefreshNow(pressed = false, ask = pressed): Promise<unknown> 
   askedAt = Date.now();
   // Only a press spins the icon (a background read would resend the Tab list's state twice for nothing).
   if (pressed) calStatus.set({ busy: true });
+  const account = vaultStore.get().userId, epoch = serverEpoch;
+  const stillCurrent = () => allowed() && vaultStore.get().userId === account && epoch === serverEpoch;
   inFlight = refreshCalendar()
-    .then((r) => calStatus.set(calStatusFrom(r, Date.now())))
-    .catch(() => calStatus.set(calStatusFrom({ error: "network" }, Date.now())))
+    .then((r) => { if (stillCurrent()) calStatus.set(calStatusFrom(r, Date.now())); })
+    .catch(() => { if (stillCurrent()) calStatus.set(calStatusFrom({ error: "network" }, Date.now())); })
     .finally(() => { inFlight = null; });
   return inFlight;
 }
@@ -153,8 +156,9 @@ export function startCalRefresh(active: () => boolean = () => true) {
     const newServer = server && !wasServer;
     if (server !== wasServer) {
       wasServer = server;
+      serverEpoch++;
       askedAt = 0;
-      if (!server && !local) calStatus.set({ connected: null, checkedAt: null, error: null, busy: false });
+      if (!server && !local) calStatus.set({ connected: null, checkedAt: null, feedsCheckedAt: {}, error: null, busy: false });
     }
     if ((newServer || (local && local !== prior)) && active()) calRefreshIfStale(CAL_REFRESH.staleOnOpen);
   };

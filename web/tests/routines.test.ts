@@ -17,7 +17,7 @@ const snap = (events: CalEvent[], stamp = at): CalendarSnap =>
   ({ account: "example", at: stamp, from: "2026-12-01T00:00:00Z", to: "2026-12-30T00:00:00Z", events });
 
 test("asks once per normalized tutor including existing bookings, without treating other calendar traffic as lessons", () => {
-  assert.equal(preplyTutor("Preply lesson —  FICTIONAL  TUTOR ")?.key, tutor.key);
+  assert.equal(preplyTutor("Preply lesson \u2014  FICTIONAL  TUTOR ")?.key, tutor.key);
   assert.equal(preplyTutor("Preply newsletter"), null);
   const data = snap([event(6), event(8), { ...event(9), title: "A different calendar event" }]);
   assert.equal(unnamedTutors([data], {}, now).length, 1);
@@ -51,6 +51,19 @@ test("a stable event ID with a new time is a reschedule, a disappearance is desc
   const restored = snap([event(8), event(9)], "2026-12-08T08:01:00Z");
   const carried = routineChanges({ ...moved, routineChanges: c }, restored);
   assert.ok(!carried.some((x) => x.id === c[0].id || x.id === c[1].id));
+});
+
+test("only the latest destination or cancellation is shown after successive moves", () => {
+  const first = snap([event(8), event(9, "10:00", "lesson-8")]);
+  const second = snap([event(8, "11:00"), first.events[1]], "2026-12-08T08:01:00Z");
+  const third = snap([event(8, "12:00"), first.events[1]], "2026-12-08T08:02:00Z");
+  const fourth = snap([{ ...third.events[0], status: "cancelled" }, first.events[1]], "2026-12-08T08:03:00Z");
+  const initial = routineChanges(first, second);
+  const moves = routineChanges({ ...second, routineChanges: initial }, third);
+  assert.deepEqual(moves.map(({ before, after }) => [before, after]),
+    [[Date.parse(first.events[0].start!), Date.parse(third.events[0].start!)]]);
+  assert.deepEqual(routineChanges({ ...third, routineChanges: moves }, fourth).map((notice) => notice.kind), ["cancelled"]);
+  assert.deepEqual(routineChanges({ ...second, routineChanges: initial }, { ...first, at: third.at }), []);
 });
 
 test("only a recent daily run and a complete fresh calendar can produce no-booking notices", () => {

@@ -1,7 +1,7 @@
 import { saveSettings } from "./core/actions";
 import { calUse } from "./core/calpick";
 import { reminderCalendars } from "./core/calfeeds";
-import { calStatus } from "./core/calstatus";
+import { calendarReadIsCurrent, calStatus } from "./core/calstatus";
 import { dndMutes } from "./core/dnd";
 import type { FitWorkout } from "./core/fitness";
 import { shortHash } from "./core/meetalerts";
@@ -12,10 +12,15 @@ import { calendarDocs, settingsData, tabLayout } from "./core/select";
 import { DEVICE_TZ, validTz } from "./core/tz";
 import { vaultStore, type Snapshot } from "./core/vault";
 
-export function routineSources(s: Snapshot) {
+export function routineCalendarDocs(s: Snapshot) {
   if (s.status !== "unlocked" || s.role !== "owner") return [];
-  const st = settingsData(s), hidden = hiddenKeys(st.meetHidden);
-  return reminderCalendars(calendarDocs(s), tabLayout(s), !!s.red && onRedProject(), s.red || st.macCalendar !== false)
+  const st = settingsData(s);
+  return reminderCalendars(calendarDocs(s), tabLayout(s), !!s.red && onRedProject(), s.red || st.macCalendar !== false);
+}
+
+export function routineSources(s: Snapshot) {
+  const hidden = hiddenKeys(settingsData(s).meetHidden);
+  return routineCalendarDocs(s)
     .map(({ data }) => hidden.size ? { ...data, events: data.events.filter((e) => !hidden.has(meetKey(e))) } : data);
 }
 
@@ -25,15 +30,10 @@ export function noticesFor(s: Snapshot, now: number) {
   if (s.status !== "unlocked" || s.role !== "owner") return [];
   const st = settingsData(s), status = calStatus.get(), sources = routineSources(s);
   const tz = routineZone(st.tmHomeTz);
-  // Google does not seal a fresh copy when nothing changed. The status confirms that its read is current.
-  const lastRead = Date.parse(status.checkedAt || "");
+  // Calendar reads that find no changes do not produce a new sealed snapshot.
   const synced = Date.parse(s.lastSync || "");
   const freshSync = s.online && !s.syncing && !s.syncError && now - synced < 10 * 60_000;
-  const fresh = !!s.red && status.connected !== false && !status.error && freshSync;
-  const canInfer = (account: string) => fresh && (
-    (!account.startsWith("feed:") && status.connected === true && now - lastRead < 10 * 60_000)
-    || sources.some((c) => c.account === account && now - Date.parse(c.at) < 10 * 60_000)
-  );
+  const canInfer = (account: string) => !!s.red && freshSync && calendarReadIsCurrent(status, account, now);
   const notices = routineNotices(sources, st.routineLessons ?? {}, tz, now, canInfer, (id) => calUse(st.calChoices, id) === "off");
   if (s.local || freshSync) {
     const days = [];
@@ -83,23 +83,25 @@ export function routineNoticeCards(post: (m: object) => void, device: "mac" | "p
   const s = vaultStore.get(), st = settingsData(s);
   if (!s.userId || s.userId === "dev" || s.status !== "unlocked" || s.role !== "owner" || st.privateMode
     || dndMutes(st.dnd, "meetings", now, device)) return;
+  const volume = st.tmSound ?? 40;
+  const quiet = !!st.tmMuted || volume <= 0 || dndMutes(st.dnd, "sounds", now, device);
   const told = new Set([...seenRoutine(s.userId, device), ...seenRoutine(s.userId, "dismiss")]);
   const tutor = unnamedTutors(routineSources(s), st.routineLessons ?? {}, now).find((entry) => !told.has(`rt:label:${shortHash(entry.key)}`));
   if (tutor) {
     const id = `rt:label:${shortHash(tutor.key)}`;
     markRoutine(s.userId, device, id);
     post({ type: "meetCard", card: { id, title: "Name a Preply lesson", sub: "Open your PS list to choose a lesson type.", tone: "info", life: 10,
-      discreetText: "A routine needs a name", quiet: st.tmMuted || dndMutes(st.dnd, "sounds", now, device) } });
-    if (device === "mac" && !st.tmMuted && !dndMutes(st.dnd, "sounds", now, device) && (st.tmSound ?? 40) > 0) {
-      post({ type: "sfx", name: "meet-booked", vol: (st.tmSound ?? 40) / 100, card: true });
+      discreetText: "A routine needs a name", quiet } });
+    if (device === "mac" && !quiet) {
+      post({ type: "sfx", name: "meet-booked", vol: volume / 100, card: true });
     }
   }
   for (const item of noticesFor(s, now).filter((n) => !told.has(n.id)).slice(0, 3)) {
     markRoutine(s.userId, device, item.id);
     post({ type: "meetCard", card: { id: item.id, title: item.title, sub: item.detail, tone: "warn", life: 12,
-      discreet: false, discreetText: "A routine changed", quiet: st.tmMuted || dndMutes(st.dnd, "sounds", now, device) } });
-    if (device === "mac" && !st.tmMuted && !dndMutes(st.dnd, "sounds", now, device) && (st.tmSound ?? 40) > 0) {
-      post({ type: "sfx", name: "meet-alert", vol: (st.tmSound ?? 40) / 100, card: true });
+      discreet: false, discreetText: "A routine changed", quiet } });
+    if (device === "mac" && !quiet) {
+      post({ type: "sfx", name: "meet-alert", vol: volume / 100, card: true });
     }
   }
 }
