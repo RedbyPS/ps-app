@@ -114,6 +114,7 @@ import type { SubOp, Subtask } from "../core/subtasks";
 import { DwellButton } from "../ui/Dwell";
 import { RepeatPicker, StreakBadge } from "../ui/RepeatPicker";
 import { draftOf, isDueNow, isEveryDay, patchOf, repeatLabel, type Repeat, type RepeatDraft } from "../core/repeat";
+import { canBeP1, moveKind, repeatP1On, type MoveKind } from "../core/repeatp1";
 import { TimeZones } from "./TimeZones";
 import { Timelines } from "./Timelines";
 import { SentryButton } from "./Sentry";
@@ -2218,8 +2219,10 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
     const v = cleanTitle(typedP ? typedP.title : base);
     if (!v) { el?.focus({ preventScroll: true }); win.current?.animate([{ transform: "translateX(0)" }, { transform: "translateX(-8px)" }, { transform: "translateX(8px)" }, { transform: "translateX(0)" }], { duration: 240 }); return; }
     if (!gate(v, Date.now())) return;   // the same task twice in a blink: one press, one task
-    const sh = addShape(typedN ? nlAddOpts(o, typedN) : o);
+    const sh = addShape(typedN ? nlAddOpts(o, typedN) : o, repeatP1On());
     const r = typedN ? (typedN.kind === "repeat" ? { repeat: typedN.repeat, due: typedN.due } : null) : sh.repeat ? patchOf(rule, todayISO()) : null;
+    // PS 1.83 (core/repeatp1.ts): a repeating task in Priority 1 needs a rule longer than every day.
+    if (sh.type === "daily" && !r?.repeat) sh.p1 = false;
     const due = typedN ? (typedN.kind === "daily" ? null : typedN.due) : sh.repeat ? r?.due ?? null : sh.due === "today" ? iso(0) : sh.due === "tomorrow" ? iso(1) : sh.due === "date" ? o.date || null : null;
     const groupSize = prio.filter((d) => d.data.p1).length;
     const at = typedP ? typedOrder(prio.map((d) => ({ id: d.id, ...d.data })), typedP.prio) : null;
@@ -2231,7 +2234,7 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
     const taskId = crypto.randomUUID();
     const id = taskMapActions.add({
       id: taskId, title: v, type: sh.type, due, repeat: r?.repeat ?? null,
-      order: sh.type === "daily" || defaultRank ? undefined : at ? at.order : lv ? lv.order : sh.unranked ? orderForPriority(prio, prio.length + 1) : orderForPriority(ranked, sh.p1 ? groupSize + 1 : Math.min(o.place ?? max, max)),
+      order: (sh.type === "daily" && !sh.p1) || defaultRank ? undefined : at ? at.order : lv ? lv.order : sh.unranked ? orderForPriority(prio, prio.length + 1) : orderForPriority(ranked, sh.p1 ? groupSize + 1 : Math.min(o.place ?? max, max)),
       p1: at ? at.p1 : sh.p1, clientId: o.clientId || null, notes: o.notes.trim() || null, ...(sh.unranked && !at ? { unranked: true } : {}),
       ...((at ?? lv)?.prioGroup ? { prioGroup: (at ?? lv)!.prioGroup } : {}),
       ...(sq.sqOn ? { sqOn: true } : {}), ...(typeof sq.sqAnon === "boolean" ? { sqAnon: sq.sqAnon } : {}),
@@ -2338,6 +2341,15 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
               {shown.kind === "repeat" && <>
                 <span className="tm-add-l">Repeats</span>
                 <div className="tm-add-row"><RepeatPicker value={shownRule} onChange={(v) => { if (nl.offer) { nl.picked(); setO(shown); } setRule(v); }} cls={TM_REPEAT} /></div>
+                {/* PS 1.83 (core/repeatp1.ts): in Priority 1 on each of its days. Not for every day. */}
+                {repeatP1On() && !(shownRule.unit === "day" && shownRule.every === 1) && <>
+                  <span className="tm-add-l">Priority</span>
+                  <div className="tm-add-row">
+                    <button type="button" role="switch" aria-checked={o.p1} className={`tm-p1-switch${o.p1 ? " on" : ""}`} onClick={() => { pick({ p1: !o.p1 }); sfx.click(); }} title="In Priority 1 on each of its days">
+                      <span className="tm-p1-knob" aria-hidden="true" />Priority 1
+                    </button>
+                  </div>
+                </>}
               </>}
               <span className="tm-add-l">CRM client</span>
               <div className="tm-client-choice">
@@ -3192,7 +3204,7 @@ function Section({ skey, kind, title, list, working, today, numbered, editing, o
     } : undefined,
     onMove: (x, y, id) => {
       const r = el.current?.querySelector<HTMLElement>(":scope > .tm-list > .tm-row[data-dragging]");
-      const t = crossHint(el.current, x, y, skey, [byId.get(id)?.data.type ?? "once"], r ? r.offsetHeight + 10 : 60);
+      const t = crossHint(el.current, x, y, skey, [kindOf(byId.get(id))], r ? r.offsetHeight + 10 : 60);
       const root = el.current?.closest(".tm-overlay");
       if (!t && kind === "prio" && root && aboveIsP1(root, lists.p1.length, x, y)) hintP1(true, r ? r.offsetHeight + 10 : 60);
       listDragHint(x, y);   // V1.55: a dot or an edge takes it to another list (views/ListPager.tsx)
@@ -3205,7 +3217,7 @@ function Section({ skey, kind, title, list, working, today, numbered, editing, o
       hintLv(null);
       const to = listDropAt(e.x, e.y);
       if (to) { crossHint(el.current, e.x, e.y, skey, [], 0, true); moveToList([e.id], to.page); return; }
-      const t = crossHint(el.current, e.x, e.y, skey, [byId.get(e.id)?.data.type ?? "once"], 0, true);
+      const t = crossHint(el.current, e.x, e.y, skey, [kindOf(byId.get(e.id))], 0, true);
       if (t) { void taskMapActions.moveTasks({ ids: [e.id], to: t.key, index: t.index, ...(t.key === "prio" ? { level: box } : {}) }); return; }
       const root = el.current?.closest(".tm-overlay");
       if (kind === "prio" && root && aboveIsP1(root, lists.p1.length, e.x, e.y)) { hintP1(false); void taskMapActions.moveTasks({ ids: [e.id], to: "p1", index: lists.p1.length }); return; }
@@ -3289,7 +3301,7 @@ function Section({ skey, kind, title, list, working, today, numbered, editing, o
           if (!d) return null;
           const head = boxStart.get(id), end = boxEnd.get(id);
           const item = editing === id
-            ? <Editor key={id} d={d} clients={clients} onDone={() => onEdit(null)} ranked={ranked} />
+            ? <Editor key={id} d={d} clients={clients} onDone={() => onEdit(null)} ranked={ranked ?? (kind === "daily" && canBeP1(d.data) ? lists.ranked : undefined)} />
             : <Row key={id} d={d} n={kind === "p1" ? 1 : nums ? nums.get(id) ?? null : null} working={working.has(id)} today={today} drag={row(id)} onEdit={() => onEdit(id)}
                 fresh={(freshUntil.get(id) ?? 0) > Date.now()} sel={sel.has(id)} ticked={stay?.has(id)} />;
           if (!head && !end) return item;
@@ -3402,7 +3414,9 @@ function showDropRoom(t: DropAt, room: number) {
   [...t.list.querySelectorAll<HTMLElement>(":scope > .tm-row")].forEach((row, i) => { if (i >= t.index) row.classList.add("tm-room"); });
 }
 /** Another section that takes these tasks, under the pointer. */
-function dropTarget(root: Element, x: number, y: number, from: string | null, types: Todo["type"][]): DropAt | null {
+/** What a row is for the sections that may take it (PS 1.83: "repeat" can also go to Priority 1, core/repeatp1.ts). */
+const kindOf = (d: Doc<Todo> | undefined): MoveKind => (d ? moveKind(d.data) : "once");
+function dropTarget(root: Element, x: number, y: number, from: string | null, types: MoveKind[]): DropAt | null {
   const sec = sectionAt(root, x, y);
   const key = sec?.dataset.key;
   if (!sec || !key || key === from || !accepts(key, types)) return null;
@@ -3411,7 +3425,7 @@ function dropTarget(root: Element, x: number, y: number, from: string | null, ty
 }
 let crossLast = "";
 /** A single row dragged out of its own section: shows (or, at the end, clears and returns) where it would go. */
-function crossHint(sec: HTMLElement | null, x: number, y: number, from: string, types: Todo["type"][], room: number, end = false): DropAt | null {
+function crossHint(sec: HTMLElement | null, x: number, y: number, from: string, types: MoveKind[], room: number, end = false): DropAt | null {
   const root = sec?.closest(".tm-overlay");
   if (!root) return null;
   const t = dropTarget(root, x, y, from, types);
@@ -3436,7 +3450,7 @@ function startBundle(e: React.PointerEvent, id: string): boolean {
   const sx = e.clientX, sy = e.clientY;
   let x = sx, y = sy, raf = 0, sig = "";
   let ghost: HTMLDivElement | null = null, line: HTMLElement | null = null, label: HTMLElement | null = null;
-  let ids: string[] = [], types: Todo["type"][] = [], names = new Map<string, string>();
+  let ids: string[] = [], types: MoveKind[] = [], names = new Map<string, string>();
   type NewAt = { key: "new"; at: number; y: number; left: number; width: number };
   type Target = DropAt | NewAt;
   const isNew = (t: Target | null): t is NewAt => !!t && "at" in t;
@@ -3501,7 +3515,7 @@ function startBundle(e: React.PointerEvent, id: string): boolean {
       if (!selIds.has(id)) setSel(new Set([...selIds, id]));
       const rows = [...root.querySelectorAll<HTMLElement>(".tm-inner .tm-row[data-id]")].filter((r) => selIds.has(r.dataset.id!));
       ids = rows.map((r) => r.dataset.id!);
-      types = rows.map((r) => (r.dataset.type === "daily" ? "daily" : "once"));
+      types = rows.map((r) => (r.dataset.type === "daily" ? (r.dataset.kind === "repeat" ? "repeat" : "daily") : "once"));   // PS 1.83 core/repeatp1.ts
       names = new Map(rows.map((r) => [r.dataset.id!, r.querySelector(".tm-t")?.textContent || ""]));
       if (!ids.length) { end(ev); return; }
       rows.forEach((r) => r.classList.add("sel-lift"));
@@ -4043,7 +4057,7 @@ function Row({ d, n, working, today, drag, onEdit, fresh, sel, ticked }: { d: Do
   };
   return (
     <li className={`tm-row${isDone ? " done" : ""}${ticked ? " ticking" : ""}${working ? " working" : ""}${late ? " late" : ""}${fresh ? " plop-in" : ""}${n === 1 ? " p1" : ""}${mini.open ? " mini-open" : ""}${allDone ? " mini-all" : ""}${sel ? " sel" : ""}`}
-      ref={(el) => { drag.ref(el); flip.current = el; }} style={drag.style} data-dragging={drag["data-dragging"]} data-drop-on={drag["data-drop-on"]} data-id={d.id} data-type={t.type}
+      ref={(el) => { drag.ref(el); flip.current = el; }} style={drag.style} data-dragging={drag["data-dragging"]} data-drop-on={drag["data-drop-on"]} data-id={d.id} data-type={t.type} data-kind={moveKind(t)}
       onPointerDown={(e) => { ripple(e); pressRow(e, d.id, working); if (!startBundle(e, d.id)) drag.onPointerDown(e); }}
       onContextMenu={(e) => openTaskMenu(e, d.id, "list")}
       onKeyDown={(e) => { if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) { e.preventDefault(); openTaskMenuAt(e.currentTarget, d.id, "list"); } }}
@@ -4115,6 +4129,8 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
   const rule = pickedRule ?? draftOf(t, todayISO());
   const kind = rule.kind;
   const type: Todo["type"] = kind === "once" ? "once" : "daily";
+  // PS 1.83 (core/repeatp1.ts, feature "repeat-p1"): a rule longer than every day may be Priority 1, with the same switch.
+  const rp1 = kind === "repeat" && !(rule.unit === "day" && rule.every === 1) && repeatP1On();
   const [pickedDue, setDue] = useState<string>();
   const due = pickedDue ?? t.due ?? "";
   const [pickedDeadline, setDeadline] = useState<string>();
@@ -4172,7 +4188,16 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
       if (e) { patch.order = e.order; patch.prioGroup = e.prioGroup; if (e.pair) void taskMapActions.update(e.pair.id, { prioGroup: e.pair.prioGroup }); }
       if (t.unranked) patch.unranked = false;
     }
-    if (pickedRule && type !== "once" && t.type === "once" && t.p1) patch.p1 = false;
+    if (pickedRule && type !== "once" && t.type === "once" && t.p1 && !(rp1 && p1)) patch.p1 = false;
+    // PS 1.83: a repeating task's Priority 1 switch (core/repeatp1.ts). On: to the end of the Priority 1 group; off, or the rule is
+    // every day now: back to Every day.
+    if (type === "daily" && ranked && repeatP1On()) {
+      const want = rp1 && (p1 !== p1Start ? p1 : !!t.p1);
+      if (want && !t.p1) {
+        const rest = ranked.filter((x) => x.id !== d.id);
+        Object.assign(patch, { p1: true, order: orderForPriority(rest, rest.filter((x) => x.data.p1).length + 1), prioGroup: null, unranked: false });
+      } else if (!want && t.p1 && !t.clientId) patch.p1 = false;
+    }
     const before: TodoPatch = {};
     const changed: TodoPatch = {};
     const remember = <K extends keyof TodoPatch>(key: K) => {
@@ -4228,13 +4253,14 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
           {deadlineDate && <button type="button" className="tm-ed-chip" onClick={() => setDeadline("")}>Clear deadline</button>}
         </div>
         <EditTime d={d} title={title} est={est} setEst={setEst} every={every} setEvery={setEvery} />
-        {ranked && type === "once" && (
+        {ranked && (type === "once" || rp1) && (
           <div className="tm-ed-row">
             <button type="button" role="switch" aria-checked={p1} className={`tm-p1-switch${p1 ? " on" : ""}`} onClick={() => { tp.picked(); setP1((v) => !v); sfx.click(); }}
-              title={p1 ? "In the Priority 1 group at the top. Click to take it out" : "Put it in the Priority 1 group at the top"}>
+              title={type === "daily" ? (p1 ? "In Priority 1 on each of its days. Click to take it out" : "Put it in Priority 1 on each of its days")
+                : p1 ? "In the Priority 1 group at the top. Click to take it out" : "Put it in the Priority 1 group at the top"}>
               <span className="tm-p1-knob" aria-hidden="true" />Priority 1
             </button>
-            {!p1 && <PriorityPicker value={Math.min(p, lvRange.max)} max={lvRange.max} onChange={(v) => { tp.picked(); setP(v); }} />}
+            {!p1 && type === "once" && <PriorityPicker value={Math.min(p, lvRange.max)} max={lvRange.max} onChange={(v) => { tp.picked(); setP(v); }} />}
           </div>
         )}
         <div className="tm-ed-row">

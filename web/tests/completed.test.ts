@@ -1,9 +1,10 @@
 // The Completed section (core/completed.ts, V1.34): which ticked tasks show there, for how long in the developer's zone, that
 // unticking puts a task back where it was, the settings with their defaults, and the list changes PS's Tab list sends.
 import assert from "node:assert/strict";
-import { COMPLETED_MAX, cleanListLooks, cleanTodoData, cleanTodoOp, completedList, completedOn, isCompleted, keepSince, listPrefs, nextRollAt } from "../src/core/completed.ts";
+import { canClear, COMPLETED_MAX, cleanListLooks, cleanTodoData, cleanTodoOp, completedList, completedOn, isCompleted, keepSince, listPrefs, nextRollAt } from "../src/core/completed.ts";
 import { tabLists } from "../src/core/groups.ts";
 import { tickPatch } from "../src/core/repeat.ts";
+import { setRepeatP1Gate } from "../src/core/repeatp1.ts";
 import type { Doc, Todo } from "../src/core/model.ts";
 
 let n = 0;
@@ -96,4 +97,20 @@ ok("a deleted task comes back with everything it had, and nothing it should not"
   assert.equal(cleanTodoData({ title: "x", type: "weekly" }), null, "a bad type");
   assert.equal(cleanTodoOp({ op: "restore", id: "x", data }), null, "a bad id");
 });
+// PS 1.83 break-it: Clear in Completed. A repeating Priority 1 task shows in Completed once ticked, but Clear cannot take it (the
+// Reset moves it on, and it leaves cleared tasks alone). The button used to hide its row for a moment, then it came back.
+ok("Clear takes one-offs and client tasks, never a repeating Priority 1 task", () => {
+  setRepeatP1Gate(() => true);
+  try {
+    const done = { done: true, doneAt: "2026-11-05T09:00:00Z" };
+    const rep = task("inv", { type: "daily", repeat: { every: 1, unit: "month", from: "2026-11-05" }, due: "2026-11-05", p1: true, ...done });
+    assert.equal(isCompleted(rep.data, at("2026-11-04T20:00:00Z")), true, "it is in Completed");
+    assert.equal(canClear(rep.data), false, "Clear leaves it");
+    assert.equal(canClear(task("one", { ...done }).data), true);
+    assert.equal(canClear(task("cl", { type: "daily", clientId: "c1", ...done }).data), true, "client tasks as before");
+    assert.equal(canClear(task("open", {}).data), false);
+    assert.equal(canClear(task("gone", { ...done, clearedAt: "2026-11-05T09:30:00Z" }).data), false);
+  } finally { setRepeatP1Gate(null); }
+});
+
 console.log(`${n} of ${n} ok`);

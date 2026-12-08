@@ -22,7 +22,10 @@ import { GOALS_MAX, GOAL_COLORS, GOAL_NOTE_MAX, GOAL_TITLE_MAX, endFor, goalLeve
 import { okResetAt, resetAtOf } from "./resetday.ts";
 import { cdPatch, cleanCd, okHm, type CdPrefs } from "./daycount.ts";
 import { isClientTask, landsOn } from "./clientwork.ts";
-import { scheduledOn } from "./scheduled.ts";
+import { schedCut, scheduledOn } from "./scheduled.ts";
+import { apiRepeat, canBeP1, isLongerRepeat, isRepeatP1, moveKind, repeatP1On, titleWarning, type MoveKind } from "./repeatp1.ts";
+import { cleanDays, cleanRepeat, isEveryDay, nextAfter, plusDays, type Repeat, type RepeatUnit } from "./repeat.ts";
+import { isOverdue, overdueZone } from "./overdue.ts";
 const isISODay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 import { REM_TEXT_MAX, okTz, addTaskReminder, freshId, minutesOf, newTaskReminder, oneLine, patchReminder, reminderOfTask, remindOrDefault, removeReminder, addReminder, plainOf, DUE_HOURS_MIN, DUE_HOURS_MAX, REM_LABEL_MAX, REM_SNOOZE_MIN, REM_SNOOZE_MAX, REM_SOUNDS, REM_VOL_MIN, type Reminder, type RemindRec } from "./remind.ts";
 
@@ -125,6 +128,11 @@ export interface ApiTask {
   /** Clients (PS 1.73): the do date of a task that waits out of the list until then (core/clientwork.ts waitsToLand), else null.
    *  PS 1.75: also the day a scheduled task lands on (core/scheduled.ts), with `scheduled` true. */
   waitsUntil: string | null;
+  /** PS 1.83: the repeat rule of a task that repeats on a longer rule than every day (every week, month, year...), else null
+   *  (a one-off, or kind "daily" with no rule: every day). `from` is the first day; months keep its day of the month. */
+  repeat: { every: number; unit: string; from: string; days?: number[] } | null;
+  /** PS 1.83: 48 hours past its due, so PS shows it on the Overdue card instead of its list (core/overdue.ts). */
+  overdue: boolean;
   /** PS 1.75: scheduled for a later day (its `due`), so not in any list and not a task to work on yet. Only while the
    *  "scheduled-tasks" switch is on (off: the task looks as in 1.74). */
   scheduled?: boolean;
@@ -141,7 +149,7 @@ function makeCtx(store: ApiStore) {
   const land = store.land?.();
   const lists = tabLists(all, groups, store.today(), undefined, land);
   const known = new Set(groups.map((g) => g.id));
-  return { st, groups, pages, full, byPage, names, order, all, lists, known, land, rem: store.remind() };
+  return { st, groups, pages, full, byPage, names, order, all, lists, known, land, rem: store.remind(), now: store.now(), tz: overdueZone(st.tmHomeTz), today: store.today() };
 }
 const secName = (c: Ctx, key: string): string => {
   if (key === INBOX) return INBOX_NAME;
@@ -154,8 +162,9 @@ const listName = (c: Ctx, id: string): string => (id === INBOX ? INBOX_NAME : al
 export function sectionOf(t: Todo, known: Set<string>): string {
   if (inInbox(t)) return INBOX;
   if (t.group && known.has(t.group)) return groupKey(t.group);
-  // Clients (PS 1.73, core/groups.ts tabLists): a repeating client task with P1 on lands in Priority 1 on its days.
-  if (t.type === "daily") return t.p1 === true && isClientTask(t) ? "p1" : "daily";
+  // Clients (PS 1.73, core/groups.ts tabLists): a repeating client task with P1 on lands in Priority 1 on its days. PS 1.83: so does a
+  // repeating task with a longer rule and P1 on, while "repeat-p1" is on (core/repeatp1.ts).
+  if (t.type === "daily") return t.p1 === true && (isClientTask(t) || isRepeatP1(t)) ? "p1" : "daily";
   return t.p1 ? "p1" : "prio";
 }
 function view(d: Doc<Todo>, c: Ctx): ApiTask {
@@ -169,9 +178,18 @@ function view(d: Doc<Todo>, c: Ctx): ApiTask {
     addedByAi: t.ai === true, inInbox: inInbox(t), createdAt: t.createdAt ?? null,
     subtasks: (t.subtasks ?? []).map((s) => ({ title: s.title, done: !!s.done })),
     reminder: r ? { date: r.date ?? null, time: r.at, until: r.until, on: r.on, message: r.text || null } : null,
-    waitsUntil: c.land ? landsOn(t, c.land) : null,
+    waitsUntil: c.land ? landsOn(t, c.land) ?? repeatWaits(t, c.land) : repeatWaits(t, c.today),
+    repeat: apiRepeat(t),
+    overdue: isOverdue(t, c.now, c.tz),
     ...(scheduledOn() ? { scheduled: !!c.land && !isISODay(t.doOn) && landsOn(t, c.land) !== null } : {}),
   };
+}
+/** PS 1.83: a repeating task with a longer rule waits out of sight until its day (core/repeat.ts isDueNow): that day, else null. */
+function repeatWaits(t: Todo, day: string): string | null {
+  // Break-it 1.83: a repeating Priority 1 task is in Priority 1 from 00:00 on its own calendar date, even while the person's day has
+  // not ended yet (core/groups.ts tabLists, core/scheduled.ts schedCut), so it waits by that day, as the list shows it.
+  const cut = isRepeatP1(t) && !isClientTask(t) ? schedCut(day) : day;
+  return isLongerRepeat(t) && !t.done && isISODay(t.due) && t.due > cut ? t.due : null;
 }
 /** Can this AI reach this task with its switches. */
 const reach = (t: Todo, sc: Scopes) => (inInbox(t) ? sc.inbox : sc.lists);
@@ -213,7 +231,7 @@ function destOf(b: Body, c: Ctx): Dest | ApiRes {
 }
 /** The fields that put a task of this kind at the end of the destination, plus a settings change when the list needs
  *  a new "To do" group first. */
-async function placeIn(dest: Dest & { inbox: false }, type: Todo["type"], c: Ctx, store: ApiStore): Promise<Partial<Todo> | ApiRes> {
+async function placeIn(dest: Dest & { inbox: false }, type: MoveKind, c: Ctx, store: ApiStore): Promise<Partial<Todo> | ApiRes> {
   let key = dest.key;
   if (key === null) {
     const t = listMoveTarget(c.lists, c.byPage.get(dest.page) ?? [], [type]);
@@ -222,6 +240,7 @@ async function placeIn(dest: Dest & { inbox: false }, type: Todo["type"], c: Ctx
   if (key !== null) {
     if (!sectionTakes(key, type)) return fail(409, "wrong_section", type === "daily"
       ? `"${secName(c, key)}" holds one-off tasks. A repeating (daily) task can go to "daily" or a task group.`
+      : type === "repeat" ? `"${secName(c, key)}" holds one-off tasks. A repeating task can go to "daily", "p1" or a task group.`
       : `"${secName(c, key)}" holds repeating tasks only. Send kind "daily", or pick another section.`, { field: "section" });
     return intoSection(key, c.lists);
   }
@@ -308,7 +327,7 @@ async function route(req: ApiReq, sc: Scopes, store: ApiStore): Promise<ApiRes> 
       c.order.forEach((id, position) => {
         const page = c.pages.find((p) => p.id === id);
         const kind = page?.kind === "panels" ? "panels" : "list";
-        const secs = kind === "panels" ? [] : (c.byPage.get(id) ?? []).map((key) => ({ key, name: secName(c, key), takes: key === "daily" ? "daily" : groupOf(key) ? "any" : "once", openTasks: openIn(c.lists, key) }));
+        const secs = kind === "panels" ? [] : (c.byPage.get(id) ?? []).map((key) => ({ key, name: secName(c, key), takes: key === "daily" ? "daily" : groupOf(key) ? "any" : key === "p1" && repeatP1On() ? "once or repeat" : "once", openTasks: openIn(c.lists, key) }));
         out.push({ id, name: listName(c, id), kind, position, home: id === MAIN, openTasks: secs.reduce((n, s) => n + s.openTasks, 0), sections: secs });
       });
     }
@@ -646,9 +665,51 @@ function listTasks(q: Record<string, string>, sc: Scopes, store: ApiStore): ApiR
   return ok({ tasks: rows.slice(0, limit), count: rows.length, more: rows.length > limit });
 }
 
+// ---------- PS 1.83: repeats (core/repeat.ts) through the API ----------
+// Jan, 7 Dec 2026: "tasks that repeat every month on a set day ... It should work in the app and through the local API (so a chat
+// can create one)". The rule is the one the Tab list's Repeat picker saves: {every, unit, from} (+ days for chosen weekdays), with
+// `due` the round it waits on. Through the API: repeat {"every": 1, "unit": "month"} and due = the first day (required, never
+// a silent today), so "every month on the 6th" is {"repeat": {"unit": "month"}, "due": "2026-12-06"}.
+type RepeatSpec = { every: number; unit: RepeatUnit; days: number[] | null };
+const UNITS: RepeatUnit[] = ["day", "week", "month", "year"];
+function readRepeat(v: unknown, at: string): RepeatSpec | ApiRes {
+  if (!isObj(v)) return badField("repeat", `${at}: repeat is {"every": 1, "unit": "month"} (unit day, week, month or year), or null.`);
+  const bad = Object.keys(v).find((k) => !["every", "unit", "days"].includes(k));
+  if (bad) return badField("repeat", `${at}: repeat takes every, unit and days only (not "${bad}").`);
+  if (!UNITS.includes(v.unit as RepeatUnit)) return badField("repeat", `${at}: repeat.unit is day, week, month or year.`);
+  const every = v.every === undefined ? 1 : v.every;
+  if (typeof every !== "number" || !Number.isInteger(every) || every < 1 || every > 365) return badField("repeat", `${at}: repeat.every is a whole number from 1 to 365 (default 1).`);
+  let days: number[] | null = null;
+  if (v.days !== undefined && v.days !== null) {
+    if (v.unit !== "week") return badField("repeat", `${at}: repeat.days is only for unit week.`);
+    const raw = v.days;
+    days = Array.isArray(raw) && raw.length && raw.every((x) => Number.isInteger(x) && x >= 0 && x <= 6) ? cleanDays(raw) : null;
+    if (!days) return badField("repeat", `${at}: repeat.days is a list of weekdays as numbers, 0 Sunday to 6 Saturday, like [1, 3, 5].`);
+  }
+  return { every, unit: v.unit as RepeatUnit, days };
+}
+/** Every day (every 1 day, no weekdays): kind "daily", no rule, no date. */
+const everyDaySpec = (r: RepeatSpec) => r.unit === "day" && r.every === 1 && !r.days;
+/** The rule and the round it waits on, from its first day, as the Tab list's editor saves them (core/repeat.ts patchOf): a first
+ *  day already past waits for the next round from today on. Months keep the first day's day of the month (the 31st stays the 31st). */
+function ruleFrom(r: RepeatSpec, first: string, today: string): { repeat: Repeat; due: string } {
+  const rule = cleanRepeat({ every: r.every, unit: r.unit, from: first, ...(r.days ? { days: r.days } : {}) }, first)!;
+  return { repeat: rule, due: rule.from >= today ? rule.from : nextAfter(rule, plusDays(today, -1)) };
+}
+/** Break-it 1.83: a day the rule already lands on moves only the round, never the rule (a monthly task from the 31st, sent its own
+ *  28 Feb back, stays on the 31st). Any other day starts the rule there. */
+function roundOrRule(rule: Repeat, day: string, today: string): { repeat: Repeat; due: string } {
+  if (nextAfter(rule, plusDays(day, -1)) === day) return { repeat: rule, due: day >= today ? day : nextAfter(rule, plusDays(today, -1)) };
+  return ruleFrom({ every: rule.every, unit: rule.unit, days: cleanDays(rule.days) }, day, today);
+}
+const sameRule = (r: Repeat | null | undefined, x: RepeatSpec) => !!r && r.every === x.every && r.unit === x.unit
+  && JSON.stringify(cleanDays(r.days)) === JSON.stringify(x.days);
+const P1_OFF_WORDS = "A repeating task can be Priority 1 only while \"Repeating tasks in Priority 1\" is on (Settings, Your list).";
+const NO_P1_DAILY = "An every day task cannot be Priority 1. Repeating tasks with a longer rule (every week, month, year) can.";
+
 // POST /v1/tasks: one task, or {"tasks": [...]} for up to BATCH_MAX at once
-const ADD_FIELDS = ["title", "notes", "due", "kind", "p1", "list", "section"];
-type NewTask = { t: Partial<Todo> & { title: string }; dest: Dest };
+const ADD_FIELDS = ["title", "notes", "due", "kind", "repeat", "p1", "list", "section"];
+type NewTask = { t: Partial<Todo> & { title: string }; dest: Dest; warn: string[] };
 function checkNew(b: unknown, c: Ctx, at: string): NewTask | ApiRes {
   if (!isObj(b)) return fail(400, "bad_request", `${at}: each task is a JSON object with at least a title.`);
   const u = unknownField(b, ADD_FIELDS); if (u) return u;
@@ -656,18 +717,41 @@ function checkNew(b: unknown, c: Ctx, at: string): NewTask | ApiRes {
   if (!title) return badField("title", `${at}: title is required (1 to ${TITLE_MAX} characters).`);
   const t: Partial<Todo> & { title: string } = { title };
   if (b.notes !== undefined && b.notes !== null) { if (typeof b.notes !== "string") return badField("notes", `${at}: notes is text.`); const n = b.notes.trim().slice(0, NOTES_MAX); if (n) t.notes = n; }
-  const kind = b.kind ?? "once";
-  if (kind !== "once" && kind !== "daily") return badField("kind", `${at}: kind is "once" (default) or "daily" (repeats every day).`);
+  const warn: string[] = [];
+  const tw = titleWarning(title); if (tw) warn.push(`${at}: ${tw}`);
+  if (b.kind !== undefined && b.kind !== "once" && b.kind !== "daily") return badField("kind", `${at}: kind is "once" (default) or "daily" (repeats every day). For every week, month or year send repeat.`);
+  let spec: RepeatSpec | null = null;
+  if (b.repeat !== undefined && b.repeat !== null) {
+    if (b.kind === "once") return badField("repeat", `${at}: kind "once" does not repeat. Leave kind out (or send "daily") with repeat.`);
+    const r = readRepeat(b.repeat, at); if ("status" in r) return r;
+    spec = r;
+  }
+  const kind = spec || b.kind === "daily" ? "daily" : "once";
+  const every = kind === "daily" && (!spec || everyDaySpec(spec));
   t.type = kind;
   if (b.due !== undefined && b.due !== null) {
     if (typeof b.due !== "string" || !okDay(b.due)) return badField("due", `${at}: due is a date like 2026-11-20.`);
-    if (kind === "daily") return badField("due", `${at}: a daily task repeats every day, so it has no due date.`);
+    if (every) return badField("due", `${at}: a daily task repeats every day, so it has no due date. For every week, month or year send repeat with due as its first day.`);
     t.due = b.due;
   }
-  if (b.p1 !== undefined) { if (typeof b.p1 !== "boolean") return badField("p1", `${at}: p1 is true or false.`); if (b.p1 && kind === "daily") return badField("p1", `${at}: a daily task cannot be Priority 1.`); if (b.p1) t.p1 = true; }
+  if (spec && !every) {
+    if (!t.due) return badField("due", `${at}: a repeating task needs due, its first day (like ${c.today}). Every month repeats on that day of the month.`);
+    const r = ruleFrom(spec, t.due, c.today);
+    t.repeat = r.repeat; t.due = r.due;
+    if (r.due !== b.due) warn.push(`${at}: ${b.due} is past (or not one of its weekdays), so the first round is ${r.due}.`);
+  }
+  if (b.p1 !== undefined) {
+    if (typeof b.p1 !== "boolean") return badField("p1", `${at}: p1 is true or false.`);
+    if (b.p1 && every) return badField("p1", `${at}: ${NO_P1_DAILY}`);
+    if (b.p1 && kind === "daily" && !canBeP1(t as Todo)) return badField("p1", `${at}: ${P1_OFF_WORDS}`);
+    if (b.p1) t.p1 = true;
+  }
   const dest = destOf(b, c);
   if ("status" in dest) return dest;
-  return { t, dest };
+  // Checked before anything is added, so a batch is all or nothing (PS 1.83).
+  if (!dest.inbox && dest.key !== null && !sectionTakes(dest.key, moveKind({ type: kind, repeat: t.repeat ?? null })))
+    return fail(409, "wrong_section", `${at}: "${secName(c, dest.key)}" does not take this kind of task. Priorities takes one-offs, Every day repeating tasks${repeatP1On() ? ", Priority 1 one-offs and repeating tasks with a rule" : ", Priority 1 one-offs"}, task groups any.`, { field: "section" });
+  return { t, dest, warn };
 }
 async function addTasks(body: unknown, sc: Scopes, store: ApiStore): Promise<ApiRes> {
   if (!sc.add) return scopeOff("add");
@@ -688,14 +772,24 @@ async function addTasks(body: unknown, sc: Scopes, store: ApiStore): Promise<Api
   }
   const inboxNow = c.all.filter((d) => inInbox(d.data) && !d.data.done).length;
   if (inboxNow + list.filter((x) => x.dest.inbox).length > INBOX_MAX) return fail(409, "inbox_full", `The AI Inbox holds at most ${INBOX_MAX} open tasks. Ask the person to sort it first.`);
+  // Break-it 1.83: a list with no section for a task gets a new "To do" group (placeIn), one per list. Counted before anything is
+  // added, so 30 groups already never leaves half a batch behind.
+  const needsGroup = new Set<string>();
+  for (const { t, dest } of list) {
+    if (dest.inbox || dest.key !== null || needsGroup.has(dest.page)) continue;
+    if (!listMoveTarget(c.lists, c.byPage.get(dest.page) ?? [], [moveKind({ type: t.type ?? "once", repeat: t.repeat ?? null })])) needsGroup.add(dest.page);
+  }
+  if (needsGroup.size && c.groups.length + needsGroup.size > 30) return fail(409, "too_many", "That list has no section for this task and there are already 30 task groups.");
   const made: ApiTask[] = [];
   for (const { t, dest } of list) {
     let place: Partial<Todo> = { aiInbox: true };
     if (!dest.inbox) {
-      const p = await placeIn(dest, t.type ?? "once", c, store);
+      const p = await placeIn(dest, moveKind({ type: t.type ?? "once", repeat: t.repeat ?? null }), c, store);
       if ("status" in p) return made.length ? { ...p, body: { ...(p.body as object), added: made } } : p;
       place = p;
-      if (t.p1 && (place.group || t.type === "daily")) delete t.p1;   // Priority 1 is a section of its own
+      if (t.p1 && (place.group || (t.type === "daily" && !canBeP1(t as Todo)))) delete t.p1;   // Priority 1 is a section of its own
+      // PS 1.83: a repeating task sent with p1 true goes to the end of Priority 1, wherever the section said.
+      if (t.p1 && t.type === "daily") place = intoSection("p1", c.lists);
       if (t.p1) place.p1 = true;
     }
     const data: Partial<Todo> & { title: string } = { ...t, ...place, ai: true, source: "manual" };
@@ -705,7 +799,8 @@ async function addTasks(body: unknown, sc: Scopes, store: ApiStore): Promise<Api
     if (!dest.inbox && place.order !== undefined) { const key = sectionOf(doc.data, c.known); placeAfter(c, key, doc); }
     made.push(fresh(id, store, doc, {}));
   }
-  return batch ? ok({ tasks: made, count: made.length }, 201) : ok({ task: made[0] }, 201);
+  const warnings = list.flatMap((x) => x.warn).map((w) => (batch ? w : w.replace(/^task: /, "")));
+  return batch ? ok({ tasks: made, count: made.length, warnings }, 201) : ok({ task: made[0], warnings }, 201);
 }
 function placeAfter(c: Ctx, key: string, d: Doc<Todo>) {
   const g = groupOf(key);
@@ -715,23 +810,63 @@ function placeAfter(c: Ctx, key: string, d: Doc<Todo>) {
 }
 
 // PATCH /v1/tasks/{id}
-const EDIT_FIELDS = ["title", "notes", "due", "p1", "list", "section", "done"];
+const EDIT_FIELDS = ["title", "notes", "due", "repeat", "p1", "list", "section", "done"];
 async function editTask(d: Doc<Todo>, body: unknown, sc: Scopes, store: ApiStore, c: Ctx): Promise<ApiRes> {
   if (!isObj(body)) return fail(400, "bad_request", "Send a JSON object with the fields to change.");
   const u = unknownField(body, EDIT_FIELDS); if (u) return u;
   if (!Object.keys(body).length) return fail(400, "bad_request", `Nothing to change. Fields: ${EDIT_FIELDS.join(", ")}.`);
-  const t = d.data, patch: Partial<Todo> = {};
-  const edits = ["title", "notes", "due", "p1", "list", "section"].some((k) => k in body);
+  const t = d.data, patch: Partial<Todo> = {}, warnings: string[] = [];
+  const edits = ["title", "notes", "due", "repeat", "p1", "list", "section"].some((k) => k in body);
   if (edits && !sc.edit) return scopeOff("edit");
   if ("done" in body && !sc.done) return scopeOff("done");
-  if ("title" in body) { const v = text(body.title, TITLE_MAX); if (!v) return badField("title", `title is 1 to ${TITLE_MAX} characters.`); patch.title = v; }
+  if ("title" in body) { const v = text(body.title, TITLE_MAX); if (!v) return badField("title", `title is 1 to ${TITLE_MAX} characters.`); patch.title = v; const w = titleWarning(v); if (w) warnings.push(w); }
   if ("notes" in body) { if (body.notes !== null && typeof body.notes !== "string") return badField("notes", "notes is text, or null to clear."); patch.notes = typeof body.notes === "string" && body.notes.trim() ? body.notes.trim().slice(0, NOTES_MAX) : null; }
-  if ("due" in body) {
-    if (body.due !== null && (typeof body.due !== "string" || !okDay(body.due))) return badField("due", "due is a date like 2026-11-20, or null to clear.");
-    if (body.due && t.type === "daily") return badField("due", "A daily task repeats every day, so it has no due date.");
-    patch.due = (body.due as string | null) || null;
-  }
+  if ("due" in body && body.due !== null && (typeof body.due !== "string" || !okDay(body.due))) return badField("due", "due is a date like 2026-11-20, or null to clear.");
   if ("done" in body && typeof body.done !== "boolean") return badField("done", "done is true or false.");
+  if ("p1" in body && typeof body.p1 !== "boolean") return badField("p1", "p1 is true or false.");
+  // PS 1.83: the kind, rule and date it ends up with (core/repeat.ts). repeat null makes it a one-off; a rule makes it repeat from
+  // its first day (due, else the day it already has); due alone on a repeating task moves the rule to start on that day.
+  const dueIn = "due" in body ? (body.due as string | null) || null : undefined;
+  let nType: Todo["type"] = t.type, nRepeat: Repeat | null = t.repeat ?? null, nDue: string | null = t.due ?? null;
+  const ruled = "repeat" in body;
+  if (ruled && body.repeat === null) {
+    if (t.type === "daily") { nType = "once"; nRepeat = null; nDue = dueIn !== undefined ? dueIn : isLongerRepeat(t) ? t.due ?? null : null; }
+    else if (dueIn !== undefined) nDue = dueIn;
+  } else if (ruled) {
+    const spec = readRepeat(body.repeat, "repeat"); if ("status" in spec) return spec;
+    if (everyDaySpec(spec)) {
+      if (dueIn) return badField("due", "A daily task repeats every day, so it has no due date.");
+      nType = "daily"; nRepeat = null; nDue = null;
+    } else {
+      const first = dueIn !== undefined ? dueIn : t.due ?? null;
+      if (!first || !okDay(first)) return badField("due", `A repeating task needs due, its first day (like ${c.today}). Send it with repeat.`);
+      const same = t.type === "daily" && sameRule(t.repeat, spec);
+      const r = same && dueIn === undefined ? { repeat: t.repeat!, due: first } : same ? roundOrRule(t.repeat!, first, c.today) : ruleFrom(spec, first, c.today);
+      nType = "daily"; nRepeat = r.repeat; nDue = r.due;
+      if (r.due !== first) warnings.push(`${first} is past (or not one of its weekdays), so the next round is ${r.due}.`);
+    }
+  } else if (dueIn !== undefined) {
+    if (t.type === "daily" && isEveryDay(t)) { if (dueIn) return badField("due", "A daily task repeats every day, so it has no due date."); nDue = null; }
+    else if (t.type === "daily" && t.repeat) {
+      if (!dueIn) return badField("due", "A repeating task always has a day. Send repeat null to make it a one-off.");
+      const r = roundOrRule(t.repeat, dueIn, c.today);
+      nRepeat = r.repeat; nDue = r.due;
+      if (r.due !== dueIn) warnings.push(`${dueIn} is past (or not one of its weekdays), so the next round is ${r.due}.`);
+    } else nDue = dueIn;
+  }
+  if (nType !== t.type) patch.type = nType;
+  if (JSON.stringify(nRepeat) !== JSON.stringify(t.repeat ?? null)) patch.repeat = nRepeat;
+  if (nDue !== (t.due ?? null) || "due" in body) patch.due = nDue;
+  const next = { ...t, type: nType, repeat: nRepeat } as Todo;
+  const nowEvery = nType === "daily" && isEveryDay(next);
+  const client = isClientTask(t);
+  // Priority 1 for what it becomes: one-offs, and (PS 1.83, switch on) repeating tasks with a longer rule.
+  if (body.p1 === true && nType === "daily" && !canBeP1(next) && !(client && t.p1 === true)) return badField("p1", nowEvery ? NO_P1_DAILY : P1_OFF_WORDS);
+  if (ruled && !("p1" in body) && t.p1 === true && nType === "daily" && !canBeP1(next) && !client) {
+    if (!nowEvery) return badField("p1", `This task is Priority 1. ${P1_OFF_WORDS} Send p1 false with it.`);
+    patch.p1 = false; warnings.push("It left Priority 1: an every day task cannot be Priority 1.");
+  }
+  const p1After = "p1" in body ? body.p1 === true : patch.p1 !== undefined ? patch.p1 : t.p1 === true;
   if ("list" in body || "section" in body) {
     const dest = destOf(body, c);
     if ("status" in dest) return dest;
@@ -739,26 +874,33 @@ async function editTask(d: Doc<Todo>, body: unknown, sc: Scopes, store: ApiStore
     else {
       if (!sc.lists) return scopeOff("lists");
       const here = sectionOf(t, c.known);
-      const same = !inInbox(t) && (dest.key ? dest.key === here : pageOfSec(c.pages, here) === dest.page);
+      // Break-it 1.83: a section named together with a new kind or rule must still take the task as it will be (repeat + section
+      // "prio" answered 200 and put the task in Every day without a word).
+      const same = !inInbox(t) && (dest.key ? dest.key === here && sectionTakes(dest.key, moveKind(next)) : pageOfSec(c.pages, here) === dest.page);
       if (!same) {
-        const p = await placeIn(dest, t.type, c, store); if ("status" in p) return p; Object.assign(patch, p, { aiInbox: false });
+        const p = await placeIn(dest, moveKind(next), c, store); if ("status" in p) return p; Object.assign(patch, p, { aiInbox: false });
         // Break-it 1.74 round 2: a repeating client task reads as Priority 1 by its P1 flag (sectionOf), so out of p1 it goes off.
-        if (here === "p1" && t.type === "daily" && patch.group === null) patch.p1 = false;
+        // Break-it 1.83: so does a repeating Priority 1 task sent out of the inbox into section "daily".
+        if (nType === "daily" && patch.group === null && dest.key !== "p1" && (here === "p1" || (dest.key === "daily" && !client))) patch.p1 = false;
+        // Break-it 1.83: in a task group a repeating task is not Priority 1 (the Tab list's drag takes it off too, core/groups.ts
+        // planMove). Left on, it vanished from the group when ticked, rang the Priority 1 alarm and jumped into Priority 1 when
+        // the group was taken apart.
+        if (nType === "daily" && typeof patch.group === "string" && t.p1 === true && !client) patch.p1 = false;
       }
     }
+  } else if (nType !== t.type && !inInbox(t) && !(t.group && c.known.has(t.group))) {
+    // PS 1.83: a new kind moves it where that kind lives (Priority 1 stays Priority 1 when it can).
+    if (!(p1After && canBeP1(next))) Object.assign(patch, intoSection(nType === "daily" ? "daily" : "prio", c.lists));
   }
   if ("p1" in body) {
-    if (typeof body.p1 !== "boolean") return badField("p1", "p1 is true or false.");
-    // A repeating client task already in Priority 1 (Clients, PS 1.73) may be sent p1 true again: it changes nothing.
-    if (body.p1 && t.type === "daily" && !(t.p1 === true && isClientTask(t))) return badField("p1", "A daily task cannot be Priority 1.");
     const where = patch.group !== undefined ? patch.group : t.group;
     if (body.p1 && where && c.known.has(where)) return fail(409, "wrong_section", "This task is in a task group. Move it to section \"p1\" (or \"prio\") instead.", { field: "p1" });
-    patch.p1 = body.p1;
+    patch.p1 = body.p1 as boolean;
     if (body.p1) patch.unranked = false;
   }
   if (Object.keys(patch).length) await store.update(d.id, patch);
   if (typeof body.done === "boolean") await store.setDone(d.id, body.done);
-  return ok({ task: fresh(d.id, store, d, typeof body.done === "boolean" ? { ...patch, done: body.done } : patch) });
+  return ok({ task: fresh(d.id, store, d, typeof body.done === "boolean" ? { ...patch, done: body.done } : patch), warnings });
 }
 
 // PUT and DELETE /v1/tasks/{id}/reminder

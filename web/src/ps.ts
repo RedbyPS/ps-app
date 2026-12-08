@@ -5,6 +5,7 @@
 // Bridge, all in memory inside the app (nothing is stored or sent anywhere):
 //   page  -> shell: window.webkit.messageHandlers.ps.postMessage(json)
 //   shell -> page:  window.__ps.apply(msg)  (main window)  /  window.__psOverlay.load(state)  (overlay)
+import { canBeP1 } from "./core/repeatp1";
 import { cleanCurrency } from "./core/receiptparse";
 import { addDraftReminder, addTimeReminder, cleanTimeRemind } from "./core/nlremind";
 import { cleanCols, cleanSpeed } from "./core/activitymon";
@@ -903,7 +904,7 @@ export function startPsBridge() {
         const due = typeof m.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(m.due) ? m.due : null;
         const repeat = m.kind === "daily" ? cleanRepeat(m.repeat, due || todayISO()) : null;
         void addTodo({ title: m.title.trim().slice(0, 500), type: m.kind === "daily" ? "daily" : "once", due: m.kind === "daily" && !repeat ? null : due, repeat,
-          ...(m.p1 === true && m.kind !== "daily" ? { p1: true } : {}),
+          ...(m.p1 === true && canBeP1({ type: m.kind === "daily" ? "daily" : "once", repeat }) ? { p1: true } : {}),   // PS 1.83: a longer repeat too
           ...(m.unranked === true && m.kind !== "daily" && m.p1 !== true ? { unranked: true } : {}),
           ...(typeof m.clientId === "string" && m.clientId ? { clientId: m.clientId.slice(0, 64) } : {}),
           ...(typeof m.notes === "string" && m.notes.trim() ? { notes: m.notes.trim().slice(0, 2000) } : {}),

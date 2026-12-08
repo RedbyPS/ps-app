@@ -15,6 +15,7 @@ import { GOS, MWEB } from "../gos/bridge";
 import { openSettings } from "./SettingsScreen";
 import { dayAnswer, dayCardStore, dayRemAck, dayView, ensureDayEngine, type DayView } from "../daycount";
 import { CD_FEATURE, WORDS, clock, cleanCd, leftWords, livelyStage, p1Deadline, type CdPrefs } from "../core/daycount";
+import { overdueZone } from "../core/overdue";
 import { feature } from "../core/features";
 import { needsCheck } from "../core/rules";
 import { myRules, openRuleBook } from "../rulegate";
@@ -166,10 +167,11 @@ export function DayCountdown() {
 
 // ---------- the Priority 1 timer on a task ----------
 /** inline: the copy under the task's name, shown instead of the right hand one on narrow screens (the phone). */
-export function P1Timer({ t, inline }: { t: Pick<Todo, "p1" | "p1At" | "p1Since" | "done" | "type">; inline?: boolean }) {
+export function P1Timer({ t, inline }: { t: Pick<Todo, "p1" | "p1At" | "p1Since" | "done" | "type" | "repeat" | "due" | "clientId">; inline?: boolean }) {
   const s = useVault();
   const on = feature(CD_FEATURE) && cleanCd(settingsData(s).countdown).p1;
-  const deadline = on ? p1Deadline(t, Date.now()) : null;
+  // PS 1.83: a repeating Priority 1 task counts from 00:00 on its day in the Tab list's zone (core/repeatp1.ts).
+  const deadline = on ? p1Deadline(t, Date.now(), overdueZone(settingsData(s).tmHomeTz)) : null;
   if (deadline === null) return null;
   return <P1Clock deadline={deadline} inline={inline} />;
 }

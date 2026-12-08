@@ -24,10 +24,11 @@ export function cleanTitle(s: string): string {
 
 /** What the options mean for the saved task. `unranked` = no priority: it shows no P number and waits below the
  *  numbered tasks until it is dragged among them (core/prio.ts). Every day and repeating tasks have no rank at all. */
-export function addShape(o: AddOpts): { type: "once" | "daily"; repeat: boolean; due: "today" | "tomorrow" | "date" | null; p1: boolean; unranked: boolean } {
+/** `repeatP1` (PS 1.83, core/repeatp1.ts): a repeating task keeps Priority 1 too (the caller drops it again for an every day rule). */
+export function addShape(o: AddOpts, repeatP1 = false): { type: "once" | "daily"; repeat: boolean; due: "today" | "tomorrow" | "date" | null; p1: boolean; unranked: boolean } {
   const daily = o.kind !== "once";
   const due = o.kind === "once" && o.when !== "none" ? o.when : null;
-  const p1 = !daily && o.p1;
+  const p1 = o.p1 && (!daily || (repeatP1 && o.kind === "repeat"));
   return { type: daily ? "daily" : "once", repeat: o.kind === "repeat", due, p1, unranked: !daily && !p1 && o.place === null };
 }
 

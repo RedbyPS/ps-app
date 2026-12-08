@@ -10,6 +10,7 @@
 import type { Doc, Settings, TaskGroup, Todo } from "./model";
 import { accepts, cleanGroups, groupKey, groupOf, sectionOrder, type TabLists } from "./groups.ts";
 import { MAIN, cleanPages, listMoveTarget, moveSec, secsByPage, type ListPage } from "./lists.ts";
+import { moveKind, type MoveKind } from "./repeatp1.ts";
 
 export const INBOX = "inbox";
 export const INBOX_NAME = "AI Inbox";
@@ -29,18 +30,23 @@ export const openInboxCount = (all: Doc<Todo>[]) => all.filter((d) => inInbox(d.
 /** Where a task goes when it leaves the inbox for a list page, as one patch, plus a settings change when that page
  *  needs a new "To do" group first (the same rule as the list menu's Move to list, views/ListPager.tsx moveToList).
  *  null: that page cannot take it (a page that holds panels, or 30 groups already). */
-export function inboxMove(task: Pick<Todo, "type">, page: string, ctx: { lists: TabLists; full: string[]; pages: ListPage[]; groups: TaskGroup[] },
+export function inboxMove(task: Pick<Todo, "type"> & Partial<Pick<Todo, "repeat">>, page: string, ctx: { lists: TabLists; full: string[]; pages: ListPage[]; groups: TaskGroup[] },
   newGroup: () => string): { patch: Partial<Todo>; settings?: Partial<Settings> } | null {
   const pg = ctx.pages.find((p) => p.id === page);
   if (page !== MAIN && (!pg || pg.kind === "panels")) return null;
   const secs = secsByPage(ctx.full, ctx.pages).get(page) ?? [];
-  const t = listMoveTarget(ctx.lists, secs, [task.type]);
-  if (t) return { patch: { ...intoSection(t.to, ctx.lists), aiInbox: false } };
+  const kind = moveKind({ type: task.type, repeat: task.repeat ?? null });
+  // Break-it 1.83: a repeating task that lands in a task group is not Priority 1 there (as a drag into a group, core/groups.ts
+  // planMove). One made Priority 1 by an AI kept the flag in the group: it vanished when ticked and rang the Priority 1 alarm.
+  // Whatever the switch says now: the flag would come alive in the group the day the switch is turned on again.
+  const inGroup: Partial<Todo> = moveKind({ type: task.type, repeat: task.repeat ?? null }, true) === "repeat" ? { p1: false } : {};
+  const t = listMoveTarget(ctx.lists, secs, [kind]);
+  if (t) return { patch: { ...intoSection(t.to, ctx.lists), ...(groupOf(t.to) ? inGroup : {}), aiInbox: false } };
   if (ctx.groups.length >= 30) return null;
   const gid = newGroup();
   const key = groupKey(gid);
   return {
-    patch: { group: gid, order: 0, aiInbox: false },
+    patch: { group: gid, order: 0, ...inGroup, aiInbox: false },
     settings: { tmGroups: [...ctx.groups, { id: gid, name: "To do" }], tmSecOrder: [...ctx.full, key], ...(page === MAIN ? {} : { tmPages: moveSec(ctx.pages, key, page) }) },
   };
 }
@@ -54,8 +60,9 @@ export function intoSection(key: string, lists: TabLists): Partial<Todo> {
   // task sent to Priority 1 gets one.
   return key === "p1" ? { group: null, order: top(lists.ranked), p1: true, unranked: false, prioGroup: null } : { group: null, order: top(lists.ranked), p1: false, unranked: true, prioGroup: null };
 }
-/** Can this section take a task of this kind (Every day only repeating ones, Priority 1 and Priorities only one-offs). */
-export const sectionTakes = (key: string, type: Todo["type"]) => accepts(key, [type]);
+/** Can this section take a task of this kind (Every day only repeating ones, Priority 1 and Priorities only one-offs; PS 1.83:
+ *  Priority 1 also a repeating task with a longer rule, "repeat", core/repeatp1.ts). */
+export const sectionTakes = (key: string, type: MoveKind) => accepts(key, [type]);
 
 /** Every section in order, split by page, from the settings (the same as the Tab list draws). */
 export function listsCtx(st: Partial<Settings>) {

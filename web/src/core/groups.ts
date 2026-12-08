@@ -8,6 +8,8 @@ import { isP1, levelAfterMove, levelTag, sortPrio } from "./prio.ts";
 import { isDueNow } from "./repeat.ts";
 import { isOverdue } from "./overdue.ts";
 import { isClientTask, waitsToLand } from "./clientwork.ts";
+import { isRepeatP1, moveKind, repeatP1On, type MoveKind } from "./repeatp1.ts";
+import { schedCut } from "./scheduled.ts";
 
 export const SEC_BUILTIN = ["p1", "prio", "daily"] as const;
 export const groupKey = (id: string) => `g:${id}`;
@@ -63,8 +65,13 @@ export function tabLists(every: Doc<Todo>[], groups: TaskGroup[], today: string,
   const known = new Set(groups.map((g) => g.id));
   const gid = (t: Todo) => (t.group && known.has(t.group) ? t.group : null);
   const clientDaily = (t: Todo) => t.type === "daily" && isClientTask(t);
-  const showing = (t: Todo) => t.type === "daily" ? (!clientDaily(t) || !t.done) && isDueNow(t, today) : !t.done;
-  const rankedDaily = (t: Todo) => clientDaily(t) && (t.p1 === true || !!t.prioGroup);
+  // PS 1.83 (core/repeatp1.ts, feature "repeat-p1"): a repeating task with a longer rule may be Priority 1. Like a repeating client
+  // task it leaves the list once ticked (Completed shows it), and it is never kept out on its own calendar date (core/scheduled.ts).
+  const rp1 = repeatP1On();
+  const p1Rep = (t: Todo) => !clientDaily(t) && isRepeatP1(t, rp1);
+  const cut = rp1 ? schedCut(today) : today;
+  const showing = (t: Todo) => t.type === "daily" ? (!(clientDaily(t) || p1Rep(t)) || !t.done) && isDueNow(t, p1Rep(t) ? cut : today) : !t.done;
+  const rankedDaily = (t: Todo) => (clientDaily(t) && (t.p1 === true || !!t.prioGroup)) || p1Rep(t);
   const daily = all.filter((d) => d.data.type === "daily" && !rankedDaily(d.data) && !gid(d.data) && showing(d.data)).sort(byOrder);
   const ranked = sortPrio(all.filter((d) => (d.data.type !== "daily" || rankedDaily(d.data)) && !gid(d.data) && showing(d.data)));
   const map = new Map<string, Doc<Todo>[]>(groups.map((g) => [g.id, []]));
@@ -95,11 +102,13 @@ export function mergeOrder(full: string[], shown: string[]): string[] {
   return out;
 }
 
-/** Groups take any task. Priority 1 and Priorities take one-off tasks, Every day repeating ones. */
-export function accepts(key: string, types: Todo["type"][]): boolean {
+/** Groups take any task. Priority 1 and Priorities take one-off tasks, Every day repeating ones. PS 1.83 (core/repeatp1.ts): Priority 1
+ *  also takes a repeating task with a longer rule ("repeat", core/repeatp1.ts moveKind), while that switch is on. */
+export function accepts(key: string, types: MoveKind[]): boolean {
   if (key.startsWith("g:")) return true;
-  if (key === "daily") return types.every((t) => t === "daily");
-  return key === "p1" || key === "prio" ? types.every((t) => t !== "daily") : false;
+  if (key === "daily") return types.every((t) => t === "daily" || t === "repeat");
+  if (key === "p1") return types.every((t) => t === "once" || t === "repeat");
+  return key === "prio" ? types.every((t) => t === "once") : false;
 }
 
 /** ids: the tasks moved, top to bottom. index: where they land among the section's rows as shown
@@ -117,7 +126,7 @@ export function planMove(lists: TabLists, m: TaskMove, inbox: Doc<Todo>[] = []):
   for (const d of inbox) if (d.data.aiInbox === true && !find.has(d.id)) find.set(d.id, d);
   const moved = m.ids.map((id) => find.get(id)).filter((d): d is Doc<Todo> => !!d);
   const gid = groupOf(m.to);
-  if (!moved.length || !accepts(m.to, moved.map((d) => d.data.type)) || (gid && !lists.groups.has(gid))) return [];
+  if (!moved.length || !accepts(m.to, moved.map((d) => moveKind(d.data))) || (gid && !lists.groups.has(gid))) return [];
   const ids = new Set(moved.map((d) => d.id));
   const target = m.to === "p1" ? lists.p1 : m.to === "prio" ? lists.prio : m.to === "daily" ? lists.daily : lists.groups.get(gid!)!;
   const above = target.slice(0, Math.max(0, m.index)).filter((d) => ids.has(d.id)).length;
@@ -145,7 +154,7 @@ export function planMove(lists: TabLists, m: TaskMove, inbox: Doc<Todo>[] = []):
         if (!!t.p1 !== (m.to === "p1")) patch.p1 = m.to === "p1";
         if (!!t.unranked !== unranked) patch.unranked = unranked;
         if ((t.prioGroup ?? null) !== level) patch.prioGroup = level;
-      }
+      } else if (moveKind(t) === "repeat" && !!t.p1 !== (m.to === "p1")) patch.p1 = m.to === "p1";   // PS 1.83, core/repeatp1.ts
     }
     if (Object.keys(patch).length) out.push({ id: d.id, patch });
   });
