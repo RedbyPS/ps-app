@@ -12,7 +12,7 @@
 // with no client name, a muted sender never gets one, and his own Gmail accounts never do.
 import type { ClientRec, Doc, Reply, Settings } from "./model";
 import { firstSentences, gmailThreadLink, replierName } from "./mail.ts";
-import { mailVerdict, ownAccounts, type MailRules } from "./mailrules.ts";
+import { mailRulesOf, mailVerdict, ownAccounts, type MailRules } from "./mailrules.ts";
 
 export interface MailCard {
   id: string;           // "m:" + the reply record id (at most 40 characters)
@@ -28,10 +28,11 @@ export interface MailCard {
   fromName?: string | null;
 }
 
-/** The lists in the settings record that came with these records (the newest settings copy if there are two). */
+/** The lists that came with these records: every settings record joined entry by entry (core/mailrules.ts mailRulesOf).
+ *  PS 1.83: it used to read the newest settings copy only, so a small second record saved by a device before its first
+ *  download hid every card from the people on Always notify me, and let a muted sender through. */
 function rulesIn(all: Doc<unknown>[]): MailRules | undefined {
-  const st = all.filter((d) => d.kind === "settings").sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))[0];
-  return (st?.data as Settings | undefined)?.mailRules;
+  return mailRulesOf(all.filter((d): d is Doc<Settings> => d.kind === "settings"));
 }
 /** Would this reply record pop up under the developer's lists (client, notify list, not muted, not his own account)? */
 function pops(r: Reply, rules: MailRules | undefined, own: Set<string>) {

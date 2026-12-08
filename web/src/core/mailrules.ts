@@ -75,6 +75,17 @@ export function mergeMailRules(a: MailRules | undefined, b: MailRules | undefine
   return { e };
 }
 
+/** PS 1.83: the lists as every settings record of the account holds them, joined entry by entry. A device that saved before
+ *  its first download makes a second settings record (core/select.ts settings), and the record that happens to come first
+ *  may be that small one with no lists in it. Reading only the first one (core/vault.ts processMail did) dropped every
+ *  email from the people on Always notify me until the records were folded again, so their emails seemed to be gone
+ *  after an update. Every reader that is not on the merged settings view uses this. */
+export function mailRulesOf(records: Iterable<{ ws?: string | null; data?: { mailRules?: MailRules } | null }>): MailRules | undefined {
+  let out: MailRules | undefined;
+  for (const r of records) if (!r.ws) out = mergeMailRules(out, r.data?.mailRules);
+  return out;
+}
+
 /** The entries on one list, a to z. */
 export const ruleList = (rules: MailRules | undefined, l: "notify" | "mute") =>
   Object.entries(rules?.e || {}).filter(([, x]) => x.l === l).map(([k]) => k).sort();
