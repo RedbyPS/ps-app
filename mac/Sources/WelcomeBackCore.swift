@@ -9,11 +9,31 @@ import CoreGraphics
 // tasks you've done", the tasks they were working on as a tick list, a green Done. The web page (core/welcomeback.ts)
 // says which tasks count as "working on" and the setting; this file says WHEN, how long "away" is, and what stops it.
 
-struct WelcomeTask: Equatable { var id: String; var title: String }
+struct ResumeContext: Equatable {
+  let action: String
+  let source: URL?
+
+  static func read(_ raw: Any?) -> ResumeContext? {
+    guard let d = raw as? [String: Any], let text = d["action"] as? String,
+          text.utf16.count <= 160, !text.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else { return nil }
+    let action = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !action.isEmpty else { return nil }
+    guard let source = d["source"] else { return ResumeContext(action: action, source: nil) }
+    guard let s = source as? String, s.utf8.count <= 2048, s.lowercased().hasPrefix("https://"),
+          !s.contains("\\"), s.rangeOfCharacter(from: .whitespacesAndNewlines.union(.controlCharacters)) == nil,
+          let parts = URLComponents(string: s), parts.scheme?.lowercased() == "https", parts.host?.isEmpty == false,
+          parts.user == nil, parts.password == nil, let url = parts.url else { return nil }
+    return ResumeContext(action: action, source: url)
+  }
+}
+struct WelcomeTask: Equatable { var id: String; var title: String; var context: ResumeContext? = nil }
 struct WelcomeInput: Equatable {
   var on: Bool = true
   var minutes: Int = 15
   var tasks: [WelcomeTask] = []
+  var account: String? = nil
+  var active: String? = nil
+  var contextOn = false
 }
 
 /// How the Mac says the person is back.
@@ -77,9 +97,12 @@ enum WelcomeBackCore {
   static func clampMinutes(_ m: Int) -> Int { max(minMinutes, min(maxMinutes, m)) }
 
   /// The page's {welcome: {on, minutes, tasks: [{id, title}]}}, checked and capped. Missing: off with no tasks.
-  static func parse(_ v: Any?) -> WelcomeInput {
+  static func parse(_ v: Any?, active: String? = nil, redacted: Bool = false) -> WelcomeInput {
     guard let d = v as? [String: Any] else { return WelcomeInput(on: false, minutes: defaultMinutes, tasks: []) }
     var i = WelcomeInput()
+    i.account = d["account"] as? String
+    i.active = active
+    i.contextOn = d["contextOn"] as? Bool == true && !redacted
     i.on = (d["on"] as? Bool) != false
     let m = (d["minutes"] as? NSNumber)?.doubleValue
     i.minutes = m.flatMap { $0.isFinite ? clampMinutes(Int($0.rounded())) : nil } ?? defaultMinutes
@@ -88,7 +111,8 @@ enum WelcomeBackCore {
       guard let t = x as? [String: Any], let id = t["id"] as? String, !id.isEmpty, id.count <= 200, !seen.contains(id) else { continue }
       let title = String(((t["title"] as? String) ?? "").replacingOccurrences(of: "\n", with: " ").prefix(120))
       seen.insert(id)
-      i.tasks.append(WelcomeTask(id: id, title: title.isEmpty ? "Untitled task" : title))
+      let context = i.contextOn && i.account?.isEmpty == false && active == id ? ResumeContext.read(t["context"]) : nil
+      i.tasks.append(WelcomeTask(id: id, title: title.isEmpty ? "Untitled task" : title, context: context))
       if i.tasks.count >= maxTasks { break }
     }
     return i
@@ -108,6 +132,23 @@ enum WelcomeBackCore {
     if block.fullScreen { return .skip(.fullScreen) }
     if block.dnd { return .skip(.dnd) }
     return .show
+  }
+
+  enum PanelUpdate { case dismiss, refresh, keep }
+
+  static func updatePanel(from old: WelcomeInput, to now: WelcomeInput, islandOn: Bool, privateMode: Bool, finishing: Bool) -> PanelUpdate {
+    guard islandOn, now.on, old.account == now.account, !privateMode else { return .dismiss }
+    // Done already submitted its checks. Clear any disabled context even during the confirmation.
+    if finishing { return old.contextOn && !now.contextOn ? .refresh : .keep }
+    guard old.active == now.active, old.tasks.map(\.id) == now.tasks.map(\.id) else { return .dismiss }
+    return old == now ? .keep : .refresh
+  }
+
+  static func sourceForClick(task: WelcomeTask, displayed: WelcomeInput, latest: WelcomeInput,
+                             islandOn: Bool, protectedFront: Bool, block: WelcomeBlock) -> URL? {
+    guard islandOn, latest.on, latest.contextOn, !protectedFront, !block.any, !block.screenLocked,
+          latest.account != nil, latest.active == task.id, displayed == latest, latest.tasks.contains(task) else { return nil }
+    return task.context?.source
   }
 
   // ---------- the tick list ----------

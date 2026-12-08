@@ -2,7 +2,7 @@ import Foundation
 
 // PS Cake (the developer, 21 Nov 2026), the rules of the boot animation and the logo reveal, pure values only (tests/cake-test.sh).
 // Cake.swift owns the window and ui/cake.html draws it. The developer's rules, from his own words:
-//  1. A boot animation on every start of PS (quit and open again, a Mac restart): ONE of three, picked at random, never the
+//  1. A boot animation on every start of PS (quit and open again, a Mac restart): Liquid plays for its named release. Other releases pick one of three, never the
 //     same one twice in a row. 1 Night drive (6.0 s), 2 Harbor lights (5.4 s), 3 City swarm (5.4 s). Each ends by building
 //     the Dynamic Island in neon at the island's real place.
 //  2. Fixed speed: never tied to how long PS takes to load. Ready early: it still plays at its own pace. Still loading at
@@ -11,7 +11,7 @@ import Foundation
 //  4. It ends on the REAL island: signed in, the neon outline settles into PS's real island (Island.hatchBorn) with the
 //     current task, no sign in box. Signed out: the same, then the Sign in window rises in.
 //  5. The logo reveal is available on demand from Settings, About and updates.
-//  6. Successful updates alternate among the four original update demos (same Settings switch).
+//  6. Named updates select their scene. Other updates rotate (same Settings switch).
 //  7. Reduce Motion: a quiet fade. Ordinary startup uses the silent Cake scenes.
 
 /// Three ordinary startup scenes and five update scenes.
@@ -41,6 +41,25 @@ struct SnowstormWeather: Codable, Equatable {
 }
 
 enum CakeCore {
+  struct LiquidAim: Equatable {
+    static let birthDiameter: CGFloat = 30
+    let screen: CGRect
+    let shape: CGRect?
+
+    // Island's local rectangles grow down from the panel's top. Its global rest
+    // rectangle grows up from the bottom of the display.
+    static func revealRect(rest: CGRect, localRest: CGRect, current: CGRect) -> CGRect {
+      CGRect(x: rest.minX + current.minX - localRest.minX,
+             y: rest.maxY + localRest.minY - current.maxY, width: current.width, height: current.height)
+    }
+
+    var options: [String: Any] {
+      guard let target = HatchCore.pageRect(shape, screen: screen) else { return [:] }
+      return ["target": target, "from": IslandStartCore.approach(target, screen: screen.size),
+              "diameter": Self.birthDiameter]
+    }
+  }
+
   /// The release name from the running version's metadata, with a fallback for unnamed builds.
   static func headline(_ name: String) -> String {
     guard let title = name.components(separatedBy: " · ").dropFirst().first, title.count <= 20,
@@ -66,8 +85,9 @@ enum CakeCore {
   /// A scene that could not begin within this (1Password or Signal stayed in front) is not played late.
   static let startWait = 20.0
 
-  /// A named update can choose an exact scene. Snowstorm and Sandstorm are reserved for named releases.
+  /// Liquid also plays on ordinary starts of its release. A named update can choose an exact scene. Snowstorm and Sandstorm are reserved for named releases.
   static func pick(last: Int?, roll: Double, afterUpdate: Bool = false, releaseName: String = "") -> CakeScene {
+    if CakeScene.liquid.name.caseInsensitiveCompare(releaseName) == .orderedSame { return .liquid }
     if afterUpdate, let scene = CakeScene.allCases.first(where: { $0.isUpdate && $0.name.caseInsensitiveCompare(releaseName) == .orderedSame }) {
       return scene
     }

@@ -572,11 +572,10 @@ export function workWindow(now: number, p: Pick<TePrefs, "from" | "to">, tz: str
   const a = mins(p.from), b = mins(p.to);
   const at = (dayOffset: number, m: number) => { const w = wall(now, tz); const d = new Date(Date.UTC(w.y, w.mo - 1, w.d + dayOffset)); return zonedToTs(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), Math.floor(m / 60), m % 60, tz); };
   const dayAt = (dayOffset: number) => { const w = wall(now, tz); const d = new Date(Date.UTC(w.y, w.mo - 1, w.d + dayOffset)); return d.toISOString().slice(0, 10); };
-  const len = (b - a + 1440) % 1440 || 1440;
-  const yS = at(-1, a), yE = yS + len * 60_000;
+  const yS = at(-1, a), yE = at(0, b);
   if (b <= a && now < yE && now >= yS) return { s: yS, e: yE, day: dayAt(-1) };
   const s = at(0, a);
-  return { s, e: s + len * 60_000, day: dayAt(0) };
+  return { s, e: at(b <= a ? 1 : 0, b), day: dayAt(0) };
 }
 /** Free minutes left in the working hours: from now (or their start) to their end, less the meetings in that time (overlapping
  *  meetings count once, all day events never). */

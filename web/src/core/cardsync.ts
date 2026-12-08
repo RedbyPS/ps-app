@@ -23,8 +23,9 @@ export function changedSettings(base: Settings, local: Settings): Set<string> {
   return new Set([...new Set([...Object.keys(b), ...Object.keys(l)])].filter((k) => !same(b[k], l[k])));
 }
 const resetStamp = (k: string) => k === "lastResetAt" || k === "lastResetDay";
-const routineKey = (k: string) => k === "routineBlocks" || k === "routineLessons";
-export const settingsMergeBase = (k: string) => routineKey(k) || LIST_KEYS.has(k) || k === "island" || k === "cdAns" || resetStamp(k);
+export const privateSettingsBase = (k: string) => k === "routineBlocks" || k === "routineLessons" || k === "mapTimeBlocks";
+const mergeByKey = (k: string) => privateSettingsBase(k) || k === "productivity";
+export const settingsMergeBase = (k: string) => k === "productivity" || LIST_KEYS.has(k) || k === "island" || k === "cdAns" || resetStamp(k);
 /** Undo can restore a previous stamp if the server still holds the reset being undone. Concurrent resets keep the later stamp. */
 function mergeResetStamp(base: unknown, local: unknown, remote: unknown): unknown {
   if (same(local ?? null, base ?? null)) return remote;
@@ -49,7 +50,7 @@ export function mergeSettings(local: Settings, remote: Settings, changed?: Reado
   if (changed) {
     const o = { ...remote } as Record<string, unknown>, l = local as unknown as Record<string, unknown>;
     for (const k of changed) {
-      if (base && routineKey(k)) { o[k] = mergeStale(base[k] ?? {}, l[k] ?? {}, o[k] ?? {}); continue; }
+      if (base && mergeByKey(k)) { o[k] = mergeStale(base[k] ?? {}, l[k] ?? {}, o[k] ?? {}); continue; }
       if (base && k === "cdAns") { o[k] = mergeCountdownAnswers(base[k], local.cdAns, remote.cdAns); continue; }
       if (base && resetStamp(k)) {
         const stamp = mergeResetStamp(base[k], l[k], o[k]);

@@ -29,6 +29,7 @@ import { dndMutes } from "./core/dnd";
 import { dndIslandAnswer } from "./dndisland";
 import { runPomoOp } from "./pomodoro";
 import { fitIslandPart } from "./fitness/fitisland";
+import { productivityOn } from "./core/productivity";
 import { welcomeDoneIds, welcomeIsland, type WelcomeIn } from "./core/welcomeback";
 import { pendingSummary, summaryPrefs } from "./core/workoutsummary";
 import { feature } from "./core/features";
@@ -46,6 +47,7 @@ import { barAnswerPatch, barState } from "./core/islandbar";
 
 type Post = (m: object) => void;
 let post: Post = () => {};
+let macReturnCard = false;
 let last = "";
 let event: IslandEvent | null = null;
 let eventTimer = 0;
@@ -56,7 +58,7 @@ let lastTick: IslandTick | null = null;
 /** What the island was last told it shows: a tick may only reach one of these tasks (V1.44 #10). */
 let shown: IslandState | null = null;
 /** What Welcome back was last told (the only tasks its Done may tick). */
-let welcomeTold: WelcomeIn | null = null;
+let welcomeTold: (WelcomeIn & { account: string | null }) | null = null;
 /** PS 1.80: kept over a page reload in this PS run (sessionStorage: task ids and times only, gone when PS quits). */
 const CLOCK_KEY = "ps.islandWorkClock";
 const checkInClock = localProgressClock({
@@ -97,7 +99,7 @@ function sync(force = false) {
   const s = vaultStore.get();
   if (s.status !== "unlocked" || s.role !== "owner") {
     checkInClock(null, [], 0);
-    shown = null; lastTick = null;
+    shown = null; lastTick = null; welcomeTold = null;
     return send({ mode: "off", private: false, task: null, more: 0, tasks: [], mail: 0, leads: 0, event: null }, force);
   }
   const now = Date.now();
@@ -126,8 +128,9 @@ function sync(force = false) {
   const meet = meetIsland(meetEv, st.meetHidden, meetBubblePrefs(st.meetBubble), now, !!st.privateMode);
   // PS 1.60: Welcome back (the tasks being worked on) and the workout summary waiting for this Mac, each only with its
   // feature and switch on. The workout's mark is saved on the workout when the Mac says it showed it (islandMessage).
-  const welcome = feature("welcome-back") ? welcomeIsland(todos(s) as Doc<Todo>[], st, !!st.privateMode) : null;
-  welcomeTold = welcome;
+  const active = macReturnCard && shown.task && !shown.task.dim ? shown.task.id : undefined;
+  const welcome = feature("welcome-back") ? welcomeIsland(todos(s), st, !!st.privateMode, active) : null;
+  welcomeTold = welcome ? { ...welcome, account: s.userId } : null;
   const workout = feature("workout-summary") && !st.privateMode ? pendingSummary(fitWorkouts(s), now, summaryPrefs(st.workoutMac)) : null;
   // V1.60 Fitness on the phone's island (src/fitness/fitisland.ts): Scanning, Found, Workout added, rest, progress hints. Null off the phone.
   // PS 1.65 Low power mode (core/lowpower.ts): the leaf, and what is asleep for its card. The island itself stays fully active.
@@ -141,7 +144,7 @@ function sync(force = false) {
   // PS 1.80 the timer or stopwatch beside the task (core/islandclock.ts), counted from the same start (core/islandwork.ts).
   const work = workPart(s, st, shown, now);
   // PS 1.80 the grey bar while the island is off (core/islandbar.ts, ps-mac IslandGhostBar.swift): only sent with the vault open.
-  send({ ...shown, meets, pomo, stand, meet, welcome, workout, fit: fitIslandPart(now), lp, afkAsk, day, progress: work.progress, clock: work.clock, bar: barState(st) }, force);
+  send({ ...shown, meets, pomo, stand, meet, welcome: macReturnCard ? welcomeTold : welcome, workout, fit: fitIslandPart(now), lp, afkAsk, day, progress: work.progress, clock: work.clock, bar: barState(st) }, force);
 }
 /** What the Mac needs for check-ins and the active task's timer or stopwatch (core/islandwork.ts, the tested rules). */
 function workPart(s: Snapshot, st: Partial<Settings>, shown: IslandState, now: number): WorkOut {
@@ -176,6 +179,13 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
   if (m.type !== "islandAction") return false;
   const s = vaultStore.get();
   if (s.status !== "unlocked" || s.role !== "owner") return true;
+  if (macReturnCard && m.action === "welcomeSource" && typeof m.id === "string" && /^[0-9a-f-]{36}$/i.test(m.id)) {
+    if (!productivityOn(settingsData(s), "resume-context")) return true;
+    // Refresh the native card first. It matches the original click against the fresh task and owner.
+    sync(true);
+    if (welcomeTold?.contextOn) post({ type: "welcomeSourceReady", id: m.id });
+    return true;
+  }
   if (m.action === "dndIsland") { dndIslandAnswer(m.id, s.userId); return true; }   // PS 1.80 the moon's first time card (src/dndisland.ts)
   // Pomodoro: the island's Start on a break that waits (Start the next one by itself is off).
   if (m.action === "pomoBegin") { void runPomoOp("begin"); return true; }
@@ -217,6 +227,7 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
   }
   // PS 1.60 Welcome back: Done with the ticked ids (a JSON list in `id`). Each is ticked like a tick on the island.
   if (m.action === "welcomeDone") {
+    if (welcomeTold?.account !== s.userId) return true;
     const ids = welcomeDoneIds(m.id, welcomeTold?.tasks ?? [], new Map(todos(s).map((d) => [d.id, d])));
     for (const id of ids) void toggleTodo(id);
     return true;
@@ -272,10 +283,21 @@ let standTest: number | null = null;
 export function islandStandTest() { standTest = Date.now() + STAND_LEAD_MS + 400; sync(true); }
 
 /** PS main window only. */
-export function startIsland(p: Post) {
+export function startIsland(p: Post, platform?: "mac") {
   post = p;
+  macReturnCard = platform === "mac";
   let t = 0;
-  vaultStore.subscribe(() => { clearTimeout(t); t = window.setTimeout(() => sync(), 300); });
+  vaultStore.subscribe(() => {
+    const s = vaultStore.get();
+    const contextSettings = welcomeTold?.contextOn ? settingsData(s) : null;
+    if (s.status !== "unlocked" || s.role !== "owner" || (welcomeTold && welcomeTold.account !== s.userId)
+      || (contextSettings && (contextSettings.privateMode || !productivityOn(contextSettings, "resume-context")))) {
+      clearTimeout(t); t = 0;
+      sync();
+    } else if (!t) {
+      t = window.setTimeout(() => { t = 0; sync(); }, 300);
+    }
+  });
   window.setInterval(() => sync(true), 60_000);   // a restarted island catches up within a minute (stays on in Low power mode: the island is fully active)
   lowPower.subscribe(() => sync());   // PS 1.65: the leaf comes and goes at once
   // Back from sleep, a lock or the network: send at once rather than up to a minute later (V1.44 #10).

@@ -8,7 +8,7 @@ import WebKit
 // click (as its skip) so nothing behind the scene is clicked blind. Never while 1Password or Signal is in front.
 //
 // The boot animation:
-//  - atLaunch: one of three scenes, never the one played last (CakeCore.pick). The island is held off at once (it does
+//  - atLaunch: the release's scene, or the ordinary rotation (CakeCore.pick). The island is held off at once (it does
 //    not exist at first) and the island queue's turn is taken, so no card comes out in the middle.
 //  - The page plays the scene at its fixed speed and builds the island in neon round the island's real place, then asks
 //    {type:"built"}. The Mac answers when PS is ready (CakeCore.ending): signed in and the island knows its task, or
@@ -44,6 +44,9 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private var islandBack = true
   private var ending: CakeCore.Ending?
   private var fromLaunch = false
+  private var successfulUpdate = false
+  private var skipping = false
+  private var liquidAim: CakeCore.LiquidAim?
   private static let snowstormWeatherKey = "cake.snowstorm.weather"
   /// Run when the boot animation is over (main.swift: the "PS is active" pop-up of every start).
   private var after: (() -> Void)?
@@ -75,6 +78,7 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     guard kind == nil, CakeCore.playBoot(on: on, test: test, install: INSTALL_MODE) else { return false }
     self.app = app
     fromLaunch = atStartup
+    successfulUpdate = afterUpdate
     let d = UserDefaults.standard
     let lastKey = afterUpdate ? CakeCore.lastUpdateKey : CakeCore.lastKey
     let scene = CakeCore.pick(last: d.object(forKey: lastKey) as? Int, roll: Double.random(in: 0..<1),
@@ -126,7 +130,7 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     var o = opts(sc)
     switch k {
     case .boot(let s):
-      o["mode"] = "boot"; o["scene"] = s.rawValue
+      o["mode"] = "boot"; o["scene"] = s.rawValue; o["afterUpdate"] = successfulUpdate
       if s == .stardust, let url = Bundle.main.url(forResource: "hatch-icon", withExtension: "png"),
          let data = try? Data(contentsOf: url) {
         o["iconData"] = "data:image/png;base64," + data.base64EncodedString()
@@ -157,22 +161,58 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                            locked: st == .locked, held: startedAt.map { Date().timeIntervalSince($0) } ?? 0)
   }
   /// The page built the island in neon. Answers at once when PS is ready, else when it gets ready (the page holds its loop).
-  private func built() {
+  private func whenReady(_ complete: @escaping (CakeCore.Ending) -> Void) {
     holdTimer?.invalidate(); holdTimer = nil
     let e = endingNow()
-    if e != .hold { land(e); return }
+    if e != .hold { complete(e); return }
     psLog("PS cake: holding for PS to be ready")
     holdTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] tm in
       guard let self, self.playing else { tm.invalidate(); return }
       let e = self.endingNow()
-      if e != .hold { tm.invalidate(); self.holdTimer = nil; self.land(e) }
+      if e != .hold { tm.invalidate(); self.holdTimer = nil; complete(e) }
     }
   }
+  // The held panel is ordered out. Its resting shape supplies visibility and the global
+  // anchor. Apply the current shape's local offset so an expanded island is born at
+  // exactly the center that Island.hatchBorn scales around.
+  private func currentLiquidAim() -> CakeCore.LiquidAim? {
+    guard let sc = screenNow() else { return nil }
+    if win?.frame != sc.frame { win?.setFrame(sc.frame, display: true) }
+    let island = Island.shared
+    let shape = island.restShape().map { rest in
+      CakeCore.LiquidAim.revealRect(rest: rest, localRest: island.model.restRect(), current: island.model.shapeRect())
+    }
+    return CakeCore.LiquidAim(screen: sc.frame, shape: shape)
+  }
+
+  private func aimLiquid() {
+    whenReady { [weak self] _ in
+      guard let self else { return }
+      self.liquidAim = self.currentLiquidAim()
+      self.call("aimed", self.liquidAim?.options ?? [:])
+    }
+  }
+
+  private func built() {
+    whenReady { [weak self] e in
+      guard let self else { return }
+      if self.kind == .boot(.liquid), let aimed = self.liquidAim {
+        let latest = self.currentLiquidAim()
+        if latest != aimed {
+          self.liquidAim = latest
+          self.call("land", ["retry": latest?.options ?? [:]])
+          return
+        }
+      }
+      self.land(e)
+    }
+  }
+
   /// The real island is born out of the neon outline (or will not show: switched off, nothing on it).
   private func land(_ e: CakeCore.Ending) {
     ending = e
     islandBack = true
-    let real = Island.shared.hatchBorn(blob: 30)
+    let real = Island.shared.hatchBorn(blob: CakeCore.LiquidAim.birthDiameter)
     var a: [String: Any] = ["real": real, "signIn": e == .signIn]
     if real, let sc = screenNow(), let r = HatchCore.pageRect(Island.shared.shapeOnScreen(), screen: sc.frame) {
       a["target"] = r; a["notch"] = CakeCore.notchShaped(r)
@@ -212,7 +252,8 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   // MARK: Esc and clicks
 
   func skip() {
-    guard playing, let k = kind, CakeCore.skippable(k) else { return }
+    guard playing, !skipping, let k = kind, CakeCore.skippable(k) else { return }
+    skipping = true
     psLog("PS cake: skipped")
     if case .boot = kind {
       holdTimer?.invalidate(); holdTimer = nil
@@ -237,7 +278,7 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     win?.orderOut(nil)
     releaseIsland()
     let had = kind != nil
-    kind = nil; playing = false; startedAt = nil; ending = nil; fromLaunch = false
+    kind = nil; playing = false; startedAt = nil; ending = nil; fromLaunch = false; successfulUpdate = false; liquidAim = nil; skipping = false
     if had { IslandQueue.shared.finish(Cake.queueId) }
     if wasBoot { pending?() }   // never shown (1Password, a stuck page): the pop-up of every start still comes
     let w = win, v = web
@@ -261,7 +302,15 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let version = PSVersion.name
     var o: [String: Any] = ["reduce": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
                             "headline": CakeCore.headline(version), "ver": CakeCore.versionLine(version)]
-    for (k, v) in aimNow(sc) { o[k] = v }
+    if kind == .boot(.liquid) {
+      // Use the saved position only to orient the opening water. Confirm a visible
+      // destination once PS has supplied its state and again just before revealing it.
+      let island = Island.shared
+      let hint = HatchCore.pageRect(island.shapeOnScreen() ?? island.startShape(), screen: sc.frame)
+      o["from"] = IslandStartCore.approach(hint, screen: sc.frame.size)
+    } else {
+      for (k, v) in aimNow(sc) { o[k] = v }
+    }
     o["shown"] = Island.shared.shapeOnScreen() != nil   // the reveal: the bolts and the neon edge need the real island on screen
     return o
   }
@@ -335,14 +384,17 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       ready = true
       for js in waiting { web?.evaluateJavaScript(js, completionHandler: nil) }
       waiting = []
-    case "aim": if playing, let sc = screenNow() { call("aimed", aimNow(sc)) } else { call("aimed", [String: Any]()) }   // PS 1.74
-    case "built": if playing, case .boot = kind { built() }
+    case "aim":
+      guard playing, !skipping else { return }
+      if kind == .boot(.liquid) { aimLiquid() }
+      else if let sc = screenNow() { call("aimed", aimNow(sc)) } else { call("aimed", [String: Any]()) }   // PS 1.74
+    case "built": if playing, !skipping, case .boot = kind { built() }
     case "exit": if playing { exiting() }
     case "done": if playing { end() }
     case "click": skip()
     case "sfx":
       let soundsOn = (UserDefaults.standard.object(forKey: HatchCore.soundsKey) as? Bool) != false
-      if playing, case .boot(let scene) = kind, scene.isUpdate, !Protected.front,
+      if playing, successfulUpdate, case .boot(let scene) = kind, scene.isUpdate, !Protected.front,
          HatchCore.sounds(islandSounds: soundsOn, dndMutes: DND.shared.mutes("sounds"), privateOn: PrivateHold.shared.on),
          let name = HatchCore.sound(o["name"]) {
         Sfx.shared.play(name, volume: HatchCore.volume)

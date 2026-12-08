@@ -1001,6 +1001,7 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
 /* ---------- the Add task window (the + by the headline, or Tab + 1) ---------- */
 .tm-add-layer { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; padding: calc(var(--safe-top, 0px) + 24px) calc(24px * var(--k-dn, 1)) calc(24px * var(--k-dn, 1)); }
 .tm-add-layer.docked { z-index: 96; }
+.tm-overlay:has(.tm-add-layer) .tm-scroll { overflow-anchor: none; }
 .tm-add-dim { position: absolute; inset: 0; background: color-mix(in srgb, var(--k-base, #060305) 55%, transparent); animation: tm-add-dim .2s ease both; }
 @keyframes tm-add-dim { from { opacity: 0; } }
 .tm-add-win {
@@ -1012,6 +1013,7 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
 @keyframes tm-add-in { from { opacity: 0; transform: translateY(14px) scale(.95); } to { opacity: 1; transform: none; } }
 .tm-add-top { display: flex; align-items: center; gap: calc(12px * var(--k-dn, 1)); }
 .tm-add-h { flex: none; white-space: nowrap; margin: 0; font-size: calc(22px * var(--k-fs, 1)); font-weight: 850; letter-spacing: -.01em; }
+.tm-add-reveal { flex: none; white-space: nowrap; }
 .tm-add-done { display: inline-flex; align-items: center; gap: calc(6px * var(--k-dn, 1)); min-width: 0; max-width: 60%; font-size: calc(13px * var(--k-fs, 1)); font-weight: 750; color: var(--k-ok-t, #86EFAC); padding: calc(4px * var(--k-dn, 1)) calc(11px * var(--k-dn, 1)) calc(4px * var(--k-dn, 1)) calc(8px * var(--k-dn, 1)); border-radius: 999px; background: color-mix(in srgb, var(--k-ok, #22C55E) 16%, transparent); animation: tm-add-ok .45s cubic-bezier(.22, 1, .36, 1) both; }
 .tm-add-done svg { flex: none; width: 15px; height: 15px; stroke-width: 2.6; }
 .tm-add-done b { flex: none; min-width: 18px; padding: 0 calc(5px * var(--k-dn, 1)); border-radius: 999px; text-align: center; font-size: .88em; color: var(--k-base, #060305); background: var(--k-ok-t, #86EFAC); }

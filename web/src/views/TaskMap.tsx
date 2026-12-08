@@ -1,3 +1,4 @@
+import { ResumeContextEditor } from "./ResumeContextEditor";
 import { ClientTodoEditor } from "../clients/Tasks";
 import { newClient, undoClientTodoEdit } from "../core/clientsact";
 import { ColorWheel } from "./ColorWheel";
@@ -31,7 +32,7 @@ import { leadCards } from "../core/leadcards";
 import { dismissEmailPanel, irepFeed, mailCardMessage } from "../mailcards";
 import { DAY_ENDS_DEFAULT, workDayOf } from "../core/daylog";
 import { dndMutes, type DndOp } from "../core/dnd";
-import { addDraft, addGate, addShape, cleanTitle, enterAction, quickDefaults, revealBy, type AddOpts } from "../core/quickadd";
+import { addDraft, addGate, addShape, cleanTitle, enterAction, quickDefaults, type AddOpts } from "../core/quickadd";
 import { typedEdit, typedOrder } from "../core/typedprio";
 import { PrioInput, useTypedPrio } from "./TypedPrio";
 import { useNlDates } from "./NlDates";
@@ -90,6 +91,7 @@ import { onRelayout, topBand, tucked } from "../ui/relayout";
 import { NO_CLEAR, islandClear, near, topIsland, type Box } from "../core/islandclear";
 import { islandBox, islandInstant, onIsland } from "../ui/islandspot";
 import { EDGE_ZONE, edgeRamp } from "../core/overviewnav";
+import { ProductivitySetup } from "./ProductivityChoices";
 import { keepPopsOnScreen } from "../ui/popfit";
 import { tickSoundOf } from "../core/ticksound";
 import { BACKDROP_USUAL, backdropLook, backdropOf, bgFade, transparencyOf } from "../core/bgfade";
@@ -137,6 +139,7 @@ import { rainLayers } from "../core/looksample";
 import { DimensionX, dimxIsOpen, morph } from "./DimensionX";
 import { ChecklistScreens } from "./ChecklistReminder";
 import { AddTime, EditTime, EstBadge, EstHint, OverloadLine } from "./TimeEstimate";
+import { TaskViews } from "./TaskViews";
 import { cleanEst } from "../core/timeest";
 import { cleanCheckEvery } from "../core/islandprogress";
 import { openSettings, useSettingsWanted, type Preview, type SettingsOwner } from "./SettingsScreen";
@@ -406,6 +409,11 @@ function setHover(on: boolean) {
   if (on && !keptOn) setKept(true); else keptListeners.forEach((l) => l());
 }
 let rectTimer = 0, lastRects = "";
+let travelDragActive = false;
+function travelDragChanged(active: boolean) {
+  travelDragActive = active;
+  if (keptOn) sendRects();
+}
 function setKept(on: boolean, stay?: boolean) {
   keptOn = on;
   if (!on) hoverOn = false;
@@ -431,17 +439,17 @@ export const SLEEP_LAYERS = ".slp-card, .slp-note, .slp-layer, .slp-screen, .slp
 function sendRects() {
   const root = document.querySelector(".tm-overlay:not(.tm-docked)");
   if (!root) return;
-  // Edit mode: the whole screen belongs to the list (a drag may cross any part of it).
-  if (editingNow()) {
+  // A drag or a modal backdrop needs the whole overlay, including the clear parts of a kept list.
+  if (editingNow() || travelDragActive || root.querySelector("dialog.tv-dialog[open]")) {
     const rects = [[0, 0, Math.round(window.innerWidth), Math.round(window.innerHeight)]], json = JSON.stringify(rects);
     if (json !== lastRects) { lastRects = json; psPost({ type: "hitRects", rects }); }
     return;
   }
   const sel = ".tm-glass-wrap, .tm-keep:not(.isl-hide), .tm-tr, .tm-menu-pop, .tm-tr2, .dnd-btn, .dnd-cog, .sc-btn, .sec-btn, .gs-btn, .tm-side > *, .tm-side > .ed-slot > *, .ed-moved, .ed-corner, .tm-head, .tm-sec, .tm-empty, [role='dialog'], .tm-pop, .stl-tip, "
-    + ".tm-tl-panel, .tm-clocks, .tm-cmp, .tm-cmp-sub, .tm-st-pop, .tm-hist, .tm-undo, .tm-aware, .tm-meet, .tm-mn, .nt-pop, .nt-slot.show, .dx-layer";
+    + ".tm-tl-panel, .tm-clocks, .tm-cmp, .tm-cmp-sub, .tm-st-pop, .tm-hist, .tm-undo, .tm-aware, .tm-meet, .tm-mn, .nt-pop, .nt-slot.show, .dx-layer, .productivity-setup, .tv-bar, .rt-widget";
   // V1.44 #9: the list is clipped under the top bar (--tm-top-band), so what is scrolled up there is not the list's.
   const band = parseFloat((root as HTMLElement).style.getPropertyValue("--tm-top-band")) || 0;
-  const rects = [...root.querySelectorAll<HTMLElement>(sel), ...document.querySelectorAll<HTMLElement>(".tm-ghost, .dx-ghost, .tm-ctx, .tm-ctx-ed, " + SLEEP_LAYERS)]
+  const rects = [...root.querySelectorAll<HTMLElement>(sel), ...document.querySelectorAll<HTMLElement>(".tm-ghost, .dx-ghost, .tm-ctx, .tm-ctx-ed, .tv-card-layer:not(.hide):not(.out) .tv-card, " + SLEEP_LAYERS)]
     .map((el) => {
       const r = el.getBoundingClientRect();
       if (!band || !el.closest(".tm-scroll") || r.top >= band) return r;
@@ -684,7 +692,7 @@ function typing(el: Element | null) {
   if (!el) return false;
   const h = el as HTMLElement;
   return h.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(h.tagName)
-    || !!h.closest(".nt-win, [role='dialog']:not(.tm-overlay), .scrim, .sm-overlay");
+    || !!h.closest(".nt-win, dialog[open], [role='dialog']:not(.tm-overlay), .scrim, .sm-overlay");
 }
 
 // The developer's own background videos never show on anyone else's account (the native shell also keeps them off).
@@ -712,7 +720,7 @@ export function TaskMap() {
       if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey) return;
       if (!open && typing(document.activeElement)) return;
       if (!open && psIsOpen()) return; // PS, the Mac app, is open: its own overlay handles Tab
-      if (open && webEditing) return;  // typing in the list: Tab moves to the next box
+      if (open && (webEditing || document.querySelector(".tv-dialog[open]"))) return;
       e.preventDefault();
       if (e.repeat) return;
       primeSfx();
@@ -725,7 +733,7 @@ export function TaskMap() {
       const held = Date.now() - downAt.current;
       downAt.current = 0;
       if (addOpen) { pinned.current = true; return; }                     // Tab+1 opened Add task: stay
-      if (held >= HOLD_MS && webEditing) pinned.current = true;          // started typing: stay open
+      if (held >= HOLD_MS && (webEditing || document.querySelector(".tv-dialog[open]"))) pinned.current = true;
       else if (held >= HOLD_MS) { pinned.current = false; setOpen(false); }   // held: peek only
       else pinned.current = true;                                         // tapped: stays open
     };
@@ -1243,18 +1251,33 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
   const scroller = useRef<HTMLDivElement>(null);
   const speed = useRef(0);
   const raf = useRef(0);
+  const mousePoint = useRef<{ x: number; y: number } | null>(null);
+  const composerOpen = useAddOpen() === (docked ? "docked" : "tab");
+  const stopEdgeScroll = () => {
+    speed.current = 0;
+    cancelAnimationFrame(raf.current);
+    raf.current = 0;
+  };
   const loop = () => {
     if (!speed.current || !scroller.current) { raf.current = 0; return; }
     scroller.current.scrollTop += speed.current;
     raf.current = requestAnimationFrame(loop);
   };
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useLayoutEffect(() => {
+    if (composerOpen || !shown || ovOn) stopEdgeScroll();
+    return stopEdgeScroll;
+  }, [composerOpen, shown, ovOn]);
   // V1.44 #9: the list box never stays scrolled sideways; on every show, size or screen change it is put straight.
   useEffect(() => onRelayout(() => { const el = scroller.current; if (el?.scrollLeft) el.scrollLeft = 0; }), []);
   // The zone and the curve are shared with the Edit overview's left and right edges (core/overviewnav.ts edgeRamp).
   const EDGE = EDGE_ZONE;
   const onMove = (e: React.MouseEvent) => {
-    if (docked || editingNow()) return;   // on the To-do page the page itself scrolls; Edit mode never scrolls the list
+    if (isPhoneBuild()) return;
+    const previous = mousePoint.current;
+    mousePoint.current = { x: e.clientX, y: e.clientY };
+    // A stationary pointer can be retargeted when the Add task window changes or closes.
+    if (previous?.x === e.clientX && previous.y === e.clientY) return;
+    if (docked || !shown || composerOpen || editingNow()) return;
     const fromBottom = window.innerHeight - e.clientY, fromTop = e.clientY;
     const ramp = (d: number) => edgeRamp(d);
     // Over the side panels the wheel scrolls them, so the edge scroll stays out of it.
@@ -1376,10 +1399,8 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
         ...(colourCss && bgOn ? { ["--ps-crm-backdrop" as string]: colourCss, ["--tm-theme-hue" as string]: /^#[0-9a-f]{6}$/i.test(colourCss) ? colourCss : /#[0-9a-f]{6}/i.exec(colourCss)?.[0] ?? "var(--k-acc)" } : {}),
         ...(coverAt(hover ? 0 : savedBackdrop) ? { ["--tm-cover" as string]: coverAt(hover ? 0 : savedBackdrop) } : {}),
         ...(tones ? { ["--p1col" as string]: tones.c, ["--p1acc" as string]: tones.accent, ["--p1txt" as string]: tones.text, ["--p1fg" as string]: tones.on, ["--p1glow" as string]: tones.rgb } : {}) }}
-      onMouseMove={(e) => {
-        onMove(e);
-        if (hover) light(e.target);
-      }} onMouseLeave={() => { speed.current = 0; }} onMouseDown={bg}
+      onMouseMove={(e) => { onMove(e); if (hover) light(e.target); }}
+      onMouseLeave={stopEdgeScroll} onMouseDown={bg}
       onMouseOver={(e) => { if (hover) light(e.target); }}
       onFocus={(e) => { if (isField(e.target)) taskMapActions.editing(true); }}
       onBlur={(e) => { if (isField(e.target) && !isField(e.relatedTarget) && !dimxIsOpen()) taskMapActions.editing(false); }}>
@@ -1552,8 +1573,10 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
         </header>
         {/* PS 1.70 the day countdown (views/DayCountdown.tsx): between the headline and the list's name. Right click: Settings. */}
         <div className="rt-daybar"><DayCountdown /><RoutinesWidget active={ready && (!!docked || shown)} /></div>
+        {ready && (docked || shown) && <ProductivitySetup />}
         {/* Local first (V1.44, views/LocalFirst.tsx): one line while the data is only on this device, the week old card. */}
         <LocalLine s={s} st={st} />
+        <TaskViews s={s} lists={lists} sections={fullOrder} clients={clients} day={schedCut(land)} />
         {/* PS 1.65 time estimates (views/TimeEstimate.tsx): "You've planned 9 h with 5 h free", with Rethink. Once a day at most. */}
         <OverloadLine lists={lists} />
         {/* Several lists (V1.55): the list's name under the headline (views/ListPager.tsx). */}
@@ -1598,7 +1621,7 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
       {editable && ready && <EditLayer saved={savedLayout} />}
       {/* PS 1.80 Travel mode: where its button lives is written once per account; the 1.80 card for a moved layout. */}
       {editable && PS && <TravelFirstLook layout={layout} ready={ready} />}
-      {editable && PS && <TravelCard layout={layout} ready={ready} shown={shown} />}
+      {editable && PS && <TravelCard layout={layout} ready={ready} shown={shown} page={isPlus(curPage.id) ? MAIN : curPage.id} onDrag={travelDragChanged} />}
       {editable && <EditButton ready={ready} kept={kept} onKeep={setKept} shown={shown} red={red} saved={savedLayout} st={st} onSettings={(patch) => void taskMapActions.looks(patch)} />}
       </EditScope>
     </div>
@@ -2153,6 +2176,8 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
   const ranked = prio.filter((d) => !d.data.unranked);
   const max = levelPick(prio.map((d) => ({ id: d.id, ...d.data }))).max;   // PS 1.77: the picker picks a level (P2...), one past the last makes a new one
   const [added, setAdded] = useState<{ n: number; last: string } | null>(null);
+  const latestAddedId = useRef<string | null>(null);
+  const [revealTask, setRevealTask] = useState<string | null>(null);
   const [sq, setSq] = useState<SquadAdd>({ sqOn: false });   // G Squad: Share with G Squad (off to start, V1.43), Anonymise this task? (views/GSquadTask.tsx)
   // PS 1.68 (Jan, 18 Nov 2026: adding a task offers what editing does): the annoying reminder and the estimate, for this task only.
   const [rem, setRem] = useState<Reminder | null>(null);
@@ -2181,7 +2206,11 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
       });
       last = v; n++;
     });
-    if (n) setAdded((a) => ({ n: (a?.n ?? 0) + n, last }));
+    if (n) {
+      latestAddedId.current = null;
+      setRevealTask(null);
+      setAdded((a) => ({ n: (a?.n ?? 0) + n, last }));
+    }
   };
   const voice = useVoiceCapture(addVoice);
   const voiceEsc = useRef(voice.esc);
@@ -2208,20 +2237,18 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const iso = (n: number) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toLocaleDateString("en-CA"); };
   const type = (v: string) => { typed.current = v; setTitle(v); };
-  // The new row: scrolled into the part of the list still showing above the window, with a short glow.
+  // Highlight the new row where it landed. Leave the list in place while adding more tasks.
   const showRow = (id: string) => {
     let tries = 0;
     const look = () => {
       const w = win.current;
-      if (!w) return;
-      const row = (docked ? document : w.closest(".tm-overlay") ?? document).querySelector<HTMLElement>(`.tm-row[data-id="${CSS.escape(id)}"]`);
+      if (!w || latestAddedId.current !== id) return;
+      const scope = w.closest(".tm-overlay") ?? document;
+      const rows = scope.querySelectorAll<HTMLElement>(`.tm-row[data-id="${CSS.escape(id)}"]`);
+      const row = Array.from(rows).find((el) => el.getClientRects().length > 0);
       if (!row) { if (++tries < 30) requestAnimationFrame(look); return; }
-      const box = row.closest<HTMLElement>(".tm-scroll");
-      if (box) {
-        const b = box.getBoundingClientRect(), wr = w.getBoundingClientRect();
-        const by = revealBy(row.getBoundingClientRect(), { top: b.top, bottom: Math.min(b.bottom, wr.top) });
-        if (by) box.scrollBy({ top: by, behavior: "smooth" });
-      }
+      setRevealTask(id);
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const acc = getComputedStyle(row).getPropertyValue("--k-acc").trim() || "#EC4E86";
       row.animate?.([{ boxShadow: `0 0 0 2px ${acc}` }, { boxShadow: `0 0 0 2px ${acc}`, offset: 0.6 }, { boxShadow: "0 0 0 2px transparent" }], { duration: 1600, easing: "ease-out" });
     };
@@ -2249,6 +2276,8 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
     const pair = at?.pair ?? lv?.pair;
     if (pair && sh.type !== "daily") void taskMapActions.update(pair.id, { prioGroup: pair.prioGroup });   // PS 1.73: that level was one task, now a group
     const taskId = crypto.randomUUID();
+    latestAddedId.current = taskId;
+    setRevealTask(null);
     const id = taskMapActions.add({
       id: taskId, title: v, type: sh.type, due, repeat: r?.repeat ?? null,
       order: (sh.type === "daily" && !sh.p1) || defaultRank ? undefined : at ? at.order : lv ? lv.order : sh.unranked ? orderForPriority(prio, prio.length + 1) : orderForPriority(ranked, sh.p1 ? groupSize + 1 : Math.min(o.place ?? max, max)),
@@ -2268,7 +2297,10 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
     setAdded((a) => ({ n: (a?.n ?? 0) + 1, last: v }));
     void Promise.resolve(id).then((x) => {
       if (typeof x !== "string") return;
-      showRow(x);
+      if (latestAddedId.current === taskId) {
+        latestAddedId.current = x;
+        showRow(x);
+      }
       // P1 vanish (4 Dec 2026): Undo takes back the add only while the task is still as it was added. Pressed later (Cmd+Z after
       // other things that have no Undo of their own), it deleted a task that had since been made Priority 1, renamed or ticked.
       const p1At = !!(at ? at.p1 : sh.p1);
@@ -2313,6 +2345,12 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
               <svg {...ICON} aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
               Added{added.n > 1 && <b className="num">{added.n}</b>}<i>{added.last}</i>
             </span>
+          )}
+          {revealTask && (
+            <button type="button" className="tm-ed-chip tm-add-reveal" onMouseDown={keep} onClick={() => {
+              onClose();
+              requestAnimationFrame(() => window.dispatchEvent(new CustomEvent("ps-open-task", { detail: revealTask })));
+            }}>Show task</button>
           )}
           <button type="button" className="tm-add-x" onMouseDown={keep} onClick={onClose} aria-label="Close" title="Close (Esc)">×</button>
         </div>
@@ -4246,6 +4284,7 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
         <PrioInput prio={tp} nl={nl} className="tm-ed-title" value={title} autoFocus onChange={(e) => setTitle(e.target.value)} aria-label="Task name"
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); save(); } }} />
         <textarea className="tm-ed-notes" value={notes} rows={2} onChange={(e) => setNotes(e.target.value)} placeholder="Notes" aria-label="Notes" />
+        <ResumeContextEditor task={d.id} />
         <div className="tm-ed-row">
           <div className="tm-ed-seg" role="radiogroup" aria-label="Task type">
             <DwellButton selected={kind === "once"} onPick={() => pick("once")}>One-off</DwellButton>

@@ -1,3 +1,4 @@
+import { ResumeContextEditor } from "./ResumeContextEditor";
 import { ClientTodoEditor } from "../clients/Tasks";
 // The developer's private to-do list. One place for everything, with a Reset button he presses himself.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -161,6 +162,7 @@ function BasicEditor({ d, clients, onDone }: { d: Doc<Todo>; clients: ClientOpt[
     <div className="td-edit" onKeyDown={key}>
       <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Task title" autoFocus />
       <textarea className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes (optional)" aria-label="Notes" />
+      <ResumeContextEditor task={d.id} />
       <div className="td-opts">
         <TypeToggle value={rule} onChange={(n) => setRule(n.kind === "repeat" && rule.kind !== "repeat" ? { ...n, from: due || todayISO() } : n)} />
         {type === "once" && (

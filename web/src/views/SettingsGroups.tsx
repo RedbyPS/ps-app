@@ -40,6 +40,7 @@ import { AccentPart, LookPicker, TypePart, WorkPart } from "../looks/AppearanceS
 import { ListTransparency } from "./ListTransparency";
 import { MouseTrailSettings } from "./MouseTrail";
 import { OverdueLookSettings } from "./OverdueLook";
+import { RoutineWidgetSettings } from "./Routines";
 import { PanelLookRow } from "./PanelLooks";
 import { AddButtonControls, ListBehaviourControls } from "./Completed";
 import { TypedPrioSwitch } from "./TypedPrio";
@@ -106,6 +107,9 @@ import { MinecraftEntry } from "./Minecraft";
 import { MAC_NOTE } from "../core/webtodo";
 import { PHONE_CONTROLS } from "../gos/PhoneRows";
 import { LowPowerMain, LowPowerPref, LowPowerStatus } from "./LowPowerButton";
+import type { ProductivityFeature } from "../core/productivity";
+import { productivityAccount } from "../productivityprefs";
+import { ProductivityChoice } from "./ProductivityChoices";
 
 // ---------- what the Tab list hands in (the volume, the task size slider, the time zone) ----------
 const GenContext = createContext<{ gen: GenProps; st: Settings } | null>(null);
@@ -207,7 +211,18 @@ function Looks({ p, part }: { p: RowProps; part: "look" | "accent" | "type" | "w
 const looks = (part: Parameters<typeof Looks>[0]["part"]) => (p: RowProps) => <Looks p={p} part={part} />;
 
 // ---------- every row ----------
+function ProductivitySetting({ e, id }: RowProps & { id: ProductivityFeature }) {
+  const s = useVault(), account = productivityAccount(s);
+  return account ? <SetRow e={e} open body={
+    <ProductivityChoice key={account} id={id} account={account} selected={settingsData(s).productivity?.[id]} />
+  } /> : null;
+}
+
 export const CONTROLS: Controls = {
+  "plan-today": (props) => <ProductivitySetting {...props} id="plan-today" />,
+  "map-blocks": (props) => <ProductivitySetting {...props} id="map-blocks" />,
+  "resume-context": (props) => <ProductivitySetting {...props} id="resume-context" />,
+  "smart-views": (props) => <ProductivitySetting {...props} id="smart-views" />,
   // PS 1.65 Settings assistant (views/AssistSettings.tsx)
   "assist-on": AssistOnRow, "assist-pop": AssistPopRow, "assist-ai": AssistAiRow, "assist-requests": AssistRequestsRow,
   // The phone's own rows (V1.47): GrapheneOS app and iPhone web app, gos/PhoneRows.tsx.
@@ -330,6 +345,7 @@ export const CONTROLS: Controls = {
     } />;
   },
   "accent": looks("accent"),
+  "routine-widget": block(() => <RoutineWidgetSettings />, false),
   "layout-text": looks("type"),
   "working-on": looks("work"),
   "mouse-trail": looks("trail"),

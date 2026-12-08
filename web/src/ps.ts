@@ -1,4 +1,4 @@
-import { routineCalendarDocs, routineSyncHealthy, saveRoutine, setRoutineMirrorSync } from "./routinewatch";
+import { routineCalendarDocs, routineSyncHealthy, saveRoutine, setRoutineMirrorSync, startMapBlock } from "./routinewatch";
 // PS, the Mac app. It runs this same code (built with `--mode ps`) inside a small native shell
 // (~/Projects/ps/mac) and shows only the To-do page. The shell also has a see-through window
 // that floats over every app while Tab is held; it shows the same task map, fed from here.
@@ -18,7 +18,7 @@ import { localMirrorOut, localOp, localSubscribe, setLocalMirror } from "./local
 import { __mirrorLoad, lock, nudge, put, reconnect, refreshGmail, remove, saveLocalCalendar, sb, setMirrorWriter, setPkgLog, setPsKeepOpen, setPsRememberHook, unlockRemembered, vaultStore, sync } from "./core/vault";
 import { calendarSnap, campaignStats, latestBrief, openReplies, settings, settingsData } from "./core/select";
 import { DIMX_COLORS, DIMX_FX, DIMX_SIZES, type ClientRec, type DimxItem, type DimxStyle, type Doc, type Goal, type Reply, type Settings, type TimelineItem, type Todo } from "./core/model";
-import { addTodo, approveSuggestion, awareDone, awareToList, awareUndone, suggestionToAware, suggestionToDimx, saveScreenTime, saveScreenLine, deleteTodo, dismissSuggestion, saveSettings, setReplyHandled, setTodoOrder, setWorkingOn, subtaskOp, toggleTodo, setTodoDone, setTodosDone, clearTodos, reviveTodos, buryTodos, restoreTodo, updateTodo, addMatchAddr, setMailRule, saveDraft, moveTasks, ungroupTasks, moveTaskToIdea, moveIdeaToTask, tidyMoves, setDnd, setJournal, saveTabLayout, saveRemind, savePhoneLayout } from "./core/actions";
+import { addTodo, saveResumeContext, approveSuggestion, awareDone, awareToList, awareUndone, suggestionToAware, suggestionToDimx, saveScreenTime, saveScreenLine, deleteTodo, dismissSuggestion, saveSettings, setReplyHandled, setTodoOrder, setWorkingOn, subtaskOp, toggleTodo, setTodoDone, setTodosDone, clearTodos, reviveTodos, buryTodos, restoreTodo, updateTodo, addMatchAddr, setMailRule, saveDraft, moveTasks, ungroupTasks, moveTaskToIdea, moveIdeaToTask, tidyMoves, setDnd, setJournal, saveTabLayout, saveRemind, savePhoneLayout } from "./core/actions";
 import { bridgeEndDay, cleanEod, cleanGateKey, eodGate, eodStore, undoEndDay } from "./endday";
 import { cleanDimxOp } from "./core/dimxmove";
 import { cleanMailRuleOp } from "./core/mailrules";
@@ -243,6 +243,10 @@ import { cleanEst, cleanTe } from "./core/timeest";
 import { cleanCheckEvery } from "./core/islandprogress";
 import { clockChange, clockWrite } from "./core/islandclock";
 import { sleepAccount, sleepLookPatch } from "./core/sleepmode";
+import { saveProductivityPreference } from "./productivityprefs";
+import { taskViewRequest } from "./taskviewwrites";
+import { PLAN_ACK, type PlanReply } from "./core/planbridge";
+import { taskViewWritable } from "./core/smartviews";
 import { dirCardMessage, runSquadOp, squadStore, squadView, startSquad } from "./squad/engine";
 import { boardWake, runBoardOp, startSquadBoard } from "./squad/board";
 import { setGymScreen } from "./squad/presence";
@@ -347,7 +351,9 @@ type W = Window & {
   __psUpdateReady?: boolean;
 };
 type ShellMsg = { type: "tick"; id: string; done?: boolean } | { type: "work"; id: string | null }
-  | { type: "meetingKeywordsSaved" | "routineSaved"; id: string; ok: boolean }
+  | { type: "meetingKeywordsSaved" | "routineSaved" | "productivitySaved"; id: string; ok: boolean }
+  | { type: "resumeContextWrite"; id: string; account: string; task: string; value: unknown; before: unknown }
+  | { type: "resumeContextSaved"; id: string; ok: boolean }
   | { type: "reorder"; ids: string[]; p1?: unknown; level?: unknown } | { type: "p1Style"; id: string } | { type: "looks"; patch: unknown } | { type: "tmScale"; v: number } | { type: "tmClockScale"; v: number }
   | { type: "update"; id: string; patch: Record<string, unknown>; onlyIf?: Record<string, unknown> } | { type: "remove"; id: string }
   | { type: "aware"; list: { id: string; text: string; createdAt: string }[] }
@@ -359,6 +365,7 @@ type ShellMsg = { type: "tick"; id: string; done?: boolean } | { type: "work"; i
   | { type: "timelines"; list: TimelineItem[] } | { type: "headline"; text: string } | { type: "sound"; tmSound?: number; tmMuted?: boolean }
   | { type: "add"; id?: string; title: string; due: string | null; kind: "once" | "daily"; order?: number; repeat?: unknown; p1?: unknown; clientId?: unknown; notes?: unknown; unranked?: unknown; prioGroup?: unknown; sqOn?: unknown; sqAnon?: unknown; group?: unknown; remind?: unknown; reminder?: unknown; est?: unknown; checkEvery?: unknown } | { type: "sync" } | { type: "tap"; on: boolean }
   | { type: "psSettings"; data: PsSettings }
+  | PlanReply
   | { type: "tab"; enabled: boolean; trusted: boolean; on: boolean }
   | { type: "waReply"; id: string } | { type: "mailOpen"; via: string }
   | { type: "remember"; username: string; auth: string; kek: string }
@@ -613,9 +620,12 @@ export function startPsOverlay() {
     apply(m) {
       if (protonShellMessage(m as { type?: string })) return;   // PS 1.65 Proton Mail through Bridge: the unread rows, a reply's answer (core/protonmail.ts)
       if (applyCrmFileReply(m as { type?: string })) return;
+      if (m.type === "resumeContextSaved") { window.dispatchEvent(new CustomEvent("ps-resume-context-saved", { detail: m })); return; }
       if (m.type === "routineSaved") { window.dispatchEvent(new CustomEvent("ps-routine-saved", { detail: m })); return; }
+      if (m.type === "productivitySaved") { window.dispatchEvent(new CustomEvent("ps-productivity-saved", { detail: m })); return; }
       if (m.type === "meetingKeywordsSaved") { window.dispatchEvent(new CustomEvent("ps-meeting-keywords-saved", { detail: m })); return; }
       if (apiOverlayMessage(m as { type?: string })) return;   // Settings, AI task API: the key, shown when asked (src/taskapi.ts)
+      if (m.type === PLAN_ACK) { window.dispatchEvent(new CustomEvent(PLAN_ACK, { detail: m })); return; }
       if (m.type === "tab") { tabState = { enabled: m.enabled, trusted: m.trusted }; settingsListeners.forEach((l) => l()); }
       else if (m.type === "mailOpen") requestMailOpen((m as { via?: unknown }).via);   // PS 1.61: the island's envelope or reply arrow: the email panel opens its newest email (core/mailopen.ts)
       else if (m.type === "waReply") requestWaReply((m as { id?: unknown }).id);   // a WhatsApp card's Reply: the reply box opens on that chat (core/wareplyopen.ts)
@@ -726,6 +736,14 @@ export function startPsBridge() {
       if (screenRelayMessage(m as { type?: string }, psPost)) return;
       if (secondOn && secondMessage(m as unknown as { type?: string })) return;   // Second Computer (src/second/store.ts), only while switched on, see sayOwner
       if (m.type === "sync") rewindActive();   // Tab held: active on this Mac now (Rewind, src/rewind.ts)
+      if (m.type === "resumeContextWrite") {
+        const { id, account, task, value, before } = m;
+        if (typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id) && typeof account === "string" && typeof task === "string") {
+          const reply = (ok: boolean) => psPost({ type: "resumeContextSaved", id, ok });
+          void saveResumeContext(account, task, value, before).then(() => reply(true), () => reply(false));
+        }
+        return;
+      }
       if (m.type === "mic") setMic(m);
       // A tick from the Tab list says which way since V1.34 (a repeat is harmless); the Dynamic Island still toggles.
       else if (m.type === "tick") void (typeof m.done === "boolean" ? setTodoDone(m.id, m.done) : toggleTodo(m.id));
@@ -739,6 +757,18 @@ export function startPsBridge() {
       else if (m.type === "p1Style" && typeof m.id === "string") void saveSettings({ tmP1Style: p1Design(m.id) });
       else if (m.type === "looks" && m.patch && typeof m.patch === "object") {
         const patch = m.patch as Record<string, unknown>;
+        if ("planTodayReload" in patch) {
+          const s = vaultStore.get();
+          if (taskViewWritable(s, settingsData(s), patch.planTodayReload, "plan-today")) {
+            last = ""; send();
+          }
+          return;
+        }
+        const taskView = taskViewRequest(patch, ack => {
+          // Publish the current account's state before the receipt, including after a rejected edit.
+          try { send(); } finally { psPost(ack); }
+        });
+        if (taskView) { void taskView.catch(() => {}); return; }
         if (patch.lowPower) lowPowerPatch(patch.lowPower);   // PS 1.65: the Tab list's Low power button or its Settings (src/lowpower.ts)
         // Follow-up Radar (Tab list): the developer's handled / snoozed marks, and a draft request (Rule Zero: a draft only).
         if (patch.radar && typeof patch.radar === "object") void saveSettings({ radar: tidyRadarState(patch.radar as RadarState) });
@@ -792,6 +822,20 @@ export function startPsBridge() {
         if (Array.isArray(patch.rules)) void saveSettings({ rules: cleanRules(patch.rules) });
         // The Meetings panel: a meeting taken off it or put back (applied to the newest copy), and its refresh button.
         { const o = cleanMeetHideOp(patch.meetHideOp); if (o) void saveSettings({ meetHidden: applyMeetHide(settingsData(vaultStore.get()).meetHidden, o) }); }
+        if (patch.productivityOp && typeof patch.productivityOp === "object") {
+          const request = patch.productivityOp as { account?: unknown; id?: unknown; choice?: unknown };
+          if (typeof request.id === "string" && /^[0-9a-f-]{36}$/.test(request.id) && typeof request.account === "string") {
+            const id = request.id;
+            const reply = (ok: boolean) => psPost({ type: "productivitySaved", id, ok });
+            void saveProductivityPreference(request.account, request.choice).then(() => reply(true), () => reply(false));
+          }
+        }
+        if (patch.mapStart && typeof patch.mapStart === "object") {
+          const request = patch.mapStart as { account?: unknown; id?: unknown };
+          if (typeof request.account === "string" && typeof request.id === "string") {
+            void startMapBlock(request.account, request.id).catch(() => {});
+          }
+        }
         if (patch.routineOp && typeof patch.routineOp === "object") {
           const request = patch.routineOp as { account?: unknown; id?: unknown; value?: unknown };
           if (typeof request.id === "string" && /^[0-9a-f-]{36}$/.test(request.id) && typeof request.account === "string") {
@@ -1164,7 +1208,7 @@ export function startPsBridge() {
   startChkWatch(psPost);   // the Checklist reminder's clock: DO YOUR CHECKLIST on the Mac's card (src/chkwatch.ts, core/chkremind.ts, PS 1.65)
   setLocalCalReader((ask, session) => psPost({ type: "localCal", op: "read", ask, session }), () => psPost({ type: "localCal", op: "off" }));
   startCalRefresh();   // asks for the calendar every 2 minutes and on wake; the server reads Google every minute (src/calrefresh.ts)
-  startIsland(psPost);   // the Dynamic Island under the notch (src/island.ts)
+  startIsland(psPost, "mac");   // the Dynamic Island under the notch (src/island.ts)
   startDayCount(psPost, "mac");   // PS 1.70 the day countdown: End day now? and the reminders out of the island (src/daycount.ts, ps-mac DayCountdown.swift)
   startPomodoro(() => islandNow());   // Pomodoro (src/pomodoro.ts): each phase saved as it ends, the island told at once
   // Second Computer (src/second/store.ts): started and stopped by sayOwner above, by its switch.

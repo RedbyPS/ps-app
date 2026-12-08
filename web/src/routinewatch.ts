@@ -1,4 +1,4 @@
-import { saveSettings } from "./core/actions";
+import { saveSettings, setWorkingOn } from "./core/actions";
 import { calUse } from "./core/calpick";
 import { reminderCalendars } from "./core/calfeeds";
 import { calendarReadIsCurrent, calStatus } from "./core/calstatus";
@@ -7,7 +7,8 @@ import type { FitWorkout } from "./core/fitness";
 import { shortHash } from "./core/meetalerts";
 import { hiddenKeys, meetKey } from "./core/meethide";
 import { onRedProject } from "./core/project";
-import { cleanRoutineOp, loggedWorkoutDay, routineDay, routineNotices, unnamedTutors, workoutRoutineNotices } from "./core/routines";
+import { cleanRoutineOp, loggedWorkoutDay, routineBlockPatch, routineDay, routineEditAllowed, routineNotices, unnamedTutors, visibleRoutineBlocks, workoutRoutineNotices } from "./core/routines";
+import { productivityOn } from "./core/productivity";
 import { calendarDocs, settingsData, tabLayout } from "./core/select";
 import { DEVICE_TZ, validTz } from "./core/tz";
 import { vaultStore, type Snapshot } from "./core/vault";
@@ -57,15 +58,28 @@ export async function saveRoutine(account: string, value: unknown) {
   const op = cleanRoutineOp(value), s = vaultStore.get();
   if (!op || s.status !== "unlocked" || s.role !== "owner" || s.userId !== account) throw new Error("Routine could not be saved.");
   await saveSettings((current) => {
+    if (!routineEditAllowed(current ?? {}, op)) throw new Error("Map time blocks are off.");
+    if (op.type === "appearance") return op.patch;
     if (op.type === "label") {
       const labels = { ...current?.routineLessons };
       if (op.label === null) delete labels[op.key]; else labels[op.key] = op.label;
       return { routineLessons: labels };
     }
-    const blocks = { ...current?.routineBlocks };
-    if (op.block === null) delete blocks[op.id]; else blocks[op.id] = op.block;
-    return { routineBlocks: blocks };
+    return routineBlockPatch(current ?? {}, op);
   }, account);
+}
+
+export async function startMapBlock(account: string, id: string) {
+  const allowed = (s: Snapshot, expectedTask?: string) => {
+    const st = settingsData(s), blocks = visibleRoutineBlocks(st), block = Object.hasOwn(blocks, id) ? blocks[id] : null;
+    if (s.status !== "unlocked" || s.role !== "owner" || s.userId !== account || !productivityOn(st, "map-blocks")) return null;
+    return block?.kind === "task" && block.taskId && (!expectedTask || block.taskId === expectedTask) ? block.taskId : null;
+  };
+  const taskId = allowed(vaultStore.get());
+  if (!taskId) throw new Error("This task block is unavailable.");
+  await setWorkingOn(taskId, true, { account, check: () => {
+    if (!allowed(vaultStore.get(), taskId)) throw new Error("This task block is unavailable.");
+  } });
 }
 
 const storageKey = (account: string, channel: string) => `ps.routines.${channel}.${shortHash(account)}`;

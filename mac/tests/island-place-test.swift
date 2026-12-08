@@ -177,6 +177,38 @@ let edgeNotch = IslandPlace.clamp(CGPoint(x: red.notchLeft - 165, y: 2000), red,
 check("notch-touching-edge-stays-below", edgeNotch.y + 17 <= 1112 - red.notchH, "\(edgeNotch)")
 let rightOfNotch = IslandPlace.clamp(CGPoint(x: 1710, y: 2000), red, pillW: 330, pillH: 34)
 check("notch-strip-right-side", near(rightOfNotch.y + 17, 1112 - tg) && near(rightOfNotch.x + 165, 1710 - eg), "\(rightOfNotch)")
+// A notched 13-inch layout. The resting pill fits beside the camera, but centred expansion crosses it.
+let air = IslandGeo.make(frame: CGRect(x: 2000, y: -40, width: 1470, height: 956),
+                         visible: CGRect(x: 2000, y: -40, width: 1470, height: 924),
+                         inset: 32, left: CGRect(x: 0, y: 924, width: 641, height: 32),
+                         right: CGRect(x: 829, y: 924, width: 641, height: 32))
+for (pillW, pillH, openW) in [(CGFloat(330), CGFloat(34), CGFloat(400)), (270, 28, 380)] {
+  for isLeft in [true, false] {
+    let safeX = isLeft ? air.notchLeft - IslandPlace.notchGap : air.notchLeft + air.notchW + IslandPlace.notchGap
+    let center = CGPoint(x: safeX + (isLeft ? -pillW / 2 : pillW / 2), y: air.frame.maxY - tg - pillH / 2)
+    let layout = IslandPlace.layout(center, air, pillH: pillH, up: false)
+    let closed = IslandPlace.movedShape(anchor: layout.anchor, w: pillW, h: pillH, pillW: pillW, pillH: pillH, up: false)
+    check("notch-expansion-keeps-closed-spot-\(pillW)-\(isLeft)", near(layout.frame.minX + closed.midX, center.x) &&
+          near(layout.frame.maxY - closed.midY, center.y))
+    let desired = IslandPlace.movedShape(anchor: layout.anchor, w: openW, h: 180, pillW: pillW, pillH: pillH, up: false)
+    let open = IslandPlace.avoidNotch(desired, in: layout, on: air)
+    let openEdge = layout.frame.minX + (isLeft ? open.maxX : open.minX)
+    check("notch-expansion-moves-sideways-\(pillW)-\(isLeft)", near(openEdge, safeX) && near(open.minY, desired.minY) &&
+          near(open.height, desired.height) && inside(open, CGRect(x: 0, y: 0, width: W, height: H)))
+    check("notch-expansion-still-holds-pointer-\(pillW)-\(isLeft)", open.contains(layout.anchor))
+    var below = desired
+    below.origin.y = 80
+    check("notch-expansion-below-camera-unchanged-\(pillW)-\(isLeft)", IslandPlace.avoidNotch(below, in: layout, on: air) == below)
+  }
+}
+let noSideWindow = IslandPlace.Layout(frame: CGRect(x: air.centerX - W / 2, y: air.frame.maxY - H, width: W, height: H),
+                                      anchor: CGPoint(x: W / 2, y: 25))
+let wide = CGRect(x: 40, y: 8, width: 400, height: 160)
+let clearBelow = IslandPlace.avoidNotch(wide, in: noSideWindow, on: air)
+check("notch-expansion-with-no-side-space-drops-below", clearBelow.minY == air.notchH + IslandPlace.notchGap &&
+      clearBelow.width == wide.width && clearBelow.height == wide.height)
+check("notch-expansion-no-camera-unchanged", IslandPlace.avoidNotch(wide, in: noSideWindow, on: plain) == wide)
+
 // Full screen (menu bar hidden) or not: the same spot, the same place.
 check("moved-same-in-full-screen", IslandPlace.moved(CGPoint(x: 0, y: 1), red, pillW: 330, pillH: 34) == IslandPlace.moved(CGPoint(x: 0, y: 1), redFull, pillW: 330, pillH: 34))
 // A second display left of the main one: the corners of that screen.

@@ -4,6 +4,7 @@ import type { CalEvent, CalendarSnap } from "../src/core/model.ts";
 import { cleanRoutineOp, loggedWorkoutDay, preplyTutor, routineChanges, routineNotices, routineOccurrences, unnamedTutors, upcomingRoutines, workoutRoutineNotices } from "../src/core/routines.ts";
 import type { FitWorkout } from "../src/core/fitness.ts";
 import { mergeSettings } from "../src/core/cardsync.ts";
+import { routineWidgetAppearance } from "../src/core/routineappearance.ts";
 
 const at = "2026-12-08T08:00:00Z", now = Date.parse(at);
 const name = "Preply lesson - Fictional Tutor";
@@ -15,6 +16,19 @@ const event = (day: number, time = "10:00", id = `lesson-${day}`): CalEvent => (
 });
 const snap = (events: CalEvent[], stamp = at): CalendarSnap =>
   ({ account: "example", at: stamp, from: "2026-12-01T00:00:00Z", to: "2026-12-30T00:00:00Z", events });
+
+test("routine widget appearance defaults to the theme, checks edited fields and keeps independent sync changes", () => {
+  assert.deepEqual(routineWidgetAppearance({}), { routineWidgetColour: null, routineWidgetEffect: "none" });
+  assert.deepEqual(cleanRoutineOp({ type: "appearance", patch: { routineWidgetColour: "#ABC", routineWidgetEffect: "sparkles", privateMode: true } }),
+    { type: "appearance", patch: { routineWidgetColour: "#AABBCC", routineWidgetEffect: "sparkles" } });
+  assert.equal(cleanRoutineOp({ type: "appearance", patch: { routineWidgetColour: "url(example)", routineWidgetEffect: "unknown" } }), null);
+  const merged = mergeSettings(
+    { routineWidgetColour: null } as never,
+    { routineWidgetColour: "#112233", routineWidgetEffect: "shimmer" } as never,
+    new Set(["routineWidgetColour"]),
+  );
+  assert.deepEqual(routineWidgetAppearance(merged), { routineWidgetColour: null, routineWidgetEffect: "shimmer" });
+});
 
 test("asks once per normalized tutor including existing bookings, without treating other calendar traffic as lessons", () => {
   assert.equal(preplyTutor("Preply lesson \u2014  FICTIONAL  TUTOR ")?.key, tutor.key);

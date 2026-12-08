@@ -1,6 +1,6 @@
 // Quick add (core/quickadd.ts): Priority 2 by default, one add per key press, no double adds, the draft.
 import assert from "node:assert/strict";
-import { addDraft, addGate, addShape, cleanTitle, enterAction, quickDefaults, revealBy } from "../src/core/quickadd.ts";
+import { addDraft, addGate, addShape, cleanTitle, enterAction, quickDefaults } from "../src/core/quickadd.ts";
 
 let n = 0;
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log("ok -", name); };
@@ -65,12 +65,5 @@ ok("the draft survives a close", () => {
   assert.equal(addDraft.get(), "half typed");
   addDraft.set("");
   assert.equal(addDraft.get(), "");
-});
-ok("the new row is scrolled into the band still visible above the sheet", () => {
-  const view = { top: 60, bottom: 400 };
-  assert.equal(revealBy({ top: 100, bottom: 150 }, view), 0, "already in view");
-  assert.equal(revealBy({ top: 500, bottom: 550 }, view), 550 - 388, "under the sheet: scroll down");
-  assert.equal(revealBy({ top: 20, bottom: 70 }, view), 20 - 72, "above the top: scroll up");
-  assert.equal(revealBy({ top: 500, bottom: 900 }, view), 0, "taller than the band: leave it");
 });
 console.log(`quickadd: ${n} passed`);

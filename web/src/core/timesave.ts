@@ -24,39 +24,40 @@ export function estOn(s: Snapshot = vaultStore.get()): boolean {
 }
 const zone = (s: Snapshot) => overdueZone(settingsData(s).tmHomeTz);
 
-let lane: Promise<unknown> = Promise.resolve();
-/** One write at a time, each on the newest copy. Errors are swallowed: a lost note is retried by nothing, and never breaks a tick. */
-function inLane(job: () => Promise<void>): Promise<void> {
-  const p = lane.then(job).catch(() => {});
-  lane = p;
-  return p;
+let lane: Promise<void> = Promise.resolve();
+/** Background timing is best effort. An explicit planner save also confirms its clock write. */
+function inLane(job: () => Promise<void>, confirm = false): Promise<void> {
+  const p = lane.then(job);
+  lane = p.catch(() => {});
+  return confirm ? p : lane;
 }
 
-async function writeLive(s: Snapshot, live: T.TLive, ids: string[]) {
+async function writeLive(s: Snapshot, live: T.TLive, ids: string[], expectedAccount?: string) {
   const id = T.teRecId(s.userId!, "live");
   const now = Date.now();
   const exists = (tid: string) => { const d = s.docs.get(tid); return !!d && d.kind === "todo" && !(d.data as Todo).clearedAt; };
-  await put(T.TE_KIND, T.dropGone(T.pruneLive(live, now), exists, now), { id, ws: null });
-  for (const old of ids) if (old !== id) await remove(old);   // a copy under another id (never expected, kept tidy)
+  await put(T.TE_KIND, T.dropGone(T.pruneLive(live, now), exists, now), { id, ws: null, expectedAccount });
+  for (const old of ids) if (old !== id) await remove(old, expectedAccount);   // a copy under another id (never expected, kept tidy)
 }
 /** Change the live record: `f` gets the newest one and gives back the new one, or null for no change. */
-function changeLive(f: (l: T.TLive, s: Snapshot) => T.TLive | null, account = vaultStore.get().userId): Promise<void> {
+function changeLive(f: (l: T.TLive, s: Snapshot) => T.TLive | null, account = vaultStore.get().userId, check?: () => void): Promise<void> {
   return inLane(async () => {
+    check?.();
     const s = vaultStore.get();
     if (s.userId !== account || !trackOn(s)) return;
     const { live, liveIds } = T.foldTime(docs(T.TE_KIND, null));
     const next = f(live, s);
-    if (next) await writeLive(s, next, liveIds);
-  });
+    if (next) await writeLive(s, next, liveIds, check ? account ?? undefined : undefined);
+  }, !!check);
 }
 
 /** Working on, or Start: the task's clock starts (already running: nothing). */
-export function clockStart(id: string, title?: string, account?: string): Promise<void> {
+export function clockStart(id: string, title?: string, account?: string, check?: () => void): Promise<void> {
   return changeLive((l, s) => {
     const d = s.docs.get(id);
     if (!d || d.kind !== "todo" || (d.data as Todo).done || (d.data as Todo).clearedAt) return null;
     return T.startClock(l, id, title ?? (d.data as Todo).title, Date.now());
-  }, account);
+  }, account, check);
 }
 /** Working on taken off, or Stop. */
 export function clockStop(id: string, account?: string): Promise<void> {

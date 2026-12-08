@@ -1,4 +1,5 @@
 // Everything that changes data goes through here, so views stay simple.
+import { resumeEdit } from "./resumecontext";
 import type { Approval, AwareItem, ClientRec, CTask, DimxZone, Doc, Draft, Meeting, Payment, Reply, Pipeline, Preview, Project, ProjectPrivate, ProjectType, Settings, Suggestion, Tick, Todo, Update, WsMeta , ProjectDoc, Agenda, JournalEntry, Quote, Note, ScreenTimeApp, ScreenTimeDay, ScreenTimeDevice, StLine, TaskGroup } from "./model";
 import { DEFAULT_SETTINGS, newProject, stagesFor, uid, workingIdsOf } from "./model";
 import { workingNext } from "./islandwork";
@@ -21,7 +22,7 @@ import { tickParentSubs, withSubOp, type SubOp } from "./subtasks";
 import { nextApps, planSplit } from "./screentime";
 import { planLines, toHours, type Timeline } from "./stline";
 import { isUnseen, mergeReply, remindPatch } from "./mailcards";
-import { mergeSettings, settingsWrite, settingsMergeBase, changedSettings } from "./cardsync";
+import { mergeSettings, settingsWrite, settingsMergeBase, changedSettings, privateSettingsBase } from "./cardsync";
 import { carrySettings } from "./keepunknown";
 import { cleanRuleEntry, mergeSender, setRule, type MailSender, type RuleList } from "./mailrules";
 import { addToLog, DAY_ENDS_DEFAULT, mergeDayLog, workDayOf, type DayLog } from "./daylog";
@@ -54,7 +55,9 @@ setMerger("settings", (a, b, original) => {
   const local = a as Settings, remote = b as Settings, old = original as Settings | undefined;
   const known = settingsDirty();
   const changed = known?.size ? known : old ? changedSettings(old, local) : known;
-  const out = mergeSettings(local, remote, changed, settingsBase() ?? old as unknown as Record<string, unknown>);
+  // Use the vault's decrypted original for routine contents. The legacy browser
+  // settings base holds only the other merge fields.
+  const out = mergeSettings(local, remote, changed, { ...(old as unknown as Record<string, unknown>), ...settingsBase() });
   rebase(remote);
   return out;
 });
@@ -75,6 +78,8 @@ setMerger("ttime", (a, b) => {
 // fired back to back (eg Dimension X moving a card onto Urgent: aware, then dimx) would each
 // start from the old settings and the second would undo the first.
 let settingsLane: Promise<unknown> = Promise.resolve();
+/** Await settings edits already requested, including a feature being switched off. */
+export const pendingSettings = () => settingsLane;
 function firstDownload(ms = 20_000): Promise<void> {
   return new Promise((done) => {
     if (vaultStore.get().lastSync) return done();
@@ -137,15 +142,24 @@ function noteDirty(keys: string[], sentBefore: boolean, before?: Settings) {
   try { localStorage.setItem(DIRTY_KEY, JSON.stringify([...d])); } catch { /* in memory only */ }
 }
 const BASE_KEY = "ps.settingsBase";
+function storageSettingsBase(value: Record<string, unknown>) {
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !privateSettingsBase(key)));
+}
 let base: Record<string, unknown> | null = null;
 function settingsBase(): Record<string, unknown> | undefined {
-  if (!base) { try { const v = JSON.parse(localStorage.getItem(BASE_KEY) || "null"); if (v && typeof v === "object" && !Array.isArray(v)) base = v; } catch { /* no storage */ } }
+  if (!base) {
+    try {
+      const v = JSON.parse(localStorage.getItem(BASE_KEY) || "null");
+      if (v && typeof v === "object" && !Array.isArray(v)) setBase(v);
+    } catch { /* no storage */ }
+  }
   return base ?? undefined;
 }
 function setBase(b: Record<string, unknown>) {
-  base = b;
-  try { localStorage.setItem(BASE_KEY, JSON.stringify(b)); } catch { /* in memory only */ }
+  base = storageSettingsBase(b);
+  try { localStorage.setItem(BASE_KEY, JSON.stringify(base)); } catch { /* in memory only */ }
 }
+if (typeof localStorage !== "undefined") settingsBase();
 /** The server's copy was just merged in: it is the base for the next merge (what it removed since is then removed). */
 function rebase(remote: Settings) {
   const b = settingsBase();
@@ -677,7 +691,14 @@ export async function setLevelTag(id: string, prioGroup: string | null) {
   const d = doc<Todo>(id);
   if (d && (d.data.prioGroup ?? null) !== prioGroup) await put<Todo>("todo", { ...d.data, prioGroup }, { id, ws: null });
 }
-export async function updateTodo(id: string, patch: Partial<Todo>, onlyIf?: Partial<Todo>) {
+export async function saveResumeContext(account: string, task: string, value: unknown, before: unknown) {
+  const s = vaultStore.get();
+  const edit = resumeEdit(s, settings(s)?.data ?? {}, account, task, value, before);
+  if (!edit) throw new Error("The task or account changed.");
+  await put<Todo>("todo", { ...edit.doc.data, resumeContext: edit.context }, { id: task, ws: null, expectedAccount: account });
+}
+
+export async function updateTodo(id: string, patch: Partial<Todo>, onlyIf?: Partial<Todo>, expectedAccount?: string) {
   const d = doc<Todo>(id);
   if (!d || d.kind !== "todo" || d.ws !== null) return;
   if (onlyIf) {
@@ -688,7 +709,7 @@ export async function updateTodo(id: string, patch: Partial<Todo>, onlyIf?: Part
     }
     patch = safe;
   }
-  if (Object.keys(patch).length) await put<Todo>("todo", { ...d.data, ...patch }, { id, ws: null });
+  if (Object.keys(patch).length) await put<Todo>("todo", { ...d.data, ...patch }, { id, ws: null, expectedAccount });
 }
 
 let taskCompletion = Promise.resolve();
@@ -780,15 +801,21 @@ function inDimxLane(f: () => Promise<void>): Promise<void> {
   dimxLane = p.catch(() => {});
   return p;
 }
+type TaskWriteGuard = { account: string; check: () => void };
 /** A task (or an AI Inbox task) becomes an idea card in `zone` at `index` (counted in that band). */
-export function moveTaskToIdea(id: string, zone: DimxZone, index: number): Promise<void> {
+export function moveTaskToIdea(id: string, zone: DimxZone, index: number, guard?: TaskWriteGuard): Promise<void> {
   return inDimxLane(async () => {
+    guard?.check();
     const t = doc<Todo>(id), st = settings(vaultStore.get())?.data;
     if (!t || t.kind !== "todo" || !st) return;   // gone already: the same move ran before
-    const dimx = st.dimx || [];
-    const next = taskToIdea(dimx, { id, title: t.data.title }, zone, index, now());
-    if (next !== dimx) await saveSettings({ dimx: next });
-    await deleteTodo(id, { moved: true });
+    await saveSettings(cur => {
+      guard?.check();
+      const dimx = cur?.dimx ?? [];
+      const next = taskToIdea(dimx, { id, title: t.data.title }, zone, index, now());
+      return next === dimx ? null : { dimx: next };
+    }, guard?.account);
+    await deleteTodo(id, { moved: true, account: guard?.account });
+    if (guard && vaultStore.get().userId !== guard.account) return;
     void noteDimxMove(id, t.data.title);
     await tidyNow();
   });
@@ -819,10 +846,10 @@ async function tidyNow() {
 }
 
 /** moved: the task is leaving for Dimension X, which is one move (noted by noteDimxMove), not also a delete. */
-export async function deleteTodo(id: string, o: { moved?: boolean } = {}) {
+export async function deleteTodo(id: string, o: { moved?: boolean; account?: string } = {}) {
   await todoAddLane;
   const d = doc<Todo>(id);
-  await remove(id);
+  await remove(id, o.account);
   if (d?.data && !d.data.example && !o.moved) void logTaskEvent("deleted", { id, title: d.data.title, p1: d.data.p1, clientId: d.data.clientId });
 }
 
@@ -1332,11 +1359,12 @@ export function liveNotes() { return notes(vaultStore.get()).live; }
 
 // ---------- the task the developer is working on right now ----------
 /** Toggle Working on, explicitly Start or Stop one task, or clear them all. */
-export async function setWorkingOn(id: string | null, active?: boolean) {
+export async function setWorkingOn(id: string | null, active?: boolean, guard?: TaskWriteGuard) {
   const account = vaultStore.get().userId;
   if (!account) return;
   let start: boolean | undefined;
   await saveSettings((current) => {
+    guard?.check();
     const snapshot = vaultStore.get();
     if (snapshot.status !== "unlocked" || snapshot.userId !== account) return null;
     if (id === null) return { workingIds: [], workingOn: null };
@@ -1349,10 +1377,10 @@ export async function setWorkingOn(id: string | null, active?: boolean) {
     }
     const next = workingNext(ids, id, start, active);   // core/islandwork.ts (tests/islandwork.test.ts)
     return { workingIds: next, workingOn: next[0] ?? null };
-  });
+  }, guard?.account);
   if (vaultStore.get().userId !== account) return;
   if (id === null) await clockStopAll(account);
-  else if (start === true) await clockStart(id, undefined, account);
+  else if (start === true) await clockStart(id, undefined, account, guard?.check);
   else if (start === false) await clockStop(id, account);
 }
 

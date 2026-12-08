@@ -3,6 +3,8 @@
 // in ps-mac WelcomeBackCore.swift; this file holds the person's setting and which tasks count as "working on".
 // Pure: no vault, no clock.
 import type { Doc, Settings, Todo } from "./model";
+import { productivityOn } from "./productivity.ts";
+import { openPrivateTodo, resumeContext, type ResumeContext } from "./resumecontext.ts";
 import { PRIVATE_TITLE } from "./island.ts";
 
 export interface WelcomePrefs { on: boolean; minutes: number }
@@ -29,15 +31,16 @@ export function welcomePrefs(v: unknown): WelcomePrefs {
   };
 }
 
-export interface WelcomeTask { id: string; title: string }
-export interface WelcomeIn { on: boolean; minutes: number; tasks: WelcomeTask[] }
+export interface WelcomeTask { id: string; title: string; context?: ResumeContext }
+export interface WelcomeIn { on: boolean; minutes: number; contextOn: boolean; tasks: WelcomeTask[] }
 
 const clip = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 120);
 
 /** The tasks the person was working on: the ones marked "working on" (in the order they were marked) that are still open,
  *  in the list and not cleared by a reset, up to six. Nothing marked: no list, so no Welcome back (nothing to tick).
  *  Private mode: the names stay hidden (the same label as the island's). */
-export function welcomeTasks(todos: Doc<Todo>[], settings: Partial<Settings>, priv: boolean): WelcomeTask[] {
+export function welcomeTasks(todos: Doc<Todo>[], settings: Partial<Settings>, priv: boolean, active?: string): WelcomeTask[] {
+  const contextOn = !priv && !!active && productivityOn(settings, "resume-context");
   const byId = new Map(todos.map((d) => [d.id, d]));
   const ids = settings.workingIds ?? (settings.workingOn ? [settings.workingOn] : []);
   const out: WelcomeTask[] = [], seen = new Set<string>();
@@ -45,16 +48,18 @@ export function welcomeTasks(todos: Doc<Todo>[], settings: Partial<Settings>, pr
     const d = byId.get(id);
     if (!d || seen.has(id) || d.data.done || d.data.clearedAt) continue;
     seen.add(id);
-    out.push({ id, title: priv ? PRIVATE_TITLE : clip(d.data.title || "") || "Untitled task" });
+    const context = contextOn && active === id && openPrivateTodo(d) ? resumeContext(d.data.resumeContext) : null;
+    out.push({ id, ...(context ? { context } : {}), title: priv ? PRIVATE_TITLE : clip(d.data.title || "") || "Untitled task" });
     if (out.length >= WELCOME_MAX_TASKS) break;
   }
   return out;
 }
 
 /** What the island is told about Welcome back. */
-export function welcomeIsland(todos: Doc<Todo>[], settings: Partial<Settings>, priv: boolean): WelcomeIn {
+export function welcomeIsland(todos: Doc<Todo>[], settings: Partial<Settings>, priv: boolean, active?: string): WelcomeIn {
   const p = welcomePrefs(settings.welcomeBack);
-  return { on: p.on, minutes: p.minutes, tasks: p.on ? welcomeTasks(todos, settings, priv) : [] };
+  const tasks = p.on ? welcomeTasks(todos, settings, priv, active) : [];
+  return { ...p, tasks, contextOn: tasks.some((task) => !!task.context) };
 }
 
 /** Done on the panel: the ids ticked there, as the Mac sent them (a JSON list). Only tasks the island was told about and

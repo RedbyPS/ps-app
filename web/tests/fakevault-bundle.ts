@@ -2,12 +2,14 @@
 // only the vault's storage swapped for an in memory stand in (no keys, no network). Set up globals (window, localStorage,
 // document, a fixed clock) before calling bundle(). FICTIONAL data only.
 import { build } from "esbuild";
-import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const root = new URL("..", import.meta.url).pathname;
+const localRegistry = join(root, "core-root/features.json");
+const registry = existsSync(localRegistry) ? localRegistry : join(root, "../features.json");
 
 /** lines: export lines for the entry, with ROOT standing for the repo root ("export { x } from ROOT/src/y.ts"). The stand in
  *  vault is exported as V (V.load(docs, extra), V.F: the snapshot, put count, failPuts, failKind). */
@@ -60,7 +62,7 @@ ${names.filter((x) => !mine.has(x)).map((x) => `export function ${x}() { return 
     loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
     define: { "import.meta.env": JSON.stringify({ MODE: "test", DEV: false, BASE_URL: "/client/", VITE_SB_URL: "https://fixture.invalid", VITE_SB_KEY: "fixture" }),
       __PS_VERSION__: JSON.stringify({ name: "V1.80", build: "fixture" }),
-      __PS_BUILD__: JSON.stringify({ flavour: null, core: null, layer: null, profile: null, features: JSON.parse(readFileSync(join(root, "core-root/features.json"), "utf8")).features, version: null, own: null }),
+      __PS_BUILD__: JSON.stringify({ flavour: null, core: null, layer: null, profile: null, features: JSON.parse(readFileSync(registry, "utf8")).features, version: null, own: null }),
       __PS_WHATSNEW__: JSON.stringify([]), __WEB_SRC__: '""', __WEB_BUILT__: '""' },
   });
   return import(pathToFileURL(out).href);

@@ -1,3 +1,4 @@
+import { ResumeContextEditor } from "../views/ResumeContextEditor";
 // The Tasks column of the Clients screen (PS 1.73): the project's tasks, which are ordinary to-do tasks with the client on them,
 // so ticking one here ticks it in the list too. Each lands in the normal list by itself on its day at the day end (the developer's rules,
 // core/clientwork.ts): weekday chips for repeating ones, a date for one day ones, a deadline with its own do date, P1.
@@ -343,6 +344,7 @@ function TaskBox({ d, priority, max, day, endHm, call, onClose, say, onReminder,
       <Schedule d={dr} set={setDr} call={call} />
       <Priority d={dr} set={setDr} max={max} />
       <label>Notes<textarea className="clw-inp" rows={2} value={notes} maxLength={20_000} onChange={(e) => setNotes(e.target.value)} /></label>
+      <ResumeContextEditor task={d.id} />
       <AddTime title={dr.title} est={est} setEst={setEst} every={every} setEvery={setEvery} label="clw-adv-label" rowCls="clw-adv-row" />
       <button type="button" className="clw-btn sm" onClick={() => { if (embedded) onReminder(); else void close(() => { onClose(); onReminder(); }); }}>{reminderWords(!!reminder)}</button>
       <div className="clw-land">{comesInWords(preview, day, endHm)}</div>

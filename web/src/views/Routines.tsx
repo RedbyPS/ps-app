@@ -1,16 +1,23 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { calRefreshIfStale } from "../calrefresh";
+import { addGoogleMapEvent } from "../core/google-map-event";
+import { productivityOn } from "../core/productivity";
+import { workingIdsOf } from "../core/model";
+import { cleanEst } from "../core/timeest";
 import { calStatus } from "../core/calstatus";
 import { dndMutes } from "../core/dnd";
 import { shortHash } from "../core/meetalerts";
-import { cleanRoutineOp, routineDay, routineDayStart, routineOccurrences, routineWeekday, shiftRoutineDay, unnamedTutors, upcomingRoutines, type RoutineBlock, type RoutineOp } from "../core/routines";
-import { settingsData } from "../core/select";
+import { blockOnDay, cleanRoutineOp, mapAvailability, mapColumns, mapFormCopy, mapOccurrences, routineDay, routineDayStart, routineEditAllowed, routineOccurrences, routineWeekday, shiftRoutineDay, unnamedTutors, upcomingRoutines, visibleRoutineBlocks, type GoogleMapCopy, type RoutineBlock, type RoutineOp } from "../core/routines";
+import { ROUTINE_WIDGET_EFFECTS, routineWidgetAppearance, type RoutineWidgetAppearance } from "../core/routineappearance";
+import { settingsData, todos } from "../core/select";
 import { wall } from "../core/tz";
-import type { Snapshot } from "../core/vault";
+import { vaultStore, type Snapshot } from "../core/vault";
 import { psInOverlay, psPost, psSleepAccountNow } from "../ps";
-import { markRoutine, noticesFor, routineSources, routineZone, saveRoutine, seenRoutine } from "../routinewatch";
+import { markRoutine, noticesFor, routineSources, routineZone, saveRoutine, seenRoutine, startMapBlock } from "../routinewatch";
 import { Icon, useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
+import { useLpAsleep } from "../lowpower";
+import { ColorWheel } from "./ColorWheel";
 import { DatePicker } from "./DatePicker";
 import "./routines.css";
 
@@ -18,10 +25,10 @@ export const ROUTINE_MAP_EVENT = "ps:open-routine-map";
 export const openRoutineMap = (anchor?: HTMLElement) => window.dispatchEvent(new CustomEvent(ROUTINE_MAP_EVENT, { cancelable: true, detail: anchor }));
 
 const accountOf = (s: Snapshot) => s.status === "unlocked" && s.role === "owner" ? (psInOverlay() ? psSleepAccountNow() : s.userId) : null;
-async function apply(s: Snapshot, op: RoutineOp) {
-  const account = accountOf(s);
+async function apply(s: Snapshot, op: RoutineOp, account = accountOf(s)) {
   const value = cleanRoutineOp(op);
-  if (!account || !value) throw new Error("Enter a name and a valid time.");
+  const current = vaultStore.get();
+  if (!account || account !== accountOf(current) || !value || !routineEditAllowed(settingsData(current), value)) throw new Error("Routine could not be saved.");
   if (psInOverlay()) {
     const id = crypto.randomUUID();
     return new Promise<void>((resolve, reject) => {
@@ -62,8 +69,28 @@ function leftText(ms: number) {
   return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ""}`;
 }
 
+function widgetSurface(look: RoutineWidgetAppearance, active: boolean) {
+  return {
+    "data-effect": look.routineWidgetEffect,
+    "data-moving": active ? "yes" : "no",
+    style: look.routineWidgetColour
+      ? { "--rt-accent": look.routineWidgetColour, "--rt-ink": "var(--k-fg, #fff)" } as CSSProperties
+      : undefined,
+  };
+}
+
+function WidgetFace({ time, detail, following, slide }: { time: string; detail: string; following?: string; slide?: string }) {
+  return <>
+    <span className="rt-widget-head"><Icon name="cal" size={14} /> Routines <span aria-hidden="true">↗</span></span>
+    <span className="rt-widget-time num" key={slide}>{time}</span>
+    <span className="rt-widget-detail">{detail}</span>
+    {following && <span className="rt-widget-follow">Next · {following}</span>}
+  </>;
+}
+
 export function RoutinesWidget({ active }: { active: boolean }) {
   const s = useVault(), st = settingsData(s), account = accountOf(s), now = useRoutineClock(active);
+  const backgroundsAsleep = useLpAsleep("backgrounds");
   useSyncExternalStore(calStatus.subscribe, calStatus.get);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [label, setLabel] = useState("");
@@ -82,7 +109,7 @@ export function RoutinesWidget({ active }: { active: boolean }) {
   if (!account) return null;
   const tz = routineZone(st.tmHomeTz);
   const sources = routineSources(s);
-  const blocks = st.routineBlocks ?? {};
+  const blocks = visibleRoutineBlocks(st);
   const lessons = st.routineLessons ?? {};
   const upcoming = upcomingRoutines(blocks, lessons, sources, now);
   const current = upcoming.find((item) => item.start <= now);
@@ -110,13 +137,12 @@ export function RoutinesWidget({ active }: { active: boolean }) {
   };
 
   return <div className="rt-widget-shell" onMouseDown={(e) => e.stopPropagation()}>
-    <button type="button" className="rt-widget" onClick={(e) => { sfx.click(); openRoutineMap(e.currentTarget); }} aria-label="Routines, open the Map">
-      <span className="rt-widget-head"><Icon name="cal" size={14} /> Routines <span aria-hidden="true">↗</span></span>
-      <span className="rt-widget-time num" key={current?.id ?? next?.id ?? "empty"}>
-        {current ? leftText(current.end - now) : next ? leftText(next.start - now) : "Open Map"}
-      </span>
-      <span className="rt-widget-detail">{current ? `left in ${st.privateMode ? "your routine" : current.title}` : next ? `until ${st.privateMode ? "your next routine" : next.title}` : "Plan your next block"}</span>
-      {current && next && !st.privateMode && <span className="rt-widget-follow">Next · {next.title}</span>}
+    <button type="button" className="rt-widget" {...widgetSurface(routineWidgetAppearance(st), active && !backgroundsAsleep)}
+      onClick={(e) => { sfx.click(); openRoutineMap(e.currentTarget); }} aria-label="Routines, open the Map">
+      <WidgetFace slide={current?.id ?? next?.id ?? "empty"}
+        time={current ? leftText(current.end - now) : next ? leftText(next.start - now) : "Open Map"}
+        detail={current ? `left in ${st.privateMode ? "your routine" : current.title}` : next ? `until ${st.privateMode ? "your next routine" : next.title}` : "Plan your next block"}
+        following={current && next && !st.privateMode ? next.title : undefined} />
     </button>
     {focus && <div key={focus} className={`rt-notice${notice ? " warning" : ""}`} role={notice ? "alert" : "region"} aria-label={notice ? "Routine warning" : "Name a lesson"}>
       <span className="rt-notice-icon" aria-hidden="true">{notice ? "!" : "✦"}</span>
@@ -134,21 +160,121 @@ export function RoutinesWidget({ active }: { active: boolean }) {
   </div>;
 }
 
+const WIDGET_COLOURS = [
+  ["#37A2F0", "Blue"], ["#A386FF", "Lilac"], ["#F06FAE", "Pink"],
+  ["#53C8AA", "Mint"], ["#F1AD55", "Amber"], ["#F56D65", "Coral"],
+] as const;
+
+export function RoutineWidgetSettings() {
+  const vault = useVault();
+  const account = accountOf(vault);
+  return account ? <WidgetAppearanceForm key={account} vault={vault} /> : null;
+}
+
+function WidgetAppearanceForm({ vault }: { vault: Snapshot }) {
+  const { routineWidgetColour: savedColour, routineWidgetEffect: savedEffect } = routineWidgetAppearance(settingsData(vault));
+  const [draft, setDraft] = useState<Partial<RoutineWidgetAppearance>>({});
+  const [wheelOpen, setWheelOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const backgroundsAsleep = useLpAsleep("backgrounds");
+  const look = { routineWidgetColour: savedColour, routineWidgetEffect: savedEffect, ...draft };
+  const patch = {
+    ...(look.routineWidgetColour !== savedColour ? { routineWidgetColour: look.routineWidgetColour } : {}),
+    ...(look.routineWidgetEffect !== savedEffect ? { routineWidgetEffect: look.routineWidgetEffect } : {}),
+  };
+  useEffect(() => setDraft((old) => {
+    if (old.routineWidgetColour !== savedColour && old.routineWidgetEffect !== savedEffect) return old;
+    const next = { ...old };
+    if (next.routineWidgetColour === savedColour) delete next.routineWidgetColour;
+    if (next.routineWidgetEffect === savedEffect) delete next.routineWidgetEffect;
+    return next;
+  }), [savedColour, savedEffect]);
+  const pick = (value: Partial<RoutineWidgetAppearance>) => { setDraft((old) => ({ ...old, ...value })); setError(false); };
+  const save = async () => {
+    setBusy(true); setError(false);
+    try { await apply(vault, { type: "appearance", patch }); }
+    catch { setError(true); }
+    finally { setBusy(false); }
+  };
+  return <div className="rt-appearance">
+    <div className="rt-widget rt-widget-preview" {...widgetSurface(look, !backgroundsAsleep)} aria-label="Routines widget preview">
+      <WidgetFace time="12m" detail="until Focus block" />
+    </div>
+    <fieldset disabled={busy}>
+      <legend>Widget colour</legend>
+      <div className="rt-swatches">
+        <button type="button" aria-pressed={look.routineWidgetColour === null}
+          onClick={() => { setWheelOpen(false); pick({ routineWidgetColour: null }); }}>Theme</button>
+        {WIDGET_COLOURS.map(([colour, label]) => (
+          <button key={colour} type="button" className="rt-swatch" aria-label={label} title={label}
+            aria-pressed={look.routineWidgetColour === colour} style={{ backgroundColor: colour }}
+            onClick={() => { setWheelOpen(false); pick({ routineWidgetColour: colour }); }} />
+        ))}
+        <button type="button" aria-expanded={wheelOpen} onClick={() => setWheelOpen((open) => !open)}>Custom</button>
+      </div>
+      {wheelOpen && <ColorWheel label="Widget colour" value={look.routineWidgetColour ?? "#FF6765"}
+        onChange={(routineWidgetColour) => pick({ routineWidgetColour: routineWidgetColour.toUpperCase() })} />}
+    </fieldset>
+    <fieldset disabled={busy}>
+      <legend>Effect</legend>
+      <div className="rt-swatches">
+        {ROUTINE_WIDGET_EFFECTS.map(({ id, label }) => (
+          <button key={id} type="button" aria-pressed={look.routineWidgetEffect === id}
+            onClick={() => pick({ routineWidgetEffect: id })}>{label}</button>
+        ))}
+      </div>
+    </fieldset>
+    {error && <p role="alert">Could not save the widget appearance. Try again.</p>}
+    <button type="button" className="btn primary sm" disabled={busy || !Object.keys(patch).length}
+      onClick={() => { void save(); }}>{busy ? "Saving…" : "Save appearance"}</button>
+  </div>;
+}
+
+const clockField = (at: number, tz: string) => {
+  const { h, mi } = wall(at, tz);
+  return [h, mi].map((v) => String(v).padStart(2, "0")).join(":");
+};
+
 type Editing = { id: string; block: RoutineBlock };
 
-export function RoutineCalendar({ day, week, editRef }: { day: string; week: boolean; editRef: React.MutableRefObject<(() => boolean) | null> }) {
-  const s = useVault(), st = settingsData(s), tz = routineZone(st.tmHomeTz), own = !!accountOf(s);
+type CalendarProps = { day: string; week: boolean; editRef: React.MutableRefObject<(() => boolean) | null> };
+
+export function RoutineCalendar(props: CalendarProps) {
+  const s = useVault(), account = accountOf(s), mapOn = !!account && productivityOn(settingsData(s), "map-blocks");
+  return <CalendarEditor key={JSON.stringify([account, mapOn])} {...props} s={s} account={account} mapOn={mapOn} />;
+}
+
+function CalendarEditor({ day, week, editRef, s, account, mapOn }: CalendarProps & { s: Snapshot; account: string | null; mapOn: boolean }) {
+  const st = settingsData(s), tz = routineZone(st.tmHomeTz), own = !!account;
   const now = useRoutineClock(true);
   const days = Array.from({ length: week ? 7 : 1 }, (_, i) => shiftRoutineDay(day, i));
   const from = routineDayStart(day, tz), to = routineDayStart(shiftRoutineDay(day, days.length), tz);
-  const sources = routineSources(s), labels = st.routineLessons ?? {};
-  const blocks = routineOccurrences(st.routineBlocks ?? {}, labels, sources, from, to);
+  const sources = useMemo(() => routineSources(s), [s]), labels = st.routineLessons ?? {};
+  const visibleBlocks = useMemo(() => visibleRoutineBlocks(st), [st]);
+  const blocks = useMemo(() => mapOn
+    ? mapOccurrences(visibleBlocks, st.routineLessons ?? {}, sources, from, to, tz)
+    : routineOccurrences(visibleBlocks, st.routineLessons ?? {}, sources, from, to), [mapOn, visibleBlocks, st.routineLessons, sources, from, to, tz]);
+  const tasks = useMemo(() => mapOn ? todos(s).filter((t) => !t.data.done) : [], [mapOn, s]);
   const pending = unnamedTutors(sources, labels, now);
   const [edit, setEdit] = useState<Editing | null>(null);
   const [dateOpen, setDateOpen] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [manage, setManage] = useState(false);
+  const [alsoGoogle, setAlsoGoogle] = useState(false);
+  const [receipt, setReceipt] = useState<{ message: string; confirmation?: { url: string; id: string; copy: GoogleMapCopy } } | null>(null);
+  const saving = useRef(false);
+  const available = useMemo(() => {
+    if (!mapOn || !edit || !edit.block.time || !edit.block.date || edit.block.minutes < 1 || edit.block.minutes > 1440) return null;
+    const { block, id } = edit;
+    const item = blockOnDay(id, block, block.date);
+    if (!item) return null;
+    const until = routineDayStart(shiftRoutineDay(block.date, 8), block.tz);
+    const others = mapOccurrences(visibleBlocks, st.routineLessons ?? {}, sources, item.start, until, tz)
+      .filter((b) => b.source !== "block" || b.id !== id);
+    return mapAvailability(item.start, item.end, others, until, block.tz);
+  }, [mapOn, edit, visibleBlocks, st.routineLessons, sources, tz]);
   const formId = useId();
   const viewport = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -162,6 +288,7 @@ export function RoutineCalendar({ day, week, editRef }: { day: string; week: boo
   const shortTime = new Intl.DateTimeFormat(undefined, { timeZone: tz, hour: "numeric", minute: "2-digit" });
   useEffect(() => {
     editRef.current = () => {
+      if (saving.current) return true;
       if (dateOpen) { setDateOpen(false); return true; }
       if (edit) { setEdit(null); return true; }
       if (manage) { setManage(false); return true; }
@@ -169,16 +296,51 @@ export function RoutineCalendar({ day, week, editRef }: { day: string; week: boo
     };
     return () => { editRef.current = null; };
   }, [editRef, dateOpen, edit, manage]);
-  const add = (date = day, hour = 10) => {
-    sfx.click(); setError(""); setDateOpen(false);
-    setEdit({ id: crypto.randomUUID(), block: { title: "", date, time: `${String(hour).padStart(2, "0")}:00`, minutes: 60, repeat: "once", tz } });
+  const open = (entry: Editing) => {
+    if (saving.current) return;
+    sfx.click(); setError(""); setDateOpen(false); setAlsoGoogle(false); setReceipt(null); setEdit(entry);
   };
-  const save = async (block: RoutineBlock | null) => {
-    if (!edit || busy || dateOpen) return;
-    setBusy(true); setError("");
-    try { await apply(s, { type: "block", id: edit.id, block }); sfx.drop(); setDateOpen(false); setEdit(null); }
-    catch { setError("Could not save this block. Check the name, date and time."); }
-    finally { setBusy(false); }
+  const add = (date = day, hour = 10, kind?: RoutineBlock["kind"]) => {
+    open({ id: crypto.randomUUID(), block: { kind, title: "", date, time: `${String(hour).padStart(2, "0")}:00`, minutes: kind === "task" ? 30 : 60, repeat: "once", tz } });
+  };
+  const save = async (draft: RoutineBlock | null) => {
+    if (!edit || !account || saving.current || dateOpen) return;
+    const id = edit.id;
+    const op = cleanRoutineOp({ type: "block", id, block: draft });
+    if (op?.type !== "block") { setError("Check the name, date and time."); return; }
+    const block = op.block;
+    if (block?.kind === "task" && !tasks.some((task) => task.id === block.taskId) && visibleBlocks[id]?.taskId !== block.taskId) {
+      setError("Choose an available task."); return;
+    }
+    const item = block && blockOnDay(id, block, block.date);
+    if (block && item && (routineDay(item.start, block.tz) !== block.date || clockField(item.start, block.tz) !== block.time)) {
+      setError("That time does not exist in this time zone. Choose another start time."); return;
+    }
+    saving.current = true; setBusy(true); setError("");
+    let localSaved = false;
+    try {
+      await apply(s, op, account);
+      localSaved = true;
+      sfx.drop(); setEdit(null); setDateOpen(false);
+      if (block?.kind !== "event" || !item || !alsoGoogle || block.google?.eventId) {
+        if (block?.kind) setReceipt({ message: block.kind === "event" ? "Event saved in PS." : "Task block saved in PS." });
+        return;
+      }
+      const active = () => {
+        const live = vaultStore.get();
+        return accountOf(live) === account && productivityOn(settingsData(live), "map-blocks");
+      };
+      if (!active()) return;
+      setReceipt({ message: "Saved in PS. Checking Google Calendar…" });
+      const result = await addGoogleMapEvent({ id, title: block.title, start: item.start, end: item.end, timeZone: block.tz }, account);
+      if (!active()) return;
+      if (result.kind === "unavailable") { setReceipt({ message: `Saved in PS. ${result.message}` }); return; }
+      const copy = { title: block.title, start: item.start, end: item.end };
+      setReceipt({ message: "Saved in PS. Review and save the event in Google Calendar to finish.", confirmation: { url: result.url, id, copy } });
+    } catch {
+      if (localSaved) setReceipt({ message: "Saved in PS. Google Calendar creation could not be confirmed." });
+      else setError("Could not save this block. Check the name, date and time.");
+    } finally { saving.current = false; setBusy(false); }
   };
   const pick = (block: Partial<RoutineBlock>) => setEdit((e) => e ? { ...e, block: { ...e.block, ...block } } : null);
   const repeatOn = (repeat: RoutineBlock["repeat"]) => {
@@ -188,7 +350,8 @@ export function RoutineCalendar({ day, week, editRef }: { day: string; week: boo
   };
   const list = (d: string) => {
     const start = routineDayStart(d, tz), end = routineDayStart(shiftRoutineDay(d, 1), tz);
-    return blocks.filter((b) => b.end > start && b.start < end).map((b) => {
+    const dayBlocks = blocks.filter((b) => b.end > start && b.start < end);
+    return (mapOn ? mapColumns(dayBlocks) : dayBlocks.map((b) => ({ ...b, column: 0, columns: 1 }))).map((b) => {
       const begin = wall(Math.max(b.start, start), tz);
       const finish = wall(b.end, tz);
       const top = begin.h * 60 + begin.mi;
@@ -196,13 +359,26 @@ export function RoutineCalendar({ day, week, editRef }: { day: string; week: boo
       return { ...b, top, length: bottom - top };
     });
   };
+  const kindName = edit?.block.kind === "task" ? "task block" : edit?.block.kind === "event" ? "event" : "routine";
+  const linked = tasks.find((t) => t.id === edit?.block.taskId);
+  const working = linked && workingIdsOf(st).includes(linked.id);
+  const saved = edit && visibleBlocks[edit.id];
   return <section className="rt-calendar" aria-label="Routines schedule">
     <header>
       <span className="rt-widget-head"><Icon name="cal" size={15} /> Routines</span>
       <span className="rt-zone">{tz.replace(/_/g, " ")}</span>
       {own && <div className="rt-actions"><button type="button" onClick={() => { sfx.click(); setManage(!manage); }}>{manage ? "Close lessons" : "Lesson names"}{pending.length ? ` (${pending.length})` : ""}</button>
-        <button type="button" className="primary" onClick={() => add()}>+ Add routine</button></div>}
+        {mapOn && <><button type="button" disabled={busy} onClick={() => add(day, 10, "task")}>Block task time</button>
+          <button type="button" disabled={busy} onClick={() => add(day, 10, "event")}>Add event</button></>}
+        <button type="button" disabled={busy} className="primary" onClick={() => add()}>+ Add routine</button></div>}
     </header>
+    {receipt && <p role="status" className="rt-receipt">{receipt.message} {receipt.confirmation && <a href={receipt.confirmation.url} target="_blank" rel="noopener noreferrer" onClick={(e) => {
+      const live = vaultStore.get();
+      if (accountOf(live) !== account || !productivityOn(settingsData(live), "map-blocks")) { e.preventDefault(); return; }
+      const { id, copy } = receipt.confirmation!;
+      setReceipt({ message: "Saved in PS. Finish saving in the Google Calendar form." });
+      void apply(s, { type: "google-copy", id, copy: mapFormCopy(copy, routineSources(vaultStore.get())) }, account).catch(() => setReceipt({ message: "Saved in PS. Finish saving in Google Calendar. PS could not save the calendar link." }));
+    }}>Open Google Calendar</a>}</p>}
     {manage && <div className="rt-edit">
       {!pending.length && !Object.keys(labels).length && <p>Lesson names appear here when Preply bookings arrive in Calendar.</p>}
       {[...Object.entries(labels).map(([key, name]) => ({ key, name, tutor: key.slice(2) })), ...pending.map((p) => ({ key: p.key, name: "", tutor: p.name }))].map(({ key, name, tutor }) =>
@@ -218,14 +394,27 @@ export function RoutineCalendar({ day, week, editRef }: { day: string; week: boo
       {!edit && error && <p role="alert">{error}</p>}
     </div>}
     {edit && <form className="rt-edit" id={formId} onSubmit={(e) => { e.preventDefault(); void save(edit.block); }}>
-      <strong>{st.routineBlocks?.[edit.id] ? "Edit routine" : "New routine"}</strong>
+      <div className="rt-editor-head"><strong>{saved ? "Edit" : "New"} {kindName}</strong>
+        {mapOn && !saved && <label>Type <select className="input" value={edit.block.kind ?? "routine"} onChange={(e) => {
+          const kind = e.target.value === "event" ? "event" : e.target.value === "task" ? "task" : undefined;
+          pick({ kind, title: "", taskId: undefined, repeat: "once", weekdays: undefined });
+          setAlsoGoogle(false);
+        }}><option value="routine">Routine</option><option value="task">Task block</option><option value="event">Event</option></select></label>}
+      </div>
       <div className="rt-fields">
-        <label className="rt-field-name">Name<input className="input" required autoFocus maxLength={72} value={edit.block.title} onChange={(e) => pick({ title: e.target.value })} placeholder="Gym or Russian lesson" /></label>
+        {edit.block.kind === "task" ? <label className="rt-field-name">Task<select className="input" required autoFocus value={edit.block.taskId ?? ""} onChange={(e) => {
+          const task = tasks.find((t) => t.id === e.target.value);
+          if (task) pick({ taskId: task.id, title: task.data.title, minutes: cleanEst(task.data.est) ?? 30 });
+        }}>
+          <option value="" disabled>Choose a task</option>
+          {edit.block.taskId && !linked && <option value={edit.block.taskId}>{edit.block.title} (unavailable)</option>}
+          {tasks.map((t) => <option key={t.id} value={t.id}>{t.data.title}</option>)}
+        </select></label> : <label className="rt-field-name">Name<input className="input" required autoFocus maxLength={72} value={edit.block.title} onChange={(e) => pick({ title: e.target.value })} placeholder={edit.block.kind === "event" ? "Event title" : "Gym or Russian lesson"} /></label>}
         <DatePicker date={edit.block.date} today={routineDay(now, edit.block.tz)} caption={edit.block.repeat === "once" ? "Date" : "Start date"}
-          label="Pick routine date" guided open={dateOpen} onOpen={setDateOpen} onDate={(date) => pick({ date })} />
+          label={`Pick ${kindName} date`} guided open={dateOpen} onOpen={setDateOpen} onDate={(date) => pick({ date })} />
         <label>Start time<input className="input" required type="time" value={edit.block.time} onChange={(e) => pick({ time: e.target.value })} /></label>
         <label>Duration in minutes<input className="input" required type="number" min={1} max={1440} value={edit.block.minutes || ""} onChange={(e) => pick({ minutes: Number(e.target.value) })} /></label>
-        <label>Repeat<select className="input" value={edit.block.repeat} onChange={(e) => repeatOn(e.target.value as RoutineBlock["repeat"])}><option value="once">Does not repeat</option><option value="daily">Every day</option><option value="weekly">Every week</option><option value="weekdays">On selected days</option></select></label>
+        {!edit.block.kind && <label>Repeat<select className="input" value={edit.block.repeat} onChange={(e) => repeatOn(e.target.value as RoutineBlock["repeat"])}><option value="once">Does not repeat</option><option value="daily">Every day</option><option value="weekly">Every week</option><option value="weekdays">On selected days</option></select></label>}
         {edit.block.repeat === "weekdays" && <fieldset className="rt-weekdays">
           <legend>Repeat on</legend>
           {(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const).map((name, day) => {
@@ -237,8 +426,25 @@ export function RoutineCalendar({ day, week, editRef }: { day: string; week: boo
           })}
         </fieldset>}
       </div>
-      <div className="rt-actions">{st.routineBlocks?.[edit.id] && <button type="button" disabled={busy || dateOpen} onClick={() => void save(null)}>Remove</button>}
-        <button type="button" onClick={() => { setDateOpen(false); setEdit(null); }}>Cancel</button><button type="submit" className="primary" disabled={busy || dateOpen || (edit.block.repeat === "weekdays" && !edit.block.weekdays?.length)}>Save routine</button></div>
+      {edit.block.tz !== tz && <p>Start time in {edit.block.tz}</p>}
+      {!!available?.overlaps.length && <div className="rt-conflicts">
+        <p>Overlaps {available.overlaps.map((b) => b.title).join(", ")}.</p>
+        {available.slot !== null ? <button type="button" className="btn ghost sm" onClick={() => pick({
+          date: routineDay(available.slot!, edit.block.tz), time: clockField(available.slot!, edit.block.tz)
+        })}>Use available time · {new Intl.DateTimeFormat(undefined, { timeZone: edit.block.tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(available.slot)}</button>
+          : <p>No available slot in the next week.</p>}
+      </div>}
+      {edit.block.google && !edit.block.google.eventId && <p>A Google Calendar form was opened for this event. Check your calendar before adding another copy.</p>}
+      {edit.block.kind === "event" && (edit.block.google?.eventId
+        ? <p>Added to Google Calendar. Edits and removal here apply to PS.</p>
+        : <label className="rt-google"><input type="checkbox" checked={alsoGoogle} onChange={(e) => setAlsoGoogle(e.target.checked)} /> Also add to Google Calendar</label>)}
+      <div className="rt-actions">{saved?.kind === "task" && saved.taskId === linked?.id && linked && <button type="button" disabled={busy || working} onClick={() => {
+        if (!account || accountOf(vaultStore.get()) !== account) return;
+        if (psInOverlay()) psPost({ type: "looks", patch: { mapStart: { account, id: edit.id } } });
+        else void startMapBlock(account, edit.id).catch(() => setError("Could not start this task."));
+      }}>{working ? "Working on this task" : "Start working on this task"}</button>}
+      {saved && <button type="button" disabled={busy || dateOpen} onClick={() => void save(null)}>Remove</button>}
+        <button type="button" disabled={busy} onClick={() => { setDateOpen(false); setEdit(null); }}>Cancel</button><button type="submit" className="primary" disabled={busy || dateOpen || (edit.block.repeat === "weekdays" && !edit.block.weekdays?.length)}>Save {kindName}</button></div>
       {error && <p role="alert">{error}</p>}
     </form>}
     <div ref={viewport} className={`rt-grid-scroll${week ? " week" : ""}`}>
@@ -253,12 +459,12 @@ export function RoutineCalendar({ day, week, editRef }: { day: string; week: boo
               {Array.from({ length: 24 }, (_, h) => own ? <button type="button" className="rt-hour-cell" key={h} aria-label={`Add routine ${dayFmt.format(date)} at ${h}:00`} onClick={() => add(d, h)} /> : <div key={h} className="rt-hour-cell" />)}
               {current && <div className="rt-now" aria-hidden="true" style={{ top: `${(clock.h * 60 + clock.mi) / 14.4}%` }} />}
               {list(d).map((b) => {
-                const style = { top: `${b.top / 14.4}%`, height: `${b.length / 14.4}%` };
+                const style = { top: `${b.top / 14.4}%`, height: `${b.length / 14.4}%`, left: `calc(${100 * b.column / b.columns}% + 2px)`, width: `calc(${100 / b.columns}% - 4px)` };
                 const title = `${b.title} · ${shortTime.format(b.start)}`;
-                const key = `${b.id}:${b.start}`;
-                return b.source === "block" && b.block && own ? <button key={key} type="button" className="rt-event" style={style} title={title}
-                  onClick={() => { sfx.click(); setError(""); setDateOpen(false); setEdit({ id: b.id, block: b.block! }); }}><b>{b.title}</b><small>{shortTime.format(b.start)}</small></button>
-                  : <div key={key} className="rt-event lesson" style={style} title={title}><b>{b.title}</b><small>{shortTime.format(b.start)}</small></div>;
+                const key = `${b.source}:${b.id}:${b.start}`;
+                return b.source === "block" && b.block && own ? <button key={key} type="button" className={`rt-event ${b.block.kind ?? "routine"}`} style={style} title={title}
+                  onClick={() => open({ id: b.id, block: b.block! })}><b>{b.title}</b><small>{shortTime.format(b.start)}</small></button>
+                  : <div key={key} className={`rt-event ${b.source}`} style={style} title={title}><b>{b.title}</b><small>{shortTime.format(b.start)}</small></div>;
               })}
             </div>
           </div>;
