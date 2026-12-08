@@ -39,7 +39,7 @@ function IntroCard({ id, dismiss, choose }: {
     </div>
     <h2 id={title}>{PRODUCTIVITY[id].name}</h2>
     <p>{PRODUCTIVITY[id].summary}</p>
-    <ProductivityDemo feature={id} autoplay silent />
+    <div className="productivity-intro-demo"><ProductivityDemo feature={id} autoplay silent /></div>
     <div className="productivity-intro-actions">
       <button type="button" className="tm-ed-chip" disabled={pending} onClick={() => void send(false)}>Turn off</button>
       <button type="button" className="tm-ed-chip primary" disabled={pending} onClick={() => void send(true)}>Turn on</button>

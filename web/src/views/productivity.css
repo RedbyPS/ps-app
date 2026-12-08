@@ -60,11 +60,13 @@
   background: radial-gradient(ellipse at 92% 0%, #403145 0, transparent 53%), #181820;
   border: 1px solid #ffffff30;
   border-radius: 20px;
-  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 14px 12px;
   box-shadow: 0 14px 40px #0006;
   font-size: 13px;
   max-height: calc(100dvh - 24px);
-  overflow: auto;
+  overflow: hidden;
   animation: productivity-intro-in .44s cubic-bezier(.19,.8,.24,1) both;
 }
 .productivity-intro-head, .productivity-intro-actions { display: flex; align-items: center; gap: 8px; }
@@ -73,10 +75,12 @@
 .productivity-intro-close { border: 0; border-radius: 50%; background: #ffffff12; color: inherit; width: 30px; height: 30px; cursor: pointer; }
 .productivity-intro-card h2 { margin: 4px 0; color: inherit; font-size: 20px; line-height: 1.2; }
 .productivity-intro-card > p { margin: 4px 0; color: #dfd7e2; line-height: 1.4; }
-.productivity-intro-card .productivity-demo-stage { min-height: 108px; padding: 8px; }
-.productivity-intro-card .productivity-demo-caption { min-height: 2.8em; margin-block: 6px; line-height: 1.4; }
+.productivity-intro-demo { min-block-size: 0; overflow: auto; }
+.productivity-intro-card .productivity-demo { margin-block: 4px 5px; }
+.productivity-intro-card .productivity-demo-stage { min-block-size: 96px; padding: 8px; }
+.productivity-intro-card .productivity-demo-caption { margin-block: 5px; line-height: 1.35; }
 .productivity-intro-card .tm-ed-chip { color: inherit; }
-.productivity-intro-actions { justify-content: flex-end; }
+.productivity-intro-actions { justify-content: flex-end; flex-shrink: 0; padding-block-start: 5px; }
 .productivity-intro-actions .primary { background: #e5c7f2; color: #23182a; border-color: transparent; }
 @keyframes productivity-intro-in { from { opacity: 0; transform: translateY(-10px) scale(.94); } }
 @media (prefers-reduced-motion: reduce) { .productivity-intro-card { animation: none; } }

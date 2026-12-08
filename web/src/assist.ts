@@ -156,7 +156,7 @@ export function fromMac(raw: unknown) {
     case "assist:error": if (m.id === st.reqId && st.phase === "thinking") plainAnswer(st.text, ASSIST_WORDS.aiFailed); break;
     case "assist:offer": {
       const at = m.retryAt;
-      set({ offer: { show: m.show === true, retryAt: typeof at === "number" && Number.isFinite(at) && at > Date.now() ? at : null } });
+      set({ offer: { show: m.show === true, retryAt: typeof at === "number" && Number.isFinite(at) && at > 0 ? at : null } });
       break;
     }
     case "assist:status": {
@@ -191,7 +191,7 @@ export function cancel(tellIsland = true) {
   if (st.phase === "thinking") psPost({ type: "assist:cancel", id: st.reqId });
   window.clearTimeout(askTimer);
   endWalk();
-  set({ ...FRESH, status: st.status, request: st.request && canUndo(st.request) ? st.request : null });
+  set({ ...FRESH, status: st.status, offer: st.offer, request: st.request && canUndo(st.request) ? st.request : null });
   if (tellIsland && islandShown) island("done", undefined, false);
 }
 
@@ -293,7 +293,7 @@ function endWalk() {
 }
 /** Esc (and the phone's Back): one step back. True when the assistant used the key: a walk ends first, then the answer clears. */
 export function assistEsc(): boolean {
-  if (st.phase === "walk" && st.walk) { window.clearInterval(tick); set({ ...FRESH, status: st.status }); if (islandShown) island("done", undefined, false); return true; }
+  if (st.phase === "walk" && st.walk) { window.clearInterval(tick); set({ ...FRESH, status: st.status, offer: st.offer }); if (islandShown) island("done", undefined, false); return true; }
   if (st.phase !== "idle") { cancel(); return true; }
   return false;
 }
