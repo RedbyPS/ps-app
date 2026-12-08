@@ -1,3 +1,4 @@
+import { routineCalendarDocs, routineSyncHealthy, saveRoutine, setRoutineMirrorSync } from "./routinewatch";
 // PS, the Mac app. It runs this same code (built with `--mode ps`) inside a small native shell
 // (~/Projects/ps/mac) and shows only the To-do page. The shell also has a see-through window
 // that floats over every app while Tab is held; it shows the same task map, fed from here.
@@ -346,7 +347,7 @@ type W = Window & {
   __psUpdateReady?: boolean;
 };
 type ShellMsg = { type: "tick"; id: string; done?: boolean } | { type: "work"; id: string | null }
-  | { type: "meetingKeywordsSaved"; id: string; ok: boolean }
+  | { type: "meetingKeywordsSaved" | "routineSaved"; id: string; ok: boolean }
   | { type: "reorder"; ids: string[]; p1?: unknown; level?: unknown } | { type: "p1Style"; id: string } | { type: "looks"; patch: unknown } | { type: "tmScale"; v: number } | { type: "tmClockScale"; v: number }
   | { type: "update"; id: string; patch: Record<string, unknown>; onlyIf?: Record<string, unknown> } | { type: "remove"; id: string }
   | { type: "aware"; list: { id: string; text: string; createdAt: string }[] }
@@ -580,9 +581,10 @@ export function startPsOverlay() {
     // Called with new data, and every time the floating list is shown (opening; an older PS app
     // leaves it out, which counts as showing). Only a show wakes the sounds and plays the pop-in,
     // so new data arriving while the list is up never makes it blink.
-    load(st: { unlocked: boolean; docs: Doc[]; lastSync: string | null; red?: boolean; primary?: boolean; second?: unknown; clive?: unknown; cal?: unknown; squad?: unknown; sqchat?: unknown; gym?: unknown; sbsq?: unknown; local?: { since: string } | null; lf?: unknown; leads?: unknown; pair?: unknown; sleepAccount?: unknown }, opening?: boolean) {
+    load(st: { unlocked: boolean; docs: Doc[]; lastSync: string | null; routineSync?: unknown; red?: boolean; primary?: boolean; second?: unknown; clive?: unknown; cal?: unknown; squad?: unknown; sqchat?: unknown; gym?: unknown; sbsq?: unknown; local?: { since: string } | null; lf?: unknown; leads?: unknown; pair?: unknown; sleepAccount?: unknown }, opening?: boolean) {
       if (!st.unlocked) cancelCrmFileRequests();
       mirrorSleepAccount = st.unlocked ? sleepAccount(st.sleepAccount) : null;
+      setRoutineMirrorSync(st.unlocked && st.routineSync === true);
       __mirrorLoad(st.unlocked, st.docs || [], st.lastSync, st.red === true, st.local ?? null, st.primary === true);
       setLocalMirror(st.unlocked ? st.lf : null);   // local first: the last export or import, the copy kept after a move
       setSquadMirror(st.unlocked ? st.squad : null);   // G Squad: the plain view the main page made (src/squad/engine.ts)
@@ -611,6 +613,7 @@ export function startPsOverlay() {
     apply(m) {
       if (protonShellMessage(m as { type?: string })) return;   // PS 1.65 Proton Mail through Bridge: the unread rows, a reply's answer (core/protonmail.ts)
       if (applyCrmFileReply(m as { type?: string })) return;
+      if (m.type === "routineSaved") { window.dispatchEvent(new CustomEvent("ps-routine-saved", { detail: m })); return; }
       if (m.type === "meetingKeywordsSaved") { window.dispatchEvent(new CustomEvent("ps-meeting-keywords-saved", { detail: m })); return; }
       if (apiOverlayMessage(m as { type?: string })) return;   // Settings, AI task API: the key, shown when asked (src/taskapi.ts)
       if (m.type === "tab") { tabState = { enabled: m.enabled, trusted: m.trusted }; settingsListeners.forEach((l) => l()); }
@@ -789,6 +792,14 @@ export function startPsBridge() {
         if (Array.isArray(patch.rules)) void saveSettings({ rules: cleanRules(patch.rules) });
         // The Meetings panel: a meeting taken off it or put back (applied to the newest copy), and its refresh button.
         { const o = cleanMeetHideOp(patch.meetHideOp); if (o) void saveSettings({ meetHidden: applyMeetHide(settingsData(vaultStore.get()).meetHidden, o) }); }
+        if (patch.routineOp && typeof patch.routineOp === "object") {
+          const request = patch.routineOp as { account?: unknown; id?: unknown; value?: unknown };
+          if (typeof request.id === "string" && /^[0-9a-f-]{36}$/.test(request.id) && typeof request.account === "string") {
+            const id = request.id;
+            const reply = (ok: boolean) => psPost({ type: "routineSaved", id, ok });
+            void saveRoutine(request.account, request.value).then(() => reply(true), () => reply(false));
+          }
+        }
         if (patch.meetingKeywordsOp) {
           const s = vaultStore.get();
           const account = s.status === "unlocked" && s.role === "owner" ? s.userId : null;
@@ -1056,6 +1067,7 @@ export function startPsBridge() {
       || d.kind === "journal"   // PS 1.74: the Map pill's month titles and notes (views/SeriesMap.tsx). Left out before, so a title typed there was saved but looked deleted the next time the map opened
       || (d.kind === "stline" && Number((d.data as { hour?: number }).hour) > Date.now() - 25 * 3600_000)) : [];
     if (cal) docs.push(cal);
+    for (const extra of routineCalendarDocs(s)) if (extra.id !== cal?.id) docs.push(extra);
     // V1.59 Reply in the email panel (core/inlinereply.ts): how each reply went ("Replied", "Not sent"), never its words.
     if (s.status === "unlocked") for (const d of s.docs.values()) if (d.kind === "rout") { const { job: _j, ...rest } = d.data as { job?: unknown }; docs.push({ ...d, data: rest }); }
     // And the newest morning brief, for the Tab list's brief window (the sun button).
@@ -1084,7 +1096,7 @@ export function startPsBridge() {
     const leads = unlocked && mailOnSnap(s) ? leadRows(leadCards(irepFeed(s), settingsData(s).leadCards)) : null;
     // And Link your phone's pairing (core/pairmac.ts): its phase, the six digit code and the QR's public offer part.
     const pair = unlocked ? pairForMirror() : null;
-    const json = JSON.stringify({ type: "state", eod: eodStore.get(), eodGate: unlocked ? eodGate.get() : null, lp: lpForShell(), unlocked, sleepAccount: unlocked ? sleepAccount(s.userId) : null, red: unlocked && s.red, primary: unlocked && s.primary, lastSync: s.lastSync, docs, second: secondLocal(), clive, cal: calStatus.get(), squad, sqchat, gym, sbsq, local, lf, leads, pair });
+    const json = JSON.stringify({ type: "state", eod: eodStore.get(), eodGate: unlocked ? eodGate.get() : null, lp: lpForShell(), unlocked, sleepAccount: unlocked ? sleepAccount(s.userId) : null, red: unlocked && s.red, primary: unlocked && s.primary, lastSync: s.lastSync, routineSync: unlocked && routineSyncHealthy(s), docs, second: secondLocal(), clive, cal: calStatus.get(), squad, sqchat, gym, sbsq, local, lf, leads, pair });
     if (json !== last) { last = json; psPost({ type: "state", unlocked, payload: json }); }
   };
   // At most 120 ms after the first change (not after the last one), so a busy vault (sync, screen

@@ -1,3 +1,4 @@
+import { routineNoticeCards } from "./routinewatch";
 // Meeting alerts in PS (the main window only, where the vault is open): runs src/core/meetalerts.ts
 // on every vault change and every 30 s, and hands its cards to the native pop-up ({type:"meetCard"}).
 // Sources, all already in the vault: the calendar snapshot (calendar-inbox, every 5 min), Instantly
@@ -192,6 +193,7 @@ export function startMeetAlerts(post: Post) {
     if (rec) post(rec);
     // "Are you sure" mode (Sources/AreYouSure.swift) is off while a real meeting (people or a video link) is on.
     const now = Date.now();
+    routineNoticeCards(post, DEVICE, now);
     const real = calendarMeetings(s, true).some((e) => isMeeting(e) && Date.parse(e.start!) <= now && Date.parse(e.end!) > now);
     if (real !== wasRealMeeting) { wasRealMeeting = real; post({ type: "aysMeeting", on: real }); }
     // The AFK timer stays off during meetings (core/afkmeet.ts): the Mac gets each meeting's time, a few minutes

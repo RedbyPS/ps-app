@@ -25,9 +25,9 @@ enum CakeKind: Equatable { case boot(CakeScene), reveal }
 enum CakeCore {
   /// The release name from the running version's metadata, with a fallback for unnamed builds.
   static func headline(_ name: String) -> String {
-    guard let word = name.components(separatedBy: " · ").dropFirst().first,
-          word.range(of: #"^[A-Za-z]{1,20}$"#, options: .regularExpression) != nil else { return "PS" }
-    return word
+    guard let title = name.components(separatedBy: " · ").dropFirst().first, title.count <= 20,
+          title.range(of: #"\A[A-Za-z]+(?: [A-Za-z]+)*\z"#, options: .regularExpression) != nil else { return "PS" }
+    return title
   }
   /// The boot animation played last on this Mac (UserDefaults), so the next start picks another one.
   static let lastKey = "cake.boot.last"

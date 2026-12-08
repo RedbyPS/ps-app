@@ -120,6 +120,7 @@ import { Timelines } from "./Timelines";
 import { SentryButton } from "./Sentry";
 import { TravelButton, TravelCard, TravelFirstLook } from "./Travel";   // PS 1.80 Travel mode
 import { travelPlace } from "../core/travel";
+import { RoutinesWidget } from "./Routines";
 import { SeriesPill } from "./SeriesPill";
 import { Numerology } from "./Numerology";
 import { DEVICE_TZ, HOME_COMMON, allZones, homeTz, setHomeTz, tzLabel } from "../core/tz";
@@ -1534,7 +1535,7 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
           <AddTask prio={prio} clients={clients} docked={docked} />
         </header>
         {/* PS 1.70 the day countdown (views/DayCountdown.tsx): between the headline and the list's name. Right click: Settings. */}
-        <DayCountdown />
+        <div className="rt-daybar"><DayCountdown /><RoutinesWidget active={ready && (!!docked || shown)} /></div>
         {/* Local first (V1.44, views/LocalFirst.tsx): one line while the data is only on this device, the week old card. */}
         <LocalLine s={s} st={st} />
         {/* PS 1.65 time estimates (views/TimeEstimate.tsx): "You've planned 9 h with 5 h free", with Rethink. Once a day at most. */}

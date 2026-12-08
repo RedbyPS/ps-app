@@ -1,3 +1,4 @@
+import { routineChanges } from "./routines";
 // The vault engine: sign in, unlock, encrypted sync with an offline copy, invites.
 // Keys live only in memory while unlocked (non-extractable where possible) and are
 // dropped on lock. The local copy in IndexedDB is ciphertext only.
@@ -1737,9 +1738,11 @@ async function applyCalendar(p: CalendarSnap & { kind?: string }, expectedAccoun
   const all = docs<CalendarSnap>("calendar").filter((d) => feedOfAccount(d.data.account) === mine).sort(calendarNewerFirst);
   const ex = all[0];
   if (ex && calendarNewerFirst(ex, { data: p }) < 0) return;
-  const { kind: _k, ...snap } = p;
-  if (ex && JSON.stringify({ ...ex.data, at: "" }) === JSON.stringify({ ...snap, at: "" })) { for (const old of all.slice(1)) await remove(old.id, expectedAccount); return; }
-  const rid = await put<CalendarSnap>("calendar", snap, { id: ex?.id, ws: null, expectedAccount });
+  const { kind: _k, routineChanges: _incoming, ...snap } = p;
+  const before = ex ? { ...ex.data, at: "", routineChanges: undefined } : null;
+  if (before && JSON.stringify(before) === JSON.stringify({ ...snap, at: "" })) { for (const old of all.slice(1)) await remove(old.id, expectedAccount); return; }
+  const changes = routineChanges(ex?.data, snap);
+  const rid = await put<CalendarSnap>("calendar", changes.length ? { ...snap, routineChanges: changes } : snap, { id: ex?.id, ws: null, expectedAccount });
   for (const old of all.slice(1)) await remove(old.id, expectedAccount);
   const current = vaultStore.get();
   if (expectedAccount !== undefined && (current.status !== "unlocked" || current.userId !== expectedAccount)) return;
@@ -2260,14 +2263,14 @@ export async function refreshGmail() {
 /** Meetings refresh: asks the calendar-inbox function to read Google Calendar now (owner only), then syncs so a
  *  new snapshot lands before this returns. `connected` is false when Google is not linked (the server cannot read
  *  it; PS only has Claude's daily copy) and undefined when the server could not be asked. */
-export async function refreshCalendar(): Promise<{ ok: boolean; lastOk: string | null; connected?: boolean; error?: string }> {
-  let out: { ok: boolean; lastOk: string | null; connected?: boolean; error?: string } = { ok: false, lastOk: null };
+export async function refreshCalendar(): Promise<{ ok: boolean; lastOk: string | null; feedsCheckedAt?: unknown; connected?: boolean; error?: string }> {
+  let out: Awaited<ReturnType<typeof refreshCalendar>> = { ok: false, lastOk: null };
   if (!snap.red) return out;
   try {
     const { data, error } = await sb.functions.invoke("calendar-inbox", { body: { op: "refresh" } });
     if (error) throw error;
     const off = data?.connected === false || data?.skipped === "not connected";
-    out = { ok: !!data?.ok, lastOk: data?.lastOk ?? null, connected: !off, error: data?.error };
+    out = { ok: !!data?.ok, lastOk: data?.lastOk ?? null, feedsCheckedAt: data?.feedsCheckedAt, connected: !off, error: data?.error };
   } catch (e) {
     out.error = isNetworkError(e) ? "Offline" : String((e as Error).message || e);
   }

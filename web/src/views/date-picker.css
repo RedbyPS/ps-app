@@ -1,0 +1,63 @@
+.nu-cal {
+  justify-self: end; display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 8px 12px; border-radius: calc(12px * var(--k-rd, 1)); cursor: pointer;
+  font: inherit; font-size: calc(13px * var(--k-fs, 1)); font-weight: 750; color: var(--k-fg, #FFFFFF);
+  background: color-mix(in srgb, var(--k-fg, #FFFFFF) 6%, transparent); border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 17%, transparent);
+  transition: color .18s ease, border-color .18s ease, background .18s ease;
+}
+.nu-cal svg, .nu-cal-caret { color: var(--k-acc-t, #F49BBE); flex: none; }
+.nu-cal-caret { margin-left: auto; line-height: 1; transition: transform .25s ease; }
+.nu-cal[aria-expanded="true"] .nu-cal-caret { transform: rotate(180deg); }
+.nu-cal:hover, .nu-cal[aria-expanded="true"] { background: color-mix(in srgb, var(--k-acc, #EC4E86) 14%, transparent); border-color: color-mix(in srgb, var(--k-acc, #EC4E86) 55%, transparent); }
+
+.nu-date-picker {
+  --date-accent: var(--k-acc, #EC4E86);
+  --date-line: color-mix(in srgb, var(--k-fg, #FFFFFF) 15%, transparent);
+  grid-column: 1 / -1; justify-self: end; box-sizing: border-box; width: min(100%, 416px);
+  display: grid; gap: 12px; padding: clamp(10px, 3vw, 16px); border: 1px solid color-mix(in srgb, var(--date-accent) 44%, transparent); border-radius: 18px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--date-accent) 13%, var(--k-surface, #241C25)), var(--k-base, #16131B) 60%);
+  box-shadow: 0 18px 45px #0005, inset 0 1px 0 #ffffff10; transform-origin: top right;
+  animation: nu-picker-in .36s cubic-bezier(.19,1.15,.38,1) both;
+}
+.nu-date-picker button {
+  min-width: 0; min-height: 40px; padding: 6px 8px; cursor: pointer; font: inherit; font-size: calc(13px * var(--k-fs, 1)); font-weight: 750;
+  border: 1px solid var(--date-line); border-radius: 10px; color: var(--k-fg, #FFFFFF); background: color-mix(in srgb, currentColor 5%, transparent);
+  transition: background .18s ease, border-color .18s ease, transform .22s cubic-bezier(.18,1.4,.4,1), box-shadow .22s ease;
+}
+.nu-date-picker button:disabled { opacity: .35; cursor: default; }
+.nu-date-picker button:not(:disabled):hover { border-color: var(--date-accent); }
+.nu-date-picker button:not(:disabled):active { transform: scale(.94); }
+.nu-date-picker button:focus-visible, .nu-cal:focus-visible { outline: 2px solid var(--k-acc-t, #F49BBE); outline-offset: 2px; }
+.nu-date-partbar { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 3px; border: 1px solid var(--date-line); border-radius: 14px; background: #0003; }
+.nu-date-partbar::before { content: ""; position: absolute; z-index: -1; inset: 3px auto 3px 3px; width: calc((100% - 6px) / 3); border-radius: 10px;
+  background: color-mix(in srgb, var(--date-accent) 29%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--date-accent) 55%, transparent), 0 4px 18px -8px var(--date-accent);
+  transform: translateX(calc(var(--part) * 100%)); transition: transform .34s cubic-bezier(.18,1.28,.4,1); }
+.nu-date-partbar button { display: grid; gap: 2px; min-height: 51px; padding: 5px 2px; background: transparent; border-color: transparent; }
+.nu-date-partbar span { opacity: .77; font-size: calc(11px * var(--k-fs, 1)); }
+.nu-date-partbar b { font-size: calc(16px * var(--k-fs, 1)); }
+.nu-date-page { display: grid; gap: 9px; animation: nu-picker-page .24s cubic-bezier(.2,.78,.3,1) both; }
+.nu-date-grid { display: grid; gap: 4px; }
+.nu-date-grid.days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.nu-date-grid.months { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.nu-date-grid.years { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.nu-date-weekday { text-align: center; opacity: .64; font-size: calc(11px * var(--k-fs, 1)); }
+.nu-date-picker .nu-date-option { padding-inline: 0; background: #ffffff08; animation: nu-picker-page .24s calc(var(--item) * 8ms) cubic-bezier(.2,.78,.3,1) backwards; }
+.nu-date-picker .nu-date-option[aria-pressed="true"] { background: color-mix(in srgb, var(--date-accent) 32%, transparent); border-color: var(--date-accent); box-shadow: 0 4px 15px -8px var(--date-accent); }
+.nu-date-decade { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; text-align: center; font-size: calc(13px * var(--k-fs, 1)); }
+.nu-date-decade button { font-size: 21px; line-height: 1; }
+.nu-date-year, .nu-date-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nu-date-year input { flex: 1 1 105px; min-width: 0; min-height: 40px; box-sizing: border-box; }
+.nu-date-footer { border-top: 1px solid var(--date-line); padding-top: 10px; }
+.nu-date-footer span { margin-right: auto; font-size: calc(13px * var(--k-fs, 1)); font-weight: 780; animation: nu-picker-page .22s ease both; }
+.nu-date-picker .apply { color: var(--k-fg, #FFFFFF); border-color: var(--date-accent); background: color-mix(in srgb, var(--date-accent) 38%, transparent); }
+@keyframes nu-picker-in { from { opacity: 0; transform: translateY(-8px) scale(.96); } }
+@keyframes nu-picker-page { from { opacity: 0; transform: translate(calc(var(--date-direction, 0) * 9px), 6px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) {
+  .nu-date-picker, .nu-date-page, .nu-date-picker .nu-date-option, .nu-date-footer span { animation: none; }
+  .nu-date-partbar::before, .nu-date-picker button, .nu-cal, .nu-cal-caret { transition: none; }
+  .nu-date-picker button:not(:disabled):active { transform: none; }
+}
+@media (max-width: 520px) {
+  .nu-date-picker { width: 100%; }
+}
+
+html.gos .nu-cal, html.gos .nu-date-picker button { min-height: 44px; }

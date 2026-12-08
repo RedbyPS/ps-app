@@ -283,6 +283,6 @@ test("the EventKit bridge rejects stale answers before resetting pending and sco
   assert.match(ps, /const account = localCalReplyOwner\(m\.session\);\s*if \(!account\) return;[\s\S]*saveLocalCalendar\(cal, account\)/);
   const vault = source("core/vault.ts");
   assert.match(vault, /applyCalendar\(cal, expectedAccount\)/);
-  assert.match(vault, /put<CalendarSnap>\("calendar", snap, \{ id: ex\?\.id, ws: null, expectedAccount \}\)/);
+  assert.match(vault, /put<CalendarSnap>\("calendar", changes\.length \? \{ \.\.\.snap, routineChanges: changes \} : snap, \{ id: ex\?\.id, ws: null, expectedAccount \}\)/);
   assert.match(vault, /await remove\(old\.id, expectedAccount\)[\s\S]*const rid = await put<CalendarSnap>/);
 });
