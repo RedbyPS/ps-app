@@ -562,5 +562,18 @@
   ],
   "by": "red",
   "shared": true
+ },
+ "1.83": {
+  "code": "58a4a3b795ea",
+  "at": "2026-12-08T06:23:30.439Z",
+  "keyword": "Encore",
+  "notes": [
+   "Tasks that repeat every week, month or year can now be Priority 1. They show up on their day, and once you tick one off, it comes back next time.",
+   "Your AI can now add a monthly task, like an invoice on the 6th.",
+   "The menu at the top right now always shows on top, even with a panel like Client emails under it.",
+   "The people you picked for Client emails now stay picked after an update."
+  ],
+  "by": "jan",
+  "shared": true
  }
 }
