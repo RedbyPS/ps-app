@@ -33,6 +33,14 @@ export function rainAmount(v: unknown): number {
   return v === null || v === undefined || v === "" || !Number.isFinite(n) ? RAIN_DEFAULT_AMOUNT : Math.max(0, Math.min(100, Math.round(n)));
 }
 
+/** The update's snow is a local effect above the saved weather, with previews above both. */
+export function listWeather(saved: { tmRain?: unknown; tmRainAmount?: unknown }, preview: { kind?: RainId; amount?: number } | null, snow: boolean) {
+  return {
+    kind: rainKind(preview?.kind ?? (snow ? "snowfall" : saved.tmRain)),
+    amount: rainAmount(preview?.amount ?? (snow ? RAIN_DEFAULT_AMOUNT : saved.tmRainAmount)),
+  };
+}
+
 export type RainSpec = {
   /** How many drops (or beads on glass) at once. */
   drops: number;

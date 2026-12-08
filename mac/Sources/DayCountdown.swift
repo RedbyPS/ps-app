@@ -145,6 +145,10 @@ struct DayCardView: View {
         } else { Text(c.title) }
       }
       .font(.system(size: 16, weight: .bold)).monospacedDigit().foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.8)
+      if let note = c.note {
+        Text(note).font(.system(size: 12)).foregroundColor(.white.opacity(0.8))
+          .multilineTextAlignment(.center).lineLimit(2)
+      }
       HStack(spacing: 8) {
         if c.kind == .end {
           button(c.yes, main: true) { answer("yes") }
@@ -153,6 +157,7 @@ struct DayCardView: View {
           button(c.ack, main: true) { answer("ack") }
         }
       }
+      .disabled(c.closing)
     }
     .padding(.horizontal, 16).padding(.vertical, 15)
     .frame(width: DayCardView.w)
@@ -179,9 +184,10 @@ final class DayCardWindow {
   private var closing: DispatchWorkItem?
   private var standInAway: DispatchWorkItem?
   private var waiting: DispatchWorkItem?
+  private var closeResponse: DispatchWorkItem?
   /// The card the page wants up now (nil: none). Shown at once, or as soon as Sentry mode or the Sleep mode screen ends.
   private var want: DayCard?
-  /// Answered here: never put up again from a re-send that left the page before the answer was saved.
+  /// Legacy optimistic answers, snoozes and reminder acknowledgements are held across a stale resend.
   private var answered: [String: Date] = [:]
   private let test = ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil
   var isOpen: Bool { m.open }
@@ -194,8 +200,14 @@ final class DayCardWindow {
     if let c, answered[c.key] != nil { return }
     want = c
     guard let c else { close(); return }
+    if !c.same(m.card) || (!c.closing && c.note != nil) { clearCloseResponse() }
     if m.open, c.same(m.card) {
-      if m.card != c { m.card = c }   // new words for the same card
+      // A refresh can resend the question before the web view has received the click.
+      if closeResponse != nil, !c.closing, c.note == nil { return }
+      if m.card != c {
+        m.card = c
+        win?.setFrame(frame(standIn: m.standIn), display: true)
+      }
       return
     }
     tryShow()
@@ -218,7 +230,8 @@ final class DayCardWindow {
   /// Where the window goes: hanging below the island (or above it when it sits low), or from the stand-in at the top of the screen.
   private func frame(standIn: Bool) -> NSRect {
     let extra = standIn ? CGFloat(DayCore.standInH) + DayCardView.gap : 0
-    let W = DayCardView.w + 2 * DayCardView.pad, H = DayCardView.h + extra + 2 * DayCardView.pad
+    let noteHeight: CGFloat = m.card?.note == nil ? 0 : 46
+    let W = DayCardView.w + 2 * DayCardView.pad, H = DayCardView.h + noteHeight + extra + 2 * DayCardView.pad
     if !standIn, let a = Island.shared.timerAnchor() {
       var x = a.shape.midX - W / 2
       x = max(a.screen.minX, min(x, a.screen.maxX - W))
@@ -286,17 +299,38 @@ final class DayCardWindow {
   }
 
   private func answer(_ act: String) {
-    guard m.open, let c = m.card, let a = DayCore.answer(c, act) else { return }
+    guard m.open, let c = m.card, !c.closing, let a = DayCore.answer(c, act) else { return }
+    if act == "yes", c.confirmsClose {
+      var busy = c
+      busy.closing = true
+      busy.note = "Ending your day…"
+      m.card = busy
+      win?.setFrame(frame(standIn: m.standIn), display: true)
+      let timeout = DispatchWorkItem { [weak self] in
+        guard let self, var current = self.m.card, current.same(c) else { return }
+        self.closeResponse = nil
+        current.closing = false
+        current.note = "PS did not confirm the day ended. Try again."
+        self.m.card = current
+      }
+      closeResponse = timeout
+      DispatchQueue.main.asyncAfter(deadline: .now() + 40, execute: timeout)
+      Island.shared.onAction?(a.action, a.id)
+      psLog("PS day countdown: \(a.action) \(act)")
+      return
+    }
     answered[c.key] = Date()
     Island.shared.onAction?(a.action, a.id)
     psLog("PS day countdown: \(a.action) \(act)")
     want = nil
     close()
   }
+  private func clearCloseResponse() { closeResponse?.cancel(); closeResponse = nil }
 
   /// Back up into the island and gone.
   func close() {
     waiting?.cancel(); waiting = nil
+    clearCloseResponse()
     guard m.open || win?.isVisible == true, closing == nil else { return }
     stopEsc()
     let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion

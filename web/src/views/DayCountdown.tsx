@@ -200,18 +200,19 @@ export function DayCardHost() {
   // A new card: in. Gone (answered here or on another device): back up into the island, then away.
   useEffect(() => {
     if (card && (!shown || shown.key !== card.key || shown.kind !== card.kind)) { setShown(card); setPhase("in"); if (!reduced()) sfx.hover(); return; }
+    if (card && shown?.kind === "end" && card.kind === "end") { setShown(card); setPhase("in"); return; }
     if (!card && shown) { setPhase("out"); const t = window.setTimeout(() => setShown(null), reduced() ? 120 : 620); return () => window.clearTimeout(t); }
   }, [card]); // eslint-disable-line react-hooks/exhaustive-deps
   const act = useMemo(() => ({
     // PS 1.80: Yes ends the day for real (src/endday.ts), through the rule check first when the rule book has one.
     yes: () => {
-      if (shown?.kind !== "end") return;
+      if (shown?.kind !== "end" || shown.closing) return;
       sfx.click();
       const key = shown.key;
       if (needsCheck(myRules())) openRuleBook(document.querySelector(".tm-overlay:not(.tm-docked)") ? "tab" : "docked", "check", () => void dayAnswer("yes", key, true));
       else void dayAnswer("yes", key);
     },
-    snooze: () => { if (shown?.kind === "end") { sfx.click(); dayAnswer("snooze", shown.key); } },
+    snooze: () => { if (shown?.kind === "end" && !shown.closing) { sfx.click(); dayAnswer("snooze", shown.key); } },
     ack: () => { if (shown?.kind === "rem") { sfx.click(); dayRemAck(shown.key); } },
   }), [shown]);
   // Esc: "15 more mins" on End day now?, Acknowledged on a reminder.
@@ -233,10 +234,11 @@ export function DayCardHost() {
       {!phone && <div className="cd-isl" aria-hidden="true"><span className="cd-isl-dot" /></div>}
       <div className="cd-card">
         <div className="cd-card-t">{title}</div>
+        {shown.kind === "end" && shown.note && <div className="cd-card-note" role="status">{shown.note}</div>}
         <div className="cd-card-b">
           {shown.kind === "end" ? (<>
-            <button type="button" className="cd-btn main" onClick={act.yes}>{shown.yes}</button>
-            <button type="button" className="cd-btn" onClick={act.snooze}>{shown.snooze}</button>
+            <button type="button" className="cd-btn main" onClick={act.yes} disabled={shown.closing}>{shown.yes}</button>
+            <button type="button" className="cd-btn" onClick={act.snooze} disabled={shown.closing}>{shown.snooze}</button>
           </>) : <button type="button" className="cd-btn main" onClick={act.ack}>{shown.ack}</button>}
         </div>
       </div>

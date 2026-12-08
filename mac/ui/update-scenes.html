@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Update animation</title>
+<style>
+:root{--island:#060608}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#090b15;color:#fff;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+#desk{position:fixed;inset:0;background:radial-gradient(ellipse at 48% 45%,#33445d 0%,#1a263b 46%,#0b1123 100%)}
+#desk.snowstorm{background:radial-gradient(ellipse at 48% 48%,rgba(116,186,221,.48),transparent 55%),linear-gradient(#101b32,#243f5a 62%,#63849c)}
+#island{position:absolute;visibility:hidden;pointer-events:none}
+#ver .headline{display:block;font-size:18px;font-weight:650;letter-spacing:.04em;margin-top:8px}
+#veil{position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 45%,rgba(12,18,32,.32),rgba(8,12,24,.68))}
+#fx{position:fixed;inset:0;z-index:46;pointer-events:none;overflow:hidden}
+#fx .cv{position:absolute;inset:0;width:100%;height:100%}
+#ver{position:fixed;top:48px;left:0;right:0;margin:0 auto;width:max-content;text-align:center;z-index:52;opacity:0;pointer-events:none;color:#fff;will-change:transform}
+#ver .lbl{text-shadow:0 1px 10px rgba(0,0,0,.35);font-size:15px;font-weight:500;letter-spacing:.01em;opacity:.9;margin-bottom:4px}
+#ver .digits{font-size:40px;font-weight:700;line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;display:flex;justify-content:center;filter:drop-shadow(0 2px 10px rgba(0,0,0,.3))}
+#ver .dcol{display:inline-block;height:1em;overflow:hidden}
+#ver .strip{display:block}
+#ver .strip span{display:block;height:1em;line-height:1em}
+#ver .dot{display:inline-block;line-height:1em;margin:0 .02em}
+.abs{position:absolute}
+.a1 .tile{position:absolute;background-image:url(hatch-icon.png);background-repeat:no-repeat;will-change:transform}
+.a1 .pc{position:absolute;inset:0;background:url(hatch-icon.png) center/100% 100% no-repeat;will-change:transform}
+.a1 .inside{position:absolute;left:38%;top:6%;width:24%;height:46%;border-radius:50% 50% 45% 45%;background:radial-gradient(circle at 50% 70%,#1c2230,#050507 70%);opacity:0}
+.a1 .crack{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.a1 .glow,.a2glow{position:absolute;inset:-30%;border-radius:50%;background:radial-gradient(circle,rgba(190,225,255,.55),rgba(190,225,255,0) 62%);opacity:0}
+.blob{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a4252 0%,#0c0d12 45%,var(--island) 70%);will-change:transform}
+.ring{position:absolute;border-radius:50%;border:3px solid rgba(255,255,255,.85);box-shadow:0 0 18px rgba(170,215,255,.7)}
+.a3{position:absolute;perspective:1100px}
+.a3 .flip{position:absolute;inset:0;transform-style:preserve-3d}
+.a3 .face{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.a3 .ghost{position:absolute;inset:0;width:100%;height:100%;filter:grayscale(1) brightness(1.1);opacity:.28}
+.a3 svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.a3 .outline{position:absolute;inset:2.5%;border-radius:21%;border:1.5px solid rgba(255,255,255,.6);background:linear-gradient(140deg,rgba(255,255,255,.22),rgba(255,255,255,0) 40%)}
+.a3 .back,.card{background:radial-gradient(circle at 50% 30%,#232733 0%,#0b0c11 60%,var(--island) 100%);border-radius:21%;box-shadow:0 20px 50px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.08)}
+.a3 .back{transform:rotateY(180deg);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;inset:2.5%}
+.a3 .bl{font-size:12px;color:#9aa6b4;letter-spacing:.04em;margin-bottom:6px}
+.a3 .bv{font-weight:700;line-height:1}
+.a3 .shine{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,0) 42%),radial-gradient(circle at 70% 80%,rgba(120,150,200,.12),rgba(0,0,0,0) 60%)}
+.haze{position:absolute;inset:0;opacity:0}
+.hazeA{background:radial-gradient(120% 90% at 30% 40%,rgba(236,190,128,.92),rgba(196,132,70,.95))}
+.hazeB{background:linear-gradient(180deg,rgba(38,26,40,.94) 0%,rgba(92,54,46,.9) 55%,rgba(160,98,54,.88) 100%)}
+#ver.lift .strip span,#ver.lift .dot,#ver.lift .lbl{transition:color .7s,text-shadow .7s}
+#ver.sand .digits{filter:none}
+#ver.sand .strip span,#ver.sand .dot{color:#6b4320;text-shadow:0 1px 0 rgba(255,236,204,.6),0 -1px 0 rgba(60,30,10,.35)}
+#ver.sand .lbl{color:#6b4320;text-shadow:0 1px 0 rgba(255,236,204,.55)}
+#ver.sand.lift .strip span,#ver.sand.lift .dot{color:#f6dcae;text-shadow:0 2px 0 rgba(90,50,20,.55)}
+#ver.sand.lift .lbl{color:#f6dcae;text-shadow:0 1px 0 rgba(90,50,20,.5)}
+</style>
+</head>
+<body>
+<div id="desk"></div>
+<div id="veil"></div>
+<div id="fx"></div>
+<div id="island" aria-hidden="true"></div>
+<div id="ver"><div class="lbl">Updated to</div><div class="digits"></div><div class="headline"></div></div>
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const fx = $('#fx');
+const SPEED = 1;
+let NEW = '', headline = '', reduced = false, playing = false, landReply = null;
+const post = message => window.webkit?.messageHandlers.cake.postMessage(JSON.stringify(message));
+
+/* ---------- run control ---------- */
+let RUN = 0;
+class Cancel extends Error {}
+const guard = id => { if (id !== RUN) throw new Cancel(); };
+const sleep = (ms, id) => new Promise((res, rej) => setTimeout(() => id === RUN ? res() : rej(new Cancel()), ms / SPEED));
+function A(el, kf, opts){ const a = el.animate(kf, Object.assign({ fill: 'forwards' }, typeof opts === 'number' ? { duration: opts } : opts)); if (SPEED !== 1) a.playbackRate = SPEED; return a; }
+async function play(el, kf, opts, id){
+  const a = A(el, kf, opts);
+  try { await a.finished; } catch(e){ throw new Cancel(); }
+  guard(id); return a;
+}
+function loop(id, fn){
+  return new Promise((res, rej) => {
+    let t = 0, last = null;
+    function f(ts){
+      if (id !== RUN) return rej(new Cancel());
+      if (last === null) last = ts;
+      if (ts - last < 30) { requestAnimationFrame(f); return; }
+      const dt = Math.min(50, ts - last) * SPEED; last = ts; t += dt;
+      if (fn(t, dt) === true) return res();
+      requestAnimationFrame(f);
+    }
+    requestAnimationFrame(f);
+  });
+}
+const bg = p => p.catch(() => {});
+
+/* ---------- helpers ---------- */
+function mk(tag, cls, parent, css){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (css) Object.assign(e.style, css);
+  (parent || fx).appendChild(e); return e;
+}
+const px = v => v + 'px';
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const eOut = t => 1 - Math.pow(1 - t, 3);
+const eIO = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function geo(){
+  const W = innerWidth, H = innerHeight;
+  const S = Math.round(Math.max(118, Math.min(240, Math.min(W, H) * .36)) / 2) * 2;
+  const ir = $('#island').getBoundingClientRect();
+  return { W, H, S, cx: W / 2, cy: Math.round(H * .45), ir, icx: ir.left + ir.width / 2, icy: ir.top + ir.height / 2 };
+}
+function canvas(){
+  const cv = mk('canvas', 'cv');
+  const dpr = Math.min(1.5, devicePixelRatio || 1);
+  cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
+  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+  return { cv, ctx };
+}
+const icon = new Image();
+
+// Map the demo sound cues to PS's existing local effects.
+const cue = name => () => {
+  if (playing && !reduced) post({ type: 'sfx', name: 'hatch-' + name });
+};
+const sfx = {
+  bloop: cue('bloop'), bubble: cue('tick0'), burst: cue('burst'), chime: cue('chime'),
+  crack: cue('crack'), crumble: cue('crack'), digits: cue('digits'), flip: cue('whoosh'),
+  land: cue('land'), pop: cue('bloop'), scratch: cue('tick0'), settle: cue('drop'),
+  sift: cue('whoosh'), sparkle: cue('chime'), stretch: cue('whistle'), swirl: cue('whoosh'),
+  thud: cue('thud'), tick: progress => cue('tick' + Math.floor(clamp(progress) * 4))(),
+  whistle: cue('whistle'), whoosh: cue('whoosh')
+};
+
+// These scenes play after installation. This clock choreographs the particles and the liquid fill.
+function assemble(id, duration, draw) {
+  return loop(id, elapsed => {
+    const progress = clamp(elapsed / duration);
+    draw(progress, elapsed);
+    return progress === 1;
+  });
+}
+
+async function wakeScene(id) {
+  await play($('#veil'), [{ opacity: 0 }, { opacity: 1 }], 230, id);
+}
+
+function setTarget(target) {
+  if (!target || ![target.x, target.y, target.w, target.h].every(Number.isFinite) || target.w <= 0 || target.h <= 0) return;
+  const island = $('#island');
+  Object.assign(island.style, { left: px(target.x), top: px(target.y), width: px(target.w), height: px(target.h) });
+  $('#ver').style.top = px(clamp(target.y + target.h + 14, 44, Math.max(44, innerHeight - 130)));
+}
+
+function islandBorn(id) {
+  guard(id);
+  return new Promise((resolve, reject) => {
+    landReply = {
+      resolve: data => {
+        setTarget(data?.target);
+        resolve();
+      },
+      reject
+    };
+    post({ type: 'built' });
+  });
+}
+
+function shock(x, y, size = 90){
+  for (let k = 0; k < 2; k++){
+    const r = mk('div', 'ring', fx, { left: px(x - size / 2), top: px(y - size / 2), width: px(size), height: px(size) });
+    A(r, [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(' + (5 - k * 1.5) + ')', opacity: 0 }], { duration: 800 + k * 200, delay: k * 120, easing: 'cubic-bezier(.15,.8,.3,1)' });
+  }
+}
+const CONF = ['#ffffff', '#a8d4ff', '#ffd6a8', '#c7b8ff', '#9fe8c9', '#ffb3c7'];
+function confetti(id, x, y, n, { colors = CONF, drops = false, power = 1, up = 0 } = {}){
+  const { cv, ctx } = canvas(); const ps = [];
+  for (let i = 0; i < n; i++){
+    const a = Math.random() * Math.PI * 2, v = (3 + Math.random() * 9) * power;
+    ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8 - up - Math.random() * 3 * power, r: Math.random() * 6.3, vr: (Math.random() - .5) * .35, w: drops ? 2 + Math.random() * 3.5 : 5 + Math.random() * 5, h: 3 + Math.random() * 4, c: colors[i % colors.length], life: 1700 + Math.random() * 1100, ph: Math.random() * 6 });
+  }
+  let t = 0;
+  bg(loop(id, (el, dt) => {
+    t = el; const k = dt / 16.67; ctx.clearRect(0, 0, innerWidth, innerHeight); let alive = 0;
+    for (const p of ps){
+      if (el > p.life) continue; alive++;
+      p.vx *= Math.pow(.985, k); p.vy = p.vy * Math.pow(.985, k) + .22 * k; p.x += p.vx * k; p.y += p.vy * k; p.r += p.vr * k;
+      ctx.globalAlpha = clamp((p.life - el) / 500);
+      ctx.fillStyle = p.c;
+      if (drops){ ctx.beginPath(); ctx.arc(p.x, p.y, p.w, 0, 6.283); ctx.fill(); }
+      else { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.scale(1, Math.cos(el * .012 + p.ph)); ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore(); }
+    }
+    if (!alive){ cv.remove(); return true; }
+  }).catch(() => cv.remove()));
+}
+
+/* version block with rolling digits */
+function setupVer(){
+  const d = $('#ver .digits'); d.innerHTML = '';
+  let ci = 0;
+  [...NEW].forEach(ch => {
+    if (ch === '.'){ const s = mk('span', 'dot', d); s.textContent = '.'; return; }
+    const n = +ch, loops = 2 + ci++, seq = [];
+    for (let k = 0; k <= loops * 10; k++) seq.push((n + k) % 10);
+    const col = mk('span', 'dcol', d), strip = mk('span', 'strip', col);
+    strip.innerHTML = seq.map(v => '<span>' + v + '</span>').join('');
+    col.dataset.len = seq.length - 1;
+  });
+  $('#ver .lbl').style.opacity = 0;
+}
+function rollDigits(dur){
+  [...document.querySelectorAll('#ver .dcol')].forEach((c, i) => {
+    A(c.firstChild, [{ transform: 'translateY(0)' }, { transform: 'translateY(-' + c.dataset.len + 'em)' }], { duration: dur + i * 200, easing: 'cubic-bezier(.12,.6,.18,1)' });
+  });
+  sfx.digits((dur + 400) / 1000);
+}
+function verPlace(x, y, k){
+  const v = $('#ver'); v.style.transform = 'none';
+  const r = v.getBoundingClientRect(), d = v.querySelector('.digits').getBoundingClientRect();
+  const dx = d.left + d.width / 2, dy = d.top + d.height / 2;
+  v.style.transformOrigin = (dx - r.left) + 'px ' + (dy - r.top) + 'px';
+  return s => 'translate(' + (x - dx) + 'px,' + (y - dy) + 'px) scale(' + s + ')';
+}
+async function verToTop(id, from){
+  const v = $('#ver');
+  sfx.whoosh(.7, .07);
+  rollDigits(1100);
+  await play(v, [{ transform: from, opacity: 1 }, { transform: 'translate(0px,0px) scale(1)', opacity: 1 }], { duration: 950, easing: 'cubic-bezier(.3,1.2,.4,1)' }, id);
+  sfx.land();
+  A($('#ver .lbl'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: .9, transform: 'none' }], { duration: 420, easing: 'ease-out' });
+  await sleep(450, id);
+}
+/* ---------- Animation 1: Hatch (the original idea) ---------- */
+async function anim1(id){
+  const g = geo(), { S, cx, cy, H } = g;
+
+  await wakeScene(id);
+  const wrap = mk('div', 'a1 abs', fx, { left: px(cx - S / 2), top: px(cy - S / 2), width: px(S), height: px(S) });
+  const glow = mk('div', 'glow', wrap);
+  A(glow, [{ opacity: 0 }, { opacity: 1 }], 1200);
+  const N = S >= 180 ? 8 : 6, ts = S / N, tiles = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++){
+    const t = mk('div', 'tile', wrap, { left: px(c * ts), top: px(r * ts), width: px(ts + .7), height: px(ts + .7), backgroundSize: S + 'px ' + S + 'px', backgroundPosition: (-c * ts) + 'px ' + (-r * ts) + 'px', opacity: 0 });
+    tiles.push({ t, o: (N - 1 - r) + Math.abs(c - (N - 1) / 2) * .55 + Math.random() * 1.7 });
+  }
+  tiles.sort((a, b) => a.o - b.o);
+  let shown = 0, lastTick = 0;
+  sfx.swirl(5);
+  await assemble(id, 2800, p => {
+    const want = Math.floor(p * tiles.length);
+    while (shown < want){
+      const { t } = tiles[shown++];
+      const a = Math.random() * Math.PI * 2, d = S * (.45 + Math.random() * .6);
+      t.style.opacity = '';
+      A(t, [{ transform: 'translate(' + Math.cos(a) * d + 'px,' + (Math.sin(a) * d - S * .25) + 'px) rotate(' + ((Math.random() - .5) * 220) + 'deg) scale(.15)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.2,1.25,.4,1)', fill: 'none' });
+    }
+    if (shown - lastTick >= 3){ lastTick = shown; sfx.tick(p); }
+  });
+  await sleep(750, id);
+  sfx.chime();
+  // swap tiles for three seamless pieces
+  const pieces = mk('div', 'abs', wrap, { inset: '0', transformOrigin: '50% 100%' });
+  const inside = mk('div', 'inside', pieces);
+  const zig = [[50, 0], [46.5, 9], [53, 18], [47.5, 27], [53, 35], [48.5, 43], [50, 50.4]];
+  const P = a => a.map(p => p[0] + '% ' + p[1] + '%').join(',');
+  const bot = mk('div', 'pc', pieces, { clipPath: 'polygon(0% 50%,100% 50%,100% 100%,0% 100%)' });
+  const tl = mk('div', 'pc', pieces, { clipPath: 'polygon(0% 0%,' + P(zig) + ',0% 50.4%)', transformOrigin: '50% 50%' });
+  const tr = mk('div', 'pc', pieces, { clipPath: 'polygon(100% 0%,100% 50.4%,' + P(zig.slice().reverse()) + ')', transformOrigin: '50% 50%' });
+  tiles.forEach(o => o.t.remove());
+  A(pieces, [{ transform: 'scale(1)' }, { transform: 'scale(1.06)', offset: .4 }, { transform: 'scale(1)' }], { duration: 600, easing: 'ease-in-out', fill: 'none' });
+  await sleep(650, id);
+  // crack from the top to the middle
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const crack = document.createElementNS(svgNS, 'svg'); crack.setAttribute('viewBox', '0 0 100 100'); crack.setAttribute('class', 'crack'); crack.setAttribute('preserveAspectRatio', 'none');
+  const pts = zig.map(p => p.join(',')).join(' ');
+  crack.innerHTML = '<polyline points="' + pts + '" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2.6" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/><polyline points="' + pts + '" fill="none" stroke="#33414d" stroke-width="1.1" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>';
+  pieces.appendChild(crack);
+  sfx.crack([0, .21, .47]);
+  crack.querySelectorAll('polyline').forEach(pl => A(pl, [{ strokeDashoffset: 1 }, { strokeDashoffset: .66, offset: .12 }, { strokeDashoffset: .66, offset: .3 }, { strokeDashoffset: .33, offset: .42 }, { strokeDashoffset: .33, offset: .67 }, { strokeDashoffset: 0, offset: .8 }, { strokeDashoffset: 0 }], { duration: 700, easing: 'linear' }));
+  A(wrap, [0, 1, 2].flatMap(i => [{ transform: 'rotate(0deg)', offset: i * .3 }, { transform: 'rotate(' + (i % 2 ? -1.6 : 1.6) + 'deg)', offset: i * .3 + .05 }, { transform: 'rotate(0deg)', offset: i * .3 + .12 }]).concat([{ transform: 'rotate(0deg)', offset: 1 }]), { duration: 700, fill: 'none' });
+  await sleep(1000, id);
+  // fall to the bottom of the screen
+  const dy = H - (cy + S / 2);
+  const fallMs = Math.max(380, Math.sqrt(Math.max(1, dy)) * 23);
+  sfx.whistle(fallMs / 1000);
+  await play(wrap, [{ transform: 'translateY(0)' }, { transform: 'translateY(' + dy + 'px)' }], { duration: fallMs, easing: 'cubic-bezier(.55,0,1,.45)' }, id);
+  sfx.thud();
+  A($('#desk'), [{ transform: 'none' }, { transform: 'translate(0,5px)' }, { transform: 'translate(0,-3px)' }, { transform: 'translate(0,1px)' }, { transform: 'none' }], { duration: 320, fill: 'none' });
+  A(pieces, [{ transform: 'none' }, { transform: 'scale(1.13,.82)', offset: .3 }, { transform: 'scale(.95,1.06)', offset: .65 }, { transform: 'none' }], { duration: 420, easing: 'ease-out', fill: 'none' });
+  // bounce a little
+  const bh = Math.min(110, H * .13);
+  const bounce = A(wrap, [{ transform: 'translateY(' + dy + 'px)' }, { transform: 'translateY(' + (dy - bh) + 'px)' }], { duration: 320, delay: 60, easing: 'cubic-bezier(.2,.7,.35,1)' });
+  await sleep(200, id);
+  // the shell opens and the island blob hatches
+  A(tl, [{ transform: 'none' }, { transform: 'rotate(-17deg) translateX(-3%)' }], { duration: 300, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+  A(tr, [{ transform: 'none' }, { transform: 'rotate(17deg) translateX(3%)' }], { duration: 300, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+  A(inside, [{ opacity: 0 }, { opacity: 1 }], 200);
+  crack.style.display = 'none';
+  sfx.bloop();
+  const B = Math.max(24, Math.round(S * .14));
+  const y0 = cy + dy - bh;          // icon centre at the top of the bounce
+  const emerge = S * .62, D = (y0 - emerge) - g.icy;
+  const blobs = [1, .72, .52, .36].map((s, i) => mk('div', 'blob', fx, { left: px(cx - B * s / 2), top: px(y0 - B * s / 2), width: px(B * s), height: px(B * s), opacity: i ? .9 - i * .15 : 1 }));
+  const travel = blobs.map((b, i) =>
+    A(b, [
+      { transform: 'translate(0,0) scale(.2)', offset: 0 },
+      { transform: 'translate(0,' + (-emerge) + 'px) scale(1.18,.86)', offset: .26 },
+      { transform: 'translate(10px,' + (-emerge - D * .16) + 'px) scale(.82,1.3)', offset: .42 },
+      { transform: 'translate(-9px,' + (-emerge - D * .58) + 'px) scale(.72,1.5)', offset: .66 },
+      { transform: 'translate(2px,' + (-emerge - D * .93) + 'px) scale(.9,1.15)', offset: .88 },
+      { transform: 'translate(0,' + (-emerge - D) + 'px) scale(' + (i ? .3 : 1) + ')', opacity: i ? 0 : 1, offset: 1 }
+    ], { duration: 1300, delay: i * 55, easing: 'cubic-bezier(.4,.05,.25,1)' }));
+  await bounce.finished.catch(() => {}); guard(id);
+  // the icon falls off the bottom
+  sfx.whistle(.6, 700);
+  A(wrap, [{ transform: 'translateY(' + (dy - bh) + 'px) rotate(0deg)' }, { transform: 'translateY(' + (dy + S * 1.6) + 'px) rotate(9deg)' }], { duration: 650, easing: 'cubic-bezier(.5,0,.9,.5)' });
+
+  await travel[0].finished.catch(() => {}); guard(id);
+  // the blob grows into the new island
+  blobs.forEach(b => b.remove());
+  await islandBorn(id);
+  await sleep(950, id);
+  // The version bursts out, then rises to the top
+  setupVer();
+  const T = verPlace(cx, cy, 2.4), v = $('#ver');
+  v.style.opacity = 1;
+  sfx.burst(); shock(cx, cy, S * .5); confetti(id, cx, cy, Math.round(110 + S * .3), { up: 2 });
+  await play(v, [{ transform: T(0), opacity: 0 }, { transform: T(2.9), opacity: 1, offset: .6 }, { transform: T(2.4), opacity: 1 }], { duration: 560, easing: 'cubic-bezier(.2,.9,.3,1.2)' }, id);
+  await sleep(520, id);
+  await verToTop(id, T(2.4));
+}
+
+/* ---------- Animation 2: Stardust and taffy ---------- */
+function samplePoints(draw, size, x0, y0, step){
+  const c = document.createElement('canvas'); c.width = size.w; c.height = size.h;
+  const x = c.getContext('2d', { willReadFrequently: true }); draw(x);
+  const d = x.getImageData(0, 0, size.w, size.h).data, out = [];
+  for (let y = Math.floor(step / 2); y < size.h; y += step) for (let xx = Math.floor(step / 2); xx < size.w; xx += step){
+    const i = (y * size.w + xx) * 4; if (d[i + 3] < 140) continue;
+    const q = v => Math.min(255, Math.round(v / 16) * 16);
+    out.push({ hx: x0 + xx, hy: y0 + y, c: 'rgb(' + q(d[i]) + ',' + q(d[i + 1]) + ',' + q(d[i + 2]) + ')' });
+  }
+  return out;
+}
+async function anim2(id){
+  const g = geo(), { S, cx, cy } = g;
+  const bx = g.icx, by = g.icy;
+  await wakeScene(id);
+  const step = Math.max(3, Math.round(S / 44));
+  const ps = samplePoints(ctx => {
+    if (icon.naturalWidth > 0) { ctx.drawImage(icon, 0, 0, S, S); return; }
+    ctx.fillStyle = "#cad8ff";
+    ctx.font = "700 " + Math.floor(S / 2) + "px system-ui";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("PS", S / 2, S / 2);
+  }, { w: S, h: S }, cx - S / 2, cy - S / 2, step);
+  const groups = new Map();
+  ps.forEach(p => {
+    const dn = Math.hypot(p.hx - cx, p.hy - cy) / (S * .71);
+    Object.assign(p, { a0: Math.random() * 6.283, r0: S * (.6 + Math.random() * .8), w: .0008 + Math.random() * .0013, ph: Math.random() * 6, sd: Math.random() * 600, th: .02 + .94 * clamp(dn * .72 + Math.random() * .28), lt: null, x: bx, y: by, vx: 0, vy: 0, al: 0, tx: null, ty: null });
+    if (!groups.has(p.c)) groups.set(p.c, []); groups.get(p.c).push(p);
+  });
+  const { cv, ctx } = canvas();
+  const R = S * .7;
+  const ringSvg = mk('div', 'abs', fx, { left: px(cx - R - 4), top: px(cy - R - 4), width: px(2 * R + 8), height: px(2 * R + 8) });
+  ringSvg.innerHTML = '<svg width="100%" height="100%" viewBox="0 0 ' + (2 * R + 8) + ' ' + (2 * R + 8) + '"><circle cx="' + (R + 4) + '" cy="' + (R + 4) + '" r="' + R + '" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="3"/><circle class="rp" cx="' + (R + 4) + '" cy="' + (R + 4) + '" r="' + R + '" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" transform="rotate(-90 ' + (R + 4) + ' ' + (R + 4) + ')" style="filter:drop-shadow(0 0 6px rgba(160,210,255,.9))"/></svg>';
+  const rp = ringSvg.querySelector('.rp');
+  A(ringSvg, [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], 600);
+  let mode = 'build', P = 0, lastTick = 0, now = 0, textAt = 0;
+  const draw = (el, dt) => {
+    now = el; ctx.clearRect(0, 0, innerWidth, innerHeight);
+    if (mode === 'hidden') return;
+    const k = dt / 16.67;
+    if (mode === 'build'){
+      for (const [col, arr] of groups){
+        ctx.fillStyle = col;
+        for (const p of arr){
+          const ang = p.a0 + p.w * el, rr = p.r0 + Math.sin(el * .0016 + p.ph) * S * .05;
+          let ox = cx + Math.cos(ang) * rr, oy = cy + Math.sin(ang) * rr * .8;
+          const sk = clamp((el - p.sd) / 900);
+          if (sk < 1){ const e = eOut(sk); ox = bx + (ox - bx) * e; oy = by + (oy - by) * e; }
+          let e = 0;
+          if (p.lt !== null){ e = eOut(clamp((el - p.lt) / 750)); }
+          p.x = ox + (p.hx - ox) * e; p.y = oy + (p.hy - oy) * e;
+          const sz = lerp(1.8, step * .96, e);
+          ctx.globalAlpha = clamp(sk * 1.4) * lerp(.75 + .25 * Math.sin(el * .01 + p.ph), 1, e);
+          ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+        }
+      }
+    } else if (mode === 'scatter' || mode === 'text'){
+      const tEl = el - textAt;
+      ctx.fillStyle = '#ffffff';
+      for (const p of ps){
+        if (mode === 'text' && p.tx !== null){
+          p.vx = (p.vx + (p.tx - p.x) * .06 * k) * Math.pow(.8, k); p.vy = (p.vy + (p.ty - p.y) * .06 * k) * Math.pow(.8, k);
+          p.al = Math.min(1, p.al + .05 * k);
+        } else {
+          p.vx *= Math.pow(.95, k); p.vy = p.vy * Math.pow(.95, k) + .04 * k;
+          if (mode === 'text') p.al = Math.max(0, p.al - .02 * k);
+        }
+        p.x += p.vx * k; p.y += p.vy * k;
+        if (p.al <= 0) continue;
+        ctx.globalAlpha = p.al;
+        const sz = p.tx !== null && mode === 'text' ? lerp(step * .9, p.ts, clamp(tEl / 700)) : step * .8;
+        ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+      }
+    }
+  };
+  bg(loop(id, (el, dt) => { draw(el, dt); return mode === 'done'; }));
+  sfx.swirl(5.5);
+  await assemble(id, 2800, p => {
+    P = p; rp.style.strokeDashoffset = 1 - p;
+    let locked = 0;
+    for (const q of ps) if (q.lt === null && P >= q.th){ q.lt = now; locked++; }
+    if (locked && now - lastTick > 75){ lastTick = now; sfx.tick(P); }
+  });
+  for (const q of ps) if (q.lt === null) q.lt = now;
+  await sleep(850, id);
+  // crisp up: crossfade to the real icon
+  sfx.chime();
+  A(ringSvg, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.25)' }], { duration: 600, easing: 'ease-out' });
+  const holder = mk('div', 'abs', fx, { left: px(cx - S / 2), top: px(cy - S / 2), width: px(S), height: px(S) });
+  const glow = mk('div', 'a2glow', holder);
+  const img = mk('img', 'abs', holder, { inset: '0', width: '100%', height: '100%', opacity: 0, transformOrigin: '50% 100%' }); img.src = 'hatch-icon.png'; img.alt = '';
+  A(glow, [{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: .5 }], 900);
+  await play(img, [{ opacity: 0 }, { opacity: 1 }], { duration: 380 }, id);
+  mode = 'hidden';
+  await sleep(500, id);
+  // the island reaches down and pulls a blob out like taffy
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const sv = document.createElementNS(svgNS, 'svg'); sv.setAttribute('class', 'cv'); sv.setAttribute('width', '100%'); sv.setAttribute('height', '100%');
+  sv.innerHTML = '<defs><radialGradient id="bgl" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#3a4252"/><stop offset=".5" stop-color="#0c0d12"/><stop offset="1" stop-color="#060608"/></radialGradient></defs><path class="nt" fill="#060608"/><path class="nb" fill="#060608"/><circle class="bl" fill="url(#bgl)"/>';
+  fx.appendChild(sv);
+  const nt = sv.querySelector('.nt'), nb = sv.querySelector('.nb'), bl = sv.querySelector('.bl');
+  const neck = (x, y1, a, y2, r, n) => {
+    const ym = (y1 + y2) / 2, L = y2 - y1;
+    return 'M' + (x - a) + ' ' + y1 + ' C' + (x - a) + ' ' + (y1 + L * .2) + ' ' + (x - n) + ' ' + (ym - L * .18) + ' ' + (x - n) + ' ' + ym +
+      ' C' + (x - n) + ' ' + (ym + L * .2) + ' ' + (x - r * .9) + ' ' + (y2 - r * 1.3) + ' ' + (x - r * .95) + ' ' + (y2 - r * .3) +
+      ' A' + r + ' ' + r + ' 0 1 0 ' + (x + r * .95) + ' ' + (y2 - r * .3) +
+      ' C' + (x + r * .9) + ' ' + (y2 - r * 1.3) + ' ' + (x + n) + ' ' + (ym + L * .2) + ' ' + (x + n) + ' ' + ym +
+      ' C' + (x + n) + ' ' + (ym - L * .18) + ' ' + (x + a) + ' ' + (y1 + L * .2) + ' ' + (x + a) + ' ' + y1 + 'Z';
+  };
+  // a blob of taffy is pulled out of the icon all the way to the top, where it becomes the island
+  const top = cy - S / 2, RB = Math.max(14, S * .13), x = cx, ih = g.ir.height / 2, endY = g.icy;
+  const strand = (yb1, rb, base, nb2) => { const Lb = base - yb1; return 'M' + (x - rb * .7) + ' ' + yb1 + ' C' + (x - rb * .6) + ' ' + (yb1 + Lb * .5) + ' ' + (x - nb2) + ' ' + (base - Lb * .4) + ' ' + (x - nb2 * 2.2) + ' ' + (base + 2) + ' L' + (x + nb2 * 2.2) + ' ' + (base + 2) + ' C' + (x + nb2) + ' ' + (base - Lb * .4) + ' ' + (x + rb * .6) + ' ' + (yb1 + Lb * .5) + ' ' + (x + rb * .7) + ' ' + yb1 + 'Z'; };
+  let snapped = false, stretched = false;
+  sfx.bloop();
+  await loop(id, el => {
+    let by, rb, d = '';
+    if (el < 550){
+      const k = eOut(el / 550); rb = lerp(3, RB * .75, k); by = top - rb * .25;
+      img.style.transform = 'scale(' + (1 + .04 * Math.sin(k * Math.PI)) + ',' + (1 - .05 * Math.sin(k * Math.PI)) + ')';
+      d = strand(by + rb * .2, rb, top + 8, lerp(RB * .3, RB * .5, k));
+    } else if (el < 2000){
+      if (!stretched){ stretched = true; sfx.stretch(1.4); }
+      const k = (el - 550) / 1450, e = eIO(k), s1 = Math.min(1, k * 1.6);
+      by = lerp(top - RB * .2, endY + ih * .3, e); rb = lerp(RB * .75, ih * 1.05, e);
+      img.style.transform = 'scaleY(' + (1 + .17 * Math.sin(s1 * Math.PI / 2)) + ') scaleX(' + (1 - .04 * s1) + ')';
+      d = strand(by + rb * .2, rb, top + 8, lerp(RB * .5, 1.4, Math.pow(k, .6)));
+    } else if (el < 2350){
+      if (!snapped){ snapped = true; sfx.pop(); img.style.transform = ''; A(img, [{ transform: 'scaleY(1.17) scaleX(.96)' }, { transform: 'scaleY(.9) scaleX(1.05)', offset: .25 }, { transform: 'scaleY(1.05) scaleX(.98)', offset: .5 }, { transform: 'scaleY(.98)', offset: .75 }, { transform: 'none' }], { duration: 650, easing: 'ease-out', fill: 'none' }); }
+      const k = eOut((el - 2000) / 350);
+      by = endY + ih * .3 * (1 - k); rb = ih * 1.05;
+      const tail = lerp(top + 8, by + rb, k);
+      if (tail - (by + rb * .2) > 3) d = strand(by + rb * .2, rb * (1 - k * .5), tail, 1.2 * (1 - k) + .3);
+    } else return true;
+    nb.setAttribute('d', d); bl.setAttribute('cx', x); bl.setAttribute('cy', by); bl.setAttribute('r', rb);
+  });
+  sv.remove();
+  await islandBorn(id);
+  await sleep(450, id);
+  // the icon dissolves into stardust that writes the new version
+  sfx.whoosh(.5, .08); sfx.sparkle(10);
+  for (const p of ps){ p.x = p.hx; p.y = p.hy; const a = Math.atan2(p.hy - cy, p.hx - cx) + (Math.random() - .5) * .8, v = 2 + Math.random() * 6; p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v - 1; p.al = 1; }
+  holder.remove(); mode = 'scatter'; textAt = now;
+  await sleep(420, id);
+  const fs = Math.round(Math.min(S * .62, g.W * .3)), font = '700 ' + fs + 'px -apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+  const tw = Math.ceil(fs * 2.6), th = Math.ceil(fs * 1.3), tstep = Math.max(2, Math.round(fs / 30));
+  const tp = samplePoints(x2 => { x2.fillStyle = '#fff'; x2.font = font; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText(NEW, tw / 2, th / 2); }, { w: tw, h: th }, cx - tw / 2, cy - th / 2, tstep);
+  const order = ps.slice().sort(() => Math.random() - .5);
+  order.forEach((p, i) => { if (i < tp.length){ p.tx = tp[i].hx; p.ty = tp[i].hy; p.ts = tstep * 1.05; } });
+  mode = 'text'; textAt = now; sfx.chime();
+  await sleep(1300, id);
+  setupVer();
+  const T = verPlace(cx, cy, fs / 40 * .92), v = $('#ver');
+  sfx.sparkle(6);
+  A(cv, [{ opacity: 1 }, { opacity: 0 }], 380);
+  await play(v, [{ transform: T(fs / 40 * .92), opacity: 0 }, { transform: T(fs / 40 * .92), opacity: 1 }], { duration: 320 }, id);
+  mode = 'done'; cv.remove();
+  confetti(id, cx, cy, 40, { colors: ['#ffffff', '#d6ecff', '#fff1d6'], drops: true, power: .7 });
+  await sleep(250, id);
+  await verToTop(id, T(fs / 40 * .92));
+}
+
+/* ---------- Animation 3: Liquid fill and flip ---------- */
+async function anim3(id){
+  const g = geo(), { S, cx, cy } = g;
+
+  await wakeScene(id);
+  const scene = mk('div', 'a3', fx, { left: px(cx - S / 2), top: px(cy - S / 2), width: px(S), height: px(S) });
+  scene.innerHTML = '<div class="flip"><div class="face front"><img class="ghost" src="hatch-icon.png" alt="">' +
+    '<svg viewBox="0 0 100 100"><defs><clipPath id="lc"><path class="lp"/></clipPath><clipPath id="rc"><rect x="2.5" y="2.5" width="95" height="95" rx="20"/></clipPath>' +
+    '<linearGradient id="tint" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd8ff" stop-opacity=".25"/><stop offset="1" stop-color="#3f7dff" stop-opacity=".5"/></linearGradient></defs>' +
+    '<g clip-path="url(#rc)"><g clip-path="url(#lc)"><image href="hatch-icon.png" width="100" height="100"/><rect width="100" height="100" fill="url(#tint)"/><g class="bub"></g></g>' +
+    '<path class="crest" fill="none" stroke="#fff" stroke-width=".9" stroke-opacity=".85" stroke-linecap="round"/></g></svg><div class="outline"></div></div>' +
+    '<div class="face back"><div class="shine"></div></div></div>';
+  const flip = scene.querySelector('.flip'), lp = scene.querySelector('.lp'), crest = scene.querySelector('.crest'), bub = scene.querySelector('.bub');
+  await play(scene, [{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'scale(1.03)', offset: .7 }, { opacity: 1, transform: 'scale(1)' }], { duration: 650, easing: 'ease-out' }, id);
+  let P = 0, slosh = 0, filling = true, lastB = 0;
+  const bubbles = [];
+  const NS = 'http://www.w3.org/2000/svg';
+  bg(loop(id, (el, dt) => {
+    const lvl = 101 - P * 106, amp = (1.6 + slosh * 5) * (P > 0 && P < 1 ? 1 : .6);
+    slosh *= Math.pow(.97, dt / 16.67);
+    const yv = xx => lvl + amp * Math.sin(xx * .085 + el * .0042) + amp * .55 * Math.sin(xx * .19 - el * .0063);
+    let d = 'M0 ' + yv(0).toFixed(2);
+    for (let xx = 2.5; xx <= 100; xx += 2.5) d += ' L' + xx + ' ' + yv(xx).toFixed(2);
+    crest.setAttribute('d', P > .005 && lvl > 1 ? d : '');
+    lp.setAttribute('d', d + ' L100 100 L0 100Z');
+    if (filling && P > .02 && Math.random() < .12 * dt / 16.67){
+      const c = document.createElementNS(NS, 'circle'); const r = .6 + Math.random() * 1.4;
+      c.setAttribute('r', r); c.setAttribute('fill', 'rgba(255,255,255,.75)'); bub.appendChild(c);
+      bubbles.push({ c, x: 12 + Math.random() * 76, y: 100 + r, v: .02 + Math.random() * .035, w: Math.random() * 6 });
+    }
+    for (let i = bubbles.length - 1; i >= 0; i--){
+      const b = bubbles[i]; b.y -= b.v * dt;
+      if (b.y < lvl + 1){ b.c.remove(); bubbles.splice(i, 1); if (el - lastB > 140 && filling){ lastB = el; sfx.bubble(); } continue; }
+      b.c.setAttribute('cx', (b.x + Math.sin(el * .006 + b.w) * .8).toFixed(2)); b.c.setAttribute('cy', b.y.toFixed(2));
+    }
+    return !filling && slosh < .01 && el > 0 && P >= 1 && scene.dataset.stop === '1';
+  }));
+  let lastTick = 0;
+  await assemble(id, 2800, (p, el) => { P = p; if (el - lastTick > 330){ lastTick = el; sfx.tick(p); slosh = Math.max(slosh, .25); } });
+  P = 1; slosh = 1; filling = false;
+  sfx.chime();
+  await sleep(900, id);
+  // flip to reveal the version
+  sfx.flip();
+  confetti(id, cx, cy - S * .2, 26, { colors: ['#bfe6ff', '#8fd0ff', '#ffffff', '#6aa8ff'], drops: true, power: .8, up: 3 });
+  await play(flip, [{ transform: 'rotateY(0deg) scale(1)' }, { transform: 'rotateY(110deg) scale(1.16)', offset: .5 }, { transform: 'rotateY(192deg) scale(1)', offset: .82 }, { transform: 'rotateY(180deg) scale(1)' }], { duration: 1000, easing: 'cubic-bezier(.45,0,.25,1)' }, id);
+  scene.dataset.stop = '1';
+  await sleep(450, id);
+  const ins = S * .025;
+  const card = mk('div', 'card abs', fx, { left: px(cx - S / 2 + ins), top: px(cy - S / 2 + ins), width: px(S - 2 * ins), height: px(S - 2 * ins) });
+  scene.remove();
+  // the card melts into a drop, then becomes the island
+  const d0 = S * .32, ir = g.ir;
+  sfx.bloop();
+  await play(card, [{ left: px(cx - S / 2 + ins), top: px(cy - S / 2 + ins), width: px(S - 2 * ins), height: px(S - 2 * ins), borderRadius: '21%' },
+    { left: px(cx - d0 * .62), top: px(cy - d0 * .4), width: px(d0 * 1.24), height: px(d0 * .8), borderRadius: '50%', offset: .7 },
+    { left: px(cx - d0 / 2), top: px(cy - d0 / 2), width: px(d0), height: px(d0), borderRadius: '50%' }], { duration: 520, easing: 'cubic-bezier(.5,0,.3,1.3)' }, id);
+  await sleep(120, id);
+  sfx.whoosh(.75, .08);
+  const midY = lerp(cy, g.icy, .45);
+  await play(card, [{ left: px(cx - d0 / 2), top: px(cy - d0 / 2), width: px(d0), height: px(d0), borderRadius: '50%' },
+    { left: px(cx - d0 * .62), top: px(cy - d0 * .3), width: px(d0 * 1.24), height: px(d0 * .62), borderRadius: '50%', offset: .16 },
+    { left: px(cx - d0 * .34), top: px(midY - d0 * .8), width: px(d0 * .68), height: px(d0 * 1.6), borderRadius: '50%', offset: .55 },
+    { left: px(cx - d0 * .3), top: px(g.icy - d0 * .5), width: px(d0 * .6), height: px(d0 * .9), borderRadius: '50%', offset: .84 },
+    { left: px(ir.left), top: px(ir.top), width: px(ir.width), height: px(ir.height), borderRadius: px(ir.height / 2) }], { duration: 900, easing: 'cubic-bezier(.5,0,.3,1)' }, id);
+  await islandBorn(id);
+  card.remove();
+  await sleep(900, id);
+  // only now the version comes out of the new island
+  setupVer();
+  const T = verPlace(g.icx, g.icy, .2);
+  $('#ver').style.opacity = 1;
+  sfx.sparkle(6);
+  await verToTop(id, T(.2));
+}
+
+/* ---------- Animation 4: Sandstorm ---------- */
+const tween = (id, dur, fn) => loop(id, el => { fn(clamp(el / dur)); return el >= dur; });
+async function anim4(id){
+  const W = innerWidth, H = innerHeight, cx = W / 2;
+  const hazeB = mk('div', 'haze hazeB'), hazeA = mk('div', 'haze hazeA');
+  const { ctx } = canvas();
+  const ir = $('#island').getBoundingClientRect();
+  const inPill = (x, y) => { const rr = ir.height / 2, dx = Math.max(0, Math.abs(x - (ir.left + ir.width / 2)) - (ir.width / 2 - rr)), dy = y - (ir.top + rr); return dx * dx + dy * dy <= rr * rr; };
+  const Hd = clamp(H * .32, 140, 300);
+  const N = Math.round(clamp(W * H / 1000, 350, 1100));
+  const Z = [.45, .72, 1], LW = [.9, 1.3, 1.8], SC = ['rgba(214,170,112,.35)', 'rgba(232,196,140,.55)', 'rgba(250,226,184,.8)'];
+  const ps = [];
+  for (let i = 0; i < N; i++){ const b = i % 3; ps.push({ x: -Math.random() * W * 1.3, y: Math.random() * H, b, z: Z[b], sv: .8 + Math.random() * .4, ph: Math.random() * 6.28, m: 0, vy: 0 }); }
+  const spr = document.createElement('canvas'); spr.width = spr.height = 128;
+  const sg = spr.getContext('2d'), gr0 = sg.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr0.addColorStop(0, 'rgba(222,170,108,.9)'); gr0.addColorStop(1, 'rgba(222,170,108,0)'); sg.fillStyle = gr0; sg.fillRect(0, 0, 128, 128);
+  const clouds = [];
+  for (let i = 0; i < 8; i++) clouds.push({ x: Math.random() * W * 1.4 - W * .4, y: Math.random() * H, r: (.25 + Math.random() * .35) * Math.max(W, H) * .5, sp: .5 + Math.random() * .6, a: .25 + Math.random() * .3 });
+  const st = { I: 0, P: 0, duneH: 0, phase: 'storm', buildAt: 0, spray: [], pg: null, step: 4, debris: [], isl: null, islAt: 0, dark: 0 };
+  let tt = 0;
+  const ph = Math.round(Math.min(H * .3, W * .36, 300)), hw = ph * 1.05;
+  const shape = x => .72 + .16 * Math.cos((x / W - .5) * Math.PI * 2.2) + .1 * Math.sin(x / W * Math.PI * 4.7 + 2.1);
+  let fc = 0; for (let x = cx - hw; x <= cx + hw; x += 4) fc = Math.max(fc, shape(x));
+  const mound = x => { const f = shape(x), d = Math.abs(x - cx) / (hw * 1.12), w = d < 1 ? 1 : Math.max(0, 1 - (d - 1) * 2.5); return f < fc ? f + (fc - f) * w * w * (3 - 2 * w) : f; };
+  const baseSurf = x => H - st.duneH * mound(x);
+  const surf = x => baseSurf(x) + (st.duneH > 6 ? 1.5 * Math.sin(x * .05 - tt * .004 * st.I) : 0);
+  bg(loop(id, (el, dt) => {
+    tt = el; const k = dt / 16.67;
+    const gust = .5 + .5 * Math.sin(el * .0011) * Math.sin(el * .0027 + 1.3);
+    const Ie = st.I * (.72 + .5 * gust);
+    hazeA.style.opacity = Math.min(.9, st.I * .95 * (.85 + .15 * gust)).toFixed(3);
+    st.duneH += (Hd * st.P - st.duneH) * Math.min(1, .06 * k);
+    ctx.clearRect(0, 0, W, H);
+    const paths = [new Path2D(), new Path2D(), new Path2D()];
+    const storm = st.phase === 'storm';
+    for (const p of ps){
+      if (p.m !== 0) continue;
+      const sp = Ie * (8 + 15 * p.z) * p.sv + .3;
+      let vy;
+      if (storm) vy = Math.sin(el * .002 + p.ph) * .7 * p.z + .3 * Ie;
+      else { p.vy += .25 * k * (1 - st.I); vy = p.vy; }
+      p.x += sp * k; p.y += vy * k;
+      if (p.x > W + 40){ if (storm){ p.x = -40 - Math.random() * 120; p.y = Math.random() * H; } else { p.m = 2; continue; } }
+      if (p.y > H + 10){ if (storm) p.y -= H + 20; else { p.m = 2; continue; } }
+      if (!storm && st.duneH > 5 && p.y > surf(p.x)){ p.m = 2; continue; }
+      if (p.x < -10) continue;
+      const L = 1.2 + p.z;
+      paths[p.b].moveTo(p.x, p.y); paths[p.b].lineTo(p.x - sp * L, p.y - vy * L);
+    }
+    const stroke = b => { ctx.strokeStyle = SC[b]; ctx.lineWidth = LW[b]; ctx.stroke(paths[b]); };
+    stroke(0);
+    for (const c of clouds){
+      c.x += (Ie * c.sp * 14 + .2) * k;
+      if (c.x - c.r > W){ c.x = -c.r - Math.random() * 200; c.y = Math.random() * H; }
+      const a = c.a * st.I; if (a < .01) continue;
+      ctx.globalAlpha = a; ctx.drawImage(spr, c.x - c.r, c.y - c.r, c.r * 2, c.r * 2);
+    }
+    ctx.globalAlpha = 1;
+    if (st.duneH > 1){
+      const top = H - st.duneH * 1.05, g2 = ctx.createLinearGradient(0, top, 0, H);
+      g2.addColorStop(0, '#eec993'); g2.addColorStop(.5, '#d6a568'); g2.addColorStop(1, '#a8723f');
+      ctx.beginPath(); ctx.moveTo(0, H);
+      for (let x = 0; x <= W + 16; x += 16) ctx.lineTo(x, surf(x));
+      ctx.lineTo(W + 16, H); ctx.closePath(); ctx.fillStyle = g2; ctx.fill();
+      ctx.strokeStyle = 'rgba(150,98,50,.28)'; ctx.lineWidth = 1;
+      for (const d of [.12, .3, .52]){
+        ctx.beginPath();
+        for (let x = 0; x <= W + 16; x += 16){ const y = surf(x) + st.duneH * d + 3 * Math.sin(x * .03 + d * 20); x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      for (let x = 0; x <= W + 16; x += 16) x ? ctx.lineTo(x, surf(x)) : ctx.moveTo(x, surf(x));
+      ctx.strokeStyle = 'rgba(255,238,206,.75)'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    stroke(1); stroke(2);
+    if (st.debris.length){
+      for (const q of st.debris){
+        q.vx = q.vx * .96 + (Ie * (10 + 12 * q.z) + .3) * .04; q.vy += (Math.random() - .5) * .3;
+        q.x += q.vx * k; q.y += q.vy * k; q.life -= dt / 1700;
+        if (q.life <= 0 || q.x > W + 10) continue;
+        const L = q.life;
+        ctx.fillStyle = 'rgb(' + Math.round(lerp(236, 6, L)) + ',' + Math.round(lerp(201, 6, L)) + ',' + Math.round(lerp(147, 8, L)) + ')';
+        ctx.fillRect(q.x - 1.4, q.y - 1.4, 2.8, 2.8);
+      }
+      if (Math.random() < .05) st.debris = st.debris.filter(q => q.life > 0 && q.x < W + 10);
+    }
+    if (st.pg){
+      const tb = el - st.buildAt, s1 = st.step * 1.06;
+      for (const [col, arr] of st.pg){
+        ctx.fillStyle = col;
+        for (const p of arr){
+          const u = clamp((tb - p.d) / p.du); if (u <= 0) continue;
+          const e = u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2, iu = 1 - e;
+          const x = iu * iu * p.sx + 2 * iu * e * p.cx + e * e * p.tx, y = iu * iu * p.sy + 2 * iu * e * p.cy + e * e * p.ty;
+          const s = u >= 1 ? s1 : lerp(2, s1, e * e);
+          ctx.fillRect(x - s / 2, y - s / 2, s, s);
+        }
+      }
+    }
+    if (st.spray.length){
+      ctx.fillStyle = '#ecc993';
+      for (const s of st.spray){
+        s.vy += .15 * k; s.x += s.vx * k; s.y += s.vy * k; s.life -= dt / 750;
+        if (s.life > 0){ ctx.globalAlpha = s.life; ctx.fillRect(s.x - 1, s.y - 1, 2.2, 2.2); }
+      }
+      ctx.globalAlpha = 1;
+      if (st.spray.length > 300 || Math.random() < .05) st.spray = st.spray.filter(s => s.life > 0);
+    }
+    if (st.isl){
+      const tb = el - st.islAt, D = st.dark;
+      ctx.fillStyle = 'rgb(' + Math.round(lerp(236, 6, D)) + ',' + Math.round(lerp(201, 6, D)) + ',' + Math.round(lerp(147, 8, D)) + ')';
+      for (const p of st.isl){
+        const u = clamp((tb - p.d) / p.du); if (u <= 0) continue;
+        const e = u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2, iu = 1 - e;
+        const x = iu * iu * p.sx + 2 * iu * e * p.cx + e * e * p.tx, y = iu * iu * p.sy + 2 * iu * e * p.cy + e * e * p.ty;
+        const s = u >= 1 ? 3.7 : 2;
+        ctx.fillRect(x - s / 2, y - s / 2, s, s);
+      }
+    }
+  }));
+  sfx.whoosh(1.4, .05);
+  let blown = false;
+  await tween(id, 1900, e => {
+    st.I = e * e * (3 - 2 * e);
+    if (!blown && e > .33){
+      // the island is blown apart into sand
+      blown = true;
+      for (let i = 0; i < 170; i++){
+        let x, y, n = 0;
+        do { x = ir.left + Math.random() * ir.width; y = ir.top + Math.random() * ir.height; } while (!inPill(x, y) && ++n < 10);
+        st.debris.push({ x, y, vx: 1 + Math.random() * 4, vy: (Math.random() - .5) * 2.4, z: Math.random(), life: .75 + Math.random() * .25 });
+      }
+      sfx.crumble();
+    }
+  });
+  let lastTick = 0;
+  await assemble(id, 2600, (p, el) => { st.P = p; if (el - lastTick > 420){ lastTick = el; sfx.tick(p); } });
+  st.P = 1;
+  sfx.chime();
+  // the wind drops and the sand settles
+  st.phase = 'calm'; sfx.settle();
+  A(hazeB, [{ opacity: 0 }, { opacity: 1 }], { duration: 2000, easing: 'ease-in-out' });
+  await tween(id, 1700, e => { st.I = 1 - eOut(e); });
+  st.I = 0;
+  await sleep(300, id);
+  // grains fly up from the dune into a pyramid
+  st.duneH = Hd;
+  const groundY = baseSurf(cx) + 6;
+  const apexY = groundY - ph;
+  const maxPts = Math.min(N, 900), step = Math.max(3, Math.sqrt(ph * hw / maxPts));
+  st.step = step;
+  const LIGHT = ['#f2d4a0', '#ecc994', '#f6dcb0'], SHADE = ['#c8935c', '#bd8752', '#d09d66'];
+  const tg = [];
+  for (let y = apexY + step / 2, row = 0; y < groundY; y += step, row++){
+    const hwy = hw * (y - apexY) / ph;
+    for (let x = cx - hwy + step / 2; x < cx + hwy; x += step){
+      const left = x < cx, course = row % 4 === 3;
+      tg.push({ tx: x, ty: y, c: course ? (left ? '#d9b47e' : '#a87444') : (left ? LIGHT : SHADE)[Math.floor(Math.random() * 3)], rf: (y - apexY) / ph });
+    }
+  }
+  if (tg.length > N) tg.length = N;
+  const pg = new Map();
+  tg.forEach(t => {
+    const sx = cx + (Math.random() - .5) * W * .95, sy = baseSurf(sx) + 4;
+    const p = Object.assign(t, { sx, sy, cx: (sx + t.tx) / 2 + (Math.random() - .5) * 60, cy: Math.min(sy, t.ty) - 60 - Math.random() * 140, d: (1 - t.rf) * 1100 + Math.random() * 350, du: 900 + Math.random() * 300 });
+    if (!pg.has(p.c)) pg.set(p.c, []); pg.get(p.c).push(p);
+  });
+  st.buildAt = tt; st.pg = pg;
+  sfx.sift(2.6);
+  const total = 1100 + 350 + 1200;
+  let lt = 0;
+  await tween(id, total, e => { const ms = e * total; if (ms - lt > 140){ lt = ms; sfx.tick(e); } });
+  shock(cx, apexY, 40); sfx.sparkle(7); sfx.chime();
+  await sleep(500, id);
+  // sand gathers at the top into the shape of the island, then turns solid black
+  const islPts = [], stp = 3;
+  for (let y = ir.top + stp / 2; y < ir.bottom; y += stp) for (let x = ir.left + stp / 2; x < ir.right; x += stp){
+    if (!inPill(x, y)) continue;
+    const sx = cx + (Math.random() - .5) * W * .9, sy = baseSurf(sx) + 4;
+    islPts.push({ sx, sy, cx: (sx + x) / 2 + (Math.random() - .5) * 90, cy: lerp(sy, y, .55) - 40 - Math.random() * 60, tx: x, ty: y, d: Math.random() * 650, du: 1100 + Math.random() * 300 });
+  }
+  st.isl = islPts; st.islAt = tt; st.dark = 0;
+  sfx.sift(2.1);
+  let lt2 = 0;
+  await tween(id, 2100, e => { const ms = e * 2100; if (ms - lt2 > 160){ lt2 = ms; sfx.tick(e); } });
+  await tween(id, 550, e => { st.dark = e * e; });
+  await islandBorn(id);
+  st.isl = null;
+  await sleep(950, id);
+  // The version is carved into the pyramid, then "Updated to" above it
+  setupVer();
+  const v = $('#ver'), dg = v.querySelector('.digits'), vl = v.querySelector('.lbl');
+  v.classList.add('sand'); vl.style.opacity = 1;
+  dg.style.clipPath = vl.style.clipPath = 'inset(-40% 100% -40% 0)';
+  const kk = clamp(ph * .24 / 40, .8, 2);
+  const T = verPlace(cx, groundY - ph * .3, kk);
+  v.style.opacity = 1;
+  A(v, [{ transform: T(kk) }, { transform: T(kk) }], 1);
+  const carve = (el, dur) => { let ls = 0; return loop(id, t => {
+    const e = clamp(t / dur);
+    el.style.clipPath = 'inset(-40% ' + ((1 - e) * 100).toFixed(2) + '% -40% 0)';
+    const r = el.getBoundingClientRect(), ex = r.left + r.width * e;
+    if (e < 1) for (let i = 0; i < 3; i++) st.spray.push({ x: ex, y: r.top + Math.random() * r.height, vx: .5 + Math.random() * 2.2, vy: -1.5 - Math.random() * 2.5, life: 1 });
+    if (t - ls > 70 && e < 1){ ls = t; sfx.scratch(); }
+    return t >= dur;
+  }).then(() => { el.style.clipPath = ''; }); };
+  await carve(dg, 1400);
+  await sleep(250, id);
+  await carve(vl, 700);
+  await sleep(900, id);
+  // the carving lifts into the sky and What's new comes down
+  v.classList.add('lift');
+  sfx.whoosh(.7, .07);
+  await play(v, [{ transform: T(kk) }, { transform: 'translate(0px,0px) scale(1)' }], { duration: 1000, easing: 'cubic-bezier(.3,1.15,.4,1)' }, id);
+  sfx.land();
+  await sleep(400, id);
+}
+
+/* Snowstorm: gusts settle into a six-point crystal that breaks into the real island. */
+async function animSnowstorm(id) {
+  const { W, H, cx, cy, ir } = geo();
+  const { ctx } = canvas();
+  const flakes = Array.from({ length: Math.round(clamp(W * H / 3200, 160, 400)) }, () => ({
+    x: Math.random() * W, y: Math.random() * H,
+    depth: .25 + Math.random() * .75, phase: Math.random() * Math.PI * 2
+  }));
+  const points = [];
+  const radius = Math.min(160, H * .20, W * .22);
+  const arm = (angle, length, x, y) => {
+    for (let d = 0; d <= length; d += 3) {
+      points.push({
+        x: x + Math.cos(angle) * d, y: y + Math.sin(angle) * d,
+        startX: Math.random() * W, startY: Math.random() * H,
+        delay: Math.random() * .45
+      });
+    }
+  };
+  for (let spoke = 0; spoke < 6; spoke++) {
+    const angle = spoke * Math.PI / 3 - Math.PI / 2;
+    arm(angle, radius, cx, cy);
+    for (const part of [.45, .72]) {
+      const x = cx + Math.cos(angle) * radius * part;
+      const y = cy + Math.sin(angle) * radius * part;
+      for (const side of [-1, 1]) arm(angle + side * Math.PI / 3, radius * .27, x, y);
+    }
+  }
+
+  const pillCenter = ir.left + ir.width / 2;
+  let phase = "gusts", gather = 0, rise = 0;
+  bg(loop(id, (elapsed, delta) => {
+    ctx.clearRect(0, 0, W, H);
+    const gust = phase === "gusts" ? 1.5 + .7 * Math.sin(elapsed / 220) : .38;
+    for (const flake of flakes) {
+      flake.x += (gust + .45 * Math.sin(elapsed / 510 + flake.phase)) * flake.depth * delta / 3;
+      flake.y += (.65 + flake.depth) * delta / 11;
+      if (flake.x > W + 5) flake.x = -5;
+      if (flake.y > H + 5) flake.y = -5;
+      ctx.fillStyle = `rgba(235,250,255,${flake.depth * .75})`;
+      ctx.beginPath();
+      ctx.arc(flake.x, flake.y, .45 + flake.depth * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (phase !== "gusts" && phase !== "landed") {
+      ctx.shadowColor = "#92d9ff";
+      ctx.shadowBlur = 7;
+      ctx.fillStyle = "#f2fbff";
+      for (const [index, point] of points.entries()) {
+        const settled = eOut(clamp((gather - point.delay) / (1 - point.delay)));
+        const rising = eIO(clamp((rise - point.delay * .5) / (1 - point.delay * .5)));
+        const across = ir.left + (index % 61) / 60 * ir.width;
+        const above = ir.top + (index % 7) / 6 * ir.height;
+        const x = lerp(lerp(point.startX, point.x, settled), across, rising);
+        const y = lerp(lerp(point.startY, point.y, settled), above, rising) - Math.sin(rising * Math.PI) * 34;
+        ctx.globalAlpha = clamp(settled * 2) * (1 - rising * .25);
+        ctx.fillRect(x - 1.7, y - 1.7, 3.4, 3.4);
+      }
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+    }
+  }));
+
+  sfx.whoosh();
+  await sleep(1500, id);
+  phase = "gather";
+  await tween(id, 2000, progress => { gather = progress; });
+  shock(cx, cy, radius);
+  sfx.chime();
+  await sleep(620, id);
+  await tween(id, 1700, progress => { rise = progress; });
+  await islandBorn(id);
+  phase = "landed";
+  setupVer();
+  sfx.sparkle();
+  await verToTop(id, verPlace(pillCenter, ir.top + ir.height, .3)(.3));
+  await sleep(450, id);
+}
+
+const scenes = { 5: anim1, 6: anim2, 7: anim3, 8: anim4, 9: animSnowstorm };
+function clean() {
+  RUN++;
+  document.getAnimations().forEach(animation => animation.cancel());
+  landReply?.reject(new Cancel());
+  landReply = null;
+  fx.replaceChildren();
+  return RUN;
+}
+
+async function showUpdate(options) {
+  const id = clean();
+  playing = true;
+  reduced = options.reduce === true;
+  NEW = options.ver?.match(/\b\d+\.\d{2}\b/)?.[0] ?? '';
+  headline = typeof options.headline === 'string' ? options.headline.slice(0, 20) : 'PS';
+  $('#ver .headline').textContent = headline;
+  $('#desk').classList.toggle('snowstorm', options.scene === 9);
+  setTarget(options.target);
+  try {
+    if (reduced) {
+      const title = $('#ver');
+      setupVer();
+      title.querySelector('.lbl').style.opacity = 1;
+      await play(title, [{ opacity: 0 }, { opacity: 1 }], 400, id);
+      await islandBorn(id);
+      await sleep(950, id);
+    } else {
+      if (options.scene === 6 && typeof options.iconData === 'string' && options.iconData.startsWith('data:image/png;base64,')) {
+        icon.src = options.iconData;
+        await icon.decode().catch(() => {});
+      }
+      guard(id);
+      await (scenes[options.scene] ?? anim4)(id);
+    }
+    post({ type: 'exit' });
+    await play(document.body, [{ opacity: 1 }, { opacity: 0 }], 600, id);
+    playing = false;
+    clean();
+    post({ type: 'done' });
+  } catch (error) {
+    if (error instanceof Cancel) return;
+    playing = false;
+    clean();
+    post({ type: 'error', why: String(error?.message ?? error) });
+  }
+}
+
+function skip() {
+  if (!playing) return;
+  playing = false;
+  const id = ++RUN;
+  landReply?.reject(new Cancel());
+  landReply = null;
+  document.getAnimations().forEach(animation => animation.pause());
+  const opacity = getComputedStyle(document.body).opacity;
+  const fade = A(document.body, [{ opacity }, { opacity: 0 }], 260);
+  fade.finished.then(() => {
+    if (id !== RUN) return;
+    clean();
+    post({ type: 'done' });
+  }).catch(() => {});
+}
+
+window.__cake = {
+  play: (options = {}) => showUpdate(options),
+  land(data) {
+    const pending = landReply;
+    landReply = null;
+    pending?.resolve(data);
+  },
+  skip
+};
+document.addEventListener('mousedown', () => post({ type: 'click' }));
+post({ type: 'ready' });
+})();
+</script>
+</body>
+</html>

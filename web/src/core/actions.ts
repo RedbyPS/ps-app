@@ -831,7 +831,7 @@ export async function deleteTodo(id: string, o: { moved?: boolean } = {}) {
  * auto: the automatic Reset at your reset time (core/resetday.ts): each tick is filed into its own day and anything
  * ticked since today started is left alone. endKey: the countdown occurrence closed by a manual Reset.
  */
-type ResetOptions = { auto?: boolean; endKey?: string | null; closeAt?: number };
+type ResetOptions = { auto?: boolean; endKey?: string | null; closeAt?: number; retryFresh?: boolean };
 type ResetUndo = () => Promise<void>;
 const resetOne = resetLane<ResetUndo | null, string | symbol>();
 const closeAlreadyAnswered = (ans: ReturnType<typeof cleanAns>, key: string) =>
@@ -848,8 +848,15 @@ export function resetTodos(opts: ResetOptions = {}): Promise<ResetUndo | null> {
     await beforeReset;
     checkResetAccount(account);
     // A bulk Reset needs a snapshot checked for this action. A recent sync can predate a reopen on another device.
-    const fresh = await freshCopy(0);
+    let fresh = await freshCopy(0);
     checkResetAccount(account);
+    if (opts.retryFresh && navigator.onLine && (!fresh || syncStale())) {
+      // A wake can replace the first read while the click is in flight. Retry before any reset writes.
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 750));
+      checkResetAccount(account);
+      fresh = await freshCopy(0);
+      checkResetAccount(account);
+    }
     if (navigator.onLine && (!fresh || syncStale())) {
       if (opts.auto) return null;   // the next scheduled check can try again
       throw new Error("Your list is still syncing.");

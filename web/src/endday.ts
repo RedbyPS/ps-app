@@ -139,7 +139,7 @@ async function closeNow(close: Close, id: string, via: EodVia): Promise<EodResul
   let key = close.key;
   if (key && cur && Date.parse(key) > Date.parse(cur)) key = cur;
   try {
-    const undo = await resetTodos({ endKey: dayOn(s) ? key : null, closeAt: close.at });
+    const undo = await resetTodos({ endKey: dayOn(s) ? key : null, closeAt: close.at, retryFresh: via === "countdown" });
     if (vaultStore.get().userId !== close.who) return result(false, EOD_WORDS.locked);
     if (key && eodGate.get() === key) eodGate.set(null);
     if (!undo) return told(result(true, null, true));

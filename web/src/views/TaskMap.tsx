@@ -196,7 +196,7 @@ import { setPeekNote, usePeek } from "../looks/peek";
 import { NO_STAGE, bgLayers, previewStage } from "../core/lookspreview";
 import { looksOption } from "../core/looksoptions";
 import { BG_COLOURS, colourBgCss, colourBgLabel, customColourBg, customOf, isColourBg, DEFAULT_CUSTOM_COLOUR } from "../core/bgcolour";
-import { RAIN_KINDS, rainAmount, rainKind, type RainId } from "../core/rain";
+import { RAIN_KINDS, listWeather, rainAmount, rainKind, type RainId } from "../core/rain";
 import { notePlayhead, resumeAt, type Playhead } from "../core/bgplayhead";
 import { Rain } from "./Rain";
 import { TrailLayer, trailOnList } from "./Trail";
@@ -1310,9 +1310,16 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
   // colour, and rain in front of them. Something moving or filling the screen gives rows and panels solid backings, so
   // the list itself stays still and readable. (Outlines keep everything inside their own frame.)
   const rainPv = useRainPreview();
+  const nativeSettings = usePsSettings();
+  const snowstorm = PS && s.status === "unlocked" && s.role === "owner" ? nativeSettings?.snowstormWeather : undefined;
+  const snowOn = snowstorm?.choice === "offer" || snowstorm?.choice === "keep";
+  useEffect(() => {
+    if (PS && s.status === "unlocked" && nativeSettings === null) psPost({ type: "psSettings:get" });
+  }, [s.status, nativeSettings]);
   const lpBg = useLpAsleep("backgrounds");   // PS 1.65 Low power mode: no lightning, no rain, no video behind the list
-  const rainNow = !floating ? "off" : lpBg ? "off" : rainKind(rainPv?.kind ?? st.tmRain);
-  const rainAmt = rainAmount(rainPv?.amount ?? st.tmRainAmount);
+  const weather = listWeather(st, rainPv, snowOn);
+  const rainNow = lpBg || (!floating && !snowOn) ? "off" : weather.kind;
+  const rainAmt = weather.amount;
   // The Mouse trail (core/trail.ts, V1.43): Glow is the rows' own CSS light; another effect is one canvas layer.
   const trail = trailOnList(st.tmTrail);
   const layers = bgLayers({ bg: bgLook, docked: !floating, hasP1, fade, sliding, rain: rainNow !== "off", stage });
@@ -1386,7 +1393,16 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
       {imageBg && bgOn && <img className="tm-bgvideo tm-bgimage" src={NEON_CITY} alt="" aria-hidden="true" draggable={false} decoding="async" />}
       {stormOn && bgOn && <Storm kind={bgLook as StormKind} intensity={st.tmBgIntensity ?? 60} frequency={st.tmBgFrequency ?? 40}
         sound={st.tmBgSound === true} volume={st.tmBgVolume ?? 40} soon={!!bgPrev} />}
-      {rainNow !== "off" && <Rain kind={rainNow} amount={rainAmt} />}
+      {rainNow !== "off" && <Rain kind={rainNow} amount={rainAmt} standalone={snowOn && !floating} />}
+      {snowstorm?.choice === "offer" && (shown || !!docked) && (
+        <div className="tm-snowstorm" role="dialog" aria-label="Do you want to turn snow off?" onMouseDown={(e) => e.stopPropagation()}>
+          <b>Do you want to turn snow off?</b>
+          <div className="tm-pop-row">
+            <button type="button" className="tm-ed-save" onClick={() => psPost({ type: "psSettings:snowstorm", release: snowstorm.release, choice: "off" })}>Yes, turn it off</button>
+            <button type="button" className="tm-ed-chip" onClick={() => psPost({ type: "psSettings:snowstorm", release: snowstorm.release, choice: "keep" })}>Keep snow</button>
+          </div>
+        </div>
+      )}
       {trail.attr === "fx" && <TrailLayer host={root} kind={trail.kind} prefs={trail.prefs} active={!!docked || shown} />}
       {/* Every panel and button sits in a Slot (views/EditMode.tsx): Edit mode moves or removes it. */}
       <div className="tm-side tm-left">
@@ -2725,7 +2741,9 @@ function ColourPicker({ saved, onSave, onPreview }: { saved: string; onSave: (he
 }
 /** Rain (core/rain.ts, views/Rain.tsx): the kind, with a Preview each, and how much falls. */
 function RainSection({ st, set, preview }: { st: Settings; set: (p: Partial<Settings>) => void; preview: Preview }) {
-  const kind = rainKind(st.tmRain), saved = rainAmount(st.tmRainAmount);
+  const snowstorm = usePsSettings()?.snowstormWeather;
+  const snowOn = PS && (snowstorm?.choice === "offer" || snowstorm?.choice === "keep");
+  const kind = snowOn ? "snowfall" : rainKind(st.tmRain), saved = rainAmount(st.tmRainAmount);
   const [amt, setAmt] = useState(saved);
   useEffect(() => { setAmt(saved); }, [saved]);
   const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2734,13 +2752,16 @@ function RainSection({ st, set, preview }: { st: Settings; set: (p: Partial<Sett
       <MsSection title="Rain and snow" changes="Weather effects behind the list."
         note={reduced ? "Reduce motion is on in this device's settings, so rain stays off until you turn it off there." : "Off by default. It stops completely while the list is hidden, so it costs nothing then."}>
         {RAIN_KINDS.map((k) => (
-          <MsTile key={k.id} kind="rain" id={k.id} label={k.label} on={kind === k.id} onPick={() => set({ tmRain: k.id })} title={k.note}
+          <MsTile key={k.id} kind="rain" id={k.id} label={k.label} on={kind === k.id} onPick={() => {
+            if (snowstorm && snowOn) psPost({ type: "psSettings:snowstorm", release: snowstorm.release, choice: "off" });
+            set({ tmRain: k.id });
+          }} title={k.note}
             onPreview={() => preview(k.label, () => setRainPreview({ kind: k.id }), () => setRainPreview(null), k.id === "off" ? "none" : "rain")}>
             <span className={`ms-rain-sample rs-${k.id}`} aria-hidden="true"><i /></span>
           </MsTile>
         ))}
       </MsSection>
-      {kind !== "off" && (
+      {kind !== "off" && !snowOn && (
         <section className="ms-sec ms-storm ms-rain-amt" data-set="rain-amount">
           <h3 className="ms-h">Weather intensity</h3>
           <p className="ms-changes">{looksOption("rainAmount").changes}</p>

@@ -12,7 +12,7 @@
 import { vaultStore, type Snapshot } from "./core/vault";
 import { settingsData } from "./core/select";
 import { saveSettings } from "./core/actions";
-import { countdownYes, dropGate } from "./endday";
+import { countdownYes, dropGate, eodGate, EOD_WORDS, type EodResult } from "./endday";
 import { feature } from "./core/features";
 import { isRedAccount } from "./core/account";
 import { DEVICE_TZ } from "./core/tz";
@@ -97,21 +97,36 @@ export function dayView(s: Snapshot, now: number, where: Where = "web"): DayView
 
 // ---------- answers (from any device, any page) ----------
 let saving: Promise<void> = Promise.resolve();
+let closeFeedback: { account: string; key: string; run?: Promise<EodResult>; error?: string } | null = null;
 /** "Yes" or "15 more mins" (Esc too) for the end of day `key` (ISO). Only the end being asked about now is answered.
  *  PS 1.80: Yes ends the day for real (src/endday.ts closeDay: the Reset, then this answer), once per end of day, through the rule
  *  check when the rule book has one (`checked`: it was just passed). The snooze only saves its answer, as before. */
 export function dayAnswer(act: "yes" | "snooze", key?: string | null, checked = false): Promise<unknown> | null {
   const s = vaultStore.get();
-  if (!dayOn(s)) return null;
+  if (!dayOn(s)) { wake(); return null; }
   const now = Date.now();
   const v = dayView(s, now);
   const end = v.st.endKey;
-  if (!end || (key && key !== end)) return null;
-  if (act === "snooze" && !v.st.asking) return null;   // a snooze only from the card that is up
-  if (act === "yes") { const r = countdownYes(end, checked); wake(); return r; }
-  dropGate(end);
+  if (!end || (key && key !== end)) { wake(); return null; }
   const account = s.userId;
   if (!account) return null;
+  const current = closeFeedback?.account === account && closeFeedback.key === end ? closeFeedback : null;
+  if (current?.run) return current.run;
+  if (act === "snooze" && !v.st.asking) return null;   // a snooze only from the card that is up
+  if (act === "yes") {
+    const run = countdownYes(end, checked);
+    const attempt = { account, key: end, ...(run ? { run } : {}) };
+    closeFeedback = attempt;
+    if (run) void run.then((result) => {
+      if (closeFeedback !== attempt || vaultStore.get().userId !== account) return;
+      closeFeedback = result.ok ? null : { account, key: end, error: result.msg ?? EOD_WORDS.failed };
+      wake();
+    });
+    wake();
+    return run;
+  }
+  closeFeedback = null;
+  dropGate(end);
   saving = saving.then(() => saveSettings((cur) => {
     const ans = cleanAns(cur?.cdAns);
     if ((ans.end && ans.end > end) || answeredYes(ans, end)) return null;
@@ -172,7 +187,7 @@ export function dayIsland(s: Snapshot, taskId: string | null | undefined, now: n
 }
 
 // ---------- the engine ----------
-type Card = { kind: "end"; key: string; title: string; yes: string; snooze: string } | { kind: "rem"; key: string; end: number; title: string; ack: string } | null;
+type Card = { kind: "end"; key: string; title: string; yes: string; snooze: string; confirmsClose?: true; closing?: boolean; note?: string } | { kind: "rem"; key: string; end: number; title: string; ack: string } | null;
 const listeners = new Set<() => void>();
 let cardNow: Card = null;
 /** The card to draw inside the page (website, phone): null when none, or on the Mac (the island draws it). */
@@ -188,6 +203,16 @@ export function cardOf(v: DayView, now: number): Card {
   if (v.st.asking && v.st.endKey) return { kind: "end", key: v.st.endKey, title: WORDS.endAsk, yes: WORDS.yes, snooze: WORDS.snooze };
   if (v.rem !== null && v.st.target !== null) return { kind: "rem", key: new Date(v.rem).toISOString(), end: v.st.target, title: WORDS.remind(v.st.target - now), ack: WORDS.ack };
   return null;
+}
+
+export function currentCard(s: Snapshot, v: DayView, now: number): Card {
+  const card = cardOf(v, now);
+  if (closeFeedback && (s.status !== "unlocked" || s.userId !== closeFeedback.account || v.st.endKey !== closeFeedback.key)) closeFeedback = null;
+  if (card?.kind !== "end") return card;
+  const closing = !!closeFeedback?.run;
+  const note = closing ? "Ending your day…" : closeFeedback?.error ??
+    (eodGate.get() === card.key ? "Finish your rule check in PS." : undefined);
+  return { ...card, confirmsClose: true, closing, note };
 }
 /** The phone shell's plan: times and keys only, never a task. */
 export function planOf(v: DayView, now: number) {
@@ -218,7 +243,7 @@ export function startDayCount(post: Post | null, where: Where) {
     if (s.status === "unlocked" && waitingActs.length) { const w = waitingActs; waitingActs = []; w.forEach(dayShellMessage); }
     const now = Date.now();
     const v = dayView(s, now, where);
-    const card = cardOf(v, now);
+    const card = currentCard(s, v, now);
     const json = JSON.stringify(card && card.kind === "rem" ? { ...card, title: "" } : card);   // the reminder's words move each minute; only a new one counts
     if (json !== last) {
       last = json;
@@ -237,9 +262,10 @@ export function startDayCount(post: Post | null, where: Where) {
   wakeFn = run;
   let t = 0;
   vaultStore.subscribe(() => { window.clearTimeout(t); t = window.setTimeout(run, 250); });
+  eodGate.subscribe(wake);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") run(); });
   window.addEventListener("focus", run);
   // The Mac's native side restarted: it hears the card again within a minute.
-  if (where === "mac" && post) window.setInterval(() => { const s = vaultStore.get(); const v = dayView(s, Date.now(), where); post({ type: "dayCard", card: cardOf(v, Date.now()) }); }, 60_000);
+  if (where === "mac" && post) window.setInterval(() => { const s = vaultStore.get(); const now = Date.now(); post({ type: "dayCard", card: currentCard(s, dayView(s, now, where), now) }); }, 60_000);
   run();
 }

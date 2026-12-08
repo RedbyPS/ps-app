@@ -928,6 +928,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     d["slashKeys"] = ["slash": k.slash, "dot": k.dot, "layout": k.name]
     d["screenTime"] = ScreenTime.shared.enabled
     d["launchScene"] = Cake.shared.launchOn
+    if let snow = Cake.shared.snowstormWeather { d["snowstormWeather"] = ["release": snow.release, "choice": snow.choice.rawValue] }
     d["helperRemind"] = HelperAlert.shared.remind   // Security > Remind me to set up the restart helper (HelperAlert.swift)
     d["tabBlocked"] = TabBlocked.shared.on   // PS 1.70: Keyboard and Tab > Tell me when Tab is blocked (TabBlocked.swift)
     d["afk"] = Afk.shared.settingsJSON()
@@ -1680,6 +1681,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if let on = msg["on"] as? Bool { TabBlocked.shared.setOn(on); sendSettings() }
     case "psSettings:launchScene" where fromMain || fromOverlay:
       if let on = msg["on"] as? Bool { Cake.shared.launchOn = on; sendSettings() }
+    case "psSettings:snowstorm" where (fromMain || fromOverlay) && vaultUnlocked:
+      if let release = msg["release"] as? String, release.count <= 40, let choice = msg["choice"] as? String {
+        Cake.shared.answerSnowstorm(release: release, choice: choice)
+        sendSettings()
+      }
     case "psSettings:replayHatch" where fromMain || fromOverlay:   // Settings, About and updates
       Cake.shared.replayBoot(app: self)
     case "psSettings:replayReveal" where fromMain || fromOverlay:   // PS Cake: Settings > About and updates > Replay the logo reveal (Cake.swift)

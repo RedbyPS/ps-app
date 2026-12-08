@@ -1284,6 +1284,7 @@ export interface PsSettings {
   triggerKey?: "tab" | "rightOption"; screenTime?: boolean;
   /** PS 1.67 Settings, the start animation (ps-mac Hatch.swift, UserDefaults hatch.launch): on unless switched off on this Mac. */
   launchScene?: boolean;
+  snowstormWeather?: { release: string; choice: "offer" | "keep" | "off" };
   /** Security, "Remind me to set up the restart helper" (ps-mac HelperAlert.swift, UserDefaults helperAlert.remind): on unless switched off. */
   helperRemind?: boolean;
   /** PS 1.70 Keyboard and Tab, "Tell me when Tab is blocked" (ps-mac TabBlocked.swift, UserDefaults tabBlocked.on): on unless switched off. */

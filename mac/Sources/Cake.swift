@@ -44,6 +44,7 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private var islandBack = true
   private var ending: CakeCore.Ending?
   private var fromLaunch = false
+  private static let snowstormWeatherKey = "cake.snowstorm.weather"
   /// Run when the boot animation is over (main.swift: the "PS is active" pop-up of every start).
   private var after: (() -> Void)?
   static let queueId = "cake"
@@ -55,14 +56,14 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     set { UserDefaults.standard.set(newValue, forKey: HatchCore.launchKey) }
   }
 
-  /// Every start of PS (main.swift), including the relaunch after an update. True when it plays;
+  /// Every start of PS (main.swift), with the update rotation after a successful relaunch. True when it plays;
   /// `then` runs once it is over (never when it does not play: the caller does that itself).
   @discardableResult func atLaunch(app: App, then: (() -> Void)? = nil) -> Bool {
-    playBoot(app: app, on: launchOn, atStartup: true, then: then)
+    playBoot(app: app, on: launchOn, atStartup: true, afterUpdate: Updater.shared.updatedThisRun, then: then)
   }
 
   @discardableResult func afterWebUpdate(app: App) -> Bool {
-    playBoot(app: app, on: launchOn, atStartup: false)
+    playBoot(app: app, on: launchOn, atStartup: false, afterUpdate: true)
   }
 
   func replayBoot(app: App) {
@@ -70,13 +71,15 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     playBoot(app: app, on: true, atStartup: false)
   }
 
-  @discardableResult private func playBoot(app: App, on: Bool, atStartup: Bool, then: (() -> Void)? = nil) -> Bool {
+  @discardableResult private func playBoot(app: App, on: Bool, atStartup: Bool, afterUpdate: Bool = false, then: (() -> Void)? = nil) -> Bool {
     guard kind == nil, CakeCore.playBoot(on: on, test: test, install: INSTALL_MODE) else { return false }
     self.app = app
     fromLaunch = atStartup
     let d = UserDefaults.standard
-    let scene = CakeCore.pick(last: d.object(forKey: CakeCore.lastKey) as? Int, roll: Double.random(in: 0..<1))
-    d.set(scene.rawValue, forKey: CakeCore.lastKey)   // kept before it plays: the next start picks another one, even after a crash
+    let lastKey = afterUpdate ? CakeCore.lastUpdateKey : CakeCore.lastKey
+    let scene = CakeCore.pick(last: d.object(forKey: lastKey) as? Int, roll: Double.random(in: 0..<1),
+                              afterUpdate: afterUpdate, releaseName: CakeCore.headline(PSVersion.name))
+    d.set(scene.rawValue, forKey: lastKey)
     psLog("PS cake: boot \(scene.rawValue) \(scene.name)")
     kind = .boot(scene)
     after = then
@@ -122,7 +125,12 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     playing = true; startedAt = Date(); ending = nil
     var o = opts(sc)
     switch k {
-    case .boot(let s): o["mode"] = "boot"; o["scene"] = s.rawValue
+    case .boot(let s):
+      o["mode"] = "boot"; o["scene"] = s.rawValue
+      if s == .stardust, let url = Bundle.main.url(forResource: "hatch-icon", withExtension: "png"),
+         let data = try? Data(contentsOf: url) {
+        o["iconData"] = "data:image/png;base64," + data.base64EncodedString()
+      }
     case .reveal: o["mode"] = "reveal"
     }
     call("play", o)
@@ -175,7 +183,24 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private func exiting() {
     win?.ignoresMouseEvents = true
     stopEsc()
+    if case .boot(.snowstorm) = kind {
+      let next = SnowstormWeather.afterScene(snowstormWeather, release: CakeCore.versionLine(PSVersion.name))
+      if next != snowstormWeather { snowstormWeather = next; app?.sendSettings() }
+    }
     if case .boot = kind { afterBoot() }
+  }
+
+  private(set) var snowstormWeather: SnowstormWeather? {
+    get {
+      UserDefaults.standard.data(forKey: Self.snowstormWeatherKey)
+        .flatMap { try? JSONDecoder().decode(SnowstormWeather.self, from: $0) }
+    }
+    set { UserDefaults.standard.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.snowstormWeatherKey) }
+  }
+
+  func answerSnowstorm(release: String, choice: String) {
+    guard let current = snowstormWeather, let answer = SnowstormWeather.Choice(rawValue: choice) else { return }
+    snowstormWeather = current.answered(release: release, choice: answer)
   }
   private func afterBoot() {
     let e = ending ?? endingNow()
@@ -284,7 +309,10 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     p.setFrame(sc.frame, display: false)
     win = p; web = v; ready = false
     let res = Bundle.main.resourceURL!
-    v.loadFileURL(res.appendingPathComponent("cake.html"), allowingReadAccessTo: res)
+    let page: String
+    if case .boot(let scene) = kind, scene.isUpdate { page = "update-scenes.html" }
+    else { page = "cake.html" }
+    v.loadFileURL(res.appendingPathComponent(page), allowingReadAccessTo: res)
   }
   private func present() {
     guard let p = win, HatchCore.mayShow(protectedFront: Protected.front) else { return }
@@ -300,7 +328,8 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   }
 
   func userContentController(_ uc: WKUserContentController, didReceive message: WKScriptMessage) {
-    guard let s = message.body as? String, let o = try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any], let t = o["type"] as? String else { return }
+    guard message.webView === web, message.frameInfo.isMainFrame,
+          let s = message.body as? String, let o = try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any], let t = o["type"] as? String else { return }
     switch t {
     case "ready":
       ready = true
@@ -311,6 +340,13 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     case "exit": if playing { exiting() }
     case "done": if playing { end() }
     case "click": skip()
+    case "sfx":
+      let soundsOn = (UserDefaults.standard.object(forKey: HatchCore.soundsKey) as? Bool) != false
+      if playing, case .boot(let scene) = kind, scene.isUpdate, !Protected.front,
+         HatchCore.sounds(islandSounds: soundsOn, dndMutes: DND.shared.mutes("sounds"), privateOn: PrivateHold.shared.on),
+         let name = HatchCore.sound(o["name"]) {
+        Sfx.shared.play(name, volume: HatchCore.volume)
+      }
     case "error": psLog("PS cake: the page stopped (\(String(describing: o["why"] ?? "").prefix(120)))"); end()
     default: break
     }

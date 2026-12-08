@@ -11,16 +11,34 @@ import Foundation
 //  4. It ends on the REAL island: signed in, the neon outline settles into PS's real island (Island.hatchBorn) with the
 //     current task, no sign in box. Signed out: the same, then the Sign in window rises in.
 //  5. The logo reveal is available on demand from Settings, About and updates.
-//  6. The three boot scenes play after updating too (same Settings switch, UserDefaults hatch.launch).
-//  7. Reduce Motion: a calm fade. No sound at all. Original art only.
+//  6. Successful updates alternate among the four original update demos (same Settings switch).
+//  7. Reduce Motion: a quiet fade. Ordinary startup uses the silent Cake scenes.
 
-/// The three boot animations, numbered as on the approved demo page.
+/// Three ordinary startup scenes and five update scenes.
 enum CakeScene: Int, CaseIterable {
-  case nightDrive = 1, harborLights = 2, citySwarm = 3
-  var name: String { ["", "Night drive", "Harbor lights", "City swarm"][rawValue] }
+  case nightDrive = 1, harborLights, citySwarm
+  case hatch = 5, stardust, liquid, sandstorm, snowstorm
+  var isUpdate: Bool { rawValue >= Self.hatch.rawValue }
+  var name: String { ["", "Night drive", "Harbor lights", "City swarm", "", "Hatch", "Stardust", "Liquid", "Sandstorm", "Snowstorm"][rawValue] }
 }
 
 enum CakeKind: Equatable { case boot(CakeScene), reveal }
+
+struct SnowstormWeather: Codable, Equatable {
+  enum Choice: String, Codable { case offer, keep, off }
+  let release: String
+  let choice: Choice
+
+  static func afterScene(_ previous: Self?, release: String) -> Self {
+    if let previous, previous.release == release { return previous }
+    return Self(release: release, choice: .offer)
+  }
+
+  func answered(release: String, choice: Choice) -> Self {
+    guard self.release == release, self.choice != .off, choice == .off || (self.choice == .offer && choice == .keep) else { return self }
+    return Self(release: release, choice: choice)
+  }
+}
 
 enum CakeCore {
   /// The release name from the running version's metadata, with a fallback for unnamed builds.
@@ -31,8 +49,15 @@ enum CakeCore {
   }
   /// The boot animation played last on this Mac (UserDefaults), so the next start picks another one.
   static let lastKey = "cake.boot.last"
+  static let lastUpdateKey = "cake.update.last"
   /// Each scene's own length on the animation clock, from the demo (the developer approved these). Nothing ever scales them.
-  static func seconds(_ s: CakeScene) -> Double { s == .nightDrive ? 6.0 : 5.4 }
+  static func seconds(_ s: CakeScene) -> Double {
+    switch s {
+    case .nightDrive: return 6.0
+    case .harborLights, .citySwarm: return 5.4
+    case .hatch, .stardust, .liquid, .sandstorm, .snowstorm: return 19
+    }
+  }
   static let revealSeconds = 6.4
   /// The scene fades away in this long at its end (after its fixed length, and after PS is ready).
   static let fadeSeconds = 0.6
@@ -41,10 +66,13 @@ enum CakeCore {
   /// A scene that could not begin within this (1Password or Signal stayed in front) is not played late.
   static let startWait = 20.0
 
-  /// Never the same one twice in a row. `roll` is 0..<1 (random in the app, fixed in the tests). With no last one (the first
-  /// start, or a value from somewhere else) any of the three.
-  static func pick(last: Int?, roll: Double) -> CakeScene {
-    let all = CakeScene.allCases.filter { $0.rawValue != last }
+  /// A named update can choose an exact scene. Snowstorm and Sandstorm are reserved for named releases.
+  static func pick(last: Int?, roll: Double, afterUpdate: Bool = false, releaseName: String = "") -> CakeScene {
+    if afterUpdate, let scene = CakeScene.allCases.first(where: { $0.isUpdate && $0.name.caseInsensitiveCompare(releaseName) == .orderedSame }) {
+      return scene
+    }
+    let rotation: [CakeScene] = afterUpdate ? [.hatch, .stardust, .liquid] : [.nightDrive, .harborLights, .citySwarm]
+    let all = rotation.filter { $0.rawValue != last }
     let r = roll.isFinite ? min(max(roll, 0), 0.999_999) : 0
     return all[Int(r * Double(all.count))]
   }
