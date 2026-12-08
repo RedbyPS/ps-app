@@ -1,4 +1,4 @@
-import { routineCalendarDocs, saveRoutine } from "./routinewatch";
+import { routineCalendarDocs, routineSyncHealthy, saveRoutine, setRoutineMirrorSync } from "./routinewatch";
 // PS, the Mac app. It runs this same code (built with `--mode ps`) inside a small native shell
 // (~/Projects/ps/mac) and shows only the To-do page. The shell also has a see-through window
 // that floats over every app while Tab is held; it shows the same task map, fed from here.
@@ -581,9 +581,10 @@ export function startPsOverlay() {
     // Called with new data, and every time the floating list is shown (opening; an older PS app
     // leaves it out, which counts as showing). Only a show wakes the sounds and plays the pop-in,
     // so new data arriving while the list is up never makes it blink.
-    load(st: { unlocked: boolean; docs: Doc[]; lastSync: string | null; red?: boolean; primary?: boolean; second?: unknown; clive?: unknown; cal?: unknown; squad?: unknown; sqchat?: unknown; gym?: unknown; sbsq?: unknown; local?: { since: string } | null; lf?: unknown; leads?: unknown; pair?: unknown; sleepAccount?: unknown }, opening?: boolean) {
+    load(st: { unlocked: boolean; docs: Doc[]; lastSync: string | null; routineSync?: unknown; red?: boolean; primary?: boolean; second?: unknown; clive?: unknown; cal?: unknown; squad?: unknown; sqchat?: unknown; gym?: unknown; sbsq?: unknown; local?: { since: string } | null; lf?: unknown; leads?: unknown; pair?: unknown; sleepAccount?: unknown }, opening?: boolean) {
       if (!st.unlocked) cancelCrmFileRequests();
       mirrorSleepAccount = st.unlocked ? sleepAccount(st.sleepAccount) : null;
+      setRoutineMirrorSync(st.unlocked && st.routineSync === true);
       __mirrorLoad(st.unlocked, st.docs || [], st.lastSync, st.red === true, st.local ?? null, st.primary === true);
       setLocalMirror(st.unlocked ? st.lf : null);   // local first: the last export or import, the copy kept after a move
       setSquadMirror(st.unlocked ? st.squad : null);   // G Squad: the plain view the main page made (src/squad/engine.ts)
@@ -1095,7 +1096,7 @@ export function startPsBridge() {
     const leads = unlocked && mailOnSnap(s) ? leadRows(leadCards(irepFeed(s), settingsData(s).leadCards)) : null;
     // And Link your phone's pairing (core/pairmac.ts): its phase, the six digit code and the QR's public offer part.
     const pair = unlocked ? pairForMirror() : null;
-    const json = JSON.stringify({ type: "state", eod: eodStore.get(), eodGate: unlocked ? eodGate.get() : null, lp: lpForShell(), unlocked, sleepAccount: unlocked ? sleepAccount(s.userId) : null, red: unlocked && s.red, primary: unlocked && s.primary, lastSync: s.lastSync, docs, second: secondLocal(), clive, cal: calStatus.get(), squad, sqchat, gym, sbsq, local, lf, leads, pair });
+    const json = JSON.stringify({ type: "state", eod: eodStore.get(), eodGate: unlocked ? eodGate.get() : null, lp: lpForShell(), unlocked, sleepAccount: unlocked ? sleepAccount(s.userId) : null, red: unlocked && s.red, primary: unlocked && s.primary, lastSync: s.lastSync, routineSync: unlocked && routineSyncHealthy(s), docs, second: secondLocal(), clive, cal: calStatus.get(), squad, sqchat, gym, sbsq, local, lf, leads, pair });
     if (json !== last) { last = json; psPost({ type: "state", unlocked, payload: json }); }
   };
   // At most 120 ms after the first change (not after the last one), so a busy vault (sync, screen

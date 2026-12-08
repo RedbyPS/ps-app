@@ -26,13 +26,18 @@ export function routineSources(s: Snapshot) {
 
 export const routineZone = (tz?: string | null) => tz && validTz(tz) ? tz : DEVICE_TZ;
 
+export const routineSyncHealthy = (s: Snapshot) => s.online && !s.syncing && !s.syncError;
+let routineMirrorSyncHealthy = false;
+export function setRoutineMirrorSync(value: unknown) { routineMirrorSyncHealthy = value === true; }
+
 export function noticesFor(s: Snapshot, now: number) {
   if (s.status !== "unlocked" || s.role !== "owner") return [];
   const st = settingsData(s), status = calStatus.get(), sources = routineSources(s);
   const tz = routineZone(st.tmHomeTz);
   // Calendar reads that find no changes do not produce a new sealed snapshot.
   const synced = Date.parse(s.lastSync || "");
-  const freshSync = s.online && !s.syncing && !s.syncError && now - synced < 10 * 60_000;
+  const syncHealthy = s.userId === "ps-overlay" ? routineMirrorSyncHealthy : routineSyncHealthy(s);
+  const freshSync = syncHealthy && now - synced < 10 * 60_000;
   const canInfer = (account: string) => !!s.red && freshSync && calendarReadIsCurrent(status, account, now);
   const notices = routineNotices(sources, st.routineLessons ?? {}, tz, now, canInfer, (id) => calUse(st.calChoices, id) === "off");
   if (s.local || freshSync) {
