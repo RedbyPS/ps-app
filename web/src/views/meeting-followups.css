@@ -1,0 +1,18 @@
+.mf-notice {
+  position: fixed;
+  z-index: 105;
+  right: 16px;
+  bottom: 18px;
+  width: min(360px, calc(100vw - 32px));
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid #9385da85;
+  border-radius: 18px;
+  background: linear-gradient(140deg, #292a48, #212534 72%);
+  color: #f1efff;
+  box-shadow: 0 12px 34px #10102165;
+  animation: as-link-in .45s cubic-bezier(.2, .84, .33, 1) both;
+}
+.mf-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+@media (prefers-reduced-motion: reduce) { .mf-notice { animation: none; } }

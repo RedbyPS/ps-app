@@ -426,5 +426,15 @@
    "The menu at the top right now always shows on top, even with a panel like Client emails under it.",
    "The people you picked for Client emails now stay picked after an update."
   ]
+ },
+ "1.86": {
+  "en": [
+   "Every day tasks can now stay in Priority 1.",
+   "Connect Claude or Codex for Settings search on Mac. Review Fireflies action items and draft a follow-up call.",
+   "Plan Today. See what fits before the end of your day.",
+   "Map time blocks. Reserve time for a task or add an event in Map.",
+   "Resume with Context. Pick up a task with the next step you wrote down.",
+   "Pinned smart views. Keep useful task filters within reach."
+  ]
  }
 }

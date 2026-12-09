@@ -12,7 +12,7 @@ import { CdMenuHost, DayCardHost, DayCountdown, P1Timer } from "./DayCountdown";
 import { createPortal } from "react-dom";
 import { islandPrefs } from "../core/island";
 import { IslandSettingsWindow } from "./IslandSettings";
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { meetingTitleKey, workingIdsOf, type AwareItem, type AwayEntry, type DimxItem, type DimxZone, type CalEvent, type ClientRec, type Doc, type Goal, type MeetingNote, type Settings, type StandingNote, type TaskGroup, type TimelineItem, type Todo } from "../core/model";
 import { calendarDocs, calendarSnap, campaignStats, clientViews, openReplies, replies, screenLines, screenTimeDays, settingsData, tabLayoutDoc, todos, allTodos } from "../core/select";
 import { inboxTasks } from "../core/aiinbox";
@@ -79,6 +79,8 @@ import { NEON_CITY, NEON_CITY_SMALL } from "./neoncity";
 import { calendarFor, feedOfAccount, panelCal } from "../core/calfeeds";
 import { cleanLayout, emptyLayout, layoutReady, onPage, pageOf, MENU_SLOT_IDS } from "../core/tablayout";
 /** PS 1.70: Pomodoro's copies (it is only ever added in Edit mode now) are drawn where it always sat. */
+const AssistLinkOffer = lazy(() => import("./AssistSettings").then((m) => ({ default: m.AssistLinkOffer })));
+
 const POMODORO_SLOT = ["pomodoro"] as const;
 const SOUNDBOARD_SLOT = ["soundboard"] as const;
 const CLIENTS_SLOT = ["clients"] as const;
@@ -91,7 +93,6 @@ import { onRelayout, topBand, tucked } from "../ui/relayout";
 import { NO_CLEAR, islandClear, near, topIsland, type Box } from "../core/islandclear";
 import { islandBox, islandInstant, onIsland } from "../ui/islandspot";
 import { EDGE_ZONE, edgeRamp } from "../core/overviewnav";
-import { ProductivitySetup } from "./ProductivityChoices";
 import { keepPopsOnScreen } from "../ui/popfit";
 import { tickSoundOf } from "../core/ticksound";
 import { BACKDROP_USUAL, backdropLook, backdropOf, bgFade, transparencyOf } from "../core/bgfade";
@@ -446,7 +447,7 @@ function sendRects() {
     return;
   }
   const sel = ".tm-glass-wrap, .tm-keep:not(.isl-hide), .tm-tr, .tm-menu-pop, .tm-tr2, .dnd-btn, .dnd-cog, .sc-btn, .sec-btn, .gs-btn, .tm-side > *, .tm-side > .ed-slot > *, .ed-moved, .ed-corner, .tm-head, .tm-sec, .tm-empty, [role='dialog'], .tm-pop, .stl-tip, "
-    + ".tm-tl-panel, .tm-clocks, .tm-cmp, .tm-cmp-sub, .tm-st-pop, .tm-hist, .tm-undo, .tm-aware, .tm-meet, .tm-mn, .nt-pop, .nt-slot.show, .dx-layer, .productivity-setup, .tv-bar, .rt-widget";
+    + ".tm-tl-panel, .tm-clocks, .tm-cmp, .tm-cmp-sub, .tm-st-pop, .tm-hist, .tm-undo, .tm-aware, .tm-meet, .tm-mn, .nt-pop, .nt-slot.show, .dx-layer, .tv-bar, .rt-widget, .assist-link-offer";
   // V1.44 #9: the list is clipped under the top bar (--tm-top-band), so what is scrolled up there is not the list's.
   const band = parseFloat((root as HTMLElement).style.getPropertyValue("--tm-top-band")) || 0;
   const rects = [...root.querySelectorAll<HTMLElement>(sel), ...document.querySelectorAll<HTMLElement>(".tm-ghost, .dx-ghost, .tm-ctx, .tm-ctx-ed, .tv-card-layer:not(.hide):not(.out) .tv-card, " + SLEEP_LAYERS)]
@@ -1573,9 +1574,9 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
         </header>
         {/* PS 1.70 the day countdown (views/DayCountdown.tsx): between the headline and the list's name. Right click: Settings. */}
         <div className="rt-daybar"><DayCountdown /><RoutinesWidget active={ready && (!!docked || shown)} /></div>
-        {ready && (docked || shown) && <ProductivitySetup />}
         {/* Local first (V1.44, views/LocalFirst.tsx): one line while the data is only on this device, the week old card. */}
         <LocalLine s={s} st={st} />
+        {PS && <Suspense fallback={null}><AssistLinkOffer active={ready && (!!docked || shown)} /></Suspense>}
         <TaskViews s={s} lists={lists} sections={fullOrder} clients={clients} day={schedCut(land)} />
         {/* PS 1.65 time estimates (views/TimeEstimate.tsx): "You've planned 9 h with 5 h free", with Rethink. Once a day at most. */}
         <OverloadLine lists={lists} />
@@ -2265,8 +2266,6 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
     if (!gate(v, Date.now())) return;   // the same task twice in a blink: one press, one task
     const sh = addShape(typedN ? nlAddOpts(o, typedN) : o, repeatP1On());
     const r = typedN ? (typedN.kind === "repeat" ? { repeat: typedN.repeat, due: typedN.due } : null) : sh.repeat ? patchOf(rule, todayISO()) : null;
-    // PS 1.83 (core/repeatp1.ts): a repeating task in Priority 1 needs a rule longer than every day.
-    if (sh.type === "daily" && !r?.repeat) sh.p1 = false;
     const due = typedN ? (typedN.kind === "daily" ? null : typedN.due) : sh.repeat ? r?.due ?? null : sh.due === "today" ? iso(0) : sh.due === "tomorrow" ? iso(1) : sh.due === "date" ? o.date || null : null;
     const groupSize = prio.filter((d) => d.data.p1).length;
     const at = typedP ? typedOrder(prio.map((d) => ({ id: d.id, ...d.data })), typedP.prio) : null;
@@ -2285,7 +2284,7 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
       ...((at ?? lv)?.prioGroup ? { prioGroup: (at ?? lv)!.prioGroup } : {}),
       ...(sq.sqOn ? { sqOn: true } : {}), ...(typeof sq.sqAnon === "boolean" ? { sqAnon: sq.sqAnon } : {}),
       // V1.55: typed while one of the developer's own lists shows: it joins that list's group, at its end (views/ListPager.tsx).
-      ...(addGroupHere(sh.type) ? { group: addGroupHere(sh.type), order: undefined } : {}),
+      ...(!(sh.type === "daily" && sh.p1) && addGroupHere(sh.type) ? { group: addGroupHere(sh.type), order: undefined } : {}),
       ...(typedN?.time ? { remind: nl.reminderFor(typedN) } : {}),
       ...(rem ? { reminder: rem } : {}), ...(est ? { est } : {}), ...(every !== null ? { checkEvery: every } : {}),
     });
@@ -2396,15 +2395,14 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
               {shown.kind === "repeat" && <>
                 <span className="tm-add-l">Repeats</span>
                 <div className="tm-add-row"><RepeatPicker value={shownRule} onChange={(v) => { if (nl.offer) { nl.picked(); setO(shown); } setRule(v); }} cls={TM_REPEAT} /></div>
-                {/* PS 1.83 (core/repeatp1.ts): in Priority 1 on each of its days. Not for every day. */}
-                {repeatP1On() && !(shownRule.unit === "day" && shownRule.every === 1) && <>
-                  <span className="tm-add-l">Priority</span>
-                  <div className="tm-add-row">
-                    <button type="button" role="switch" aria-checked={o.p1} className={`tm-p1-switch${o.p1 ? " on" : ""}`} onClick={() => { pick({ p1: !o.p1 }); sfx.click(); }} title="In Priority 1 on each of its days">
-                      <span className="tm-p1-knob" aria-hidden="true" />Priority 1
-                    </button>
-                  </div>
-                </>}
+              </>}
+              {shown.kind !== "once" && repeatP1On() && <>
+                <span className="tm-add-l">Priority</span>
+                <div className="tm-add-row">
+                  <button type="button" role="switch" aria-checked={o.p1} className={`tm-p1-switch${o.p1 ? " on" : ""}`} onClick={() => { pick({ p1: !o.p1 }); sfx.click(); }} title="In Priority 1 on each of its days">
+                    <span className="tm-p1-knob" aria-hidden="true" />Priority 1
+                  </button>
+                </div>
               </>}
               <span className="tm-add-l">CRM client</span>
               <div className="tm-client-choice">
@@ -4189,8 +4187,7 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
   const rule = pickedRule ?? draftOf(t, todayISO());
   const kind = rule.kind;
   const type: Todo["type"] = kind === "once" ? "once" : "daily";
-  // PS 1.83 (core/repeatp1.ts, feature "repeat-p1"): a rule longer than every day may be Priority 1, with the same switch.
-  const rp1 = kind === "repeat" && !(rule.unit === "day" && rule.every === 1) && repeatP1On();
+  const rp1 = type === "daily" && repeatP1On();
   const [pickedDue, setDue] = useState<string>();
   const due = pickedDue ?? t.due ?? "";
   const [pickedDeadline, setDeadline] = useState<string>();
@@ -4249,13 +4246,12 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
       if (t.unranked) patch.unranked = false;
     }
     if (pickedRule && type !== "once" && t.type === "once" && t.p1 && !(rp1 && p1)) patch.p1 = false;
-    // PS 1.83: a repeating task's Priority 1 switch (core/repeatp1.ts). On: to the end of the Priority 1 group; off, or the rule is
-    // every day now: back to Every day.
+    // Keep the priority when the repeat rule changes, unless the user changes it too.
     if (type === "daily" && ranked && repeatP1On()) {
       const want = rp1 && (p1 !== p1Start ? p1 : !!t.p1);
       if (want && !t.p1) {
         const rest = ranked.filter((x) => x.id !== d.id);
-        Object.assign(patch, { p1: true, order: orderForPriority(rest, rest.filter((x) => x.data.p1).length + 1), prioGroup: null, unranked: false });
+        Object.assign(patch, { p1: true, group: null, order: orderForPriority(rest, rest.filter((x) => x.data.p1).length + 1), prioGroup: null, unranked: false });
       } else if (!want && t.p1 && !t.clientId) patch.p1 = false;
     }
     const before: TodoPatch = {};

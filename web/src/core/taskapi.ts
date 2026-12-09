@@ -163,7 +163,7 @@ export function sectionOf(t: Todo, known: Set<string>): string {
   if (inInbox(t)) return INBOX;
   if (t.group && known.has(t.group)) return groupKey(t.group);
   // Clients (PS 1.73, core/groups.ts tabLists): a repeating client task with P1 on lands in Priority 1 on its days. PS 1.83: so does a
-  // repeating task with a longer rule and P1 on, while "repeat-p1" is on (core/repeatp1.ts).
+  // repeating task with P1 on, while "repeat-p1" is on (core/repeatp1.ts).
   if (t.type === "daily") return t.p1 === true && (isClientTask(t) || isRepeatP1(t)) ? "p1" : "daily";
   return t.p1 ? "p1" : "prio";
 }
@@ -705,7 +705,6 @@ function roundOrRule(rule: Repeat, day: string, today: string): { repeat: Repeat
 const sameRule = (r: Repeat | null | undefined, x: RepeatSpec) => !!r && r.every === x.every && r.unit === x.unit
   && JSON.stringify(cleanDays(r.days)) === JSON.stringify(x.days);
 const P1_OFF_WORDS = "A repeating task can be Priority 1 only while \"Repeating tasks in Priority 1\" is on (Settings, Your list).";
-const NO_P1_DAILY = "An every day task cannot be Priority 1. Repeating tasks with a longer rule (every week, month, year) can.";
 
 // POST /v1/tasks: one task, or {"tasks": [...]} for up to BATCH_MAX at once
 const ADD_FIELDS = ["title", "notes", "due", "kind", "repeat", "p1", "list", "section"];
@@ -742,7 +741,6 @@ function checkNew(b: unknown, c: Ctx, at: string): NewTask | ApiRes {
   }
   if (b.p1 !== undefined) {
     if (typeof b.p1 !== "boolean") return badField("p1", `${at}: p1 is true or false.`);
-    if (b.p1 && every) return badField("p1", `${at}: ${NO_P1_DAILY}`);
     if (b.p1 && kind === "daily" && !canBeP1(t as Todo)) return badField("p1", `${at}: ${P1_OFF_WORDS}`);
     if (b.p1) t.p1 = true;
   }
@@ -750,7 +748,7 @@ function checkNew(b: unknown, c: Ctx, at: string): NewTask | ApiRes {
   if ("status" in dest) return dest;
   // Checked before anything is added, so a batch is all or nothing (PS 1.83).
   if (!dest.inbox && dest.key !== null && !sectionTakes(dest.key, moveKind({ type: kind, repeat: t.repeat ?? null })))
-    return fail(409, "wrong_section", `${at}: "${secName(c, dest.key)}" does not take this kind of task. Priorities takes one-offs, Every day repeating tasks${repeatP1On() ? ", Priority 1 one-offs and repeating tasks with a rule" : ", Priority 1 one-offs"}, task groups any.`, { field: "section" });
+    return fail(409, "wrong_section", `${at}: "${secName(c, dest.key)}" does not take this kind of task. Priorities takes one-offs, Every day repeating tasks${repeatP1On() ? ", Priority 1 one-offs and repeating tasks" : ", Priority 1 one-offs"}, task groups any.`, { field: "section" });
   return { t, dest, warn };
 }
 async function addTasks(body: unknown, sc: Scopes, store: ApiStore): Promise<ApiRes> {
@@ -860,11 +858,11 @@ async function editTask(d: Doc<Todo>, body: unknown, sc: Scopes, store: ApiStore
   const next = { ...t, type: nType, repeat: nRepeat } as Todo;
   const nowEvery = nType === "daily" && isEveryDay(next);
   const client = isClientTask(t);
-  // Priority 1 for what it becomes: one-offs, and (PS 1.83, switch on) repeating tasks with a longer rule.
-  if (body.p1 === true && nType === "daily" && !canBeP1(next) && !(client && t.p1 === true)) return badField("p1", nowEvery ? NO_P1_DAILY : P1_OFF_WORDS);
+  // Priority 1 is available for one-offs and, with the switch on, repeating tasks.
+  if (body.p1 === true && nType === "daily" && !canBeP1(next) && !(client && t.p1 === true)) return badField("p1", P1_OFF_WORDS);
   if (ruled && !("p1" in body) && t.p1 === true && nType === "daily" && !canBeP1(next) && !client) {
     if (!nowEvery) return badField("p1", `This task is Priority 1. ${P1_OFF_WORDS} Send p1 false with it.`);
-    patch.p1 = false; warnings.push("It left Priority 1: an every day task cannot be Priority 1.");
+    patch.p1 = false; warnings.push("It left Priority 1 because repeating Priority 1 tasks are off.");
   }
   const p1After = "p1" in body ? body.p1 === true : patch.p1 !== undefined ? patch.p1 : t.p1 === true;
   if ("list" in body || "section" in body) {

@@ -1,3 +1,4 @@
+import { readDailyPriority, writeDailyPriority } from "./repeat";
 import { routineChanges } from "./routines";
 // The vault engine: sign in, unlock, encrypted sync with an offline copy, invites.
 // Keys live only in memory while unlocked (non-extractable where possible) and are
@@ -344,7 +345,7 @@ async function decryptRow(r: Row, cached = false, current?: () => boolean): Prom
     undecryptable.delete(r.id);
     if (r.deleted || (p.kind as string) === "_deleted") return null;
     if (!scopeOk(p.kind, r)) return null;
-    return { id: r.id, ws: r.workspace_id, kind: p.kind, data: p.data, author: r.author_id, updatedAt: r.updated_at };
+    return { id: r.id, ws: r.workspace_id, kind: p.kind, data: p.kind === "todo" ? readDailyPriority(p.data) : p.data, author: r.author_id, updatedAt: r.updated_at };
   } catch {
     if (current?.() !== false) undecryptable.add(r.id);
     return null;
@@ -1353,6 +1354,7 @@ async function putRecord<T>(kind: Kind, data: T, opts: PutOptions): Promise<stri
     if (opts.current?.() === false || (opts.expectedAccount != null && (snap.status !== "unlocked" || snap.userId !== opts.expectedAccount))) throw new Error("Vault changed.");
   };
   checkAccount();
+  if (kind === "todo") data = writeDailyPriority(data);
   if (mirrored()) {
     const id = opts.id ?? uid(), old = snap.docs.get(id);
     if (!mirrorWriter!({ op: "put", kind, id, data })) throw new Error("Not from the Tab list.");
@@ -1406,6 +1408,7 @@ async function putRecord<T>(kind: Kind, data: T, opts: PutOptions): Promise<stri
           made = other.updated_at;
         }
       }
+      if (kind === "todo") out = writeDailyPriority(out);
       const ct = await C.encryptJson(key, { kind, data: out }, C.aad.record(id, ws));
       checkAccount(); // a delayed native write cannot land in another vault after encryption
       // Sends of the copies before this one still in doubt stay known (core/keepedits.ts markSent, inDoubtBase).
@@ -1866,6 +1869,7 @@ async function mergeInto(remote: Row, base: Row | undefined, active: () => boole
       }
       const key = a.ws ? WKS.get(a.ws) : VK;
       if (!key) return;
+      if (a.kind === "todo") data = writeDailyPriority(data);
       const ct = await C.encryptJson(key, { kind: a.kind, data }, C.aad.record(a.id, a.ws));
       if (!current() || outbox.get(remote.id) !== mine) return;
       if (fn && a.kind !== "settings") { outbox.set(a.id, { ...mine, ct }); return; }

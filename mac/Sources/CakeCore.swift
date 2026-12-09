@@ -2,7 +2,7 @@ import Foundation
 
 // PS Cake (the developer, 21 Nov 2026), the rules of the boot animation and the logo reveal, pure values only (tests/cake-test.sh).
 // Cake.swift owns the window and ui/cake.html draws it. The developer's rules, from his own words:
-//  1. A boot animation on every start of PS (quit and open again, a Mac restart): Liquid plays for its named release. Other releases pick one of three, never the
+//  1. A boot animation on every start of PS (quit and open again, a Mac restart): Liquid, Sandstorm and Snowstorm play for their named releases. Other releases pick one of three, never the
 //     same one twice in a row. 1 Night drive (6.0 s), 2 Harbor lights (5.4 s), 3 City swarm (5.4 s). Each ends by building
 //     the Dynamic Island in neon at the island's real place.
 //  2. Fixed speed: never tied to how long PS takes to load. Ready early: it still plays at its own pace. Still loading at
@@ -85,9 +85,10 @@ enum CakeCore {
   /// A scene that could not begin within this (1Password or Signal stayed in front) is not played late.
   static let startWait = 20.0
 
-  /// Liquid also plays on ordinary starts of its release. A named update can choose an exact scene. Snowstorm and Sandstorm are reserved for named releases.
+  /// Themed releases use their scene for ordinary launches as well as updates.
   static func pick(last: Int?, roll: Double, afterUpdate: Bool = false, releaseName: String = "") -> CakeScene {
-    if CakeScene.liquid.name.caseInsensitiveCompare(releaseName) == .orderedSame { return .liquid }
+    let launchThemes: [CakeScene] = [.liquid, .sandstorm, .snowstorm]
+    if let scene = launchThemes.first(where: { $0.name.caseInsensitiveCompare(releaseName) == .orderedSame }) { return scene }
     if afterUpdate, let scene = CakeScene.allCases.first(where: { $0.isUpdate && $0.name.caseInsensitiveCompare(releaseName) == .orderedSame }) {
       return scene
     }

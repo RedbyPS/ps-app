@@ -115,8 +115,9 @@ enum AssistWords {
   }
 
   static func fellBack(from pick: AssistPick, to via: AssistVia) -> String {
-    let who = pick == .claude ? "Claude" : pick == .chatgpt ? "ChatGPT" : "Apple's AI"
-    return via == .simple ? "\(who) did not answer, so I used the simple version." : "\(who) did not answer, so Apple's AI helped instead."
+    let who = pick == .claude ? "Claude" : pick == .chatgpt ? "Codex" : "Apple's AI"
+    let next = via == .claude ? "Claude" : via == .chatgpt ? "Codex" : "Apple's AI"
+    return via == .simple ? "\(who) did not answer, so I used settings search." : "\(who) did not answer, so \(next) helped instead."
   }
 }
 
@@ -398,12 +399,18 @@ struct AssistRunner {
   /// A provider that never returns costs only its own thread; the answer is already sent when the time is up.
   static func attempt(_ provider: AssistProvider, _ r: AssistRequest, timeout: TimeInterval, cancel: AssistCancel,
                       done: @escaping (Result<AssistPlan, AssistFailure>) -> Void) {
+    attempt(provider, r, prompt: AssistCore.prompt(r), timeout: timeout, cancel: cancel,
+            decode: { AssistCore.plan(fromModelText: $0, for: r) }, done: done)
+  }
+
+  static func attempt<Value>(_ provider: AssistProvider, _ r: AssistRequest, prompt: String, timeout: TimeInterval, cancel: AssistCancel,
+                             decode: @escaping (String) -> Value?, done: @escaping (Result<Value, AssistFailure>) -> Void) {
     let lock = NSLock()
     var finished = false
     // This try's own stop switch: the person's cancel stops it, and so does its own timeout, without stopping the next try.
     let own = AssistCancel()
     cancel.onCancel { own.cancel() }
-    func finish(_ res: Result<AssistPlan, AssistFailure>) {
+    func finish(_ res: Result<Value, AssistFailure>) {
       lock.lock(); if finished { lock.unlock(); return }; finished = true; lock.unlock()
       own.cancel()   // a late provider stops (its process is killed)
       done(res)
@@ -412,9 +419,9 @@ struct AssistRunner {
     q.async {
       if cancel.isCancelled { finish(.failure(.cancelled)); return }
       do {
-        let text = try provider.complete(r, prompt: AssistCore.prompt(r), cancel: own)
+        let text = try provider.complete(r, prompt: prompt, cancel: own)
         if cancel.isCancelled { finish(.failure(.cancelled)); return }
-        if let p = AssistCore.plan(fromModelText: text, for: r) { finish(.success(p)) } else { finish(.failure(.failed)) }
+        if let p = decode(text) { finish(.success(p)) } else { finish(.failure(.failed)) }
       } catch let f as AssistFailure { finish(.failure(f)) }
       catch { finish(.failure(.failed)) }
     }
@@ -423,20 +430,20 @@ struct AssistRunner {
 
   /// The chosen provider; on failure Apple's (when the pick was not Apple and Apple is there), then the page's simple version.
   /// `done` is called once. A cancelled run never calls it.
-  func run(_ r: AssistRequest, pick: AssistPick, providers: [AssistPick: AssistProvider], cancel: AssistCancel, done: @escaping (AssistOutcome) -> Void) {
+  func run(_ r: AssistRequest, pick: AssistPick, backup: AssistPick = .apple, providers: [AssistPick: AssistProvider], cancel: AssistCancel, done: @escaping (AssistOutcome) -> Void) {
     var order: [AssistPick] = [pick]
-    if pick != .apple { order.append(.apple) }
+    if pick != .apple && backup != pick { order.append(backup) }
     func step(_ i: Int, _ firstNote: String?) {
       guard i < order.count else { done(AssistCore.simpleOutcome(note: firstNote)); return }
       let p = order[i]
-      let hasNext = i + 1 < order.count
-      guard let prov = providers[p] else { step(i + 1, firstNote ?? noteFor(p, .unavailable(""), toApple: hasNext)); return }
+      let next: AssistVia = i + 1 < order.count ? (providers[order[i + 1]]?.via ?? .simple) : .simple
+      guard let prov = providers[p] else { step(i + 1, firstNote ?? noteFor(p, .unavailable(""), next: next)); return }
       AssistRunner.attempt(prov, r, timeout: timeout ?? prov.budget, cancel: cancel) { res in
         switch res {
         case .success(let plan):
           done(AssistOutcome(plan: plan, via: prov.via, note: firstNote))
         case .failure(.cancelled): break
-        case .failure(let f): step(i + 1, firstNote ?? noteFor(p, f, toApple: hasNext))
+        case .failure(let f): step(i + 1, firstNote ?? noteFor(p, f, next: next))
         }
       }
     }
@@ -444,9 +451,9 @@ struct AssistRunner {
   }
 
   /// The one plain line for a provider that could not answer.
-  private func noteFor(_ p: AssistPick, _ f: AssistFailure, toApple: Bool) -> String {
+  private func noteFor(_ p: AssistPick, _ f: AssistFailure, next: AssistVia) -> String {
     if case .unavailable(let line) = f, !line.isEmpty { return line }
     if f == .timedOut { return AssistWords.tooSlow }
-    return AssistWords.fellBack(from: p, to: toApple ? .apple : .simple)
+    return AssistWords.fellBack(from: p, to: next)
   }
 }

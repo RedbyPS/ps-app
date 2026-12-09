@@ -42,7 +42,11 @@ ok("Sandstorm and Snowstorm can each be selected by a named update",
 ok("an unnamed update cycles the standard restored scenes without repeating the last",
    Set((0..<40).map { CakeCore.pick(last: CakeScene.liquid.rawValue, roll: Double($0) / 40, afterUpdate: true) }) == [.hatch, .stardust])
 ok("a normal startup still chooses from the three original scenes", Set((0..<30).map { CakeCore.pick(last: nil, roll: Double($0) / 30) }) == [.nightDrive, .harborLights, .citySwarm])
-ok("relaunching a release called Snowstorm is still a normal startup", CakeCore.pick(last: nil, roll: 0, releaseName: "Snowstorm") == .nightDrive)
+ok("Sandstorm and Snowstorm stay selected across ordinary launches",
+   (0..<40).allSatisfy { roll in
+     CakeCore.pick(last: CakeScene.sandstorm.rawValue, roll: Double(roll) / 40, releaseName: "Sandstorm") == .sandstorm
+       && CakeCore.pick(last: CakeScene.snowstorm.rawValue, roll: Double(roll) / 40, releaseName: "snowstorm") == .snowstorm
+   })
 let snowy = SnowstormWeather.afterScene(nil, release: "PS 2.01")
 let kept = snowy.answered(release: "PS 2.01", choice: .keep)
 let off = kept.answered(release: "PS 2.01", choice: .off)

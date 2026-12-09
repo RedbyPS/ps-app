@@ -25,6 +25,18 @@ enum AssistKey {
   }
 }
 
+struct AssistModelProfile: Equatable {
+  static let efforts = ["low", "medium", "high"]
+  var model: String?
+  var effort: String?
+
+  init(model: String? = nil, effort: String? = nil) {
+    let id = model?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    self.model = id.lowercased().hasPrefix("sk-") || id.range(of: #"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,95}$"#, options: .regularExpression) == nil ? nil : id
+    self.effort = effort.flatMap { Self.efforts.contains($0) ? $0 : nil }
+  }
+}
+
 // MARK: - the network (an API key)
 
 struct AssistHTTPRequest: Equatable {
@@ -42,16 +54,18 @@ enum AssistAPI {
   static let openAIModel = "gpt-5-mini"
   static let system = "You turn a request into a JSON answer. Reply with the JSON object only."
 
-  static func request(_ pick: AssistPick, key: String, prompt: String) -> AssistHTTPRequest? {
+  static func request(_ pick: AssistPick, key: String, prompt: String, profile: AssistModelProfile = .init()) -> AssistHTTPRequest? {
     switch pick {
     case .claude:
-      let body: [String: Any] = ["model": anthropicModel, "max_tokens": 700, "system": system,
+      var body: [String: Any] = ["model": profile.model ?? anthropicModel, "max_tokens": 700, "system": system,
                                  "messages": [["role": "user", "content": prompt]]]
+      if let effort = profile.effort { body["output_config"] = ["effort": effort] }
       guard let d = try? JSONSerialization.data(withJSONObject: body), let u = URL(string: "https://api.anthropic.com/v1/messages") else { return nil }
       return AssistHTTPRequest(url: u, headers: ["x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"], body: d)
     case .chatgpt:
-      let body: [String: Any] = ["model": openAIModel, "response_format": ["type": "json_object"],
+      var body: [String: Any] = ["model": profile.model ?? openAIModel, "response_format": ["type": "json_object"],
                                  "messages": [["role": "system", "content": system], ["role": "user", "content": prompt]]]
+      if let effort = profile.effort { body["reasoning_effort"] = effort }
       guard let d = try? JSONSerialization.data(withJSONObject: body), let u = URL(string: "https://api.openai.com/v1/chat/completions") else { return nil }
       return AssistHTTPRequest(url: u, headers: ["authorization": "Bearer " + key, "content-type": "application/json"], body: d)
     case .apple: return nil
@@ -64,13 +78,14 @@ struct AssistKeyProvider: AssistProvider {
   var pick: AssistPick
   var keys: AssistKeyStore
   var http: AssistHTTP
+  var profile = AssistModelProfile()
   var timeout: TimeInterval = 22
   var budget: TimeInterval { timeout + 3 }
   var via: AssistVia { pick == .claude ? .claude : .chatgpt }
 
   func complete(_ r: AssistRequest, prompt: String, cancel: AssistCancel) throws -> String {
     guard let key = keys.read(pick) else { throw AssistFailure.unavailable(AssistWords.noKey) }
-    guard let req = AssistAPI.request(pick, key: key, prompt: prompt) else { throw AssistFailure.failed }
+    guard let req = AssistAPI.request(pick, key: key, prompt: prompt, profile: profile) else { throw AssistFailure.failed }
     let res: (status: Int, data: Data)
     do { res = try http.post(req, timeout: timeout) } catch { throw AssistFailure.unavailable(AssistWords.offline) }
     if cancel.isCancelled { throw AssistFailure.cancelled }
@@ -98,20 +113,39 @@ enum AssistCLI {
   /// or personal setup is read). The prompt goes in on stdin (never on the command line, where other programs could see it).
   static let claudeArgs = ["-p", "--output-format", "json", "--model", "haiku", "--system-prompt", AssistAPI.system, "--setting-sources", "local",
                            "--tools", "", "--no-session-persistence", "--disable-slash-commands", "--strict-mcp-config"]
+  static func claudeArgs(profile: AssistModelProfile) -> [String] {
+    var args = claudeArgs
+    if let model = profile.model, let i = args.firstIndex(of: "--model") { args[i + 1] = model }
+    if let effort = profile.effort { args += ["--effort", effort] }
+    return args
+  }
+  /// Only the provider's local sign-in status, never its account or token details.
+  static func hasLogin(_ pick: AssistPick, exec: AssistExec) -> Bool {
+    guard pick != .apple, let tool = exec.find(pick == .claude ? "claude" : "codex") else { return false }
+    let args = pick == .claude ? ["auth", "status", "--json"] : ["login", "status"]
+    guard let result = try? exec.run(tool, args: args, stdin: Data(), timeout: 5, cancel: AssistCancel()),
+          result.status == 0 else { return false }
+    if pick == .chatgpt { return true }   // Codex reports a signed-out session with a nonzero code.
+    return (try? JSONSerialization.jsonObject(with: result.out) as? [String: Any])?["loggedIn"] as? Bool == true
+  }
   /// Non interactive, read only, nothing saved; the last message goes to a file we read back. The prompt comes in on stdin ("-").
-  static func codexArgs(out: String) -> [String] {
-    ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral", "--color", "never", "--output-last-message", out, "-"]
+  static func codexArgs(out: String, profile: AssistModelProfile = .init()) -> [String] {
+    var args = ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral", "--color", "never", "--output-last-message", out]
+    if let model = profile.model { args += ["--model", model] }
+    if let effort = profile.effort { args += ["-c", "model_reasoning_effort=\"\(effort)\""] }
+    return args + ["-"]
   }
 }
 
 struct AssistClaudeCLIProvider: AssistProvider {
   var exec: AssistExec
+  var profile = AssistModelProfile()
   var timeout: TimeInterval = 40
   var budget: TimeInterval { timeout + 5 }
   var via: AssistVia { .claude }
   func complete(_ r: AssistRequest, prompt: String, cancel: AssistCancel) throws -> String {
     guard let exe = exec.find("claude") else { throw AssistFailure.unavailable(AssistWords.cliMissingClaude) }
-    let res = try exec.run(exe, args: AssistCLI.claudeArgs, stdin: Data(prompt.utf8), timeout: timeout, cancel: cancel)
+    let res = try exec.run(exe, args: AssistCLI.claudeArgs(profile: profile), stdin: Data(prompt.utf8), timeout: timeout, cancel: cancel)
     if cancel.isCancelled { throw AssistFailure.cancelled }
     guard res.status == 0, let t = AssistCore.claudeCLIText(res.out) else { throw AssistFailure.failed }
     return t
@@ -122,6 +156,7 @@ struct AssistCodexCLIProvider: AssistProvider {
   var exec: AssistExec
   /// A fresh file in a private folder for the answer, and a way to read and delete it (a fake in tests).
   var scratch: () -> (path: String, read: () -> Data?, cleanup: () -> Void)
+  var profile = AssistModelProfile()
   var timeout: TimeInterval = 40
   var budget: TimeInterval { timeout + 5 }
   var via: AssistVia { .chatgpt }
@@ -129,7 +164,7 @@ struct AssistCodexCLIProvider: AssistProvider {
     guard let exe = exec.find("codex") else { throw AssistFailure.unavailable(AssistWords.cliMissingCodex) }
     let s = scratch()
     defer { s.cleanup() }
-    let res = try exec.run(exe, args: AssistCLI.codexArgs(out: s.path), stdin: Data(prompt.utf8), timeout: timeout, cancel: cancel)
+    let res = try exec.run(exe, args: AssistCLI.codexArgs(out: s.path, profile: profile), stdin: Data(prompt.utf8), timeout: timeout, cancel: cancel)
     if cancel.isCancelled { throw AssistFailure.cancelled }
     guard res.status == 0 else { throw AssistFailure.failed }
     if let d = s.read(), let t = String(data: d, encoding: .utf8), !t.isEmpty { return t }

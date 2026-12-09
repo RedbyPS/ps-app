@@ -10,6 +10,7 @@
 // - The bell on the task row: the next time on hover, a click opens this pop-up.
 // The rules are in core/remind.ts; the pop-ups and notifications come from the shells like every other reminder.
 // Esc closes it (one layer: a Test showing ends first). Motion: transform and opacity only, none with Reduce motion.
+import { repeatP1On } from "../core/repeatp1";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Doc, Todo } from "../core/model";
@@ -150,7 +151,7 @@ export function TaskReminderEditor({ task, onClose, onMakeDaily }: { task: strin
   const repeats = repeatOf(r) !== "once";
   const makeDaily = () => {
     if (onMakeDaily) onMakeDaily();
-    else void taskMapActions.update(task, { type: "daily", repeat: null, due: null, p1: false });
+    else void taskMapActions.update(task, { type: "daily", repeat: null, due: null, ...(!repeatP1On() ? { p1: false } : {}) });
   };
   const add = () => {
     if (!draft || full) return;

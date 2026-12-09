@@ -3,8 +3,7 @@
 // one shows up on its day. Weekly and yearly would be nice too").
 //
 // The rule, in plain words:
-//  - A repeating task with a rule longer than every day (every week, every 2 weeks, every month, every year, chosen weekdays)
-//    may be Priority 1 (`Todo.p1`, the same flag one-offs use). A plain every day task never is.
+//  - Every day tasks and other repeating tasks can be Priority 1 (`Todo.p1`, the same flag one-offs use).
 //  - It shows in Priority 1 only on and after its day (`due`, the round it waits on, core/repeat.ts), never before. It is
 //    never kept out on its own calendar date (core/scheduled.ts schedCut), as scheduled one-offs are.
 //  - Ticked, it leaves Priority 1 at once (as a repeating client task does) and shows in Completed. The Reset (the automatic
@@ -38,14 +37,14 @@ type Like = Pick<RepeatTask, "type" | "repeat"> & { p1?: boolean; clientId?: str
 /** A repeating task whose rule is longer than every day (every week, month, year, chosen weekdays). */
 export const isLongerRepeat = (t: Pick<RepeatTask, "type" | "repeat">): boolean => t.type === "daily" && !isEveryDay(t as RepeatTask);
 
-/** Can this task be Priority 1 at all: a one-off, or (switch on) a repeating task with a longer rule. */
+/** Can this task be Priority 1 at all: a one-off, or a repeating task while the switch is on. */
 export function canBeP1(t: Pick<RepeatTask, "type" | "repeat">, on = repeatP1On()): boolean {
-  return t.type !== "daily" || (on && isLongerRepeat(t));
+  return t.type !== "daily" || on;
 }
 
-/** A repeating task in Priority 1 under this feature (switch on, longer rule, P1 on). */
+/** A repeating task in Priority 1 under this feature. */
 export function isRepeatP1(t: Like, on = repeatP1On()): boolean {
-  return t.p1 === true && on && isLongerRepeat(t);
+  return t.type === "daily" && t.p1 === true && on;
 }
 
 /** What a dragged or moved task is, for which section may take it (core/groups.ts accepts): a one-off, an every day task,

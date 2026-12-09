@@ -49,7 +49,7 @@ export function aiGuide(o: { scopes: Scopes; port?: number; today: string }): st
     "  no due date; with a repeat rule (every week, every 2 weeks, every month, every year) due is the next day it is due, it stays",
     "  out of sight until that day, and once ticked and reset it moves on to its next day by itself.",
     ...(repeatP1On()
-      ? ["  Priority 1 takes \"once\" tasks and repeating tasks with a rule (not every day); Priorities takes only \"once\" tasks;",
+      ? ["  Priority 1 takes \"once\" tasks and repeating tasks, including every day; Priorities takes only \"once\" tasks;",
         "  Every day takes only \"daily\" tasks; task groups take both. A repeating Priority 1 task shows in Priority 1 from its day",
         "  and leaves it when ticked."]
       : ["  Priority 1 and Priorities take only \"once\" tasks; Every day takes only \"daily\" tasks; task groups take both."]),

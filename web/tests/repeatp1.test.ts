@@ -1,12 +1,12 @@
 // Run: node --experimental-strip-types tests/repeatp1.test.ts
 // Repeating tasks in Priority 1 (PS 1.83, core/repeatp1.ts, feature "repeat-p1"): a monthly (weekly, yearly) task can be Priority 1,
 // shows there from its day, leaves it when ticked, comes back on its next day after the Reset; its P1 clock counts from its day;
-// every day tasks never are; the switch off is 1.82. FICTIONAL data only.
+// every day tasks can be Priority 1 as of 1.86; the switch off keeps the earlier behavior. FICTIONAL data only.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { REPEAT_P1_FEATURE, apiRepeat, canBeP1, isRepeatP1, moveKind, repeatP1Start, setRepeatP1Gate, titleWarning } from "../src/core/repeatp1.ts";
 import { accepts, planMove, tabLists } from "../src/core/groups.ts";
-import { resetPatch, tickPatch, type Repeat } from "../src/core/repeat.ts";
+import { readDailyPriority, resetPatch, tickPatch, writeDailyPriority, type Repeat } from "../src/core/repeat.ts";
 import { isCompleted, completedList, resurrectList, listPrefs } from "../src/core/completed.ts";
 import { dueTasks, p1OwnStamps } from "../src/core/duealerts.ts";
 import { p1Deadline } from "../src/core/daycount.ts";
@@ -30,16 +30,31 @@ const off = (fn: () => void) => { setRepeatP1Gate(() => false); try { fn(); } fi
 const ids = (l: Doc<Todo>[]) => l.map((d) => d.id);
 const TZ = "Asia/Dubai";
 
+ok("1.85 title edits preserve daily Priority 1 and 1.86 can still switch it off", () => {
+  const made = writeDailyPriority(doc("daily", { type: "daily", p1: true }).data);
+  assert.equal(made.dailyP1, true);
+  // 1.85 merges the edited title and p1=false into the existing record.
+  const oldEdit = { ...made, title: "New title", p1: false };
+  const loaded = readDailyPriority(oldEdit);
+  assert.equal(loaded.title, "New title");
+  assert.equal(loaded.p1, true);
+  on(() => assert.deepEqual(ids(tabLists([{ ...doc("daily", {}), data: loaded }], [], "2026-12-09").p1), ["daily"]));
+  const unchecked = writeDailyPriority({ ...loaded, p1: false });
+  assert.equal(unchecked.dailyP1, undefined);
+  assert.equal(readDailyPriority(unchecked).p1, false);
+  assert.equal(writeDailyPriority({ ...loaded, type: "once" }).dailyP1, undefined);
+});
+
 // ---------- what can be Priority 1 ----------
-ok("Only one-offs and (switch on) longer repeats can be Priority 1; every day tasks never", () => {
+ok("One-offs and (switch on) all repeats can be Priority 1", () => {
   on(() => {
     assert.equal(canBeP1({ type: "once" }), true);
-    assert.equal(canBeP1({ type: "daily", repeat: null }), false, "every day");
-    assert.equal(canBeP1({ type: "daily", repeat: { every: 1, unit: "day", from: "2026-12-01" } }), false, "every 1 day is every day");
+    assert.equal(canBeP1({ type: "daily", repeat: null }), true, "every day");
+    assert.equal(canBeP1({ type: "daily", repeat: { every: 1, unit: "day", from: "2026-12-01" } }), true, "explicit every 1 day");
     for (const unit of ["week", "month", "year"] as const) assert.equal(canBeP1({ type: "daily", repeat: { every: 1, unit, from: "2026-12-01" } }), true, unit);
     assert.equal(canBeP1({ type: "daily", repeat: { every: 2, unit: "day", from: "2026-12-01" } }), true, "every other day");
     assert.equal(moveKind({ type: "daily", repeat: MONTH6 }), "repeat");
-    assert.equal(moveKind({ type: "daily", repeat: null }), "daily");
+    assert.equal(moveKind({ type: "daily", repeat: null }), "repeat");
   });
   off(() => { assert.equal(canBeP1({ type: "daily", repeat: MONTH6 }), false); assert.equal(moveKind({ type: "daily", repeat: MONTH6 }), "daily"); });
 });
@@ -65,10 +80,17 @@ ok("Switch off: as in 1.82, it shows in Every day (ticked or not) and never in P
     assert.deepEqual(ids(tabLists([inv({ done: true })], [], "2026-12-06").daily), ["inv"]);
   });
 });
-ok("An every day task with a stray P1 flag stays in Every day", () => {
+ok("An Every day P1 task returns to Priority 1 after its daily reset", () => {
   on(() => {
-    const l = tabLists([doc("gym", { type: "daily", repeat: null, p1: true })], [], "2026-12-06");
-    assert.deepEqual([ids(l.p1), ids(l.daily)], [[], ["gym"]]);
+    const today = "2026-12-06";
+    const gym = doc("gym", { type: "daily", repeat: null, p1: true });
+    const list = tabLists([gym], [], today);
+    assert.deepEqual([ids(list.p1), ids(list.daily)], [["gym"], []]);
+    const completed = { ...gym.data, done: true, doneAt: "2026-12-06T08:00:00Z" };
+    assert.deepEqual(ids(tabLists([{ ...gym, data: completed }], [], today).p1), []);
+    const reset = planReset([{ ...gym, data: completed }], { at: "2026-12-07T02:00:00Z", tz: TZ, atMin: 300, auto: true });
+    assert.equal(reset.puts[0]?.data.p1, true);
+    assert.deepEqual(ids(tabLists([{ ...gym, data: reset.puts[0]!.data }], [], "2026-12-07").p1), ["gym"]);
   });
 });
 ok("A noon day end: never kept out on its own calendar date (the land day lags behind)", () => {
@@ -155,7 +177,7 @@ ok("Completed shows it once ticked (Resurrect unticks it); an every day task nev
 });
 
 // ---------- moving it ----------
-ok("Drag into Priority 1 and back out to Every day; never into Priorities; every day tasks never into Priority 1", () => {
+ok("Drag any repeating task between Priority 1 and Every day", () => {
   on(() => {
     assert.equal(accepts("p1", ["repeat"]), true);
     assert.equal(accepts("daily", ["repeat"]), true);
@@ -171,7 +193,7 @@ ok("Drag into Priority 1 and back out to Every day; never into Priorities; every
     assert.equal(out.find((x) => x.id === "inv")?.patch.p1, false);
     assert.deepEqual(planMove(l2, { ids: ["inv"], to: "prio", index: 0 }), [], "not into Priorities");
     const gym = tabLists([doc("gym", { type: "daily" })], [], "2026-12-06");
-    assert.deepEqual(planMove(gym, { ids: ["gym"], to: "p1", index: 0 }), []);
+    assert.equal(planMove(gym, { ids: ["gym"], to: "p1", index: 0 }).find((x) => x.id === "gym")?.patch.p1, true);
   });
   off(() => assert.deepEqual(planMove(tabLists([inv({ p1: false })], [], "2026-12-06"), { ids: ["inv"], to: "p1", index: 0 }), []));
 });
@@ -182,7 +204,7 @@ ok("The Add task window keeps Priority 1 on a repeat only with the feature", () 
   const o = { ...quickDefaults("2026-12-06"), kind: "repeat" as const, p1: true };
   assert.equal(addShape(o, true).p1, true);
   assert.equal(addShape(o, false).p1, false);
-  assert.equal(addShape({ ...o, kind: "daily" }, true).p1, false, "every day never");
+  assert.equal(addShape({ ...o, kind: "daily" }, true).p1, true, "every day preserves Priority 1");
 });
 
 // ---------- the Priority 1 clock ----------
@@ -226,7 +248,11 @@ ok("The API's repeat and the short title warning", () => {
 
 // ---------- the switch ----------
 ok("Registry, Settings row, FEATURES.md line and the literal feature() asks", () => {
-  const root = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
+  const root = (p: string) => {
+    const publicPath = new URL(`../../${p}`, import.meta.url);
+    const privatePath = new URL(p === "features.json" ? "../core-root/features.json" : "../scripts/open-source/FEATURES.md", import.meta.url);
+    return readFileSync(existsSync(publicPath) ? publicPath : privatePath, "utf8");
+  };
   const src = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
   const reg = JSON.parse(root("features.json")).features.find((f: { id: string }) => f.id === REPEAT_P1_FEATURE);
   assert.deepEqual([reg.owner, reg.scope, reg.since, reg.default], ["jan", "shared", "1.83", "on"]);

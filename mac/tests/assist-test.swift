@@ -131,10 +131,10 @@ final class Fake: AssistProvider {
   }
 }
 let goodText = "{\"kind\":\"change\",\"settingId\":\"posture.on\",\"value\":true,\"say\":\"Turning it on.\"}"
-func runIt(_ pick: AssistPick, _ provs: [AssistPick: AssistProvider], timeout: TimeInterval = 0.4) -> AssistOutcome? {
+func runIt(_ pick: AssistPick, _ provs: [AssistPick: AssistProvider], timeout: TimeInterval = 0.4, backup: AssistPick = .apple) -> AssistOutcome? {
   let sem = DispatchSemaphore(value: 0)
   var got: AssistOutcome?; var count = 0
-  AssistRunner(timeout: timeout).run(req(), pick: pick, providers: provs, cancel: AssistCancel()) { o in got = o; count += 1; sem.signal() }
+  AssistRunner(timeout: timeout).run(req(), pick: pick, backup: backup, providers: provs, cancel: AssistCancel()) { o in got = o; count += 1; sem.signal() }
   _ = sem.wait(timeout: .now() + 5)
   Thread.sleep(forTimeInterval: 0.05)
   if count != 1 { print("   called done \(count) times"); return nil }
@@ -147,7 +147,15 @@ ok("Claude answers: via claude", a2?.via == .claude && a2?.note == nil)
 let a3 = runIt(.claude, [.claude: Fake(.claude) { throw AssistFailure.failed }, .apple: Fake(.apple) { goodText }])
 ok("Claude fails: Apple answers with one line", a3?.via == .apple && (a3?.note ?? "").contains("Claude") && (a3?.note ?? "").contains("Apple"))
 let a4 = runIt(.chatgpt, [.chatgpt: Fake(.chatgpt) { throw AssistFailure.failed }, .apple: Fake(.apple) { throw AssistFailure.unavailable(AssistWords.appleOff) }])
-ok("both fail: the page's simple version, with the FIRST line", a4?.via == .simple && (a4?.note ?? "").contains("ChatGPT"))
+ok("both fail: the page's simple version, with the FIRST line", a4?.via == .simple && (a4?.note ?? "").contains("Codex"))
+let externalApple = Fake(.apple) { goodText }
+let onlyClaude = runIt(.claude, [.claude: Fake(.claude) { throw AssistFailure.failed }, .apple: externalApple], backup: .claude)
+ok("an external-only choice keeps fallback in settings search", onlyClaude?.via == .simple && externalApple.calls == 0)
+let withCodex = runIt(.claude, [.claude: Fake(.claude) { throw AssistFailure.failed }, .chatgpt: Fake(.chatgpt) { goodText }, .apple: externalApple], backup: .chatgpt)
+ok("opted-in backup uses Codex after Claude, without Apple", withCodex?.via == .chatgpt && (withCodex?.note ?? "").contains("Codex") && externalApple.calls == 0)
+let highClaude = AssistModelProfile(model: "claude-opus-example", effort: "high")
+ok("CLI gets selected model and effort", AssistCLI.claudeArgs(profile: highClaude).contains("claude-opus-example") && AssistCLI.claudeArgs(profile: highClaude).suffix(2) == ["--effort", "high"])
+ok("an API key cannot be saved as model id", AssistModelProfile(model: "sk-example", effort: "extra").model == nil && AssistModelProfile(effort: "extra").effort == nil)
 let a5 = runIt(.apple, [.apple: Fake(.apple) { throw AssistFailure.unavailable(AssistWords.appleOff) }])
 ok("Apple not available: the plain line how to switch it on, then simple", a5?.via == .simple && a5?.note == AssistWords.appleOff)
 let a6 = runIt(.apple, [:])
@@ -255,6 +263,15 @@ final class FakeExec: AssistExec {
     return AssistExecResult(status: status, out: out)
   }
 }
+let logins = FakeExec(present: ["claude", "codex"])
+logins.out = Data(#"{"loggedIn":false}"#.utf8)
+ok("an installed but signed-out Claude does not link", !AssistCLI.hasLogin(.claude, exec: logins))
+logins.out = Data(#"{"loggedIn":true}"#.utf8)
+ok("Claude checks sign-in through its structured local status", AssistCLI.hasLogin(.claude, exec: logins) && logins.seenArgs == ["auth", "status", "--json"])
+logins.status = 1
+ok("an installed but signed-out Codex does not link", !AssistCLI.hasLogin(.chatgpt, exec: logins))
+logins.status = 0
+ok("Codex checks its local login before linking", AssistCLI.hasLogin(.chatgpt, exec: logins) && logins.seenArgs == ["login", "status"])
 let fx = FakeExec(present: ["claude"])
 fx.out = Data("{\"type\":\"result\",\"is_error\":false,\"result\":\"\(goodText.replacingOccurrences(of: "\"", with: "\\\""))\"}".utf8)
 let cprov = AssistClaudeCLIProvider(exec: fx)
@@ -331,7 +348,7 @@ ok("a chain takes its longest part's time", AssistChain(parts: [AssistKeyProvide
 // ---- every fixed word: no em or en dashes, short
 ok("no dashes in any fixed line", AssistWords.all.allSatisfy { !$0.contains("\u{2014}") && !$0.contains("\u{2013}") })
 ok("every fixed line is short and plain", AssistWords.all.allSatisfy { $0.count <= 140 && !$0.isEmpty })
-ok("the fall back lines name who and what happened", AssistWords.fellBack(from: .chatgpt, to: .simple).contains("ChatGPT") && AssistWords.fellBack(from: .claude, to: .apple).contains("Apple"))
+ok("the fall back lines name who and what happened", AssistWords.fellBack(from: .chatgpt, to: .simple).contains("Codex") && AssistWords.fellBack(from: .claude, to: .apple).contains("Apple"))
 ok("no line mentions 1Password or Signal", AssistWords.all.allSatisfy { !$0.lowercased().contains("1password") && !$0.lowercased().contains("signal") })
 
 print("\(n - bad)/\(n) passed")

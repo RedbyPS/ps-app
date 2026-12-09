@@ -6,7 +6,7 @@
 //
 // The bridge (both sides are in this pull request; mac/Sources/AssistProviders.swift is the other end):
 //   page to Mac:  assist:ask {id, text, tools, settings}   assist:cancel {id}   assist:status {}   assist:provider {pick, how?}
-//                 assist:test {pick}   assist:key:set {pick, key}   assist:key:remove {pick}
+//                 assist:test {pick}   assist:link {pick?, vol}   assist:key:remove {pick}
 //                 assist:island {show, state, line?, buttons?, vol, reduce}   (core/assist.ts islandMsg)
 //   Mac to page:  assist:answer {id, plan, via, note?}   assist:status {providers, pick, tested?}   assist:error {id, line}
 //                 assist:typed {text} (typed on the island)   assist:action {do} (a button on the island)   assist:closed {}
@@ -27,14 +27,17 @@ import { settingById, type Ctx } from "./core/settingsindex";
 
 export type Phase = "idle" | "thinking" | "confirm" | "walk" | "result";
 export interface ProviderStatus { ready: boolean; how?: string; why?: string }
-export interface AssistStatus { providers: Partial<Record<AiPick, ProviderStatus>>; pick: AiPick; tested?: { pick: AiPick; ok: boolean; line: string } }
+export type ExternalAi = Exclude<AiPick, "apple">;
+export interface ProviderModel { model: string; effort: string }
+export interface AssistStatus { providers: Partial<Record<AiPick, ProviderStatus>>; pick: AiPick; backup?: boolean; models?: Partial<Record<ExternalAi, ProviderModel>>; tested?: { pick: AiPick; ok: boolean; line: string } }
 export interface AState {
   phase: Phase; text: string; plan: Plan | null; via: Via | null; note: string; matches: Match[];
   walk: WalkState | null; mode: Mode; nextTime: { path: string; id: string } | null; request: FrEntry | null; status: AssistStatus | null; reqId: string; guide: number;
   /** The row that glows after a change (views/Assistant.tsx AssistSpot). */
   glow: string | null;
+  offer: { show: boolean; retryAt: number | null } | null;
 }
-const FRESH: AState = { phase: "idle", text: "", plan: null, via: null, note: "", matches: [], walk: null, mode: "do", nextTime: null, request: null, status: null, reqId: "", guide: 0, glow: null };
+const FRESH: AState = { phase: "idle", text: "", plan: null, via: null, note: "", matches: [], walk: null, mode: "do", nextTime: null, request: null, status: null, reqId: "", guide: 0, glow: null, offer: null };
 let st: AState = FRESH;
 const subs = new Set<() => void>();
 const set = (p: Partial<AState>) => { st = { ...st, ...p }; subs.forEach((f) => f()); };
@@ -65,7 +68,12 @@ const islandMode = (): string => { const i = settingsData(vaultStore.get()).isla
 
 // ---------- asking ----------
 let askTimer = 0;
-const aiReady = (): boolean => !!PS && !!st.status && st.status.providers[st.status.pick]?.ready === true;
+const aiReady = (): boolean => {
+  const s = st.status;
+  if (!PS || !s) return false;
+  if (s.providers[s.pick]?.ready) return true;
+  return !!s.backup && s.pick !== "apple" && s.providers[s.pick === "claude" ? "chatgpt" : "claude"]?.ready === true;
+};
 function plainAnswer(text: string, note = "", mayRequest = assistRoute(text) === "ai") {
   const r = simplePlan(text, ctxNow);
   finish(r.plan, "simple", r.matches, note, mayRequest);
@@ -105,6 +113,28 @@ function finish(plan: Plan, via: Via, matches: Match[], note = "", mayRequest = 
   else island(plan.kind === "guide" ? "answer" : "confirm", plan.say);
   cue("chime");
 }
+const meetingAnswers = new Map<string, (slot: number | null) => void>();
+
+export function askMeetingTime(slots: string[], answer: (slot: number | null) => void) {
+  const id = crypto.randomUUID();
+  const finish = (slot: number | null) => {
+    if (!meetingAnswers.delete(id)) return;
+    window.clearTimeout(timer);
+    answer(slot !== null && Number.isInteger(slot) && slot >= 0 && slot < slots.length ? slot : null);
+  };
+  const timer = window.setTimeout(() => {
+    psPost({ type: "assist:cancel", id });
+    finish(null);
+  }, PAGE_WAIT_MS);
+  meetingAnswers.set(id, finish);
+  psPost({ type: "assist:meeting", id, slots });
+  return () => {
+    if (!meetingAnswers.delete(id)) return;
+    window.clearTimeout(timer);
+    psPost({ type: "assist:cancel", id });
+  };
+}
+
 /** Everything the Mac sends. Every answer goes through the re-check first: the page never trusts the AI. */
 export function fromMac(raw: unknown) {
   if (!raw || typeof raw !== "object") return;
@@ -120,7 +150,15 @@ export function fromMac(raw: unknown) {
       finish(plan, m.via, matches, note);
       break;
     }
+    case "assist:meetingResult":
+      if (typeof m.id === "string") meetingAnswers.get(m.id)?.(typeof m.slot === "number" ? m.slot : null);
+      break;
     case "assist:error": if (m.id === st.reqId && st.phase === "thinking") plainAnswer(st.text, ASSIST_WORDS.aiFailed); break;
+    case "assist:offer": {
+      const at = m.retryAt;
+      set({ offer: { show: m.show === true, retryAt: typeof at === "number" && Number.isFinite(at) && at > 0 ? at : null } });
+      break;
+    }
     case "assist:status": {
       const prov: AssistStatus["providers"] = {};
       const p = (m.providers && typeof m.providers === "object" ? m.providers : {}) as Record<string, unknown>;
@@ -131,7 +169,14 @@ export function fromMac(raw: unknown) {
       const t = (m.tested && typeof m.tested === "object" ? m.tested : null) as Record<string, unknown> | null;
       const tested = t && PICKS.includes(t.pick as AiPick) && typeof t.line === "string" ? { pick: t.pick as AiPick, ok: t.ok === true, line: cleanSay(t.line, 160) } : undefined;
       const pick = PICKS.includes(m.pick as AiPick) ? (m.pick as AiPick) : "apple";
-      set({ status: { providers: Object.keys(prov).length ? prov : st.status?.providers ?? {}, pick, ...(tested ? { tested } : {}) } });
+      const models: NonNullable<AssistStatus["models"]> = {};
+      const profile = m.models as Partial<Record<ExternalAi, Partial<ProviderModel>>> | undefined;
+      for (const k of ["claude", "chatgpt"] as const) {
+        const v = profile?.[k];
+        if (v) models[k] = { model: cleanSay(v.model, 96), effort: cleanSay(v.effort, 8) };
+      }
+      set({ status: { providers: Object.keys(prov).length ? prov : st.status?.providers ?? {}, pick,
+        backup: m.backup === true, models, ...(tested ? { tested } : {}) } });
       break;
     }
     case "assist:typed": if (typeof m.text === "string") ask(m.text); break;   // typed in the island's box
@@ -146,7 +191,7 @@ export function cancel(tellIsland = true) {
   if (st.phase === "thinking") psPost({ type: "assist:cancel", id: st.reqId });
   window.clearTimeout(askTimer);
   endWalk();
-  set({ ...FRESH, status: st.status, request: st.request && canUndo(st.request) ? st.request : null });
+  set({ ...FRESH, status: st.status, offer: st.offer, request: st.request && canUndo(st.request) ? st.request : null });
   if (tellIsland && islandShown) island("done", undefined, false);
 }
 
@@ -248,7 +293,7 @@ function endWalk() {
 }
 /** Esc (and the phone's Back): one step back. True when the assistant used the key: a walk ends first, then the answer clears. */
 export function assistEsc(): boolean {
-  if (st.phase === "walk" && st.walk) { window.clearInterval(tick); set({ ...FRESH, status: st.status }); if (islandShown) island("done", undefined, false); return true; }
+  if (st.phase === "walk" && st.walk) { window.clearInterval(tick); set({ ...FRESH, status: st.status, offer: st.offer }); if (islandShown) island("done", undefined, false); return true; }
   if (st.phase !== "idle") { cancel(); return true; }
   return false;
 }
@@ -326,10 +371,18 @@ export async function undoRequest(id: string) {
 
 // ---------- the AI choice, keys (Mac only) ----------
 export const askStatus = () => { if (PS) psPost({ type: "assist:status" }); };
-export const setProvider = (pick: AiPick, how?: "cli" | "key") => psPost({ type: "assist:provider", pick, ...(how ? { how } : {}) });
+export const setProviderOrder = (pick: AiPick, backup: boolean) => psPost({ type: "assist:order", pick, backup });
+export const setProviderModel = (pick: ExternalAi, profile: ProviderModel) => psPost({ type: "assist:model", pick, ...profile });
 export const testProvider = (pick: AiPick) => psPost({ type: "assist:test", pick });
-/** The key goes straight to the Mac's Keychain. This page never keeps it: the caller passes it in and clears its box at once. */
-export const setKey = (pick: "claude" | "chatgpt", key: string) => { psPost({ type: "assist:key:set", pick, key }); };
+export const linkProvider = (pick?: ExternalAi) => {
+  const st = settingsData(vaultStore.get());
+  psPost({ type: "assist:link", pick, vol: st.tmMuted ? 0 : (st.tmSound ?? 40) / 100 });
+};
+export const askProviderOffer = () => psPost({ type: "assist:offer" });
+export const decideProviderOffer = (later: boolean) => {
+  set({ offer: { show: false, retryAt: null } });
+  psPost({ type: "assist:setupDecision", later });
+};
 export const removeKey = (pick: "claude" | "chatgpt") => psPost({ type: "assist:key:remove", pick });
 
 // ---------- Settings opens or closes ----------
@@ -355,12 +408,16 @@ export function settingsOpened(open: boolean, motion: Promise<boolean> | null = 
     else if (islandShown) island("done", undefined, false);
   }
 }
-/** Installs window.__psAssist (the Mac's way in) and returns how to take it out. */
+let bridgeUsers = 0;
+/** The list prompt, Settings and calendar review share one native callback. */
 export function installBridge(): () => void {
   const g = window as Window & { __psAssist?: (m: unknown) => void };
-  const f = (m: unknown) => fromMac(m);
-  g.__psAssist = f;
-  return () => { if (g.__psAssist === f) delete g.__psAssist; };
+  bridgeUsers += 1;
+  g.__psAssist = fromMac;
+  return () => {
+    bridgeUsers -= 1;
+    if (bridgeUsers === 0 && g.__psAssist === fromMac) delete g.__psAssist;
+  };
 }
 /** The bot button in Settings: on a Mac with an island it brings the island card back, and the card's box takes the focus. */
 export function botButton() {

@@ -174,7 +174,7 @@ import { okResetAt } from "./core/resetday";
 import { startDnd } from "./dnd";
 import { cleanAudio } from "./core/audiomode";
 import { startPsStatus } from "./psstatus";
-import { cleanDndOp } from "./core/dnd";
+import { cleanDndOp, dndActive } from "./core/dnd";
 import { dndIslandPatch } from "./core/dndisland";
 import { patchIslandPrefs } from "./core/island";
 import { cleanRules } from "./core/rules";
@@ -223,7 +223,7 @@ import { mergeTipsSeen } from "./core/tips";
 import { mergePopupsSeen } from "./core/newpopups";
 import { mergeWalkSeen } from "./core/walkthrough";
 import { cleanUpdateEvery } from "./core/updateevery";
-import { presenceOn } from "./core/offswitches";   // "Tell the website PS app is open": off = no ps-presence channel, the website no longer leaves Tab to PS app
+import { presenceOn, tipsOn } from "./core/offswitches";
 import { startExamples } from "./examples";
 import { deleteExamples, undoExamples, renameDevice } from "./core/actions";
 import { runClientsOp, setClientsRelay } from "./core/clientsact";
@@ -244,6 +244,7 @@ import { cleanCheckEvery } from "./core/islandprogress";
 import { clockChange, clockWrite } from "./core/islandclock";
 import { sleepAccount, sleepLookPatch } from "./core/sleepmode";
 import { saveProductivityPreference } from "./productivityprefs";
+import { pendingProductivity } from "./core/productivity";
 import { taskViewRequest } from "./taskviewwrites";
 import { PLAN_ACK, type PlanReply } from "./core/planbridge";
 import { taskViewWritable } from "./core/smartviews";
@@ -706,10 +707,31 @@ const bgShell = new Set<(m: Record<string, unknown>) => void>();
 export function startPsBridge() {
   if (!PS || bridged) return;
   bridged = true;
+  let lastIntroPlan = "";
+  const introPlan = () => {
+    const snapshot = vaultStore.get(), st = settingsData(snapshot);
+    const account = snapshot.status === "unlocked" && snapshot.role === "owner" && tipsOn(st.tipsShow) ? snapshot.userId : null;
+    const features = account ? pendingProductivity(st) : [];
+    const quiet = !!st.privateMode || dndActive(st.dnd);
+    const key = JSON.stringify([account, features, quiet]);
+    if (key === lastIntroPlan) return;
+    lastIntroPlan = key;
+    psPost({ type: "productivity:introPlan", account, features, quiet });
+  };
+  vaultStore.subscribe(introPlan);
+  window.setInterval(introPlan, 15000);
   vaultStore.subscribe(() => { if (vaultStore.get().status !== "unlocked") clearCrmFileTransfers(); });
   psPost({ type: "proton:get" });   // PS 1.65: the main window needs the status too (Settings)
   (window as W).__ps = {
     apply(m) {
+      const intro = m as unknown as { type: string; account: string; request: string; id: unknown; on: unknown };
+      if (intro.type === "productivity:introSave") {
+        if (typeof intro.account === "string" && typeof intro.request === "string" && /^[0-9a-f-]{36}$/i.test(intro.request)) {
+          const reply = (ok: boolean) => psPost({ type: "productivity:introResult", request: intro.request, ok });
+          void saveProductivityPreference(intro.account, { id: intro.id, on: intro.on }).then(() => reply(true), () => reply(false));
+        }
+        return;
+      }
       if (meetingReminderMessage(m as unknown as Record<string, unknown>)) return;
       if ((m as { type?: string }).type === "sleep:writeWake") { void writeMacWake(m as unknown as Parameters<typeof writeMacWake>[0]); return; }
       if ((m as { type?: string }).type === "sleep:writeOnce") { void writeMacOnce(m as unknown as Parameters<typeof writeMacOnce>[0]); return; }
@@ -1158,6 +1180,7 @@ export function startPsBridge() {
   };
   vaultStore.subscribe(() => { clearSpentOnce(); announceSleepAccount(); });
   announceSleepAccount();
+  introPlan();
   window.setInterval(() => clearSpentOnce(), 30_000);
   psPost({ type: "sleep:writerReady" });
   secondStore.subscribe(later);

@@ -220,6 +220,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   var signInHeight: CGFloat?        // the Sign in page's own height (NoWindow.swift setSignInHeight)
   var selfTest: Bool { ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil }
   lazy var secondWin = SecondWindow(app: self)
+  lazy var productivityIntro = ProductivityIntro(app: self)
   lazy var replyWin = ReplyWindow(app: self)   // Reply from PS (V1.44): the compose window, the pill and the queue
   var loadedIndex = ""
   var overlayIndex = ""            // the build the overlay page runs
@@ -339,7 +340,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     DND.shared.onChange.append { Toast.shared.dndChanged(); Reminders.shared.dndChanged(); Updater.shared.conditionsChanged() }   // Do Not Disturb: held cards come up when it ends
     // V1.58: who is signed in decides the 1Password and Signal rules (BuildRules.swift), so a change re-applies them.
     Owner.onChange = { [weak self] in LocalCalendar.shared.ownerChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Island.shared.rulesChanged(); self?.sendSettings() }
-    Protected.onChange = { [weak self] in Posture.shared.place(); self?.replyWin.protectedChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Reminders.shared.check(); Toast.shared.protectedChanged(); Island.shared.protectedChanged(); Popup.shared.protectedChanged(); Updater.shared.conditionsChanged(); Soundboard.shared.protectedChanged(); HelperAlert.shared.protectedChanged(); Cake.shared.protectedChanged(); TabBlocked.shared.protectedChanged(); MeetingReminders.shared.contextChanged() }
+    Protected.onChange = { [weak self] in
+      if Protected.front {
+        self?.productivityIntro.dismiss()
+        AssistLink.shared.close()
+      }
+      Posture.shared.place(); self?.replyWin.protectedChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Reminders.shared.check(); Toast.shared.protectedChanged(); Island.shared.protectedChanged(); Popup.shared.protectedChanged(); Updater.shared.conditionsChanged(); Soundboard.shared.protectedChanged(); HelperAlert.shared.protectedChanged(); Cake.shared.protectedChanged(); TabBlocked.shared.protectedChanged(); MeetingReminders.shared.contextChanged()
+    }
     TabWatch.shared.start()
     KeyLayout.watch()
     KeyLayout.onChange = { [weak self] in self?.sendSettings(); self?.sendTabState(force: true) }   // V1.47: key labels follow the layout
@@ -1508,7 +1515,19 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
     if type.hasPrefix("torch:") && !MINECRAFT_ENABLED { return }   // Minecraft mode is off (MinecraftSwitch.swift): no torch
     if (fromMain || fromOverlay) && TorchLight.shared.handle(type, msg, from: message.webView) { return }   // torch:* (Torch.swift)
-    if (fromMain || fromOverlay) && type.hasPrefix("assist:") && AssistService.shared.handle(type, msg, from: message.webView) { return }   // PS 1.65 Settings assistant (AssistProviders.swift)
+    if (fromMain || fromOverlay) && message.frameInfo.isMainFrame && type.hasPrefix("assist:") {
+      if type == "assist:link" || type == "assist:setupDecision" {
+        guard vaultUnlocked, !selfTest else { return }
+        if type == "assist:link" {
+          let pick = (msg["pick"] as? String).flatMap(AssistPick.init)
+          let volume = min(1, max(0, msg["vol"] as? Double ?? 0))
+          AssistLink.shared.open(pick, volume: volume) { [weak self] in self?.vaultUnlocked == true }
+        } else if let later = msg["later"] as? Bool { AssistService.shared.setupDecision(later: later) }
+        return
+      }
+      if type == "assist:meeting" && (!fromMain || !vaultUnlocked || Protected.front || PrivateHold.shared.on) { return }
+      if AssistService.shared.handle(type, msg, from: message.webView) { return }
+    }
     if (fromMain || fromOverlay) && type.hasPrefix("voice:") && VoiceCapture.shared.handle(type, msg, from: message.webView) { return }   // PS 1.65 voice capture (VoiceCapture.swift)
     if (fromMain || fromOverlay) && SleepSound.shared.handle(type, msg) { return }
     if (fromMain || fromOverlay) && AlarmListStore.shared.handle(type, msg) { return }   // V1.47 alarm playlists
@@ -1909,6 +1928,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       SetupIsland.shared.menu(open: msg["menu"] as? Bool ?? false)
     case "island:intro" where fromOverlay:               // PS 1.60: a "Did you know?" intro asks to come out of the island (views/FeatureIntro.tsx)
       introFromIsland(start: (msg["start"] as? Bool) ?? true, id: (msg["id"] as? String) ?? "")
+    case "productivity:introPlan" where message.webView === main && message.frameInfo.isMainFrame && !selfTest:
+      productivityIntro.plan(msg)
+    case "productivity:introResult" where message.webView === main && message.frameInfo.isMainFrame:
+      productivityIntro.result(msg)
     case "island:whatsnew" where fromOverlay:            // PS 1.60: the What's new panel asks to come out of the island (views/WhatsNew.tsx)
       whatsNewFromIsland(start: (msg["start"] as? Bool) ?? true)
     case "island:windowMoment" where fromOverlay:

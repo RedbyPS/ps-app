@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mergeSettings } from "../src/core/cardsync.ts";
 import type { Settings } from "../src/core/model.ts";
-import { PRODUCTIVITY_IDS, productivityChoice, productivityOn } from "../src/core/productivity.ts";
+import { nextProductivity, pendingProductivity, PRODUCTIVITY_IDS, productivityChoice, productivityOn } from "../src/core/productivity.ts";
 import { routineBlockPatch, routineEditAllowed, visibleRoutineBlocks, type RoutineBlock } from "../src/core/routines.ts";
 import { rowsOf } from "../src/core/settingsindex.ts";
 
@@ -27,6 +27,15 @@ test("an independent choice survives a stale save from another device", () => {
   const remote = { productivity: { "plan-today": false, "map-blocks": true } } as Settings;
   assert.deepEqual(mergeSettings(local, remote, new Set(["productivity"]), { productivity: before }).productivity,
     { "plan-today": false, "map-blocks": true, "smart-views": true });
+});
+
+test("feature previews skip saved decisions and cycle after the last preview", () => {
+  const pending = pendingProductivity({ productivity: { "plan-today": true, "resume-context": false } });
+  assert.deepEqual(pending, ["map-blocks", "smart-views"]);
+  assert.equal(nextProductivity(pending, null), "map-blocks");
+  assert.equal(nextProductivity(pending, "map-blocks"), "smart-views");
+  assert.equal(nextProductivity(pending, "smart-views"), "map-blocks");
+  assert.equal(nextProductivity([], "smart-views"), null);
 });
 
 test("Map Off stops new and stale writes and hides only blocks belonging to the new feature", () => {

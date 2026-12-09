@@ -1,3 +1,4 @@
+import { MeetingFollowups } from "./MeetingFollowups";
 import { useMemo, useState, type FormEvent } from "react";
 import "./extra.css";
 import type { Doc, Meeting } from "../core/model";
@@ -36,6 +37,7 @@ export function MeetingsView() {
           <p>Your calendar, and the summary and action items from every recorded call. Turn any action item into a to-do in one tap.</p>
         </div>
         <div className="row wrap-ok">
+          <MeetingFollowups />
           <button className="btn ghost" onClick={() => setSetup((v) => !v)} aria-expanded={setup}><Icon name="bolt" /> Fireflies setup</button>
           <button className="btn primary" onClick={() => setPaste(true)}><Icon name="plus" /> Paste a call summary</button>
         </div>
