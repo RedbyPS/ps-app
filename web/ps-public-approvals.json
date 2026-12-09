@@ -575,5 +575,20 @@
   ],
   "by": "jan",
   "shared": true
+ },
+ "1.86": {
+  "code": "e0a10b0a7d30",
+  "at": "2026-12-09T05:32:16.495Z",
+  "keyword": "Sandstorm",
+  "notes": [
+   "Every day tasks can now stay in Priority 1.",
+   "Connect Claude or Codex for Settings search on Mac. Review Fireflies action items and draft a follow-up call.",
+   "Plan Today. See what fits before the end of your day.",
+   "Map time blocks. Reserve time for a task or add an event in Map.",
+   "Resume with Context. Pick up a task with the next step you wrote down.",
+   "Pinned smart views. Keep useful task filters within reach."
+  ],
+  "by": "red",
+  "shared": true
  }
 }
