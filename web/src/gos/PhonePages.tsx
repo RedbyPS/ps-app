@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import { panelElement } from "../views/EditMode";
 import { cellBox, rowsUsed, tileLabel, type Tile } from "../core/phonelayout";
 import { kindOf } from "../core/tablayout";
+import { pieceFeature, productivityOn } from "../core/productivity";
 import { useVault } from "../ui/kit";
 import { settingsData } from "../core/select";
 import { swiped } from "../core/lists";
@@ -67,10 +68,14 @@ function useElementFor(kind: string): ReactNode | undefined {
 /** Inside the list (views/TaskMap.tsx): the page of panels the phone shows, if any. */
 export function PhoneTilesHost() {
   const now = usePhoneNow();
-  const invert = settingsData(useVault()).swipeInvert === true;   // Settings, Controls, Invert swipe (V1.57)
+  const st = settingsData(useVault());
+  const invert = st.swipeInvert === true;   // Settings, Controls, Invert swipe (V1.57)
   const p = now.page;
   if (!p || p.kind !== "panels") return null;
-  return createPortal(<PanelsPage key={p.id} tiles={p.tiles ?? []} side={now.side} order={now.order} self={`page:${p.id}`} go={now.go} name={p.name ?? "Page"} invert={invert} />, document.body);
+  // PS 1.87: a Plan Today or Smart views panel is drawn only while its feature is On (Off removes its button). Read from
+  // the settings here, not from the Tab list's piecesOn, which this host draws before (Gate 2: one draw behind).
+  const shown = (id: string) => { const f = pieceFeature(kindOf(id)); return !f || productivityOn(st, f); };
+  return createPortal(<PanelsPage key={p.id} tiles={(p.tiles ?? []).filter((t) => shown(t.id))} side={now.side} order={now.order} self={`page:${p.id}`} go={now.go} name={p.name ?? "Page"} invert={invert} />, document.body);
 }
 
 function PanelsPage({ tiles, side, order, self, go, name, invert }: { tiles: Tile[]; side: "l" | "r"; order: string[]; self: string; go: (v: string) => void; name: string; invert?: boolean }) {

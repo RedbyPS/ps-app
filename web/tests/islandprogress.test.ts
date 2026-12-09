@@ -175,7 +175,7 @@ ok("the first card has the actual check-in or Time's up, with the choice", () =>
   const q = isl({ prefs: P.progressPrefs(undefined), todo: { est: 10 } });
   const b = P.buzzDue(q, T0 + 10 * MIN)!;
   assert.equal(b.kind, "up");
-  assert.deepEqual(P.buzzWords(q, b), { main: "You've been working on this for 10 minutes", sub: "Time's up", ask: "Keep check-ins on?" });
+  assert.deepEqual(P.buzzWords(q, b), { main: "You've been working on Write the pitch deck for 10 minutes", sub: "Time's up", ask: "Keep check-ins on?" });
 });
 ok("off and not due (a copy that still had it): never buzzes", () => {
   assert.equal(P.buzzDue({ ...isl(), on: false, ask: false }, T0 + 30 * MIN), null);
@@ -242,11 +242,11 @@ ok("lengths of time in plain words", () => {
 });
 ok("the card: the task as the headline, then how long, then the time left or Time's up", () => {
   const p = isl({ todo: { est: 45 } });
-  assert.deepEqual(P.buzzWords(p, P.buzzDue(p, T0 + 30 * MIN)!), { main: "You've been working on this for 30 minutes", sub: "15 minutes left", ask: null });
-  assert.deepEqual(P.buzzWords(p, P.buzzDue(p, T0 + 45 * MIN)!), { main: "You've been working on this for 45 minutes", sub: "Time's up", ask: null });
+  assert.deepEqual(P.buzzWords(p, P.buzzDue(p, T0 + 30 * MIN)!), { main: "You've been working on Write the pitch deck for 30 minutes", sub: "15 minutes left", ask: null });
+  assert.deepEqual(P.buzzWords(p, P.buzzDue(p, T0 + 45 * MIN)!), { main: "You've been working on Write the pitch deck for 45 minutes", sub: "Time's up", ask: null });
   const q = isl({ todo: { est: 20 } });
   assert.equal(P.buzzWords(q, P.buzzDue(q, T0 + 30 * MIN, new Set([P.buzzKey(q, "up")]))!).sub, "10 minutes over");
-  assert.deepEqual(P.buzzWords(isl(), P.buzzDue(isl(), T0 + 60 * MIN)!), { main: "You've been working on this for 1 hour", sub: null, ask: null });
+  assert.deepEqual(P.buzzWords(isl(), P.buzzDue(isl(), T0 + 60 * MIN)!), { main: "You've been working on Write the pitch deck for 1 hour", sub: null, ask: null });
 });
 ok("the question's words", () => {
   const p = isl({ prefs: P.progressPrefs(undefined) });

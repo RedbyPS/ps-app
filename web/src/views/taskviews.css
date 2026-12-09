@@ -6,7 +6,7 @@
   border-radius: .6rem; background: transparent; padding: .45rem .8rem; cursor: pointer;
   overflow-wrap: anywhere; max-width: 100%;
 }
-.tv-bar > button { font-size: .86rem; }
+.tv-bar > button, .tv-bar > .ed-slot > button { font-size: .86rem; }
 .tv-bar button:focus-visible, .tv-dialog :is(input, select):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .tv-bar button:disabled { opacity: .55; cursor: default; }
 .tv-dialog {

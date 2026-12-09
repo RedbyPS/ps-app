@@ -3,7 +3,7 @@
 // the right of their row; a bigger one opens below it (`open` keeps it open, else the row's arrow or a search jump
 // opens it). A row with no control here and a `go` in the index is an Open button (onGo below).
 // Adding a setting: an entry in core/settingsindex.ts and its control here, under the same id.
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { PS, psPost, usePsMic, usePsSettings, type PsSettings } from "../ps";
 import { GOS, MWEB } from "../gos/bridge";
 import { useVault } from "../ui/kit";
@@ -108,8 +108,9 @@ import { MAC_NOTE } from "../core/webtodo";
 import { PHONE_CONTROLS } from "../gos/PhoneRows";
 import { LowPowerMain, LowPowerPref, LowPowerStatus } from "./LowPowerButton";
 import type { ProductivityFeature } from "../core/productivity";
-import { productivityAccount } from "../productivityprefs";
-import { ProductivityChoice } from "./ProductivityChoices";
+import { chooseProductivity, productivityAccount } from "../productivityprefs";
+import { productivityOn } from "../core/productivity";
+import { ProductivityExplainer } from "./ProductivityChoices";
 
 // ---------- what the Tab list hands in (the volume, the task size slider, the time zone) ----------
 const GenContext = createContext<{ gen: GenProps; st: Settings } | null>(null);
@@ -211,11 +212,20 @@ function Looks({ p, part }: { p: RowProps; part: "look" | "accent" | "type" | "w
 const looks = (part: Parameters<typeof Looks>[0]["part"]) => (p: RowProps) => <Looks p={p} part={part} />;
 
 // ---------- every row ----------
+/** PS 1.87: each feature's own On and Off (Off until switched On), with its explainer below. */
 function ProductivitySetting({ e, id }: RowProps & { id: ProductivityFeature }) {
   const s = useVault(), account = productivityAccount(s);
-  return account ? <SetRow e={e} open body={
-    <ProductivityChoice key={account} id={id} account={account} selected={settingsData(s).productivity?.[id]} />
-  } /> : null;
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!account) return null;
+  const set = (on: boolean) => {
+    if (saving) return;
+    setSaving(true);
+    setFailed(false);
+    chooseProductivity(account, { id, on }).catch(() => setFailed(true)).finally(() => setSaving(false));
+  };
+  return <SetRow e={e} open right={<OnOff label={e.name} on={productivityOn(settingsData(s), id)} set={set} />}
+    body={<ProductivityExplainer key={account} id={id} failed={failed} />} />;
 }
 
 export const CONTROLS: Controls = {

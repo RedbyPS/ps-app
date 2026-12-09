@@ -27,6 +27,7 @@ import { createPortal } from "react-dom";
 import { DIMX_COLORS, type AwareItem, type DimxItem, type DimxStyle, type DimxZone, type Doc, type Todo } from "../core/model";
 import { fmtDate, useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
+import { playTaskTick } from "../ui/ticksfx";
 import { PS, psPost } from "../ps";
 import { orderForPriority, taskMapActions } from "./TaskMap";
 import { p1AfterMove, prioNumbers } from "../core/prio";
@@ -878,8 +879,8 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
   const drop = (card: Card) => {
     const cur = vRef.current;
     if (isBand(card.zone)) { sfx.click(); const next = cur.dimx.filter((x) => x.id !== card.id); keep({ dimx: next }); void taskMapActions.dimx(next); }
-    else if (card.zone === "ai") { sfx.done(); keep({ ai: cur.ai.filter((p) => p.id !== card.id) }); void taskMapActions.tick(card.id, true); }
-    else { sfx.done(); keep({ prio: cur.prio.filter((p) => p.id !== card.id) }); void taskMapActions.tick(card.id); }
+    else if (card.zone === "ai") { playTaskTick(card.id); keep({ ai: cur.ai.filter((p) => p.id !== card.id) }); void taskMapActions.tick(card.id, true); }
+    else { playTaskTick(card.id); keep({ prio: cur.prio.filter((p) => p.id !== card.id) }); void taskMapActions.tick(card.id); }
   };
 
   /** One list's cards, with the gap where a dragged card would land. */

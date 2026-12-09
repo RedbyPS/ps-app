@@ -1,51 +1,93 @@
+// The four productivity features (Plan Today, Map time blocks, Resume with Context, Pinned smart views).
+// PS 1.87 (the developer, 9 Dec 2026): out of sight by default. Each has its own On and Off in Settings with a few plain sentences
+// (what it does, how to use it, one example). Nothing ever offers them by itself: no What's New preview, no timed
+// rotation, no demo that opens on its own (Settings keeps a "Show me" demo that only opens on a click).
+// Only an explicit On turns a feature on; untouched means Off. A choice made in 1.85 or 1.86 is kept as it is.
+// Plan Today and Pinned smart views put buttons in the Tab list. From 1.87 those buttons are pieces added with Edit,
+// then Add panel (core/tablayout.ts plantoday and smartviews). A feature switched On before 1.87 keeps its button where
+// it was (legacyPlaced): its choice carries no productivitySet stamp, which every 1.87 choice writes.
 export const PRODUCTIVITY = {
   "plan-today": {
     name: "Plan Today",
-    search: ["capacity", "time budget", "overload"],
-    summary: "See what fits before the end of your day.",
-    how: "Open Plan Today from your list. It compares task estimates with the time you have available. You decide what to start or move to another day.",
+    search: ["capacity", "time budget", "overload", "what fits"],
+    summary: "See what fits in the rest of your day.",
+    what: "Plan Today compares the time estimates on your tasks with the work time you have left today.",
+    how: "Turn it on, then add its button to your Tab list: Edit, then Add panel, then Plan Today. Open it to see what fits, start the next task, or move a task to tomorrow or another date.",
+    example: "For example, with 3 hours left and 5 hours of tasks, it shows which tasks fit so you can move the rest to tomorrow.",
     off: "Closes the planner and removes its button. Your tasks and any scheduling decisions you already made stay in your list.",
   },
   "map-blocks": {
     name: "Map time blocks",
-    search: ["conflict", "calendar event", "available slot"],
+    search: ["conflict", "calendar event", "available slot", "block time"],
     summary: "Reserve time for a task or add an event in Map.",
-    how: "In Map, choose Block task time or Add event. PS checks your schedule for overlaps and can suggest a free slot. For an event, choose Also add to Google Calendar to open a form with its title and time. Finish saving in Google Calendar.",
+    what: "Map time blocks lets you put task time and events on the calendar in Map.",
+    how: "Turn it on, then open Map and choose Block task time or Add event. PS checks your schedule for overlaps and can suggest a free slot. For an event, Also add to Google Calendar opens a Google form with its title and time, and you finish saving it there.",
+    example: "For example, block 10:00 to 11:30 tomorrow for writing a proposal, and PS tells you if it overlaps something already on your schedule.",
     off: "Hides task blocks and PS events and stops overlap suggestions and Google creation from Map. Your routines are still available. Previously saved blocks return if you turn this back on, and anything saved in Google stays there.",
   },
   "resume-context": {
     name: "Resume with Context",
     search: ["next action", "source link", "welcome back"],
     summary: "Pick up a task with the next step you wrote down.",
-    how: "In a task editor, save a short next step and an optional source link. On Mac, Welcome Back can show that context for a task you were working on. Open the link yourself when you need it.",
+    what: "Resume with Context keeps a short next step on a task, with an optional link to where you left off.",
+    how: "Turn it on, then open a task's editor and fill in Next action and, if you like, Source link. On a Mac, Welcome Back can show that context for the task you were working on. A link only opens when you click it.",
+    example: "For example, before lunch write \"Answer the pricing question\" with a link to the email, and it is waiting for you when you come back.",
     off: "Removes the task editor fields and clears their context and links from Welcome Back. Your saved context stays in your vault.",
   },
   "smart-views": {
     name: "Pinned smart views",
     search: ["saved filters", "priority view", "task views"],
     summary: "Keep useful task filters within reach.",
-    how: "Build a view from existing task details, such as priority, deadline or estimate. Pin it to your list to apply those filters with one tap.",
+    what: "Pinned smart views saves task filters, such as Priority 1, short tasks, due dates or a client, so you can apply them in one click.",
+    how: "Turn it on, then add its button to your Tab list: Edit, then Add panel, then Smart views. Open it, pick the filters you want and pin the view. Each pinned view gets its own button.",
+    example: "For example, pin a view of Priority 1 tasks due in the next 7 days to see only what is urgent this week.",
     off: "Removes the view controls and clears the active filter. Your tasks and saved views stay in your vault.",
   },
 } as const;
 
 export type ProductivityFeature = keyof typeof PRODUCTIVITY;
 export type ProductivityChoices = Partial<Record<ProductivityFeature, boolean>>;
+/** PS 1.87: the version that recorded each choice. Missing means the choice came from 1.85 or 1.86 (or none was made). */
+export type ProductivityStamps = Partial<Record<ProductivityFeature, string>>;
 export const PRODUCTIVITY_IDS = Object.keys(PRODUCTIVITY) as ProductivityFeature[];
-export const PRODUCTIVITY_TOUR_GAP_MS = 10 * 60_000;
+/** The stamp every choice from this build writes beside it (settings.productivitySet). */
+export const PRODUCTIVITY_STAMP = "1.87";
+/** The features whose buttons sit in the Tab list, and the Edit mode piece each one is added as (core/tablayout.ts). */
+export const PRODUCTIVITY_PIECES = { "plan-today": "plantoday", "smart-views": "smartviews" } as const;
+export type ProductivityPiece = (typeof PRODUCTIVITY_PIECES)[keyof typeof PRODUCTIVITY_PIECES];
+export const pieceFeature = (kind: string): ProductivityFeature | null =>
+  (Object.entries(PRODUCTIVITY_PIECES).find(([, k]) => k === kind)?.[0] as ProductivityFeature | undefined) ?? null;
 
-export function pendingProductivity(settings: { productivity?: ProductivityChoices } | undefined): ProductivityFeature[] {
-  return PRODUCTIVITY_IDS.filter((id) => typeof settings?.productivity?.[id] !== "boolean");
-}
+type Prefs = { productivity?: ProductivityChoices; productivitySet?: ProductivityStamps } | null | undefined;
 
-export function nextProductivity(pending: readonly ProductivityFeature[], previous: ProductivityFeature | null) {
-  const last = previous ? PRODUCTIVITY_IDS.indexOf(previous) : -1;
-  const ring = [...PRODUCTIVITY_IDS.slice(last + 1), ...PRODUCTIVITY_IDS.slice(0, last + 1)];
-  return ring.find((id) => pending.includes(id)) ?? null;
-}
-
-export function productivityOn(settings: { productivity?: ProductivityChoices } | null | undefined, id: ProductivityFeature): boolean {
+export function productivityOn(settings: Prefs, id: ProductivityFeature): boolean {
   return settings?.productivity?.[id] === true;
+}
+
+/** Switched On in 1.85 or 1.86 (no 1.87 stamp): its Tab list button stays where it was, with no Edit mode step. */
+export function legacyPlaced(settings: Prefs, id: ProductivityFeature): boolean {
+  return productivityOn(settings, id) && typeof settings?.productivitySet?.[id] !== "string";
+}
+
+/** Is this feature's button drawn in the Tab list? On, and either kept from before 1.87 or added with Edit (a copy of
+ *  its piece in the Tab layout, `copies`: the layout's extra ids). */
+/** The Edit mode pieces (core/tablayout.ts) whose feature is On in these settings: what the Add panel gallery and the
+ *  page cards may list (setPiecesOn). */
+export function productivityPieces(settings: Prefs): string[] {
+  return (Object.keys(PRODUCTIVITY_PIECES) as (keyof typeof PRODUCTIVITY_PIECES)[]).filter((id) => productivityOn(settings, id)).map((id) => PRODUCTIVITY_PIECES[id]);
+}
+export function pieceShown(settings: Prefs, id: keyof typeof PRODUCTIVITY_PIECES, copies: readonly string[] | undefined): boolean {
+  if (!productivityOn(settings, id)) return false;
+  const kind = PRODUCTIVITY_PIECES[id];
+  return legacyPlaced(settings, id) || (copies ?? []).some((c) => c.split(".")[0] === kind);
+}
+
+/** The settings patch for one choice: the choice and this build's stamp, every other feature left as it was. */
+export function choicePatch(current: Prefs, choice: { id: ProductivityFeature; on: boolean }) {
+  return {
+    productivity: { ...current?.productivity, [choice.id]: choice.on },
+    productivitySet: { ...current?.productivitySet, [choice.id]: PRODUCTIVITY_STAMP },
+  };
 }
 
 export function productivityChoice(value: unknown): { id: ProductivityFeature; on: boolean } | null {

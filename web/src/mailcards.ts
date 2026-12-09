@@ -23,6 +23,8 @@ import { feature } from "./core/features";
 import { pokeCardsAfterSave, sync as syncVault, vaultStore } from "./core/vault";
 import { openReplies, settingsData } from "./core/select";
 import { saveSettings, setReplyHandled, setReplyRemind, setReplySeen, setTodoDone } from "./core/actions";
+import { tickLive } from "./core/ticksound";
+import { playTaskTick } from "./ui/ticksfx";
 import { mailCards, nextRemind, REMIND } from "./core/mailcards";
 import { CHAT_REMIND, chatDoneAnswer, chatLife, nextChatRemind } from "./core/chatdone";
 import { AI_MSG_DONE, AI_MSG_PRIVATE, aiCardsNow, aiMsgAnswer, aiMsgOfCard, isAiMsgCard, MARK_DONE_WAIT_MS, markDoneFor, markDoneOk, nextAiMsgRemind, tapFresh, tapWait, type TapWait, type MarkDoneScopes } from "./core/aimessage";
@@ -222,6 +224,7 @@ function apply(id: string, action: string, tap?: TapWait): boolean {
       const m = aiMsgOfCard(settingsData(s).aiMsgs, id);
       if (!m?.task || !markDoneFor(m, todoIn(s, m.task), doneScopes())) { shown.delete(id); justDismissed.delete(id); window.setTimeout(() => sync(true), 0); return true; }   // not allowed now: back as a plain card
       const task = m.task;
+      if (!todoIn(s, task)?.done) playTaskTick(task, { remote: !tickLive(tap?.at, Date.now()) });   // PS 1.87: a press just now, not a late one
       void setTodoDone(task, true).then(() => { const list = aiMsgAnswer(settingsData(vaultStore.get()).aiMsgs, id, "dismiss"); if (list) void saveSettings({ aiMsgs: list }); });
       return true;
     }

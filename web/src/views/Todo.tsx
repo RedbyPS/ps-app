@@ -19,6 +19,7 @@ import { draftOf, isDueNow, isEveryDay, patchOf, repeatLabel, type RepeatDraft }
 import { editDeadlineDate } from "../core/clientwork";
 import { DueText, Icon, addDays, fmtDate, fmtDateTime, todayISO, toast, useVault } from "../ui/kit";
 import "./todo.css";
+import { playTaskTick } from "../ui/ticksfx";
 
 // ---------- small helpers shared with the Today view ----------
 
@@ -220,7 +221,7 @@ export function TodoRow({ d, clients, onUp, onDown, n, drag }: {
       {drag && !editing && <span className="drag-grip" aria-hidden="true" title="Drag to reorder"><Icon name="grip" size={16} /></span>}
       <input
         type="checkbox" className="check" checked={t.done}
-        onChange={() => void toggleTodo(d.id)}
+        onChange={() => { playTaskTick(d.id, { undo: t.done }); void toggleTodo(d.id); }}   // PS 1.87: the Tab list's tick sound (ui/ticksfx.ts)
         aria-label={`${t.done ? "Untick" : "Tick off"}: ${t.title}`}
       />
       <div className="t-body">

@@ -14,6 +14,7 @@ import { Chevron, Collapse } from "./Accordion";
 import { MiniList, MiniToggle, miniAllDone, useMiniOpen, useSubOpenList } from "./MiniTasks";
 import "./todo.css";
 import "./today.css";
+import { playTaskTick } from "../ui/ticksfx";
 
 const isActive = (pv: ProjectView) => !pv.p.archived && pv.p.pipeline !== "lead" && pv.p.pipeline !== "finished" && !startsLater(pv.p);
 const projectHref = (pv: ProjectView) => pv.client ? `#/client/${pv.client.id}/project/${pv.doc.id}` : "#/clients";
@@ -25,6 +26,7 @@ function softRel(iso: string) {
 }
 
 function tick(id: string, title: string) {
+  playTaskTick(id);   // PS 1.87: the Tab list's tick sound (ui/ticksfx.ts); its Undo is silent
   void toggleTodo(id).then(() => toast(`Ticked off: ${title}`, { label: "Undo", run: () => { void toggleTodo(id); } }));
 }
 
@@ -89,7 +91,7 @@ function DailyRow({ d }: { d: Doc<Todo> }) {
     <div className={`tv-mini${mini.open ? " mini-open" : ""}${mini.all ? " mini-all" : ""}`}>
       <div className="tv-mini-line">
         <label className={d.data.done ? "done" : undefined}>
-          <input type="checkbox" className="check" checked={d.data.done} onChange={() => void toggleTodo(d.id)} />
+          <input type="checkbox" className="check" checked={d.data.done} onChange={() => { playTaskTick(d.id, { undo: d.data.done }); void toggleTodo(d.id); }} />
           <span>{d.data.title}</span>
           <ClaudeTick t={d} />
         </label>

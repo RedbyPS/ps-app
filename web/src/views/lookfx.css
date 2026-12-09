@@ -1,0 +1,47 @@
+/* PS 1.87 the island's and the Routines widget's effects and colour picker (views/LookFx.tsx). The layer fills its
+   parent, which clips it to its own shape (overflow hidden and its border radius): nothing ever draws outside it. */
+.lfx { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; border-radius: inherit; contain: strict; }
+.lfx .tm-rain { z-index: 0; }
+.lfx-bolts { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--fx-bolt, #8ab4ff); stroke-width: 1.6px;
+  filter: drop-shadow(0 0 3px var(--fx-bolt, #8ab4ff)); }
+.lfx-bolts path { opacity: 0; vector-effect: non-scaling-stroke; animation: lfx-strike 3.6s steps(1, end) infinite; will-change: opacity; }
+.lfx-bolts path:nth-child(2) { animation-delay: 1.3s; }
+.lfx-bolts path:nth-child(3) { animation-delay: 2.5s; animation-duration: 4.4s; }
+.lfx-lightning::after { content: ""; position: absolute; inset: 0; opacity: 0; will-change: opacity;
+  background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--fx-bolt, #8ab4ff) 45%, transparent), transparent 70%);
+  animation: lfx-flash 3.6s steps(1, end) infinite; }
+/* The same steps as the Overdue card's bolts (overduelook.css od-strike) and core/lookfx.ts BOLT_KEYS (the Mac's). */
+@keyframes lfx-strike { 0%, 100% { opacity: 0; } 8% { opacity: .95; } 10% { opacity: .1; } 12% { opacity: .8; } 16% { opacity: 0; } }
+@keyframes lfx-flash { 0%, 100% { opacity: 0; } 8% { opacity: .3; } 10% { opacity: 0; } 12% { opacity: .2; } 16% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lfx { display: none; } }
+
+/* The colour picker: Auto, presets, saved colours (each with a small remove button), Custom. */
+.lfx-pick { display: grid; gap: 8px; min-width: 0; }
+.lfx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.lfx-row button { min-height: 28px; border: 1px solid var(--k-line, #ffffff38); border-radius: 999px; color: inherit;
+  background: var(--k-surface, #171a20); cursor: pointer; font: inherit; font-size: .8rem; }
+.lfx-auto, .lfx-custom { padding: 3px 11px; }
+.lfx-sw { width: 28px; padding: 0; box-shadow: inset 0 0 0 1px #00000040; /* k-keep */ }
+.lfx-row button[aria-checked="true"], .lfx-custom[aria-expanded="true"], .lfx-custom.on {
+  outline: 2px solid var(--k-acc, #ff6765); outline-offset: 2px; }
+.lfx-custom.on { box-shadow: inset 0 -3px 0 var(--lfx-c); }
+.lfx-saved { position: relative; display: inline-flex; }
+.lfx-row .lfx-rm { position: absolute; top: -6px; right: -6px; width: 16px; min-height: 16px; height: 16px; padding: 0; line-height: 14px;
+  font-size: 12px; border-radius: 50%; opacity: 0; transition: opacity .15s; }
+.lfx-saved:hover .lfx-rm, .lfx-saved:focus-within .lfx-rm { opacity: 1; }
+@media (hover: none) { .lfx-row .lfx-rm { opacity: 1; } }
+.lfx-wheel { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.lfx-wheel .lfx-save { min-height: 30px; padding: 4px 12px; border: 1px solid var(--k-line, #ffffff38); border-radius: 999px;
+  color: inherit; background: var(--k-surface, #171a20); cursor: pointer; font: inherit; font-size: .8rem; }
+.lfx-wheel .lfx-save:disabled { opacity: .55; cursor: default; }
+
+/* The island's rows (views/IslandFxRows.tsx): a heading with a small live preview, then one row per choice. */
+.ifx-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ifx-prev { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 190px; height: 34px;
+  padding: 0 16px; border-radius: 0 0 16px 16px; overflow: hidden; font-size: .78rem; isolation: isolate; }
+.ifx-prev.pill { border-radius: 999px; }
+.ifx-prev b { position: relative; z-index: 1; font-weight: 650; white-space: nowrap; }
+.ifx-row { display: grid; grid-template-columns: 118px minmax(0, 1fr); align-items: start; gap: 10px; padding: 6px 0; }
+.ifx-l { padding-top: 5px; font-size: .82rem; font-weight: 650; }
+.ifx-row .lfx-auto:disabled { opacity: .5; cursor: default; }
+@media (max-width: 560px) { .ifx-row { grid-template-columns: 1fr; } }

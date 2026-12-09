@@ -51,7 +51,10 @@ export type SlotInfo = { id: string; label: string; keep?: boolean; red?: boolea
    *  on the page, in the top right row. */
   menu?: boolean;
   /** PS 1.70: its copies are drawn where its original sits (TaskMap.tsx InlineCopies), not at the end of the column. */
-  inPlace?: boolean };
+  inPlace?: boolean;
+  /** PS 1.87: the piece of a productivity feature (core/productivity.ts PRODUCTIVITY_PIECES). It exists (gallery, pages,
+   *  tray) only while that feature is On here (setPiecesOn); a copy added earlier stays in the record either way. */
+  feature?: boolean };
 export const SLOTS: readonly SlotInfo[] = [
   { id: "clocks", label: "Time zones" },
   // V1.58: between Time zones and Sentry mode (views/Pomodoro.tsx). PS 1.70 (the developer, 19 Nov 2026): off the main screen for
@@ -76,6 +79,11 @@ export const SLOTS: readonly SlotInfo[] = [
   // A record from before has no word about it, so it shows here; removed in Edit mode it stays removed (hidden).
   { id: "clients", label: "CRM", inPlace: true },
   { id: "soundboard", label: "Soundboard", optIn: true, inPlace: true },
+  // PS 1.87 (the developer, 9 Dec 2026: "If a feature belongs on the screen as a panel, users add it through Edit Page"): the Plan
+  // Today and Smart views buttons. Never on the page by themselves: added from Add panel once the feature is On in
+  // Settings, then drawn where the 1.86 buttons were, at the top of the list (views/TaskViews.tsx).
+  { id: "plantoday", label: "Plan Today", optIn: true, inPlace: true, feature: true },
+  { id: "smartviews", label: "Smart views", optIn: true, inPlace: true, feature: true },
   { id: "glass", label: "Transparency slider, Keep overlay and Hover mode" },
   // The top right (PS 1.70): only Screen time, the menu and the gear stay on the page. Every other button there lives in
   // the menu (menu: true); the Add panel gallery still offers each one as a button of its own.
@@ -240,7 +248,11 @@ export const resetLayout = (at: string): TabLayout => ({ pos: {}, hidden: [], at
 
 /** The hidden panels this account can bring back, in screen order (the developer's own ones only on his account). */
 /** A panel the person may have: the developer's own ones need the developer's account, Client emails needs its switch (core/mailswitch.ts). */
-const slotOk = (s: SlotInfo, red: boolean) => slotAvailable(s) && (s.mail ? mailAllowed() : s.id === "second" ? secondAllowed() : red || !s.red);
+/** PS 1.87: the productivity pieces whose feature is On for the account showing (views/TaskViews.tsx keeps it current). */
+let piecesOn: ReadonlySet<string> = new Set();
+export function setPiecesOn(kinds: Iterable<string>) { piecesOn = new Set(kinds); }
+export const pieceOn = (kind: string) => !KNOWN.get(kind)?.feature || piecesOn.has(kind);
+const slotOk = (s: SlotInfo, red: boolean) => slotAvailable(s) && pieceOn(s.id) && (s.mail ? mailAllowed() : s.id === "second" ? secondAllowed() : red || !s.red);
 export function trayOf(l: TabLayout, red: boolean): string[] {
   return SLOTS.filter((s) => l.hidden.includes(s.id) && slotOk(s, red) && !s.off && !s.menu && !s.optIn).map((s) => s.id);
 }

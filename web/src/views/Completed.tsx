@@ -20,6 +20,7 @@ import { fmtDay, fmtTime, homeTz, wall } from "../core/tz";
 import { settingsData } from "../core/select";
 import { useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
+import { playTaskTick } from "../ui/ticksfx";
 import { Editor, clearSel, clickTick, playAddAnim, pressTick, pushUndoAction, sendBury, sendClear, sendCompleteAll, sendRevive, sendTicks, taskMapActions, tickTask, toggleSel, useFlipIn, useSelection } from "./TaskMap";
 import { openTaskMenu, openTaskMenuAt } from "./TaskMenu";
 
@@ -179,7 +180,7 @@ function CompleteAll({ open }: { open: string[] }) {
   const run = () => {
     setAsking(false);
     const ids = [...open];
-    sfx.done();
+    playTaskTick(`all:${ids.length}:${ids[0]}`);   // one sound for all of them
     sendCompleteAll(ids);
     pushUndoAction(`all:${ids[0]}:${ids.length}`, `Complete all (${ids.length === 1 ? "1 task" : `${ids.length} tasks`})`, () => sendTicks(ids, false));
   };

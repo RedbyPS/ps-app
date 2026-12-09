@@ -12,6 +12,7 @@ import { applySubOp, newSubId, subCount, type SubOp, type Subtask } from "../cor
 import { useDragOrder } from "../ui/dragOrder";
 import { useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
+import { playTaskTick } from "../ui/ticksfx";
 import { Chevron, Collapse } from "./Accordion";
 import { StreakBadge } from "../ui/RepeatPicker";
 import { dimxIsOpen } from "./DimensionX";
@@ -149,7 +150,8 @@ export function deleteMini(d: Doc<Todo>, subId: string, undo: UndoFn = pushUndoA
 export function tickMini(d: Doc<Todo>, subId: string, undo: UndoFn = pushUndoAction) {
   const f = findMini(d, subId);
   if (!f) return;
-  if (!f.s.done) { sfx.done(); undo(`mini:${d.id}/${subId}`, f.s.title, () => miniAct(fresh(d), { op: "tick", id: subId })); }
+  if (!f.s.done) { playTaskTick(`${d.id}/${subId}`); undo(`mini:${d.id}/${subId}`, f.s.title, () => miniAct(fresh(d), { op: "tick", id: subId })); }
+  else playTaskTick(`${d.id}/${subId}`, { undo: true });
   miniAct(d, { op: "tick", id: subId });
 }
 /** The mini task as it shows now (for the menu's title, Mark done or Untick, Copy text). */
@@ -218,7 +220,8 @@ function MiniItem({ d, s, index, drag, undo }: { d: Doc<Todo>; s: Subtask; index
   const gone = useRef(false);   // deleted from its bin: the name box closing must not save a rename on top
   useEffect(() => { if (editReq === `${d.id}/${s.id}`) { editReq = null; setEdit(true); } });
   const tick = () => {
-    if (!s.done) { sfx.done(); undo(`mini:${d.id}/${s.id}`, s.title, () => miniAct(d, { op: "tick", id: s.id })); }
+    if (!s.done) { playTaskTick(`${d.id}/${s.id}`); undo(`mini:${d.id}/${s.id}`, s.title, () => miniAct(d, { op: "tick", id: s.id })); }
+    else playTaskTick(`${d.id}/${s.id}`, { undo: true });
     miniAct(d, { op: "tick", id: s.id });
   };
   const save = () => {

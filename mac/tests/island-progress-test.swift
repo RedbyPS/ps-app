@@ -85,23 +85,37 @@ ok("the Text look: like 16m", C.leftShort(15.5 * M) == "16m" && C.leftShort(30) 
 // 5. the words
 ok("lengths of time, the same as the page's", C.durWords(1) == "1 minute" && C.durWords(30) == "30 minutes" && C.durWords(60) == "1 hour" && C.durWords(65) == "1 hour 5 minutes" && C.durWords(61) == "1 hour 1 minute" && C.durWords(120) == "2 hours")
 let p45 = P(["est": 45])
-ok("the card: how long, then the time left", C.lines(p45, C.due(p45, now: T0 + 30 * M)!) == C.Lines(main: "You've been working on this for 30 minutes", sub: "15 minutes left", ask: nil))
+let l45 = C.lines(p45, C.due(p45, now: T0 + 30 * M)!)
+ok("the card: how long, then the time left", l45.main == "You've been working on Write the pitch deck for 30 minutes" && l45.sub == "15 minutes left" && l45.ask == nil)
+ok("PS 1.87: the task's name is split out so the card can set it in bold",
+   l45.parts == C.Parts(before: "You've been working on ", task: "Write the pitch deck", after: " for 30 minutes"))
+ok("PS 1.87: no name: this", C.lines(P(["title": ""]), C.due(P(["title": ""]), now: T0 + 30 * M)!).main == "You've been working on this for 30 minutes")
+ok("PS 1.87: an older page's words with no {task}: no split, the old sentence",
+   C.lines(P(["words": ["working": "You've been working on this for {t}"]]), b1).parts == nil
+   && C.lines(P(["words": ["working": "You've been working on this for {t}"]]), b1).main == "You've been working on this for 30 minutes")
 ok("the card: Time's up", C.lines(p45, C.due(p45, now: T0 + 45 * M)!).sub == "Time's up")
 ok("the card: over", C.lines(p20, C.due(p20, now: T0 + 30 * M, done: [C.key(p20, "up")])!).sub == "10 minutes over")
-ok("no time set: only how long", C.lines(p0, C.due(p0, now: T0 + 60 * M)!) == C.Lines(main: "You've been working on this for 1 hour", sub: nil, ask: nil))
+let l0 = C.lines(p0, C.due(p0, now: T0 + 60 * M)!)
+ok("no time set: only how long", l0.main == "You've been working on Write the pitch deck for 1 hour" && l0.sub == nil && l0.ask == nil && l0.hist.isEmpty)
+
+// 5b. PS 1.87: the task's history (web src/core/checkin.ts works it out; the Mac only shows it)
+let ph = P(["hist": ["last": 42, "quick": 25, "avg": 38]])
+ok("the history is read: whole minutes", ph.hist == ProgressHist(last: 42, quick: 25, avg: 38))
+ok("rows in order: Last time, Quickest, Average", C.rows(ph) == [C.Row(label: "Last time", value: "42 minutes"), C.Row(label: "Quickest", value: "25 minutes"), C.Row(label: "Average", value: "38 minutes")])
+let ph1 = P(["hist": ["last": 61]])
+ok("a line with no data hides (one finish: only Last time)", C.rows(ph1) == [C.Row(label: "Last time", value: "1 hour 1 minute")])
+ok("no history, or none usable: no lines", P().hist == nil && P(["hist": ["last": 0, "quick": -3, "avg": "soon"]]).hist == nil && P(["hist": ["last": 99999]]).hist == nil && C.rows(P()).isEmpty)
+ok("the lines reach the card", C.lines(ph, b1).hist.count == 3)
+ok("the page's labels win", C.rows(P(["hist": ["avg": 30], "words": ["avg": "Usually"]])) == [C.Row(label: "Usually", value: "30 minutes")])
 ok("the question", C.lines(pa, C.due(pa, now: T0 + 30 * M)!).ask == "Keep check-ins on?")
 let w = ProgressWords()
-ok("no em or en dashes in the words", ![w.working, w.left, w.up, w.over, w.ask, w.turnOn, w.notNow, w.askNote].joined().contains { $0 == "\u{2013}" || $0 == "\u{2014}" })
+ok("no em or en dashes in the words", ![w.working, w.left, w.up, w.over, w.ask, w.turnOn, w.notNow, w.askNote, w.last, w.quick, w.avg].joined().contains { $0 == "\u{2013}" || $0 == "\u{2014}" })
 
-// 6. the motion
-let full = C.plan(reduceMotion: false), calm = C.plan(reduceMotion: true)
-ok("full motion: it shakes, flies, opens and flies home", full.shake > 0 && full.fly > 0 && full.open > 0 && full.home > 0)
-ok("Reduce motion: no shake and no flight", calm.shake == 0 && calm.fly == 0 && calm.home == 0 && calm.open == 0)
-ok("the shake swings both ways and dies away", C.shakeX(0) == 0 && abs(C.shakeX(1)) < 0.001 && (0...40).map { C.shakeX(Double($0) / 40) }.contains { $0 > 2 } && (0...40).map { C.shakeX(Double($0) / 40) }.contains { $0 < -2 })
-let scr = CGRect(x: 0, y: 0, width: 1512, height: 982)
-let mid = C.middle(of: scr, size: C.cardSize(showsChoice: false))
-ok("it opens in the middle of the screen, a little above the centre", abs(mid.midX - scr.midX) < 1 && mid.midY > scr.midY && mid.maxY < scr.maxY)
-ok("the question's card is bigger", C.cardSize(showsChoice: true).height > C.cardSize(showsChoice: false).height)
+// 6. the card's size (the motion is IslandCheckInCore's morph: tests/island-checkin-test.sh)
+let small = C.cardSize(C.lines(p0, b1)), withHist = C.cardSize(C.lines(ph, b1)), withAsk = C.cardSize(C.lines(pa, C.due(pa, now: T0 + 30 * M)!))
+ok("history lines and the question make the card taller", withHist.height > small.height && withAsk.height > small.height && withAsk.width >= small.width)
+let longName = P(["title": String(repeating: "A long task name ", count: 12)])
+ok("a long name wraps to at most 4 lines", C.cardSize(C.lines(longName, b1)).height <= 40 + 4 * 23 + 4 && C.cardSize(C.lines(longName, b1)).height > small.height)
 
 // 7. the island draws it (read as text: the views need a window to run)
 let root = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "."
@@ -113,13 +127,16 @@ ok("the island hands it to the buzz", island.contains("IslandProgress.shared.upd
 ok("PS 1.80: the timer or stopwatch sits on the island's far right", island.contains("IslandClockSlot(m: m") && !island.contains("ProgressMark(m: m"))
 ok("PS 1.80: the island hands the clock part over", island.contains("IslandTimerDock.shared.update(d[\"clock\"]"))
 ok("the real island hides while its copy is out", island.contains("m.buzzOut ? 0 : 1"))
-ok("no sound anywhere in the buzz", !view.contains("Sfx") && !view.contains("AVAudio") && !view.contains("NSSound") && !view.contains("play("))
-ok("Esc closes it (keyCode 53), in PS and in any app", view.contains("keyCode == 53") && view.contains("addGlobalMonitorForEvents") && view.contains("addLocalMonitorForEvents"))
+let stage = (try? String(contentsOfFile: root + "/Sources/IslandCheckIn.swift", encoding: .utf8)) ?? ""
+ok("PS 1.87: no sound of its own; only a dismissal by the person plays the shared bounce back sound", !view.contains("Sfx") && !view.contains("AVAudio") && !view.contains("NSSound")
+   && view.contains("esc: { [weak self] in self?.close(sound: true) }") && view.contains("double: { [weak self] in self?.close(sound: true) }")
+   && view.contains("self?.close(sound: false) }"))
+ok("PS 1.87: Esc (keyCode 53) and a double click anywhere, in PS and in any app, never over 1Password or Signal", stage.contains("keyCode == 53") && stage.contains("addGlobalMonitorForEvents") && stage.contains("addLocalMonitorForEvents")
+   && stage.contains("CheckInCore.closesOnDoubleClick(self.kind, clicks: e.clickCount)") && stage.contains("e.keyCode == 53, !Protected.front"))
+ok("PS 1.87: the island itself morphs out (one shape, no separate box)", view.contains("IslandCheckIn.shared.open(kind: .progress") && stage.contains("buzzOut = true") && !view.contains("NSPanel("))
 ok("Reduce motion is read", view.contains("accessibilityDisplayShouldReduceMotion"))
 ok("PS 1.80: the Mac's Do Not Disturb check goes through dndHolds, and logs the reason", view.contains("IslandProgressCore.dndHolds(p, macMutes: DND.shared.mutes(\"island\"))") && view.contains("psLog(IslandProgressCore.gateLine("))
-ok("Reduce Motion fades into the same center position used by the flight",
-   view.contains("let middle = IslandProgressCore.middle") && view.contains("w.setFrame(destination, display: true)") &&
-   view.contains("self.glide(w, to: destination"))
+ok("PS 1.87: Reduce Motion fades in and out on the same stage", view.contains("calm: calm") && stage.contains("if calm"))
 ok("PS 1.80: private mode reaches the gate", view.contains("priv: p.priv || st.priv"))
 ok("A hands-off but awake screen keeps checking in", !view.contains("MacState.idle()") &&
    view.contains("idle: MacState.locked() || isl.progressScreenAsleep"))

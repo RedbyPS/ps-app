@@ -220,7 +220,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   var signInHeight: CGFloat?        // the Sign in page's own height (NoWindow.swift setSignInHeight)
   var selfTest: Bool { ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil }
   lazy var secondWin = SecondWindow(app: self)
-  lazy var productivityIntro = ProductivityIntro(app: self)
   lazy var replyWin = ReplyWindow(app: self)   // Reply from PS (V1.44): the compose window, the pill and the queue
   var loadedIndex = ""
   var overlayIndex = ""            // the build the overlay page runs
@@ -342,7 +341,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     Owner.onChange = { [weak self] in LocalCalendar.shared.ownerChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Island.shared.rulesChanged(); self?.sendSettings() }
     Protected.onChange = { [weak self] in
       if Protected.front {
-        self?.productivityIntro.dismiss()
         AssistLink.shared.close()
       }
       Posture.shared.place(); self?.replyWin.protectedChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Reminders.shared.check(); Toast.shared.protectedChanged(); Island.shared.protectedChanged(); Popup.shared.protectedChanged(); Updater.shared.conditionsChanged(); Soundboard.shared.protectedChanged(); HelperAlert.shared.protectedChanged(); Cake.shared.protectedChanged(); TabBlocked.shared.protectedChanged(); MeetingReminders.shared.contextChanged()
@@ -1170,6 +1168,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // Screen fit (V1.40, ScreenFit.swift): the page zoom for this screen, and the page told about it (size, menu bar
     // or notch for --safe-top, the Dock, the backing scale).
     if let screen { ScreenFit.apply(overlay, ScreenFit.Info(screen)) }
+    overlay.evaluateJavaScript("document.documentElement.classList.remove('as-leaving','as-leaving-soft')", completionHandler: nil)   // PS 1.87: Connect's way out
     pushState(opening: true)
     pushIsland(opening: true)   // V1.53: the buttons already clear of the island as the list appears, no slide
     sendToMain(#"{"type":"sync"}"#)
@@ -1309,6 +1308,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if Soundboard.shared.escape() { return }   // V1.47: a timed Soundboard play ringing stops first
     if Toast.shared.escapeStack() { return }   // PS 1.65: a notification list a click is keeping open closes
     if RSLinkPanel.upNow { RSLinkPanel.shared.close(); return }   // PS 1.69: the pairing link screen closes (RemoteScreenLink.swift)
+    if AssistLink.shared.escape() { return }   // PS 1.87: the island's Connect card goes back into the island (AssistLink.swift)
     guard shown else { escapeOut(); return }
     let now = CACurrentMediaTime()
     escTimes = escTimes.filter { now - $0 < EscRules.burst } + [now]
@@ -1346,6 +1346,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if TabBlocked.shared.escape() { return true }   // PS 1.70: the Tab blocked card
     if Soundboard.shared.escape() { return true }   // V1.47: a timed Soundboard play ringing
     if Toast.shared.escapeStack() { return true }   // PS 1.65: a notification list a click is keeping open closes
+    if AssistLink.shared.escape() { return true }   // PS 1.87: the island's Connect card
     guard let w = e.window ?? NSApp.keyWindow else { return false }
     switch EscRules.native(for: w, panel: panel, signIn: window) {
     case .list: escKey()
@@ -1392,6 +1393,42 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     hideOverlay(force: true)
   }
 
+  /// PS 1.87 Connect Claude or Codex (AssistLink.swift). From the Tab list's task (away): the list animates out by itself (its page
+  /// lifts it a little while the window fades, web src/core/assistlink.ts), then the island grows into the key card,
+  /// which takes the keyboard straight from the list. From Settings' Link button: the card comes out over the list and hands the
+  /// keyboard back to it. Never over 1Password, Signal, Private hold or a locked screen: then nothing moves at all.
+  func connectLink(_ msg: [String: Any], fromOverlay: Bool) {
+    let pick = (msg["pick"] as? String).flatMap(AssistPick.init)
+    let volume = min(1, max(0, msg["vol"] as? Double ?? 0))
+    let reduce = msg["reduce"] as? Bool == true
+    let unlocked: () -> Bool = { [weak self] in self?.vaultUnlocked == true }
+    guard AssistLinkRules.mayOpen(unlocked: vaultUnlocked, protectedFront: Protected.front, privateHold: PrivateHold.shared.on, screenLocked: AutoApprove.screenLocked()) else { return }
+    if AssistLink.shared.isUp { AssistLink.shared.open(pick, volume: volume, unlocked: unlocked); return }
+    let back: () -> Bool = { [weak self] in
+      guard let self, !Protected.front else { return false }
+      if fromOverlay { guard self.shown else { return false }; self.panel.makeKey(); return true }
+      guard self.window.isVisible else { return false }
+      self.window.makeKey(); return true
+    }
+    guard msg["away"] as? Bool == true, fromOverlay, shown else {
+      AssistLink.shared.open(pick, volume: volume, pageReduce: reduce, keyBack: back, unlocked: unlocked)
+      return
+    }
+    let slow = AssistLinkRules.reduce(systemReduce: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, pageReduce: reduce, lowPower: LowPower.shared.on)
+    let out = AssistLinkRules.listOut(reduce: slow)
+    overlay.evaluateJavaScript("window.__psAssistLeave && window.__psAssistLeave(\(slow))", completionHandler: nil)
+    NSAnimationContext.runAnimationGroup { $0.duration = out; $0.timingFunction = CAMediaTimingFunction(name: .easeIn); panel.animator().alphaValue = 0 }
+    DispatchQueue.main.asyncAfter(deadline: .now() + out) { [weak self] in
+      guard let self else { return }
+      guard AssistLinkRules.mayOpen(unlocked: self.vaultUnlocked, protectedFront: Protected.front, privateHold: PrivateHold.shared.on, screenLocked: AutoApprove.screenLocked()) else {
+        if self.shown { self.hideOverlay(force: true) }
+        return
+      }
+      if self.shown { self.hideOverlay(force: true, giveBack: false) }
+      AssistLink.shared.open(pick, volume: volume, pageReduce: reduce, unlocked: unlocked)
+    }
+  }
+
   /// giveBack: hand the keyboard back to the app the developer was in (not when a PS window or question comes next).
   func hideOverlay(force: Bool = false, giveBack: Bool = true) {
     if kept && !force { return }          // kept up: only the Keep overlay tick (or locking) closes it
@@ -1426,8 +1463,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if self.panel.isKeyWindow { self.panel.resignKey() }
       if !self.glideHold.active { self.tuck() }   // PS 1.73: a held glide tucks the window when its hold ends
       // Hand the keyboard straight back to the app you were in (the list took it to get hover).
-      if giveBack, !self.selfTest, let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
-         !Protected.matches(front) {   // golden rule: never touch 1Password or Signal
+      if giveBack, !self.selfTest, !AssistLink.shared.holdsKeyboard, let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+         !Protected.matches(front) {   // golden rule: never touch 1Password or Signal (PS 1.87: nor take the keys from the Connect card)
         front.activate(options: [])
       }
     }
@@ -1518,11 +1555,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if (fromMain || fromOverlay) && message.frameInfo.isMainFrame && type.hasPrefix("assist:") {
       if type == "assist:link" || type == "assist:setupDecision" {
         guard vaultUnlocked, !selfTest else { return }
-        if type == "assist:link" {
-          let pick = (msg["pick"] as? String).flatMap(AssistPick.init)
-          let volume = min(1, max(0, msg["vol"] as? Double ?? 0))
-          AssistLink.shared.open(pick, volume: volume) { [weak self] in self?.vaultUnlocked == true }
-        } else if let later = msg["later"] as? Bool { AssistService.shared.setupDecision(later: later) }
+        if type == "assist:link" { connectLink(msg, fromOverlay: fromOverlay) } else if let later = msg["later"] as? Bool { AssistService.shared.setupDecision(later: later) }
         return
       }
       if type == "assist:meeting" && (!fromMain || !vaultUnlocked || Protected.front || PrivateHold.shared.on) { return }
@@ -1886,7 +1919,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     case "sfx" where fromOverlay || fromMain:   // the Tab list's hover and click sounds
       // V1.57: a card's own sound (card:true: mail, meetings, the gym card, squad messages) is skipped in private mode.
       if (msg["card"] as? Bool) == true && !PrivateCore.cardSound(privateOn: PrivateHold.shared.on) { break }
-      if let name = msg["name"] as? String { Sfx.shared.play(name, volume: msg["vol"] as? Double ?? 0.4) }
+      // PS 1.87: a task's tick sound goes through TickSound (1Password or Signal in front, the same tick twice; TickSound.swift).
+      // An untick or Undo on the page: its next tick is a new one (Gate 2, 9 Dec 2026: a quick re-tick was silent).
+      if let k = msg["untick"] as? String, !k.isEmpty { TickSound.shared.taskUnticked(String(k.prefix(200))); break }
+      if let name = msg["name"] as? String, TickSoundCore.names.contains(name) { TickSound.shared.fromPage(name: name, volume: msg["vol"] as? Double ?? 0.4, key: msg["tick"] as? String) }
+      else if let name = msg["name"] as? String { Sfx.shared.play(name, volume: msg["vol"] as? Double ?? 0.4) }
     // Reply from PS (V1.44, ReplyWindow.swift, MailSend.swift, web src/replyengine.ts).
     case "reply:open" where fromMain:           // a card's Reply: the compose window for that email
       if let ctx = msg["ctx"], let prefs = msg["prefs"] { replyWin.lastPrefs = prefs; replyWin.open(ctx: ctx, prefs: prefs) }
@@ -1912,6 +1949,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if let id = msg["id"] as? String { SquadIsland.shared.result(id: String(id.prefix(40)), ok: (msg["ok"] as? Bool) == true, why: (msg["why"] as? String).map { String($0.prefix(60)) }) }
     case "dayCard" where fromMain:              // PS 1.70 the day countdown: End day now? or a time left reminder out of the island (DayCountdown.swift)
       DayCardWindow.shared.fromPage(msg["card"])
+    case "bedCheck" where fromMain:             // PS 1.87 the bedtime check-in on the third snooze of End day now? (BedCheck.swift, src/bedcheck.ts)
+      BedCheck.shared.fromPage(msg["card"])
     case "cardHide" where fromMain:
       if let id = msg["id"] as? String { Toast.shared.hideCard(id) }
     case "dnd" where fromMain:                  // Do Not Disturb: what is muted right now (src/dnd.ts, DND.swift)
@@ -1923,15 +1962,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     case "welcomeSourceReady" where message.webView === main && message.frameInfo.isMainFrame && meetingBridgeUnlocked:
       WelcomeBack.shared.sourceReady(msg["id"] as? String)
     case "island" where message.webView === main && message.frameInfo.isMainFrame:               // the Dynamic Island's state (src/island.ts, Island.swift)
-      if let st = msg["state"] as? [String: Any] { Island.shared.fromPage(st); SetupIsland.shared.islandState(st); AssistIsland.shared.islandState(st); Afk.shared.islandState(st) }
+      if let st = msg["state"] as? [String: Any] { TickSound.shared.fromIsland(st); Island.shared.fromPage(st); SetupIsland.shared.islandState(st); AssistIsland.shared.islandState(st); Afk.shared.islandState(st) }
     case "setupIsland" where fromMain || fromOverlay:   // the setup menu opened or closed (views/Welcome.tsx, SetupIsland.swift)
       SetupIsland.shared.menu(open: msg["menu"] as? Bool ?? false)
     case "island:intro" where fromOverlay:               // PS 1.60: a "Did you know?" intro asks to come out of the island (views/FeatureIntro.tsx)
       introFromIsland(start: (msg["start"] as? Bool) ?? true, id: (msg["id"] as? String) ?? "")
-    case "productivity:introPlan" where message.webView === main && message.frameInfo.isMainFrame && !selfTest:
-      productivityIntro.plan(msg)
-    case "productivity:introResult" where message.webView === main && message.frameInfo.isMainFrame:
-      productivityIntro.result(msg)
     case "island:whatsnew" where fromOverlay:            // PS 1.60: the What's new panel asks to come out of the island (views/WhatsNew.tsx)
       whatsNewFromIsland(start: (msg["start"] as? Bool) ?? true)
     case "island:windowMoment" where fromOverlay:
@@ -3078,6 +3113,13 @@ enum SelfTest {
           }
           return
         }
+        if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "productivity" {   // PS 1.87 the four productivity features (ProductivitySelfTest.swift); PS_SELFTEST_RED=0 too
+          DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            a.overlay.evaluateJavaScript("document.querySelector('.nt-min') && document.querySelector('.nt-min').click()", completionHandler: nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { productivityCheck(a, dir) { print(ScreenGuard.report()); print(NetGuard.report()); print("DONE"); exit(0) } }
+          }
+          return
+        }
         if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "numerology" {   // Numerology (NumerologySelfTest.swift)
           DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             a.overlay.evaluateJavaScript("document.querySelector('.nt-min') && document.querySelector('.nt-min').click()", completionHandler: nil)
@@ -3218,7 +3260,7 @@ enum SelfTest {
             a.overlay.evaluateJavaScript("document.querySelector('.nt-min').click()", completionHandler: nil)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
               a.overlay.evaluateJavaScript(ntJS) { v, _ in print("NEWTASKS MINIMIZED:", v ?? "nothing") }
-              snap(a.overlay, "\(dir)/newtasks-min.png") { if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "net" { netMonitor(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "island" { listAndLocked(a, dir); return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "netmon" { netMonitor(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "afk" { afkCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "media" { mediaCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "mixer" { mixCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "route" { routeCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "hpmode" { hpCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "fu" { fuCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "ays" { aysCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "meet" { meetCards(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "dnd" { dndCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "fitness" { fitnessCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "second" { secondCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "addtask" { addTask(a, dir) { listAndLocked(a, dir) }; return }; urgent(a, dir) { dimx(a, dir) { stats(a, dir) { radar(a, dir) { p1Looks(a, dir) { panels(a, dir) { addTask(a, dir) { netMonitor(a, dir) { meetCards(a, dir) { afkCheck(a, dir) { notesCheck(a, dir) { mediaCheck(a, dir) { mixCheck(a, dir) { aysCheck(a, dir) { fuCheck(a, dir) { routeCheck(a, dir) { hpCheck(a, dir) { dndCheck(a, dir) { secondCheck(a, dir) { fitnessCheck(a, dir) { ruleBook(a, dir, nuke: false) { numCheck(a, dir) { mapCheck(a, dir) { listAndLocked(a, dir) } } } } } } } } } } } } } } } } } } } } } } } }
+              snap(a.overlay, "\(dir)/newtasks-min.png") { if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "net" { netMonitor(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "island" { TickSound.shared.tabListCheck(a.overlay) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "netmon" { netMonitor(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "afk" { afkCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "media" { mediaCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "mixer" { mixCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "route" { routeCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "hpmode" { hpCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "fu" { fuCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "ays" { aysCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "meet" { meetCards(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "dnd" { dndCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "fitness" { fitnessCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "second" { secondCheck(a, dir) { listAndLocked(a, dir) }; return }; if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "addtask" { addTask(a, dir) { listAndLocked(a, dir) }; return }; urgent(a, dir) { dimx(a, dir) { stats(a, dir) { radar(a, dir) { p1Looks(a, dir) { panels(a, dir) { addTask(a, dir) { netMonitor(a, dir) { meetCards(a, dir) { afkCheck(a, dir) { notesCheck(a, dir) { mediaCheck(a, dir) { mixCheck(a, dir) { aysCheck(a, dir) { fuCheck(a, dir) { routeCheck(a, dir) { hpCheck(a, dir) { dndCheck(a, dir) { secondCheck(a, dir) { fitnessCheck(a, dir) { ruleBook(a, dir, nuke: false) { numCheck(a, dir) { mapCheck(a, dir) { listAndLocked(a, dir) } } } } } } } } } } } } } } } } } } } } } } } }
             }
           }
         }
@@ -5164,16 +5206,16 @@ enum SelfTest {
   }
 
   static func listAndLocked(_ a: App, _ dir: String) {
-    snap(a.overlay, "\(dir)/overlay.png") {
+    AssistLinkSelfTest.listLeave(a.overlay, dir) { snap(a.overlay, "\(dir)/overlay.png") {
       eodStrip(a, dir) {
         // Locked view: the overlay card (the Sign in window's pictures are in NoWindowSelfTest.swift).
         a.lastState = #"{"type":"state","unlocked":false,"lastSync":null,"docs":[]}"#
         a.pushState()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-          snap(a.overlay, "\(dir)/overlay-locked.png") { a.hideOverlay(); safePeek(a) { Toast.shared.selfTest(dir) { Island.shared.selfTest(dir) { hiddenTimers(a) { watchdog(a) { slashChord(a) { tabStays(a) { noWindow(a, dir) { print(ScreenGuard.report()); print(NetGuard.report()); print("DONE"); exit(0) } } } } } } } } }
+          snap(a.overlay, "\(dir)/overlay-locked.png") { a.hideOverlay(); safePeek(a) { Toast.shared.selfTest(dir) { Island.shared.selfTest(dir) { AssistLinkSelfTest.run(dir) { hiddenTimers(a) { watchdog(a) { slashChord(a) { tabStays(a) { noWindow(a, dir) { print(ScreenGuard.report()); print(NetGuard.report()); print("DONE"); exit(0) } } } } } } } } } }
         }
       }
-    }
+    } }
   }
   // Hold Tab over Signal or 1Password (simulated, no real app): the tap goes off, the Tab hotkey arms
   // over both (1Password since V1.40), a hold shows the list without taking the keyboard, a quick tap shows nothing.
@@ -5367,6 +5409,17 @@ SentryGuard.runIfAsked()
 // (UpdateHandoff.swift), and PS opened from the DMG shows "Install PS" instead (Installer.swift).
 UpdateBoot.early()
 let INSTALL_MODE = Installer.shouldRun()
+// PS 1.87 Gate 2 (9 Dec 2026): a PS.app replaced by hand (the DMG's app dragged over the installed one) never runs the installer,
+// so its newer bundled web files would wait behind the older ones in Application Support and the new app would show the old
+// pages. The installer's own rule (Installer.swift): the bundled files go in only when they were built later, so a newer web only
+// update that came after this app is kept. Test copies never get here (UpdatePaths.test).
+if !INSTALL_MODE && !UpdatePaths.test, let res = Bundle.main.resourceURL {
+  let bundled = res.appendingPathComponent("web", isDirectory: true)
+  if let b = PSVersion.web(at: bundled), (PSVersion.web()?.built ?? "") < b.built {   // no readable note counts as older, as in the installer
+    do { try UpdateFiles.installWeb(from: bundled, to: UpdatePaths.web); psLog("PS launch: bundled web \(b.built) replaced the older installed one") }
+    catch { psLog("PS launch: bundled web not installed: \(error)") }
+  }
+}
 // Sentry mode was engaged when PS last stopped (a crash, a kill, a quit): lock the Mac first thing (Sentry.swift).
 if !INSTALL_MODE { Sentry.recoverAtLaunch() }
 

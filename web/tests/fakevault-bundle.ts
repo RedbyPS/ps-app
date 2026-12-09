@@ -13,7 +13,10 @@ const registry = existsSync(localRegistry) ? localRegistry : join(root, "../feat
 
 /** lines: export lines for the entry, with ROOT standing for the repo root ("export { x } from ROOT/src/y.ts"). The stand in
  *  vault is exported as V (V.load(docs, extra), V.F: the snapshot, put count, failPuts, failKind). */
-export async function bundle(lines: string[]) {
+/** PS 1.87 verify, optional: `define` replaces build constants for this bundle (another MODE, the What's new notes); `react`
+ *  lets the bundle render components to HTML in Node (react-dom/server's own node modules, and a server snapshot for
+ *  useSyncExternalStore that reads the same store). */
+export async function bundle(lines: string[], o: { define?: Record<string, string>; react?: boolean } = {}) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "ps-v180-")));
   const vaultShim = join(dir, "vault.ts"), entry = join(dir, "entry.ts"), out = join(dir, "out.mjs");
   const vaultSrc = readFileSync(join(root, "src/core/vault.ts"), "utf8");
@@ -54,8 +57,12 @@ export const PROJECT = { url: "", key: "", red: true }; export const PROJECT_HAN
 ${names.filter((x) => !mine.has(x)).map((x) => `export function ${x}() { return undefined; }`).join("\n")}
 `);
   writeFileSync(entry, [`export * as V from ${JSON.stringify(vaultShim)};`, ...lines.map((l) => l.replace(/ROOT\/([^\s;]+)/g, (_m, f) => JSON.stringify(root + f)))].join("\n"));
+  const shim = join(dir, "react-shim.cjs");
+  if (o.react) writeFileSync(shim, `const R = require(${JSON.stringify(realpathSync(join(root, "node_modules/react/index.js")))});
+module.exports = { ...R, useSyncExternalStore: (s, g, gs) => R.useSyncExternalStore(s, g, gs || g) };`);
   await build({
-    plugins: [{ name: "vault", setup(b) {
+    ...(o.react ? { nodePaths: [join(root, "node_modules")], banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" } } : {}),
+    plugins: [...(o.react ? [{ name: "react-shim", setup(b: import("esbuild").PluginBuild) { b.onResolve({ filter: /^react$/ }, (a) => a.importer.includes("/src/") ? { path: shim } : undefined); } }] : []), { name: "vault", setup(b) {
       b.onResolve({ filter: /(^|\/)vault(\.ts)?$/ }, (a) => (a.path.startsWith(".") && (a.importer.includes("/src/core/") ? /^\.\/vault(\.ts)?$/.test(a.path) : /core\/vault(\.ts)?$/.test(a.path))) ? { path: vaultShim } : undefined);
     } }],
     entryPoints: [entry], outfile: out, bundle: true, format: "esm", platform: "node", logLevel: "silent", jsx: "automatic",
@@ -63,7 +70,7 @@ ${names.filter((x) => !mine.has(x)).map((x) => `export function ${x}() { return 
     define: { "import.meta.env": JSON.stringify({ MODE: "test", DEV: false, BASE_URL: "/client/", VITE_SB_URL: "https://fixture.invalid", VITE_SB_KEY: "fixture" }),
       __PS_VERSION__: JSON.stringify({ name: "V1.80", build: "fixture" }),
       __PS_BUILD__: JSON.stringify({ flavour: null, core: null, layer: null, profile: null, features: JSON.parse(readFileSync(registry, "utf8")).features, version: null, own: null }),
-      __PS_WHATSNEW__: JSON.stringify([]), __WEB_SRC__: '""', __WEB_BUILT__: '""' },
+      __PS_WHATSNEW__: JSON.stringify([]), __WEB_SRC__: '""', __WEB_BUILT__: '""', ...o.define },
   });
   return import(pathToFileURL(out).href);
 }

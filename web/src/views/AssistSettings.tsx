@@ -6,10 +6,11 @@ import { tipsOn } from "../core/offswitches";
 import { useLowPower } from "../lowpower";
 import { saveSettings } from "../core/actions";
 import { ASSIST_WORDS as W, PICKS, PICK_NAME, assistPrefs, type AiPick } from "../core/assist";
+import { LINK_WORDS } from "../core/assistlink";
 import { canUndo, squadListText, type FrEntry, type SquadRow } from "../core/featreq";
 import { groupById, type GroupId } from "../core/settingsindex";
 import { toast } from "../ui/kit";
-import { askProviderOffer, askStatus, assistOn, decideProviderOffer, installBridge, linkProvider, removeKey, requestList, setProviderModel, setProviderOrder, testProvider, undoRequest, useAssist, type ExternalAi, type ProviderModel } from "../assist";
+import { askProviderOffer, askStatus, assistOn, decideProviderOffer, installBridge, installLeave, linkProvider, removeKey, requestList, setProviderModel, setProviderOrder, testProvider, undoRequest, useAssist, type ExternalAi, type ProviderModel } from "../assist";
 import { Choice } from "./TaskMap";
 import { SetRow } from "./SettingsScreen";
 import type { RowProps } from "./SettingsScreen";
@@ -93,9 +94,9 @@ export function AssistLinkOffer({ active }: { active: boolean }) {
   const allowed = active && !power.on && assistOn() && tipsOn(prefs.tipsShow);
   useEffect(() => {
     if (!allowed) return;
-    const disconnect = installBridge();
+    const disconnect = installBridge(), leave = installLeave();
     askProviderOffer();
-    return disconnect;
+    return () => { disconnect(); leave(); };
   }, [allowed]);
   useEffect(() => {
     if (!allowed || !offer?.retryAt) return;
@@ -103,12 +104,13 @@ export function AssistLinkOffer({ active }: { active: boolean }) {
     return () => window.clearTimeout(timer);
   }, [allowed, offer?.retryAt]);
   if (!allowed || !offer?.show) return null;
-  return <aside className="assist-link-offer" aria-label="Connect your AI">
-    <div className="as-link-copy"><span aria-hidden="true">✦</span><b>Connect Claude or Codex</b></div>
+  // PS 1.87: Connect hands over to the island: the Mac lets this list animate out, then the island takes the key step by step.
+  return <aside className="assist-link-offer" aria-label={LINK_WORDS.title}>
+    <div className="as-link-copy"><span aria-hidden="true">✦</span><b>{LINK_WORDS.title}</b></div>
     <div className="as-link-actions">
-      <button type="button" onClick={() => { sfx.click(); linkProvider(); }}>Connect</button>
-      <button type="button" onClick={() => { sfx.click(); decideProviderOffer(true); }}>Ask me later</button>
-      <button type="button" onClick={() => { sfx.click(); decideProviderOffer(false); }}>No thanks</button>
+      <button type="button" onClick={() => { sfx.click(); linkProvider(undefined, true); }}>{LINK_WORDS.connect}</button>
+      <button type="button" onClick={() => { sfx.click(); decideProviderOffer(true); }}>{LINK_WORDS.later}</button>
+      <button type="button" onClick={() => { sfx.click(); decideProviderOffer(false); }}>{LINK_WORDS.never}</button>
     </div>
   </aside>;
 }

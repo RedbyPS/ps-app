@@ -2,15 +2,17 @@ import AppKit
 import SwiftUI
 
 // PS 1.77 progress check-ins and task timers on screen. The rules, numbers and words are IslandProgressCore.swift (tested);
-// this draws them. NO sound anywhere here: the buzz is only seen.
+// this draws them.
 //
-// The buzz: ONE small window that starts exactly on the island, the same black and the same size, while the real island hides
-// (IslandModel.buzzOut), so it reads as the island itself. It shakes, flies to the middle of the screen, opens into the card
-// (the task as the headline, a line under it, how long, the time left or Time's up), waits, shrinks back to the island's size,
-// flies home, and the real island is there again with a small landing bulge. Reduce motion: no shake and no flight, the card fades
-// in at the same destination and out again. Esc closes it at once (in PS's windows and, with Accessibility on, in any app), a click
-// on the card closes it, and it never takes the keyboard or the focus. It asks the shared island queue (IslandQueue) first, so
-// it is never on top of another card.
+// PS 1.87 (the developer, 9 Dec 2026: "Today it is glitchy and a plain black box lands in the middle of the screen"): the check-in is the
+// island itself morphing into a centred card on the shared stage (IslandCheckIn.swift): one still window, one shape growing from
+// the island's own spot on one spring, so there is no separate black box, no window flying across the screen and no flicker.
+// The card names the task ("You've been working on <task> for 30 minutes"), shows the time left or Time's up when the task has an
+// expected time, and Last time, Quickest and Average when it has earlier times (each line only with data). Escape or a double click
+// anywhere sends it back into the island with a bounce and a soft sound; after its time it goes back by itself, silently.
+// Reduce motion (and a check-in let through Do Not Disturb): the card fades in and out in the middle, the island stays. It never
+// takes the keyboard or the focus, never shows over 1Password or Signal, and asks the shared island queue (IslandQueue) first,
+// so it is never on top of another card.
 //
 // The timer looks: ProgressMark beside the task's name (the ring, the sand timer, the time left) and ProgressLine under it (the
 // line), on the closed island and the open one, only for the island's task while its expected time runs.
@@ -107,107 +109,97 @@ struct SandFill: Shape {
   }
 }
 
-// MARK: - the buzz: model and view
+// MARK: - the card (PS 1.87)
 
-final class BuzzModel: ObservableObject {
-  /// The black shape's size now: the island's while it shakes and flies, the card's once open.
-  @Published var size = CGSize(width: 200, height: 34)
-  @Published var radius: CGFloat = 17
-  @Published var shake: Double = 0
-  @Published var inside = false
-  @Published var shown = 0.0
-  var islandSize = CGSize(width: 200, height: 34)
-  var title = "", lines = IslandProgressCore.Lines(main: "", sub: nil, ask: nil)
-  var words = ProgressWords()
-  var accent = Color(red: 0.93, green: 0.31, blue: 0.53)
+/** What the card says: the sentence with the task's name, the time left line, the history lines, and the one question. */
+struct ProgressCardView: View {
+  var lines: IslandProgressCore.Lines
+  var title: String
+  /** The length of time in the sentence ("30 minutes"), set in white. */
+  var time: String
   var progress: ProgressIn?
-  var reduce = false
-  var answer: (String) -> Void = { _ in }
-  var close: () -> Void = {}
-}
+  var words: ProgressWords
+  var accent: Color
+  var answer: (String) -> Void
+  private let dim = Color(white: 0.7)
 
-/** The shake: a sideways wobble that dies away (IslandProgressCore.shakeX). */
-struct ShakeEffect: GeometryEffect {
-  var t: Double
-  var animatableData: Double { get { t } set { t = newValue } }
-  func effectValue(size: CGSize) -> ProjectionTransform { ProjectionTransform(CGAffineTransform(translationX: IslandProgressCore.shakeX(t), y: 0)) }
-}
-
-struct BuzzView: View {
-  @ObservedObject var m: BuzzModel
   var body: some View {
-    let card = IslandProgressCore.cardSize(showsChoice: m.lines.ask != nil)
-    ZStack {
-      Color.clear
-      ZStack(alignment: .topLeading) {
-        RoundedRectangle(cornerRadius: m.radius, style: .continuous).fill(Color.black)
-        RoundedRectangle(cornerRadius: m.radius, style: .continuous).stroke(Color.white.opacity(0.1), lineWidth: 1)
-        if m.inside { content.frame(width: card.width, height: card.height, alignment: .topLeading).transition(.opacity) }
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(alignment: .top, spacing: 12) {
+        sentence.font(.system(size: 17, weight: .regular)).lineSpacing(2).lineLimit(4)
+          .fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 0)
+        mark
       }
-      .frame(width: m.size.width, height: m.size.height)
-      .clipShape(RoundedRectangle(cornerRadius: m.radius, style: .continuous))
-      .shadow(color: .black.opacity(m.inside ? 0.45 : 0), radius: 24, y: 10)
-      .modifier(ShakeEffect(t: m.shake))
-      .opacity(m.shown)
-      .contentShape(Rectangle())
-      .onTapGesture { m.close() }
-    }
-    .frame(width: card.width + 48, height: card.height + 48)
-    .environment(\.colorScheme, .dark)
-  }
-
-  @ViewBuilder var content: some View {
-    VStack(alignment: .leading, spacing: 9) {
-      HStack(alignment: .center, spacing: 10) {
-        Text(m.title).font(.system(size: 16, weight: .bold)).foregroundColor(.white).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-        Spacer(minLength: 4)
-        if let p = m.progress, p.on, p.est > 0 {
-          TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            let now = ctx.date.timeIntervalSince1970
-            if p.look == "sand" { SandTimer(frac: IslandProgressCore.frac(p, now: now), turn: false, color: m.accent).frame(width: 17, height: 22) }
-            else if p.look == "text" { Text(IslandProgressCore.leftShort(IslandProgressCore.left(p, now: now) ?? 0)).font(.system(size: 15, weight: .bold).monospacedDigit()).foregroundColor(m.accent) }
-            else if p.look == "line" { EmptyView() }
-            else { ProgressRing(frac: IslandProgressCore.frac(p, now: now), color: m.accent, line: 3).frame(width: 22, height: 22) }
+      if let s = lines.sub {
+        Text(s).font(.system(size: 13, weight: .bold)).foregroundColor(accent).lineLimit(1).padding(.top, 7)
+      }
+      if !lines.hist.isEmpty {
+        Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1).padding(.top, 13).padding(.bottom, 3)
+        ForEach(Array(lines.hist.enumerated()), id: \.offset) { _, r in
+          HStack(spacing: 8) {
+            Text(r.label).foregroundColor(Color(white: 0.58))
+            Spacer(minLength: 8)
+            Text(r.value).foregroundColor(Color(white: 0.95)).monospacedDigit()
           }
+          .font(.system(size: 13, weight: .medium)).lineLimit(1).frame(height: 22)
         }
       }
-      // "a line under it": a hairline under the headline
-      Rectangle().fill(Color.white.opacity(0.16)).frame(height: 1)
-      Text(m.lines.main).font(.system(size: 13.5, weight: .medium)).foregroundColor(Color(white: 0.88)).lineLimit(2)
-      if let s = m.lines.sub { Text(s).font(.system(size: 13, weight: .bold)).foregroundColor(m.accent).lineLimit(1) }
-      if let a = m.lines.ask {
-        Text(a).font(.system(size: 13.5, weight: .semibold)).foregroundColor(.white).lineLimit(2).padding(.top, 2)
+      if let a = lines.ask {
+        Text(a).font(.system(size: 13.5, weight: .semibold)).foregroundColor(.white).lineLimit(2).padding(.top, 12)
         HStack(spacing: 8) {
-          Button(action: { m.answer("on") }) {
-            Text(m.words.turnOn).font(.system(size: 12.5, weight: .bold)).foregroundColor(.black)
+          Button(action: { answer("on") }) {
+            Text(words.turnOn).font(.system(size: 12.5, weight: .bold)).foregroundColor(.black)
               .padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(Color.white))
           }.buttonStyle(.plain)
-          Button(action: { m.answer("off") }) {
-            Text(m.words.notNow).font(.system(size: 12.5, weight: .bold)).foregroundColor(.white)
+          Button(action: { answer("off") }) {
+            Text(words.notNow).font(.system(size: 12.5, weight: .bold)).foregroundColor(.white)
               .padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().stroke(Color.white.opacity(0.35), lineWidth: 1))
           }.buttonStyle(.plain)
         }
-        Text(m.words.askNote).font(.system(size: 11, weight: .medium)).foregroundColor(Color(white: 0.55)).lineLimit(1)
+        .padding(.top, 8)
+        Text(words.askNote).font(.system(size: 11, weight: .medium)).foregroundColor(Color(white: 0.55)).lineLimit(1).padding(.top, 6)
       }
     }
-    .padding(.horizontal, 20).padding(.vertical, 16)
+    .padding(.horizontal, 22).padding(.vertical, 20)
+  }
+
+  /** "You've been working on <task, white and bold> for <time, white>". A page's older words with no task in them: the task as
+   *  the headline, then the words. */
+  private var sentence: Text {
+    if let p = lines.parts, let task = p.task {
+      return around(p.before) + Text(task).fontWeight(.semibold).foregroundColor(.white) + around(p.after)
+    }
+    return Text(title).fontWeight(.bold).foregroundColor(.white) + Text("\n") + around(lines.main)
+  }
+  private func around(_ s: String) -> Text {
+    guard !time.isEmpty, let r = s.range(of: time) else { return Text(s).foregroundColor(dim) }
+    return Text(String(s[..<r.lowerBound])).foregroundColor(dim) + Text(time).fontWeight(.semibold).foregroundColor(.white)
+      + Text(String(s[r.upperBound...])).foregroundColor(dim)
+  }
+
+  /** The task's timer in the card's corner, in the look picked (the Line look has none here). */
+  @ViewBuilder private var mark: some View {
+    if let p = progress, p.on, p.est > 0, p.look != "line" {
+      TimelineView(.periodic(from: .now, by: 1)) { ctx in
+        let now = ctx.date.timeIntervalSince1970
+        if p.look == "sand" { SandTimer(frac: IslandProgressCore.frac(p, now: now), turn: false, color: accent).frame(width: 17, height: 22) }
+        else if p.look == "text" { Text(IslandProgressCore.leftShort(IslandProgressCore.left(p, now: now) ?? 0)).font(.system(size: 15, weight: .bold).monospacedDigit()).foregroundColor(accent) }
+        else { ProgressRing(frac: IslandProgressCore.frac(p, now: now), color: accent, line: 3).frame(width: 22, height: 22) }
+      }
+    }
   }
 }
 
-// MARK: - the buzz: window and controller
+// MARK: - the check-in: when it comes, and the stage
 
 final class IslandProgress {
   static let shared = IslandProgress()
-  let m = BuzzModel()
-  private var win: IslandPanel?
   private var p: ProgressIn?
   private var timer: Timer?
-  private var monitors: [Any] = []
   private var work: [DispatchWorkItem] = []
   private var queueId: String?
-  private var home = NSRect.zero
   private(set) var isOpen = false
-  private var closing = false
   /// The buzzes already shown or skipped (kept for a restart, so the same check-in never comes twice).
   private var done = Set<String>(UserDefaults.standard.stringArray(forKey: "island.progress.done") ?? [])
   /// PS 1.80 diagnostics: the last reason a due check-in waited (logged once per change, never a title or an id).
@@ -259,7 +251,7 @@ final class IslandProgress {
     let o = IslandQueue.shared.enqueue(id: id, kind: "progress", priority: .normal, ttl: 60,
                                        show: { [weak self] in self?.show(p, b, queue: id) },
                                        visible: { [weak self] in self?.isOpen == true },
-                                       close: { [weak self] in self?.close(fast: true) },
+                                       close: { [weak self] in self?.close(sound: false) },
                                        dropped: nil)
     if o == .showNow { show(p, b, queue: id) }
   }
@@ -276,12 +268,14 @@ final class IslandProgress {
       quiet: IslandProgressCore.dndHolds(p, macMutes: DND.shared.mutes("island")),
       idle: MacState.locked() || isl.progressScreenAsleep,
       takeover: isl.model.timerOn || isl.model.popping != nil || isl.model.dragging || isl.model.editing || BigIslandWindow.shared.isOpen,
-      busy: IslandQueue.shared.activeId != nil)
+      busy: IslandQueue.shared.activeId != nil || IslandCheckIn.shared.isOpen)
   }
 
   func protectedChanged() {
     if Protected.front { hideImmediately() }
     else { check() }
+    BedCheck.shared.protectedChanged()   // PS 1.87: the bedtime check-in on the same stage
+    IslandCheckIn.shared.protectedChanged()   // and the stage itself, whatever is on it: gone at once
   }
 
   /** Settings, Dynamic Island, Progress check-ins, Show me: one sample check-in now, on this Mac (never saved, nothing counted). */
@@ -294,7 +288,7 @@ final class IslandProgress {
     let b = IslandProgressCore.Buzz(kind: .check, keys: [], minutes: 30, left: 15 * 60)
     let id = "progress:test:\(Int(now))"
     let o = IslandQueue.shared.enqueue(id: id, kind: "progress", priority: .normal, ttl: 30, show: { [weak self] in self?.show(p, b, queue: id) },
-                                       visible: { [weak self] in self?.isOpen == true }, close: { [weak self] in self?.close(fast: true) })
+                                       visible: { [weak self] in self?.isOpen == true }, close: { [weak self] in self?.close(sound: false) })
     if o == .showNow { show(p, b, queue: id) }
   }
 
@@ -305,139 +299,58 @@ final class IslandProgress {
   }
   private func cancelAll() { work.forEach { $0.cancel() }; work = [] }
 
-  private func ensure() -> IslandPanel {
-    if let w = win { return w }
-    let p = IslandPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-    p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false
-    p.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)   // just above the real island
-    p.hidesOnDeactivate = false; p.isReleasedWhenClosed = false
-    p.collectionBehavior = IslandPlace.spaces
-    p.setAccessibilityLabel("Island check-in")
-    p.contentView = IslandHost(rootView: BuzzView(m: m))
-    win = p
-    return p
-  }
-  /** The window (the card's size plus a margin) centred on a point. */
-  private func frame(centredOn c: CGPoint) -> NSRect {
-    let s = IslandProgressCore.cardSize(showsChoice: m.lines.ask != nil)
-    return NSRect(x: c.x - (s.width + 48) / 2, y: c.y - (s.height + 48) / 2, width: s.width + 48, height: s.height + 48).integral
-  }
-  private func glide(_ p: NSWindow, to f: NSRect, _ d: Double, curve: [Float]) {
-    NSAnimationContext.runAnimationGroup { ctx in
-      ctx.duration = d
-      ctx.timingFunction = CAMediaTimingFunction(controlPoints: curve[0], curve[1], curve[2], curve[3])
-      p.animator().setFrame(f, display: true)
-    }
+  /** The card for a buzz: its words, its size and its view (also drawn by the self test). */
+  static func card(_ p: ProgressIn, _ b: IslandProgressCore.Buzz, accent: Color, answer: @escaping (String) -> Void) -> (size: CGSize, view: AnyView) {
+    let lines = IslandProgressCore.lines(p, b)
+    let view = ProgressCardView(lines: lines, title: p.title, time: IslandProgressCore.durWords(max(1, b.minutes)), progress: p, words: p.words,
+                                accent: accent, answer: answer)
+    return (IslandProgressCore.cardSize(lines), AnyView(view))
   }
 
   private func show(_ p: ProgressIn, _ b: IslandProgressCore.Buzz, queue: String) {
     let isl = Island.shared
-    guard !Protected.front, !MacState.locked(), !isl.progressScreenAsleep,
-          let shape = isl.shapeOnScreen() else { IslandQueue.shared.finish(queue); return }
+    guard !Protected.front, !MacState.locked(), !isl.progressScreenAsleep, !IslandCheckIn.shared.isOpen,
+          isl.shapeOnScreen() != nil else { IslandQueue.shared.finish(queue); return }
     if !b.keys.isEmpty {
       guard self.p?.id == p.id, self.p?.roundMs == p.roundMs else { IslandQueue.shared.finish(queue); return }
       mark(b.keys)
     }
-    cancelAll(); closing = false; isOpen = true; queueId = queue
-    // PS 1.80: let through Do Not Disturb, it comes calmly (no shake, no flight), as with Reduce motion.
-    let reduce = IslandProgressCore.calm(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, through: p.through,
-                                         dndOn: DND.shared.mutes("island"))
-    let plan = IslandProgressCore.plan(reduceMotion: reduce)
-    m.reduce = reduce; m.title = p.title; m.lines = IslandProgressCore.lines(p, b); m.words = p.words; m.progress = p
-    m.accent = isl.model.st.notchLook.tinted ? isl.model.st.notchLook.accent : Color(red: 0.93, green: 0.31, blue: 0.53)
-    m.answer = { [weak self] a in
+    cancelAll()
+    // PS 1.80: let through Do Not Disturb, it comes calmly (no flight), as with Reduce motion.
+    let calm = IslandProgressCore.calm(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, through: p.through,
+                                       dndOn: DND.shared.mutes("island"))
+    let accent = isl.model.st.notchLook.tinted ? isl.model.st.notchLook.accent : Color(red: 0.93, green: 0.31, blue: 0.53)
+    let c = Self.card(p, b, accent: accent) { [weak self] a in
       Island.shared.onAction?("progressAsk", p.on && a == "off" ? "disable" : a)
-      self?.close(fast: false)
+      self?.close(sound: true)
     }
-    m.close = { [weak self] in self?.close(fast: false) }
     if b.kind == .offer { UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: offerKey) }
-    let card = IslandProgressCore.cardSize(showsChoice: p.ask)
-    let screen = isl.timerAnchor()?.screen ?? NSScreen.main?.frame ?? shape
-    let middle = IslandProgressCore.middle(of: screen, size: card)
-    let destination = frame(centredOn: CGPoint(x: middle.midX, y: middle.midY))
-    let w = ensure()
-    m.inside = false; m.shake = 0
-    if reduce {
-      // The card fades into the same spot without moving the real island.
-      m.size = card; m.radius = 22; m.shown = 0
-      w.setFrame(destination, display: true)
-      w.ignoresMouseEvents = false
-      w.orderFrontRegardless()
-      withAnimation(.easeOut(duration: 0.22)) { m.shown = 1; m.inside = true }
-    } else {
-      home = frame(centredOn: CGPoint(x: shape.midX, y: shape.midY))
-      m.islandSize = shape.size; m.size = shape.size; m.radius = shape.height / 2; m.shown = 1
-      w.setFrame(home, display: true)
-      w.ignoresMouseEvents = true
-      w.orderFrontRegardless()
-      withAnimation(.easeOut(duration: 0.08)) { isl.model.buzzOut = true }
-      // 1. it shakes where it is
-      withAnimation(.linear(duration: plan.shake)) { m.shake = 1 }
-      // 2. it flies to the middle of the screen (a soft overshoot as it arrives)
-      after(plan.shake) { [weak self] in
-        guard let self, let w = self.win else { return }
-        self.glide(w, to: destination, plan.fly, curve: [0.3, 1.25, 0.4, 1])
-        withAnimation(.easeInOut(duration: plan.fly)) { self.m.size = CGSize(width: shape.width * 1.15, height: shape.height * 1.15) }
-      }
-      // 3. it opens into the card, then the words come in
-      after(plan.shake + plan.fly * 0.85) { [weak self] in
-        guard let self else { return }
-        withAnimation(.spring(response: plan.open, dampingFraction: 0.68)) { self.m.size = card; self.m.radius = 24 }
-        self.win?.ignoresMouseEvents = false
-      }
-      after(plan.shake + plan.fly * 0.85 + plan.words) { [weak self] in withAnimation(.easeOut(duration: 0.25)) { self?.m.inside = true } }
-    }
+    let opened = IslandCheckIn.shared.open(kind: .progress, card: c.size, calm: calm, content: c.view,
+                                           esc: { [weak self] in self?.close(sound: true) },
+                                           double: { [weak self] in self?.close(sound: true) })
+    guard opened else { IslandQueue.shared.finish(queue); return }
+    isOpen = true; queueId = queue
     if p.on && p.ask { isl.onAction?("progressAsk", "on") }
-    startEsc()
-    let hold = (p.ask ? IslandProgressCore.askShowFor : IslandProgressCore.showFor) + plan.shake + plan.fly + plan.open
-    after(hold) { [weak self] in self?.close(fast: false) }
+    // A little longer to read when it has history lines; the question waits longer still.
+    let hold = p.ask ? IslandProgressCore.askShowFor : IslandProgressCore.showFor + (p.hist == nil ? 0 : 3)
+    after(hold + (calm ? 0.3 : CheckInCore.settle(CheckInCore.out))) { [weak self] in self?.close(sound: false) }
   }
 
-  /** Back to the island. fast (Esc): at once, no flight home. */
-  func close(fast: Bool) {
-    guard isOpen, !closing, let w = win else { return }
-    closing = true
-    cancelAll(); stopEsc()
-    w.ignoresMouseEvents = true
-    let plan = IslandProgressCore.plan(reduceMotion: m.reduce)
-    let end: () -> Void = { [weak self] in self?.hideImmediately(animateIsland: true) }
-    if fast || m.reduce {
-      withAnimation(.easeIn(duration: fast ? 0.12 : 0.2)) { m.shown = 0; m.inside = false }
-      after(fast ? 0.13 : plan.land) { end() }
-      return
-    }
-    // the words go, it shrinks to the island's size, flies home and lands with a small bulge
-    withAnimation(.easeOut(duration: 0.15)) { m.inside = false }
-    after(0.1) { [weak self] in
-      guard let self else { return }
-      withAnimation(.spring(response: plan.shrink + 0.1, dampingFraction: 0.8)) { self.m.size = self.m.islandSize; self.m.radius = self.m.islandSize.height / 2 }
-    }
-    after(0.1 + plan.shrink) { [weak self] in
-      guard let self, let w = self.win else { return }
-      self.glide(w, to: self.home, plan.home, curve: [0.5, 0, 0.2, 1])
-    }
-    after(0.1 + plan.shrink + plan.home) { end(); Island.shared.moment(.cardBack) }
-  }
-
-  private func hideImmediately(animateIsland: Bool = false) {
+  /** Back into the island. `sound`: the person dismissed it (Escape, a double click, an answer); a time out is silent. */
+  func close(sound: Bool) {
     guard isOpen else { return }
-    cancelAll(); stopEsc()
-    win?.orderOut(nil)
-    isOpen = false; closing = false; m.inside = false; m.shake = 0
-    if animateIsland { withAnimation(.easeOut(duration: 0.12)) { Island.shared.model.buzzOut = false } }
-    else { Island.shared.model.buzzOut = false }
+    cancelAll()
+    IslandCheckIn.shared.close(sound: sound) { [weak self] in self?.gone() }
+  }
+
+  private func hideImmediately() {
+    guard isOpen else { return }
+    cancelAll()
+    IslandCheckIn.shared.hideNow()
+    gone()
+  }
+  private func gone() {
+    isOpen = false
     if let q = queueId { queueId = nil; IslandQueue.shared.finish(q) }
   }
-
-  private func startEsc() {
-    guard monitors.isEmpty else { return }
-    if let l = NSEvent.addLocalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
-      if e.keyCode == 53, self?.isOpen == true { self?.close(fast: true) }
-      return e   // never swallowed: the same Esc still backs out of the Tab list (EscAlways.swift)
-    }) { monitors.append(l) }
-    if let g = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
-      if e.keyCode == 53 { DispatchQueue.main.async { if self?.isOpen == true { self?.close(fast: true) } } }
-    }) { monitors.append(g) }
-  }
-  private func stopEsc() { monitors.forEach { NSEvent.removeMonitor($0) }; monitors = [] }
 }

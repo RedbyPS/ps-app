@@ -3,7 +3,11 @@
 // What it does:
 //  - Check-ins: while a task is being worked on, every 30 minutes (Settings, and per task) the island "buzzes": it shakes,
 //    comes to the middle of the screen, opens into a card ("You've been working on this for 30 minutes") and goes back to its
-//    spot. No sound, ever. Reduce Motion fades the card in at the same destination. Esc closes it at once.
+//    spot. Reduce Motion fades the card in at the same destination. Esc closes it at once.
+//    PS 1.87 (the developer, 9 Dec 2026): the island itself morphs into a centred card (no separate black box), the card names the task
+//    ("You've been working on <task> for 30 minutes") with Last time, Quickest and Average under it when the task has earlier
+//    times (core/checkin.ts), and Escape or a double click anywhere sends it back into the island with a bounce and a soft sound
+//    (ps-mac IslandCheckIn.swift). Coming out stays silent.
 //  - Timers: a task with a set or learned expected time gets a countdown from the time spent clock.
 //  - Check-ins are on by default. The first card asks "Keep check-ins on?" with Yes and No (PS 1.80, the developer 1 Dec 2026). The answer
 //    is remembered; closing the card without answering keeps them on. A saved choice wins.
@@ -18,6 +22,7 @@
 // IslandProgress.swift draws them. tests/islandprogress.test.ts checks every rule here.
 import type { Todo } from "./model";
 import { cleanEst, parseEst } from "./timeest.ts";
+import { TIMES_WORDS, type TaskTimes } from "./checkin.ts";
 
 export const PROGRESS_FEATURE = "island-progress";
 
@@ -78,9 +83,10 @@ export function timerMin(t: Pick<Todo, "est" | "estBy"> | null | undefined): num
 }
 
 // ---------- the words (every one waits for the developer's approval; no em or en dashes) ----------
-/** {t} is a length of time ("30 minutes", "1 hour 5 minutes"); the Mac fills it in the same way (IslandProgressCore.swift). */
+/** {t} is a length of time ("30 minutes", "1 hour 5 minutes"); the Mac fills it in the same way (IslandProgressCore.swift).
+ *  PS 1.87 (the developer, 9 Dec 2026: "The card says the user has been working on <task name> for <time>"): {task} is the task's name. */
 export const PROGRESS_WORDS = {
-  working: "You've been working on this for {t}",
+  working: "You've been working on {task} for {t}",
   left: "{t} left",
   up: "Time's up",
   over: "{t} over",
@@ -88,8 +94,12 @@ export const PROGRESS_WORDS = {
   turnOn: "Yes",
   notNow: "No",
   askNote: "You can change this any time in Settings, Dynamic Island.",
+  // PS 1.87: the history lines under it (core/checkin.ts), each only with data.
+  last: TIMES_WORDS.last,
+  quick: TIMES_WORDS.quick,
+  avg: TIMES_WORDS.avg,
 } as const;
-export const fill = (w: string, t: string) => w.replace("{t}", t);
+export const fill = (w: string, t: string, task?: string) => w.replace("{t}", t).replace("{task}", task ?? "this");
 /** "1 minute", "30 minutes", "1 hour", "1 hour 5 minutes", "2 hours". */
 export function durWords(min: number): string {
   const n = Math.max(0, Math.round(min)), h = Math.floor(n / 60), m = n % 60;
@@ -125,6 +135,8 @@ export interface ProgressIsland {
   through: boolean;
   /** PS 1.80: private mode is on (settings.privateMode): no check-in shows until it is off. */
   priv: boolean;
+  /** PS 1.87: how long this task took before (core/checkin.ts), minutes; null without any finish. */
+  hist: TaskTimes | null;
   words: typeof PROGRESS_WORDS;
 }
 export interface ProgressInput {
@@ -147,6 +159,8 @@ export interface ProgressInput {
   dndHold?: boolean;
   /** PS 1.80: private mode (settings.privateMode). */
   privateMode?: boolean;
+  /** PS 1.87: the task's earlier times (core/checkin.ts taskTimes), or null. */
+  hist?: TaskTimes | null;
 }
 /** Where the task's time counts from: the recorded Time spent clock while it runs, else the active task's local clock. null: no
  *  task being worked on, or no time to count. Shared by the check-ins and the island's timer and stopwatch (core/islandclock.ts). */
@@ -169,7 +183,8 @@ export function progressIsland(i: ProgressInput): ProgressIsland | null {
   if (!every && !est) return null;
   const hold = i.dndHold === true;
   return { id: i.task.id, title: i.task.title, since: w.since, round: w.round, every, est, look: p.look,
-    on: progressOn(p), ask: offerDue(p), quiet: i.quiet && hold, through: !hold, priv: i.privateMode === true, words: PROGRESS_WORDS };
+    on: progressOn(p), ask: offerDue(p), quiet: i.quiet && hold, through: !hold, priv: i.privateMode === true,
+    hist: i.hist && i.hist.n > 0 ? i.hist : null, words: PROGRESS_WORDS };
 }
 
 /** Check-in clocks only, scoped to the open vault. No work history is written. PS 1.80: `keep` (the main window's sessionStorage,
@@ -275,7 +290,7 @@ export const timerShows = (p: ProgressIsland | null, now: number) => !!p && p.on
 /** The card's lines for a buzz: the task is the headline, a line under it, then these words. */
 export function buzzWords(p: ProgressIsland, b: Buzz): { main: string; sub: string | null; ask: string | null } {
   const w = p.words;
-  const main = fill(w.working, durWords(Math.max(1, b.minutes)));
+  const main = fill(w.working, durWords(Math.max(1, b.minutes)), p.title);
   let sub: string | null = null;
   if (b.kind === "up") sub = w.up;
   else if (p.est > 0 && b.leftMs !== null) sub = b.leftMs > 0 ? fill(w.left, durWords(Math.ceil(b.leftMs / 60_000))) : fill(w.over, durWords(Math.max(1, Math.floor(-b.leftMs / 60_000))));

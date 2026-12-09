@@ -9,6 +9,7 @@ import { thisDevId, thisKind } from "../devicebgnow";
 import { fakeRadarFeeds } from "./radar-fake";
 import { fitnessFakeDocs } from "./fitness-fake";
 import { toHours } from "../core/stline";
+import { withProductivityState } from "./productivity-fake";
 
 let n = 0;
 const id = () => `dev-${++n}`;
@@ -357,7 +358,7 @@ export function fakeDocs(): Doc[] {
   for (const [name, tz] of [["Zoë Ångström", "Europe/Stockholm"], ["Mateo Ruiz", "America/Vancouver"], ["Aunt Hilde", "Europe/Berlin"], ["Kenji Watanabe", "Asia/Tokyo"], ["Ruby Calloway", "America/New_York"]] as const) {
     push("tzperson", null, { name, tz, at: new Date(Date.now() - 86400000 * (10 + name.length)).toISOString() });
   }
-  return out;
+  return withProductivityState(out);   // PS 1.87 verify: ?prod=<account state> (dev/productivity-fake.ts)
 }
 
 /** A fictional day on the Mac for the screen time timeline (dev only). */

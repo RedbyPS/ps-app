@@ -10,6 +10,7 @@ import { mergeSettings, settingsWrite } from "../src/core/cardsync.ts";
 import { cleanPages, pageOfTask, pageOrder, renamePage, removePage, PAGES_MAX } from "../src/core/lists.ts";
 import { carryUnknown, cleanLayout, moveSlot, onPage } from "../src/core/tablayout.ts";
 import { carryUnknownPhone, cleanPhoneLayout } from "../src/core/phonelayout.ts";
+import { applyLookFx } from "../src/core/lookfx.ts";
 
 let n = 0;
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log("ok -", name); };
@@ -190,6 +191,16 @@ ok("lost pages of panels come back with their panels; never a deleted one, never
   assert.equal(pageOfTask({ id: "t1", type: "prio", group: "chk1aaaa" } as any, new Set(["chk1aaaa"]), cleanPages(st.tmPages)), "work2026a");
   const full = Array.from({ length: PAGES_MAX }, (_, i) => ({ id: `full${String(i).padStart(4, "0")}`, name: "L", secs: [] }));
   assert.deepEqual(lostPanelPages(l.page, { tmPages: full }, name), []);
+});
+
+// ---------- PS 1.87 saved colours (core/lookfx.ts): its carry is the operation applied to the stored record ----------
+ok("saved colours: a newer swatch kind and field survive an add and a remove; a removed one stays removed", () => {
+  const stored = { swatches: [{ id: "aaaa1111", c: "#ff7a9c", name: "Dusk" }, { id: "grad0001", c: "linear(#f00,#00f)", kind: "gradient" }], islandFx: "aurora", later: 1 };
+  const a = applyLookFx(json(stored), { addSwatch: "#3dff7a", id: "cccc3333" }) as any;
+  assert.deepEqual(a.swatches.slice(0, 2), stored.swatches);
+  assert.equal(a.islandFx, "aurora"); assert.equal(a.later, 1);
+  const r = applyLookFx(a, { removeSwatch: "aaaa1111" }) as any;
+  assert.deepEqual(r.swatches.map((x: any) => x.id), ["grad0001", "cccc3333"]);
 });
 
 // ---------- every write goes through its carry ----------

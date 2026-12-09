@@ -11,7 +11,8 @@ import { scheduledOn } from "./scheduled.ts";
 import { overdueZone } from "./overdue.ts";
 import { dndMutes } from "./dnd.ts";
 import { PROGRESS_DEFAULT, progressPrefs, type ProgressPrefs } from "./islandprogress.ts";
-import { NOTCH_DEFAULT, PILL_DEFAULT, notchLook, notchTones, pillLook, pillTones, type NotchLook, type NotchTones, type PillLook, type PillTones } from "./islandlook.ts";
+import { NOTCH_DEFAULT, PILL_DEFAULT, notchLook, notchTones, pillLook, pillTones, textTones, type NotchLook, type NotchTones, type PillLook, type PillTones } from "./islandlook.ts";
+import { lookFx, type FxKind } from "./lookfx.ts";
 
 export type IslandMode = "notch" | "pill" | "off";
 /** pill, notch: the look of each (core/islandlook.ts, the developer 4 Nov 2026); the defaults keep the pill as it was.
@@ -131,6 +132,9 @@ export interface IslandState {
    *  Both go every time: a Mac without a notch shows "around the notch" as the pill. */
   pill: Omit<PillTones, "backs">;
   notch: Omit<NotchTones, "backs">;
+  /** PS 1.87 (core/lookfx.ts): the effect inside the island's shape (none unless picked) and the lightning colour.
+   *  ps-mac Island.swift draws it and pauses it while hidden, in Low Power Mode and with Reduce motion. */
+  fx: { kind: FxKind; bolt: string };
 }
 
 /** Only well formed choices; anything else falls back to the default. */
@@ -221,9 +225,13 @@ export function pillShown(prefs: Pick<IslandPrefs, "mode" | "pill" | "notch">): 
 export function islandState(inp: IslandInput): IslandState {
   const prefs = islandPrefs(inp.settings.island);
   const priv = !!inp.settings.privateMode;
-  const { backs: _b, ...pill } = pillTones(pillShown(prefs));
-  const { backs: _n, ...notch } = notchTones(prefs.notch);
-  const none: IslandState = { mode: prefs.mode, private: priv, task: null, more: 0, tasks: [], mail: 0, leads: 0, event: null, hide: prefs.hide, cards: prefs.cards, top: prefs.top, fsMove: prefs.fsMove, tickSide: prefs.tickSide, sounds: prefs.sounds, taskOnly: inp.taskOnly !== false, pill, notch };
+  // PS 1.87: the text colour picked for the island (core/lookfx.ts) goes into both looks' words.
+  const fx = lookFx(inp.settings.lookFx).island;
+  const pt = pillTones(pillShown(prefs)), ntn = notchTones(prefs.notch);
+  const { backs: _b, ...pill } = textTones(pt, fx.text, pt.bg);
+  const { backs: _n, ...notch } = textTones(ntn, fx.text, ntn.fill ?? "#000000");
+  const none: IslandState = { mode: prefs.mode, private: priv, task: null, more: 0, tasks: [], mail: 0, leads: 0, event: null, hide: prefs.hide, cards: prefs.cards, top: prefs.top, fsMove: prefs.fsMove, tickSide: prefs.tickSide, sounds: prefs.sounds, taskOnly: inp.taskOnly !== false, pill, notch,
+    fx: { kind: fx.fx, bolt: fx.bolt } };
   if (prefs.mode === "off") return none;
   const byId = new Map(inp.todos.map((d) => [d.id, d]));
   const ids = inp.settings.workingIds ?? (inp.settings.workingOn ? [inp.settings.workingOn] : []);

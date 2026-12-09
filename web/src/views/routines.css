@@ -74,6 +74,12 @@ button.rt-widget:active { transform: scale(.98); }
 }
 .rt-swatches .rt-swatch { width: 30px; padding: 0; }
 .rt-appearance .cw { margin-top: 12px; }
+/* PS 1.87: Rain, Snow and Lightning inside the widget, under its words (views/LookFx.tsx), and the right click pop up in
+   the island settings window's style (islandsettings.css .isw). */
+.rt-widget > .lfx { z-index: -1; }
+.rt-pop.isw { position: fixed; z-index: 2147483000; width: min(392px, calc(100vw - 24px)); height: auto; max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+.rt-pop .rt-appearance { padding: 4px 22px 20px; }
+.rt-pop .rt-widget-preview { width: min(100%, 200px); }
 .rt-notice {
   z-index: 8;
   position: absolute;

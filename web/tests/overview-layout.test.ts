@@ -143,7 +143,7 @@ ok("the gallery hides a suspended Activity Monitor and restores its existing pla
       setBuildForTests({ features: [{ ...activity, suspended }] });
       const kinds = new Set(gallery(l, P2, false, true).map((x) => x.kind));
       for (const s of SLOTS) {
-        assert.equal(kinds.has(s.id), !(s.off || s.keep || s.red || (s.id === "activity" && suspended)), s.id);
+        assert.equal(kinds.has(s.id), !(s.off || s.keep || s.red || s.feature || (s.id === "activity" && suspended)), s.id);   // PS 1.87: a feature piece only while its feature is On
       }
       assert.equal(onPage(l, P2, false, pages).includes(copy), !suspended);
       assert.equal(!!addPanel(l, "activity", P2, AT, undefined, rnd).id, !suspended);

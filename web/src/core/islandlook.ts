@@ -185,6 +185,15 @@ export function notchTones(look: NotchLook): NotchTones {
   return { style: look.style, icon: look.icon, tinted: !!look.color, fill: bg, fg, dim, accent, glow, mail: keep(PINK), lead: keep(BLUE), done: keep(GREEN), chat: keep(ORANGE), backs };
 }
 
+/** PS 1.87: a text colour picked for the island (core/lookfx.ts, null: Auto, the readable colour above). The words take
+ *  it, moved toward white or black only as far as they need to read at 4.5 on every backing, so the island keeps its
+ *  WCAG AA promise; the dimmed "next up" words follow it. bg: the colour the dimmed words soften toward. */
+export function textTones<T extends { fg: string; dim: string; backs: string[] }>(t: T, text: string | null, bg: string): T {
+  if (!text) return t;
+  const fg = lift(text, t.backs, 4.5);
+  return { ...t, fg, dim: dimOf(fg, bg, t.backs) };
+}
+
 // ---------- the grab line (V1.36, the developer 6 Nov 2026) ----------
 // "at the very top in the centre there's like a tiny little grey line in a landscape format and if you click that I
 // want the dynamic island to disappear for let's say five seconds". A short grey line at the top centre of the

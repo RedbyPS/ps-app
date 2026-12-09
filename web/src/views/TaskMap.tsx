@@ -95,6 +95,7 @@ import { islandBox, islandInstant, onIsland } from "../ui/islandspot";
 import { EDGE_ZONE, edgeRamp } from "../core/overviewnav";
 import { keepPopsOnScreen } from "../ui/popfit";
 import { tickSoundOf } from "../core/ticksound";
+import { playTaskTick } from "../ui/ticksfx";
 import { BACKDROP_USUAL, backdropLook, backdropOf, bgFade, transparencyOf } from "../core/bgfade";
 import { previewBackdrop, setLiveBackdrop, watchBackdrop } from "./ListTransparency";
 import { ADD_ANIMS, addAnimOf, addColorOf, addInkOn, type AddAnim } from "../core/addbutton";
@@ -948,7 +949,7 @@ export function tickTask(id: string, opts: { quiet?: boolean } = {}) {
   const t = savedTodo(id);
   if (!t) return;
   const want = tickWant(!!t.done, tickPend.get(id));
-  if (!opts.quiet) { if (want) { sfx.done(); pushUndo({ id, title: `Completed ${t.title}` }); } else sfx.click(); }
+  if (!opts.quiet) { if (want) { playTaskTick(id); pushUndo({ id, title: `Completed ${t.title}` }); } else { playTaskTick(id, { undo: true }); sfx.click(); } }
   sendTick(id, want);
 }
 /** The whole list as the rows should show it: pending ticks applied, a task still in its moment in place kept
@@ -1577,7 +1578,7 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
         {/* Local first (V1.44, views/LocalFirst.tsx): one line while the data is only on this device, the week old card. */}
         <LocalLine s={s} st={st} />
         {PS && <Suspense fallback={null}><AssistLinkOffer active={ready && (!!docked || shown)} /></Suspense>}
-        <TaskViews s={s} lists={lists} sections={fullOrder} clients={clients} day={schedCut(land)} />
+        <TaskViews s={s} lists={lists} sections={fullOrder} clients={clients} day={schedCut(land)} layout={layout} />
         {/* PS 1.65 time estimates (views/TimeEstimate.tsx): "You've planned 9 h with 5 h free", with Rethink. Once a day at most. */}
         <OverloadLine lists={lists} />
         {/* Several lists (V1.55): the list's name under the headline (views/ListPager.tsx). */}
@@ -3153,7 +3154,7 @@ function Overdue({ list, prio, daily, today, look: savedLook }: { list: Doc<Todo
   lists.current = { prio, daily };
   // The same as ticking it on the list: done, counts toward the day, Undo (bottom right) brings it back.
   const tick = (d: Doc<Todo>, li: HTMLLIElement | null) => {
-    sfx.done();
+    playTaskTick(d.id);
     pushUndo({ id: d.id, title: d.data.title });
     const go = () => { hide(d.id); sendTick(d.id, true); };
     if (!li || matchMedia("(prefers-reduced-motion: reduce)").matches) { go(); return; }

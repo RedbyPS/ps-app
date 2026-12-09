@@ -7,8 +7,11 @@ import CoreGraphics
 // its own, no sound (tests/island-progress-test.sh). IslandProgress.swift draws it.
 //
 //  - Check-ins: every 30 minutes of work on a task (Settings, and per task), even with no time set on it, the island buzzes:
-//    it shakes, comes to the middle of the screen, opens into a card and goes back. NO sound, ever. Reduce motion: a calm card
-//    in the middle of the screen, with no flying or shaking. Esc closes it at once.
+//    it shakes, comes to the middle of the screen, opens into a card and goes back. Reduce motion: a calm card in the middle of
+//    the screen, with no flying or shaking. Esc closes it at once.
+//    PS 1.87 (the developer, 9 Dec 2026): the island itself morphs into a centred card (IslandCheckIn.swift, no separate black box), the
+//    card names the task and shows Last time, Quickest and Average when there are earlier times, and Escape or a double click
+//    anywhere sends it back into the island with a bounce and a soft sound (the only sound: coming out stays silent).
 //  - Timers: a set or learned expected time gets a countdown next to the task. The island buzzes when time is up.
 //  - Check-ins are on by default. The first card asks "Keep check-ins on?" with Yes and No (PS 1.80). The page remembers that it
 //    appeared, so closing it without an answer keeps them on; No turns them off.
@@ -24,7 +27,8 @@ import CoreGraphics
 
 /** The page's words ({t} is a length of time). The defaults are the page's own, for an older page that sends none. */
 struct ProgressWords: Equatable {
-  var working = "You've been working on this for {t}"
+  /// PS 1.87: {task} is the task's name ("You've been working on <task> for <time>", the developer 9 Dec 2026).
+  var working = "You've been working on {task} for {t}"
   var left = "{t} left"
   var up = "Time's up"
   var over = "{t} over"
@@ -32,7 +36,13 @@ struct ProgressWords: Equatable {
   var turnOn = "Yes"
   var notNow = "No"
   var askNote = "You can change this any time in Settings, Dynamic Island."
+  /// PS 1.87: the history lines' labels (web src/core/checkin.ts TIMES_WORDS).
+  var last = "Last time"
+  var quick = "Quickest"
+  var avg = "Average"
 }
+/** PS 1.87: how long the task took before, whole minutes (src/core/checkin.ts taskTimes): each nil without data. */
+struct ProgressHist: Equatable { var last: Int?; var quick: Int?; var avg: Int? }
 
 /** What the page sends as the island state's `progress` (src/island.ts progressPart). Times in seconds since 1970. */
 struct ProgressIn: Equatable {
@@ -52,6 +62,8 @@ struct ProgressIn: Equatable {
   var through = true
   /** PS 1.80: private mode is on (the page's settings.privateMode): no check-in shows. */
   var priv = false
+  /// PS 1.87: nil when the task has no earlier finish.
+  var hist: ProgressHist? = nil
   var words = ProgressWords()
 }
 
@@ -79,11 +91,19 @@ enum IslandProgressCore {
     if let o = d["words"] as? [String: Any] {
       func s(_ k: String, _ def: String) -> String { let x = (o[k] as? String) ?? ""; return x.isEmpty ? def : String(x.prefix(160)) }
       w = ProgressWords(working: s("working", w.working), left: s("left", w.left), up: s("up", w.up), over: s("over", w.over),
-                        ask: s("ask", w.ask), turnOn: s("turnOn", w.turnOn), notNow: s("notNow", w.notNow), askNote: s("askNote", w.askNote))
+                        ask: s("ask", w.ask), turnOn: s("turnOn", w.turnOn), notNow: s("notNow", w.notNow), askNote: s("askNote", w.askNote),
+                        last: s("last", w.last), quick: s("quick", w.quick), avg: s("avg", w.avg))
+    }
+    // PS 1.87: whole minutes from 1 to 24 hours; anything else is no data (that line hides).
+    func mins(_ x: Any?) -> Int? { guard let n = (x as? NSNumber)?.doubleValue, n.isFinite, n >= 1, n <= 1440 else { return nil }; return Int(n.rounded()) }
+    var hist: ProgressHist?
+    if let h = d["hist"] as? [String: Any] {
+      let x = ProgressHist(last: mins(h["last"]), quick: mins(h["quick"]), avg: mins(h["avg"]))
+      if x.last != nil || x.quick != nil || x.avg != nil { hist = x }
     }
     let p = ProgressIn(id: id, title: title, since: since / 1000, roundMs: round.isFinite ? round : since, every: int(d["every"], 240), est: int(d["est"], 1440),
                        look: looks.contains(look) ? look : "ring", on: (d["on"] as? Bool) == true, ask: (d["ask"] as? Bool) == true,
-                       quiet: (d["quiet"] as? Bool) == true, through: (d["through"] as? Bool) ?? true, priv: (d["priv"] as? Bool) == true, words: w)
+                       quiet: (d["quiet"] as? Bool) == true, through: (d["through"] as? Bool) ?? true, priv: (d["priv"] as? Bool) == true, hist: hist, words: w)
     return p.every == 0 && p.est == 0 ? nil : p
   }
 
@@ -160,45 +180,56 @@ enum IslandProgressCore {
     let n = max(0, Int((s / 60).rounded(.up))), h = n / 60, m = n % 60
     return h == 0 ? "\(m)m" : m == 0 ? "\(h)h" : "\(h)h \(m)m"
   }
-  static func fill(_ w: String, _ t: String) -> String {
-    guard let r = w.range(of: "{t}") else { return w }
-    return w.replacingCharacters(in: r, with: t)
+  static func fill(_ w: String, _ t: String, task: String? = nil) -> String {
+    var out = w
+    if let r = out.range(of: "{t}") { out = out.replacingCharacters(in: r, with: t) }
+    if let r = out.range(of: "{task}") { out = out.replacingCharacters(in: r, with: task.map { $0.isEmpty ? "this" : $0 } ?? "this") }
+    return out
   }
-  struct Lines: Equatable { var main: String; var sub: String?; var ask: String? }
+  /** PS 1.87: one history line, its label and its time ("Last time", "42 minutes"). */
+  struct Row: Equatable { var label: String; var value: String }
+  /** The main line split around the task's name, so the card can set the name in bold: before, the name, after. A page's older
+   *  words with no {task} give no name (the card then shows the name as its headline, as before 1.87). */
+  struct Parts: Equatable { var before: String; var task: String?; var after: String }
+  struct Lines: Equatable { var main: String; var sub: String?; var ask: String?; var parts: Parts? = nil; var hist: [Row] = [] }
+  /** PS 1.87: the history lines in order, the empty ones left out. */
+  static func rows(_ p: ProgressIn) -> [Row] {
+    guard let h = p.hist else { return [] }
+    var out: [Row] = []
+    if let x = h.last { out.append(Row(label: p.words.last, value: durWords(x))) }
+    if let x = h.quick { out.append(Row(label: p.words.quick, value: durWords(x))) }
+    if let x = h.avg { out.append(Row(label: p.words.avg, value: durWords(x))) }
+    return out
+  }
   /** The card under the headline (the task) and its line: how long, then the time left, over, or Time's up; and the question. */
   static func lines(_ p: ProgressIn, _ b: Buzz) -> Lines {
     let w = p.words
-    let main = fill(w.working, durWords(max(1, b.minutes)))
+    let main = fill(w.working, durWords(max(1, b.minutes)), task: p.title)
+    var parts: Parts?
+    if let r = w.working.range(of: "{task}") {
+      let title = p.title.isEmpty ? "this" : p.title
+      parts = Parts(before: fill(String(w.working[..<r.lowerBound]), durWords(max(1, b.minutes))), task: title,
+                    after: fill(String(w.working[r.upperBound...]), durWords(max(1, b.minutes))))
+    }
     var sub: String?
     if b.kind == .up { sub = w.up }
     else if p.est > 0, let l = b.left {
       sub = l > 0 ? fill(w.left, durWords(Int((l / 60).rounded(.up)))) : fill(w.over, durWords(max(1, Int((-l / 60).rounded(.down)))))
     }
     let ask = p.ask ? fill(w.ask, durWords(p.every > 0 ? p.every : 30)) : nil
-    return Lines(main: main, sub: sub, ask: ask)
+    return Lines(main: main, sub: sub, ask: ask, parts: parts, hist: rows(p))
   }
 
-  // ---------- the buzz's motion (IslandProgress.swift plays it) ----------
-  /** The steps, in seconds from the start. Reduce Motion keeps only the fade. */
-  struct Plan: Equatable {
-    var shake: Double, fly: Double, open: Double, words: Double
-    /** After the hold: the words go, the card shrinks back to the island's size, flies home, and the real island shows again. */
-    var shrink: Double, home: Double, land: Double
-  }
-  static let shakeFor = 0.42, shakes = 4.0, shakeAmp: CGFloat = 7, flyFor = 0.55, openFor = 0.45, homeFor = 0.5
-  static func plan(reduceMotion: Bool) -> Plan {
-    if reduceMotion { return Plan(shake: 0, fly: 0, open: 0, words: 0.05, shrink: 0, home: 0, land: 0.22) }
-    return Plan(shake: shakeFor, fly: flyFor, open: openFor, words: 0.2, shrink: 0.28, home: homeFor, land: 0.15)
-  }
-  /** The sideways wobble of the shake at t (0 to 1): four quick swings that die away. */
-  static func shakeX(_ t: Double) -> CGFloat {
-    let c = min(1, max(0, t))
-    return shakeAmp * CGFloat(sin(c * .pi * 2 * shakes) * (1 - c))
-  }
-  /** The card's size: wider and taller with the question. */
-  static func cardSize(showsChoice: Bool) -> CGSize { showsChoice ? CGSize(width: 400, height: 228) : CGSize(width: 380, height: 150) }
-  /** Where the card opens: the middle of the island's screen, a little above the centre (where the eye rests). */
-  static func middle(of screen: CGRect, size: CGSize) -> CGRect {
-    CGRect(x: (screen.midX - size.width / 2).rounded(), y: (screen.midY - size.height / 2 + screen.height * 0.08).rounded(), width: size.width, height: size.height)
+  // ---------- the card's size (the motion itself is IslandCheckInCore's morph) ----------
+  /** PS 1.87: the card with the task's name in the sentence (about 38 letters a line at 17 points in 356 points, up to 4 lines),
+   *  its time left line, its history lines (22 points each, under a hairline) and the question. */
+  static func cardSize(_ l: Lines) -> CGSize {
+    let text = l.parts == nil ? l.main.count + 38 : l.main.count
+    let rows = CGFloat(min(4, max(1, Int((Double(text) / 38).rounded(.up)))))
+    var h: CGFloat = 40 + rows * 23
+    if l.sub != nil { h += 26 }
+    if !l.hist.isEmpty { h += 17 + CGFloat(l.hist.count) * 22 }
+    if l.ask != nil { h += 102 }
+    return CGSize(width: l.ask != nil ? 420 : 400, height: (h + 4).rounded())
   }
 }

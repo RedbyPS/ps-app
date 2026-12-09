@@ -31,9 +31,10 @@ import { PS, psPost } from "../ps";
 import { saveTabLayout } from "../core/actions";
 import {
   addPanel, canHide, cfgOf, copiesInPlace, drawsBare, inMenu, isOptIn, dropPage, gallery, hideSlot, isCopy, isWide, keepClear, kindOf, moveSlot, onPage, outOf, pageOf, pullOut, pushIn, putOnPage, resetLayout,
-  sameLayout, setCfg, setSize, sizeOf, slotInfo, slotLabel, slotStyle, followStyle, snapRect, toPos, fromPos, MAIN_PAGE, SIZE_MAX, SIZE_MIN, EDGE,
+  sameLayout, setCfg, setPiecesOn, setSize, sizeOf, slotInfo, slotLabel, slotStyle, followStyle, snapRect, toPos, fromPos, MAIN_PAGE, SIZE_MAX, SIZE_MIN, EDGE,
   type InstCfg, type Rect, type TabLayout,
 } from "../core/tablayout";
+import { productivityPieces } from "../core/productivity";
 import { macAccounts, newFeedId, panelCal } from "../core/calfeeds";
 import { onRedProject } from "../core/project";
 import { barSpot, camBounds, clickPick, easeInOut, edgePan, follow, flickTo, glideMs, hintSpot, hitOf, isClick, keepInPlace, pansFrom, rubber, type Spot } from "../core/overviewnav";
@@ -176,6 +177,10 @@ const shownHere = (c: Ctx, id: string) => {
   if (!isCopy(id) && c.layout.hidden.includes(id)) return false;
   return pageOf(c.layout, id, c.pages) === c.page;
 };
+/** PS 1.87: is this drawn inside the Tab list's Edit mode scope (the floating list on a Mac or the website)? */
+export function useInSlots(): boolean {
+  return !!useContext(SlotCtx);
+}
 export function Slot({ id, children }: { id: string; children: ReactNode }) {
   const c = useContext(SlotCtx);
   const d = useDrag();
@@ -405,6 +410,7 @@ const lastSeen = new Map<string, Rect>();
 let liveSize = { w: 1440, h: 900 };
 
 function Overview({ red, saved, leaving, onDone, st, onSettings }: { red: boolean; saved: TabLayout; leaving: boolean; onDone: () => void; st?: Settings; onSettings?: (patch: Partial<Settings>) => void }) {
+  setPiecesOn(productivityPieces(st));   // PS 1.87: the gallery and page cards list Plan Today and Smart views only while switched On
   const layout = useTabLayout(saved);
   const pg = usePages();
   const gal = useGallery();

@@ -95,7 +95,8 @@ export function cleanLooks(p: Record<string, unknown>): Partial<Settings> {
   // PS 1.68: when it came on, stamped here with this page's clock (core/privateends.ts: it ends with the meeting).
   if (typeof p.privateMode === "boolean") Object.assign(o, privatePatch(p.privateMode, Date.now()));
   if (p.island && typeof p.island === "object") o.island = patchIslandPrefs(settings(vaultStore.get())?.data.island, p.island);
-  { const c = clockChange(p.islandClock); if (c) o.islandClock = clockWrite(settings(vaultStore.get())?.data.islandClock, c); }   // PS 1.80 the island's timer (core/islandclock.ts)
+  { const c = clockChange(p.islandClock); if (c) o.islandClock = clockWrite(settings(vaultStore.get())?.data.islandClock, c); }
+  { const op = cleanLookFxOp(p.lookFx); if (op) o.lookFx = applyLookFx(settings(vaultStore.get())?.data.lookFx, op); }   // PS 1.87 saved colours, the island's text colour and effect (core/lookfx.ts)   // PS 1.80 the island's timer (core/islandclock.ts)
   // Pomodoro (core/pomodoro.ts, V1.58): its Settings section; switched off, a timer that is running stops too.
   if (p.pomodoro && typeof p.pomodoro === "object") { o.pomodoro = pomoPrefs(p.pomodoro); if (!o.pomodoro.on) o.pomoRun = null; }
   if (p.pomoIntro === true) o.pomoIntro = true;                                    // the first Pomodoro card was answered
@@ -174,9 +175,10 @@ import { okResetAt } from "./core/resetday";
 import { startDnd } from "./dnd";
 import { cleanAudio } from "./core/audiomode";
 import { startPsStatus } from "./psstatus";
-import { cleanDndOp, dndActive } from "./core/dnd";
+import { cleanDndOp } from "./core/dnd";
 import { dndIslandPatch } from "./core/dndisland";
 import { patchIslandPrefs } from "./core/island";
+import { applyLookFx, cleanLookFxOp } from "./core/lookfx";
 import { cleanRules } from "./core/rules";
 import { mailOnSnap } from "./core/mailsnap";
 import { dismissEmailPanel, irepFeed, mailCardMessage, startMailCards } from "./mailcards";
@@ -223,7 +225,7 @@ import { mergeTipsSeen } from "./core/tips";
 import { mergePopupsSeen } from "./core/newpopups";
 import { mergeWalkSeen } from "./core/walkthrough";
 import { cleanUpdateEvery } from "./core/updateevery";
-import { presenceOn, tipsOn } from "./core/offswitches";
+import { presenceOn } from "./core/offswitches";
 import { startExamples } from "./examples";
 import { deleteExamples, undoExamples, renameDevice } from "./core/actions";
 import { runClientsOp, setClientsRelay } from "./core/clientsact";
@@ -244,7 +246,6 @@ import { cleanCheckEvery } from "./core/islandprogress";
 import { clockChange, clockWrite } from "./core/islandclock";
 import { sleepAccount, sleepLookPatch } from "./core/sleepmode";
 import { saveProductivityPreference } from "./productivityprefs";
-import { pendingProductivity } from "./core/productivity";
 import { taskViewRequest } from "./taskviewwrites";
 import { PLAN_ACK, type PlanReply } from "./core/planbridge";
 import { taskViewWritable } from "./core/smartviews";
@@ -707,31 +708,10 @@ const bgShell = new Set<(m: Record<string, unknown>) => void>();
 export function startPsBridge() {
   if (!PS || bridged) return;
   bridged = true;
-  let lastIntroPlan = "";
-  const introPlan = () => {
-    const snapshot = vaultStore.get(), st = settingsData(snapshot);
-    const account = snapshot.status === "unlocked" && snapshot.role === "owner" && tipsOn(st.tipsShow) ? snapshot.userId : null;
-    const features = account ? pendingProductivity(st) : [];
-    const quiet = !!st.privateMode || dndActive(st.dnd);
-    const key = JSON.stringify([account, features, quiet]);
-    if (key === lastIntroPlan) return;
-    lastIntroPlan = key;
-    psPost({ type: "productivity:introPlan", account, features, quiet });
-  };
-  vaultStore.subscribe(introPlan);
-  window.setInterval(introPlan, 15000);
   vaultStore.subscribe(() => { if (vaultStore.get().status !== "unlocked") clearCrmFileTransfers(); });
   psPost({ type: "proton:get" });   // PS 1.65: the main window needs the status too (Settings)
   (window as W).__ps = {
     apply(m) {
-      const intro = m as unknown as { type: string; account: string; request: string; id: unknown; on: unknown };
-      if (intro.type === "productivity:introSave") {
-        if (typeof intro.account === "string" && typeof intro.request === "string" && /^[0-9a-f-]{36}$/i.test(intro.request)) {
-          const reply = (ok: boolean) => psPost({ type: "productivity:introResult", request: intro.request, ok });
-          void saveProductivityPreference(intro.account, { id: intro.id, on: intro.on }).then(() => reply(true), () => reply(false));
-        }
-        return;
-      }
       if (meetingReminderMessage(m as unknown as Record<string, unknown>)) return;
       if ((m as { type?: string }).type === "sleep:writeWake") { void writeMacWake(m as unknown as Parameters<typeof writeMacWake>[0]); return; }
       if ((m as { type?: string }).type === "sleep:writeOnce") { void writeMacOnce(m as unknown as Parameters<typeof writeMacOnce>[0]); return; }
@@ -1180,7 +1160,6 @@ export function startPsBridge() {
   };
   vaultStore.subscribe(() => { clearSpentOnce(); announceSleepAccount(); });
   announceSleepAccount();
-  introPlan();
   window.setInterval(() => clearSpentOnce(), 30_000);
   psPost({ type: "sleep:writerReady" });
   secondStore.subscribe(later);

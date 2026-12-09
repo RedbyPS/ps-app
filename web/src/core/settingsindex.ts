@@ -132,7 +132,7 @@ const GOS_ONLY = { on: PHONE, shell: "gos" as const }, MWEB_ONLY = { on: PHONE, 
 export const SETTINGS: SetEntry[] = [
   ...PRODUCTIVITY_IDS.map((id): SetEntry => ({
     id, group: "productivity", name: PRODUCTIVITY[id].name, line: PRODUCTIVITY[id].summary,
-    words: [PRODUCTIVITY[id].how, PRODUCTIVITY[id].off, ...PRODUCTIVITY[id].search, "walkthrough", "demo"],
+    words: [PRODUCTIVITY[id].what, PRODUCTIVITY[id].how, PRODUCTIVITY[id].example, PRODUCTIVITY[id].off, ...PRODUCTIVITY[id].search, "walkthrough", "demo"],
   })),
   // ---------- Settings assistant (PS 1.65) ----------
   { id: "assist-on", group: "assistant", name: "Settings assistant", line: "A small bot that finds a setting, shows where it lives and can change it for you.", words: ["assistant", "bot", "help", "ai", "ask", "find a setting", "settings help", "chat"] },
