@@ -211,6 +211,8 @@ struct IslandState: Equatable {
   var taskOnly = true
   /// PS 1.77 progress check-ins and the task's timer (IslandProgressCore.swift, web core/islandprogress.ts): nil with nothing to count.
   var progress: ProgressIn?
+  /// PS 1.87 rain, snow or lightning inside the island (IslandFxCore.swift, web core/lookfx.ts): none unless picked.
+  var fx = IslandFxIn()
 
   /// A hide time from the page: whole seconds from 5 s to 1 hour, anything else the 1 minute default.
   static func hideTime(_ v: Any?) -> Double {
@@ -256,6 +258,7 @@ struct IslandState: Equatable {
       s.lp = ((l["names"] as? [Any]) ?? []).prefix(40).compactMap { $0 as? String }.map { String($0.replacingOccurrences(of: "\n", with: " ").prefix(40)) }
     }
     s.cardsTop = ((d["top"] as? [Any]) ?? []).compactMap { $0 as? String }.filter { NoteDrop.kinds.contains($0) }
+    s.fx = IslandFxIn.from(d["fx"])   // PS 1.87
     if let e = d["event"] as? [String: Any] {
       let id = str(e["id"], 64), kind = e["kind"] as? String ?? "", title = str(e["title"], 160)
       if !id.isEmpty, ["mail", "lead", "chat"].contains(kind), !title.isEmpty {
@@ -300,6 +303,10 @@ final class IslandModel: ObservableObject {
   /// and the pill moves inside it, so the pill reaches the screen's edges, corners and top strip (IslandPlace.layout).
   @Published var movedLayout: IslandPlace.Layout?
   @Published var editing = false            // the Tab list is in Edit mode: shown even with nothing to show, to be moved
+  /// PS 1.87: the effect inside the island moves (Island.fxRefresh): picked, on screen, no Low Power Mode, no Reduce motion.
+  @Published var fxRun = false
+  /// Self test: draw the effect as it is at this moment (seconds), without a timeline.
+  var fxAt: Double?
   @Published var dragging = false           // being dragged by its grab line: it stays shut
   /// V1.55: a card just dropped out of the island (1) or went back into it (a smaller gulp): the island swells for a
   /// moment and springs back. Drawn only (a scale of the shape), so the shape the Tab list and the cards hear of never moves.
@@ -606,6 +613,7 @@ struct IslandView: View {
             let shape = IslandShape(top: m.expanded ? m.openRadius : r.height / 2, bottom: m.expanded ? m.openRadius : r.height / 2)
             ZStack(alignment: .top) {
               pillBack(shape)
+              IslandFxLayer(fx: m.st.fx, run: m.fxRun, ink: fg, at: m.fxAt).frame(width: r.width, height: r.height).clipShape(shape)   // PS 1.87
               shape.stroke(edgeC.opacity(m.glowing ? 0.75 : 0), lineWidth: 1.4)
                 .shadow(color: edgeC.opacity(m.glowing ? 0.65 : 0), radius: 9)
               content(r).frame(width: r.width, height: r.height, alignment: .top)
@@ -616,6 +624,7 @@ struct IslandView: View {
             let shape = NotchShape(parts: m.notchParts())
             ZStack(alignment: .top) {
               notchBack(shape)
+              IslandFxLayer(fx: m.st.fx, run: m.fxRun, ink: fg, at: m.fxAt).frame(width: r.width, height: r.height).clipShape(shape)   // PS 1.87
               shape.stroke(Color.white.opacity(m.glowing ? 0.75 : 0), lineWidth: 1.4)
                 .shadow(color: .white.opacity(m.glowing ? 0.65 : 0), radius: 9)
               content(r).frame(width: r.width, height: r.height, alignment: .top)
@@ -1256,6 +1265,10 @@ final class Island {
     }
     ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.followSpaceSoon("screens woke") }
     NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in self?.checkAway("clock change") }
+    // PS 1.87: the effect pauses at once in Low Power Mode (the Mac's or PS's own) and with Reduce motion.
+    NotificationCenter.default.addObserver(forName: Notification.Name.NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in self?.fxRefresh() }
+    ws.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.fxRefresh() }
+    LowPower.shared.onChange { [weak self] _ in DispatchQueue.main.async { self?.fxRefresh() } }
   }
 
   /// From the main window page. While the self test feeds its own states, the page's wait.
@@ -1407,6 +1420,7 @@ final class Island {
   /// rule (BuildRules.now, PS 1.71): shown in the G Squad build for every account, hidden in the developer's own build.
   private func place() {
     guard let p = panel else { return }
+    defer { fxRefresh() }   // PS 1.87: the effect moves only while the island is on screen
     let (g, s) = IslandGeo.read()
     screen = s
     if g != model.geo { model.geo = g }
@@ -1453,6 +1467,22 @@ final class Island {
   func timersChanged() { place() }
   /// On screen now (switched on, showing, not hidden by its grab line).
   var onScreen: Bool { panel?.isVisible == true && hiddenUntil == nil && !model.away }
+
+  // ---------- PS 1.87 rain, snow and lightning inside the island (IslandFxCore.swift, IslandFx.swift) ----------
+  /// Low Power Mode: PS's own (its backgrounds asleep) or the Mac's.
+  var fxLowPower: Bool { testFxLowPower ?? (LowPower.shared.asleep("backgrounds") || ProcessInfo.processInfo.isLowPowerModeEnabled) }
+  /// Self test only: Low Power Mode and Reduce motion as if they were on or off.
+  var testFxLowPower: Bool?
+  var testFxReduceMotion: Bool?
+  /// The effect moves only while it is picked and the island is on screen, with no Low Power Mode and no Reduce motion.
+  /// Otherwise nothing of it is drawn and no frame is asked for.
+  func fxRefresh() {
+    let run = IslandFxCore.runs(kind: model.st.fx.kind, onScreen: onScreen && wantShown, inBar: model.inBar, lowPower: fxLowPower,
+                                reduceMotion: testFxReduceMotion ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    guard run != model.fxRun else { return }
+    model.fxRun = run
+    psLog("PS island effect: \(run ? "moving" : "paused") (\(model.st.fx.kind.rawValue))")
+  }
 
   // ---------- every desktop (the developer, 12 Nov 2026: "it doesn't follow me around my desktop anymore") ----------
   /// A drag on the grab line can leave the island on the one desktop it was dropped on (IslandPlace.spaces says why).
@@ -1888,6 +1918,7 @@ final class Island {
     hiddenUntil = until
     hidAt = Date(); backAt = nil
     withAnimation(outAnim) { model.away = true; model.gripHover = false; model.gripTip = false }
+    fxRefresh()   // PS 1.87: the effect stops as it starts to go
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
       guard let self, self.hiddenUntil != nil else { return }
       self.place()                                  // ordered out, the pointer watchers off
@@ -1905,6 +1936,7 @@ final class Island {
       withAnimation(self.inAnim) { self.model.away = false }
       self.backAt = Date()
       self.refreshMouse()
+      self.fxRefresh()   // PS 1.87: the effect moves again once it is back
     }
   }
 
@@ -2005,11 +2037,19 @@ final class Island {
     guard let p = panel, let view = p.contentView else { return }
     let t = IslandMenuTarget()
     menuTarget = t
+    let menu = islandMenu(t)
+    withAnimation(anim) { model.hovering = false }
+    NSMenu.popUpContextMenu(menu, with: e, for: view)
+    menuTarget = nil
+  }
+  /// The menu itself (PS 1.87: on its own so the self test can choose from it without showing it).
+  func islandMenu(_ t: IslandMenuTarget) -> NSMenu {
     let menu = NSMenu()
     menu.autoenablesItems = false
     let settings = NSMenuItem(title: "Settings", action: #selector(IslandMenuTarget.run(_:)), keyEquivalent: "")
     settings.target = t
-    t.actions[settings] = { [weak self] in self?.onSettings?() }
+    // PS 1.87: Settings never sends the island away. Once it is chosen, nothing else from this menu can (IslandMenuTarget.chose).
+    t.actions[settings] = { [weak self, weak t] in t?.chose = "settings"; self?.showNow(); self?.onSettings?() }
     menu.addItem(settings)
     menu.addItem(.separator())
     if pageSpoke, let m = IslandAwayCore.current(model.st.meets, now: nowSecs) {
@@ -2029,16 +2069,14 @@ final class Island {
     }
     let time = NSMenuItem()
     let v = IslandMinutesView(minutes: awayMinutes) { [weak self] minutes in
-      guard let self else { return }
+      guard let self, t.chose != "settings" else { return }   // t held here: it runs after the menu has closed
       self.awayMinutes = minutes
       self.goAway(IslandAwayCore.forMinutes(minutes, now: self.nowSecs))
     }
     time.view = v
     menu.addItem(time)
     IslandGhostBar.shared.addIslandItems(to: menu, target: t)   // PS 1.80: Turn off, and Turn off and hide the bar
-    withAnimation(anim) { model.hovering = false }
-    NSMenu.popUpContextMenu(menu, with: e, for: view)
-    menuTarget = nil
+    return menu
   }
 
   // ---------- the pointer: clicks only count on the shape ----------
@@ -2304,6 +2342,7 @@ final class Island {
   private func tick(_ t: IslandTask) {
     withAnimation(anim) { model.ticked = t; model.tickedAt = Date() }
     if !test { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
+    TickSound.shared.taskTicked(t.id)   // PS 1.87: the Tab list's tick sound with the green tick (TickSound.swift)
     onAction?("tick", t.id)
     // "Done" for a moment, then Undo until 5 s have passed, then gone.
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.45) { [weak self] in self?.model.objectWillChange.send() }
@@ -2315,6 +2354,7 @@ final class Island {
   }
   private func untick() {
     guard let t = model.ticked, model.undoable else { return }
+    TickSound.shared.taskUnticked(t.id)
     onAction?("untick", t.id)
     withAnimation(anim) { model.ticked = nil }
   }
@@ -2356,6 +2396,7 @@ final class Island {
       let m = IslandModel()
       m.st = model.st; m.hovering = model.hovering; m.popping = model.popping; m.ticked = model.ticked; m.tickedAt = model.tickedAt; m.fullScreen = model.fullScreen; m.fs = model.fs; m.glowing = model.glowing
       m.gripHover = model.gripHover; m.gripTip = model.gripTip; m.free = model.free; m.growUp = model.growUp; m.editing = model.editing
+      m.fxAt = model.fxAt   // PS 1.87: the effect's frame at that moment
       m.geo = notch ? notchGeo : { var g = notchGeo; g.notch = false; return g }()
       let side = (IslandModel.panelW - m.geo.notchW) / 2
       let v = ZStack(alignment: .top) {
@@ -2444,6 +2485,7 @@ final class Island {
         picture("island-notch-done", notch: true)
         self.untick()
         r.append(("tick-and-undo", got == ["tick:t1", "untick:t1"]))
+        r += TickSound.shared.selfCheck(tick: { self.tick(IslandTask(id: $0, title: "Send Lumi Botanics the homepage draft")) }, untick: { self.untick() })   // PS 1.87
         // Nothing working: the next Priority 1 task, dimmed.
         self.update(base(["task": ["id": "p1", "title": "Renew the domain", "dim": true], "tasks": [], "more": 0]))
         r.append(("next-p1-dimmed", self.model.st.task?.dim == true))
@@ -2508,7 +2550,8 @@ final class Island {
         let m3 = IslandModel(); m3.st = self.model.st; m3.geo = { var g = notchGeo; g.notch = false; return g }()
         r.append(("nonotch-uses-pill-look", m3.pill && m3.st.pillLook.style == "glow" && m3.shapeRect().minY == m3.geo.menuH + 6))
         picture("look-nonotch-glow", notch: false)
-        func rest() { self.moveCheck(base, picture: { picture($0, notch: true) }) { got in r += got; restOn() } }
+        self.fxChecks(base, notchGeo: notchGeo, picture: picture) { r += $0 }
+        func rest() { self.moveCheck(base, picture: { picture($0, notch: true) }) { got in r += got; self.fxAwayChecks(base) { r += $0; self.fxCpu(base) { r += $0; restOn() } } } }
         func restOn() {
         // 1Password or Signal in front (V1.58, BuildRules.swift): the developer's account, gone; everyone else's, it stays.
         // Off: gone.
@@ -2537,7 +2580,7 @@ final class Island {
         self.testHide = nil
         self.testFullScreen = nil
         self.popSeconds = 10
-        done()
+        IslandCheckIn.selfTest(dir) { done() }   // PS 1.87: the check-ins out of the island (IslandCheckInSelfTest.swift)
         }
         // ---------- the grab line (V1.36, the developer 6 Nov 2026): a grey line at the top centre; a click hides the island
         // and its window for 5 seconds, then it comes back ----------
@@ -2811,6 +2854,164 @@ extension Island {
     model.st.meets = meetsWas
     pageSpoke = was
     return r
+  }
+  /// PS 1.87 rain, snow and lightning: each drawn only inside the island's shape (pictures at fixed moments, at and away
+  /// from a notch; between two moments not one pixel outside the shape changes), and moving only with no Low Power
+  /// Mode, no Reduce motion and an effect picked (fxAwayChecks has away, back and off).
+  func fxChecks(_ base: @escaping ([String: Any]) -> [String: Any], notchGeo: IslandGeo,
+                picture: (String, Bool) -> NSBitmapImageRep?, _ add: ([(String, Bool)]) -> Void) {
+    var r: [(String, Bool)] = []
+    /// Pixels that differ between two pictures, inside the island's box (2 points of edge allowed) and outside it.
+    func diff(_ a: NSBitmapImageRep?, _ b: NSBitmapImageRep?, _ box: CGRect) -> (inside: Int, outside: Int) {
+      guard let a, let b, a.pixelsWide == b.pixelsWide, a.pixelsHigh == b.pixelsHigh, a.bytesPerRow == b.bytesPerRow,
+            !a.isPlanar, a.bitsPerPixel % 8 == 0, let da = a.bitmapData, let db = b.bitmapData else { return (0, -1) }
+      let bpp = a.bitsPerPixel / 8, sx = CGFloat(a.pixelsWide) / IslandModel.panelW, sy = CGFloat(a.pixelsHigh) / IslandModel.panelH
+      let edge = box.insetBy(dx: -2, dy: -2)
+      var inside = 0, outside = 0
+      for y in 0..<a.pixelsHigh {
+        for x in 0..<a.pixelsWide {
+          let o = y * a.bytesPerRow + x * bpp
+          var same = true
+          for k in 0..<bpp where da[o + k] != db[o + k] { same = false; break }
+          if same { continue }
+          if edge.contains(CGPoint(x: CGFloat(x) / sx, y: CGFloat(y) / sy)) { inside += 1 } else { outside += 1 }
+        }
+      }
+      return (inside, outside)
+    }
+    var drawn = true, kept = true, info: [String] = []
+    for k in ["rain", "snow", "lightning"] {
+      for notch in [true, false] {
+        update(base(["mode": "notch", "fx": ["kind": k, "bolt": "#ff2e3e"]]))
+        popTimer?.invalidate(); model.popping = nil; model.hovering = false   // at rest, so every frame has the same shape
+        let m2 = IslandModel()
+        m2.st = model.st; m2.hovering = model.hovering; m2.popping = model.popping; m2.ticked = model.ticked; m2.fullScreen = model.fullScreen
+        m2.fs = model.fs; m2.free = model.free; m2.growUp = model.growUp; m2.editing = model.editing
+        m2.geo = notch ? notchGeo : { var g = notchGeo; g.notch = false; return g }()
+        let box = m2.shapeRect()
+        // Lightning: dark, the first bolt at its brightest, its after flicker, the second bolt.
+        let times: [Double] = k == "lightning" ? [2.0, 0.29, 0.37, 1.59] : [0.5, 0.6, 0.9, 1.3]
+        var reps: [NSBitmapImageRep?] = []
+        for (i, t) in times.enumerated() { model.fxAt = t; reps.append(picture("fx-\(k)-\(notch ? "notch" : "nonotch")-\(i)", notch)) }
+        model.fxAt = nil
+        var inside = 0, outside = 0
+        for i in 1..<reps.count { let d = diff(reps[0], reps[i], box); inside += d.inside; outside = d.outside < 0 || outside < 0 ? -1 : outside + d.outside }
+        drawn = drawn && inside > 0
+        kept = kept && outside == 0
+        info.append("\(k)-\(notch ? "notch" : "nonotch"):changed-inside=\(inside),outside=\(outside),box=\(Int(box.width))x\(Int(box.height))")
+      }
+    }
+    r.append(("fx-drawn-in-island", drawn))
+    r.append(("fx-nothing-outside-island", kept))
+    print("ISLAND FX FRAMES:", info.joined(separator: " "))
+    // Moving only while it may.
+    testFxLowPower = false; testFxReduceMotion = false
+    update(base(["mode": "notch", "fx": ["kind": "rain"]]))
+    let shown = model.fxRun
+    testFxLowPower = true; fxRefresh()
+    let low = !model.fxRun
+    testFxLowPower = false; fxRefresh()
+    let lowBack = model.fxRun
+    testFxReduceMotion = true; fxRefresh()
+    let reduce = !model.fxRun
+    testFxReduceMotion = false; fxRefresh()
+    update(base(["mode": "notch", "fx": ["kind": "none"]]))
+    let none = !model.fxRun
+    testFxLowPower = nil; testFxReduceMotion = nil
+    r.append(("fx-pauses-low-power", low && lowBack))
+    r.append(("fx-pauses-reduce-motion", reduce))
+    print("ISLAND FX RUN: shown=\(shown) low-power-stops=\(low) low-power-off-moves=\(lowBack) reduce-motion-stops=\(reduce) none-stops=\(none)")
+    r.append(("fx-moves-when-shown", shown))
+    r.append(("fx-pauses-when-none", none))
+    add(r)
+  }
+  /// PS 1.87, the checks that wait for the island to come back (comeBack finishes on the next turn of the main queue):
+  /// away stops the effect and back starts it again; off stops it; lightning moves; and the right click menu (built,
+  /// never shown): Settings opens the settings and the island stays, and the minutes field's editing ending as the menu
+  /// closes (what sent it away before 1.87) chooses nothing.
+  func fxAwayChecks(_ base: @escaping ([String: Any]) -> [String: Any], _ done: @escaping ([(String, Bool)]) -> Void) {
+    var r: [(String, Bool)] = []
+    testFxLowPower = false; testFxReduceMotion = false
+    update(base(["mode": "notch", "fx": ["kind": "snow"]]))
+    goAway(IslandAwayCore.forMinutes(30, now: nowSecs))
+    let awayStops = !model.fxRun
+    showNow()
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [self] in
+      let back = model.fxRun
+      update(base(["mode": "off", "fx": ["kind": "snow"]]))
+      let off = !model.fxRun
+      update(base(["mode": "notch", "fx": ["kind": "lightning"]]))
+      let bolt = model.fxRun
+      r.append(("fx-pauses-away-and-off", awayStops && off))
+      r.append(("fx-moves-again-when-back", back && bolt))
+      print("ISLAND FX AWAY: away-stops=\(awayStops) back-moves=\(back) off-stops=\(off) lightning-moves=\(bolt)")
+      testFxLowPower = nil; testFxReduceMotion = nil
+      update(base(["mode": "notch"]))
+      let t = IslandMenuTarget()
+      let menu = islandMenu(t)
+      let keepSettings = onSettings
+      var opened = false
+      onSettings = { opened = true }
+      let mins = menu.items.compactMap { $0.view as? IslandMinutesView }.first
+      let host = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 260, height: 50), styleMask: [.borderless], backing: .buffered, defer: true)
+      host.isReleasedWhenClosed = false
+      host.alphaValue = 0
+      if let mins { host.contentView = mins; host.makeFirstResponder(mins.fieldForTest) }
+      if let s = menu.items.first(where: { $0.title == "Settings" }) { t.run(s) }
+      mins?.endEditingForTest()
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [self] in
+        let stays = opened && away == nil && hiddenUntil == nil && !model.away && panel?.isVisible == true
+        host.contentView = nil
+        onSettings = keepSettings
+        r.append(("menu-settings-keeps-island", stays && mins != nil))
+        print("ISLAND MENU SETTINGS: opened=\(opened) away=\(away != nil) hidden=\(hiddenUntil != nil) faded=\(model.away) shown=\(panel?.isVisible == true) minutes-row=\(mins != nil)")
+        done(r)
+      }
+    }
+  }
+  /// PS 1.87, only with PS_SELFTEST_FXCPU=1: the island shown for 6 seconds with no effect, then each effect, then rain
+  /// in Low Power Mode and rain while away. Per phase: this process's CPU time (getrusage, no debugger), the effect's
+  /// redraws asked for, and how late a 50 ms main thread timer ran at worst (the effects never hold the main thread).
+  func fxCpu(_ base: @escaping ([String: Any]) -> [String: Any], _ done: @escaping ([(String, Bool)]) -> Void) {
+    guard ProcessInfo.processInfo.environment["PS_SELFTEST_FXCPU"] == "1" else { done([]); return }
+    let phases: [(String, String, Bool?, Bool)] = [("none", "none", false, false), ("rain", "rain", false, false), ("snow", "snow", false, false),
+                                                    ("lightning", "lightning", false, false), ("rain-low-power", "rain", true, false), ("rain-away", "rain", false, true)]
+    func cpu() -> Double {
+      var u = rusage(); getrusage(RUSAGE_SELF, &u)
+      return Double(u.ru_utime.tv_sec + u.ru_stime.tv_sec) + Double(u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1e6
+    }
+    var r: [(String, Bool)] = [], lines: [String] = [], cpus: [String: Double] = [:], worst: [String: Double] = [:]
+    func run(_ i: Int) {
+      guard i < phases.count else {
+        testFxLowPower = nil
+        update(base(["mode": "notch"]))
+        print("ISLAND FX CPU:", lines.joined(separator: " "))
+        let calm = (cpus["rain-low-power"] ?? 99) <= (cpus["none"] ?? 0) + 1.5 && (cpus["rain-away"] ?? 99) <= (cpus["none"] ?? 0) + 1.5
+        r.append(("fx-cpu-paused-costs-nothing-extra", calm))
+        r.append(("fx-main-thread-never-held", worst.values.allSatisfy { $0 < 250 }))
+        done(r)
+        return
+      }
+      let (name, kind, low, away) = phases[i]
+      testFxLowPower = low
+      update(base(["mode": "notch", "fx": ["kind": kind, "bolt": "#ff2e3e"]]))
+      if away { goAway(IslandAwayCore.forMinutes(30, now: nowSecs)) }
+      let moving = model.fxRun, visible = panel?.occlusionState.contains(.visible) == true
+      let c0 = cpu(), t0 = Date()
+      var late = 0.0, last = Date()
+      let tick = Timer(timeInterval: 0.05, repeats: true) { _ in let n = Date(); late = max(late, n.timeIntervalSince(last) - 0.05); last = n }
+      RunLoop.main.add(tick, forMode: .common)
+      DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+        tick.invalidate()
+        guard let self else { return }
+        let secs = Date().timeIntervalSince(t0), pct = (cpu() - c0) / secs * 100
+        cpus[name] = pct; worst[name] = late * 1000
+        lines.append(String(format: "%@:cpu=%.1f%%,moving=%@,window-visible=%@,worst-main-late=%.0fms", name, pct, moving ? "yes" : "no", visible ? "yes" : "no", late * 1000))
+        if away { self.showNow() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { run(i + 1) }
+      }
+    }
+    run(0)
   }
   func fullScreenBarChecks() -> [(String, Bool)] {
     guard model.geo.notch, !menuAlwaysInFullScreen else { print("ISLAND FULL SCREEN BAR: skipped (no notch here)"); return [] }

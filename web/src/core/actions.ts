@@ -26,6 +26,7 @@ import { mergeSettings, settingsWrite, settingsMergeBase, changedSettings, priva
 import { carrySettings } from "./keepunknown";
 import { cleanRuleEntry, mergeSender, setRule, type MailSender, type RuleList } from "./mailrules";
 import { addToLog, DAY_ENDS_DEFAULT, mergeDayLog, workDayOf, type DayLog } from "./daylog";
+import { bedClose } from "./bedcheck";
 import { addEvent, historyOn, type EvKind } from "./taskhist";
 import { feature } from "./features";
 import { dndApply, type DndOp } from "./dnd";
@@ -971,7 +972,9 @@ async function resetTodosNow(opts: ResetOptions, account: string): Promise<Reset
       resetDay = coveredDay && coveredDay > plan.today ? coveredDay : plan.today;
       if (latestDay && latestDay > resetDay) resetDay = latestDay;
       const cdAns = endKey ? { ...cur?.cdAns, ...answer(latest, endKey, "yes", ms), snooze: undefined } : cur?.cdAns;
-      return { lastResetAt: t, lastResetDay: resetDay, cdAns };
+      // PS 1.87 the bedtime check-in (core/bedcheck.ts): when this end of day was really ended, in this same save. An Undo
+      // leaves it: the press was when the person ended the day.
+      return { lastResetAt: t, lastResetDay: resetDay, cdAns, ...(endKey ? { bedLog: bedClose(cur?.bedLog, endKey, opts.closeAt ?? ms) } : {}) };
     }, account);
   } catch (error) {
     // A retry must not treat the ticks from a partly saved Reset as missed tasks.

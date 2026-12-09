@@ -15,6 +15,7 @@ import { mergePicks } from "./devicebg.ts";
 import { LIST_KEYS, mergeLists } from "./keepunknown.ts";
 import { mergeIslandPrefs } from "./island.ts";
 import { mergeCountdownAnswers } from "./daycount.ts";
+import { mergeBedLog } from "./bedcheck.ts";
 import { mergeStale, same } from "./keepedits.ts";
 
 /** Recover which fields this pending copy changed if the page's localStorage was cleared during an update. */
@@ -24,8 +25,9 @@ export function changedSettings(base: Settings, local: Settings): Set<string> {
 }
 const resetStamp = (k: string) => k === "lastResetAt" || k === "lastResetDay";
 export const privateSettingsBase = (k: string) => k === "routineBlocks" || k === "routineLessons" || k === "mapTimeBlocks";
-const mergeByKey = (k: string) => privateSettingsBase(k) || k === "productivity";
-export const settingsMergeBase = (k: string) => k === "productivity" || LIST_KEYS.has(k) || k === "island" || k === "cdAns" || resetStamp(k);
+// PS 1.87 lookFx (core/lookfx.ts): saved colours swatch by swatch, the island's text colour and effect field by field.
+const mergeByKey = (k: string) => privateSettingsBase(k) || k === "productivity" || k === "productivitySet" || k === "lookFx";
+export const settingsMergeBase = (k: string) => k === "productivity" || k === "productivitySet" || k === "lookFx" || LIST_KEYS.has(k) || k === "island" || k === "cdAns" || resetStamp(k);
 /** Undo can restore a previous stamp if the server still holds the reset being undone. Concurrent resets keep the later stamp. */
 function mergeResetStamp(base: unknown, local: unknown, remote: unknown): unknown {
   if (same(local ?? null, base ?? null)) return remote;
@@ -52,6 +54,7 @@ export function mergeSettings(local: Settings, remote: Settings, changed?: Reado
     for (const k of changed) {
       if (base && mergeByKey(k)) { o[k] = mergeStale(base[k] ?? {}, l[k] ?? {}, o[k] ?? {}); continue; }
       if (base && k === "cdAns") { o[k] = mergeCountdownAnswers(base[k], local.cdAns, remote.cdAns); continue; }
+      if (k === "bedLog") { o[k] = mergeBedLog(l[k], o[k]); continue; }   // PS 1.87 the bedtime check-in's nights: a union (core/bedcheck.ts)
       if (base && resetStamp(k)) {
         const stamp = mergeResetStamp(base[k], l[k], o[k]);
         if (stamp === undefined) delete o[k]; else o[k] = stamp;

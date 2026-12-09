@@ -524,9 +524,13 @@ export interface Settings {
   routineBlocks?: import("./routines").RoutineBlocks;
   mapTimeBlocks?: import("./routines").RoutineBlocks;
   productivity?: import("./productivity").ProductivityChoices;
+  productivitySet?: import("./productivity").ProductivityStamps;   // PS 1.87: which build recorded each choice (core/productivity.ts)
   routineLessons?: import("./routines").RoutineLessons;
   routineWidgetColour?: string | null;
   routineWidgetEffect?: import("./routineappearance").RoutineWidgetEffect;
+  routineWidgetText?: string | null;   // PS 1.87: the Routines widget's text colour (null: the theme's)
+  routineWidgetBolt?: string;          // PS 1.87: the Routines widget's lightning colour
+  lookFx?: Record<string, unknown>;    // PS 1.87: saved colours and the island's text colour and effect (core/lookfx.ts), kept as stored
   pomoIntro?: boolean;           // the first Pomodoro card (it recommends the Dynamic Island) was answered
   welcomeBack?: Partial<import("./welcomeback").WelcomePrefs>;   // Welcome back on the Mac island after being away (core/welcomeback.ts, PS 1.60): on, minutes
   workoutMac?: Partial<import("./workoutsummary").SummaryPrefs>;   // Workout summary on the Mac after a workout on the phone (core/workoutsummary.ts, PS 1.60): on
@@ -536,6 +540,7 @@ export interface Settings {
   countdown?: Partial<import("./daycount").CdPrefs>;   // PS 1.70 the day countdown (core/daycount.ts): Settings, Countdown text; only what differs from the defaults
   islandClock?: Record<string, unknown>;              // PS 1.80 the island's timer or stopwatch: design, on, its spot off the island, check-ins through DND (core/islandclock.ts; unknown fields carried)
   cdAns?: import("./daycount").CdAns;                  // PS 1.70 the countdown's answers: End day now? (Yes or 15 more mins) and the last reminder acknowledged, so every device clears its card
+  bedLog?: import("./bedcheck").BedLog;               // PS 1.87 the bedtime check-in: per end of day, when it was ended, its snoozes and whether the check-in showed (core/bedcheck.ts)
   dndIsland?: { show?: boolean; answer?: "seen" | "yes" | "no" | "closed" | "settings"; [k: string]: unknown };   // PS 1.80 the moon on the island (core/dndisland.ts): on unless No; its own top level key
   dnd?: Dnd;                     // PS Do Not Disturb (core/dnd.ts, the developer 30 Oct 2026): the moon top right of the Tab list; muted cards are held, never lost
   calChoices?: import("./calpick").CalChoices;   // which of the Mac's calendars are Show only or Off (core/calpick.ts, 15 Nov 2026); unlisted = Meetings

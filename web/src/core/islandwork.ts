@@ -8,6 +8,7 @@ import { islandPrefs } from "./island.ts";
 import { awaySpans, cleanTe, foldTime, isRunning, overlapMs, roundStart, spentMs } from "./timeest.ts";
 import { progressIsland, timerMin, workStart, type ProgressIsland } from "./islandprogress.ts";
 import { clockIsland, clockPrefs, type ClockIsland } from "./islandclock.ts";
+import type { TaskTimes } from "./checkin.ts";
 
 export interface WorkIn {
   st: Partial<Settings>;
@@ -24,6 +25,8 @@ export interface WorkIn {
   progressOn: boolean;
   teOn: boolean;
   quiet: boolean;
+  /** PS 1.87: the shown task's earlier times for its check-in card (core/checkin.ts taskTimes), or null. */
+  hist?: TaskTimes | null;
 }
 export interface WorkOut { progress: ProgressIsland | null; clock: ClockIsland | null }
 
@@ -57,7 +60,7 @@ export function islandWork(i: WorkIn): WorkOut {
     prefs: prefs.progress, featureOn: i.progressOn, trackOn,
     task, todo, spent: running ? spentMs(live, task.id, i.now, away) : null, round: running ? roundStart(live, task.id) : null,
     session: since === undefined ? undefined : { since, spent: i.now - since - overlapMs([[since, i.now]], away) },
-    now: i.now, quiet: i.quiet, dndHold: cp.dndHold, privateMode: i.st.privateMode === true,
+    now: i.now, quiet: i.quiet, dndHold: cp.dndHold, privateMode: i.st.privateMode === true, hist: trackOn ? i.hist ?? null : null,
   };
   const w = workStart(input);
   // The timer counts down only from recorded time (as the check-ins' timer always has); the stopwatch counts any work.

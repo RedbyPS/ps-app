@@ -39,11 +39,14 @@ import { workoutPatch } from "./fitness/store";
 import { asleepNames, lowPower } from "./core/lowpower.ts";
 import { dayIsland, dayIslandAction } from "./daycount";
 import { landDayNow } from "./clients/clientsday";
-import { TE_FEATURE, TE_KIND } from "./core/timeest";
+import { bedIslandAction } from "./bedcheck";
+import { TE_FEATURE, TE_KIND, allDone, foldTime } from "./core/timeest";
+import { taskTimes, type TaskTimes } from "./core/checkin";
 import { localProgressClock, progressAskPatch } from "./core/islandprogress";
 import { activeIds, islandWork, type WorkOut } from "./core/islandwork";
 import { clockChange, clockWrite } from "./core/islandclock";
 import { barAnswerPatch, barState } from "./core/islandbar";
+import { tickIsland } from "./core/ticksound";
 
 type Post = (m: object) => void;
 let post: Post = () => {};
@@ -144,15 +147,31 @@ function sync(force = false) {
   // PS 1.80 the timer or stopwatch beside the task (core/islandclock.ts), counted from the same start (core/islandwork.ts).
   const work = workPart(s, st, shown, now);
   // PS 1.80 the grey bar while the island is off (core/islandbar.ts, ps-mac IslandGhostBar.swift): only sent with the vault open.
-  send({ ...shown, meets, pomo, stand, meet, welcome: macReturnCard ? welcomeTold : welcome, workout, fit: fitIslandPart(now), lp, afkAsk, day, progress: work.progress, clock: work.clock, bar: barState(st) }, force);
+  // PS 1.87 the tick sound for the Mac's own ticks (the island, Welcome back): the Tab list's choice and volume, null when Off or
+  // muted (core/ticksound.ts tickIsland; ps-mac TickSound.swift plays it the moment the green tick shows, so nothing plays here).
+  const tick = tickIsland(st);
+  send({ ...shown, meets, pomo, stand, meet, welcome: macReturnCard ? welcomeTold : welcome, workout, fit: fitIslandPart(now), lp, afkAsk, day, progress: work.progress, clock: work.clock, bar: barState(st), tick }, force);
 }
 /** What the Mac needs for check-ins and the active task's timer or stopwatch (core/islandwork.ts, the tested rules). */
 function workPart(s: Snapshot, st: Partial<Settings>, shown: IslandState, now: number): WorkOut {
   const doc = (id: string) => s.docs.get(id);
   const sessionStarts = checkInClock(s.userId, activeIds(st, doc), now);
   const teOn = feature(TE_FEATURE);
-  const liveRecs = teOn ? [...s.docs.values()].filter((d) => d.kind === TE_KIND && (d.data as { t?: unknown } | null)?.t === "live") : [];
-  return islandWork({ st, doc, liveRecs, shown, sessionStarts, now, progressOn: feature("island-progress"), teOn, quiet: dndMutes(st.dnd, "island", now) });
+  const tRecs = teOn ? [...s.docs.values()].filter((d) => d.kind === TE_KIND) : [];
+  const liveRecs = tRecs.filter((d) => (d.data as { t?: unknown } | null)?.t === "live");
+  const hist = teOn && shown.task && !shown.task.dim ? histFor(tRecs, shown.task.id, shown.task.title) : null;
+  return islandWork({ st, doc, liveRecs, shown, sessionStarts, now, progressOn: feature("island-progress"), teOn, quiet: dndMutes(st.dnd, "island", now), hist });
+}
+/** PS 1.87: the island's task's earlier times (core/checkin.ts) from the Time spent month records already on this device. Worked
+ *  out again only when the task or a month record changes (never each minute). */
+let histMemo: { key: string; out: TaskTimes } | null = null;
+function histFor(recs: { id: string; data: unknown }[], id: string, title: string): TaskTimes {
+  const months = recs.filter((d) => (d.data as { t?: unknown } | null)?.t === "month");
+  const key = JSON.stringify([id, title, months.map((d) => { const m = d.data as { at?: unknown; r?: object }; return [d.id, m.at, m.r ? Object.keys(m.r).length : 0]; })]);
+  if (histMemo?.key === key) return histMemo.out;
+  const out = taskTimes(allDone([...foldTime(months).months.values()].map((m) => m.rec)), id, title);
+  histMemo = { key, out };
+  return out;
 }
 function fitWorkouts(s: Snapshot): { id: string; data: FitWorkout }[] {
   const out: { id: string; data: FitWorkout }[] = [];
@@ -226,6 +245,7 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
     return true;
   }
   // PS 1.60 Welcome back: Done with the ticked ids (a JSON list in `id`). Each is ticked like a tick on the island.
+  // PS 1.87: silent here; the Mac played each tick's sound as its green tick showed (ps-mac TickSound.swift).
   if (m.action === "welcomeDone") {
     if (welcomeTold?.account !== s.userId) return true;
     const ids = welcomeDoneIds(m.id, welcomeTold?.tasks ?? [], new Map(todos(s).map((d) => [d.id, d])));
@@ -240,6 +260,8 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
   }
   // PS 1.70 the day countdown's card out of the island (ps-mac DayCountdown.swift): End day now? and the reminders.
   if (m.action === "dayEnd" || m.action === "dayRem") { dayIslandAction(m.action, m.id); return true; }
+  // PS 1.87 the bedtime check-in out of the island (ps-mac BedCheck.swift): shown (marked once), or closed by a button (nothing changes).
+  if (m.action === "bedCheck") { bedIslandAction(m.id); return true; }
   // PS 1.65 Low power mode: the leaf card's Wake everything.
   if (m.action === "lowPowerWake") { lowPower.wakeAll(); return true; }
   // PS 1.80 the grey bar's and the island's menus (ps-mac IslandGhostBar.swift): Turn on, Turn off, Turn off and hide the
@@ -261,6 +283,8 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
   const d = s.docs.get(m.id) as Doc<Todo> | undefined;
   if (!d || d.kind !== "todo") return true;
   // Only a task the island shows, open and still in the list; Undo only for the island's own last tick (V1.44 #10).
+  // PS 1.87: no sound here. The Mac's island plays it natively (TickSound.swift) and the phone's island plays it before it asks
+  // (gos/PhoneIsland.tsx playTaskTick), so one tick is heard once.
   if (m.action === "tick" && canTick(shown, d.id, d.data)) {
     lastTick = { id: d.id, at: Date.now(), working: workingIdsOf(settingsData(s)) };
     void toggleTodo(d.id);

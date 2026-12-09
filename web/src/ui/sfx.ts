@@ -73,16 +73,16 @@ function viaApp(name: string) {
   return true;
 }
 
-function tone(freq: number, dur: number, peak: number, type: OscillatorType, at = 0, slideTo?: number) {
+function tone(freq: number, dur: number, peak: number, type: OscillatorType, at = 0, slideTo?: number, vol = volume) {
   const a = ac();
-  if (!a || volume <= 0) return;
+  if (!a || vol <= 0) return;
   const t0 = a.currentTime + at;
   const o = a.createOscillator(), g = a.createGain();
   o.type = type;
   o.frequency.setValueAtTime(freq, t0);
   if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
   g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * volume), t0 + 0.004);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * vol), t0 + 0.004);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   o.connect(g).connect(a.destination);
   o.start(t0);
@@ -151,6 +151,24 @@ function playTick(id: TickSoundId) {
   if (!name) return;
   if (viaApp(name)) return;
   for (const t of tonesOf(id)) tone(t.f, t.dur, t.peak, t.wave === 0 ? "sine" : t.wave === 1 ? "triangle" : "square", t.at, t.to);
+}
+
+/** PS 1.87: one task tick at `vol` (0 to 1), after ui/ticksfx.ts playTaskTick decided it may play. PS on the Mac plays it by name
+ *  and checks again itself (1Password or Signal in front, the same tick twice: ps-mac Sources/TickSound.swift), so `tick` names it. */
+export function tickOut(id: TickSoundId, vol: number, key: string | null) {
+  const name = nativeTickName(id);
+  if (!name || !(vol > 0)) return;
+  const h = native();
+  if (h) { try { h.postMessage(JSON.stringify({ type: "sfx", name, vol, tick: key ?? "" })); } catch { /* ignore */ } return; }
+  for (const t of tonesOf(id)) tone(t.f, t.dur, t.peak, t.wave === 0 ? "sine" : t.wave === 1 ? "triangle" : "square", t.at, t.to, vol);
+}
+
+/** PS 1.87: a task unticked (or an Undo) here: PS forgets its last tick, so the next tick of it plays again even within its
+ *  1.2 second same tick window (ps-mac TickSound.swift taskUnticked). Nothing to do outside PS. */
+export function untickOut(key: string | null) {
+  const h = native();
+  if (!h || !key) return;
+  try { h.postMessage(JSON.stringify({ type: "sfx", untick: key })); } catch { /* ignore */ }
 }
 
 export const sfx = {

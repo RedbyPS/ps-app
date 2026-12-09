@@ -298,6 +298,27 @@ final class AssistService {
     sendOffer()
   }
 
+  /// PS 1.87, the island's Connect: which of Claude and Codex are signed in on this Mac, checked first, once per click (never
+  /// polled). Both checks run side by side off the main thread, each with its own 5 s cap; only the providers come back.
+  func checkLogins(_ done: @escaping ([AssistPick]) -> Void) {
+    guard !test else { DispatchQueue.main.async { done([]) }; return }
+    DispatchQueue.global(qos: .userInitiated).async { [self] in
+      proc.forget()
+      let group = DispatchGroup(), lock = NSLock()
+      var found: [AssistPick] = []
+      for p in [AssistPick.claude, .chatgpt] {
+        group.enter()
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
+          if AssistCLI.hasLogin(p, exec: proc) { lock.lock(); found.append(p); lock.unlock() }
+          group.leave()
+        }
+      }
+      group.wait()
+      psLog("PS link: sign ins checked (\(found.count) found)")
+      DispatchQueue.main.async { done(found) }
+    }
+  }
+
   /// Never handles a real key in self tests. The link panel receives only a Boolean receipt.
   func connect(_ p: AssistPick, key raw: String?, done: @escaping (Bool) -> Void) {
     guard !test, p != .apple else { done(false); return }

@@ -9,6 +9,7 @@ import { clientNeeds } from "../core/select";
 import type { Approval, Doc, PlannedDate, Preview, Stage, Update } from "../core/model";
 import { GATE_LABEL, currentStage, plannedDates, progressPct, stageState, typeLabel } from "../core/model";
 import { approveStage, tickTask } from "../core/actions";
+import { playTaskTick } from "../ui/ticksfx";   // PS 1.87: the same tick sound as every other hand tick
 import { DueText, Icon, Ring, daysFromToday, fmtDate, fmtDateTime, greeting, money, sumMoney, toISODate, toast } from "../ui/kit";
 import { StageArt } from "./illus/StageArt";
 import { ABTest } from "./illus/ABTest";
@@ -580,7 +581,7 @@ function WaitingOnYou({ pv, act, toNow }: { pv: ProjectView; act: PortalHandlers
           return (
             <li key={t.doc.id} className={"cp-task" + (t.done ? " done" : "")}>
               <input id={id} type="checkbox" className="cp-check" checked={t.done}
-                onChange={(e) => { const v = e.target.checked; void run(() => act.onTick(t.doc.id, pv.ws, v)); }} />
+                onChange={(e) => { const v = e.target.checked; playTaskTick(t.doc.id, { undo: !v }); void run(() => act.onTick(t.doc.id, pv.ws, v)); }} />
               <div className="cp-task-body">
                 <label htmlFor={id} className="cp-task-title">{t.doc.data.title}</label>
                 {t.doc.data.detail && !t.done && <TaskDetail text={t.doc.data.detail} />}

@@ -17,8 +17,12 @@ import { markRoutine, noticesFor, routineSources, routineZone, saveRoutine, seen
 import { Icon, useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
 import { useLpAsleep } from "../lowpower";
-import { ColorWheel } from "./ColorWheel";
+import { FxLayer, SwatchPicker } from "./LookFx";
+import { saveLookFx } from "./IslandFxRows";
+import { BOLT_COLOURS, BOLT_DEFAULT, TEXT_COLOURS, lookFx } from "../core/lookfx";
+import { createPortal } from "react-dom";
 import { DatePicker } from "./DatePicker";
+import "./islandsettings.css";
 import "./routines.css";
 
 export const ROUTINE_MAP_EVENT = "ps:open-routine-map";
@@ -70,13 +74,22 @@ function leftText(ms: number) {
 }
 
 function widgetSurface(look: RoutineWidgetAppearance, active: boolean) {
+  // PS 1.87: a text colour (routineWidgetText) colours every word of the widget; none keeps 1.86's colours.
+  const text = look.routineWidgetText ? { color: look.routineWidgetText, "--rt-ink": look.routineWidgetText } : {};
   return {
     "data-effect": look.routineWidgetEffect,
     "data-moving": active ? "yes" : "no",
-    style: look.routineWidgetColour
-      ? { "--rt-accent": look.routineWidgetColour, "--rt-ink": "var(--k-fg, #fff)" } as CSSProperties
+    style: look.routineWidgetColour || look.routineWidgetText
+      ? { ...(look.routineWidgetColour ? { "--rt-accent": look.routineWidgetColour, "--rt-ink": "var(--k-fg, #fff)" } : {}), ...text } as CSSProperties
       : undefined,
   };
+}
+/** PS 1.87: Rain, Snow and Lightning inside the widget (views/LookFx.tsx, the island's own drawing). */
+function WidgetFx({ look, moving }: { look: RoutineWidgetAppearance; moving: boolean }) {
+  const e = look.routineWidgetEffect;
+  return e === "rain" || e === "snow" || e === "lightning"
+    ? <FxLayer kind={e} bolt={look.routineWidgetBolt ?? BOLT_DEFAULT} moving={moving} ink={look.routineWidgetText ?? undefined} />
+    : null;
 }
 
 function WidgetFace({ time, detail, following, slide }: { time: string; detail: string; following?: string; slide?: string }) {
@@ -97,7 +110,8 @@ export function RoutinesWidget({ active }: { active: boolean }) {
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  useEffect(() => { setDismissed(new Set()); setSaved(null); setLabel(""); setError(""); }, [account]);
+  const [pop, setPop] = useState<HTMLElement | null>(null);
+  useEffect(() => { setDismissed(new Set()); setSaved(null); setLabel(""); setError(""); setPop(null); }, [account]);
   const hasLessons = Object.keys(st.routineLessons ?? {}).length > 0;
   useEffect(() => {
     if (!active || !s.red || !hasLessons || !account || account === "dev" || psInOverlay() || document.documentElement.classList.contains("gos")) return;
@@ -136,9 +150,12 @@ export function RoutinesWidget({ active }: { active: boolean }) {
     finally { setSaving(false); }
   };
 
+  const look = routineWidgetAppearance(st);
   return <div className="rt-widget-shell" onMouseDown={(e) => e.stopPropagation()}>
-    <button type="button" className="rt-widget" {...widgetSurface(routineWidgetAppearance(st), active && !backgroundsAsleep)}
-      onClick={(e) => { sfx.click(); openRoutineMap(e.currentTarget); }} aria-label="Routines, open the Map">
+    <button type="button" className="rt-widget" {...widgetSurface(look, active && !backgroundsAsleep)}
+      onClick={(e) => { sfx.click(); openRoutineMap(e.currentTarget); }} aria-label="Routines, open the Map"
+      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); sfx.click(); setPop(e.currentTarget); }}>
+      <WidgetFx look={look} moving={active && !backgroundsAsleep} />
       <WidgetFace slide={current?.id ?? next?.id ?? "empty"}
         time={current ? leftText(current.end - now) : next ? leftText(next.start - now) : "Open Map"}
         detail={current ? `left in ${st.privateMode ? "your routine" : current.title}` : next ? `until ${st.privateMode ? "your next routine" : next.title}` : "Plan your next block"}
@@ -157,13 +174,14 @@ export function RoutinesWidget({ active }: { active: boolean }) {
         {notice && <div className="rt-actions"><button type="button" onClick={(e) => openRoutineMap(e.currentTarget)}>Open Map</button><button type="button" onClick={() => dismiss(notice.id, true)}>Dismiss</button></div>}
       </div>
     </div>}
+    {pop && <RoutineAppearancePop anchor={pop} vault={s} onClose={() => setPop(null)} />}
   </div>;
 }
 
-const WIDGET_COLOURS = [
+const WIDGET_COLOURS = ([
   ["#37A2F0", "Blue"], ["#A386FF", "Lilac"], ["#F06FAE", "Pink"],
   ["#53C8AA", "Mint"], ["#F1AD55", "Amber"], ["#F56D65", "Coral"],
-] as const;
+] as const).map(([id, label]) => ({ id, label }));
 
 export function RoutineWidgetSettings() {
   const vault = useVault();
@@ -171,50 +189,48 @@ export function RoutineWidgetSettings() {
   return account ? <WidgetAppearanceForm key={account} vault={vault} /> : null;
 }
 
-function WidgetAppearanceForm({ vault }: { vault: Snapshot }) {
-  const { routineWidgetColour: savedColour, routineWidgetEffect: savedEffect } = routineWidgetAppearance(settingsData(vault));
+/** The fields of the appearance, in the order they are compared and saved (each saved on its own, so an edit of one on
+ *  another device merges with an edit of another here). */
+const LOOK_KEYS = ["routineWidgetColour", "routineWidgetEffect", "routineWidgetText", "routineWidgetBolt"] as const;
+
+function WidgetAppearanceForm({ vault, onSaved }: { vault: Snapshot; onSaved?: () => void }) {
+  const savedLook = routineWidgetAppearance(settingsData(vault));
+  const saved = { ...savedLook, routineWidgetText: savedLook.routineWidgetText ?? null, routineWidgetBolt: savedLook.routineWidgetBolt ?? BOLT_DEFAULT };
+  const swatches = lookFx(settingsData(vault).lookFx).swatches;
   const [draft, setDraft] = useState<Partial<RoutineWidgetAppearance>>({});
-  const [wheelOpen, setWheelOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const backgroundsAsleep = useLpAsleep("backgrounds");
-  const look = { routineWidgetColour: savedColour, routineWidgetEffect: savedEffect, ...draft };
-  const patch = {
-    ...(look.routineWidgetColour !== savedColour ? { routineWidgetColour: look.routineWidgetColour } : {}),
-    ...(look.routineWidgetEffect !== savedEffect ? { routineWidgetEffect: look.routineWidgetEffect } : {}),
-  };
+  const look = { ...saved, ...draft };
+  const patch = Object.fromEntries(LOOK_KEYS.filter((k) => look[k] !== saved[k]).map((k) => [k, look[k]])) as Partial<RoutineWidgetAppearance>;
+  const savedKey = LOOK_KEYS.map((k) => String(saved[k])).join("|");
   useEffect(() => setDraft((old) => {
-    if (old.routineWidgetColour !== savedColour && old.routineWidgetEffect !== savedEffect) return old;
     const next = { ...old };
-    if (next.routineWidgetColour === savedColour) delete next.routineWidgetColour;
-    if (next.routineWidgetEffect === savedEffect) delete next.routineWidgetEffect;
-    return next;
-  }), [savedColour, savedEffect]);
+    for (const k of LOOK_KEYS) if (k in next && next[k] === saved[k]) delete next[k];
+    return Object.keys(next).length === Object.keys(old).length ? old : next;
+  }), [savedKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (value: Partial<RoutineWidgetAppearance>) => { setDraft((old) => ({ ...old, ...value })); setError(false); };
   const save = async () => {
     setBusy(true); setError(false);
-    try { await apply(vault, { type: "appearance", patch }); }
+    try { await apply(vault, { type: "appearance", patch }); onSaved?.(); }
     catch { setError(true); }
     finally { setBusy(false); }
   };
+  const fxOn = look.routineWidgetEffect === "rain" || look.routineWidgetEffect === "snow" || look.routineWidgetEffect === "lightning";
   return <div className="rt-appearance">
     <div className="rt-widget rt-widget-preview" {...widgetSurface(look, !backgroundsAsleep)} aria-label="Routines widget preview">
+      {fxOn && <WidgetFx look={look} moving={!backgroundsAsleep} />}
       <WidgetFace time="12m" detail="until Focus block" />
     </div>
     <fieldset disabled={busy}>
       <legend>Widget colour</legend>
-      <div className="rt-swatches">
-        <button type="button" aria-pressed={look.routineWidgetColour === null}
-          onClick={() => { setWheelOpen(false); pick({ routineWidgetColour: null }); }}>Theme</button>
-        {WIDGET_COLOURS.map(([colour, label]) => (
-          <button key={colour} type="button" className="rt-swatch" aria-label={label} title={label}
-            aria-pressed={look.routineWidgetColour === colour} style={{ backgroundColor: colour }}
-            onClick={() => { setWheelOpen(false); pick({ routineWidgetColour: colour }); }} />
-        ))}
-        <button type="button" aria-expanded={wheelOpen} onClick={() => setWheelOpen((open) => !open)}>Custom</button>
-      </div>
-      {wheelOpen && <ColorWheel label="Widget colour" value={look.routineWidgetColour ?? "#FF6765"}
-        onChange={(routineWidgetColour) => pick({ routineWidgetColour: routineWidgetColour.toUpperCase() })} />}
+      <SwatchPicker label="Widget colour" value={look.routineWidgetColour} presets={WIDGET_COLOURS} saved={swatches} auto="Theme"
+        onPick={(c) => pick({ routineWidgetColour: c ? c.toUpperCase() : null })} onSaved={saveLookFx} />
+    </fieldset>
+    <fieldset disabled={busy}>
+      <legend>Text colour</legend>
+      <SwatchPicker label="Widget text colour" value={look.routineWidgetText} presets={TEXT_COLOURS} saved={swatches} auto="Theme"
+        onPick={(c) => pick({ routineWidgetText: c })} onSaved={saveLookFx} />
     </fieldset>
     <fieldset disabled={busy}>
       <legend>Effect</legend>
@@ -225,10 +241,57 @@ function WidgetAppearanceForm({ vault }: { vault: Snapshot }) {
         ))}
       </div>
     </fieldset>
+    {look.routineWidgetEffect === "lightning" && <fieldset disabled={busy}>
+      <legend>Lightning colour</legend>
+      <SwatchPicker label="Widget lightning colour" value={look.routineWidgetBolt} presets={BOLT_COLOURS} saved={swatches}
+        onPick={(c) => { if (c) pick({ routineWidgetBolt: c }); }} onSaved={saveLookFx} />
+    </fieldset>}
     {error && <p role="alert">Could not save the widget appearance. Try again.</p>}
     <button type="button" className="btn primary sm" disabled={busy || !Object.keys(patch).length}
       onClick={() => { void save(); }}>{busy ? "Saving…" : "Save appearance"}</button>
   </div>;
+}
+
+/** PS 1.87 (the developer): right click the Routines widget for its appearance, in a pop up styled like the island's settings
+ *  window. Esc, the X or a click outside closes it; nothing is saved until Save appearance. */
+function RoutineAppearancePop({ anchor, vault, onClose }: { anchor: HTMLElement; vault: Snapshot; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<CSSProperties>({ visibility: "hidden" });
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const place = () => {
+      const a = anchor.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+      const left = Math.max(12, Math.min(vw - w - 12, a.left + a.width / 2 - w / 2));
+      const below = a.bottom + 10, above = a.top - 10 - h;
+      const top = below + h <= vh - 12 || above < 12 ? Math.max(12, Math.min(vh - h - 12, below)) : above;
+      setAt({ left, top });
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    window.addEventListener("resize", place);
+    el.focus({ preventScroll: true });
+    return () => { ro.disconnect(); window.removeEventListener("resize", place); };
+  }, [anchor]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); onClose(); } };
+    const down = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) onClose(); };
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("pointerdown", down, true);
+    return () => { window.removeEventListener("keydown", key, true); window.removeEventListener("pointerdown", down, true); };
+  }, [onClose]);
+  return createPortal(
+    <div ref={box} className="rt-pop isw" role="dialog" aria-label="Routines widget appearance" tabIndex={-1} style={at}
+      onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
+      <header className="isw-head">
+        <h3>Routines widget</h3>
+        <button type="button" className="isw-x" aria-label="Close the widget appearance" title="Close (Esc)" onClick={() => { sfx.click(); onClose(); }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </header>
+      <WidgetAppearanceForm vault={vault} onSaved={onClose} />
+    </div>, document.body);
 }
 
 const clockField = (at: number, tz: string) => {

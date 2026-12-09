@@ -1,34 +1,17 @@
-import { useState } from "react";
 import { PRODUCTIVITY, type ProductivityFeature } from "../core/productivity";
-import { chooseProductivity } from "../productivityprefs";
 import { ProductivityDemo } from "./ProductivityDemo";
 import "./productivity.css";
 
-export function ProductivityChoice({ id, account, selected }: {
-  id: ProductivityFeature;
-  account: string;
-  selected?: boolean;
-}) {
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+/** PS 1.87: the few plain sentences under each feature's On and Off in Settings (what it does, how to use it, one
+ *  example), and the demo, which only plays when "Watch how it works" is clicked. */
+export function ProductivityExplainer({ id, failed }: { id: ProductivityFeature; failed?: boolean }) {
   const feature = PRODUCTIVITY[id];
-  const save = async (on: boolean) => {
-    setSaving(true);
-    setFailed(false);
-    try { await chooseProductivity(account, { id, on }); }
-    catch { setFailed(true); }
-    finally { setSaving(false); }
-  };
   return <div className="productivity-choice">
+    <p>{feature.what}</p>
     <p>{feature.how}</p>
-    <ProductivityDemo key={String(selected)} feature={id} />
+    <p>{feature.example}</p>
+    <ProductivityDemo feature={id} />
     <p><strong>When off.</strong> {feature.off}</p>
-    <div className="productivity-buttons" role="group" aria-label={feature.name}>
-      <button type="button" className="tm-ed-chip" disabled={saving || selected === true} aria-pressed={selected === true}
-        aria-label={`${feature.name} On`} onClick={() => void save(true)}>On</button>
-      <button type="button" className="tm-ed-chip" disabled={saving || selected === false} aria-pressed={selected === false}
-        aria-label={`${feature.name} Off`} onClick={() => void save(false)}>Off</button>
-    </div>
     {failed && <p role="alert">Could not save this choice. Try again.</p>}
   </div>;
 }

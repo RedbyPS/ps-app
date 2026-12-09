@@ -1,5 +1,5 @@
 import { saveSettings } from "./core/actions";
-import { productivityChoice } from "./core/productivity";
+import { choicePatch, productivityChoice } from "./core/productivity";
 import { vaultStore, type Snapshot } from "./core/vault";
 import { psInOverlay, psPost, psSleepAccountNow } from "./ps";
 
@@ -11,7 +11,7 @@ export function productivityAccount(s: Snapshot): string | null {
 export async function saveProductivityPreference(account: string, input: unknown) {
   const choice = productivityChoice(input);
   if (!choice || !account || productivityAccount(vaultStore.get()) !== account) throw new Error("Preference could not be saved.");
-  await saveSettings((current) => ({ productivity: { ...current?.productivity, [choice.id]: choice.on } }), account);
+  await saveSettings((current) => choicePatch(current, choice), account);   // PS 1.87: with the stamp (core/productivity.ts legacyPlaced)
 }
 
 export async function chooseProductivity(account: string, input: unknown) {

@@ -8,6 +8,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as W from "../src/core/whatsnew.ts";
+import * as H from "../src/core/notehistory.ts";
 
 let n = 0;
 const ok = (name: string, fn: () => unknown) => { fn(); n++; console.log("ok -", name); };
@@ -186,6 +187,46 @@ ok("no long dashes in the panel's words, code or styles", () => {
   for (const f of ["src/views/WhatsNew.tsx", "src/views/whatsnew.css", "src/core/whatsnew.ts", "src/dev/whatsnew-demo.ts"]) {
     assert.ok(!/[\u2013\u2014]/.test(read(f)), f);
   }
+});
+
+// ---------- PS 1.87: a version with no notes of its own shows nothing after an update ----------
+ok("1.85 to 1.87 with no 1.87 notes records the version and shows no skipped 1.86 notes", () => {
+  // A device that handled 1.85 updates to 1.87, which ships without notes: nothing to show, even though 1.86 had some.
+  assert.deepEqual(W.whatsNewPlan({ version: "1.87", hasNotes: false, localSeen: "1.85", syncedSeen: "1.85", accountOlder: true, deviceRan: true }), { step: "record", since: null, back: 0 });
+  // The same with the synced record at 1.86 (another device already took 1.86) and with this device's record lost.
+  assert.deepEqual(W.whatsNewPlan({ version: "1.87", hasNotes: false, localSeen: "1.85", syncedSeen: "1.86", accountOlder: true, deviceRan: true }).step, "record");
+  assert.deepEqual(W.whatsNewPlan({ version: "1.87", hasNotes: false, localSeen: null, syncedSeen: "1.85", accountOlder: true, deviceRan: true }).step, "record");
+  assert.deepEqual(W.whatsNewPlan({ version: "1.87", hasNotes: false, localSeen: null, syncedSeen: "1.85", accountOlder: true }).step, "record");
+  // From 1.86 too.
+  assert.deepEqual(W.whatsNewPlan({ version: "1.87", hasNotes: false, localSeen: "1.86", syncedSeen: "1.86", accountOlder: true, deviceRan: true }).step, "record");
+});
+
+ok("the panel and the update card ask whether the running version has notes of its own", () => {
+  const src = read("src/views/WhatsNew.tsx");
+  // planNow defaults to this build's own notes (approved public or the developer's private), never to true.
+  assert.match(src, /const ownNotes = \(\) => !!bundle \|\| privateNow\(\)\.length > 0;/);
+  assert.match(src, /function planNow\(hasNotes = ownNotes\(\)\)/);
+  assert.ok(!/planNow\(true\)/.test(src), "no caller forces notes");
+  assert.ok(!/function planNow\(hasNotes = true\)/.test(src));
+});
+
+// ---------- PS 1.87: an update lists only 1.87 and newer (never the 1.85 or 1.86 feature previews) ----------
+ok("ps-version.json listFrom keeps older versions out of every history", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ps-listfrom-"));
+  try {
+    mkdirSync(join(dir, "scripts"));
+    copyFileSync(new URL("../scripts/ps-public.mjs", import.meta.url), join(dir, "scripts", "ps-public.mjs"));
+    const approved = (v: string, kw: string) => ({ code: "x", at: "2026-12-01T00:00:00.000Z", keyword: kw, notes: [`Made up point for ${v}.`], by: "red", shared: true });
+    writeFileSync(join(dir, "ps-public-approvals.json"), JSON.stringify({ "1.85": approved("1.85", "Liquid"), "1.86": approved("1.86", "Sandstorm") }));
+    writeFileSync(join(dir, "ps-notes.json"), "{}");
+    const hist = (listFrom?: string) => {
+      writeFileSync(join(dir, "ps-version.json"), JSON.stringify({ version: "1.87", names: { "1.87": "Hush" }, made: { by: "red", shared: true }, ...(listFrom ? { listFrom } : {}) }));
+      const r = spawnSync(process.execPath, [join(dir, "scripts", "ps-public.mjs"), "history-json"], { cwd: dir });
+      return (JSON.parse(r.stdout.toString() || "[]") as { version: string }[]).map((h) => h.version);
+    };
+    assert.deepEqual(hist(), ["1.86", "1.85"]);   // without it, as before
+    assert.deepEqual(hist("1.87"), []);           // with it, an update to 1.87 lists only 1.87's own notes
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 console.log(`\n${n} passed`);

@@ -16,7 +16,7 @@
 // - the navbar (the dock): its edge (top or bottom), where it sits along that edge (full width, left, centre or right),
 //   and which buttons it holds in which order. Settings is always in it (the way back to everything else).
 // - each page's own background and look, and the phone's own (every page that has none of its own).
-import { kindOf, copyId, slotLabel } from "./tablayout.ts";
+import { kindOf, copyId, slotLabel, pieceOn } from "./tablayout.ts";
 import { mailAllowed } from "./mailflag.ts";
 
 export type PhoneKind = "gos" | "ios";
@@ -99,6 +99,10 @@ export const PHONE_PANELS: readonly PhonePanel[] = [
   { kind: "brief", w: 1, h: 1, red: true },
   { kind: "mail", w: 4, h: 4, mail: true },
   { kind: "newtasks", w: 4, h: 4, red: true },
+  // PS 1.87: the Plan Today and Smart views buttons (views/TaskViews.tsx), offered only while their feature is On in
+  // Settings (tablayout.ts pieceOn), so a phone with no Mac can add them with its own Edit, then Add panel.
+  { kind: "plantoday", w: 2, h: 1 },
+  { kind: "smartviews", w: 2, h: 1 },
 ];
 const PANEL = new Map(PHONE_PANELS.map((p) => [p.kind, p]));
 /** Can this phone draw this panel? */
@@ -110,7 +114,7 @@ export function phoneCan(kind: string, phone: PhoneKind, red: boolean): boolean 
 export function phoneGallery(l: PhoneLayout, page: string, red: boolean): { kind: string; label: string; here: number; all: number }[] {
   const all = l.pages.flatMap((p) => p.tiles ?? []);
   const here = l.pages.find((p) => p.id === page)?.tiles ?? [];
-  return PHONE_PANELS.filter((p) => phoneCan(p.kind, l.phone, red)).map((p) => ({
+  return PHONE_PANELS.filter((p) => phoneCan(p.kind, l.phone, red) && pieceOn(p.kind)).map((p) => ({
     kind: p.kind, label: slotLabel(p.kind), here: here.filter((t) => kindOf(t.id) === p.kind).length, all: all.filter((t) => kindOf(t.id) === p.kind).length,
   }));
 }

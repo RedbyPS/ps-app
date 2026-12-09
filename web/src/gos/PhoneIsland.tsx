@@ -28,6 +28,7 @@ import { noteStore } from "../squad/chatengine";
 import { allTodos, remindRec } from "../core/select";
 import { alarmLook, confirms, doneAct, remPlan, remStatus, snoozeAct, taskInfos, type PlanItem, type Reminder } from "../core/remind";
 import { remAnswer } from "../remwatch";
+import { playTaskTick } from "../ui/ticksfx";
 import { UNDO_MS } from "../core/island";
 import { DEVICE_TZ } from "../core/tz";
 import { ISL_WORDS, cardOf, countdown, islandLook, nextLook, remSeen, remTurn, tapDoes, type IslandIn, type MomentKind, type MomentOpen, type NoteIn, type PhoneMoment, type RemIn } from "../core/phoneisland";
@@ -246,12 +247,14 @@ function IslandCard({ rem, moment, task, st, now, native, onClose, onOpen, onAns
   const tick = () => {
     if (!task) return;
     haptic("tick");
+    playTaskTick(task.id);   // PS 1.87: the Tab list's tick sound (on the Mac the island plays its own, ps-mac TickSound.swift)
     islandMessage({ type: "islandAction", action: "tick", id: task.id });
     setTicked({ ...task, at: Date.now() });
   };
   const undo = () => {
     if (!ticked) return;
     haptic("press");
+    playTaskTick(ticked.id, { undo: true });
     islandMessage({ type: "islandAction", action: "untick", id: ticked.id });
     setTicked(null);
   };

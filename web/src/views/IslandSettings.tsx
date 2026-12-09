@@ -24,6 +24,7 @@ import { IslandHideRow } from "./IslandHide";
 import { IslandCardsRows, IslandFullScreenRow, IslandSoundsRow, IslandTickSideRow } from "./IslandCards";
 import { IslandLookEditor, LookEditButton, noNotch, type LookKind } from "./IslandLook";
 import { IslandBarRow, IslandOffRow } from "./IslandBar";
+import { IslandFxRows } from "./IslandFxRows";
 import "./islandsettings.css";
 
 /** Saves a change to the island's settings (the caller's own save: the Tab list's or Settings'). Silent: the rows make
@@ -118,6 +119,8 @@ export function IslandSectionRows({ id, prefs, save, edit, setEdit }: { id: IslS
       <span className="tm-isl-l">When nothing is in progress, show the next Priority 1 task<em>Dimmed, until you start a task</em></span>
       <i className="tm-isl-tog" aria-hidden="true"><b /></i>
     </button>
+    {/* PS 1.87: the island's text colour and effects (views/IslandFxRows.tsx). */}
+    <IslandFxRows prefs={prefs} />
   </>);
   if (id === "position") return (<>
     {/* G Squad: drag the island's grab line to move it anywhere (Island.swift); this puts it back. */}

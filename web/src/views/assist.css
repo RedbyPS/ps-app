@@ -118,3 +118,12 @@
   to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .assist-link-offer { animation: none; } }
+
+/* PS 1.87 Connect: the Tab list lifts away (the Mac fades its window over the same 240 ms, src/core/assistlink.ts LEAVE_MS),
+   and the task itself rises toward the island, then the island grows into the key card. Reduce Motion: no movement. */
+html.as-leaving .tm-overlay .tm-inner { animation: as-list-out .24s cubic-bezier(.4, 0, .7, .4) both; transform-origin: 50% 0; }
+html.as-leaving .assist-link-offer { animation: as-offer-up .24s cubic-bezier(.4, 0, .7, .4) both; }
+html.as-leaving .tm-overlay, html.as-leaving-soft .tm-overlay { pointer-events: none; }
+@keyframes as-list-out { to { transform: translateY(-14px) scale(.975); opacity: .6; } }
+@keyframes as-offer-up { to { transform: translateY(-22px) scale(.92); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { html.as-leaving .tm-overlay .tm-inner, html.as-leaving .assist-link-offer { animation: none; } }

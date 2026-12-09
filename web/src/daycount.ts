@@ -20,6 +20,8 @@ import { overdueZone } from "./core/overdue";
 import { nextResetAt, resetAtOf, resetMinOf } from "./core/resetday";
 import { dndMutes } from "./core/dnd";
 import { sleepState } from "./sleepmode/engine";
+import { bedSnooze } from "./core/bedcheck";
+import { bedResend, bedTick } from "./bedcheck";
 import type { Doc, Todo } from "./core/model";
 import {
   CD_FEATURE, WORDS, answer, answeredYes, cdEffective, cdNow, cdZone, cleanAns, cleanCd, nextRemind, p1Deadline, remAck, remindDue,
@@ -130,7 +132,8 @@ export function dayAnswer(act: "yes" | "snooze", key?: string | null, checked = 
   saving = saving.then(() => saveSettings((cur) => {
     const ans = cleanAns(cur?.cdAns);
     if ((ans.end && ans.end > end) || answeredYes(ans, end)) return null;
-    return { cdAns: { ...cur?.cdAns, ...answer(ans, end, act, now), yes: undefined } };
+    // PS 1.87: the snooze is counted for this evening's bedtime check-in (core/bedcheck.ts), in this same save.
+    return { cdAns: { ...cur?.cdAns, ...answer(ans, end, act, now), yes: undefined }, bedLog: bedSnooze(cur?.bedLog, end) };
   }, account)).catch(() => {});
   wake();
   return saving;
@@ -250,6 +253,7 @@ export function startDayCount(post: Post | null, where: Where) {
       if (where === "mac" && post) post({ type: "dayCard", card });
       if (where !== "mac") { cardNow = card; listeners.forEach((f) => f()); }
     }
+    if (where === "mac" && post) bedTick(s, v, post);   // PS 1.87 the bedtime check-in (src/bedcheck.ts)
     if (where === "phone" && post) {
       const plan = planOf(v, now);
       const pj = JSON.stringify(plan);
@@ -266,6 +270,6 @@ export function startDayCount(post: Post | null, where: Where) {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") run(); });
   window.addEventListener("focus", run);
   // The Mac's native side restarted: it hears the card again within a minute.
-  if (where === "mac" && post) window.setInterval(() => { const s = vaultStore.get(); const now = Date.now(); post({ type: "dayCard", card: currentCard(s, dayView(s, now, where), now) }); }, 60_000);
+  if (where === "mac" && post) window.setInterval(() => { const s = vaultStore.get(); const now = Date.now(); const v = dayView(s, now, where); post({ type: "dayCard", card: currentCard(s, v, now) }); bedResend(s, v, post); }, 60_000);
   run();
 }

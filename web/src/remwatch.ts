@@ -19,6 +19,8 @@
 import { vaultStore } from "./core/vault";
 import { allTodos, remindDoc, remindRec } from "./core/select";
 import { saveRemind, setTodoDone } from "./core/actions";
+import { tickLive } from "./core/ticksound";
+import { playTaskTick } from "./ui/ticksfx";
 import { applyAct, okTaskId, remPlan, removeReminders, staleTaskReminders, taskInfos, type Reminder, type RemAct } from "./core/remind";
 import { DEVICE_TZ } from "./core/tz";
 import { sb } from "./core/vault";
@@ -94,7 +96,11 @@ export function remAnswer(a: RemAct) {
     return next;
   }).then(() => {
     if (a.act === "done" && feature("remind-push")) void sb.rpc("push_clear", pushClearArgs(clearRem, a.at || Date.now(), DEVICE_TZ)).then(() => {}, () => {});   // pushes still waiting for it (iPhone) go too, from any device
-    if (okTaskId(task)) return setTodoDone(task, true).catch(() => post({ type: "log", text: "reminders: the task could not be ticked yet" }));
+    if (okTaskId(task)) {
+      const d = vaultStore.get().docs.get(task);
+      if (d && !(d.data as { done?: boolean }).done) playTaskTick(task, { remote: !tickLive(a.at, Date.now()) });   // PS 1.87: Done pressed just now ticks with the sound
+      return setTodoDone(task, true).catch(() => post({ type: "log", text: "reminders: the task could not be ticked yet" }));
+    }
   }).catch(() => { waiting.push(a); });
 }
 /** A shell's message: {type:"remAct", id, act, day | until, at, by}. True when it was one. */

@@ -74,7 +74,7 @@ ok("Start on a task with NO expected time: check-ins at 30 minutes, 1 hour and 1
   w.work("tWrite", T0, true);
   const got = macRun(w, T0, T0 + 95 * MIN);
   assert.deepEqual(got.map((x) => x.at), [30, 60, 90]);
-  assert.deepEqual(got.map((x) => x.words), ["You've been working on this for 30 minutes", "You've been working on this for 1 hour", "You've been working on this for 1 hour 30 minutes"]);
+  assert.deepEqual(got.map((x) => x.words), ["You've been working on Draft the garden plan for 30 minutes", "You've been working on Draft the garden plan for 1 hour", "You've been working on Draft the garden plan for 1 hour 30 minutes"]);
   assert.equal(w.sent(T0 + MIN).progress!.title, "Draft the garden plan");
   assert.equal(w.sent(T0 + MIN).progress!.est, 0, "never an invented estimate");
 });
@@ -91,7 +91,7 @@ ok("a task with an expected time: check-ins and Time's up, and the timer counts 
   w.work("tWrite", T0, true);
   const got = macRun(w, T0, T0 + 65 * MIN);
   assert.deepEqual(got.map((x) => [x.at, x.kind]), [[30, "check"], [45, "up"], [60, "check"]]);
-  assert.equal(got[1].words, "You've been working on this for 45 minutes");
+  assert.equal(got[1].words, "You've been working on Draft the garden plan for 45 minutes");
   const c = w.sent(T0 + 10 * MIN).clock!;
   assert.equal(c.show, "timer"); assert.equal(c.est, 45); assert.equal(c.since, T0);
 });
@@ -210,7 +210,7 @@ ok("a check-in held a moment (another card out) still names the step, not the la
   w.work("tWrite", T0, true);
   const got = macRun(w, T0, T0 + 40 * MIN, (t) => t < T0 + 33 * MIN);
   assert.deepEqual(got.map((x) => x.at), [33]);
-  assert.equal(got[0].words, "You've been working on this for 30 minutes");
+  assert.equal(got[0].words, "You've been working on Draft the garden plan for 30 minutes");
 });
 
 ok("a page reload in the same PS run keeps the task's local clock (sessionStorage), sign out clears it", () => {

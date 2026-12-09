@@ -59,7 +59,11 @@ const syncedNow = () => { const s = vaultStore.get(); return s.status === "unloc
 const deviceNow = () => { try { return deviceRan(localStorage); } catch { return undefined; } };
 /** What this device should show for the version it runs now: the plan (core/whatsnew.ts) from this device's own
  *  record, the synced one and whether the device ran PS before. The account's data older than this build stands in only where the device left no marker. */
-function planNow(hasNotes = true) {
+/** PS 1.87: does the version this page runs bring notes of its own (approved public ones, or the developer's private ones)?
+ *  Without them an update shows nothing and lists no older versions either: it only records the version as handled
+ *  (a 1.85 device updating to a version with no notes never gets the 1.86 notes it skipped). */
+const ownNotes = () => !!bundle || privateNow().length > 0;
+function planNow(hasNotes = ownNotes()) {
   const s = vaultStore.get();
   const older = s.status === "unlocked" ? accountOlderThan(BUILT, [...s.docs.values()].map((d) => d.updatedAt)) : false;
   return whatsNewPlan({ version: runningVersion(), hasNotes, localSeen: readLocal(), syncedSeen: syncedNow(), accountOlder: older, deviceRan: deviceNow() });

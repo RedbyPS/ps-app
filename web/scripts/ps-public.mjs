@@ -77,6 +77,11 @@ function bad(n) {
  *  words), checked again like the current notes (no long dashes, no HTML, plain strings), older than the current
  *  version only, newest first, at most 20. The developer's private notes live in their own file, which this script never reads (tests/privatenotes.test.ts); the
  *  approvals file holds only what the developer approved as public words. */
+/** PS 1.87 (the developer, 9 Dec 2026): ps-version.json "listFrom" is the oldest version an update ever lists. 1.85 and 1.86
+ *  advertised Plan Today, Map time blocks, Resume with Context and Pinned smart views, which 1.87 keeps off until switched
+ *  on, so listFrom "1.87" means an update from 1.85 or 1.86 shows only the 1.87 notes: the panel, the Mac and phone update
+ *  cards and Jan's builds all take their history from here. No listFrom: no floor. */
+const HISTORY_FROM = /^\d{1,3}\.\d{1,3}$/.test(String(versions.listFrom || "")) ? String(versions.listFrom) : "0.0";
 const HISTORY_MAX = 20;   // 1.36 to 1.52 is 16 approved versions, so 20 still reaches V1.36 (the first with approved notes) until about V1.57
 /** A version's name as it is now: ps-version.json names win over the keyword typed at approval time (V1.43 was approved
  *  as "Truth" and renamed "Mystery"). Only the name, never the approved words. */
@@ -84,7 +89,7 @@ const kwOf = (p) => (versions.names || {})[p.v] || p.a.keyword || "";
 function past() {
   const num = (v) => { const [a, b] = String(v).split(".").map(Number); return a * 1000 + b; };
   return Object.entries(read(okFile, {}))
-    .filter(([v, a]) => /^\d{1,3}\.\d{1,3}$/.test(v) && v !== version && (!version || num(v) < num(version)) && a && Array.isArray(a.notes) && a.notes.length)
+    .filter(([v, a]) => /^\d{1,3}\.\d{1,3}$/.test(v) && v !== version && num(v) >= num(HISTORY_FROM) && (!version || num(v) < num(version)) && a && Array.isArray(a.notes) && a.notes.length)
     .map(([v, a]) => ({ v, a, en: clean(a.notes), ru: clean(a.notes_ru), made: madeOf(v, a) }))
     .filter((p) => p.en.length === p.a.notes.length && !bad({ en: p.en, ru: p.ru }).length)
     .sort((x, y) => num(y.v) - num(x.v)).slice(0, HISTORY_MAX);

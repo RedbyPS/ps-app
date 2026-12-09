@@ -590,5 +590,20 @@
   ],
   "by": "red",
   "shared": true
+ },
+ "1.87": {
+  "code": "04fc89b88ec1",
+  "at": "2026-12-09T14:33:23.356Z",
+  "keyword": "Hush",
+  "notes": [
+   "Plan Today, Map time blocks, Resume with Context and Pinned smart views now stay off until you turn them on in Settings, where each has a short guide.",
+   "Connecting Claude or Codex now takes two quick steps on the Dynamic Island: paste your key, then choose which one it is.",
+   "Give the Dynamic Island and the Routines widget your own text colour, save custom colours, and add rain, snow or lightning.",
+   "Every tick now plays the tick sound, including on the island and in check ins.",
+   "Progress check ins now grow out of the island and show your last, quickest and average time for the task.",
+   "If you keep going to bed late, PS checks in after your third snooze of the evening."
+  ],
+  "by": "red",
+  "shared": true
  }
 }

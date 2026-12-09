@@ -12,21 +12,22 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { EDIT_SOUNDS } from "../core/editsounds";
 import { TZ_TONES } from "../core/tzfocus";
-import { fxSfx, sfx } from "../ui/sfx";
+import { fxSfx } from "../ui/sfx";
+import { playTaskTick } from "../ui/ticksfx";
 
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const EASE = "cubic-bezier(.22,1,.36,1)";
 
 export type CrmSound = "add" | "remove" | "open" | "close" | "save" | "done" | "undone";
-export function crmSound(kind: CrmSound) {
+export function crmSound(kind: CrmSound, key: string | null = null) {
   switch (kind) {
     case "add": return fxSfx("edit-page-add", EDIT_SOUNDS["edit-page-add"]);
     case "remove": return fxSfx("edit-page-remove", EDIT_SOUNDS["edit-page-remove"]);
     case "open": return fxSfx("tz-open", TZ_TONES.open);
     case "close": return fxSfx("tz-back", TZ_TONES.back);
     case "save": return fxSfx("edit-save", EDIT_SOUNDS["edit-save"]);
-    case "done": return sfx.done();
-    case "undone": return fxSfx("edit-tick", EDIT_SOUNDS["edit-tick"]);
+    case "done": { playTaskTick(key); return; }   // PS 1.87: the Tab list's tick sound, the one setting (ui/ticksfx.ts)
+    case "undone": playTaskTick(key, { undo: true }); return fxSfx("edit-tick", EDIT_SOUNDS["edit-tick"]);
   }
 }
 
@@ -65,7 +66,7 @@ export function useRowEntry(root: RefObject<HTMLElement | null>, ids: readonly s
 
 /** A tick: the check pops and the row glows (done), or a soft tick (undone). */
 export function fxTick(row: HTMLElement | null, done: boolean) {
-  crmSound(done ? "done" : "undone");
+  crmSound(done ? "done" : "undone", row?.dataset.fx ?? null);
   if (!row || reduced()) return;
   const ck = row.querySelector<HTMLElement>(".clw-ck");
   ck?.animate([{ transform: "scale(1)" }, { transform: `scale(${done ? 1.22 : 0.86})` }, { transform: "scale(1)" }], { duration: 300, easing: EASE });

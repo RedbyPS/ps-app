@@ -47,7 +47,9 @@ function dropSprite(rgb: [number, number, number]): HTMLCanvasElement {
 type Falling = { x: Float32Array; y: Float32Array; z: Float32Array; len: Float32Array; v: Float32Array };
 type Beads = { x: Float32Array; y: Float32Array; r: Float32Array; vy: Float32Array; top: Float32Array; a: Float32Array; wob: Float32Array };
 
-export function Rain({ kind, amount, standalone = false }: { kind: RainId; amount: number; standalone?: boolean }) {
+/** PS 1.87 (views/LookFx.tsx): a small surface (the Routines widget, the island preview) tunes the drops to its size
+ *  (core/lookfx.ts fxTune) and draws fewer frames. */
+export function Rain({ kind, amount, standalone = false, tune, frameMs = FRAME_MS }: { kind: RainId; amount: number; standalone?: boolean; tune?: (s: RainSpec, h: number) => RainSpec; frameMs?: number }) {
   const cv = useRef<HTMLCanvasElement>(null), flash = useRef<HTMLDivElement>(null);
   const overlayShown = useOverlayShown();
   const shown = standalone || overlayShown;
@@ -92,6 +94,7 @@ export function Rain({ kind, amount, standalone = false }: { kind: RainId; amoun
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       spec = rainSpec(kind, amt.current, W, H);
+      if (tune) spec = tune(spec, H);
       rgb = rainRgb(canvas);
       if (spec.glass) { beads = seedBeads(spec.drops); fall = null; sprite = dropSprite(rgb); }
       else { fall = seedFalling(spec.drops); beads = null; }
@@ -174,8 +177,8 @@ export function Rain({ kind, amount, standalone = false }: { kind: RainId; amoun
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      if (now - last < FRAME_MS - 2) return;      // 60 a second at most
-      const dt = Math.min(0.05, last ? (now - last) / 1000 : FRAME_MS / 1000);
+      if (now - last < frameMs - 2) return;      // 60 a second at most (30 on a small surface)
+      const dt = Math.min(0.05, last ? (now - last) / 1000 : frameMs / 1000);
       last = now; t += dt;
       ctx.clearRect(0, 0, W, H);
       if (fall) drawFalling(fall, dt);
@@ -207,7 +210,7 @@ export function Rain({ kind, amount, standalone = false }: { kind: RainId; amoun
     const mo = new MutationObserver(() => { rgb = rainRgb(canvas); if (spec.glass) sprite = dropSprite(rgb); });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-look", "style"] });
     return () => { stop(); ro.disconnect(); mo.disconnect(); document.removeEventListener("visibilitychange", vis); mq?.removeEventListener?.("change", vis); };
-  }, [kind, shown, amount]);   // a new amount reseeds the drops
+  }, [kind, shown, amount, tune, frameMs]);   // a new amount reseeds the drops
   return (
     <div className={`tm-rain rain-${kind}`} aria-hidden="true">
       <canvas ref={cv} className="tm-rain-c" data-kind={kind} />

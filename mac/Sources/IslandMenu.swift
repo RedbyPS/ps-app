@@ -3,11 +3,13 @@ import AppKit
 // V1.58 the island's right click menu (Island.swift showMenu): the plain items run through IslandMenuTarget, and the
 // time item is IslandMinutesView, "Disappear for [30] minutes" in one row, the number changeable before choosing:
 // scroll up or down on the row to change it, or click the number and type a time (45, 1h, 1:30, 2h 15m). Enter or a
-// click on the row chooses it; Esc closes the menu. The words wait for the developer's approval (v158-island-move.md).
+// click on the row chooses it; Esc closes the menu. Closing the menu for another choice never chooses it (PS 1.87). The words wait for the developer's approval (v158-island-move.md).
 
 /** Runs a closure per menu item (NSMenu needs an Objective C target). */
 final class IslandMenuTarget: NSObject {
   var actions: [NSMenuItem: () -> Void] = [:]
+  /// What was chosen from this menu ("settings"), so a second choice from the same menu cannot undo it.
+  var chose: String?
   @objc func run(_ item: NSMenuItem) { actions[item]?() }
 }
 
@@ -34,8 +36,12 @@ final class IslandMinutesView: NSView, NSTextFieldDelegate {
     field.bezelStyle = .roundedBezel
     field.focusRingType = .none
     field.delegate = self
-    field.target = self
-    field.action = #selector(enter)
+    // PS 1.87: the field never sends an action of its own. With one, it fired when its editing ended, which happens
+    // when the menu closes for ANY choice: Settings sent the island away for the minutes shown (the developer: the island
+    // disappeared every time its settings opened, and he had to click Show it now). Return is handled below instead.
+    field.target = nil
+    field.action = nil
+    (field.cell as? NSTextFieldCell)?.sendsActionOnEndEditing = false
     field.setAccessibilityLabel("Minutes to disappear for. Scroll to change, or type a time and press Enter")
     addSubview(field)
     setAccessibilityElement(true)
@@ -92,7 +98,6 @@ final class IslandMinutesView: NSView, NSTextFieldDelegate {
     if field.frame.insetBy(dx: -2, dy: -2).contains(p) { return }
     commit()
   }
-  @objc private func enter() { commit() }
   /// The typed time, or the number shown; a time that is not one makes the error sound and keeps the menu open.
   private func commit() {
     guard let m = IslandAwayCore.parse(field.stringValue) else { NSSound.beep(); field.selectText(nil); return }
@@ -108,6 +113,10 @@ final class IslandMinutesView: NSView, NSTextFieldDelegate {
   }
   func control(_ c: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
     if sel == #selector(NSResponder.cancelOperation(_:)) { enclosingMenuItem?.menu?.cancelTracking(); return true }
+    if sel == #selector(NSResponder.insertNewline(_:)) { commit(); return true }   // Enter chooses the typed time
     return false
   }
+  /// Self test and unit test: the field's editing ends the way it does when the menu closes for another choice.
+  func endEditingForTest() { field.window?.makeFirstResponder(nil); field.abortEditing(); field.validateEditing() }
+  var fieldForTest: NSTextField { field }
 }

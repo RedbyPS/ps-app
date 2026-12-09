@@ -583,7 +583,12 @@ final class WelcomeBack {
     let ok = w.open(kind: .welcome, phase: .panel, moment: .welcomeBack, setUp: { w.m.ticks = [] }, wordsIn: {})
     guard ok else { w.m.tasks = []; activeWelcome = false; IslandQueue.shared.finish("welcome"); return }
     psLog("PS welcome back: shown, \(input.tasks.count) tasks")
-    w.m.toggle = { id in withAnimation(w.m.reduce ? nil : .easeOut(duration: 0.12)) { w.m.ticks = WelcomeBackCore.toggle(w.m.ticks, id: id, tasks: w.m.tasks) } }
+    w.m.toggle = { id in
+      let was = w.m.ticks.contains(id)
+      withAnimation(w.m.reduce ? nil : .easeOut(duration: 0.12)) { w.m.ticks = WelcomeBackCore.toggle(w.m.ticks, id: id, tasks: w.m.tasks) }
+      // PS 1.87: the Tab list's tick sound as the green tick shows (TickSound.swift); ticking it off again is silent.
+      if was != w.m.ticks.contains(id) { TickSound.shared.rowToggled(id, on: !was) }
+    }
     w.m.done = { [weak self] in self?.welcomeDone(w.m.tasks) }
     w.m.openSource = { [weak self] task in self?.requestSource(task) }
     w.m.close = { [weak self] in self?.welcomeEnd() }

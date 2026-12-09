@@ -18,6 +18,7 @@ import { isEveryDay } from "../core/repeat";
 import { inInbox, inboxMove } from "../core/aiinbox";
 import { fmtDate } from "../ui/kit";
 import { sfx } from "../ui/sfx";
+import { playTaskTick } from "../ui/ticksfx";
 import { deleteList, goToPage, listCtx, moveToList, newList, renameList, setPageOrder } from "./ListPager";
 import { taskMapActions } from "./TaskMap";
 import "./dimxlists.css";
@@ -136,7 +137,7 @@ export function DimxLists({ onOpen, onUndo, dnd }: { onOpen: () => void; onUndo:
                     const done = d ? !!d.data.done : !!c.done, title = d?.data.title ?? c.text, due = d ? d.data.due : c.due, ai = d ? d.data.ai : c.ai;
                     return (
                       <div key={c.key} className={`dl-row${done ? " done" : ""}${c.pending ? " pending" : ""}${menu?.id === c.id ? " menu-on" : ""}`} {...(dnd && !c.pending ? dnd.rowProps(c) : { "data-k": c.key })}>
-                        <button type="button" className="dx-tick" disabled={!d} onClick={() => { sfx.done(); void taskMapActions.tick(c.id, !done); }} aria-label={`${done ? "Untick" : "Tick off"}: ${title}`} title={done ? "Untick" : "Tick off"}>
+                        <button type="button" className="dx-tick" disabled={!d} onClick={() => { if (done) { playTaskTick(c.id, { undo: true }); sfx.click(); } else playTaskTick(c.id); void taskMapActions.tick(c.id, !done); }} aria-label={`${done ? "Untick" : "Tick off"}: ${title}`} title={done ? "Untick" : "Tick off"}>
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
                         </button>
                         <span className="dl-tx"><span className="dl-t">{title}</span>
