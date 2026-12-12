@@ -83,7 +83,7 @@ ok("every database function the app calls exists after the core migrations (or i
 });
 
 ok("every edge function the app calls is core or a the developer only feed's", () => {
-  const used = new Set([...calls(/functions\.invoke\("([a-z-]+)"/g), ...calls(/\/functions\/v1\/([a-z-]+)/g)]);
+  const used = new Set([...calls(/(?:functions\.invoke|invokeOwner)\("([a-z-]+)"/g), ...calls(/\/functions\/v1\/([a-z-]+)/g)]);   // cal401: invokeOwner too
   for (const f of used) assert.ok(m.functions.some((x) => x.slug === f) || m.redOnly.calls.includes(f), `the app calls the function ${f}`);
 });
 

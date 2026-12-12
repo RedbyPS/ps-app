@@ -136,7 +136,20 @@ export function carrySettings(stored: Partial<Settings> | null | undefined, patc
   if (Array.isArray(p.tmPageOrder)) p.tmPageOrder = carryPageOrder(s.tmPageOrder, p.tmPageOrder as string[], s.tmPages);
   if (Array.isArray(p.tmSecOrder)) p.tmSecOrder = carrySecOrder(s.tmSecOrder, p.tmSecOrder as string[]);
   if (Array.isArray(p.tmGroups)) p.tmGroups = carryGroups(s.tmGroups, p.tmGroups as TaskGroup[]);
+  if (isObj(p.sleepMode)) p.sleepMode = carrySleepMode(s.sleepMode, p.sleepMode);
   return p as Partial<Settings>;
+}
+
+/** The sleepMode fields core/sleepmode.ts cleanSleepMode reads (PS 1.88 adds `last`, the Lullaby chooser's pick as 1.88 test
+ *  builds kept it; it now lives in settings.lullLast, which a 1.87 save keeps, and a save that moves it out drops it here). */
+const SLEEP_KEYS = new Set(["show", "alarms", "details", "panel", "ask", "look", "lock", "wake", "ringAlways", "once", "last"]);
+/** PS 1.88: every Sleep mode save sends the whole record (core/sleepmode.ts prefsOf); a field a newer build added there
+ *  that this build cannot read goes back in. Known fields are this build's to set or drop. */
+export function carrySleepMode(stored: unknown, next: Obj): Obj {
+  if (!isObj(stored)) return next;
+  const out = { ...next };
+  for (const [k, v] of Object.entries(stored)) if (!SLEEP_KEYS.has(k) && !(k in out)) out[k] = v;
+  return out;
 }
 
 // ---------- 2. merging a list changed on an old copy ----------

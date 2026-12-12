@@ -124,7 +124,7 @@ object Receivers {
             val updated = i.action == Intent.ACTION_MY_PACKAGE_REPLACED
             val done = goAsync()
             Work.post {
-                try { MeetingReminders.restore(app); Alarms.restore(app); if (updated) Updater.cleanup(app) }
+                try { Lullaby.restore(app); MeetingReminders.restore(app); Alarms.restore(app); if (updated) Updater.cleanup(app) }
                 finally { Gym.restore(app) { done.finish() } }
             }
             Pulse.schedule(c); Quiet.sync(c); WatchService.sync(c); LiveService.sync(c); Reminds.restore(c); Fitness.restore(c); Sleep.restore(c); Remind.restore(c); Soundboard.restore(c); DayEnd.restore(c)

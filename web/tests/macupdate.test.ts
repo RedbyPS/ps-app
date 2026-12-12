@@ -30,10 +30,10 @@ ok("progress stays between 0 and 1, a bad number is dropped", () => {
   assert.equal(U.cleanMacUpdate({ state: "downloading", progress: "0.5" }).progress, undefined);
 });
 
-ok("text is cut short and notes are at most six", () => {
+ok("text is cut short and notes are at most nine", () => {
   const u = U.cleanMacUpdate({ state: "error", error: "x".repeat(900), notes: Array.from({ length: 12 }, (_, i) => `note ${i}`) });
   assert.equal(u.error!.length, 240);
-  assert.equal(u.notes!.length, 6);
+  assert.equal(u.notes!.length, 9);
   assert.equal(U.cleanMacUpdate({ state: "available", kind: "both" }).kind, undefined);
 });
 

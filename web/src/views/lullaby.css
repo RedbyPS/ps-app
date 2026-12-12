@@ -1,0 +1,85 @@
+/* PS 1.88 Lullaby: the chooser and "You slept for X" (views/Lullaby.tsx). Only transform and opacity animate, on the card
+   itself; the layer under it never moves, so the page around the card stays still. */
+.lull-layer {
+  position: fixed; inset: 0; z-index: 140; display: grid; place-items: center; padding: 16px;
+  background: color-mix(in srgb, var(--k-base, #000000) 46%, transparent);
+  animation: lull-fade .26s ease-out both;
+}
+@keyframes lull-fade { from { opacity: 0; } }
+.lull-card {
+  --lull-acc: var(--k-acc, #E7A35E);
+  position: relative; width: min(680px, 100%); max-height: calc(100dvh - 32px); overflow: auto; display: grid; gap: 14px;
+  padding: 22px 22px 18px; border-radius: 28px; color: var(--k-fg, #F3EFE8); background: var(--k-surface, #141218);
+  border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 12%, transparent);
+  box-shadow: 0 30px 90px color-mix(in srgb, #000 60%, transparent), inset 0 1px 0 color-mix(in srgb, #FFFFFF 6%, transparent);
+  transform-origin: 50% 50%; will-change: transform, opacity; contain: layout paint;
+}
+.lull-h { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.01em; text-align: center; }
+.lull-sub { justify-self: center; font-size: 15px; font-weight: 700; opacity: .82; }
+.lull-line { margin: 0; text-align: center; font-size: 15px; opacity: .86; }
+.lull-warn { color: var(--k-warn-t, #FFD58A); opacity: 1; }
+.lull-web { margin: 0; text-align: center; font-size: 13px; line-height: 1.4; opacity: .7; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* two columns with the divider */
+.lull-cols { display: grid; grid-template-columns: 1fr 1px 1fr; gap: 14px; align-items: stretch; }
+.lull-div { width: 1px; background: color-mix(in srgb, var(--k-fg, #FFFFFF) 16%, transparent); }
+.lull-col {
+  display: grid; align-content: start; gap: 10px; text-align: left; padding: 14px; border-radius: 20px; color: inherit; font: inherit;
+  background: transparent; border: 1.5px solid transparent; cursor: pointer; transition: background-color .2s, border-color .2s;
+}
+.lull-col:hover { background: color-mix(in srgb, var(--k-fg, #FFFFFF) 5%, transparent); }
+.lull-col.on { border-color: var(--lull-acc); background: color-mix(in srgb, var(--lull-acc) 10%, transparent); }
+.lull-col:focus-visible { outline: 2px solid var(--lull-acc); outline-offset: 2px; }
+.lull-col-t { font-size: 17px; font-weight: 800; }
+.lull-bul { margin: 0; padding: 0 0 0 18px; display: grid; gap: 6px; font-size: 14px; line-height: 1.35; opacity: .86; }
+.lull-bul li::marker { color: var(--lull-acc); }
+.lull-prev { display: block; width: 100%; pointer-events: none; }
+.lull-prev .slp-prev-box { border-radius: 14px; }
+
+/* the wake time */
+.lull-tabs { justify-self: center; display: inline-flex; padding: 3px; gap: 3px; border-radius: 999px; background: color-mix(in srgb, var(--k-fg, #FFFFFF) 8%, transparent); }
+.lull-tab { min-width: 92px; padding: 8px 16px; border-radius: 999px; border: 0; color: inherit; font: inherit; font-weight: 700; background: transparent; cursor: pointer; }
+.lull-tab.on { background: var(--lull-acc); color: #1A1208; }
+.lull-durs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.lull-dur { min-width: 64px; padding: 9px 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 14%, transparent); color: inherit; font: inherit; font-weight: 700; background: transparent; cursor: pointer; font-variant-numeric: tabular-nums; }
+.lull-dur.on { border-color: var(--lull-acc); background: color-mix(in srgb, var(--lull-acc) 18%, transparent); }
+.lull-at { justify-self: center; display: inline-flex; align-items: center; gap: 12px; font-weight: 700; }
+.lull-at input { font: inherit; font-size: 22px; padding: 6px 10px; border-radius: 12px; color: inherit; background: color-mix(in srgb, var(--k-fg, #FFFFFF) 8%, transparent); border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 16%, transparent); }
+
+/* the meetings */
+.lull-meets { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lull-meets li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: color-mix(in srgb, var(--k-fg, #FFFFFF) 5%, transparent); }
+.lull-mt { font-weight: 800; }
+.lull-mn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lull-ma { display: inline-flex; gap: 6px; }
+.lull-s { padding: 6px 12px; font-size: 13px; }
+.lull-s.on { border-color: var(--lull-acc); background: color-mix(in srgb, var(--lull-acc) 22%, transparent); }
+
+/* buttons */
+.lull-foot { display: flex; justify-content: center; gap: 10px; padding-top: 4px; }
+.lull-b { padding: 10px 20px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 18%, transparent); color: inherit; font: inherit; font-weight: 700; background: transparent; cursor: pointer; }
+.lull-b:hover { background: color-mix(in srgb, var(--k-fg, #FFFFFF) 8%, transparent); }
+.lull-b:disabled { opacity: .45; cursor: default; }
+.lull-go { background: var(--lull-acc); border-color: var(--lull-acc); color: #1A1208; }
+.lull-go:hover:not(:disabled) { background: color-mix(in srgb, var(--lull-acc) 88%, #FFFFFF); }
+
+/* You slept for X: the island card's style, dark and compact */
+.lull-woke { width: min(400px, 100%); background: #0B0B0E; color: #F5F1EA; border-color: color-mix(in srgb, #FFFFFF 10%, transparent); border-radius: 30px; padding: 22px; }
+.lull-nights { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 84px; align-items: end; }
+.lull-night { display: grid; grid-template-rows: 1fr auto; gap: 4px; height: 100%; justify-items: center; }
+.lull-night i { align-self: end; width: 100%; max-width: 26px; height: max(4px, var(--h)); border-radius: 8px; background: color-mix(in srgb, var(--lull-acc) 55%, transparent); }
+.lull-night.last i { background: var(--lull-acc); }
+.lull-night.none i { background: color-mix(in srgb, #FFFFFF 12%, transparent); }
+.lull-night small { font-size: 11px; opacity: .6; }
+
+@media (max-width: 520px) {
+  .lull-card { padding: 18px 14px 14px; border-radius: 24px; gap: 12px; }
+  .lull-cols { gap: 8px; }
+  .lull-col { padding: 10px; }
+  .lull-col-t { font-size: 15px; }
+  .lull-bul { font-size: 13px; padding-left: 15px; }
+  .lull-meets li { grid-template-columns: auto 1fr; }
+  .lull-ma { grid-column: 1 / -1; justify-content: flex-end; }
+}
+@media (prefers-reduced-motion: reduce) { .lull-layer { animation: none; } }

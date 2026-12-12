@@ -69,8 +69,9 @@ ok("approved history keeps long notes and the surrounding lines within the Mac c
 });
 
 ok("each version's own block stays short, one block per version, at most 20 versions", () => {
-  const long = H.cleanBlock({ version: "1.50", keyword: "K", notes: Array.from({ length: 9 }, (_, i) => `Line ${i}.`) })!;
+  const long = H.cleanBlock({ version: "1.50", keyword: "K", notes: Array.from({ length: 12 }, (_, i) => `Line ${i}.`) })!;
   assert.equal(long.notes.length, H.BLOCK_LINES);
+  assert.equal(H.BLOCK_LINES, 9, "PS 1.88: a nine line version keeps every line");
   const many = Array.from({ length: 30 }, (_, i) => blk(`1.${String(i + 10).padStart(2, "0")}`));
   assert.equal(H.cleanBlocks(many).length, H.MAX_BLOCKS);
   assert.equal(H.cleanBlocks(many)[0].version, "1.39");

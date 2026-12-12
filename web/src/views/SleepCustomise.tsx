@@ -117,13 +117,14 @@ export function SleepCustomise({ overScreen }: { overScreen?: boolean }) {
 }
 
 /** A whole sleep screen drawn at BASE_W by BASE_H and scaled down to the panel's width: what you see is the screen. */
-export function SleepPreview({ look }: { look: SleepLook }) {
+/** `min`: the smallest scale (PS 1.88 Lullaby's chooser passes a smaller one, so the clock fits a phone's narrow column). */
+export function SleepPreview({ look, min = 0.15 }: { look: SleepLook; min?: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [k, setK] = useState(0.4);
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const fit = () => setK(Math.max(0.15, el.clientWidth / BASE_W));
+    const fit = () => setK(Math.max(min, el.clientWidth / BASE_W));
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);

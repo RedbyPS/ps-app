@@ -7,7 +7,7 @@
 // which is also where the island and Welcome back play theirs.
 import { vaultStore } from "../core/vault";
 import { settingsData } from "../core/select";
-import { tickPlayed, tickSoundDecide, tickSoundOf, tickVolume, type TickWhy } from "../core/ticksound";
+import { tickPlayed, tickSoundDecide, tickSoundOf, tickVolume, undoTickKey, type TickWhy } from "../core/ticksound";
 import { tickOut, untickOut } from "./sfx";
 
 const played = new Map<string, number>();
@@ -22,4 +22,9 @@ export function playTaskTick(key: string | null, opts: { undo?: boolean; remote?
   if (why === "play") tickOut(sound, volume, key);
   else if (opts.undo && !opts.remote) untickOut(key);   // the Mac forgets it too, so a quick re-tick plays (Gate 2, 9 Dec 2026)
   return why;
+}
+/** PS 1.88 (review finding 12): an Undo went through: its tick is forgotten here and on the Mac, so the next real tick plays. */
+export function undoneTick(undoId: string, tick = false) {
+  const k = undoTickKey(undoId, tick);
+  if (k) playTaskTick(k, { undo: true });
 }

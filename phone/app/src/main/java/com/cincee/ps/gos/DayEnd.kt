@@ -60,7 +60,8 @@ object DayEnd {
         val now = System.currentTimeMillis()
         val p = plan(c)
         val done = answered(c)
-        val pageShows = WebHost.shownNow && WebHost.unlocked
+        // PS 1.88 Lullaby: nothing new comes up while a sleep is open (Lullaby.kt asks again after waking).
+        val pageShows = (WebHost.shownNow && WebHost.unlocked) || Lullaby.quiet(c, now)
         if (!p.on) { cancel(c, END_ID, "upEnd"); cancel(c, REM_ID, "upRem"); disarm(c); return }
         val wakes = mutableListOf<Long>()
         // End day now?

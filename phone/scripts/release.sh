@@ -133,7 +133,7 @@ CHANNEL="${PS_UPDATE_CHANNEL:-gsquad}"
 node -e 'const [code,name,keyword,apk,sha,size,cert,notes,hist,by,shared,channel]=process.argv.slice(1);
 let h=[];try{h=JSON.parse(hist||"[]")}catch{}
 const bad=/[\u2013\u2014<>]/;
-h=(Array.isArray(h)?h:[]).filter(x=>x&&/^\d{1,3}\.\d{1,3}$/.test(String(x.version))&&Array.isArray(x.notes)&&x.notes.length>0&&x.notes.length<=6&&x.notes.every(n=>typeof n==="string"&&n.trim()&&n.length<=220&&!bad.test(n))&&!bad.test(String(x.keyword||""))).slice(0,20).map(x=>({version:String(x.version),keyword:String(x.keyword||""),notes:x.notes.map(n=>n.trim()),...(typeof x.by==="string"&&/^[a-z][a-z0-9-]{0,30}$/.test(x.by)?{by:x.by,shared:x.shared!==false}:{})}));
+h=(Array.isArray(h)?h:[]).filter(x=>x&&/^\d{1,3}\.\d{1,3}$/.test(String(x.version))&&Array.isArray(x.notes)&&x.notes.length>0&&x.notes.length<=9&&x.notes.every(n=>typeof n==="string"&&n.trim()&&n.length<=220&&!bad.test(n))&&!bad.test(String(x.keyword||""))).slice(0,20).map(x=>({version:String(x.version),keyword:String(x.keyword||""),notes:x.notes.map(n=>n.trim()),...(typeof x.by==="string"&&/^[a-z][a-z0-9-]{0,30}$/.test(x.by)?{by:x.by,shared:x.shared!==false}:{})}));
 const o={versionCode:+code,versionName:name,keyword,apk,sha256:sha,size:+size,cert,notes,released:new Date().toISOString()};if(h.length)o.history=h;
 if(!/^[a-z][a-z0-9-]{0,30}$/.test(channel)){console.error("PS_UPDATE_CHANNEL must be gsquad or a profile name");process.exit(1)}
 if(shared==="false"&&channel==="gsquad"){console.error("A private release is never made for the G Squad channel");process.exit(1)}

@@ -18,7 +18,7 @@ await ok("parseAddress", () => {
   assert.deepEqual(M.parseAddress(null), { name: null, email: null });
   assert.equal(M.firstName("Morgan, Alex"), "Alex");
   assert.equal(M.firstName('"Alex morgan"'), "Alex");
-  assert.equal(M.firstName("person16@x.com"), null);
+  assert.equal(M.firstName("person17@x.com"), null);
 });
 
 await ok("match entries", () => {
@@ -53,8 +53,8 @@ await ok("explicit address and domain", () => {
   assert.equal(match("ops@notclient2.example"), null, "suffix must be a real subdomain");
 });
 await ok("exact address beats domain, active beats archived", () => {
-  assert.equal(match("person21@sharedco.com"), "old", "exact main email still wins");
-  assert.equal(match("person22@sharedco.com"), "new", "explicit domain beats an archived client's implicit domain");
+  assert.equal(match("person22@sharedco.com"), "old", "exact main email still wins");
+  assert.equal(match("person23@sharedco.com"), "new", "explicit domain beats an archived client's implicit domain");
 });
 await ok("strangers", () => { assert.equal(match("stranger@example.org"), null); assert.equal(match(null), null); });
 
@@ -155,7 +155,7 @@ await ok("payloads carry headers, snippet and the opening only", () => {
   const gm: L.GmailMessage = {
     id: "m1", threadId: "t1", internalDate: String(Date.parse("2026-10-14T22:27:00Z")), snippet: "Great response &#39;n&#39; &amp; more",
     labelIds: ["INBOX"],
-    payload: { headers: [{ name: "From", value: "Alex <person14@t.com>" }, { name: "Subject", value: "Re: x" }, { name: "Message-Id", value: "<person3@t.com>" }] },
+    payload: { headers: [{ name: "From", value: "Alex <person15@t.com>" }, { name: "Subject", value: "Re: x" }, { name: "Message-Id", value: "<person3@t.com>" }] },
   };
   const p = L.inboundPayload("owner1@aliasmail.example", gm);
   assert.deepEqual(Object.keys(p).sort(), ["account", "cc", "date", "from", "id", "kind", "msgId", "opening", "snippet", "subject", "threadId", "to"]);
@@ -172,7 +172,7 @@ await ok("payloads carry headers, snippet and the opening only", () => {
 await ok("the opening: new words only, never the quoted thread or signature", () => {
   const b64 = (t: string) => Buffer.from(t, "utf8").toString("base64url");
   const msg = (parts: L.GmailPart[]): L.GmailMessage => ({ id: "m", threadId: "t", payload: { mimeType: "multipart/alternative", parts } });
-  const plain = "Hi the developer,\r\n\r\nLoved the draft! Can we move the banner up? Café fonts look small.\r\n\r\nThanks,\r\nAlex\r\n\r\nOn Fri, Oct 17, 2026 at 3:00 PM the developer <person17@x.com>\r\nwrote:\r\n> old words";
+  const plain = "Hi the developer,\r\n\r\nLoved the draft! Can we move the banner up? Café fonts look small.\r\n\r\nThanks,\r\nAlex\r\n\r\nOn Fri, Oct 17, 2026 at 3:00 PM the developer <person18@x.com>\r\nwrote:\r\n> old words";
   assert.equal(L.bodyOpening(msg([{ mimeType: "text/plain", body: { data: b64(plain) } }])),
     "Hi the developer, Loved the draft! Can we move the banner up? Café fonts look small. Thanks, Alex");
   const html = "<div>Hello <b>the developer</b>,<br>Paid today &amp; thanks.</div><div class=\"gmail_quote\">On Mon ... wrote: <blockquote>secret old</blockquote></div>";

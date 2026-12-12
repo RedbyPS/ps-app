@@ -26,6 +26,11 @@ final class AlarmOutputLease {
     let level: (Route) -> Level
     let setVolume: (Route, Float) -> Bool
     let setMute: (Route, Bool) -> Bool
+    /// PS 1.88 Lullaby: every output device (with its uid) PS may mute for a Lullaby sleep. Empty: none known.
+    var outputs: () -> [Route] = { [] }
+    /// PS 1.88 Gate 2 finding 11: calls back (any queue) whenever the list of devices changes, until the returned
+    /// cancel is called. Nil: this backend cannot watch.
+    var watchOutputs: (@escaping () -> Void) -> (() -> Void)? = { _ in nil }
   }
 
   static let shared = AlarmOutputLease(backend: ProcessInfo.processInfo.environment["PS_SELFTEST"] == nil ? hardware : silent)
@@ -38,6 +43,8 @@ final class AlarmOutputLease {
   // Accessed on queue only.
   private var applied: (token: UUID, route: Route, before: Level, expected: Level)?
   private var routeWatch: (token: UUID, timer: DispatchSourceTimer)?
+  /// PS 1.88 Lullaby: work waiting for the output to be free (main thread).
+  private var idleWaiters: [() -> Void] = []
 
   init(backend: Backend) { self.backend = backend }
 
@@ -88,6 +95,10 @@ final class AlarmOutputLease {
     current = nil
     setDesired(nil)
     queue.async { [self] in restore(token) }
+    // PS 1.88: Lullaby's mute or restore that waited for this sound runs after its restore, in order on the queue.
+    let waiting = idleWaiters
+    idleWaiters = []
+    for w in waiting { queue.async(execute: w) }
   }
 
   private func setDesired(_ token: UUID?) {
@@ -193,6 +204,88 @@ final class AlarmOutputLease {
     }
   }
 
+  // MARK: PS 1.88 Lullaby (LullSystem.swift, the rules in LullCore.swift)
+  // Every output is muted while a Lullaby sleep is open and its own level from before is put back after. The reads and
+  // writes run on this queue and only while no alarm or meeting sound holds the output (a wake alarm rings through the
+  // mute: its own restore puts the mute back first, then Lullaby's restore runs, so the two never undo each other).
+
+  /// One output's level as read: nil volume or mute when the device has none.
+  struct Kept: Equatable {
+    let uid: String
+    let volume: Float?
+    let muted: Bool?
+  }
+
+  /// Runs `work` on the output queue once no sound holds the output (at once when none does). Main thread.
+  private func whenIdle(_ work: @escaping () -> Void) {
+    dispatchPrecondition(condition: .onQueue(.main))
+    if current == nil { queue.async(execute: work) } else { idleWaiters.append(work) }
+  }
+
+  /// Every output and its level now. `done` on main.
+  func lullRead(_ done: @escaping ([Kept]) -> Void) {
+    whenIdle { [self] in
+      let list = backend.outputs().map { r -> Kept in let l = backend.level(r); return Kept(uid: r.uid, volume: l.volume, muted: l.muted) }
+      DispatchQueue.main.async { done(list) }
+    }
+  }
+
+  /// Mutes these outputs (volume 0 on one whose mute cannot be set). `done` on main with the uids that are now silent.
+  func lullMute(_ uids: [String], done: @escaping ([String]) -> Void) {
+    whenIdle { [self] in
+      var ok: [String] = []
+      for r in backend.outputs() where uids.contains(r.uid) {
+        let l = backend.level(r)
+        if l.muted == true || (l.muted != nil && backend.setMute(r, true)) { ok.append(r.uid); continue }
+        if l.volume != nil, backend.setVolume(r, 0) { ok.append(r.uid) }
+      }
+      DispatchQueue.main.async { done(ok) }
+    }
+  }
+
+  /// Gate 2 finding 11: what a restore confirmed on one output, per property (true: that kept value is back, read back
+  /// from the device, or there was none to put back).
+  struct Restored: Equatable {
+    let uid: String
+    let volume: Bool
+    let muted: Bool
+  }
+  /// Puts each kept level back exactly on the output with its uid: the volume first, then the mute (an unmute never
+  /// comes at a louder level than the one kept, so it waits while the volume is not confirmed back). `done` on main with
+  /// what each output that is there confirmed; an output not there is not listed (it waits for its return). Round 2
+  /// finding 10: confirmed means read back matching; a readback that says nothing (the output went before it) is not,
+  /// so that property stays kept and is tried again when the output is back.
+  func lullRestore(_ kept: [Kept], done: @escaping ([Restored]) -> Void) {
+    whenIdle { [self] in
+      var out: [Restored] = []
+      for r in backend.outputs() {
+        guard let k = kept.first(where: { $0.uid == r.uid }) else { continue }
+        var volume = true, muted = true
+        if let v = k.volume, v.isFinite {
+          let want = min(1, max(0, v))
+          let ok: (Float?) -> Bool = { $0.map { abs($0 - want) < 0.01 } ?? false }
+          volume = ok(backend.level(r).volume) || (backend.setVolume(r, want) && ok(backend.level(r).volume))
+        }
+        if let m = k.muted {
+          muted = false
+          if volume || m { muted = backend.level(r).muted == m || (backend.setMute(r, m) && backend.level(r).muted == m) }
+        }
+        out.append(Restored(uid: r.uid, volume: volume, muted: muted))
+      }
+      DispatchQueue.main.async { done(out) }
+    }
+  }
+  /// Gate 2 finding 11: hears the device list change (a kept output coming back late) while `on`. Main thread.
+  private var outputsWatch: (() -> Void)?
+  func lullWatchOutputs(_ on: Bool, changed: @escaping () -> Void) {
+    dispatchPrecondition(condition: .onQueue(.main))
+    if on, outputsWatch == nil {
+      outputsWatch = backend.watchOutputs { DispatchQueue.main.async(execute: changed) }
+    } else if !on, let cancel = outputsWatch {
+      cancel(); outputsWatch = nil
+    }
+  }
+
   private static func same(_ a: Float, _ b: Float) -> Bool { abs(a - b) < 0.001 }
 
   private static let silent = Backend(route: { nil }, level: { _ in Level() },
@@ -224,6 +317,31 @@ final class AlarmOutputLease {
       guard uid(route.id) == route.uid else { return false }
       var value: UInt32 = value ? 1 : 0
       return write(route.id, kAudioDevicePropertyMute, &value)
+    },
+    outputs: {
+      // PS 1.88 Lullaby: every device with an output stream (never a private aggregate: macOS does not list those).
+      var a = address(kAudioHardwarePropertyDevices, scope: kAudioObjectPropertyScopeGlobal)
+      var size: UInt32 = 0
+      guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, &size) == noErr, size > 0 else { return [] }
+      var ids = [AudioObjectID](repeating: kAudioObjectUnknown, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+      guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, &size, &ids) == noErr else { return [] }
+      return ids.compactMap { id -> Route? in
+        var s = address(kAudioDevicePropertyStreams)
+        var n: UInt32 = 0
+        guard id != kAudioObjectUnknown, AudioObjectGetPropertyDataSize(id, &s, 0, nil, &n) == noErr, n > 0, let uid = uid(id) else { return nil }
+        return Route(id: id, uid: uid)
+      }
+    },
+    watchOutputs: { changed in
+      // PS 1.88 Gate 2 finding 11: the device list, while a kept level waits for its output to come back.
+      var a = address(kAudioHardwarePropertyDevices, scope: kAudioObjectPropertyScopeGlobal)
+      let q = DispatchQueue(label: "ps.lull.outputs", qos: .utility)
+      let block: AudioObjectPropertyListenerBlock = { _, _ in changed() }
+      guard AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, q, block) == noErr else { return nil }
+      return {
+        var a = address(kAudioHardwarePropertyDevices, scope: kAudioObjectPropertyScopeGlobal)
+        _ = AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, q, block)
+      }
     })
 
   private static func address(_ selector: AudioObjectPropertySelector,

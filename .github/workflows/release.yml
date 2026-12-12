@@ -105,11 +105,18 @@ jobs:
           NO_INSTALL: "1"
         run: node tools/build.mjs gsquad mac
       - name: Pack the build
+        env:
+          VERSION: ${{ needs.claim.outputs.version }}
         run: |
           set -euo pipefail
           APP=.build/gsquad/mac/build/PS.app; WEB=.build/gsquad/web/dist-ps
           [ -d "$APP" ] && [ -d "$WEB" ] || { echo "STOP: tools/build.mjs left no $APP or $WEB"; exit 1; }
-          cp web/ps-version.json "$WEB/ps-version.json"
+          # One version record ({"version","name","keyword","by"}, written once by mac/build.sh before the app took its web
+          # files): the app and the web files must carry the same one, for this version, with its keyword.
+          REC="$APP/Contents/Resources/web/ps-version.json"
+          [ -f "$REC" ] && [ -f "$WEB/ps-version.json" ] || { echo "STOP: the app or the web files have no version record"; exit 1; }
+          cmp -s "$REC" "$WEB/ps-version.json" || { echo "STOP: the app and the web files carry different version records"; exit 1; }
+          node -e 'const v = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (v.version !== process.argv[2] || !v.keyword || "names" in v) { console.error("STOP: the version record is not this release: " + JSON.stringify(v)); process.exit(1); }' "$REC" "$VERSION"
           mkdir -p pack
           # Only the approved notes (ps-public.mjs prints nothing for words the developer has not approved).
           node web/scripts/ps-public.mjs notes-text > pack/notes.txt 2>/dev/null || : > pack/notes.txt

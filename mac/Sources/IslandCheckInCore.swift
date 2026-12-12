@@ -117,10 +117,13 @@ enum CheckInCore {
   static func tBack(_ s: Double) -> Double { 1 - spring(back, s) }
 
   // ---------- dismissing ----------
-  enum Kind: String { case progress, bed }
+  /// PS 1.88: `lull` the Sleep chooser (LullIsland.swift), `woke` its "You slept for X" card.
+  enum Kind: String { case progress, bed, lull, woke, launch }   // launch: the Dynamic Orb's Unable to launch card (1.88 orbfix)
   /** Escape and a double click anywhere close the progress check-in. The bedtime check-in closes only from its two buttons
-   *  (Escape there goes back from the typing to the buttons). */
-  static func closesOnEsc(_ k: Kind) -> Bool { k == .progress }
+   *  (Escape there goes back from the typing to the buttons). PS 1.88: Escape cancels the Sleep chooser at every step and
+   *  closes the wake card, both with the bounce back; a double click closes neither (a quick double click on a choice must
+   *  never throw the chooser away). */
+  static func closesOnEsc(_ k: Kind) -> Bool { k == .progress || k == .lull || k == .woke || k == .launch }
   static func closesOnDoubleClick(_ k: Kind, clicks: Int) -> Bool { k == .progress && clicks == 2 }
 
   // ---------- the sound of going back (the existing island tones' style, made in code) ----------

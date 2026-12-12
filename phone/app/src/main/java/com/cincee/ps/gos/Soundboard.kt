@@ -500,7 +500,8 @@ object Soundboard {
             sp(c).edit().putStringSet("fired", SbClock.prune(fired + d.fired, now)).apply()
             d.ring?.let { p ->
                 val hit = runCatching { find(c, p.media) }.getOrNull()
-                if (hit == null) Plog.i("sb: a timed play's file is gone, skipped")
+                if (Lullaby.quiet(c, now)) Plog.i("sb: a timed play skipped, a Lullaby sleep is open")   // PS 1.88 (Lullaby.kt)
+                else if (hit == null) Plog.i("sb: a timed play's file is gone, skipped")
                 else ring(c, Ring(p.id, p.media, hit.second.name, p.vol, p.loop))
             }
             arm(c)

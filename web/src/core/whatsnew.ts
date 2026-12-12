@@ -19,7 +19,7 @@ import { BLOCK_LINES, displayNoteBlock } from "./notehistory.ts";
 export type WhatsNew = { version: string; keyword: string; notes: string[]; by?: string };
 export type WhatsNewStep = "show" | "record" | "quiet";
 
-/** The panel shows at most this many points (the developer: "a few bullet points"; the gate asks for 3 to 6). */
+/** The panel shows at most this many points (the developer: "a few bullet points"; the gate asked for 3 to 6; PS 1.88 has nine, see BLOCK_LINES). */
 export const MAX_POINTS = BLOCK_LINES;
 const VER = /^\d{1,3}\.\d{1,3}$/;
 

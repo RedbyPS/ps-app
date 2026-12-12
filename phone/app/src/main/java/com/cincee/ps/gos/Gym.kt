@@ -134,14 +134,25 @@ object Gym {
         var f = fired(c)
         if (r != null && r != saved) saveRing(c, r)
         if (r?.priorityBatch == true) f = f + "${r.key}:${r.at}:${r.day}"
-        when (now(c, r)) {
-            RingNow.DONE -> { Plog.i("gym: ring over (acknowledged or switched off)"); endRing(c) }
-            RingNow.MISSED -> { Plog.i("gym: rang 10 minutes unanswered, missed"); val a = ringAlarm(c); endRing(c); missed(c, r!!, a) }
-            RingNow.AGAIN -> { Plog.i("gym: Later is up, ringing again"); startRing(c, GymClock.again(r!!, now)) }
+        // PS 1.88 Lullaby (Lullaby.kt, contract D4 and D4b): while a sleep is open the gym ring, the gym reminders and the
+        // Priority 1 alarm stay quiet; alarms set at a time in Settings still ring. A gym ring kept quiet is remembered and
+        // leaves the missed gym notice after waking (below).
+        val hush = Lullaby.quiet(c, now)
+        val state = now(c, r)
+        when {
+            state == RingNow.DONE -> { Plog.i("gym: ring over (acknowledged or switched off)"); endRing(c) }
+            // Going (or waiting after Later) as the sleep began, Later's 5 minutes up inside it, or its 10 minutes over while
+            // PS was not running: it stops and never rings again; a gym ring's missed notice waits until after waking.
+            hush && r != null && LullClock.hushesRing(r.key) && state in setOf(RingNow.RINGING, RingNow.SNOOZED, RingNow.AGAIN, RingNow.MISSED) -> {
+                Plog.i("gym: ring stopped, a Lullaby sleep is open"); endRing(c); hushed(c, r)
+            }
+            state == RingNow.MISSED -> { Plog.i("gym: rang 10 minutes unanswered, missed"); val a = ringAlarm(c); endRing(c); missed(c, r!!, a) }
+            state == RingNow.AGAIN -> { Plog.i("gym: Later is up, ringing again"); startRing(c, GymClock.again(r!!, now)) }
             else -> {}
         }
         for (s in GymClock.dueNow(p, now, f, local(c))) {
             f = f + s.id
+            if (hush) { if (s.ring) hushed(c, GymRing(s.day, s.at, now)); Plog.i("gym: ${if (s.ring) "ring" else "reminder"} kept quiet, a Lullaby sleep is open ($from)"); continue }
             if (s.ring) startRing(c, GymRing(s.day, s.at, now)) else note(c, s, p!!)
             Plog.i("gym: ${if (s.ring) "ring" else if (s.nag) "nag reminder" else "reminder ${s.mins} min"} ($from)")
         }
@@ -149,9 +160,10 @@ object Gym {
         val alarm = alarms.firstOrNull()
         if (alarm != null) {
             f = f + alarm.occurrenceKey
-            startRing(c, GymClock.alarmRing(alarm, now))
-            Plog.i("gym: alarm ring ($from)")
+            if (hush && LullClock.hushesAlarm(alarm)) Plog.i("gym: Priority 1 alarm kept quiet, a Lullaby sleep is open ($from)")
+            else { startRing(c, GymClock.alarmRing(alarm, now)); Plog.i("gym: alarm ring ($from)") }
         }
+        if (!hush) afterSleep(c, p)
         sp(c).edit().putStringSet("fired", GymClock.prune(f, today())).apply()
         arm(c)
         refreshAlarmScreens()
@@ -216,13 +228,17 @@ object Gym {
     private fun hm(at: Long) = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalTime().toString().take(5)
 
     /** It rang 10 minutes and nobody answered (or another ring took over): one notification that stays, with its Yes. */
-    private fun missed(c: Context, r: GymRing, a: AlarmItem?) {
+    private fun missed(c: Context, r: GymRing, a: AlarmItem?, slept: Boolean = false) {
         if (!can(c)) return
         val alarm = r.key != GymClock.GYM
         val n = Notification.Builder(c, NOTE)
             .setSmallIcon(R.drawable.ic_stat_ps).setColor(colour(a?.accent, GOLD))
             .setContentTitle(if (alarm) "Missed alarm" else "Missed gym alarm")
-            .setContentText(if (alarm) "${a?.title ?: "Alarm"} at ${hm(r.at)}. It rang for 10 minutes." else "Gym at ${hm(r.at)}. It rang for 10 minutes.")
+            .setContentText(when {
+                alarm -> "${a?.title ?: "Alarm"} at ${hm(r.at)}. It rang for 10 minutes."
+                slept -> "Gym at ${hm(r.at)}. It stayed quiet while you slept."   // PS 1.88 Lullaby: it never rang
+                else -> "Gym at ${hm(r.at)}. It rang for 10 minutes."
+            })
             .setCategory(Notification.CATEGORY_REMINDER)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(Notifier.openIntent(c, if (alarm) "list" else "fitness", 3105))
@@ -232,6 +248,19 @@ object Gym {
             .build()
         if (!alarm) sp(c).edit().putString("noteDay", r.day).putLong("noteAt", r.at).apply()
         nm(c).notify(missedId(r.key), n)
+    }
+    /** PS 1.88 Lullaby: a gym ring the sleep kept quiet, remembered (the newest; one gym ring a day) for afterSleep. */
+    private fun hushed(c: Context, r: GymRing) {
+        if (r.key != GymClock.GYM) return   // the Priority 1 alarm leaves no notice; its tasks are still in the list
+        sp(c).edit().putString("lullDay", r.day).putLong("lullAt", r.at).apply()
+    }
+    /** After waking: the usual missed gym notice for the ring the sleep kept quiet, unless that day was acknowledged
+     *  meanwhile (on the Mac, say), the gym was switched off, or its time moved. */
+    private fun afterSleep(c: Context, p: GymPlan?) {
+        val day = sp(c).getString("lullDay", null) ?: return
+        val at = sp(c).getLong("lullAt", 0)
+        sp(c).edit().remove("lullDay").remove("lullAt").apply()
+        if (LullClock.missedAfter(p, day, at, local(c))) { Plog.i("gym: missed notice for the ring kept quiet in the sleep"); missed(c, GymRing(day, at, at), null, slept = true) }
     }
     private fun colour(hex: String?, def: String) = runCatching { Color.parseColor(hex ?: def) }.getOrDefault(Color.parseColor(def))
 

@@ -666,7 +666,7 @@ enum UpdaterSelfTest {
             check("shows-the-notes", s.contains("Fictional note one. + Fictional note two."), s)
             check("update-now-and-later", s.hasSuffix("Update now + Later"), s)
             check("window-fits-the-notes", u.window.frame.height > UpdateUI.cardSize.height, "\(Int(u.window.frame.height))")
-            SelfTest.snap(u.web, "\(dir)/popup-offer.png") {
+            SelfTest.snap(u.web, "\(dir)/popup-offer.png") { nineLines(u) {
               Protected.simulate(front: true, signal: false)
               later(0.3) {
                 check("steps-aside-for-1password-or-signal", !u.window.isVisible)
@@ -676,6 +676,55 @@ enum UpdaterSelfTest {
                   click(u.web, u.window, "#ask:not(.off) [data-id=later]") { _ in
                     later(0.8) { afterLater(u) }
                   }
+                }
+              }
+            } }
+          }
+        }
+      }
+    }
+    /// PS 1.88: the developer approved nine What's new lines; the card shows all nine (it cut at six, so the three Dynamic Orb lines
+    /// never showed). This build's own approved lines from its web files, through the same cleaning as a signed note
+    /// (UpdateManifest.cleanNotes, a tenth line added to prove the cap), into the card as Updater.swift offers them. Every
+    /// line is there word for word, the card fits its window and the window fits the screen, the list scrolls inside the
+    /// card with a fade at the edge that has more, and scrolled to the end the last line is whole (never cut mid line).
+    func nineLines(_ u: UpdateUI, _ then: @escaping () -> Void) {
+      print("UPDATE NINE LINES CHECK:")
+      let v = SelfTest.runningWebVersion(), approved = SelfTest.bundledNotes(v) ?? []
+      check("nine-approved-lines-in-the-web-files", approved.count == 9, "V\(v): \(approved.count) lines")
+      let cleaned = UpdateManifest.cleanNotes(approved + ["A tenth line that must never show."])
+      check("signed-note-keeps-nine", cleaned == Array(approved.prefix(9)), "\(cleaned.count)")
+      u.call("offer", ["title": "Update available · V\(v)", "sub": "New app build · 12 MB", "notes": cleaned] as [String: Any])
+      later(0.9) {
+        let probe = "(function(){var ul=document.getElementById('notes'),c=document.getElementById('card'),li=[...ul.querySelectorAll('li')];" +
+          "var u=ul.getBoundingClientRect(),cr=c.getBoundingClientRect();" +
+          "return JSON.stringify({n:li.length,t:li.map(e=>e.textContent),tall:ul.classList.contains('tall'),sh:ul.scrollHeight,ch:ul.clientHeight," +
+          "fb:ul.classList.contains('fade-bottom'),ft:ul.classList.contains('fade-top'),cardBottom:cr.bottom,vh:innerHeight," +
+          "rowBottom:document.querySelector('#ask').getBoundingClientRect().bottom,ulBottom:u.bottom,cardH:cr.height})})()"
+        js(u.web, probe) { r in
+          let o = (r as? String).flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] } ?? [:]
+          let texts = o["t"] as? [String] ?? []
+          let num = { (k: String) in (o[k] as? NSNumber)?.doubleValue ?? -1 }
+          check("card-lists-all-nine", texts == cleaned && texts.count == 9, "\(texts.count) lines")
+          check("no-tenth-line", !texts.contains { $0.contains("tenth line") })
+          let screenH = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame.height
+          check("card-fits-its-window", num("cardBottom") <= num("vh") + 0.5 && num("rowBottom") <= num("cardBottom") + 0.5, "card \(num("cardBottom")) window \(num("vh"))")
+          check("window-fits-the-screen", u.window.frame.height <= min(640, screenH), "\(Int(u.window.frame.height)) of \(Int(screenH))")
+          let scrolls = num("sh") > num("ch") + 1
+          check("long-list-scrolls-inside-with-fade", !scrolls || (o["tall"] as? Bool == true && o["fb"] as? Bool == true && o["ft"] as? Bool == false),
+                "scroll \(num("sh")) of \(num("ch")) tall=\(o["tall"] ?? "?") fade=\(o["fb"] ?? "?")")
+          print("  nine lines: list \(Int(num("sh"))) px, shown \(Int(num("ch"))) px, card \(Int(num("cardH"))) px, window \(Int(u.window.frame.height)) pt, scrolls \(scrolls)")
+          SelfTest.snap(u.web, "\(dir)/popup-nine-top.png") {
+            js(u.web, "(function(){var ul=document.getElementById('notes');ul.style.scrollBehavior='auto';ul.scrollTop=ul.scrollHeight;ul.dispatchEvent(new Event('scroll'));return 1})()") { _ in
+              later(0.4) {
+                let end = "(function(){var ul=document.getElementById('notes'),u=ul.getBoundingClientRect(),l=ul.lastElementChild.getBoundingClientRect();" +
+                  "return JSON.stringify({lastBottom:l.bottom,ulBottom:u.bottom,lastTop:l.top,ulTop:u.top,ft:ul.classList.contains('fade-top'),fb:ul.classList.contains('fade-bottom')})})()"
+                js(u.web, end) { r2 in
+                  let e = (r2 as? String).flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] } ?? [:]
+                  let n2 = { (k: String) in (e[k] as? NSNumber)?.doubleValue ?? -1 }
+                  check("last-line-whole-at-the-end", n2("lastBottom") <= n2("ulBottom") + 0.5 && n2("lastTop") >= n2("ulTop") - 0.5, "line \(n2("lastTop"))..\(n2("lastBottom")) list ..\(n2("ulBottom"))")
+                  check("fade-moves-to-the-top-at-the-end", !scrolls || (e["ft"] as? Bool == true && e["fb"] as? Bool == false))
+                  SelfTest.snap(u.web, "\(dir)/popup-nine-end.png") { then() }
                 }
               }
             }

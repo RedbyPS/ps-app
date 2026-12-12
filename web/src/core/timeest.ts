@@ -430,6 +430,12 @@ export function nameWords(title: string): string[] {
     .split(/\s+/).filter((w) => w && !STOP.has(w)).map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
 }
 export const nameKey = (title: string) => nameWords(title).join(" ");
+/** PS 1.88 (review finding 9): the same words, but letters and digits of every script are kept (nameWords keeps only a to z and
+ *  0 to 9, so "Письмо 1" and "Тренировка 1" were both "1"). An ASCII title gives exactly nameKey. Used by the check-ins' history. */
+export function nameKeyAll(title: string): string {
+  return String(title || "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/).filter((w) => w && !STOP.has(w)).map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w)).join(" ");
+}
 function bigrams(s: string): Map<string, number> {
   const m = new Map<string, number>();
   const t = ` ${s} `;

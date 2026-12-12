@@ -55,7 +55,7 @@ import type { MomentOpen } from "../core/phoneisland";
 import { navItems, type NavId, type NavItem, type Pt } from "./navitems";
 import "./launch.css";
 import { closeLaunched, launch } from "./launch";
-import { goToSleep } from "../sleepmode/engine";
+import { sleepPressed, lullNow } from "../sleepmode/lullaby";
 import { sleepModeOf } from "../core/sleepmode";
 import { openWhatsNew } from "../views/WhatsNew";
 
@@ -299,7 +299,7 @@ export function GosLayer() {
     seen.current.set(sel, v);
     return v;
   };
-  const navList = () => navItems({ red, has, show: (id) => (id === "sleep" ? sleepModeOf(settingsData(s)).show : true) });
+  const navList = () => navItems({ red, has, show: (id) => (id === "sleep" ? sleepModeOf(settingsData(s)).show : true), asleep: !!lullNow() });
   // Launch an item full screen out of its spot (gos/launch.ts). A screen the menu opened before steps aside first.
   const navLaunch = (id: NavId, at: Pt, size: number) => {
     primeSfx();
@@ -308,7 +308,7 @@ export function GosLayer() {
       if (settingsOpen && id !== "settings") openSettings(null);
       if (id !== "clients" && clientsIsOpen()) closeClients();
       if (id !== "gym" && fitPop.get() === "open") fitPop.min();   // a workout steps aside to its bubble, like an app to the background
-      if (id === "sleep") { launch(at, size, () => { void goToSleep(); }, "none"); return; }
+      if (id === "sleep") { launch(at, size, () => { sleepPressed(from); }, "none"); return; }   // PS 1.88 Lullaby: the chooser, or Wake up
       if (id === "dnd") {
         const btn = () => document.querySelector<HTMLElement>(".gos-menu-dnd .dnd-btn");
         const wasOn = !!document.querySelector(".gos-menu-dnd .dnd-btn.on");

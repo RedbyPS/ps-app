@@ -4,9 +4,12 @@ import { calStatus } from "./core/calstatus";
 import { localReminderAccess } from "./core/localcal";
 import { localCalConnected } from "./calrefresh";
 import { meetingCalendarEvents } from "./core/meetingselect";
-import { macMeetingFire, meetingDismissExpires, meetingSignalMessages, readMeetingDismiss, readMeetingFire, reminderEvents, reminderPlan, type MeetingDismiss, type MeetingFire, type MeetingReminderPlan } from "./core/meetingreminder";
+import { macMeetingFire, meetingDismissExpires, meetingSignalMessages, phoneSleepPlan, readMeetingDismiss, readMeetingFire, reminderEvents, reminderPlan, type MeetingDismiss, type MeetingFire, type MeetingReminderPlan } from "./core/meetingreminder";
 import { settingsData } from "./core/select";
 import { put, remove, vaultStore, type Snapshot } from "./core/vault";
+import { lullMeetUntil, lullQuiet, skipNow } from "./core/lullaby";
+import { fitnessNow } from "./fitness/store";
+import "./sleepmode/hush";
 
 type Post = (message: object) => void;
 const MAC_LEASE_MS = 90_000;
@@ -29,12 +32,28 @@ export function meetingReminderMessage(message: Record<string, unknown>) {
 
 const accountOf = (s: Snapshot) => s.status === "unlocked" && s.role === "owner" && s.userId !== "dev" ? s.userId : null;
 
+/** The calendar events this device reminds from (the Mac's own calendar only with its access). */
+export function meetingEventsFor(s: Snapshot, device: "mac" | "phone" | "web") {
+  const st = settingsData(s);
+  const includeLocal = device !== "mac" || localReminderAccess(st.macCalendar, localCalConnected());
+  return accountOf(s) ? meetingCalendarEvents(s, includeLocal) : [];
+}
 export function currentMeetingPlan(s: Snapshot, now: number, device: "mac" | "phone" | "web", autoOpen = false): MeetingReminderPlan {
   const st = settingsData(s);
   const account = accountOf(s);
-  const includeLocal = device !== "mac" || localReminderAccess(st.macCalendar, localCalConnected());
-  const events = account ? meetingCalendarEvents(s, includeLocal) : [];
-  return reminderPlan(account, reminderEvents(events, st, now), st, device, now, autoOpen, !lowPower.asleep("alarms"));
+  const events = meetingEventsFor(s, device);
+  // PS 1.88 Lullaby: the meetings answered "okay to miss" drop out while the sleep is open (D3), and every reminder
+  // waits until the wake time (D4).
+  const open = fitnessNow().prefs.sleepOpen;
+  return reminderPlan(account, reminderEvents(events, st, now, skipNow(open, now)), st, device, now, autoOpen, !lowPower.asleep("alarms") && !lullQuiet(open, now));
+}
+/** Gate 2 round 2 (Astra 6): what the GrapheneOS phone's native layer keeps (core/meetingreminder.ts phoneSleepPlan). During
+ *  a sleep the non skipped schedule stays in it with the wake time as its cutoff, so a phone whose web layer is closed
+ *  still rings a meeting at or after the wake time. The page's own cards and the Mac keep currentMeetingPlan. */
+export function nativePhonePlan(s: Snapshot, now: number) {
+  const st = settingsData(s);
+  const open = fitnessNow().prefs.sleepOpen;
+  return phoneSleepPlan(accountOf(s), reminderEvents(meetingEventsFor(s, "phone"), st, now, skipNow(open, now)), st, now, !lowPower.asleep("alarms"), lullMeetUntil(open, now));
 }
 
 async function signalId(kind: "meetfire" | "meetdismiss", account: string, id: string) {
@@ -124,7 +143,7 @@ function makeAdapter(device: "mac" | "phone", post: Post, visible: () => boolean
     lastSenderPlan = plan;
     if (!account) handed.clear();
     // A normal phone lock keeps only the sealed schedule. A headless sync can briefly open that same account.
-    const message = device === "phone" && !account ? { type: "meetingReminderLocked", version: 1 } : plan;
+    const message = device === "phone" && !account ? { type: "meetingReminderLocked", version: 1 } : device === "phone" ? nativePhonePlan(s, now) : plan;
     const json = JSON.stringify(message);
     // The Mac refuses stale plans. Renew the in-memory lease without asking a calendar or the vault server.
     const lease = device === "mac" && native && plan.enabled && plan.events.length > 0;

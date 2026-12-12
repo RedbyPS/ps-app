@@ -31,7 +31,18 @@ final class AutoReboot {
   private var conn: NSXPCConnection?
   private var timer: Timer?
   /// The helper's last status (see RebootdXPC.status), empty until it answered.
-  private(set) var helper: [String: Any] = [:]
+  private(set) var helper: [String: Any] = [:] { didSet { helperAt = Date() } }
+  /// PS 1.88 Gate 2 finding 1: when `helper` was last set (a status read after an unlock is the only one LullSystem trusts).
+  private(set) var helperAt = Date.distantPast
+  /// PS 1.88 Gate 2 finding 1: minutes left on the helper's running countdown toward a restart (its deadline, Postpone
+  /// included), from a status read after `after`; nil when it is not counting (unlocked, Before First Unlock, already
+  /// restarted in this boot, Off or Watch only) or nothing that fresh is known.
+  func helperLeftMin(nowMs: Double, after: Date) -> Double? {
+    let h = helper
+    guard helperAt > after, (h["counting"] as? Bool) == true, (h["effectiveMode"] as? String) == "active",
+          (h["session"] as? String) != "unlocked", let dl = (h["deadline"] as? NSNumber)?.doubleValue, dl.isFinite else { return nil }
+    return (dl * 1000 - nowMs) / 60_000
+  }
   private(set) var lastError: String?
   /// Called just before PS opens Login Items in System Settings (Set up, Open it again): main.swift puts
   /// the Tab list away first, or the page opened underneath it.
@@ -591,11 +602,18 @@ final class AutoReboot {
   /// Sends the developer's settings. A pending 5 minute test in the helper is kept unless `testOnce` says otherwise.
   /// PS 1.80: what the helper gets. The person's own settings, or while Travel mode is on, Active with the shorter
   /// timer (TravelCore.effective). The helper's code is unchanged: it only ever sees ordinary settings.
-  var effective: (mode: String, minutes: Int) { TravelCore.effective(mode: mode, minutes: minutes, travel: Travel.stateNow()) }
+  /// PS 1.88: a Lullaby sleep's longer timer goes under Travel mode's (LullSystem.rebootMinutes; only while Active), so
+  /// Travel mode's shorter timer still wins. The helper still only sees settings. Gate 2 finding 1: it can be under the
+  /// person's own minutes while locked, to start an older countdown again from now (the restart only ever comes later).
+  var effective: (mode: String, minutes: Int) {
+    TravelCore.effective(mode: mode, minutes: LullSystem.shared.rebootMinutes(mode: mode, minutes: minutes), travel: Travel.stateNow())
+  }
 
   func push(testOnce: Bool? = nil) {
     // PS 1.80: a waiting test is kept only while Travel mode leaves the settings as they are (TravelCore.keepsPendingTest).
-    let t = testOnce ?? (TravelCore.keepsPendingTest(mode: mode, minutes: minutes, travel: Travel.stateNow()) && ((helper["testOnce"] as? Bool) ?? false))
+    // PS 1.88: never while a Lullaby sleep stretches the timer either (a waiting 5 minute test would make it 5 minutes).
+    let t = testOnce ?? (TravelCore.keepsPendingTest(mode: mode, minutes: minutes, travel: Travel.stateNow())
+      && LullSystem.shared.rebootMinutes(mode: mode, minutes: minutes) == minutes && ((helper["testOnce"] as? Bool) ?? false))
     let eff = effective
     let cfg: [String: Any] = ["mode": eff.mode, "minutes": eff.minutes, "testOnce": t]
     guard let data = try? JSONSerialization.data(withJSONObject: cfg), let p = proxy({ [weak self] e in self?.failed(e) }) else { changed(); return }
@@ -606,10 +624,24 @@ final class AutoReboot {
         self.heard(s)   // V1.54: it answered, so an old miss no longer holds (it did, until the next once a minute ask)
         self.helper = s
         let took = s["mode"] as? String == eff.mode && (s["minutes"] as? Int) == eff.minutes
-        psLog("reboot: settings \(took ? "sent" : "refused by the helper"): \(eff.mode) \(eff.minutes) min\(eff != (self.mode, self.minutes) ? " (Travel mode)" : "")\(t ? " (next countdown 5 min test)" : "")")
+        let why = Travel.stateNow().on && eff != (self.mode, self.minutes) ? " (Travel mode)" : eff != (self.mode, self.minutes) ? " (Lullaby sleep)" : ""
+        psLog("reboot: settings \(took ? "sent" : "refused by the helper"): \(eff.mode) \(eff.minutes) min\(why)\(t ? " (next countdown 5 min test)" : "")")
         self.changed()
       }
     }
+  }
+
+  /// PS 1.88 Gate 2 round 2 finding 1: the helper's countdown starts again from now while it keeps exactly the settings it
+  /// has (LullAction.renewReboot: a Lullaby sleep in an older lock period, when the minutes it keeps cannot grow, at the
+  /// 72 h most). Any change of settings starts the helper's countdown again, so it gets one minute less and then its
+  /// settings again, both sent at once on the same connection (delivered in order): what it keeps never changes.
+  func renewCountdown() {
+    let eff = effective
+    guard !IS_TEST_COPY, eff.mode == "active", AutoReboot.minuteRange.contains(eff.minutes - 1),
+          let data = try? JSONSerialization.data(withJSONObject: ["mode": eff.mode, "minutes": eff.minutes - 1, "testOnce": false] as [String: Any]),
+          let p = proxy({ [weak self] e in self?.failed(e) }) else { return }
+    p.setConfig(data) { _ in }
+    push()
   }
 
   /// What the running helper understands (RebootdIDs.proto): 1 for a helper from V1.23 to V1.27.

@@ -43,7 +43,7 @@ ok("plain names, Apple style: no description, no dashes, short; the developer's 
   const names = M.TOP_MENU.map((m) => m.label);
   assert.ok(names.includes("Network") && names.includes("Clear clipboard"));
   assert.deepEqual(names, ["AFK timer", "Morning brief", "End day", "Network", "Activity monitor", "Volume mixer", "Low power mode", "Clear clipboard",
-    "Do Not Disturb", "Second Computer", "Remote screen", "Tab overlay", "Security", "Lock"]);
+    "Do Not Disturb", "Second Computer", "Remote screen", "Sleep", "Tab overlay", "Security", "Lock"]);   // PS 1.88 Lullaby: Sleep
 });
 ok("PS 1.72: The G Squad is out of the menu, its own button right after the menu's, named as Jan wrote it", () => {
   assert.ok(!M.TOP_MENU.some((m) => m.id === ("gsquad" as never) || m.sel === ".gs-btn"), "no G Squad row");

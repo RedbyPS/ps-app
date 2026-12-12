@@ -21,6 +21,7 @@ import { okLevel } from "./alarmsound.ts";
 import { planList, ringMs, ringWantsList, type PlanList } from "./alarmlist.ts";
 import { SENTRY_SPOT_DEF, okSpot, sleepSentry, type RestartFacts, type SentryPrefs, type SentrySpot, type SleepSentry } from "./sentry.ts";
 import { cleanOnce, onceChoose, ONCE_NOTES, type OnceChoice, onceLine, onceRing, onceTimes, onceView, onceWords, type AlarmOnce } from "./alarmonce.ts";
+import { cleanLast, type LullLast } from "./lullaby.ts";
 import { WAKE_DEF, cleanTimer, cleanWake, countdownLine, okStyle, okWakeIn, styleOf, wakeInAt, wakeInChoices, type SleepTimer, type WakePrefs, type WakeStyle } from "./sleepwake.ts";
 
 /** at: "HH:MM" on this device's clock; V1.43 style: how it wakes you (the light); V1.47 sound: what it plays (AlarmSound). */
@@ -42,11 +43,12 @@ export interface SleepModePrefs {
   wake?: WakePrefs;        // V1.43: the wake styles' settings (core/sleepwake.ts)
   ringAlways?: boolean;    // V1.47: alarms ring at their time even when Sleep mode is off (Mac and phone). Default on.
   once?: AlarmOnce | null; // PS 1.65 Just tomorrow: the next morning only, moved or skipped (core/alarmonce.ts). The main alarms are untouched.
+  last?: LullLast;         // PS 1.88 Lullaby: the chooser's last pick (core/lullaby.ts), pre selected next time
 }
-export interface SleepModeView { show: boolean; alarms: SleepAlarm[]; details: boolean; panel: number; ask: boolean; look: SleepLook; lock: boolean; wake: WakePrefs; ringAlways: boolean; once: AlarmOnce | null }
+export interface SleepModeView { show: boolean; alarms: SleepAlarm[]; details: boolean; panel: number; ask: boolean; look: SleepLook; lock: boolean; wake: WakePrefs; ringAlways: boolean; once: AlarmOnce | null; last?: LullLast }
 /** The whole settings record from the view, for a save (a save replaces sleepMode, so every field goes every time). */
 export function prefsOf(v: SleepModeView): SleepModePrefs {
-  return { show: v.show, alarms: v.alarms, details: v.details, panel: v.panel, ask: v.ask, look: v.look, lock: v.lock, wake: v.wake, ringAlways: v.ringAlways, once: v.once };
+  return { show: v.show, alarms: v.alarms, details: v.details, panel: v.panel, ask: v.ask, look: v.look, lock: v.lock, wake: v.wake, ringAlways: v.ringAlways, once: v.once, ...(v.last ? { last: v.last } : {}) };
 }
 
 // ---------- the sleep screen's look (V1.42, the developer: "I want everything to be very customisable on the sleep screen") ----------
@@ -247,6 +249,8 @@ export function cleanSleepMode(v: unknown): SleepModePrefs {
   if (o.look !== undefined && o.look !== null) out.look = cleanLook(o.look);
   if (o.once !== undefined) out.once = cleanOnce(o.once);
   if (o.wake !== undefined && o.wake !== null) out.wake = cleanWake(o.wake);
+  const last = cleanLast(o.last);
+  if (last) out.last = last;
   if (o.panel !== undefined && Number.isFinite(Number(o.panel))) out.panel = Math.max(PANEL_MIN, Math.min(PANEL_MAX, Math.round(Number(o.panel))));
   if (Array.isArray(o.alarms)) {
     const seen = new Set<string>();
@@ -285,7 +289,7 @@ export async function persistMacOnce(choice: OnceChoice, at: number, tz: string,
 /** The settings with their defaults filled in. */
 export function sleepModeOf(st: { sleepMode?: SleepModePrefs | null } | null | undefined): SleepModeView {
   const p = cleanSleepMode(st?.sleepMode);
-  return { show: p.show !== false, alarms: p.alarms ?? [], details: p.details === true, panel: p.panel ?? PANEL_DEF, ask: p.ask !== false, look: p.look ?? cleanLook(null), lock: p.lock !== false, wake: p.wake ?? { ...WAKE_DEF }, ringAlways: p.ringAlways !== false, once: p.once ?? null };
+  return { show: p.show !== false, alarms: p.alarms ?? [], details: p.details === true, panel: p.panel ?? PANEL_DEF, ask: p.ask !== false, look: p.look ?? cleanLook(null), lock: p.lock !== false, wake: p.wake ?? { ...WAKE_DEF }, ringAlways: p.ringAlways !== false, once: p.once ?? null, ...(p.last ? { last: p.last } : {}) };
 }
 /** A new alarm id (short, unique enough inside one list of five). */
 export function newAlarmId(now = Date.now(), rnd = Math.random()): string { return `a${now.toString(36)}${Math.floor(rnd * 1296).toString(36)}`; }

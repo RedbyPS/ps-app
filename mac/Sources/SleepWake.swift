@@ -172,6 +172,8 @@ enum SleepFonts {
 final class SleepDial: NSView {
   var look = SleepPlanN.Look()
   var dark = false, ringing = false, calm = false
+  /// PS 1.88: a fixed moment to draw (the Lullaby chooser's preview in the self test's frames); nil: the real time.
+  var at: Date?
   var fontFor: (CGFloat) -> NSFont = { NSFont.systemFont(ofSize: $0) }
   override var isFlipped: Bool { false }
   override func draw(_ dirty: NSRect) {
@@ -207,7 +209,7 @@ final class SleepDial: NSView {
       line.lineWidth = (major ? 2.6 : 1) * u; line.lineCapStyle = .round
       col(L.tickInk, major ? 0.95 : 0.5).setStroke(); line.stroke()
     }
-    let now = Date(), cal = Calendar.current
+    let now = at ?? Date(), cal = Calendar.current
     let ms = Int((now.timeIntervalSince1970 * 1000).truncatingRemainder(dividingBy: 1000))
     let ang = SleepRules.handAngles(hour: cal.component(.hour, from: now), minute: cal.component(.minute, from: now), second: cal.component(.second, from: now), ms: ms, sweep: L.hand == "sweep" && !calm)
     let handCol = ringing && !dark ? SleepScreen.glow(0.96) : col(L.handInk, 1)

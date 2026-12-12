@@ -551,6 +551,27 @@ final class Sentry: NSObject {
     psLog("PS sentry: asked from Sleep mode")
     start(p, sleep: h)
   }
+  /// PS 1.88 Lullaby (LullSystem.swift): an AI Yes sleep lost mains power and no Sleep mode screen is up. The usual engage
+  /// (every refusal as from the AI button), with the plan LullSystem made: the person's lid setting, no battery stop and
+  /// the stretched restart. Main thread; whether it engaged shows in `engaged`.
+  func startForLull(_ p: SentryPlanN) {
+    dispatchPrecondition(condition: .onQueue(.main))
+    psLog("PS sentry: asked by a Lullaby sleep (AI Yes, on battery)")
+    start(p)
+  }
+  /// PS 1.88 Gate 2 finding 6: the Lullaby sleep this Sentry mode was engaged for has ended (its wake time, Wake up on any
+  /// device, or AI no longer Yes). The no battery stop exception ends with it: the person's own battery stop is back and is
+  /// checked at once (at or under it, the usual battery stop: the real lock screen, then the end). The cover, the lock,
+  /// the lid and the restart if not unlocked stay exactly as they are. A Sentry mode the person started is not touched.
+  /// Main thread. Returns the new plan when it changed.
+  @discardableResult func lullEnded() -> SentryPlanN? {
+    dispatchPrecondition(condition: .onQueue(.main))
+    guard engaged, let p = SentryRules.afterLull(plan) else { return nil }
+    plan = p
+    psLog("PS sentry: the Lullaby sleep it was engaged for has ended, the battery stop is back (\(p.lowStop ? "\(p.lowPct)%" : "never"))")
+    checkPower()
+    return p
+  }
   /// V1.52: Sleep mode's Wake up, Esc, Customise, Settings or the page while protected: the real lock screen.
   func leaveFromSleep(_ sleepWhy: String) {
     dispatchPrecondition(condition: .onQueue(.main))
@@ -593,11 +614,13 @@ final class Sentry: NSObject {
     // Restart if not unlocked (opt out, default 8 h): the helper restarts the Mac unless a real unlock comes first.
     stopRestartWatch()
     restartArmed = false
-    if plan.restartH == 0 { SentryLid.shared.cancelRestart() }   // engaged from an unlocked Mac: nothing older stays armed
-    if plan.restartH > 0 {
+    // PS 1.88: an AI Yes Lullaby sleep gives its own stretched seconds (LullSystem.swift); else the hours as always.
+    let restartAfter = plan.restartSecs ?? TimeInterval(plan.restartH) * 3600
+    if restartAfter <= 0 { SentryLid.shared.cancelRestart() }   // engaged from an unlocked Mac: nothing older stays armed
+    if restartAfter > 0 {
       restartArmed = true
-      SentryLid.shared.armRestart(after: TimeInterval(plan.restartH) * 3600)
-      psLog("PS sentry: restart if not unlocked armed (\(plan.restartH) h, helper deadline \(SentryLid.shared.restartDeadline == nil ? "none" : "set"))")
+      SentryLid.shared.armRestart(after: restartAfter)
+      psLog("PS sentry: restart if not unlocked armed (\(Int(restartAfter / 60)) min, helper deadline \(SentryLid.shared.restartDeadline == nil ? "none" : "set"))")
     }
     let flag = currentFlag()
     let url = Sentry.flagURL, sys = self.sys

@@ -104,6 +104,7 @@ export interface OpenSleep {
   brk?: { from: string; until: string; dev: "mac" | "phone" | "web" } | null;
   breaks?: { start: string; end: string }[] | null;
   timer?: { at: string; mins: number; style: "chime" | "sunrise" | "alert" | "wave" | "white" | "strobe" | "light" | "loud" } | null;   // V1.43 "Wake me up in"
+  lull?: import("./lullaby").Lull | null;   // PS 1.88 Lullaby (core/lullaby.ts): the mode, wake time, AI answer and silenced meetings. Absent: a classic sleep
 }
 export interface FitPrefs {
   style?: FitStyle;

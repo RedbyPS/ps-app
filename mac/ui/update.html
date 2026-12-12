@@ -62,7 +62,14 @@
   /* V1.52: an update across several versions lists each version's notes under its name, newest first; the list
      scrolls smoothly inside the card when it is long. */
   .notes.grouped { max-height: 250px; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; padding-right: 4px; }
-  .notes.grouped::-webkit-scrollbar { width: 4px; } .notes.grouped::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 2px; }
+  /* PS 1.88: up to nine lines of one version. The card grows with them up to 300px of notes, then the list scrolls inside
+     the card the same way, so a line is never cut at the card's edge (the window is at most 640 points tall). */
+  .notes.tall { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; padding-right: 4px; }
+  .notes.grouped::-webkit-scrollbar, .notes.tall::-webkit-scrollbar { width: 4px; }
+  .notes.grouped::-webkit-scrollbar-thumb, .notes.tall::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 2px; }
+  /* A soft fade at an edge with more lines past it. */
+  .notes.fade-top, .notes.fade-bottom { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft, 0px), #000 calc(100% - var(--fb, 0px)), transparent 100%); }
+  .notes.fade-top { --ft: 14px; } .notes.fade-bottom { --fb: 18px; }
   .notes li.ver { padding-left: 0; margin: 8px 0 3px; font-weight: 650; font-size: 12px; color: var(--pink); }
   .notes li.ver:first-child { margin-top: 0; }
   .notes li.ver::before { display: none; }
@@ -257,19 +264,30 @@
   function row(id) { for (const r of ['ask', 'okrow', 'prog', 'setuprow']) $(r).classList.toggle('off', r !== id); }
   // The notes (text only, never HTML) and the card's height with them; PS sizes its window to match (V1.40).
   // V1.52: `groups` is [{title: "V1.51 · Healing", notes: [...]}] for an update across versions (newest first); a plain list
-  // stays as it was. At most 20 groups of 6 lines, every line cut to 220 characters, all of it text.
+  // stays as it was. At most 20 groups of 9 lines (PS 1.88, UpdateManifest.maxNotes), every line cut to 220 characters,
+  // all of it text. A list taller than the card allows scrolls inside it with a soft fade at the edge (never cut mid line).
   function notes(list, groups) {
     const ul = $('notes');
-    const lines = (a) => (Array.isArray(a) ? a : []).filter((n) => typeof n === 'string' && n.trim()).slice(0, 6);
+    const lines = (a) => (Array.isArray(a) ? a : []).filter((n) => typeof n === 'string' && n.trim()).slice(0, 9);
     const li = (t, c) => { const e = document.createElement('li'); if (c) e.className = c; e.textContent = t.trim().slice(0, 220); return e; };
     const gs = (Array.isArray(groups) ? groups : []).slice(0, 20).filter((g) => g && typeof g.title === 'string' && lines(g.notes).length);
     ul.classList.toggle('grouped', gs.length > 1);
     ul.scrollTop = 0;
     ul.replaceChildren(...(gs.length > 1 ? gs.flatMap((g) => [li(g.title, 'ver'), ...lines(g.notes).map((n) => li(n))]) : lines(list).map((n) => li(n))));
+    ul.classList.remove('tall');
+    if (gs.length <= 1 && ul.scrollHeight > 300) ul.classList.add('tall');
+    fades();
     const nh = ul.children.length ? Math.ceil(ul.getBoundingClientRect().height) + 8 : 0;
     card.style.setProperty('--nh', nh + 'px');
     send({ type: 'size', h: 118 + nh + 32 });
   }
+  // The fade shows only at an edge that has more lines past it.
+  function fades() {
+    const ul = $('notes'), scrolls = ul.scrollHeight > ul.clientHeight + 1;
+    ul.classList.toggle('fade-top', scrolls && ul.scrollTop > 1);
+    ul.classList.toggle('fade-bottom', scrolls && ul.scrollTop + ul.clientHeight < ul.scrollHeight - 1);
+  }
+  $('notes').addEventListener('scroll', fades, { passive: true });
   const card = $('card');
   function state(c) { card.classList.remove('busy', 'drive', 'done', 'err'); if (c) card.classList.add(c); }
 

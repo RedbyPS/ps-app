@@ -133,7 +133,7 @@ ok("Sleep: bottom right of the Tab list and website (an Edit mode slot), the pho
   const css = src("views/sleepmode.css");
   assert.match(css, /\.slp-end \{ display: none; \}/);
   assert.match(css, /@media \(max-width: 760px\) \{ html:not\(\.gos\) \.tm-done-bar \.slp-end \{ display: block;/);
-  assert.match(src("views/SleepMode.tsx"), /data-tip="Sleep mode"/);
+  assert.match(src("views/SleepMode.tsx"), /data-tip=\{LULL_WORDS.button\}/);   // PS 1.88: the button says Sleep (core/lullaby.ts)
 });
 
 ok("the Sleep note's close X: top left corner, shown on hover, always on touch screens", () => {

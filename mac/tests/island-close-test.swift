@@ -46,7 +46,7 @@ ok("Slim keeps its tick and count when trimmed (never a blank strip)", !src.cont
 ok("the remembered rest is never an opened island (an email popped out, the big timer)", src.contains("guard !test, model.fs == .off, !model.editing, model.popping == nil, !model.bigTimer, drag?.moving != true, let r = restShape()"))
 ok("the trimmed row leaves the timers out", src.contains("titleText(size: size, clocks: false)"))
 ok("the open island shows the timers and the leaf on their own line", src.contains("if m.openLine {") && src.contains("WorkClock(m: m, color: dimC)\n          DayClocks(m: m, color: dimC, size: 12)"))
-ok("and is measured for it", src.contains("IslandCloseCore.openExtra(trimmed: trimmed, clocks: clocksAny, leaf: st.lp != nil)"))
+ok("and is measured for it", src.contains("if openLine { r.append(IslandCloseCore.lineH) }"))   // PS 1.88 islandfit: listRows (IslandFitCore.swift)
 
 // break-it 1.74 round 2: the last task ticked on a trimmed island keeps "Done" until its Undo time ends, never a blank island
 ok("Done for its first moment", C.showDone(sinceTick: 0.5, undoable: true, trimmed: false, nextTask: true, priv: false))

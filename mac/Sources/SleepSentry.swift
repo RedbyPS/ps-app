@@ -409,8 +409,11 @@ final class SleepSentry: NSObject, SleepGuard {
   private var autoGen = 0
   /// The plan Sentry mode runs on under this screen (an automatic start's stricter one), for the battery line.
   private var onPlan: SentryPlanN?
+  /// PS 1.88 Lullaby: true while a Lullaby sleep is open. Its AI answer replaces "Start AI mode with Sleep mode" for that
+  /// sleep (contract D7): No never engages Sentry mode, Yes only on a power cut (LullSystem.swift). Set by main.swift.
+  var lullDecides: () -> Bool = { false }
   private func autoStartIfDue(_ p: SleepPlanN) {
-    guard SleepScreen.shared.isUp, !SleepScreen.shared.authInProgress, Features.on("sentry-sleep-auto"), let s = spec,
+    guard SleepScreen.shared.isUp, !lullDecides(), !SleepScreen.shared.authInProgress, Features.on("sentry-sleep-auto"), let s = spec,
           SleepSentryRules.autoGo(s, spot: spot, alarmOnly: p.alarmOnly, tried: autoTried, on: isOn, busy: busy, panel: panel != nil) else { return }
     autoTried = true
     autoQuiet = true
@@ -421,6 +424,27 @@ final class SleepSentry: NSObject, SleepGuard {
       guard let self, gen == self.autoGen, self.autoQuiet else { return }
       self.engage(SleepSentryRules.autoPlan(s))
     }
+  }
+
+  /// PS 1.88 Lullaby (LullSystem.swift): an AI Yes sleep lost mains power while this sleep screen is up. Engages under it
+  /// exactly as the automatic start does (no pop up, no focus; a lid gap starts without the lid), with LullSystem's plan.
+  /// False when it cannot try now (no screen, already on, busy, a panel or Touch ID up): LullSystem tries again.
+  @discardableResult
+  func engageForLull(_ p: SentryPlanN) -> Bool {
+    guard SleepScreen.shared.isUp, !SleepScreen.shared.authInProgress, SleepScreen.shared.plan?.alarmOnly != true, view != nil,
+          !isOn, !busy, panel == nil else { return false }
+    psLog("PS sleep sentry: a Lullaby sleep (AI Yes) lost mains power, engaging under Sleep mode")
+    autoTried = true; autoQuiet = true
+    engage(p)
+    return true
+  }
+
+  /// PS 1.88 Gate 2 finding 6: Sentry mode's plan under this screen changed (a Lullaby sleep ended, its battery stop is
+  /// back): the battery line follows it.
+  func planChanged(_ p: SentryPlanN) {
+    guard isOn else { return }
+    onPlan = p
+    SleepScreen.shared.redraw()
   }
 
   // MARK: pressing it

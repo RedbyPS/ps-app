@@ -81,6 +81,26 @@ check("V1.54: a lid stop is told with the end, for the Tab list after the unlock
       && sentrySrc.contains("lidStopCode = code") && !sentrySrc.contains("send(lid: code)"))
 check("V1.54: the page can ask for the lid check before engaging", sentrySrc.contains(#"case "sentry:lidCheck": lidCheck("#) && sentrySrc.contains("SentryLid.shared.probe(done: reply)"))
 
+// PS 1.88 Gate 2 finding 6: a Lullaby sleep's no battery stop ends with the sleep; a Sentry mode the person started keeps its own
+var tied = SentryPlanN(lowStop: false, lowPct: SentryRules.lowMin, lid: false, restartH: 72)
+tied.restartSecs = 6 * 3600
+tied.lull = SentryPlanN.LullTie(lowStop: true, lowPct: 15)
+let after = SentryRules.afterLull(tied)
+check("Lullaby: while the sleep is open, no battery stop", !SentryRules.batteryStops(tied, onBattery: true, pct: 6))
+check("Lullaby: the sleep over, the person's own stop is back", after?.lowStop == true && after?.lowPct == 15 && after?.lull == nil
+      && SentryRules.batteryStops(after!, onBattery: true, pct: 14) && !SentryRules.batteryStops(after!, onBattery: true, pct: 16))
+check("Lullaby: everything else stays (lid, restart)", after?.lid == false && after?.restartSecs == 6 * 3600 && after?.restartH == 72)
+tied.lull = SentryPlanN.LullTie(lowStop: false, lowPct: 10)
+check("Lullaby: a person with no battery stop keeps none", SentryRules.afterLull(tied)?.lowStop == false)
+check("Lullaby: a Sentry mode the person started is not touched", SentryRules.afterLull(SentryPlanN(lowStop: false, lowPct: 20)) == nil
+      && SentryRules.afterLull(SentryPlanN.parse(["lowStop": false, "lull": ["lowStop": true, "lowPct": 10]])) == nil)
+check("Lullaby: the end goes through the usual battery stop (lock screen, then the end), nothing unlocks",
+      sentrySrc.contains("@discardableResult func lullEnded() -> SentryPlanN? {") && sentrySrc.contains("guard engaged, let p = SentryRules.afterLull(plan) else { return nil }\n    plan = p")
+      && sentrySrc.contains("\n    checkPower()\n    return p\n"))
+let lullSysSrc = (try? String(contentsOfFile: (ProcessInfo.processInfo.environment["PS_MAC_DIR"] ?? ".") + "/Sources/LullSystem.swift", encoding: .utf8)) ?? ""
+check("Lullaby: LullSystem ties its Sentry mode to the sleep and ends the exception with it",
+      lullSysSrc.contains("p.lull = SentryPlanN.LullTie(") && lullSysSrc.contains("case .sentryOver:\n        if let p = Sentry.shared.lullEnded() { SleepSentry.shared.planChanged(p) }"))
+
 // The flag and the crash safety
 let f = SentryRules.Flag(pid: 4242, since: 1000.5, boot: 900, bright: [1: 0.6, 7: 0.25], restart: true)
 check("flag round trip", SentryRules.Flag.parse(f.json()) == f)

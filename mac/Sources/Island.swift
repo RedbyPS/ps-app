@@ -44,6 +44,10 @@ final class IslandPanel: NSPanel {
   /// its screen) and sits in the top strip on purpose, at a level above the menu bar.
   override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
+extension NSView {
+  /// The self test: how many views of this kind are under this one.
+  func subviewsCount<T: NSView>(_ t: T.Type) -> Int { subviews.reduce(0) { $0 + ($1 is T ? 1 : 0) + $1.subviewsCount(t) } }
+}
 final class IslandHost<C: View>: NSHostingView<C> {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }   // the first click on the island counts
 }
@@ -325,6 +329,7 @@ final class IslandModel: ObservableObject {
   @Published var meetOpen: TMeet?
   @Published var lpOpen = false             // PS 1.65: the leaf was clicked: what is asleep, and Wake everything
   @Published var buzzOut = false            // PS 1.77: its copy is out for a check-in (IslandProgress.swift), so the real one hides
+  @Published var orbList = false            // the Dynamic Orb's chats row was clicked: the open island is the list of chats (OrbitIsland.swift)
   var lowPowerWake: () -> Void = {}
   var timerOn: Bool { !tshow.middle.isTask || meetOpen != nil }
   var bigTimer: Bool { tshow.middle.isStand || meetOpen != nil }
@@ -371,7 +376,7 @@ final class IslandModel: ObservableObject {
   /// Something of its own to show (a task, counts, news); Edit mode shows it anyway, with a hint, so it can be moved.
   var hasNews: Bool { st.task != nil || st.mail > 0 || st.leads > 0 || popping != nil || ticked != nil || glowing || tshow.active || meetOpen != nil || st.lp != nil }
   var hasContent: Bool { hasNews || editing }
-  var expanded: Bool { !dragging && fs != .bar && (popping != nil || bigTimer || (lpOpen && st.lp != nil && !restOnly) || (hovering && !restOnly && hasNews && !timerOn) || (fs == .dropped && hasNews)) }
+  var expanded: Bool { !dragging && fs != .bar && (popping != nil || bigTimer || (lpOpen && st.lp != nil && !restOnly) || (orbList && !restOnly) || (hovering && !restOnly && hasNews && !timerOn) || (fs == .dropped && hasNews)) }
   var undoable: Bool { ticked != nil && Date().timeIntervalSince(tickedAt) < 5 }
   /// PS 1.66 (the developer: the meeting must not disappear when the island opens on hover): the meeting the bubble shows, kept as a
   /// row at the foot of the open island (the bubble steps aside while it is open), which grows by meetRowH for it.
@@ -467,15 +472,49 @@ final class IslandModel: ObservableObject {
     if faceID { return pill ? IslandTimerLayout.faceH : IslandTimerLayout.faceBody }   // V1.59: the stand-up's Face ID look
     if bigTimer { return IslandTimerLayout.bigBody }   // V1.58: a meeting opened from its bubble
     if lpOpen, st.lp != nil { return 18 + 28 + 36 + 34 }   // PS 1.65: the leaf's card (title, two lines, the button)
-    let badges: CGFloat = st.mail > 0 || st.leads > 0 ? 34 : 0
-    let undo: CGFloat = undoable ? 34 : 0
-    let rowsH: CGFloat = CGFloat(max(rows.count, 1)) * 42
-    let priv: CGFloat = st.priv && !rows.isEmpty ? 42 : 0   // the private mode line on top
-    let meet: CGFloat = hoverMeet != nil ? IslandModel.meetRowH + 8 : 0   // PS 1.66: the meeting stays in the open island
-    let line = IslandCloseCore.openExtra(trimmed: trimmed, clocks: clocksAny, leaf: st.lp != nil)   // PS 1.74: the timers and the leaf
-    let clock: CGFloat = IslandTimerDock.shared.hoverRow(self) ? IslandTimerDock.hoverRowH : 0   // PS 1.80 (IslandTimerDock.swift)
-    return 18 + badges + priv + rowsH + undo + meet + line + clock
+    if orbList { return OrbitIslandHub.shared.listHeight }   // the Dynamic Orb's chats, as a list
+    // PS 1.88 islandfit: what the list shows, up to the room on this screen (IslandFitCore.swift). Until 1.87 this added
+    // every row with no cap, and the fixed window cut the island straight across (the developer's meeting row, 11 Dec 2026).
+    return listFit().height
   }
+
+  // ---------- PS 1.88 islandfit: the open list sized to what it shows, up to the room (IslandFitCore.swift) ----------
+  /// The counts row is its natural height (a point or so under badgeH, so it is never cut); the rest are fixed frames.
+  static let badgeH: CGFloat = 26, rowH: CGFloat = 34, privH: CGFloat = 34, undoH: CGFloat = 26
+  /// The open list's rows top to bottom, each one's own height, exactly as tasksExpanded draws them.
+  func listRows() -> [CGFloat] {
+    var r: [CGFloat] = []
+    if st.mail > 0 || st.leads > 0 { r.append(IslandModel.badgeH) }
+    if openLine { r.append(IslandCloseCore.lineH) }                                    // PS 1.74: the timers and the leaf
+    if st.priv && !rows.isEmpty { r.append(IslandModel.privH) }                         // the private mode line on top
+    if rows.isEmpty && ticked == nil { r.append(IslandModel.rowH) }                     // "Nothing marked as working"
+    r += rows.map { _ in IslandModel.rowH }
+    if hoverMeet != nil { r.append(IslandModel.meetRowH) }                              // PS 1.66: the meeting stays in the open island
+    if undoable && ticked != nil { r.append(IslandModel.undoH) }
+    if IslandTimerDock.shared.hoverRow(self) { r.append(IslandTimerDock.hoverRowH - 8) }  // PS 1.80 (IslandTimerDock.swift)
+    if OrbitIslandHub.shared.rowExtra > 0 { r.append(OrbitIslandHub.shared.rowExtra) }   // the Dynamic Orb's chats row
+    return r
+  }
+  /// The room for the open list: from the island's fixed edge to the window's edge and the screen's safe edge (below the
+  /// menu bar or notch, above the Dock). Around the notch the list starts below the notch. No screen known: the window only.
+  func listRoom() -> CGFloat {
+    let g = geo, H = IslandModel.panelH
+    var edge: CGFloat = g.notchH, up = false, panelTop: CGFloat? = g.frame.maxY
+    if pill {
+      if free, fs == .off {
+        up = growUp
+        if let l = movedLayout { panelTop = l.frame.maxY; edge = up ? l.anchor.y + pillH / 2 : l.anchor.y - pillH / 2 }
+        else { panelTop = nil; edge = up ? H - IslandModel.freeGap : IslandModel.freeGap }
+      } else {
+        edge = (g.notch ? g.notchH : g.menuH) + 6
+      }
+    }
+    let band = IslandFitCore.safeBand(frameMaxY: g.frame.maxY, top: g.notch ? g.notchH : g.menuH, visibleMinY: g.visibleMinY)
+    let known = g.frame.height > 0 && panelTop != nil
+    return IslandFitCore.room(edge: edge, up: up, panelH: H, panelTop: panelTop ?? 0,
+                              safeTop: known ? band.top : .infinity, safeBottom: known ? band.bottom : -.infinity)
+  }
+  func listFit() -> IslandFitCore.Fit { IslandFitCore.fit(listRows(), room: listRoom()) }
 }
 
 struct NotchParts: Equatable { var neckW: CGFloat; var neckH: CGFloat; var bodyW: CGFloat; var bodyH: CGFloat; var ear: CGFloat; var radius: CGFloat }
@@ -638,6 +677,8 @@ struct IslandView: View {
         .scaleEffect(x: m.hatchSX, y: m.hatchSY, anchor: .center)
         // V1.55: a card drops out of the island (or goes back in): it swells down and a little wider, then springs back.
         .scaleEffect(x: 1 + m.swell * 0.055, y: 1 + m.swell * min(0.24, 9 / max(r.height, 1)), anchor: .top)
+        // The Dynamic Orb near, going in or coming out: it opens up, squashes, squeezes (OrbitIsland.swift). Scale 1 and nothing drawn at rest.
+        .modifier(OrbitIslandFx(look: OrbitIslandHub.shared.look, outline: m.orbitOutline))
         // The glide to or from the black band: wider along the way, pulled from the side it leaves.
         .scaleEffect(x: IslandPlace.leanScale(m.travel).x, y: IslandPlace.leanScale(m.travel).y, anchor: m.travel < 0 ? .trailing : .leading)
         .offset(x: r.minX, y: r.minY)
@@ -1033,11 +1074,19 @@ struct IslandView: View {
 
   // ---------- open (hover) ----------
   @ViewBuilder var expandedView: some View {
-    if m.lpOpen, let n = m.st.lp { lowPowerCard(n) } else { tasksExpanded }
+    if m.lpOpen, let n = m.st.lp { lowPowerCard(n) } else if m.orbList { OrbitIslandList(m: m, fg: fg) } else { tasksExpanded }
   }
+  /// PS 1.88 islandfit: the notch (fixed), then the list sized by IslandFitCore: its gaps close up when the room is short,
+  /// and past that it scrolls inside the island with a soft fade (IslandFit.swift).
   var tasksExpanded: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      if !m.pill { Color.clear.frame(height: m.geo.notchH - 8) }
+    let f = m.listFit()
+    return VStack(alignment: .leading, spacing: 0) {
+      if !m.pill { Color.clear.frame(height: m.geo.notchH) }
+      if f.scroll { IslandFitScroll(fit: f) { taskList(f) } } else { taskList(f) }
+    }
+  }
+  func taskList(_ f: IslandFitCore.Fit) -> some View {
+    VStack(alignment: .leading, spacing: f.gap) {
       if m.st.mail > 0 || m.st.leads > 0 {
         HStack(spacing: 8) {
           if m.st.mail > 0 { badge("envelope.fill", m.st.mail, mailC, small: false, via: IslandMailOpen.gmail) }
@@ -1056,7 +1105,7 @@ struct IslandView: View {
       }
       if m.st.priv && !m.rows.isEmpty { privateBanner }
       if m.rows.isEmpty && m.ticked == nil {
-        Text("Nothing marked as working").font(.system(size: 13, weight: .medium)).foregroundColor(dimC).frame(height: 34)
+        Text("Nothing marked as working").font(.system(size: 13, weight: .medium)).foregroundColor(dimC).frame(height: IslandModel.rowH)
       }
       ForEach(m.rows, id: \.id) { t in
         HStack(spacing: 11) {
@@ -1068,7 +1117,7 @@ struct IslandView: View {
           Spacer(minLength: 0)
           if !m.st.tickLeft { tickButton(t, size: 24) }
         }
-        .frame(height: 34)
+        .frame(height: IslandModel.rowH)
       }
       if let hm = m.hoverMeet { meetRow(hm.mode, hm.mt) }
       if m.undoable, let t = m.ticked {
@@ -1078,12 +1127,13 @@ struct IslandView: View {
           Spacer(minLength: 4)
           if m.st.tickLeft { undoChip } else { Image(systemName: "checkmark.circle.fill").foregroundColor(doneC) }
         }
-        .frame(height: 26)
+        .frame(height: IslandModel.undoH)
       }
       // PS 1.80: the bottom right: the clock (its grey bar pulls it out, right click for designs), or Turn on timer
       if IslandTimerDock.shared.hoverRow(m) { IslandClockHover(m: m, fg: fg, dim: dimC, accent: accent) }
+      OrbitIslandRow(m: m, fg: fg)   // the Dynamic Orb's "4 chats running" row, only with the orb on and a chat running
     }
-    .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 10)
+    .padding(.horizontal, 16).padding(.top, f.padTop).padding(.bottom, f.padBottom)
   }
 
   /// PS 1.66: the meeting kept in the open island: the camera, its name, "in 12m" (or "12m left"), Join when it has a link.
@@ -1450,6 +1500,7 @@ final class Island {
   /// about it depends on that, so nothing runs at all: no window is looked at and no line is written at that moment.
   func protectedChanged() {
     if Protected.front { StandIgnoreWindow.shared.close(); WelcomeBack.shared.protectedChanged() }
+    OrbitIslandHub.shared.protectedChanged()   // the Dynamic Orb's blob, stage and settings panel leave at this moment too
     IslandProgress.shared.protectedChanged()
     SquadIsland.shared.protectedChanged()
     IslandGhostBar.shared.refreshSoon()   // PS 1.80: the grey bar is never over 1Password or Signal
@@ -1703,6 +1754,7 @@ final class Island {
     BigIslandWindow.shared.follow()    // PS 1.60: so does an open Welcome back or workout panel
     SquadIsland.shared.follow()        // PS 1.63: and a G Squad message card
     ScreenRecIsland.shared.syncPart()  // PS 1.60 (12b): the recording part follows the island
+    OrbitIslandHub.shared.follow()     // the Dynamic Orb's docked blob rides the island's side (OrbitIsland.swift)
     guard drag?.moving != true else { return }
     let k = shapeOnScreen().map { "\(Int($0.minX.rounded())),\(Int($0.minY.rounded())),\(Int($0.width.rounded())),\(Int($0.height.rounded()))" } ?? "none"
     // V1.55: the cards follow the island (they ignore the hover view themselves). V1.56 hang fix: only when their spot,
@@ -2551,7 +2603,7 @@ final class Island {
         r.append(("nonotch-uses-pill-look", m3.pill && m3.st.pillLook.style == "glow" && m3.shapeRect().minY == m3.geo.menuH + 6))
         picture("look-nonotch-glow", notch: false)
         self.fxChecks(base, notchGeo: notchGeo, picture: picture) { r += $0 }
-        func rest() { self.moveCheck(base, picture: { picture($0, notch: true) }) { got in r += got; self.fxAwayChecks(base) { r += $0; self.fxCpu(base) { r += $0; restOn() } } } }
+        func rest() { self.moveCheck(base, picture: { picture($0, notch: true) }) { got in r += got; self.fxAwayChecks(base) { r += $0; self.fxCpu(base) { r += $0; self.fitCheck(base, dir) { r += $0; restOn() } } } } }
         func restOn() {
         // 1Password or Signal in front (V1.58, BuildRules.swift): the developer's account, gone; everyone else's, it stays.
         // Off: gone.
@@ -2969,6 +3021,133 @@ extension Island {
       }
     }
   }
+  /// PS 1.88 islandfit, in the live island's own parked window (the developer's cut meeting row, 11 Dec 2026). FIT: the developer's case
+  /// (fictional: the mail count, the day countdown line, four tasks, an ongoing meeting with 10 minutes left) on this Mac's
+  /// own screen shows every row, inside the window and the room, nothing cut. SCROLL: the same island moved to the middle
+  /// of a small screen above a big Dock (fictional screen, as the offline captures) scrolls inside the island; trackpad
+  /// scroll events (continuous, with phases, as a two finger swipe sends) at a point on the list reach its scroll view
+  /// through the window's own hit test, move the list, light the top fade, and never move or resize the island.
+  /// Nothing is posted to the system: the events go straight to the parked window's views. Picture: island-fit-*.png.
+  func fitCheck(_ base: @escaping ([String: Any]) -> [String: Any], _ dir: String, _ done: @escaping ([(String, Bool)]) -> Void) {
+    var r: [(String, Bool)] = []
+    var info: [String] = []
+    func later(_ s: Double, _ f: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: f) }
+    guard let p = panel else { done([("fit-island-window", false)]); return }
+    let realGeo = model.geo, keepFree = model.free, keepUp = model.growUp, keepLayout = model.movedLayout
+    let now = Date().timeIntervalSince1970 * 1000
+    func redCase() {
+      var st = model.st
+      st.mode = "notch"
+      st.tasks = ["Write the launch email", "Book the dentist for Friday", "Send the March invoice to Northwind", "Plan the week"].enumerated().map { IslandTask(id: "f\($0.offset)", title: $0.element, dim: false) }
+      st.task = st.tasks.first; st.mail = 4; st.leads = 0; st.priv = false
+      st.day = DayIn(end: now + (3 * 3600 + 19 * 60) * 1000)
+      model.st = st
+      model.tshow = TShow(middle: .task, right: .meet(mode: "now", m: TMeet(id: "fm1", title: "Language lesson - Sam R.", start: now - 50 * 60_000, end: now + 10 * 60_000 + 30_000, from: now - 60 * 60_000, link: nil)))
+      model.hovering = true
+    }
+    func snapPanel(_ name: String) {
+      guard let v = p.contentView, let b = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
+      v.cacheDisplay(in: v.bounds, to: b)
+      try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
+    }
+    func scrollView(_ v: NSView?) -> NSScrollView? {
+      guard let v else { return nil }
+      if let s = v as? NSScrollView { return s }
+      for c in v.subviews { if let s = scrollView(c) { return s } }
+      return nil
+    }
+    // ---------- FIT: the developer's case on this Mac's own screen ----------
+    self.update(base(["mode": "notch"]))
+    redCase()
+    p.contentView?.layoutSubtreeIfNeeded()
+    let rows = model.listRows(), f = model.listFit(), room = model.listRoom(), sr = model.shapeRect()
+    let meetShown = rows.contains(IslandModel.meetRowH)
+    // badge, four tasks, the meeting (the day line too when the day countdown is on for this account)
+    r.append(("fit-red-case-meeting-row-shown", meetShown && rows.count >= 6 && rows.last == IslandModel.meetRowH))
+    r.append(("fit-red-case-in-the-window", sr.maxY <= IslandModel.panelH + 0.5 && f.height <= room + 0.5))
+    // A screen with room for it all (the developer's): every row whole, no scroll. One without: whole rows at rest, the rest scrolls.
+    r.append(("fit-red-case-nothing-cut", f.scroll ? f.height <= f.content : abs(f.height - f.content) < 0.5))
+    info.append("red-case rows=\(rows.map { Int($0) }) fit=\(Int(f.height)) of \(Int(f.content)) room=\(Int(room)) scroll=\(f.scroll) island=\(Int(sr.width))x\(Int(sr.height))")
+    snapPanel("island-fit-red-case")
+    // ---------- SCROLL: a small screen above a big Dock, the island moved to the middle (as the offline captures) ----------
+    let small = IslandGeo.make(frame: CGRect(x: 0, y: 0, width: 1280, height: 720), visible: CGRect(x: 0, y: 140, width: 1280, height: 720 - 140 - 24), inset: 0, left: nil, right: nil)
+    let spot = CGPoint(x: 0.5, y: 0.5)
+    model.geo = small
+    var st = model.st; st.mode = "pill"; model.st = st
+    model.free = true; model.growUp = IslandPlace.opensUp(spot); model.movedLayout = IslandPlace.moved(spot, small, pillW: model.pillW, pillH: model.pillH)
+    IslandFitScrolled.shared.offset = 0
+    p.contentView?.layoutSubtreeIfNeeded()
+    later(0.5) {
+      let f2 = self.model.listFit()
+      p.contentView?.layoutSubtreeIfNeeded()
+      let sv = scrollView(p.contentView)
+      r.append(("fit-small-screen-scrolls-inside", f2.scroll && sv != nil && f2.height < f2.content))
+      let fade0 = IslandFitCore.fades(offset: IslandFitScrolled.shared.offset, content: f2.content, view: f2.height)
+      r.append(("fit-fade-below-only-at-rest", fade0.top == 0 && fade0.bottom > 0))
+      snapPanel("island-fit-scroll-rest")
+      // A trackpad swipe moves the list by the display's own clock: with the screen locked or the display asleep no frame
+      // comes, so it cannot be checked then (said, and not counted either way).
+      let locked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
+      let asleep = CGDisplayIsAsleep(CGMainDisplayID()) != 0
+      info.append("screen \(locked ? "LOCKED" : "unlocked"), display \(asleep ? "ASLEEP" : "awake")")
+      guard let sv, let host = p.contentView else {
+        info.append("no scroll view in the open island")
+        r.append(("trackpad-scroll-in-open-island", false))
+        return finish()
+      }
+      // A point on the list, in the window, then the window's own hit test: the view a real swipe there would reach.
+      let docPt = NSPoint(x: sv.bounds.midX, y: sv.bounds.midY)
+      let inWin = sv.convert(docPt, to: nil)
+      let hit = host.hitTest(host.convert(inWin, from: nil))
+      let reaches = hit.map { $0 === sv || $0.isDescendant(of: sv) } ?? false
+      r.append(("trackpad-reaches-the-list", reaches))
+      info.append("hit=\(hit.map { String(describing: type(of: $0)) } ?? "none") list=\(sv.convert(sv.bounds, to: nil)) doc=\(Int(sv.documentView?.frame.height ?? 0)) scrollviews=\(host.subviewsCount(NSScrollView.self))")
+      let frame0 = p.frame, shape0 = self.model.shapeRect(), y0 = sv.contentView.bounds.origin.y
+      /// One trackpad scroll event: continuous (precise point deltas) with its gesture phase, as a two finger swipe sends.
+      func swipe(_ dy: Int32, phase: Int64) -> NSEvent? {
+        guard let c = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: dy, wheel2: 0, wheel3: 0) else { return nil }
+        c.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        c.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: Int64(dy))
+        c.setIntegerValueField(CGEventField(rawValue: 99)!, value: phase)   // kCGScrollWheelEventScrollPhase
+        c.location = CGPoint(x: Island.unparked(p.frame).minX + inWin.x, y: 0)
+        return NSEvent(cgEvent: c)
+      }
+      let target: NSView = reaches ? hit! : sv
+      // began, three changes of 14 points up the list (fingers moving up), ended
+      let seq: [(Int32, Int64)] = [(0, 1), (-14, 2), (-14, 2), (-14, 2), (0, 4)]
+      for (dy, ph) in seq { if let e = swipe(dy, phase: ph) { target.scrollWheel(with: e) } }
+      if let e = swipe(-14, phase: 2) { info.append("event dY=\(e.scrollingDeltaY) precise=\(e.hasPreciseScrollingDeltas) phase=\(e.phase.rawValue)") }
+      later(0.6) {
+        let y1 = sv.contentView.bounds.origin.y, off1 = IslandFitScrolled.shared.offset
+        if (locked || asleep) && y1 <= y0 + 0.5 {
+          print("ISLAND TRACKPAD NOT RUN: the screen is \(locked ? "locked" : "asleep"), no display frames, the swipe could not move the list (not counted)")
+          return finish()
+        }
+        let fade1 = IslandFitCore.fades(offset: off1, content: f2.content, view: f2.height)
+        r.append(("trackpad-scrolls-the-open-island", y1 > y0 + 4 && off1 > 4))
+        r.append(("trackpad-scroll-lights-the-top-fade", fade1.top > 0))
+        r.append(("trackpad-scroll-keeps-the-island-still", p.frame == frame0 && self.model.shapeRect() == shape0))
+        info.append("scrolled \(Int(y0))->\(Int(y1)) offset=\(Int(off1)) fades=\(String(format: "%.2f", fade1.top)),\(String(format: "%.2f", fade1.bottom))")
+        snapPanel("island-fit-scroll-swiped")
+        for (dy, ph) in [(Int32(0), Int64(1)), (60, 2), (60, 2), (0, 4)] { if let e = swipe(dy, phase: ph) { target.scrollWheel(with: e) } }
+        later(0.6) {
+          let y2 = sv.contentView.bounds.origin.y
+          r.append(("trackpad-scrolls-back-to-the-top", y2 < y1 && y2 <= y0 + 1))
+          info.append("back to \(Int(y2))")
+          finish()
+        }
+      }
+    }
+    func finish() {
+      print("ISLAND FIT:", info.joined(separator: " | "))
+      IslandFitScrolled.shared.offset = 0
+      model.geo = realGeo; model.free = keepFree; model.growUp = keepUp; model.movedLayout = keepLayout
+      model.tshow = .idle; model.hovering = false
+      self.update(base([:]))
+      done(r)
+    }
+  }
+
   /// PS 1.87, only with PS_SELFTEST_FXCPU=1: the island shown for 6 seconds with no effect, then each effect, then rain
   /// in Low Power Mode and rain while away. Per phase: this process's CPU time (getrusage, no debugger), the effect's
   /// redraws asked for, and how late a 50 ms main thread timer ran at worst (the effects never hold the main thread).

@@ -63,6 +63,11 @@ enum AiDoneCore {
   /// The developer's own Claude Code hook (a sealed package straight to his vault): found, never touched.
   static let ownHookMark = "ps-chat-done"
   static let codexComment = "# Added by PS: AI chat finished cards. Switch it off in PS Settings to remove it."
+  /// The Dynamic Orb's marks in config.toml (equal to OrbitFeedCore.marker, OrbitInstaller.codexComment and codexKept;
+  /// orbit-feed-test checks it). When the orb chains the cards' notify, the cards' Off takes only the cards' part.
+  static let orbitMarker = "/Library/PS/orbit/hook.sh"
+  static let orbitComment = "# Added by PS: Dynamic Orb. Switch it off in PS Settings to remove it."
+  static let orbitKept = "# PS kept your own notify here, it still runs: "
 
   // MARK: - the script
 
@@ -121,7 +126,8 @@ enum AiDoneCore {
     }
   }
 
-  static func isOurs(_ v: Any) -> Bool { ((v as? [String: Any])?["command"] as? String)?.contains(marker) == true }
+  /// `marker`: the Dynamic Orb (OrbitFeedCore.swift) adds and removes its own lines through the same code, by its own script's place.
+  static func isOurs(_ v: Any, marker: String = AiDoneCore.marker) -> Bool { ((v as? [String: Any])?["command"] as? String)?.contains(marker) == true }
 
   /// Parses a settings file: nil text (no file) is an empty object; anything that is not a JSON object is nil
   /// (comments, a typo): PS then leaves the file alone.
@@ -136,11 +142,12 @@ enum AiDoneCore {
   }
 
   /// True when the settings already run PS's script for this shape's event.
-  static func hasOurs(_ o: [String: Any], _ s: Shape) -> Bool {
+  static func hasOurs(_ o: [String: Any], _ s: Shape, marker: String = AiDoneCore.marker) -> Bool {
     let hooks = o["hooks"] as? [String: Any] ?? [:]
+    let ours = { (v: Any) in isOurs(v, marker: marker) }
     switch s {
-    case .grouped(let ev, _, _): return (hooks[ev] as? [Any] ?? []).contains { (($0 as? [String: Any])?["hooks"] as? [Any] ?? []).contains(where: isOurs) }
-    case .flat(let ev, _): return (hooks[ev] as? [Any] ?? []).contains(where: isOurs)
+    case .grouped(let ev, _, _): return (hooks[ev] as? [Any] ?? []).contains { (($0 as? [String: Any])?["hooks"] as? [Any] ?? []).contains(where: ours) }
+    case .flat(let ev, _): return (hooks[ev] as? [Any] ?? []).contains(where: ours)
     }
   }
 
@@ -152,8 +159,8 @@ enum AiDoneCore {
   }
 
   /// The settings with PS's line added at the end of that event's list. Everything else stays as it was.
-  static func adding(_ o: [String: Any], _ s: Shape, cursorVersion: Bool = false) -> [String: Any] {
-    if hasOurs(o, s) { return o }
+  static func adding(_ o: [String: Any], _ s: Shape, cursorVersion: Bool = false, marker: String = AiDoneCore.marker) -> [String: Any] {
+    if hasOurs(o, s, marker: marker) { return o }
     var o = o
     var hooks = o["hooks"] as? [String: Any] ?? [:]
     switch s {
@@ -173,9 +180,11 @@ enum AiDoneCore {
     return o
   }
 
-  /// The settings with every line PS added taken out (only those). A group or event list left empty by that goes too.
-  static func removing(_ o: [String: Any]) -> [String: Any] {
+  /// The settings with every line PS added taken out (only those). A group or event list left empty by that goes too,
+  /// unless `keepEmpty` says it was there before PS (the event's name, nil for `hooks` itself): then it stays, empty.
+  static func removing(_ o: [String: Any], marker: String = AiDoneCore.marker, keepEmpty: ((String?) -> Bool)? = nil) -> [String: Any] {
     guard var hooks = o["hooks"] as? [String: Any] else { return o }
+    let isOurs = { (v: Any) in AiDoneCore.isOurs(v, marker: marker) }
     var changed = false
     for (ev, v) in hooks {
       guard let list = v as? [Any] else { continue }
@@ -195,11 +204,11 @@ enum AiDoneCore {
       }
       guard touched else { continue }
       changed = true
-      if out.isEmpty { hooks.removeValue(forKey: ev) } else { hooks[ev] = out }
+      if out.isEmpty && keepEmpty?(ev) != true { hooks.removeValue(forKey: ev) } else { hooks[ev] = out }
     }
     guard changed else { return o }
     var o = o
-    if hooks.isEmpty { o.removeValue(forKey: "hooks") } else { o["hooks"] = hooks }
+    if hooks.isEmpty && keepEmpty?(nil) != true { o.removeValue(forKey: "hooks") } else { o["hooks"] = hooks }
     return o
   }
 
@@ -210,33 +219,72 @@ enum AiDoneCore {
 
   // MARK: - Codex config.toml, the top level notify
 
-  static func tomlString(_ s: String) -> String { "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"" }
+  static func tomlString(_ s: String) -> String {
+    var o = "\""
+    for u in s.unicodeScalars {
+      switch u {
+      case "\\": o += "\\\\"
+      case "\"": o += "\\\""
+      case "\t": o += "\\t"
+      default: if u.value < 0x20 || u.value == 0x7f { o += String(format: "\\u%04X", u.value) } else { o.unicodeScalars.append(u) }
+      }
+    }
+    return o + "\""
+  }
   static func codexNotifyLine(_ p: AiPaths) -> String { "notify = [\(tomlString("/bin/sh")), \(tomlString(p.hook.path)), \(tomlString("codex"))]" }
 
-  /// The top level `notify` in a config.toml: none, PS's own, or the person's own (left alone).
+  /// The top level `notify` in a config.toml: none, PS's own, or the person's own (left alone). Read as TOML, so a
+  /// quoted key is the same key; a file that is not valid TOML counts as theirs, so PS never writes into it.
   enum CodexNotify: Equatable { case none, ours, theirs }
   static func codexNotify(_ toml: String) -> CodexNotify {
-    for line in toml.components(separatedBy: "\n") {
-      let t = line.trimmingCharacters(in: .whitespaces)
-      if t.hasPrefix("[") { break }                                          // the first table: no longer top level
-      if t.range(of: #"^notify\s*="#, options: .regularExpression) != nil { return t.contains(marker) ? .ours : .theirs }
-    }
-    return .none
+    guard let doc = Toml.parse(toml) else { return .theirs }
+    guard let v = doc.root["notify"] else { return .none }
+    if case .arr(let a) = v, a.contains(where: { if case .str(let s) = $0 { return s.contains(marker) }; return false }) { return .ours }
+    return .theirs
   }
   /// PS's notify put at the very top of the file (always top level), with a comment saying who added it.
   static func addingNotify(_ toml: String, _ p: AiPaths) -> String {
     let head = codexComment + "\n" + codexNotifyLine(p) + "\n"
     return toml.isEmpty ? head : head + (toml.hasPrefix("\n") ? "" : "\n") + toml
   }
+  /// A line without the carriage return a CRLF file leaves on it when split at "\n" (the line goes back with it).
+  static func withoutCR(_ line: String) -> String { line.hasSuffix("\r") ? String(line.dropLast()) : line }
+  private static func notifyIndex(_ lines: [String]) -> Int? {
+    lines.firstIndex(where: { let t = $0.trimmingCharacters(in: .whitespaces); return t.hasPrefix("notify") && t.contains(marker) })
+  }
   /// The file with exactly the lines PS added taken out (its notify, its comment and the blank line it left).
+  /// Gate 2 r2 (fable 3): when that notify is the Dynamic Orb's line chaining the cards' own, only the cards' part goes:
+  /// the chained words, the orb's kept copy of the cards' line and the cards' comment. The orb's line stays and runs.
   static func removingNotify(_ toml: String) -> String {
     var lines = toml.components(separatedBy: "\n")
-    guard let i = lines.firstIndex(where: { let t = $0.trimmingCharacters(in: .whitespaces); return t.hasPrefix("notify") && t.contains(marker) }) else { return toml }
+    guard let i = notifyIndex(lines) else { return toml }
+    if lines[i].contains(orbitMarker) {
+      guard let line = orbitUnchained(lines[i]) else { return toml }
+      lines[i] = line
+      var at = i
+      if at > 0 && withoutCR(lines[at - 1]).hasPrefix(orbitKept) && lines[at - 1].contains(marker) { lines.remove(at: at - 1); at -= 1 }
+      if at > 1 && withoutCR(lines[at - 1]) == orbitComment && withoutCR(lines[at - 2]) == codexComment { lines.remove(at: at - 2) }
+      return lines.joined(separator: "\n")
+    }
     lines.remove(at: i)
     var at = i
-    if i > 0 && lines[i - 1] == codexComment { lines.remove(at: i - 1); at = i - 1 }
-    if at == 0 && lines.first == "" && lines.count > 1 { lines.removeFirst() }   // the blank line PS put after its two
+    if i > 0 && withoutCR(lines[i - 1]) == codexComment { lines.remove(at: i - 1); at = i - 1 }
+    if at == 0 && lines.first.map(withoutCR) == "" && lines.count > 1 { lines.removeFirst() }   // the blank line PS put after its two
     return lines.joined(separator: "\n")
+  }
+  /// The Dynamic Orb's notify line without the cards' notify chained after it, nil when it is not exactly that.
+  static func orbitUnchained(_ line: String) -> String? {
+    guard case .arr(let items)? = Toml.parse(withoutCR(line))?.root["notify"] else { return nil }
+    let words = items.compactMap { v -> String? in if case .str(let s) = v { return s }; return nil }
+    guard words.count == items.count, words.count > 3, words[1].hasSuffix(orbitMarker), words[2] == "codex-notify",
+          words.dropFirst(3).contains(where: { $0.contains(marker) }) else { return nil }
+    return "notify = [" + words.prefix(3).map(tomlString).joined(separator: ", ") + "]" + (line.hasSuffix("\r") ? "\r" : "")
+  }
+  /// The top level notify `removingNotify` leaves: none, or the Dynamic Orb's own when it chained the cards'.
+  static func notifyAfterRemoving(_ toml: String) -> Toml.Value? {
+    let lines = toml.components(separatedBy: "\n")
+    guard let i = notifyIndex(lines), lines[i].contains(orbitMarker), let line = orbitUnchained(lines[i]) else { return nil }
+    return Toml.parse(withoutCR(line))?.root["notify"]
   }
 
   // MARK: - a file the script left
@@ -569,10 +617,11 @@ struct AiInstaller {
   private func state() -> [String: Any] { (try? JSONSerialization.jsonObject(with: Data(contentsOf: p.state))) as? [String: Any] ?? [:] }
   private func saveState(_ s: [String: Any]) {
     if s.isEmpty { try? fm.removeItem(at: p.state); return }
+    try? fm.createDirectory(at: p.dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])   // the Dynamic Orb may be the only one on
     try? Data(AiDoneCore.render(s).utf8).write(to: p.state, options: .atomic)
   }
-  private func created(_ url: URL) -> Bool { (state()["created"] as? [String] ?? []).contains(url.path) }
-  private func setCreated(_ url: URL, _ on: Bool) {
+  func created(_ url: URL) -> Bool { (state()["created"] as? [String] ?? []).contains(url.path) }
+  func setCreated(_ url: URL, _ on: Bool) {
     var s = state()
     var list = (s["created"] as? [String] ?? []).filter { $0 != url.path }
     if on { list.append(url.path) }
@@ -580,17 +629,47 @@ struct AiInstaller {
     saveState(s)
   }
 
-  private func read(_ url: URL) -> String? { try? String(contentsOf: url, encoding: .utf8) }
-  /// Writes a tool's settings file: a copy of it as it was first (<file>.ps-backup), the same permissions after.
-  private func write(_ text: String, to url: URL) throws {
-    if fm.fileExists(atPath: url.path) {
+  func read(_ url: URL) -> String? { try? String(contentsOf: url, encoding: .utf8) }
+  /// Why a write was not made (nothing was touched).
+  struct LeftAlone: Error {}
+  /// The real file a settings path stands for: a symbolic link (a dotfiles folder) is followed, so the link stays a link
+  /// and its target is what changes. nil: a link that leads nowhere or round in a loop (PS then leaves it alone).
+  func realFile(_ url: URL) -> URL? {
+    var u = url
+    for _ in 0..<32 {
+      guard let dest = try? fm.destinationOfSymbolicLink(atPath: u.path) else { return u }
+      u = URL(fileURLWithPath: dest, relativeTo: u.deletingLastPathComponent()).standardizedFileURL
+    }
+    return nil
+  }
+  /// Writes a tool's settings file: a copy of its contents as they were first (<file>.ps-backup), the same permissions
+  /// after. Gate 2: the file keeps what it is. A symbolic link stays a link and its target is written; a file with a
+  /// second hard link, a target PS may not write (a read only store) or a file that is not plain UTF-8 text is left
+  /// alone. `ifStill`: the text the change was made from (nil: there was no file); when the file no longer holds
+  /// exactly those bytes (someone saved it in between), nothing is written.
+  /// Not private: the Dynamic Orb's hooks go in and out through this same write (OrbitFeedCore.swift, OrbitInstaller).
+  func write(_ text: String, to url: URL, ifStill was: String?? = .none) throws {
+    guard let real = realFile(url) else { throw LeftAlone() }
+    let isLink = real.path != url.path
+    let exists = fm.fileExists(atPath: real.path)
+    let raw = exists ? fm.contents(atPath: real.path) : nil
+    if exists {
+      guard let raw, let now = String(data: raw, encoding: .utf8), Data(now.utf8) == raw else { throw LeftAlone() }
+      if case .some(let w) = was, w.map({ Data($0.utf8) }) != raw { throw LeftAlone() }
+      let attrs = try fm.attributesOfItem(atPath: real.path)
+      guard attrs[.type] as? FileAttributeType == .typeRegular, (attrs[.referenceCount] as? Int ?? 1) <= 1,
+            fm.isWritableFile(atPath: real.path), fm.isWritableFile(atPath: real.deletingLastPathComponent().path) else { throw LeftAlone() }
       let bak = URL(fileURLWithPath: url.path + ".ps-backup")
       try? fm.removeItem(at: bak)
-      try fm.copyItem(at: url, to: bak)
-      let perms = (try? fm.attributesOfItem(atPath: url.path))?[.posixPermissions]
-      try Data(text.utf8).write(to: url, options: .atomic)
-      if let perms { try? fm.setAttributes([.posixPermissions: perms], ofItemAtPath: url.path) }
+      try raw.write(to: bak)
+      let perms = attrs[.posixPermissions]
+      if let perms { try? fm.setAttributes([.posixPermissions: perms], ofItemAtPath: bak.path) }
+      try Data(text.utf8).write(to: real, options: .atomic)
+      if let perms { try? fm.setAttributes([.posixPermissions: perms], ofItemAtPath: real.path) }
     } else {
+      if case .some(.some) = was { throw LeftAlone() }   // it was there when PS read it: someone took it away
+      if isLink { throw LeftAlone() }                    // a link to nowhere: not PS's to fill
+      if (try? fm.destinationOfSymbolicLink(atPath: url.path)) != nil { throw LeftAlone() }
       try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
       try Data(text.utf8).write(to: url, options: .atomic)
       setCreated(url, true)
@@ -640,21 +719,26 @@ struct AiInstaller {
         let text = read(url)
         guard let o = AiDoneCore.parseObject(text) else { return .refused("PS could not read \(display(url)), so it left it alone.") }
         let s = AiDoneCore.shape(t, paths: p)
-        if !AiDoneCore.hasOurs(o, s) { try write(AiDoneCore.render(AiDoneCore.adding(o, s, cursorVersion: t == .cursor)), to: url) }
+        if !AiDoneCore.hasOurs(o, s) { try write(AiDoneCore.render(AiDoneCore.adding(o, s, cursorVersion: t == .cursor)), to: url, ifStill: text) }
         return .done(nil)
       case .codex:
-        let toml = read(p.codexConfig) ?? ""
+        let was = read(p.codexConfig)
+        if was == nil && fm.fileExists(atPath: p.codexConfig.path) { return .refused("PS could not read \(display(p.codexConfig)), so it left it alone.") }
+        let toml = was ?? ""
         switch AiDoneCore.codexNotify(toml) {
         case .ours: return .done(nil)
         case .none:
-          try write(AiDoneCore.addingNotify(toml, p), to: p.codexConfig)
+          // Gate 2: written only when the whole new file reads back as TOML with nothing else changed
+          let out = AiDoneCore.addingNotify(toml, p)
+          guard Toml.sameBut(toml, out, notify: .arr(["/bin/sh", p.hook.path, "codex"].map { .str($0) })) else { return .refused("PS could not change Codex's settings. Nothing was changed.") }
+          try write(out, to: p.codexConfig, ifStill: was)
           return .done(nil)
         case .theirs:
           // Their own notify program stays; Codex's hooks need the person to trust them once.
           let text = read(p.codexHooks)
           guard let o = AiDoneCore.parseObject(text) else { return .refused("PS could not read \(display(p.codexHooks)), so it left it alone.") }
           let s = AiDoneCore.shape(.codex, paths: p)
-          if !AiDoneCore.hasOurs(o, s) { try write(AiDoneCore.render(AiDoneCore.adding(o, s)), to: p.codexHooks) }
+          if !AiDoneCore.hasOurs(o, s) { try write(AiDoneCore.render(AiDoneCore.adding(o, s)), to: p.codexHooks, ifStill: text) }
           return .done(AiDoneCore.codexTrustNote)
         }
       }
@@ -673,7 +757,7 @@ struct AiInstaller {
       guard !(NSDictionary(dictionary: out).isEqual(to: o)) else { return }
       if created(url) && AiDoneCore.isEmptyAfterRemove(out, cursor: cursor) {
         try? fm.removeItem(at: url); setCreated(url, false)
-      } else { try? write(AiDoneCore.render(out), to: url) }
+      } else { do { try write(AiDoneCore.render(out), to: url, ifStill: text) } catch { bad = url } }
     }
     switch t {
     case .claude: strip(p.claudeSettings)
@@ -683,7 +767,8 @@ struct AiInstaller {
       if let toml = read(p.codexConfig), AiDoneCore.codexNotify(toml) == .ours {
         let out = AiDoneCore.removingNotify(toml)
         if created(p.codexConfig) && out.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { try? fm.removeItem(at: p.codexConfig); setCreated(p.codexConfig, false) }
-        else { try? write(out, to: p.codexConfig) }
+        else if Toml.sameBut(toml, out, notify: AiDoneCore.notifyAfterRemoving(toml)) { do { try write(out, to: p.codexConfig, ifStill: toml) } catch { bad = p.codexConfig } }
+        else { bad = p.codexConfig }   // the edit would not read back as the same file: left alone
       }
       strip(p.codexHooks)
     }
@@ -707,4 +792,393 @@ struct AiInstaller {
 
 extension AiDoneCore {
   static let codexTrustNote = "On. You already have a notify program in Codex, so PS used a Codex hook instead: type /hooks in Codex once and trust it."
+}
+
+// MARK: - TOML read whole (Gate 2: PS edits config.toml only when the whole new file reads back as TOML)
+
+/// A strict TOML 1.0 reader, the rules of Python's tomllib ported: PS reads a whole config.toml with it before and
+/// after an edit, and writes only when the new file is valid TOML and holds exactly what the old one held apart from the
+/// top level notify. Every spelling of a key is the same key here ("notify", 'notify', notify), so a quoted notify is
+/// found like a bare one. Anything this reader does not accept is never edited (PS leaves the file byte for byte).
+/// Pure: no file, no log.
+enum Toml {
+  /// A value as read. Numbers and dates keep their text (PS only compares them, never does sums with them).
+  indirect enum Value: Equatable { case str(String), num(String), bool(Bool), date(String), arr([Value]), table([String: Value]) }
+  /// A key = value of the top level (before the first table) and the lines it spans (0 based, first and last).
+  struct Entry: Equatable { let key: [String]; let first: Int; let last: Int }
+  struct Doc { var root: [String: Value]; var top: [Entry] }
+
+  /// The whole text as TOML, nil when it is not valid TOML 1.0.
+  static func parse(_ text: String) -> Doc? {
+    var p = Reader(Array(text.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars))
+    return p.document()
+  }
+  /// `after` reads as TOML and holds exactly what `before` holds apart from the top level notify, which is `notify` in
+  /// it (nil: no top level notify at all).
+  static func sameBut(_ before: String, _ after: String, notify: Value?) -> Bool {
+    guard var a = parse(before)?.root, var b = parse(after)?.root else { return false }
+    let got = b.removeValue(forKey: "notify")
+    a.removeValue(forKey: "notify")
+    return a == b && got == notify
+  }
+
+  private final class Table { var items: [String: Node] = [:] }
+  private enum Node { case value(Value), table(Table), list([Table]) }
+  private final class Flag { var flags = Set<Int>(), deep = Set<Int>(), nested: [String: Flag] = [:] }
+  /// tomllib's flags: frozen (an inline table or array: nothing may add to it) and explicit (a table made by a header
+  /// or by dotted keys of an earlier section: it may not be opened again).
+  private struct Flags {
+    static let frozen = 0, explicit = 1
+    var root = Flag(), pending: [([String], Int)] = []
+    mutating func addPending(_ k: [String], _ f: Int) { pending.append((k, f)) }
+    mutating func finalize() { for (k, f) in pending { set(k, f, deep: false) }; pending = [] }
+    func unsetAll(_ k: [String]) {
+      var c = root
+      for x in k.dropLast() { guard let n = c.nested[x] else { return }; c = n }
+      c.nested.removeValue(forKey: k.last!)
+    }
+    func set(_ k: [String], _ f: Int, deep: Bool) {
+      var c = root
+      for x in k { if c.nested[x] == nil { c.nested[x] = Flag() }; c = c.nested[x]! }
+      if deep { c.deep.insert(f) } else { c.flags.insert(f) }
+    }
+    func has(_ k: [String], _ f: Int) -> Bool {
+      guard !k.isEmpty else { return false }
+      var c = root
+      for x in k.dropLast() { guard let n = c.nested[x] else { return false }; if n.deep.contains(f) { return true }; c = n }
+      guard let n = c.nested[k.last!] else { return false }
+      return n.flags.contains(f) || n.deep.contains(f)
+    }
+  }
+  private static func nest(_ root: Table, _ key: [String], lists: Bool = true) -> Table? {
+    var c = root
+    for k in key {
+      if c.items[k] == nil { c.items[k] = .table(Table()) }
+      switch c.items[k]! {
+      case .table(let t): c = t
+      case .list(let l): guard lists, let last = l.last else { return nil }; c = last
+      case .value: return nil
+      }
+    }
+    return c
+  }
+  private static func value(_ t: Table) -> Value {
+    .table(t.items.mapValues { n in
+      switch n { case .value(let v): return v; case .table(let x): return value(x); case .list(let l): return .arr(l.map(value)) }
+    })
+  }
+
+  private struct Bad: Error {}
+  private struct Reader {
+    let s: [Unicode.Scalar]
+    var i = 0
+    var lineStarts: [Int] = [0]
+    init(_ s: [Unicode.Scalar]) {
+      self.s = s
+      for (n, c) in s.enumerated() where c == "\n" { lineStarts.append(n + 1) }
+    }
+    func line(_ at: Int) -> Int {
+      var lo = 0, hi = lineStarts.count - 1
+      while lo < hi { let m = (lo + hi + 1) / 2; if lineStarts[m] <= at { lo = m } else { hi = m - 1 } }
+      return lo
+    }
+    var c: Unicode.Scalar? { i < s.count ? s[i] : nil }
+    func at(_ k: Int) -> Unicode.Scalar? { k < s.count ? s[k] : nil }
+    func starts(_ t: String, _ k: Int? = nil) -> Bool {
+      var j = k ?? i
+      for u in t.unicodeScalars { guard j < s.count, s[j] == u else { return false }; j += 1 }
+      return true
+    }
+    static func ctrl(_ u: Unicode.Scalar) -> Bool { u.value < 0x20 || u.value == 0x7f }
+    static func bare(_ u: Unicode.Scalar) -> Bool { u.isASCII && (CharacterSet.alphanumerics.contains(u) || u == "-" || u == "_") }
+    static func hex(_ u: Unicode.Scalar) -> Bool { u.isASCII && CharacterSet(charactersIn: "0123456789abcdefABCDEF").contains(u) }
+    static func digit(_ u: Unicode.Scalar?) -> Bool { u.map { $0.value >= 0x30 && $0.value <= 0x39 } ?? false }
+    mutating func ws() { while let x = c, x == " " || x == "\t" { i += 1 } }
+    mutating func wsNl() { while let x = c, x == " " || x == "\t" || x == "\n" { i += 1 } }
+    mutating func comment() throws {
+      guard c == "#" else { return }
+      i += 1
+      while let x = c, x != "\n" { if Reader.ctrl(x) && x != "\t" { throw Bad() }; i += 1 }
+    }
+    mutating func arrayGap() throws { while true { let b = i; wsNl(); try comment(); if i == b { return } } }
+
+    mutating func document() -> Doc? {
+      let out = Table()
+      var flags = Flags()
+      var header: [String] = []
+      var top: [Entry] = []
+      do {
+        while true {
+          ws()
+          guard let x = c else { break }
+          if x == "\n" { i += 1; continue }
+          if Reader.bare(x) || x == "\"" || x == "'" {
+            let start = i
+            let key = try keyValue(out, &flags, header)
+            if header.isEmpty { top.append(Entry(key: key, first: line(start), last: line(i - 1))) }
+            ws()
+          } else if x == "[" {
+            flags.finalize()
+            if at(i + 1) == "[" { header = try list(out, &flags) } else { header = try table(out, &flags) }
+            ws()
+          } else if x != "#" { throw Bad() }
+          try comment()
+          guard let y = c else { break }
+          if y != "\n" { throw Bad() }
+          i += 1
+        }
+      } catch { return nil }
+      guard case .table(let root) = Toml.value(out) else { return nil }
+      return Doc(root: root, top: top)
+    }
+    mutating func table(_ out: Table, _ flags: inout Flags) throws -> [String] {
+      i += 1; ws()
+      let key = try self.key()
+      if flags.has(key, Flags.explicit) || flags.has(key, Flags.frozen) { throw Bad() }
+      flags.set(key, Flags.explicit, deep: false)
+      guard Toml.nest(out, key) != nil else { throw Bad() }
+      guard c == "]" else { throw Bad() }
+      i += 1
+      return key
+    }
+    mutating func list(_ out: Table, _ flags: inout Flags) throws -> [String] {
+      i += 2; ws()
+      let key = try self.key()
+      if flags.has(key, Flags.frozen) { throw Bad() }
+      flags.unsetAll(key)
+      flags.set(key, Flags.explicit, deep: false)
+      guard let parent = Toml.nest(out, Array(key.dropLast())) else { throw Bad() }
+      let last = key.last!
+      if let e = parent.items[last] {
+        guard case .list(var l) = e else { throw Bad() }
+        l.append(Table()); parent.items[last] = .list(l)
+      } else { parent.items[last] = .list([Table()]) }
+      guard starts("]]") else { throw Bad() }
+      i += 2
+      return key
+    }
+    mutating func keyValue(_ out: Table, _ flags: inout Flags, _ header: [String]) throws -> [String] {
+      let (key, v) = try pair()
+      let parent = header + key.dropLast()
+      for n in 1..<max(key.count, 1) {
+        let cont = header + key.prefix(n)
+        if flags.has(cont, Flags.explicit) { throw Bad() }
+        flags.addPending(cont, Flags.explicit)
+      }
+      if flags.has(parent, Flags.frozen) { throw Bad() }
+      guard let nest = Toml.nest(out, parent), nest.items[key.last!] == nil else { throw Bad() }
+      if case .arr = v { flags.set(header + key, Flags.frozen, deep: true) }
+      if case .table = v { flags.set(header + key, Flags.frozen, deep: true) }
+      nest.items[key.last!] = .value(v)
+      return key
+    }
+    mutating func pair() throws -> ([String], Value) {
+      let key = try self.key()
+      guard c == "=" else { throw Bad() }
+      i += 1; ws()
+      return (key, try value())
+    }
+    mutating func key() throws -> [String] {
+      var k = [try keyPart()]
+      ws()
+      while c == "." { i += 1; ws(); k.append(try keyPart()); ws() }
+      return k
+    }
+    mutating func keyPart() throws -> String {
+      guard let x = c else { throw Bad() }
+      if Reader.bare(x) { var o = ""; while let y = c, Reader.bare(y) { o.unicodeScalars.append(y); i += 1 }; return o }
+      if x == "'" { return try literal() }
+      if x == "\"" { i += 1; return try basic(multi: false) }
+      throw Bad()
+    }
+    mutating func literal() throws -> String {
+      i += 1
+      var o = ""
+      while let x = c {
+        if x == "'" { i += 1; return o }
+        if x == "\n" || (Reader.ctrl(x) && x != "\t") { throw Bad() }
+        o.unicodeScalars.append(x); i += 1
+      }
+      throw Bad()
+    }
+    mutating func basic(multi: Bool) throws -> String {
+      var o = ""
+      while true {
+        guard let x = c else { throw Bad() }
+        if x == "\"" {
+          if !multi { i += 1; return o }
+          if starts("\"\"\"") { i += 3; return o }
+          o.unicodeScalars.append(x); i += 1; continue
+        }
+        if x == "\\" { o += try escape(multi: multi); continue }
+        if Reader.ctrl(x) && x != "\t" && !(multi && x == "\n") { throw Bad() }
+        o.unicodeScalars.append(x); i += 1
+      }
+    }
+    mutating func escape(multi: Bool) throws -> String {
+      let e = at(i + 1)
+      i += 2
+      if multi, let e, e == " " || e == "\t" || e == "\n" {
+        if e != "\n" {
+          ws()
+          guard let x = c else { return "" }
+          if x != "\n" { throw Bad() }
+          i += 1
+        }
+        wsNl()
+        return ""
+      }
+      switch e {
+      case "b": return "\u{08}"
+      case "t": return "\t"
+      case "n": return "\n"
+      case "f": return "\u{0c}"
+      case "r": return "\r"
+      case "\"": return "\""
+      case "\\": return "\\"
+      case "u", "U":
+        let n = e == "u" ? 4 : 8
+        guard i + n <= s.count, s[i..<(i + n)].allSatisfy(Reader.hex) else { throw Bad() }
+        var t = ""; t.unicodeScalars.append(contentsOf: s[i..<(i + n)])
+        i += n
+        guard let v = UInt32(t, radix: 16), let u = Unicode.Scalar(v) else { throw Bad() }
+        return String(Character(u))
+      default: throw Bad()
+      }
+    }
+    mutating func multiline(literal: Bool) throws -> String {
+      i += 3
+      if c == "\n" { i += 1 }
+      var o: String
+      let q: Unicode.Scalar = literal ? "'" : "\""
+      if literal {
+        o = ""
+        while true {
+          guard let x = c else { throw Bad() }
+          if starts("'''") { i += 3; break }
+          if Reader.ctrl(x) && x != "\t" && x != "\n" { throw Bad() }
+          o.unicodeScalars.append(x); i += 1
+        }
+      } else { o = try basic(multi: true) }
+      if c != q { return o }
+      i += 1; o.unicodeScalars.append(q)
+      if c != q { return o }
+      i += 1; o.unicodeScalars.append(q)
+      return o
+    }
+    mutating func value() throws -> Value {
+      guard let x = c else { throw Bad() }
+      if x == "\"" { if starts("\"\"\"") { return .str(try multiline(literal: false)) }; i += 1; return .str(try basic(multi: false)) }
+      if x == "'" { if starts("'''") { return .str(try multiline(literal: true)) }; return .str(try literal()) }
+      if x == "t", starts("true") { i += 4; return .bool(true) }
+      if x == "f", starts("false") { i += 5; return .bool(false) }
+      if x == "[" { return try array() }
+      if x == "{" { return try inline() }
+      if let d = date() { return .date(d) }
+      if let t = time() { i += t.count; return .date(t) }
+      if let n = number() { return .num(n) }
+      for w in ["inf", "nan", "+inf", "-inf", "+nan", "-nan"] where starts(w) { i += w.count; return .num(w) }
+      throw Bad()
+    }
+    mutating func array() throws -> Value {
+      i += 1
+      var a: [Value] = []
+      try arrayGap()
+      if c == "]" { i += 1; return .arr(a) }
+      while true {
+        a.append(try value())
+        try arrayGap()
+        if c == "]" { i += 1; return .arr(a) }
+        guard c == "," else { throw Bad() }
+        i += 1
+        try arrayGap()
+        if c == "]" { i += 1; return .arr(a) }
+      }
+    }
+    mutating func inline() throws -> Value {
+      i += 1
+      let t = Table()
+      let flags = Flags()
+      ws()
+      if c == "}" { i += 1; return Toml.value(t) }
+      while true {
+        let (key, v) = try pair()
+        if flags.has(key, Flags.frozen) { throw Bad() }
+        guard let nest = Toml.nest(t, Array(key.dropLast()), lists: false), nest.items[key.last!] == nil else { throw Bad() }
+        nest.items[key.last!] = .value(v)
+        ws()
+        if c == "}" { i += 1; return Toml.value(t) }
+        guard c == "," else { throw Bad() }
+        switch v { case .arr, .table: flags.set(key, Flags.frozen, deep: true); default: break }
+        i += 1; ws()
+      }
+    }
+    /// The digits of a run like [0-9](_?[0-9])* (allowed: `ok`) from k; nil when there is none.
+    func run(_ k: Int, _ ok: (Unicode.Scalar) -> Bool) -> Int? {
+      guard let x = at(k), ok(x) else { return nil }
+      var j = k + 1
+      while true {
+        if let y = at(j), ok(y) { j += 1; continue }
+        if at(j) == "_", let y = at(j + 1), ok(y) { j += 2; continue }
+        return j
+      }
+    }
+    func fixed(_ k: Int, _ n: Int) -> Int? {
+      guard k + n <= s.count, s[k..<(k + n)].allSatisfy({ Reader.digit($0) }) else { return nil }
+      var t = ""; t.unicodeScalars.append(contentsOf: s[k..<(k + n)]); return Int(t)
+    }
+    /// HH:MM:SS(.fraction) at k: its end, or nil.
+    func timeEnd(_ k: Int) -> Int? {
+      guard let h = fixed(k, 2), h < 24, at(k + 2) == ":", let m = fixed(k + 3, 2), m < 60, at(k + 5) == ":", let sec = fixed(k + 6, 2), sec < 60 else { return nil }
+      var j = k + 8
+      if at(j) == ".", Reader.digit(at(j + 1)) { j += 1; while Reader.digit(at(j)) { j += 1 } }
+      return j
+    }
+    func time() -> String? {
+      guard let e = timeEnd(i) else { return nil }
+      var t = ""; t.unicodeScalars.append(contentsOf: s[i..<e]); return t
+    }
+    mutating func date() -> String? {
+      guard let y = fixed(i, 4), at(i + 4) == "-", let mo = fixed(i + 5, 2), at(i + 7) == "-", let d = fixed(i + 8, 2) else { return nil }
+      guard y >= 1, (1...12).contains(mo), d >= 1 else { return nil }
+      let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+      let days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1]
+      guard d <= days else { return nil }
+      var j = i + 10
+      if let sep = at(j), sep == "T" || sep == "t" || sep == " ", let e = timeEnd(j + 1) {
+        j = e
+        if let z = at(j), z == "Z" || z == "z" { j += 1 }
+        else if let z = at(j), z == "+" || z == "-", let oh = fixed(j + 1, 2), oh < 24, at(j + 3) == ":", let om = fixed(j + 4, 2), om < 60 { j += 6 }
+      }
+      var t = ""; t.unicodeScalars.append(contentsOf: s[i..<j]); i = j
+      return t
+    }
+    mutating func number() -> String? {
+      let start = i
+      var j = i
+      if at(j) == "0", let b = at(j + 1), b == "x" || b == "o" || b == "b" {
+        let radix = b == "x" ? 16 : b == "o" ? 8 : 2
+        let ok = { (u: Unicode.Scalar) -> Bool in u.isASCII && Int(String(Character(u)), radix: radix) != nil }
+        if let e = run(j + 2, ok) {
+          var t = ""; t.unicodeScalars.append(contentsOf: s[(j + 2)..<e])
+          guard UInt64(t.replacingOccurrences(of: "_", with: ""), radix: radix).map({ $0 <= UInt64(Int64.max) }) == true else { return nil }
+          i = e; var o = ""; o.unicodeScalars.append(contentsOf: s[start..<e]); return o
+        }
+      }
+      if let x = at(j), x == "+" || x == "-" { j += 1 }
+      guard let x = at(j), Reader.digit(x) else { return nil }
+      if x == "0" { j += 1 } else { j = run(j, { Reader.digit($0) })! }
+      var float = false
+      if at(j) == ".", let e = run(j + 1, { Reader.digit($0) }) { j = e; float = true }
+      if let x = at(j), x == "e" || x == "E" {
+        var k = j + 1
+        if let y = at(k), y == "+" || y == "-" { k += 1 }
+        if let e = run(k, { Reader.digit($0) }) { j = e; float = true }
+      }
+      var o = ""; o.unicodeScalars.append(contentsOf: s[start..<j])
+      if !float { guard Int64(o.replacingOccurrences(of: "_", with: "")) != nil else { return nil } }
+      i = j
+      return o
+    }
+  }
 }

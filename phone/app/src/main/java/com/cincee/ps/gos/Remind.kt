@@ -100,10 +100,13 @@ object Remind {
         if (from == "system") runCatching { nm(c).activeNotifications.map { it.tag }.toSet() }.getOrNull()?.let { up ->
             shown.keys.retainAll { tag(it) in up }
         }
+        // PS 1.88 Lullaby: while a sleep is open nothing new comes up and nothing rings (Lullaby.kt); after waking
+        // Lullaby asks again (restore) and what is due shows then.
+        val hush = Lullaby.quiet(c, now)
         for (r in items) {
             val day = shown[r.id]
             when (RemClock.status(r, now, z)) {
-                RemStatus.SHOW -> {
+                RemStatus.SHOW -> if (!hush) {
                     val cd = RemClock.cycleDay(r, now, z)
                     if (day != cd) { if (post(c, r, wrong = false)) { shown[r.id] = cd; Plog.i("rem: ${r.id} up ($from)") } }
                     else if (refresh) post(c, r, wrong = false)
@@ -123,7 +126,7 @@ object Remind {
         val rid = ringId(c)
         if (rid != null) {
             val ri = items.firstOrNull { it.id == rid }
-            val still = ri != null && RemClock.status(ri, now, z) == RemStatus.SHOW && now < ringStart(c) + RemClock.RING_FOR
+            val still = !hush && ri != null && RemClock.status(ri, now, z) == RemStatus.SHOW && now < ringStart(c) + RemClock.RING_FOR
             if (!still) endRing(c) else if (from == "system") startRingService(c)   // rebooted mid ring: it goes on for what is left
         }
         if (ringId(c) == null) {
@@ -165,7 +168,7 @@ object Remind {
     /** May it ring? Not under PS Do Not Disturb or the phone's own, and only when a notification can be shown. */
     private fun ringAllowed(c: Context): Boolean {
         val phoneDnd = runCatching { nm(c).currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL }.getOrDefault(false)
-        return can(c) && !phoneDnd && !Dnd.mutes(c, "followup") && (Features.told(c)?.containsKey("remind-ring") != true || Features.on(c, "remind-ring"))   // the feature "remind-ring" and its switch in Settings: the page's answer once it gave one, on until then
+        return can(c) && !phoneDnd && !Dnd.mutes(c, "followup") && !Lullaby.quiet(c) && (Features.told(c)?.containsKey("remind-ring") != true || Features.on(c, "remind-ring"))   // the feature "remind-ring" and its switch in Settings: the page's answer once it gave one, on until then
     }
     private fun ring(c: Context, r: RemItem, now: Long, from: String) {
         sp(c).edit().putString("ringId", r.id).putLong("ringStart", now).apply()
@@ -297,7 +300,7 @@ object Remind {
     private fun mayPlay(c: Context): Boolean {
         val ringer = runCatching { c.getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_NORMAL }.getOrDefault(false)
         val phoneDnd = runCatching { nm(c).currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL }.getOrDefault(false)
-        return ringer && !phoneDnd && !Dnd.mutes(c, "followup")
+        return ringer && !phoneDnd && !Dnd.mutes(c, "followup") && !Lullaby.quiet(c)
     }
     fun ownFile(c: Context, id: String) = File(File(c.filesDir, "rem-sounds"), "$id.wav")
     /** The built in sound, made once from the tone tables and kept in the cache. */

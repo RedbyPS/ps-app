@@ -1,3 +1,4 @@
+import { lullHush, type LullHushWhat } from "./lullhush.ts";
 import { appName } from "./appname.ts";
 import { mailAllowed } from "./mailflag.ts";
 // PS Do Not Disturb (the developer, 30 Oct 2026: "Add a do not disturb icon top right of my tab overlay. When I
@@ -175,8 +176,17 @@ export function dndActive(d: Dnd | undefined | null, now = Date.now()): boolean 
   return !(u <= now);
 }
 
-/** Is this distraction muted right now? On the phone the "Phone notifications" toggle also mutes everything. */
-export function dndMutes(d: Dnd | undefined | null, kind: DndKind, now = Date.now(), device: "mac" | "phone" | "web" = "mac"): boolean {
+/** Is this distraction muted right now? On the phone the "Phone notifications" toggle also mutes everything.
+ *  `hush`: which Lullaby deadline counts (core/lullhush.ts): "meetings" only for meeting reminders of meetings not on
+ *  the skip list (back at the wake time), "alerts" for everything else (a Night light sleep: the wake time plus 4 h). */
+export function dndMutes(d: Dnd | undefined | null, kind: DndKind, now = Date.now(), device: "mac" | "phone" | "web" = "mac", hush: LullHushWhat = "alerts"): boolean {
+  if (lullHush(now, hush)) return true;   // PS 1.88 Lullaby D4: a quiet sleep mutes every PS alert (core/lullhush.ts)
+  return dndOwnMutes(d, kind, now, device);
+}
+/** The person's own Do Not Disturb choice only, with no Lullaby sleep in it. The message the shells keep (dndNative) is
+ *  built from this alone: each shell applies the Lullaby deadlines in its own gates, so a kept message never holds a
+ *  sleep's quiet past the wake time while the page is closed (Gate 2 round 3, Astra 3). */
+export function dndOwnMutes(d: Dnd | undefined | null, kind: DndKind, now = Date.now(), device: "mac" | "phone" | "web" = "mac"): boolean {
   if (!dndActive(d, now)) return false;
   const pass = d!.pass || [];
   if (device === "phone" && !pass.includes("phone")) return true;
@@ -456,11 +466,12 @@ export function cardKind(id: string, tone?: string): DndKind | null {
 }
 
 /** What a native shell needs (ps-mac DND.swift, ps-gos Notifier.kt): on, until when (ms, 0 = until turned off),
- *  and which distractions are muted on that device right now. */
+ *  and which distractions the person's Do Not Disturb mutes on that device right now. Never a Lullaby sleep: both shells
+ *  keep this message and ask it again later, and they hold the sleep's deadlines themselves (dndOwnMutes). */
 export function dndNative(d: Dnd | undefined | null, now = Date.now(), device: "mac" | "phone" = "mac") {
   const on = dndActive(d, now);
   const mute: Partial<Record<DndKind, boolean>> = {};
-  for (const x of DND_KINDS) mute[x.k] = on && dndMutes(d, x.k, now, device);
+  for (const x of DND_KINDS) mute[x.k] = on && dndOwnMutes(d, x.k, now, device);
   return { on, until: dndEndsAt(d, now), mute };
 }
 

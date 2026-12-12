@@ -7,13 +7,14 @@
 // synced here: the island reads the records the page already holds.
 //
 // Which finishes count: the same task's earlier rounds (a repeating task keeps its id) and tasks with exactly the same name
-// (core/timeest.ts nameKey: case, punctuation and small words aside). A finish under 2 minutes is a quick tick, not real work, and
+// (core/timeest.ts nameKeyAll: case, punctuation and small words aside, letters of every script kept; PS 1.88). A name with no letter
+// at all ("1", "2026") matches only its own task. A finish under 2 minutes is a quick tick, not real work, and
 // one unticked again is not counted (as learning does, LEARN.quickMin). A similar but different name never counts here.
 //  - last: the newest finish.
 //  - quick: the shortest finish, from 2 finishes on (one finish has no quickest of its own).
 //  - avg: the mean of the newest 20 finishes, from 2 finishes on.
 // Pure: no vault, no clock, no DOM (tests/checkin.test.ts).
-import { LEARN, nameKey, type TDone } from "./timeest.ts";
+import { LEARN, nameKeyAll, type TDone } from "./timeest.ts";
 
 export interface TaskTimes { last: number | null; quick: number | null; avg: number | null; n: number }
 export const NO_TIMES: TaskTimes = { last: null, quick: null, avg: null, n: 0 };
@@ -24,9 +25,10 @@ export const TIMES_WORDS = { last: "Last time", quick: "Quickest", avg: "Average
 
 /** The finishes of this task (newest first, as core/timeest.ts allDone gives them) in whole minutes. */
 export function finishesOf(done: readonly (TDone & { id: string })[], id: string, title: string): number[] {
-  const key = nameKey(title);
+  const own = nameKeyAll(title);
+  const key = /\p{L}/u.test(own) ? own : "";   // PS 1.88: digits or symbols alone never stand for the same task
   const memo = new Map<string, string>();
-  const k = (n: string) => { let v = memo.get(n); if (v === undefined) { v = nameKey(n); memo.set(n, v); } return v; };
+  const k = (n: string) => { let v = memo.get(n); if (v === undefined) { v = nameKeyAll(n); memo.set(n, v); } return v; };
   const out: number[] = [];
   for (const d of done) {
     if (d.x || !Number.isFinite(d.m) || d.m < LEARN.quickMin) continue;

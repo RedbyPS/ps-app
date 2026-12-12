@@ -33,6 +33,8 @@ const P: Record<IconId, ReactNode> = {
   screen: <><rect x="2.5" y="4" width="19" height="12.5" rx="1.8" /><path d="M9 20.5h6M12 16.5v4" /><path d="M10.4 7.4v6.2l1.6-1.5 1.2 2.4 1.3-.6-1.2-2.4h2.2z" fill="currentColor" stroke="none" /></>,
   // The Tab key: hold it to see your list.
   tab: <path d="M3 12h13.5M12.5 8l4 4-4 4M20.5 6v12" />,
+  // PS 1.88 Lullaby: a bed, as the Sleep button's.
+  sleep: <><path d="M3 7v12" /><path d="M3 15h18v4" /><path d="M21 15v-2a3 3 0 0 0-3-3h-7v5" /><circle cx="7" cy="11.5" r="1.8" /></>,
   // A shield with a tick: Security (the padlock means Lock now).
   security: <><path d="M12 3l7.5 2.8v5.6c0 4.5-3.1 8.3-7.5 9.6-4.4-1.3-7.5-5.1-7.5-9.6V5.8z" /><path d="M8.9 12.1l2.2 2.2 4.1-4.3" /></>,
   // A padlock: lock PS now.

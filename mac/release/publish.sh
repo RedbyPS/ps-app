@@ -133,14 +133,14 @@ node -e '
   // Older builds read only the keys they know, so they skip these.
   if (ver) p.name = "V" + ver;
   if (ver && kw) p.keyword = kw;
-  const lines = (notes || "").split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 6);
+  const lines = (notes || "").split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 9);   // PS 1.88: nine (UpdateCore.maxNotes); at six the Mac note lost the last three approved lines
   if (lines.some((s) => /[\u2013\u2014<>]/.test(s))) { console.error("publish.sh: a long dash or HTML in the notes"); process.exit(1); }
   if (lines.length) p.notes = lines;
   // The approved notes of the earlier versions. Checked again here: a real version, plain lines, no long dash or HTML;
   // anything else is left out (never a partly shown list), and a bad history never stops a release.
   let hist = [];
   try { hist = JSON.parse(history || "[]"); } catch { hist = []; }
-  const ok = (h) => h && /^\d{1,3}\.\d{1,3}$/.test(String(h.version)) && Array.isArray(h.notes) && h.notes.length > 0 && h.notes.length <= 6
+  const ok = (h) => h && /^\d{1,3}\.\d{1,3}$/.test(String(h.version)) && Array.isArray(h.notes) && h.notes.length > 0 && h.notes.length <= 9
     && h.notes.every((n) => typeof n === "string" && n.trim() && n.length <= 220 && !/[\u2013\u2014<>]/.test(n)) && !/[\u2013\u2014<>]/.test(String(h.keyword || ""));
   hist = (Array.isArray(hist) ? hist : []).filter(ok).slice(0, 20).map((h) => ({ version: String(h.version), keyword: String(h.keyword || ""), notes: h.notes.map((n) => n.trim()),
     ...(typeof h.by === "string" && /^[a-z][a-z0-9-]{0,30}$/.test(h.by) ? { by: h.by, shared: h.shared !== false } : {}) }));

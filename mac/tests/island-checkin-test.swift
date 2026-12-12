@@ -96,7 +96,7 @@ ok("bedtime: Escape only leaves the yes box; the buttons tell the page; nothing 
    && !bedSrc.contains("resetTodos") && !bedSrc.contains("dayEnd") && bedSrc.contains("close(sound: true)"))
 ok("bedtime: only yes closes the box's way out", bedSrc.contains("if CheckInCore.isYes(m.text) { close(\"know\"); return }"))
 ok("bedtime: waits for the End day card, and steps aside for 1Password or Signal", bedSrc.contains("DayCardWindow.shared.isOpen || Protected.front") && bedSrc.contains("func protectedChanged()"))
-ok("the page's message reaches it", mainSrc.contains("case \"bedCheck\" where fromMain:") && mainSrc.contains("BedCheck.shared.fromPage(msg[\"card\"])"))
+ok("the page's message reaches it", mainSrc.contains("case \"bedCheck\" where fromMain:") && mainSrc.contains("BedCheck.shared.fromPage(msg[\"card\"], sid: bs.sid, drop: bs.drop)"))   // PS 1.88: with its session
 
 print("\n\(n - bad) of \(n) passed")
 exit(bad == 0 ? 0 : 1)

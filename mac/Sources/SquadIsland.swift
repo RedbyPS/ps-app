@@ -560,7 +560,7 @@ final class SquadIsland {
   private func startEsc() {
     guard monitors.isEmpty else { return }
     if let l = NSEvent.addLocalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
-      guard e.keyCode == 53, self?.isOpen == true, let s = self?.m.state else { return e }
+      guard !Protected.front, e.keyCode == 53, self?.isOpen == true, let s = self?.m.state else { return e }
       self?.apply(.esc)
       if case .card = s { return e }   // the same Esc still backs out of the Tab list (EscAlways.swift)
       return nil                        // the box, the Undo and the rest: this Esc was this card's step back
@@ -573,6 +573,7 @@ final class SquadIsland {
     let want = !monitors.isEmpty && SquadIslandCore.globalEscAllowed(protectedFront: Protected.front)
     if want, globalMonitor == nil {
       globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
+        guard !Protected.front else { return }   // PS 1.88: also in the moment before the watcher is removed
         if e.keyCode == 53 { DispatchQueue.main.async { if self?.isOpen == true { self?.apply(.esc) } } }
       })
     } else if !want, let g = globalMonitor { NSEvent.removeMonitor(g); globalMonitor = nil }

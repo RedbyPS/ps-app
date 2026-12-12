@@ -96,6 +96,8 @@ struct AssistLinkFlow: Equatable {
   enum Event: Equatable {
     case open(AssistPick?)
     case checked([AssistPick])
+    /// PS 1.88 (review finding 8): one sign in found while the other is still being checked.
+    case oneFound(AssistPick)
     case checkSlow
     case useLogin(AssistPick)
     case useKey
@@ -137,8 +139,12 @@ struct AssistLinkFlow: Equatable {
       found = AssistPick.allCases.filter { $0 != .apple && picks.contains($0) }
       step = found.isEmpty ? .paste : .found
       return []
+    case (.checking, .oneFound(let p)) where p != .apple:
+      found = AssistPick.allCases.filter { $0 != .apple && ($0 == p || found.contains($0)) }
+      return []
     case (.checking, .checkSlow):
-      step = .paste
+      // PS 1.88 (review finding 8): a sign in already found is offered even if the other check is still slow.
+      step = found.isEmpty ? .paste : .found
       return []
     case (.found, .useLogin(let p)) where found.contains(p):
       step = .saving; linked = p; savedKey = false
@@ -171,7 +177,9 @@ struct AssistLinkFlow: Equatable {
       step = .hidden
       return [.clearSecret, .giveBackKeyboard, .collapse]
     case (_, .blocked):
-      guard visible else { return [.clearSecret] }
+      // PS 1.88: hidden may still mean the way back into the island is playing (Escape, or settled after done), with the
+      // window and its monitors up until it lands. 1Password or Signal ends that at once too, whatever the step says.
+      guard visible else { return [.clearSecret, .hideNow] }
       step = .hidden
       return [.clearSecret, .giveBackKeyboard, .hideNow]
     default:
@@ -196,6 +204,9 @@ enum AssistLinkRules {
   static func mayOpen(unlocked: Bool, protectedFront: Bool, privateHold: Bool, screenLocked: Bool) -> Bool {
     unlocked && !protectedFront && !privateHold && !screenLocked
   }
+  /// PS 1.88 (review finding 7): the page sends the link message only while the assistant is switched On and says so; a message
+  /// without that (an older page, or anything else) never opens the card.
+  static func pageSaysOn(_ msg: [String: Any]) -> Bool { msg["on"] as? Bool == true }
   /// The card's own field takes the keyboard only after a click in PS opened it, never over 1Password or Signal, never in a test copy.
   static func mayTakeKeyboard(openedByClick: Bool, protectedFront: Bool, test: Bool) -> Bool {
     openedByClick && !protectedFront && !test

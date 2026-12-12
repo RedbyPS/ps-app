@@ -16,6 +16,7 @@ import { APPROVE_LINE } from "./autoapprove.ts";
 import { secondAllowed } from "./mailflag.ts";
 import { SECOND_HERE } from "./secondswitch.ts";
 import { PRODUCTIVITY, PRODUCTIVITY_IDS } from "./productivity.ts";
+import { ORBIT_LINE, ORBIT_NAME } from "./orbit.ts";
 export { norm, stem };
 
 /** Where PS is running: on a Mac (the Tab list), the website, or the phone (PS GOS and the iPhone web app). */
@@ -321,6 +322,9 @@ export const SETTINGS: SetEntry[] = [
   { id: "screenrec-ask", group: "screenrec", parent: "screenrec", name: "Ask to record meetings", line: "When a meeting starts, the island asks if you want to record it.", on: MAC, sr: true, words: ["meeting", "ask", "island", "question", "start"] },
   { id: "screenrec-perf", group: "screenrec", parent: "screenrec", name: "Performance watch", line: "While recording, PS makes the recording lighter before the Mac struggles.", on: MAC, sr: true, words: ["performance", "cpu", "heat", "thermal", "memory", "disk", "slow", "lag"] },
   { id: "screenrec-off", group: "screenrec", parent: "screenrec", name: "Switch screen recording off", line: "Stops any recording and shows how to remove PS from macOS Privacy settings.", on: MAC, sr: true, words: ["off", "remove", "privacy", "revoke", "permission"] },
+  // PS 1.88 the Dynamic Orb (core/orbit.ts, ps-mac OrbitFeed.swift): its switch. This Mac only, never in the vault's settings.
+  { id: "dynamic-orb", group: "mac", name: ORBIT_NAME, line: ORBIT_LINE, on: MAC,
+    words: ["orb", "dynamic orb", "circle", "ai", "ai chats", "chats", "claude", "claude code", "codex", "orca", "agents", "branches", "working", "done", "needs you", "hooks", "off", "turn off", "disable"] },
   { id: "afk", group: "mac", name: "AFK timer", line: "Counts how long you are away from the keyboard and mouse.", on: MAC, words: ["afk", "away", "idle", "break", "stopwatch", "inactive"] },
   { id: "airpods", group: "mac", name: "AirPods card", line: "Gives the AirPods play button back to Spotify when a tab takes it.", on: MAC, words: ["airpods", "headphones", "spotify", "play", "pause", "media", "button"] },
   // PS 1.65 Audio priority (core/audiopriority.ts, views/AudioPriority.tsx): the switch; the lists live in the volume mixer.

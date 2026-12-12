@@ -46,3 +46,4 @@
 @media (prefers-reduced-motion: reduce) {
   .productivity-demo-panel, .productivity-demo-row { animation: none; }
 }
+.productivity-place { margin-block: 2px 6px; }

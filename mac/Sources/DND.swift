@@ -15,6 +15,10 @@ final class DND {
   private var until: Date?
   private var mute: [String: Bool] = [:]
   private var sleepQuiet = false
+  /// PS 1.88 Lullaby (LullSystem.swift): while a Lullaby sleep is open PS drops its own alerts and sounds (contract D4).
+  private var lullQuiet = false
+  /// PS 1.88 Gate 2 ruling (Astra 9, Fable 4): meeting reminders follow their own deadline, the wake time (LullCore meetQuiet).
+  private var lullMeetQuiet = false
   private var moonRaw: [String: Any]?
   private var endTimer: Timer?
   private let test = ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil
@@ -33,10 +37,26 @@ final class DND {
   /// gsquad (V1.43, used by the page only), island, sounds, vault, system, followup, phone.
   func mutes(_ kind: String) -> Bool {
     lock.lock(); defer { lock.unlock() }
-    return (kind == "sounds" && sleepQuiet) || (activeLocked && mute[kind] == true)
+    return (kind == "sounds" && (sleepQuiet || lullQuiet)) || (kind == "meetings" && lullMeetQuiet) || (activeLocked && mute[kind] == true)
   }
-  var sleepSilencesSounds: Bool { lock.lock(); defer { lock.unlock() }; return sleepQuiet }
+  /// PS 1.88 Gate 2 ruling: a meeting reminder's own sound follows the meetings deadline (the wake time), not the other
+  /// PS alerts' (a Night light sleep: 4 hours later). The person's own Do Not Disturb still mutes it as "sounds".
+  var mutesMeetingSound: Bool {
+    lock.lock(); defer { lock.unlock() }
+    return sleepQuiet || lullMeetQuiet || (activeLocked && mute["sounds"] == true)
+  }
+  var sleepSilencesSounds: Bool { lock.lock(); defer { lock.unlock() }; return sleepQuiet || lullQuiet }
   func setSleepQuiet(_ quiet: Bool) { lock.lock(); sleepQuiet = quiet; lock.unlock() }
+  /// PS 1.88: a Lullaby sleep opened or ended (main thread). The meeting reminders and the rest hear it through onChange.
+  func setLullQuiet(_ quiet: Bool) {
+    lock.lock(); let was = lullQuiet; lullQuiet = quiet; lock.unlock()
+    if was != quiet { onChange.forEach { $0() } }
+  }
+  var lullSilences: Bool { lock.lock(); defer { lock.unlock() }; return lullQuiet }
+  func setLullMeetQuiet(_ quiet: Bool) {
+    lock.lock(); let was = lullMeetQuiet; lullMeetQuiet = quiet; lock.unlock()
+    if was != quiet { onChange.forEach { $0() } }
+  }
 
   /// Which kind a pop-up card is (the same rules as cardKind in src/core/dnd.ts). nil: never muted.
   static func kind(id: String, tone: String?) -> String? {

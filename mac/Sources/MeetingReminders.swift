@@ -117,7 +117,8 @@ final class MeetingReminders {
   private var autoOpen: Rules.AutoOpen { Rules.AutoOpen(rawValue: defaults.string(forKey: autoKey) ?? "") ?? .ask }
   private var audioAllowed: Bool {
     guard let plan else { return false }
-    return plan.sound && plan.volume > 0 && !plan.soundHeld(at: now) && !DND.shared.mutes("sounds")
+    // PS 1.88 Gate 2 ruling: a Lullaby sleep holds this sound only until the wake time, like the reminder itself.
+    return plan.sound && plan.volume > 0 && !plan.soundHeld(at: now) && !DND.shared.mutesMeetingSound
   }
   private var actionable: Bool {
     guard let plan else { return false }

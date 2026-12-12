@@ -17,7 +17,7 @@ import UniformTypeIdentifiers
 //     which button was used (nothing ends the day).
 // No network, no sound played, no real keyboard (the yes box's key window is skipped in a test copy), no real window of the developer's.
 
-private struct TestPlace {
+struct TestPlace {
   var name: String
   var notch: Bool
   var menuBar: CGFloat
@@ -26,7 +26,7 @@ private struct TestPlace {
   var bottom: CGFloat
 }
 
-private struct TestDesk: View {
+struct TestDesk: View {
   var place: TestPlace
   var islandOpacity: Double
   var W: CGFloat, H: CGFloat
@@ -70,12 +70,12 @@ private struct TestDesk: View {
   }
 }
 
-private struct TestCamera: View {
+struct TestCamera: View {
   var W: CGFloat
   var body: some View { IslandShape(top: 0, bottom: 10).fill(Color.black).frame(width: 185, height: 32).offset(x: (W - 185) / 2) }
 }
 
-private struct TestFrame: View {
+struct TestFrame: View {
   var place: TestPlace
   var islandOpacity: Double
   var stage: CGRect?          // screen points, bottom left origin
@@ -343,6 +343,7 @@ extension IslandCheckIn {
     let card = AnyView(Text("Fictional check-in").foregroundColor(.white).padding(24))
     func finishAll() {
       isl.onAction = keepAction
+      BedCheck.shared.testHold = false
       Protected.simulate(front: false, signal: false)
       print("CHECKIN CHECK:", r.map { "\($0.0)=\($0.1 ? "ok" : "FAIL")" }.joined(separator: " "), info.joined(separator: " "), "(info)")
       done()
@@ -381,10 +382,41 @@ extension IslandCheckIn {
         }
       }
     }
+    // d. PS 1.88 (review finding 3): the card belongs to one unlock of one owner
+    func sessionPart() {
+      let bc = BedCheck.shared
+      let key3 = "2026-12-11T22:30:00.000Z", key4 = "2026-12-12T22:30:00.000Z"
+      func cardDict(_ k: String) -> [String: Any] { ["key": k, "title": "You've been going to bed late", "line": "42 minutes past your bedtime on average, the last 4 nights",
+                                                     "know": "I know what I'm doing", "bed": "I will go to bed right now", "type": "Type yes to carry on", "hint": "yes"] }
+      bc.fromPage(cardDict(key3), sid: "selftest-a")
+      later(1.2) {
+        let up3 = bc.open?.key == key3 && c.isOpen
+        r.append(("bed:shown-receipt-names-its-session", got.contains("bedCheck:shown|\(key3)|selftest-a")))
+        bc.fromPage(NSNull(), sid: "selftest-a")
+        r.append(("bed:a-null-card-in-the-same-session-still-never-closes-it", bc.open?.key == key3))
+        bc.fromPage(NSNull(), drop: true)   // the vault locked
+        r.append(("bed:vault-lock-takes-it-away-at-once", up3 && bc.open == nil && !c.isOpen && bc.session == nil))
+        bc.fromPage(cardDict(key4), sid: "selftest-b")
+        later(1.2) {
+          let up4 = bc.open?.key == key4
+          Protected.simulate(front: true, signal: false)
+          later(0.5) {
+            bc.fromPage(NSNull(), sid: "selftest-c")   // another owner (or a new unlock) while it was held for 1Password
+            Protected.simulate(front: false, signal: false)
+            later(2.0) {
+              r.append(("bed:held-card-never-returns-after-an-owner-change", up4 && bc.open == nil && !c.isOpen))
+              bc.fromPage(NSNull(), drop: true)
+              finishAll()
+            }
+          }
+        }
+      }
+    }
     // c. the bedtime card through its controller
     func bedPart() {
       guard Features.on(DayCore.feature) else { info.append("bed-live=skipped-day-countdown-feature-off"); finishAll(); return }
       let bc = BedCheck.shared
+      bc.testHold = true   // PS 1.88: the test plays the page; the test copy's page's own resend each minute waits
       let key1 = "2026-12-09T22:30:00.000Z", key2 = "2026-12-10T22:30:00.000Z"
       func cardDict(_ k: String) -> [String: Any] { ["key": k, "title": "You've been going to bed late", "line": "42 minutes past your bedtime on average, the last 4 nights",
                                                      "know": "I know what I'm doing", "bed": "I will go to bed right now", "type": "Type yes to carry on", "hint": "yes"] }
@@ -438,7 +470,7 @@ extension IslandCheckIn {
                 let w = c.window
                 r.append(("bed:after-close-ordered-out-and-1x1", w?.isVisible != true && (w.map { $0.frame.width <= 1 && $0.frame.height <= 1 } ?? true)))
                 info.append("bed-actions=\(got.count)")
-                finishAll()
+                sessionPart()
               }
             }
           }

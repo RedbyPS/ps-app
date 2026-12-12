@@ -104,14 +104,24 @@ final class BedCheck {
   /// the page sends meanwhile (its null "already shown" resend each minute must not cancel it). Cleared when it is shown
   /// again or answered, and by a card for another evening.
   private var resume: CheckInCore.BedCard?
+  /// PS 1.88: the page session (one unlock of one owner) the cards above came from (BedSessionCore.swift). Nil: none, or a page
+  /// from before 1.88.
+  private(set) var session: String?
+  /// Self test only: the test copy's own page does not speak while the test plays the page's part.
+  var testHold = false
   /// A calm night lilac for the moon and the box's edge.
   static let accent = Color(red: 0.66, green: 0.62, blue: 1.0)
 
   /** From the page ({type:"bedCheck", card}). It sends again each minute; a card already up or answered changes nothing, and
    *  none (null) never closes an open card: only its two buttons do. None does cancel a card still waiting (Gate 2, 9 Dec
    *  2026): it is no longer due, the countdown went off, or the vault locked, so it never opens later with stale figures. */
-  func fromPage(_ v: Any?) {
+  func fromPage(_ v: Any?, sid: String? = nil, drop: Bool = false) {
     guard Features.on(DayCore.feature) else { return }
+    // PS 1.88 (review finding 3): the vault locked, or another owner or another unlock: every card from before goes at once.
+    let st = BedSession.step(current: session, sid: sid, drop: drop)
+    if st.drop { dropAll() }
+    session = st.next
+    if drop { return }
     guard let c = CheckInCore.bed(v) else { withdraw(); return }
     if answered.contains(c.key) || open?.key == c.key { return }
     if resume?.key != c.key { resume = nil }
@@ -125,6 +135,20 @@ final class BedCheck {
     want = resume
     guard open == nil, resume == nil else { return }
     waiting?.cancel(); waiting = nil
+    finishQueue()
+  }
+
+  /** The vault locked or its owner changed: the card on screen goes at once (no sound, no bounce), and none waiting or held
+   *  for 1Password or Signal ever comes back. */
+  private func dropAll() {
+    waiting?.cancel(); waiting = nil
+    want = nil; resume = nil
+    if open != nil {
+      IslandCheckIn.shared.hideNow()
+      open = nil
+      psLog("PS bedtime check-in: taken away (vault locked or owner changed)")
+    }
+    m.typing = false; m.text = ""
     finishQueue()
   }
 
@@ -151,7 +175,9 @@ final class BedCheck {
   }
 
   private func show(_ c: CheckInCore.BedCard, queue: String) {
-    guard want == c, open == nil, !Protected.front else { finishQueue(); later(2); return }
+    // PS 1.88: every gate again at the moment it would show (the queue may call this much later).
+    guard want == c, open == nil, !Protected.front, !MacState.locked(), !DayCardWindow.shared.isOpen,
+          !DayCore.held(sentry: Sentry.shared.engaged, sleepScreen: SleepScreen.shared.isUp) else { finishQueue(); if want != nil { later(2) }; return }
     m.typing = false; m.text = ""; m.wrong = 0
     let view = BedCardView(c: c, m: m, accent: Self.accent,
                            know: { [weak self] in self?.know() },
@@ -162,7 +188,7 @@ final class BedCheck {
                                        esc: { [weak self] in self?.escape() }, double: {})
     guard ok else { finishQueue(); later(2); return }
     open = c; resume = nil
-    Island.shared.onAction?("bedCheck", "shown|\(c.key)")
+    Island.shared.onAction?("bedCheck", BedSession.shown(c.key, session: session))
     psLog("PS bedtime check-in: shown")
   }
 
@@ -206,7 +232,9 @@ final class BedCheck {
     if Protected.front {
       guard let c = open else { return }
       IslandCheckIn.shared.hideNow()
-      open = nil; want = c; resume = c; m.typing = false; m.text = ""
+      open = nil; m.typing = false; m.text = ""
+      // PS 1.88: a card answered and already going back into the island never comes back.
+      if !answered.contains(c.key) { want = c; resume = c }
       finishQueue()
     } else if want != nil, open == nil {
       later(0.6)

@@ -20,7 +20,8 @@ import SwiftUI
 
 protocol AssistLinkBackend: AnyObject {
   /// Which of Claude and Codex are signed in on this Mac (the person's own claude and codex programs), off the main thread.
-  func checkLogins(_ done: @escaping ([AssistPick]) -> Void)
+  /// `each`: a sign in the moment it is found (PS 1.88), before the slower check of the other one ends.
+  func checkLogins(each: @escaping (AssistPick) -> Void, _ done: @escaping ([AssistPick]) -> Void)
   /// The key into this Mac's Keychain. Only a Boolean comes back.
   func store(_ p: AssistPick, key: String, _ done: @escaping (Bool) -> Void)
   /// A sign in verified once more and linked. Only a Boolean comes back.
@@ -28,7 +29,7 @@ protocol AssistLinkBackend: AnyObject {
 }
 
 final class AssistLinkLive: AssistLinkBackend {
-  func checkLogins(_ done: @escaping ([AssistPick]) -> Void) { AssistService.shared.checkLogins(done) }
+  func checkLogins(each: @escaping (AssistPick) -> Void, _ done: @escaping ([AssistPick]) -> Void) { AssistService.shared.checkLogins(each: each, done) }
   func store(_ p: AssistPick, key: String, _ done: @escaping (Bool) -> Void) { AssistService.shared.connect(p, key: key, done: done) }
   func verify(_ p: AssistPick, _ done: @escaping (Bool) -> Void) { AssistService.shared.connect(p, key: nil, done: done) }
 }
@@ -370,6 +371,8 @@ final class AssistLink {
   private var watcher: Timer?
   private var monitors: [Any] = []
   private var gen = 0
+  /// The way back into the island is playing: the step is already hidden but the window and its monitors are still up.
+  private var tearing = false
   private var islandFrom = AssistLinkBox(w: 200, h: 34, top: 17, bottom: 17)
   /// Step names only, for the log and the self test: never a key, never part of one.
   private(set) var log: [String] = []
@@ -432,7 +435,10 @@ final class AssistLink {
     for e in fx {
       switch e {
       case .checkLogins:
-        backend.checkLogins { [weak self] picks in
+        backend.checkLogins(each: { [weak self] p in
+          guard let self, self.gen == g else { return }
+          self.event(.oneFound(p))
+        }) { [weak self] picks in
           guard let self, self.gen == g else { return }
           self.event(.checked(picks))
         }
@@ -460,10 +466,11 @@ final class AssistLink {
       case .takeKeyboard: takeKeyboard()
       case .giveBackKeyboard: giveBack()
       case .collapse:
+        tearing = true
         show(.hidden, kind: .close)
         let wait = model.reduce ? AssistLinkMotion.reduceFor + 0.05 : AssistLinkMotion.close.settle
         after(test ? 0 : wait) { [weak self] in self?.finishHide() }
-      case .hideNow: finishHide()
+      case .hideNow: if old != .hidden || tearing { finishHide() }   // the card, or its way back still on screen
       case .holdThenSettle: after(AssistLinkRules.doneHold) { [weak self] in self?.event(.settled) }
       case .cue(let c):
         cue(c)
@@ -555,6 +562,7 @@ final class AssistLink {
 
   private func finishHide() {
     gen += 1
+    tearing = false
     pending = nil
     model.field?.stringValue = ""
     watch(false)
@@ -616,7 +624,7 @@ final class AssistLink {
   private func watch(_ on: Bool) {
     if on && watcher == nil {
       let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
-        guard let self, self.flow.visible else { return }
+        guard let self, self.flow.visible || self.tearing else { return }
         if !self.unlocked() || Protected.front || PrivateHold.shared.on || AutoApprove.screenLocked() { self.close() }
       }
       t.tolerance = 0.1
@@ -633,7 +641,11 @@ final class AssistLink {
     if let m = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged], handler: { [weak self] _ in self?.pointer() }) { monitors.append(m) }
     if let m = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved], handler: { [weak self] e in self?.pointer(); return e }) { monitors.append(m) }
     // Esc while another app has the keyboard (the card gave it back on the done step): only Esc is looked at, never kept.
-    if let m = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in if e.keyCode == 53, !Protected.front { _ = self?.escape() } }) { monitors.append(m) }
+    // PS 1.88: 1Password or Signal in front is checked first, so a key typed there is never looked at, not even its code.
+    if let m = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
+      guard !Protected.front, e.keyCode == 53 else { return }
+      _ = self?.escape()
+    }) { monitors.append(m) }
   }
   /// Clicks pass through everywhere except on the card itself.
   private func pointer() {
@@ -665,5 +677,6 @@ final class AssistLink {
   // MARK: self test access (AssistLinkSelfTest.swift)
 
   var testPending: Bool { pending != nil }
+  var testTearing: Bool { tearing }
   func testReset() { finishHide(); flow = AssistLinkFlow(); log = [] }
 }

@@ -50,8 +50,16 @@ export type ProductivityChoices = Partial<Record<ProductivityFeature, boolean>>;
 /** PS 1.87: the version that recorded each choice. Missing means the choice came from 1.85 or 1.86 (or none was made). */
 export type ProductivityStamps = Partial<Record<ProductivityFeature, string>>;
 export const PRODUCTIVITY_IDS = Object.keys(PRODUCTIVITY) as ProductivityFeature[];
-/** The stamp every choice from this build writes beside it (settings.productivitySet). */
-export const PRODUCTIVITY_STAMP = "1.87";
+/** The stamp every choice from this build writes beside it (settings.productivitySet). PS 1.88 (review finding 11): the stamp
+ *  also says which value it was written with ("1.88:on", "1.88:off"), so a later change by a 1.86 device (which never writes
+ *  a stamp) is seen as the older build's choice. A 1.87 stamp ("1.87") says no value and keeps its 1.87 meaning. */
+export const PRODUCTIVITY_STAMP = "1.88";
+export const stampFor = (on: boolean) => `${PRODUCTIVITY_STAMP}:${on ? "on" : "off"}`;
+/** The value a stamp was written with, or null (a 1.87 stamp, or none). */
+export function stampValue(stamp: unknown): boolean | null {
+  const m = typeof stamp === "string" ? /^\d+\.\d+:(on|off)$/.exec(stamp) : null;
+  return m ? m[1] === "on" : null;
+}
 /** The features whose buttons sit in the Tab list, and the Edit mode piece each one is added as (core/tablayout.ts). */
 export const PRODUCTIVITY_PIECES = { "plan-today": "plantoday", "smart-views": "smartviews" } as const;
 export type ProductivityPiece = (typeof PRODUCTIVITY_PIECES)[keyof typeof PRODUCTIVITY_PIECES];
@@ -64,9 +72,14 @@ export function productivityOn(settings: Prefs, id: ProductivityFeature): boolea
   return settings?.productivity?.[id] === true;
 }
 
-/** Switched On in 1.85 or 1.86 (no 1.87 stamp): its Tab list button stays where it was, with no Edit mode step. */
+/** Switched On in 1.85 or 1.86 (no 1.87 stamp): its Tab list button stays where it was, with no Edit mode step. PS 1.88: also
+ *  On by a 1.86 device after a 1.88 choice (the stamp says another value), as that device shows the button too. */
 export function legacyPlaced(settings: Prefs, id: ProductivityFeature): boolean {
-  return productivityOn(settings, id) && typeof settings?.productivitySet?.[id] !== "string";
+  if (!productivityOn(settings, id)) return false;
+  const stamp = settings?.productivitySet?.[id];
+  if (typeof stamp !== "string") return true;
+  const was = stampValue(stamp);
+  return was !== null && was !== true;
 }
 
 /** Is this feature's button drawn in the Tab list? On, and either kept from before 1.87 or added with Edit (a copy of
@@ -86,9 +99,18 @@ export function pieceShown(settings: Prefs, id: keyof typeof PRODUCTIVITY_PIECES
 export function choicePatch(current: Prefs, choice: { id: ProductivityFeature; on: boolean }) {
   return {
     productivity: { ...current?.productivity, [choice.id]: choice.on },
-    productivitySet: { ...current?.productivitySet, [choice.id]: PRODUCTIVITY_STAMP },
+    productivitySet: { ...current?.productivitySet, [choice.id]: stampFor(choice.on) },
   };
 }
+
+/** PS 1.88 (review finding 5): where there is no Edit mode (the website), Settings offers to add the button itself: the
+ *  feature is On, it has a Tab list button, and that button is not in the list yet (neither kept from before 1.87 nor added).
+ *  Only a click adds it, as Edit, then Add panel does on a Mac (the same synced Tab layout copy). */
+export function placeable(settings: Prefs, id: ProductivityFeature, copies: readonly string[] | undefined): id is keyof typeof PRODUCTIVITY_PIECES {
+  return Object.hasOwn(PRODUCTIVITY_PIECES, id) && productivityOn(settings, id) && !pieceShown(settings, id as keyof typeof PRODUCTIVITY_PIECES, copies);
+}
+/** The words of that one button. */
+export const PLACE_WORDS = { add: "Add its button" } as const;
 
 export function productivityChoice(value: unknown): { id: ProductivityFeature; on: boolean } | null {
   if (!value || typeof value !== "object") return null;
