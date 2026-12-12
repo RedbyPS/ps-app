@@ -329,6 +329,7 @@ final class IslandModel: ObservableObject {
   @Published var meetOpen: TMeet?
   @Published var lpOpen = false             // PS 1.65: the leaf was clicked: what is asleep, and Wake everything
   @Published var buzzOut = false            // PS 1.77: its copy is out for a check-in (IslandProgress.swift), so the real one hides
+  @Published var orbDocked = false          // the orb has a visible slot in the island
   @Published var orbList = false            // the Dynamic Orb's chats row was clicked: the open island is the list of chats (OrbitIsland.swift)
   var lowPowerWake: () -> Void = {}
   var timerOn: Bool { !tshow.middle.isTask || meetOpen != nil }
@@ -460,6 +461,19 @@ final class IslandModel: ObservableObject {
       h = p.neckH + p.bodyH
     }
     return CGRect(x: (W - w) / 2, y: top, width: w, height: h)
+  }
+  func orbitPlacement(in shape: CGRect) -> OrbitIslandCore.BubblePlace? {
+    let row: CGRect
+    let padding: CGFloat
+    if pill {
+      row = CGRect(x: shape.minX, y: shape.minY + (expanded ? 6 : 0), width: shape.width, height: min(pillH, shape.height))
+      padding = expanded ? 16 : st.pillLook.compact ? (trimmed ? 12 : 10) : (trimmed ? 16 : 12)
+    } else {
+      let parts = notchParts()
+      row = CGRect(x: shape.midX - parts.bodyW / 2, y: shape.minY + parts.neckH + (expanded ? 6 : 0), width: parts.bodyW, height: min(30, parts.bodyH))
+      padding = expanded ? 16 : trimmed ? 14 : 12
+    }
+    return OrbitIslandCore.bubble(in: row, padding: padding)
   }
   /// The shape without the hover view (V1.55: where the cards hang from). Main thread, like everything here.
   func restRect() -> CGRect {
@@ -636,6 +650,7 @@ struct IslandView: View {
 
   var body: some View {
     let r = m.shapeRect()
+    let orb = m.orbDocked && !Protected.front ? m.orbitPlacement(in: r) : nil
     let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     ZStack(alignment: .topLeading) {
       Color.clear
@@ -655,8 +670,9 @@ struct IslandView: View {
               IslandFxLayer(fx: m.st.fx, run: m.fxRun, ink: fg, at: m.fxAt).frame(width: r.width, height: r.height).clipShape(shape)   // PS 1.87
               shape.stroke(edgeC.opacity(m.glowing ? 0.75 : 0), lineWidth: 1.4)
                 .shadow(color: edgeC.opacity(m.glowing ? 0.65 : 0), radius: 9)
-              content(r).frame(width: r.width, height: r.height, alignment: .top)
+              content(r).padding(.leading, orb?.leadingSpace ?? 0).frame(width: r.width, height: r.height, alignment: .top)
                 .overlay(alignment: .bottom) { IslandClockEdge(m: m, color: accent) }   // PS 1.80 the Island bar timer design
+                .overlay(alignment: .topLeading) { dockedOrb(orb, in: r) }
                 .clipShape(shape).opacity(m.hatchRow)
             }
           } else {
@@ -666,8 +682,9 @@ struct IslandView: View {
               IslandFxLayer(fx: m.st.fx, run: m.fxRun, ink: fg, at: m.fxAt).frame(width: r.width, height: r.height).clipShape(shape)   // PS 1.87
               shape.stroke(Color.white.opacity(m.glowing ? 0.75 : 0), lineWidth: 1.4)
                 .shadow(color: .white.opacity(m.glowing ? 0.65 : 0), radius: 9)
-              content(r).frame(width: r.width, height: r.height, alignment: .top)
+              content(r).padding(.leading, orb?.leadingSpace ?? 0).frame(width: r.width, height: r.height, alignment: .top)
                 .overlay(alignment: .bottom) { IslandClockEdge(m: m, color: accent) }   // PS 1.80 the Island bar timer design
+                .overlay(alignment: .topLeading) { dockedOrb(orb, in: r) }
                 .clipShape(shape).opacity(m.hatchRow)
             }
           }
@@ -696,6 +713,15 @@ struct IslandView: View {
     }
     .frame(width: IslandModel.panelW, height: IslandModel.panelH, alignment: .topLeading)
     .environment(\.colorScheme, .dark)
+  }
+
+  @ViewBuilder private func dockedOrb(_ place: OrbitIslandCore.BubblePlace?, in shape: CGRect) -> some View {
+    if let place {
+      OrbitBubbleHost(m: OrbitIslandHub.shared.bubble, diameter: place.d)
+        .frame(width: place.d, height: place.d)
+        .offset(x: place.rect.minX - shape.minX, y: place.rect.minY - shape.minY)
+        .allowsHitTesting(false)
+    }
   }
 
   /// The grab line (V1.36) at the top centre, and its click target, above everything else in the island so a click
@@ -1269,7 +1295,14 @@ final class Island {
     host.frame = NSRect(x: 0, y: 0, width: IslandModel.panelW, height: IslandModel.panelH)
     p.contentView = host
     if test { p.alphaValue = 0 }
-    p.dragHook = { [weak self] e in self?.dragEvent(e) ?? false }
+    p.dragHook = { [weak self, weak p] e in
+      guard let self, let p else { return false }
+      if OrbitIslandHub.shared.mouseEvent(e, at: p.convertPoint(toScreen: e.locationInWindow)) {
+        if e.type == .leftMouseUp { self.refreshMouse() }
+        return true
+      }
+      return self.dragEvent(e)
+    }
     return p
   }
 
@@ -1735,6 +1768,10 @@ final class Island {
     let r = model.shapeRect()
     return NSRect(x: f.minX + r.minX, y: f.maxY - r.maxY, width: r.width, height: r.height)
   }
+  func orbitPlaceOnScreen() -> OrbitIslandCore.BubblePlace? {
+    guard let p = panel, onScreen, model.hasContent, !model.inBar, let place = model.orbitPlacement(in: model.shapeRect()) else { return nil }
+    return OrbitIslandCore.BubblePlace(centre: CGPoint(x: p.frame.minX + place.centre.x, y: p.frame.maxY - place.centre.y), d: place.d)
+  }
   var progressScreenAsleep: Bool {
     let id = screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
     return CGDisplayIsAsleep(id?.uint32Value ?? CGMainDisplayID()) != 0
@@ -1754,7 +1791,7 @@ final class Island {
     BigIslandWindow.shared.follow()    // PS 1.60: so does an open Welcome back or workout panel
     SquadIsland.shared.follow()        // PS 1.63: and a G Squad message card
     ScreenRecIsland.shared.syncPart()  // PS 1.60 (12b): the recording part follows the island
-    OrbitIslandHub.shared.follow()     // the Dynamic Orb's docked blob rides the island's side (OrbitIsland.swift)
+    OrbitIslandHub.shared.follow()     // the docked Orb follows the island's shape (OrbitIsland.swift)
     guard drag?.moving != true else { return }
     let k = shapeOnScreen().map { "\(Int($0.minX.rounded())),\(Int($0.minY.rounded())),\(Int($0.width.rounded())),\(Int($0.height.rounded()))" } ?? "none"
     // V1.55: the cards follow the island (they ignore the hover view themselves). V1.56 hang fix: only when their spot,
@@ -2165,8 +2202,11 @@ final class Island {
     guard let p = panel, p.isVisible, !test, hiddenUntil == nil, drag?.moving != true else { return }
     let at = NSEvent.mouseLocation
     let inside = hitRects().contains { $0.contains(at) }   // V1.59: the timer bubble has its own window, which takes its clicks
+    let orb = OrbitIslandHub.shared
+    let target = orb.pointerTarget(at, insideIsland: inside)
+    let takesMouse = inside || orb.trackingPress
     trackMenuBar(at, onIsland: inside)
-    if p.ignoresMouseEvents == inside { p.ignoresMouseEvents = !inside }
+    if p.ignoresMouseEvents == takesMouse { p.ignoresMouseEvents = !takesMouse }
     gripPointer(inside ? at : nil)
     if inside {
       leaveAt = nil
@@ -2176,7 +2216,8 @@ final class Island {
       // Around the notch opens only when the pointer rests on it a moment, so sweeping along the menu bar
       // to a menu or a status icon never throws the island open in its way. The pill opens at once, as before.
       // Just back from hiding under the pointer: it waits for the pointer to leave first.
-      if !model.hovering && !waitLeave {
+      if target == .orb || orb.trackingPress { enterAt = nil }
+      else if !model.hovering && !waitLeave {
         let t = enterAt ?? Date(); enterAt = t
         if model.pill || Date().timeIntervalSince(t) >= IslandModel.hoverIntent { enterAt = nil; withAnimation(anim) { model.hovering = true } }
       }

@@ -7,10 +7,7 @@ import SwiftUI
 // owns the windows, the clock, the mouse and the hooks. The orb view (stream orbview) calls `enum OrbitIsland`.
 //
 // What is where:
-//  - The docked blob is a small bubble of the island's own colour BESIDE the island, in its own little window (like the timer
-//    bubble). The island's rows, its hover view and its clicks stay exactly as they are, and the bubble can always be clicked,
-//    dragged or right clicked, also while the island is open. With the island on but showing nothing, the bubble waits alone
-//    where the island rests. It goes with the island: off, away, hidden by its line, over a full screen app, a card out.
+//  - The docked blob lives inside the island at the left of its content. The island panel routes just the circle to the orb.
 //  - The island itself only ever gets a drawn scale, a lean and a ring (OrbitIslandFx, one line in IslandView): it opens up for
 //    an approaching orb, squashes as the orb goes in, squeezes (and swells, the first time) before it lets the orb go, and
 //    lands when the settings panel comes back. At rest that is scale 1 and nothing drawn.
@@ -45,8 +42,8 @@ enum OrbitIsland {
   static func setDockedBlob(_ on: Bool, state: OrbState?) { OrbitIslandHub.shared.setBlob(on, state: state.flatMap { OrbitIslandCore.State(rawValue: $0.rawValue) }) }
   /// The island morphs into the centred settings panel. `live` on every change, at once; `closed` when it is back in the island
   /// (also when it could not open: 1Password or Signal in front, the Mac locked, another island card that would not step aside).
-  static func openSettings(prefs: OrbitPrefs, live: @escaping (OrbitPrefs) -> Void, closed: @escaping () -> Void) {
-    OrbitIslandHub.shared.openSettings(prefs: prefs, live: live, closed: closed)
+  static func openSettings(prefs: OrbitPrefs, live: @escaping (OrbitPrefs) -> Void, placed: @escaping (CGRect) -> Void, closed: @escaping () -> Void) {
+    OrbitIslandHub.shared.openSettings(prefs: prefs, live: live, placed: placed, closed: closed)
   }
   /// O12: one click on the docked blob (a press that moves past 16 points is a drag, not a click).
   static var onBlobClick: (() -> Void)?
@@ -57,7 +54,7 @@ enum OrbitIsland {
   // ---------- added by the island side (add, never rename) ----------
   /// O12b, as the prototype's dragOut: a press on the blob moved past 16 points. `.began`: the island has squeezed and let the
   /// orb go, show it under the pointer; `.moved`: the pointer (screen points); `.ended`: let go, with the drag's momentum
-  /// (points a second, screen axes, y up): throw it. The blob's own window keeps the mouse for the whole drag and passes it on.
+  /// (points a second, screen axes, y up): throw it. The island keeps the mouse for the whole drag and passes it on.
   enum BlobDrag { case began, moved, ended }
   static var onBlobDrag: ((BlobDrag, CGPoint, CGVector) -> Void)?
   /// Only while nobody listens to `onBlobDrag`: the blob stretched after the pointer and was let go with this momentum. Answer
@@ -79,7 +76,7 @@ enum OrbitIsland {
   static func prefsChanged(_ p: OrbitPrefs) { OrbitIslandHub.shared.take(OrbitIslandHub.core(p)) }
 }
 
-/// Never key, never main, never moved by AppKit: the stage and the bubble.
+/// Never key, never main, never moved by AppKit: the stage and other orb panels.
 final class OrbitPanel: NSPanel {
   override var canBecomeKey: Bool { false }
   override var canBecomeMain: Bool { false }
@@ -159,8 +156,6 @@ final class OrbitIslandHub {
   let stage = OrbitStageModel()
   private var scene = Core.Scene()
   private let ticker = OrbitTicker()
-  private var bubbleWin: OrbitPanel?
-  private var catcher: OrbitBubbleCatcher?
   private var stageWin: OrbitPanel?
   private let test = ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil
 
@@ -178,8 +173,6 @@ final class OrbitIslandHub {
   private var receiving = false
   private var lastDock: CGRect?
   private var dockTold = false
-  private var followLater: DispatchWorkItem?
-  private static let bubbleBox: CGFloat = 58
 
   private var calm: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
   private var still: Bool { calm || ProcessInfo.processInfo.isLowPowerModeEnabled || LowPower.shared.on }
@@ -209,41 +202,24 @@ final class OrbitIslandHub {
     if md.pill { let p = md.st.pillLook; return p.style == "glass" ? p.bg.opacity(max(0.75, p.glass)) : p.bg }
     return md.st.notchLook.fill ?? .black
   }
-  /// Where the bubble goes now, or nil while it must not show.
+  /// Where the bubble goes now, in the stage's coordinates.
   private func bubblePlace() -> Core.BubblePlace? {
-    let isl = Island.shared, md = isl.model
-    var g = md.geo
-    if g.frame.width < 1 { g = IslandGeo.read().0 }
-    guard g.frame.width > 1 else { return nil }
-    screenFrame = g.frame
-    let hidden = isl.pageStates == 0 || md.st.mode == "off" || Protected.front || isl.awayNow || fullScreen || cardOut || covered
-    let bar = g.notch ? g.notchH : g.menuH
-    let homeCocoa = isl.hatchSpot() ?? NSRect(x: g.centerX - md.pillW / 2, y: g.frame.maxY - bar - 6 - md.pillH, width: md.pillW, height: md.pillH)
-    let home = local(homeCocoa), screen = CGRect(origin: .zero, size: g.frame.size)
-    guard let s = isl.shapeOnScreen().map({ local($0) }) else {
-      return Core.bubble(Core.BubbleIn(island: nil, home: home, rowTop: 0, rowH: md.pillH, screen: screen, hidden: hidden))
-    }
-    if md.pill || md.inBar {
-      let rowH = md.inBar ? s.height : md.pillH
-      let top: CGFloat = md.free && md.growUp && md.expanded ? max(0, s.height - rowH) : 0
-      return Core.bubble(Core.BubbleIn(island: s, home: home, rowTop: top, rowH: rowH, screen: screen, hidden: hidden))
-    }
-    // Around the notch. Slim and Halo have no body under the notch while closed: the bubble hangs alone just under the camera.
-    if md.notchStyle != "drop" && !md.expanded {
-      let alone = CGRect(x: s.midX - 15, y: g.notchH + 6, width: 30, height: 30)
-      return Core.bubble(Core.BubbleIn(island: nil, home: alone, rowTop: 0, rowH: 30, screen: screen, hidden: hidden))
-    }
-    return Core.bubble(Core.BubbleIn(island: s, home: home, rowTop: g.notchH, rowH: 30, screen: screen, hidden: hidden))
+    let isl = Island.shared
+    guard isl.pageStates > 0, isl.model.st.mode != "off", !Protected.front, !isl.awayNow, !fullScreen, !cardOut, !covered,
+          let p = isl.orbitPlaceOnScreen() else { return nil }
+    screenFrame = isl.model.geo.frame
+    return Core.BubblePlace(centre: local(p.centre), d: p.d)
   }
   func blobCentre() -> CGPoint? {
-    guard docked, let p = place, bubbleWin?.isVisible == true else { return nil }
+    guard docked, let p = place, !Protected.front else { return nil }
     return cocoa(p.centre)
   }
 
   // ---------- hooks from the island (one line each there) ----------
   /// Island.shapeChanged: the island grew, shrank, opened, closed, moved, came or went.
   func follow() {
-    if docked || bubbleWin?.isVisible == true { placeBubble(animated: true) }
+    if trackingPress, !Island.shared.onScreen { endPress(cancel: true) }
+    if docked { placeBubble() }
     let md = Island.shared.model
     if md.hovering || md.orbList { refreshChats(force: false) }   // the open island's row is fresh each time it opens
     if md.orbList, !md.expanded || md.st.mode == "off" { setList(false, sound: false) }
@@ -255,13 +231,14 @@ final class OrbitIslandHub {
       setList(false, sound: false)
       if settingsState != .closed { hideSettingsNow(why: "1Password or Signal in front") }
       endPress(cancel: true)
+      if scene.launch?.kind != .first { launchDone = nil }
       finishMoves()
       scene.stop(bubbleOn: false)
       publish()
-      bubbleWin?.orderOut(nil)
+      hideBubble()
       tuckStage()
       ticker.stop()
-    } else if docked { placeBubble(animated: false) }
+    } else if docked { placeBubble() }
     tellDock()
   }
   /// IslandCheckIn.open: a check-in or the Sleep chooser takes the island's place now. The settings panel steps aside at once.
@@ -280,6 +257,7 @@ final class OrbitIslandHub {
   static func core(_ p: OrbitPrefs) -> Core.Prefs {
     var c = Core.Prefs()
     c.enabled = p.enabled; c.working = p.working; c.done = p.done; c.need = p.need; c.size = p.size; c.branch = p.branch
+    c.sound = p.sound
     c.layout = Core.Layout(rawValue: p.layout.rawValue) ?? .branches
     return c.checked()
   }
@@ -287,7 +265,8 @@ final class OrbitIslandHub {
   static func merged(_ c: Core.Prefs, into base: OrbitPrefs) -> OrbitPrefs {
     var p = base
     p.enabled = c.enabled; p.working = c.working; p.done = c.done; p.need = c.need; p.size = c.size; p.branch = c.branch
-    if let l = OrbLayout(rawValue: c.layout.rawValue) { p.layout = l }
+    p.sound = c.sound
+    if let l = OrbLayout(rawValue: c.layout.rawValue), l != p.layout { p.layout = l }
     return p
   }
   func take(_ c: Core.Prefs) {
@@ -309,6 +288,7 @@ final class OrbitIslandHub {
       if let s = d["need"] as? String { c.need = s }
       if let n = d["size"] as? Double { c.size = n }
       if let b = d["enabled"] as? Bool { c.enabled = b }
+      c.sound = (try? JSONDecoder().decode(OrbitPrefs.self, from: data))?.sound ?? true
       prefs = c.checked()
     }
     orbLook.palette = prefs.palette
@@ -320,90 +300,69 @@ final class OrbitIslandHub {
     if stage.look != orbLook { stage.look = orbLook }
   }
 
-  // ---------- the bubble's window ----------
-  private func ensureBubble() -> OrbitPanel {
-    if let w = bubbleWin { return w }
-    let side = OrbitIslandHub.bubbleBox
-    let p = OrbitPanel(contentRect: NSRect(x: 0, y: 0, width: side, height: side), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-    p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false
-    p.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 2)   // the island's own level
-    p.hidesOnDeactivate = false; p.isReleasedWhenClosed = false
-    p.collectionBehavior = IslandPlace.spaces
-    p.setAccessibilityLabel("Dynamic Orb")
-    let box = NSView(frame: NSRect(x: 0, y: 0, width: side, height: side))
-    let host = IslandHost(rootView: OrbitBubbleHost(m: bubble))
-    host.sizingOptions = []
-    host.frame = box.bounds; host.autoresizingMask = [.width, .height]
-    let c = OrbitBubbleCatcher(frame: box.bounds)
-    c.autoresizingMask = [.width, .height]
-    c.onDown = { [weak self] at in self?.pressDown(at) }
-    c.onMove = { [weak self] at in self?.pressMove(at) }
-    c.onUp = { [weak self] at in self?.pressUp(at) }
-    c.onMenu = { [weak self] at in guard !Protected.front, self?.docked == true else { return }; OrbitIsland.onBlobMenu?(at) }
-    box.addSubview(host); box.addSubview(c)
-    p.contentView = box
-    if test { p.alphaValue = 0 }
-    catcher = c
-    bubbleWin = p
-    return p
-  }
-  /// Puts the bubble where it belongs now, or takes it off the screen. While the pointer rests on it, it stays put (it never
-  /// slides away from under the pointer as the island opens or closes) and looks again a moment later.
-  private func placeBubble(animated: Bool) {
-    followLater?.cancel(); followLater = nil
-    let was = place
-    let p = docked ? bubblePlace() : nil
-    guard let p else {
-      place = nil
-      if bubbleWin?.isVisible == true, press == nil { bubbleWin?.orderOut(nil); scene.bubble.set(false); bubble.scale = 0; bubble.alpha = 0 }
-      return
-    }
-    let w = ensureBubble()
-    let side = OrbitIslandHub.bubbleBox
-    let f = cocoa(CGRect(x: p.centre.x - side / 2, y: p.centre.y - side / 2, width: side, height: side))
-    if w.isVisible, let was, was.centre != p.centre, press != nil || pointerOnBubble(was) {
-      let later = DispatchWorkItem { [weak self] in self?.placeBubble(animated: true) }
-      followLater = later
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: later)
+  // ---------- the bubble inside the island ----------
+  private func placeBubble() {
+    guard let p = bubblePlace() else {
+      hideBubble()
+      scene.bubble.set(false)
+      if bubble.scale != 0 { bubble.scale = 0 }
+      if bubble.alpha != 0 { bubble.alpha = 0 }
       return
     }
     place = p
     loadPrefs()
     let fill = islandFill()
-    if bubble.d != p.d { bubble.d = p.d }
     if bubble.fill != fill { bubble.fill = fill }
     if bubble.still != still { bubble.still = still }
-    catcher?.radius = p.d / 2 + 3
     pushLook()
-    if !w.isVisible {
-      w.setFrame(f, display: true)
-      w.orderFrontRegardless()
-      // back on screen: it buds out (at once with Reduce motion), unless its copy is still flying in
+    let md = Island.shared.model
+    if !md.orbDocked {
+      md.orbDocked = true
       if scene.absorb == nil { if calm { scene.bubble.set(true) } else { scene.bubble.set(false); scene.bubble.show(true) } }
       publish(); go()
-    } else if w.frame != f {
-      if animated, !calm, !test {
-        NSAnimationContext.runAnimationGroup { c in
-          c.duration = 0.3; c.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
-          w.animator().setFrame(f, display: true)
-        }
-      } else { w.setFrame(f, display: true) }
     }
   }
-  private func pointerOnBubble(_ p: Core.BubblePlace) -> Bool {
-    let at = local(NSEvent.mouseLocation)
-    return hypot(at.x - p.centre.x, at.y - p.centre.y) <= p.d / 2 + 6
+  private func hideBubble() {
+    place = nil
+    let md = Island.shared.model
+    if md.orbDocked { md.orbDocked = false }
+  }
+
+  func pointerTarget(_ at: NSPoint, insideIsland: Bool) -> Core.PointerTarget {
+    let visible = docked && Island.shared.model.orbDocked && bubble.orb && bubble.drawn && bubble.alpha > 0.05
+    let p = visible && !Protected.front ? Island.shared.orbitPlaceOnScreen() : nil
+    return Core.pointerTarget(at, insideIsland: insideIsland, bubble: p, protectedFront: Protected.front)
+  }
+  var trackingPress: Bool { press != nil && !Protected.front }
+  func mouseEvent(_ event: NSEvent, at: NSPoint) -> Bool {
+    guard !Protected.front else { return false }
+    switch event.type {
+    case .leftMouseDown, .rightMouseDown:
+      guard pointerTarget(at, insideIsland: true) == .orb else { return false }
+      if event.type == .leftMouseDown { pressDown(at) } else { OrbitIsland.onBlobMenu?(at) }
+    case .leftMouseDragged:
+      guard trackingPress else { return false }
+      pressMove(at)
+    case .leftMouseUp:
+      guard trackingPress else { return false }
+      pressUp(at)
+    default: return false
+    }
+    return true
   }
 
   func setBlob(_ on: Bool, state: Core.State?) {
+    let on = on && !Protected.front
+    // The free orb asks us to hide as soon as it takes the drag. Keep routing this press until its mouse-up.
+    guard on || press?.passed != true else { return }
     loadPrefs()
     orbLook.state = state
     pushLook()
     guard on != docked else { return }
     docked = on
-    if on { placeBubble(animated: false) } else {
+    if on { placeBubble() } else {
       endPress(cancel: true)
-      if bubbleWin?.isVisible == true, !calm { scene.bubble.show(false); go() } else { scene.bubble.set(false); bubbleWin?.orderOut(nil); publish() }
+      if place != nil, !calm { scene.bubble.show(false); go() } else { scene.bubble.set(false); hideBubble(); publish() }
     }
     tellDock()
   }
@@ -467,7 +426,7 @@ final class OrbitIslandHub {
     publish()
     if scene.rest, press == nil {
       ticker.stop()
-      if !docked || place == nil { if bubbleWin?.isVisible == true, scene.bubble.appear.x == 0 { bubbleWin?.orderOut(nil) } }
+      if !docked, scene.bubble.appear.x == 0 { hideBubble() }
       if stage.pull != nil, !pulled { stage.pull = nil; bubble.drawn = true }
       tuckStageIfIdle()
     }
@@ -512,7 +471,7 @@ final class OrbitIslandHub {
     receiving = false
     docked = true
     place = nil
-    placeBubble(animated: false)
+    placeBubble()
     guard let p = place, !calm, settingsState == .closed, from.width > 1 else {
       // no island to fly into, or no motion wanted: the blob is simply there (it fades in where it can show)
       bubble.orb = true
@@ -543,16 +502,18 @@ final class OrbitIslandHub {
     let fling = kind == nil && pulled
     let k: Core.Launch.Kind = fling ? .drag : (kind ?? .click)
     flingWait?.cancel(); flingWait = nil
-    if k == .first, !docked { docked = true; place = nil; placeBubble(animated: false) }   // the first run: the blob buds, then pops
-    guard docked, place != nil, bubbleWin?.isVisible == true, !calm || fling else {
+    if k == .first, !docked { docked = true; place = nil; placeBubble() }   // the first run: the blob buds, then pops
+    guard docked, place != nil, !calm || fling else {
       // nothing on screen to squeeze (or no motion wanted): it is simply out
       let from = place.map { cocoa($0.centre) } ?? NSPoint(x: screenFrame.midX, y: screenFrame.maxY - 60)
       endPress(cancel: true)
+      // Reduce motion: a visible click or first run release still makes its one sound (the absent island stays silent)
+      if docked, place != nil, k != .drag { play(.pop) }
       docked = false
       scene.bubble.set(false); scene.fx.ease()
-      bubbleWin?.orderOut(nil)
+      hideBubble()
       publish(); go(); tellDock()
-      DispatchQueue.main.async { done(from) }
+      DispatchQueue.main.async { if !Protected.front || k == .first { done(from) } }
       return
     }
     launchDone = done
@@ -569,7 +530,7 @@ final class OrbitIslandHub {
     if !passed { press = nil }
     stage.pull = nil; bubble.drawn = true
     docked = false
-    bubbleWin?.orderOut(nil)
+    hideBubble()
     if !passed { play(.pop) }
     tuckStageIfIdle()
     let d = launchDone; launchDone = nil
@@ -586,7 +547,8 @@ final class OrbitIslandHub {
   private var pullAt: (x: Double, y: Double) = (0, 0)
   private var flingWait: DispatchWorkItem?
   private func pressDown(_ at: NSPoint) {
-    guard !Protected.front, docked, place != nil, scene.launch == nil, scene.absorb == nil else { return }
+    guard !Protected.front, press == nil, docked, place != nil, scene.launch == nil, scene.absorb == nil else { return }
+    placeBubble()
     flingWait?.cancel(); flingWait = nil
     press = Press(start: at, samples: [(ProcessInfo.processInfo.systemUptime, Double(at.x), Double(at.y))])
   }
@@ -629,15 +591,16 @@ final class OrbitIslandHub {
     guard pr.dragging, pulled else { return }
     pullAt = Core.pull(dx, dy)
     scene.bubble.pull(pullAt.x, pullAt.y)
-    scene.fx.pulled(Core.pullSqueeze(dx, dy), side: Double(p.side))
+    scene.fx.pulled(Core.pullSqueeze(dx, dy), side: -1)
     publish(); go()
   }
   private func pressUp(_ at: NSPoint) {
-    guard let pr = press else { return }
+    guard let pr = press, !Protected.front else { return }
+    if pr.passed, docked { frame(0) }  // the mouse can come up before the display link sees the drag
     press = nil
     let v = Core.flingVelocity(pr.samples, now: ProcessInfo.processInfo.systemUptime)
     if pr.passed { OrbitIsland.onBlobDrag?(.ended, at, CGVector(dx: v.dx, dy: v.dy)); return }
-    guard !Protected.front, docked else { endPress(cancel: true); return }
+    guard docked else { endPress(cancel: true); return }
     guard pr.dragging else { OrbitIsland.onBlobClick?(); return }
     // Nobody took the drag itself: the orb view may still answer with launch(done:). If not, the bubble springs back.
     let w = DispatchWorkItem { [weak self] in self?.endPress(cancel: true) }
@@ -650,7 +613,7 @@ final class OrbitIslandHub {
   /// The press is over without the orb leaving: the bubble and the island spring back.
   private func endPress(cancel: Bool) {
     flingWait?.cancel(); flingWait = nil
-    if let pr = press, pr.passed { OrbitIsland.onBlobDrag?(.ended, NSEvent.mouseLocation, .zero) }
+    if let pr = press, pr.passed, !Protected.front { OrbitIsland.onBlobDrag?(.ended, NSEvent.mouseLocation, .zero) }
     press = nil
     guard pulled else { return }
     pulled = false; pullAt = (0, 0)
@@ -727,7 +690,8 @@ final class OrbitIslandHub {
 
   // ---------- sounds ----------
   private func play(_ s: Core.Sound) {
-    guard (UserDefaults.standard.object(forKey: HatchCore.soundsKey) as? Bool) != false, !PrivateHold.shared.on else { return }
+    guard Core.plays(s), prefs.sound, !test, !Protected.front,
+          (UserDefaults.standard.object(forKey: HatchCore.soundsKey) as? Bool) != false, !PrivateHold.shared.on else { return }
     let tones = Core.tones(s).map { Sfx.Tone(f: $0.f, to: $0.to, dur: $0.dur, peak: $0.peak, wave: $0.wave, at: $0.at) }
     BigIslandSound.play("orbit-\(s.rawValue)", tones, 1)   // never in a test copy, never while Do Not Disturb mutes sounds
   }
@@ -738,23 +702,26 @@ final class OrbitIslandHub {
   private var settingsUp: Bool { settingsState == .open || settingsState == .closing }
   private var settingsBase: OrbitPrefs?
   private var settingsLive: ((OrbitPrefs) -> Void)?
+  private var settingsPlaced: ((CGRect) -> Void)?
   private var settingsClosed: (() -> Void)?
   private var settingsCalm = false
   /// The real island is hidden under the stage (it was on screen when the panel opened, and motion is on).
   private var settingsReal = false
   private var panelOnScreen = NSRect.zero
+  private var settingsVisible = CGRect.zero
+  private var settingsZoneBottom: CGFloat = 0
   private var monitors: [Any] = []
   private var pointerTimer: Timer?
   private var waiting: DispatchWorkItem?
   private static let queueId = "orbit:settings"
 
-  func openSettings(prefs: OrbitPrefs, live: @escaping (OrbitPrefs) -> Void, closed: @escaping () -> Void) {
+  func openSettings(prefs: OrbitPrefs, live: @escaping (OrbitPrefs) -> Void, placed: @escaping (CGRect) -> Void, closed: @escaping () -> Void) {
     guard settingsState == .closed else { return }   // already out: one panel, the first caller's
     guard !Protected.front, !MacState.locked(), !SleepScreen.shared.isUp else {
       psLog("PS dynamic orb: settings not opened (\(Protected.front ? "1Password or Signal in front" : "the Mac is locked or asleep"))")
       closed(); return
     }
-    settingsBase = prefs; settingsLive = live; settingsClosed = closed
+    settingsBase = prefs; settingsLive = live; settingsPlaced = placed; settingsClosed = closed
     settingsState = .waiting
     tryOpen(tries: 14)
   }
@@ -787,7 +754,7 @@ final class OrbitIslandHub {
     IslandQueue.shared.finish(OrbitIslandHub.queueId)
     psLog("PS dynamic orb: settings not opened (\(why))")
     let c = settingsClosed
-    settingsBase = nil; settingsLive = nil; settingsClosed = nil
+    settingsBase = nil; settingsLive = nil; settingsPlaced = nil; settingsClosed = nil
     c?()
   }
   private func showSettings() {
@@ -795,16 +762,17 @@ final class OrbitIslandHub {
     endPress(cancel: true)
     finishMoves()
     let now = IslandCheckIn.islandNow()
-    let screen = now?.screen ?? (NSScreen.main ?? NSScreen.screens.first)?.frame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+    let display = NSScreen.screens.first { $0.frame == now?.screen } ?? NSScreen.main ?? NSScreen.screens.first
+    let screen = now?.screen ?? display?.frame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
     screenFrame = screen
     let g = Island.shared.model.geo
     let menuBar = g.frame.width > 1 ? (g.notch ? g.notchH : g.menuH) : NSStatusBar.system.thickness
     let fromCocoa = now?.rect ?? CheckInCore.standIn(screen: screen, menuBar: menuBar)
     let from = local(fromCocoa), size = screen.size
-    let panel = Core.panelRect(screen: size, zoneBottom: Core.zoneBottom(island: from, screen: size, menuBar: menuBar))
+    settingsVisible = local(display?.visibleFrame ?? screen)
+    settingsZoneBottom = Core.zoneBottom(island: from, screen: size, menuBar: menuBar)
     settingsCalm = calm
     settingsReal = now != nil && !settingsCalm
-    panelOnScreen = cocoa(panel)
     let c = OrbitIslandHub.core(base)
     take(c)
     let pm = stage.panel
@@ -815,6 +783,7 @@ final class OrbitIslandHub {
     var tx = Transaction(); tx.disablesAnimations = true
     withTransaction(tx) {
       pm.p = c; pm.tab = 0; pm.custom = nil; pm.holding = nil; pm.still = still
+      let panel = settingsPanelRect()
       stage.morph = Core.Morph(island: from, panel: panel, fromTop: now?.top ?? from.height / 2, fromBottom: now?.bottom ?? from.height / 2)
       stage.absorb = nil; stage.pull = nil
       stage.settings = true
@@ -823,7 +792,10 @@ final class OrbitIslandHub {
     }
     scene.jumpBloom(open: settingsCalm)
     settingsState = .open
-    placeBubble(animated: false)   // the island's place is taken: its bubble goes with it
+    pm.contentChanged = { [weak self] in self?.resizeSettings() }
+    panelOnScreen = cocoa(stage.morph.panel)
+    settingsPlaced?(panelOnScreen)
+    placeBubble()   // the island's place is taken: its bubble goes with it
     tellDock()
     psLog("PS dynamic orb: settings out\(settingsCalm ? " (calm)" : "")\(now == nil ? " (stand-in island)" : "")")
     // The next turn, once the stage has drawn the island's shape exactly over the island: the cross fade, then the bloom.
@@ -842,6 +814,19 @@ final class OrbitIslandHub {
       }
     }
     startMonitors()
+  }
+  private func settingsPanelRect() -> CGRect {
+    let width = Core.panelWidth(in: settingsVisible)
+    let height = OrbitSettingsView.contentHeight(stage.panel, width: width)
+    return Core.panelRect(visible: settingsVisible, zoneBottom: settingsZoneBottom, contentHeight: height)
+  }
+  private func resizeSettings() {
+    guard settingsState == .open, let screen = stageWin?.frame else { return }
+    let panel = settingsPanelRect()
+    guard panel != stage.morph.panel else { return }
+    stage.morph.panel = panel
+    panelOnScreen = NSRect(x: screen.minX + panel.minX, y: screen.maxY - panel.maxY, width: panel.width, height: panel.height)
+    settingsPlaced?(panelOnScreen)
   }
   /// A change in the panel: the orb view hears it at once, and this side's blob wears the new colours.
   private func settingsChanged(_ c: Core.Prefs) {
@@ -900,9 +885,9 @@ final class OrbitIslandHub {
   private func endSettings() {
     IslandQueue.shared.finish(OrbitIslandHub.queueId)
     let c = settingsClosed
-    settingsBase = nil; settingsLive = nil; settingsClosed = nil
-    stage.panel.changed = { _ in }; stage.panel.close = {}; stage.panel.click = {}
-    if docked { placeBubble(animated: false) }
+    settingsBase = nil; settingsLive = nil; settingsPlaced = nil; settingsClosed = nil
+    stage.panel.changed = { _ in }; stage.panel.contentChanged = {}; stage.panel.close = {}; stage.panel.click = {}
+    if docked { placeBubble() }
     tellDock()
     c?()
   }

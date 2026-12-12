@@ -67,9 +67,8 @@ enum OrbitIslandCore {
     static let openK = 125.0, openC = 13.5, closeK = 260.0, closeC = 30.0, landFrom = 0.92, landKick = 1.5
     /// The docked orb is 20 points across in the prototype's 32 point island; the orb's drawing is laid out at 88.
     static let blob = 20.0, blobIsland = 32.0, design = 88.0
-    /// The settings panel (computePanel): 580 wide, 14 under the island, 42 percent of the spare room above it. The prototype's
-    /// 540 points of height grew by the on and off switch's row and the two tabs (Look, Layout).
-    static let panelW = 580.0, panelH = 620.0, panelGap = 14.0, panelLift = 0.42, panelRadius = 22.0
+    /// The settings panel: up to 580 wide, at least 14 under the island, with 42 percent of the spare room above it.
+    static let panelW = 580.0, panelGap = 14.0, panelLift = 0.42, panelRadius = 22.0
     /// The dim behind the panel (#dim: rgba(6, 4, 8, 0.4)).
     static let dim = 0.4
     /// The developer's Q7 (1.88 orbfix): a click outside the settings panel only closes it. The dim takes the click, as the
@@ -132,6 +131,7 @@ enum OrbitIslandCore {
   /// The part of the orb's settings the panel shows (OrbitPrefs carries the rest untouched).
   struct Prefs: Equatable {
     var enabled = true
+    var sound = true
     var working = "#FF9F1A", done = "#34D27B", need = "#FF4D5E"
     var size = 56.0, branch = 120.0
     var layout = Layout.branches
@@ -151,8 +151,8 @@ enum OrbitIslandCore {
       p.branch = OrbitIslandCore.clamp(branch.isFinite ? branch : OrbitIslandCore.def.branch, branchRange.lowerBound, branchRange.upperBound)
       return p
     }
-    /// "Reset to defaults": the colours, sizes and layout of the prototype's DEF. On or off stays as it is.
-    func reset() -> Prefs { var p = Prefs(); p.enabled = enabled; return p }
+    /// "Reset to defaults": the colours, sizes and layout. Both switches keep their choices.
+    func reset() -> Prefs { var p = Prefs(); p.enabled = enabled; p.sound = sound; return p }
   }
   /// The prototype's DEF.
   static let def = Prefs()
@@ -200,42 +200,27 @@ enum OrbitIslandCore {
   /// The ring and the opening up show from here on; the soft "it will take it" tone plays once each time the orb comes this near.
   static func receives(was: Bool, _ p: Double) -> Bool { was ? p >= 0.5 : p >= 0.85 }
 
-  // MARK: - the docked blob: a small bubble of the island's own black beside it
+  // MARK: - the docked blob inside the island's leading padding
 
-  /// The docked orb sits beside the island as its own small bubble (the island's rows, its hover view and its clicks stay
-  /// exactly as they are, and the bubble can always be clicked or dragged, also while the island is open).
-  struct BubbleIn: Equatable {
-    /// The island's shape on screen where its animation ends (it follows the island's edge as it opens), nil when it is not showing.
-    var island: CGRect?
-    /// Where the island rests when it does show (the bubble waits there alone while the island has nothing to show).
-    var home: CGRect
-    /// The island's closed row inside its shape: its top (the notch's height on a notch island) and its height.
-    var rowTop: CGFloat
-    var rowH: CGFloat
-    var screen: CGRect
-    /// Off, away, hidden by its line, over a full screen app, 1Password or Signal in front, a card in the island's place, asleep.
-    var hidden = false
-  }
   struct BubblePlace: Equatable {
     var centre: CGPoint
     var d: CGFloat
-    /// -1 left of the island, 1 right of it, 0 alone.
-    var side: Int
+    var rect: CGRect { CGRect(x: centre.x - d / 2, y: centre.y - d / 2, width: d, height: d) }
+    var leadingSpace: CGFloat { d + 6 }
+    func contains(_ point: CGPoint) -> Bool { hypot(point.x - centre.x, point.y - centre.y) <= d / 2 }
   }
-  static let bubbleGap: CGFloat = 6
-  /// The bubble's size beside a row this high, and the little orb inside it (20 in the prototype's 32 point island).
-  static func bubbleSize(row h: CGFloat) -> CGFloat { max(22, min(30, (h - 4).rounded())) }
   static func blobSize(bubble d: CGFloat) -> CGFloat { max(13, (d * CGFloat(K.blob / K.blobIsland)).rounded()) }
-  static func bubble(_ i: BubbleIn) -> BubblePlace? {
-    guard !i.hidden else { return nil }
-    let d = bubbleSize(row: i.rowH)
-    guard let s = i.island else {
-      return BubblePlace(centre: CGPoint(x: i.home.midX, y: i.home.minY + i.rowTop + min(i.rowH, max(1, i.home.height - i.rowTop)) / 2), d: d, side: 0)
-    }
-    let y = s.minY + i.rowTop + i.rowH / 2
-    let left = s.minX - bubbleGap - d / 2
-    if left - d / 2 >= i.screen.minX + 4 { return BubblePlace(centre: CGPoint(x: left, y: y), d: d, side: -1) }
-    return BubblePlace(centre: CGPoint(x: s.maxX + bubbleGap + d / 2, y: y), d: d, side: 1)
+  static func bubble(in row: CGRect, padding: CGFloat) -> BubblePlace? {
+    guard row.height >= 24 else { return nil }
+    let d = min(24, (row.height * 0.75).rounded(.down))
+    return BubblePlace(centre: CGPoint(x: row.minX + padding + d / 2, y: row.midY), d: d)
+  }
+
+  enum PointerTarget { case outside, island, orb }
+  static func pointerTarget(_ point: CGPoint, insideIsland: Bool, bubble: BubblePlace?, protectedFront: Bool) -> PointerTarget {
+    guard insideIsland else { return .outside }
+    if !protectedFront, bubble?.contains(point) == true { return .orb }
+    return .island
   }
 
   /// A press on the bubble that moves past this is a drag, not a click (O12).
@@ -622,11 +607,18 @@ enum OrbitIslandCore {
 
   // MARK: - the settings bloom (the prototype's computePanel and renderSP)
 
-  /// Where the panel opens on a screen this size: centred, under the top zone (the menu bar, the notch and an island at home).
-  static func panelRect(screen: CGSize, zoneBottom: CGFloat) -> CGRect {
-    let pw = min(CGFloat(K.panelW), screen.width - 24), top = zoneBottom + CGFloat(K.panelGap), avail = screen.height - 14 - top
-    let ph = max(120, min(CGFloat(K.panelH), avail)), pt = top + max(0, (avail - ph) * CGFloat(K.panelLift))
-    return CGRect(x: ((screen.width - pw) / 2).rounded(), y: pt.rounded(), width: pw.rounded(), height: ph.rounded())
+  static func panelWidth(in visible: CGRect) -> CGFloat {
+    max(1, min(CGFloat(K.panelW), visible.width - 24).rounded(.down))
+  }
+  /// The measured tab, capped to the visible screen and placed below the menu bar, notch and island at home.
+  static func panelRect(visible: CGRect, zoneBottom: CGFloat, contentHeight: CGFloat) -> CGRect {
+    let width = panelWidth(in: visible)
+    let gap = CGFloat(K.panelGap)
+    let top = min(max(zoneBottom, visible.minY) + gap, visible.maxY - gap - 1)
+    let available = max(1, (visible.maxY - gap - top).rounded(.down))
+    let height = min(max(1, contentHeight.rounded(.up)), available)
+    let y = top + ((available - height) * CGFloat(K.panelLift)).rounded()
+    return CGRect(x: (visible.midX - width / 2).rounded(), y: y, width: width, height: height)
   }
   /// The top zone's lower edge for a screen: the menu bar, or an island resting at the top centre (then the panel opens under it).
   static func zoneBottom(island: CGRect?, screen: CGSize, menuBar: CGFloat) -> CGFloat {
@@ -713,6 +705,9 @@ enum OrbitIslandCore {
   private static func hiss(_ f0: Double, _ f1: Double, _ dur: Double, _ vol: Double, at: Double = 0) -> Tone { Tone(f: f0, to: f1, dur: dur, peak: vol, wave: 3, at: at) }
   private static let popTones = [tone(520, 1040, 0.12, 0.045), tone(1040, 1560, 0.1, 0.018, at: 0.035)]
   enum Sound: String, CaseIterable { case receive, absorb, press, drag, squeeze, swell, pop, open, close, click, list }
+  /// PS 1.89 (the developer): the island's only orb sound is the orb leaving it on a click or on the first run (the pop as it lets go).
+  /// Going in and a drag out are the orb view's sounds (OrbSfx.plays); everything else is silent.
+  static func plays(_ s: Sound) -> Bool { s == .pop }
   static func tones(_ s: Sound) -> [Tone] {
     switch s {
     case .receive: return [tone(620, 930, 0.09, 0.025)]                                        // over the island: it will take it

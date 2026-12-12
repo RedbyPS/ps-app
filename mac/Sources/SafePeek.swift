@@ -180,7 +180,9 @@ final class SafePeek {
     var holds = OpenKeysCore.blindHolds(w.shortcutList, legacy: w.customList == nil)
     let why = SafePeekCore.blind(i)
     if why == .secureFront { holds = holds.filter { $0 == OpenKeysCore.TAB } }   // PS 1.70: only Tab, only to see a hold
-    var want = Set(SafePeekCore.wantTab(i) ? holds : [])
+    let spotlight = app.spotlightYielding
+    var want = Set(!spotlight && SafePeekCore.wantTab(i) ? holds : [])
+    if let shortcut = app.spotlightShortcut { want = want.filter { !shortcut.matchesCarbon(key: $0, modifiers: 0) } }
     if down { want.insert(downCode) }
     registeredFront = why == .secureFront && want.contains(OpenKeysCore.TAB) ? frontTarget : nil
     for code in Set(holdRefs.keys).union(testHolds).subtracting(want) { hold(code, on: false) }
@@ -193,10 +195,11 @@ final class SafePeek {
         hold(code, on: true)
       }
     }
-    combos(w.customList.map { OpenKeysCore.Plan($0).combos } ?? [],
-           on: SafePeekCore.wantCombos(enabled: w.enabled, recording: recording, protectedFront: Protected.front,
+    combos(w.customList.map { OpenKeysCore.Plan($0).combos } ?? [], spotlight: app.spotlightShortcut,
+           on: !spotlight && SafePeekCore.wantCombos(enabled: w.enabled, recording: recording, protectedFront: Protected.front,
                                        tabOverProtected: i.tabOverProtected))
-    hotkey(&escRef, on: SafePeekCore.wantEsc(protectedFront: Protected.front, secureStuck: secureStuck, shown: app.shown,
+    hotkey(&escRef, on: !spotlight && app.spotlightShortcut?.matchesCarbon(key: kVK_Escape, modifiers: 0) != true &&
+                          SafePeekCore.wantEsc(protectedFront: Protected.front, secureStuck: secureStuck, shown: app.shown,
                                              tabOverProtected: i.tabOverProtected),
            key: kVK_Escape, id: 2)
     // One line when it arms or drops for Secure Input. Golden rule: never a line for 1Password or Signal coming to
@@ -217,17 +220,19 @@ final class SafePeek {
     holdRefs[code] = ref
   }
   /// V1.47: the list's combos, all registered or all dropped (re-registered only when the list changes).
-  private func combos(_ list: [OpenKeysCore.Shortcut], on: Bool) {
-    let sig = on ? OpenKeysCore.encode(list) : ""
+  private func combos(_ list: [OpenKeysCore.Shortcut], spotlight: SpotlightShortcut?, on: Bool) {
+    let claimed = list.firstIndex { spotlight?.matchesCarbon(key: $0.key, modifiers: OpenKeysCore.carbonMods($0.mods ?? [])) == true }
+    let sig = on ? OpenKeysCore.encode(list) + ":\(claimed ?? -1)" : ""
     guard sig != comboSig else { return }
     comboSig = sig
     comboRefs.forEach { UnregisterEventHotKey($0) }
     comboRefs = []
     comboTaken = []
-    if app?.selfTest == true { testCombos = on ? list.count : 0; return }
+    if app?.selfTest == true { testCombos = on ? list.count - (claimed == nil ? 0 : 1) : 0; return }
     guard on else { return }
     defer { comboLogged.insert(sig) }
     for (n, c) in list.enumerated() {
+      if n == claimed { comboTaken.insert(n); continue }
       var ref: EventHotKeyRef?
       let st = RegisterEventHotKey(UInt32(c.key), OpenKeysCore.carbonMods(c.mods ?? []), EventHotKeyID(signature: SafePeek.sig, id: UInt32(3000 + n)),
                                    GetEventDispatcherTarget(), 0, &ref)
@@ -253,6 +258,7 @@ final class SafePeek {
 
   func hit(_ id: UInt32, pressed: Bool) {
     guard let app else { return }
+    if app.spotlightYielding && pressed { return }
     if id == 2 { if pressed { app.escKey() }; return }
     if id >= 3000 { if pressed { combo(app) }; return }
     let code = id == 1 ? OpenKeysCore.TAB : Int(id) - 1000
@@ -273,7 +279,7 @@ final class SafePeek {
         return
       }
       timer = Timer(timeInterval: frontPress?.action == .prompt ? TabBlockedCore.holdFor : HOLD_SECONDS, repeats: false) { [weak self] _ in
-        guard let self, self.down, !app.shown else { return }
+        guard let self, self.down, !app.shown, !app.spotlightYielding else { return }
         if let press = self.frontPress {
           guard self.frontTabRegistered, let i = self.inputs(),
                 SafePeekCore.canFinish(press.action, target: press.app, current: self.frontTarget, inputs: i),
@@ -305,7 +311,7 @@ final class SafePeek {
         let keep = w.pinned
         w.mu.unlock()
         if !keep { app.hideOverlay(giveBack: front == nil) }
-      } else if wasDown && quick && SafePeekCore.passOnTap(protectedFront: Protected.front) {
+      } else if wasDown && quick && !app.spotlightYielding && SafePeekCore.passOnTap(protectedFront: Protected.front) {
         passOn(code, to: front)
         return                  // passOn refreshes once the Tab has gone by
       }

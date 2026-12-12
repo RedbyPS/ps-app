@@ -65,27 +65,39 @@ struct IslandStandIn: View {
   var p: Place
   @ObservedObject var look: OrbitIslandLook
   var opacity: Double
+  var bubble: OrbitBubbleModel
+  var dock: C.BubblePlace?
   var body: some View {
     let row = HStack(spacing: 8) {
       Circle().stroke(Color.white.opacity(0.85), lineWidth: 1.6).frame(width: p.notch ? 18 : 20, height: p.notch ? 18 : 20)
-      Text("Write the launch notes").font(.system(size: p.notch ? 12 : 12.5, weight: .semibold)).foregroundColor(.white).lineLimit(1)
+      Text("Write the launch notes and check the final screenshots").font(.system(size: p.notch ? 12 : 12.5, weight: .semibold)).foregroundColor(.white).lineLimit(1)
       Spacer(minLength: 4)
-    }.padding(.horizontal, 12).frame(height: p.rowH)
+    }.padding(.horizontal, 12).padding(.leading, dock?.leadingSpace ?? 0).frame(height: p.rowH)
     Group {
       if p.notch {
         ZStack(alignment: .top) { NotchStandIn().fill(Color.black); VStack(spacing: 0) { Color.clear.frame(height: p.rowTop); row } }
+          .overlay(alignment: .topLeading) { dockedOrb }
+          .clipShape(NotchStandIn())
           .modifier(OrbitIslandFx(look: look, outline: NotchStandIn()))
       } else {
         ZStack { OrbitMorphShape(top: p.top, bottom: p.bottom).fill(Color.black); row }
+          .overlay(alignment: .topLeading) { dockedOrb }
+          .clipShape(OrbitMorphShape(top: p.top, bottom: p.bottom))
           .modifier(OrbitIslandFx(look: look, outline: OrbitMorphShape(top: p.top, bottom: p.bottom)))
       }
     }
     .frame(width: p.island.width, height: p.island.height)
     .opacity(opacity)
   }
+  @ViewBuilder var dockedOrb: some View {
+    if let dock {
+      OrbitBubbleHost(m: bubble, diameter: dock.d).frame(width: dock.d, height: dock.d)
+        .offset(x: dock.rect.minX - p.island.minX, y: dock.rect.minY - p.island.minY)
+    }
+  }
 }
 
-// ---------- one screen: the desktop, the island, the bubble's window and the stage's, as the live hub lays them ----------
+// ---------- one screen: the desktop, the island with its Orb, and the animation stage ----------
 final class Rig {
   let p: Place
   var scene = C.Scene()
@@ -94,7 +106,7 @@ final class Rig {
   let stage = OrbitStageModel()
   var orbLook = OrbitOrbLook()
   var place: C.BubblePlace?
-  var bubbleOn = false               // the bubble's window is ordered in
+  var bubbleOn = false               // the bubble is visible inside the island
   var stageRect = CGRect.zero        // the stage's window (zero: tucked away)
   var islandAlpha = 1.0              // the real island under the stage (buzzOut)
   var time = 0.0
@@ -108,10 +120,10 @@ final class Rig {
     stage.panel.still = true
   }
   var screen: CGRect { CGRect(x: 0, y: 0, width: W, height: H) }
-  func findPlace(hidden: Bool = false) -> C.BubblePlace? {
-    C.bubble(C.BubbleIn(island: p.island, home: p.island, rowTop: p.rowTop, rowH: p.rowH, screen: screen, hidden: hidden))
+  func findPlace() -> C.BubblePlace? {
+    C.bubble(in: CGRect(x: p.island.minX, y: p.island.minY + p.rowTop, width: p.island.width, height: p.rowH), padding: 12)
   }
-  var bubbleBox: CGRect { place.map { CGRect(x: $0.centre.x - 29, y: $0.centre.y - 29, width: 58, height: 58) } ?? .zero }
+  var bubbleBox: CGRect { place?.rect.insetBy(dx: -10, dy: -10) ?? .zero }
   func publish() {
     look.set(scene.fx)
     bubble.scale = scene.bubble.scale; bubble.alpha = scene.bubble.alpha
@@ -140,8 +152,7 @@ final class Rig {
   var view: some View {
     ZStack(alignment: .topLeading) {
       Desk(p: p)
-      IslandStandIn(p: p, look: look, opacity: islandAlpha).offset(x: p.island.minX, y: p.island.minY)
-      if bubbleOn, place != nil { OrbitBubbleHost(m: bubble).frame(width: 58, height: 58).offset(x: bubbleBox.minX, y: bubbleBox.minY) }
+      IslandStandIn(p: p, look: look, opacity: islandAlpha, bubble: bubble, dock: bubbleOn ? place : nil).offset(x: p.island.minX, y: p.island.minY)
       if stageRect.width > 1 { OrbitStageView(m: stage).frame(width: stageRect.width, height: stageRect.height).clipped().offset(x: stageRect.minX, y: stageRect.minY) }
     }
     .frame(width: W, height: H, alignment: .topLeading)
@@ -261,14 +272,14 @@ func ms(_ t: Double) -> String { String(format: "%04dms", Int((t * 1000).rounded
   }
   r.scene.fx.hover(0); for _ in 0..<120 { r.step() }
 
-  // 2. the orb is dropped on the island and melts into the blob beside it
+  // 2. the orb is dropped on the island and melts into its slot
   r.scene.fx.hover(1, side: 0.3); for _ in 0..<60 { r.step() }
   let held = shot(r.view)
   save(held, "\(n)-2-absorb-before-orb-held-over-the-island", crop: top)
   let from = CGPoint(x: p.island.midX + 34, y: p.island.maxY + 52)
   r.place = r.findPlace(); r.bubbleOn = true; r.bubble.orb = false
   let pl = r.place!
-  r.bubble.d = pl.d; r.bubble.fill = .black
+  r.bubble.fill = .black
   r.stageRect = C.Absorb.area(from: from, anchor: pl.centre, orbSize: 56).intersection(r.screen).integral
   r.stage.size = r.stageRect.size; r.stage.shown = 1
   r.scene.fx.hover(0); r.scene.bubble.set(false); r.scene.bubble.show(true)
@@ -282,9 +293,9 @@ func ms(_ t: Double) -> String { String(format: "%04dms", Int((t * 1000).rounded
     return r.scene.rest
   }
   check("\(n): absorb: nothing changes outside the orb's path, the island and the blob", res.outside == 0, "\(res.frames) frames, in the island \(String(format: "%.2f", arrived)) s after the drop, outside \(res.outside)")
-  check("\(n): absorb: it ends with the stage gone and the blob beside the island", r.stageRect == .zero && r.bubble.orb && r.scene.rest && abs(r.bubble.scale - 1) < 0.001)
+  check("\(n): absorb: it ends with the stage gone and the orb inside the island", r.stageRect == .zero && r.bubble.orb && r.scene.rest && abs(r.bubble.scale - 1) < 0.001)
   let dockedNeed = shot(r.view)
-  check("\(n): docked: only the blob's own box differs from the desktop", { var s = [Bool](repeating: false, count: desk.w * desk.h); return diff(desk, dockedNeed, allowed: [r.bubbleBox], seen: &s).outside == 0 }())
+  check("\(n): docked: inserting the orb and shifting the task changes pixels only inside the island", { var s = [Bool](repeating: false, count: desk.w * desk.h); let d = diff(desk, dockedNeed, allowed: [p.island], seen: &s); return d.outside == 0 && d.inside > 0 }())
 
   // 3. the docked blob in each state (the worst state colours it), drawn large
   let zoom = CGRect(x: pl.centre.x - 60, y: max(0, pl.centre.y - 42), width: 240, height: 84)
@@ -335,7 +346,7 @@ func ms(_ t: Double) -> String { String(format: "%04dms", Int((t * 1000).rounded
       r.pulled = true; r.stageRect = pullArea; r.stage.size = pullArea.size; r.stage.shown = 1
       r.stage.pull = OrbitPullFrame(rest: .zero, offset: .zero, d: pl.d, scale: 1); r.bubble.drawn = false
     }
-    if r.pulled { r.pull = C.pull(dx, dy); r.scene.bubble.pull(r.pull.x, r.pull.y); r.scene.fx.pulled(C.pullSqueeze(dx, dy), side: Double(pl.side)) }
+    if r.pulled { r.pull = C.pull(dx, dy); r.scene.bubble.pull(r.pull.x, r.pull.y); r.scene.fx.pulled(C.pullSqueeze(dx, dy), side: -1) }
   }
   res = run(r, "\(n)-6-drag-out", before: desk, allowed: [reach, r.bubbleBox, pullArea], keep: [0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.55, 0.6, 0.8], crop: top, gifName: "\(n)-6-drag-out") { i in
     if i <= 30 { drag(i) } else if i == 31 { r.scene.startLaunch(.drag) }
@@ -360,7 +371,13 @@ func ms(_ t: Double) -> String { String(format: "%04dms", Int((t * 1000).rounded
   r.bubbleOn = false; r.place = nil; r.scene.stop(bubbleOn: false); r.publish()
 
   // 7. settings: the island morphs into the centred panel, and bounces back into the island
-  let panel = C.panelRect(screen: CGSize(width: W, height: H), zoneBottom: C.zoneBottom(island: p.island, screen: CGSize(width: W, height: H), menuBar: p.bar))
+  let zone = C.zoneBottom(island: p.island, screen: r.screen.size, menuBar: p.bar)
+  let pm = r.stage.panel
+  func measuredPanel(in visible: CGRect = CGRect(x: 0, y: 0, width: W, height: H)) -> CGRect {
+    let height = OrbitSettingsView.contentHeight(pm, width: C.panelWidth(in: visible))
+    return C.panelRect(visible: visible, zoneBottom: zone, contentHeight: height)
+  }
+  let panel = measuredPanel()
   let g = C.Morph(island: p.island, panel: panel, fromTop: p.top, fromBottom: p.bottom)
   let area = C.morphArea(g).intersection(r.screen).integral
   let full = CGRect(x: 300, y: 0, width: 912, height: 760)
@@ -416,13 +433,21 @@ func ms(_ t: Double) -> String { String(format: "%04dms", Int((t * 1000).rounded
     lastDiff = "in the panel \(inPanel), in its shadow \(shadow) by at most \(worst) of 255, outside \(d.outside)"
     return d.outside == 0 && inPanel > 0 && worst <= 1
   }
-  let pm = r.stage.panel
   var heard: [C.Prefs] = []
   pm.changed = { heard.append($0) }
+  var soundRequests = 0
+  pm.click = { if pm.p.sound { soundRequests += 1 } }
+  pm.toggleSound(); pm.toggleSound()
+  check("\(n): Sound starts on (1.89: dock and undock only), turns off and on again, and the switch's own click is never heard",
+        heard.map(\.sound) == [false, true] && soundRequests == 1 && !C.plays(.click))
+  pm.click = {}
+  heard = []
   pm.toggleCustom(.done); pm.hue = 200; pm.lit = 62; pm.slide(.done)
+  let customPanel = measuredPanel()
   let custom = shot(r.view)
   save(custom, "\(n)-8-settings-custom-colour", crop: full)
   check("\(n): settings: a custom colour changes only the panel, and is heard at once", inPanelOnly(openLook, custom) && heard.last?.done == C.hslToHex(200, 90, 62), lastDiff)
+  check("\(n): custom colour sliders increase the measured height", customPanel.height > panel.height + 60, "\(panel.height) to \(customPanel.height) pt")
   pm.pick(.need, C.presets(.need)[2]); pm.edit { $0.size = 80; $0.branch = 180 }; pm.edit { $0.enabled = false }
   let off = shot(r.view)
   save(off, "\(n)-8-settings-switched-off-bigger-sizes", crop: full)
@@ -430,14 +455,24 @@ func ms(_ t: Double) -> String { String(format: "%04dms", Int((t * 1000).rounded
   pm.reset(); pm.edit { $0.enabled = true }
   check("\(n): settings: Reset to defaults brings the first picture back exactly", same(openLook, shot(r.view)) == 0 && heard.last == C.Prefs())
   pm.tab = 1
+  let layoutPanel = measuredPanel()
+  r.stage.morph.panel = layoutPanel
   let layout = shot(r.view)
   save(layout, "\(n)-8-settings-layout", crop: full)
-  save(shot(r.view, scale: 2), "\(n)-8-settings-layout-large", crop: panel.insetBy(dx: -24, dy: -24), scale: 2)
-  pm.edit { $0.layout = .ring }
+  save(shot(r.view, scale: 2), "\(n)-8-settings-layout-large", crop: layoutPanel.insetBy(dx: -24, dy: -24), scale: 2)
+  pm.pickLayout(.ring)
   let ring = shot(r.view)
   save(ring, "\(n)-8-settings-layout-ring-picked", crop: full)
-  check("\(n): settings: the Layout tab and a pick change only the panel, heard at once", inPanelOnly(openLook, layout) && inPanelOnly(layout, ring) && heard.last?.layout == .ring, lastDiff)
+  var ringDiff = [Bool](repeating: false, count: ring.w * ring.h)
+  let rd = diff(layout, ring, allowed: [layoutPanel.insetBy(dx: -60, dy: -60)], seen: &ringDiff)
+  check("\(n): the Layout tab has its own height, and Ring is heard at once", layoutPanel.height != panel.height
+        && same(layout, ring) > 0 && rd.outside == 0 && heard.last?.layout == .ring, "Colours \(panel.height), Layout \(layoutPanel.height) pt")
+  let short = CGRect(x: 0, y: 0, width: 500, height: 400)
+  let limited = measuredPanel(in: short)
+  check("\(n): on a short screen the Layout pane overflows into its scroll view", limited.maxY <= short.maxY - 14
+        && OrbitSettingsView.contentHeight(pm, width: limited.width) > limited.height, "Layout capped at \(limited.height) pt")
   pm.edit { $0.layout = .branches }; pm.tab = 0
+  r.stage.morph.panel = panel
   // back into the island (Escape, a click outside, Done), then the island's own landing bounce
   r.scene.closeBloom(); var landedAt = -1.0
   res = run(r, "\(n)-9-settings-close", before: desk, allowed: [r.screen], keep: [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8], crop: full, gifName: "\(n)-9-settings-close") { i in

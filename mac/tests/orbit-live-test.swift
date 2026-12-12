@@ -45,6 +45,10 @@ final class Rec {
   let lock = NSLock()
   var runs: [[String]] = [], scripts: [String] = [], activated: [String] = [], asked: [(String, Bool)] = []
   var orcaList = "{\"ok\":true,\"result\":{\"agents\":[],\"truncated\":false}}"
+  var orcaNavigated = true
+  var orcaPlaceHandle: String? = "term_abc"
+  var orcaShow = "place"          // place, none (Orca answers with no place) or fail (no answer)
+  var orcaTerminals = "all"       // all, other (the reported pane is missing) or fail (no answer)
   var may: OSStatus = noErr
   var scriptAnswer: String? = "ok"
   var running: Set<String> = [OrbitFeedCore.terminalBundle, OrbitFeedCore.orcaBundle]
@@ -73,7 +77,27 @@ func makeFeed() -> OrbitFeed {
     if let then { DispatchQueue.main.sync(execute: then) }
     if path.hasSuffix("/claude") { return (0, Data("2.1.341 (Claude Code)\n".utf8)) }
     if path == "/fake/orca", args.prefix(2) == ["agent", "list"] { return (0, Data(rec.sync { rec.orcaList }.utf8)) }
-    if path == "/fake/orca", args.prefix(2) == ["agent", "show"] { return (0, Data("{\"ok\":true,\"result\":{\"places\":[{\"terminalHandle\":\"term_abc\"}]}}".utf8)) }
+    if path == "/fake/orca", args.prefix(2) == ["agent", "show"] {
+      let id = String(args[2].dropFirst("orca_session_id:".count))
+      switch rec.sync({ rec.orcaShow }) {
+      case "fail": return nil
+      case "none": return (0, Data(json(["ok": true, "result": ["kind": "terminal", "orcaSessionId": id, "places": [Any]()]]).utf8))
+      default: break
+      }
+      var place = ["kind": "terminal", "paneKey": "tab1:pane1", "orcaSessionId": id]
+      place["terminalHandle"] = rec.sync { rec.orcaPlaceHandle }
+      return (0, Data(json(["ok": true, "result": ["kind": "terminal", "orcaSessionId": id, "places": [place]]]).utf8))
+    }
+    if path == "/fake/orca", args.prefix(2) == ["terminal", "list"] {
+      let mode = rec.sync { rec.orcaTerminals }
+      if mode == "fail" { return nil }
+      var terminals = [["handle": "term_wrong", "tabId": "tab1", "leafId": "pane2", "connected": true] as [String: Any]]
+      if mode == "all" { terminals.insert(["handle": "term_abc", "tabId": "tab1", "leafId": "pane1", "connected": true], at: 0) }
+      return (0, Data(json(["ok": true, "result": ["terminals": terminals]]).utf8))
+    }
+    if path == "/fake/orca", args.prefix(2) == ["terminal", "switch"] {
+      return (0, Data(json(["ok": true, "result": ["focus": ["handle": args[3], "navigated": rec.sync { rec.orcaNavigated }]]]).utf8))
+    }
     if path == "/fake/orca", args.first == "search" { return (0, Data("{\"ok\":true,\"result\":{\"hits\":[{\"agent\":\"codex\",\"sessionId\":\"019a-orca-hit\",\"title\":\"Found by Orca\",\"cwd\":\"/tmp\",\"updatedAt\":\"2027-01-15T10:00:00.000Z\",\"evidence\":{\"snippet\":\"a zebra headline words line\"}}]}}".utf8)) }
     if path == "/fake/orca" { return (0, Data("{\"ok\":true}".utf8)) }
     if args.first == "-lc" { let on = rec.sync { args.count > 1 && args[1].contains("claude") ? rec.claude : rec.codex }; return (on ? 0 : 1, Data()) }   // "is codex (claude) on the PATH?"
@@ -109,6 +133,62 @@ var feed = makeFeed()
 var changes = 0, notes: [OrbNote] = [], states = 0, changedAt = Date.distantPast, cards: [OrbLaunch.Card] = []
 func hookUp(_ f: OrbitFeed) { f.onChange = { _ in changes += 1; changedAt = Date() }; f.onNote = { notes.append($0) }; f.onState = { states += 1 }; f.onLaunchFailed = { cards.append($0) } }
 hookUp(feed)
+
+// A focused route through the real feed with fake CLI effects, no private PTY or input simulation.
+if CommandLine.arguments.contains("--jump-fixtures") {
+  let t = Date().timeIntervalSince1970 * 1000
+  rec.sync { rec.orcaList = json(["ok": true, "result": ["agents": [
+    ["orcaSessionId": "fixture-chat", "kind": "chat", "agent": "codex", "title": "Named chat", "state": "working", "updatedAt": t],
+    ["orcaSessionId": "fixture-terminal", "kind": "terminal", "agent": "claude", "title": "Named terminal", "state": "working", "updatedAt": t],
+  ]]]) }
+  feed.start()
+  ok("the real feed ingests both fixture agents", wait { feed.chats.count == 2 })
+  ok("the installed-by-approval plugin is off by default", !fm.fileExists(atPath: OrbitOrcaPlugin.folder(p).path))
+  feed.open("orca:fixture-chat")
+  ok("a structured chat only brings Orca forward and renders the manual-selection hint",
+     wait { notes.count == 1 } && notes[0].kind == .hint && notes[0].text == OrbitFeedCore.Words.orcaSelect
+     && rec.sync { rec.activated == [OrbitFeedCore.orcaBundle] && !rec.runs.contains { $0.contains("switch") } })
+  notes = []; rec.sync { rec.orcaPlaceHandle = nil; rec.activated = [] }
+  feed.open("orca:fixture-terminal")
+  ok("a terminal uses the live pane join and waits for confirmed selection before Opening",
+     wait { notes.count == 1 } && notes[0].kind == .opening && notes[0].app == "Orca"
+     && rec.sync { rec.activated == [OrbitFeedCore.orcaBundle] && rec.runs.contains { $0.contains("term_abc") && $0.contains("switch") } })
+  notes = []; rec.sync { rec.orcaNavigated = false; rec.activated = [] }
+  feed.open("orca:fixture-terminal")
+  ok("zero exit with navigated false gives the Unable to launch card without an Opening note",
+     wait { cards.count == 1 } && cards[0].failure == .stillRunning && notes.isEmpty && rec.sync { rec.activated.isEmpty })
+  // Final review finding 4: Orca reports the running chat at a pane but its handle cannot be found. No second copy starts.
+  let S = "cccccccc-0000-4000-8000-00000000000c"
+  let folderS = home.appendingPathComponent("Projects/jump-folder")
+  try! fm.createDirectory(at: folderS, withIntermediateDirectories: true)
+  put(p.claudeProjects.appendingPathComponent("-jump/\(S).jsonl"), json(["type": "user", "sessionId": S, "message": ["role": "user", "content": "x"]]) + "\n")
+  let named: [String: Any] = ["v": 1, "tool": "claude", "event": "Stop", "sig": "done", "id": S, "sub": 0, "ask": 0, "ntype": "", "reason": "", "source": "", "title": "",
+                              "cwd": folderS.path, "tty": "", "pid": 0, "host": OrbitFeedCore.orcaBundle, "term": "", "entry": "cli",
+                              "orca": "fixture-terminal", "pane": "tab1:pane1", "handle": "", "at": Date().timeIntervalSince1970]
+  let tmp = p.inbox.appendingPathComponent(".jump.tmp")
+  try! Data((json(named) + "\n").utf8).write(to: tmp)
+  try! fm.moveItem(at: tmp, to: p.inbox.appendingPathComponent("\(Int(Date().timeIntervalSince1970)).jump.drop"))
+  ok("a hook names the Orca terminal for a resumable chat with no live process", wait { feed.chats.contains { $0.id == "claude:\(S)" } })
+  let resume = OrbitFeedCore.launchScript(command: OrbLaunch.command(agent: "claude", sessionId: S, cwd: folderS.path)!)
+  for (show, terminals, what) in [("place", "fail", "the terminal list does not answer"), ("place", "other", "the terminal list omits the pane"),
+                                  ("fail", "all", "agent show does not answer while Orca lists the chat")] {
+    notes = []; cards = []
+    rec.sync { rec.orcaNavigated = true; rec.orcaShow = show; rec.orcaTerminals = terminals; rec.activated = []; rec.scripts = []; rec.runs = [] }
+    feed.open("claude:\(S)")
+    ok("\(what): the Unable to launch card, no second copy started",
+       wait { cards.count == 1 } && cards[0].failure == .stillRunning && notes.isEmpty
+       && rec.sync { rec.activated.isEmpty && !rec.scripts.contains(resume) && !rec.runs.contains { $0.contains("switch") } })
+  }
+  notes = []; cards = []
+  rec.sync { rec.orcaShow = "none"; rec.orcaTerminals = "all"; rec.activated = []; rec.scripts = [] }
+  feed.open("claude:\(S)")
+  ok("Orca confirms the session has no place: it resumes in the CLI app",
+     wait { notes.count == 1 } && notes[0].kind == .opening && notes[0].fallback && cards.isEmpty && rec.sync { rec.scripts.contains(resume) })
+  feed.stop()
+  try? fm.removeItem(at: home)
+  print("\(passed) isolated Orca jump checks passed")
+  exit(0)
+}
 
 // what a failing check prints: counts and states only
 diagnose = {
@@ -282,7 +362,7 @@ ok("a click on a terminal agent in Orca: agent show, terminal switch, Orca comes
    && rec.sync { rec.activated.last } == OrbitFeedCore.orcaBundle && notes[0].app == "Orca")
 notes = []
 feed.open("orca:o1")
-ok("a click on an Orca chat: Orca comes forward", wait { notes.count == 1 } && notes[0].kind == .opening && notes[0].app == "Orca")
+ok("a click on an Orca chat: Orca comes forward with a manual-selection hint", wait { notes.count == 1 } && notes[0].kind == .hint && notes[0].text == OrbitFeedCore.Words.orcaSelect)
 // Close task, again and again, from the main thread
 feed.closeTask("claude:\(A)"); feed.closeTask("claude:\(A)"); feed.closeTask("claude:\(A)")
 ok("Close task: off the orb and into History; calling it again changes nothing", wait { !feed.chats.contains { $0.id == "claude:\(A)" } && feed.history.first?.id == "claude:\(A)" } && feed.history.filter { $0.id == "claude:\(A)" }.count == 1)

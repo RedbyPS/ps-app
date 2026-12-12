@@ -76,6 +76,15 @@ final class RSHoldTap {
     held = nil
   }
 
+  /// A system search is taking focus. Finish any captured release without sending a key into it.
+  func yieldPendingKey() {
+    mu.lock(); defer { mu.unlock() }
+    guard m.state == .pending else { return }
+    work?.cancel()
+    held = nil
+    m.yieldPendingKey()
+  }
+
   private func repost(_ list: [CGEvent]) {
     postQ.async {
       for ev in list { ev.setIntegerValueField(.eventSourceUserData, value: MAGIC); ev.post(tap: .cgSessionEventTap) }

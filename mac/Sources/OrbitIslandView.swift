@@ -162,10 +162,9 @@ struct OrbitBubbleView: View {
   }
 }
 
-/// The docked blob's own little window: the bubble, budding and breathing (OrbitIslandCore.BubbleFx), its dot beating slowly
+/// The docked blob, budding and breathing (OrbitIslandCore.BubbleFx), its dot beating slowly
 /// (the prototype's 1.8 s dotpulse, at most 30 times a second, still with Reduce motion or in Low Power Mode).
 final class OrbitBubbleModel: ObservableObject {
-  @Published var d: CGFloat = 30
   @Published var fill = Color.black
   @Published var look = OrbitOrbLook()
   @Published var scale: Double = 0
@@ -180,6 +179,7 @@ final class OrbitBubbleModel: ObservableObject {
 }
 struct OrbitBubbleHost: View {
   @ObservedObject var m: OrbitBubbleModel
+  var diameter: CGFloat
   var body: some View {
     ZStack {
       Color.clear
@@ -192,25 +192,10 @@ struct OrbitBubbleHost: View {
     .environment(\.colorScheme, .dark)
   }
   private func bubble(_ beat: Double) -> some View {
-    OrbitBubbleView(d: m.d, fill: m.fill, look: m.look, orb: m.orb, pulse: beat)
+    OrbitBubbleView(d: diameter, fill: m.fill, look: m.look, orb: m.orb, pulse: beat)
       .scaleEffect(m.scale).opacity(m.drawn ? m.alpha : 0)
       .accessibilityLabel("Dynamic Orb, tucked into the island. Click to bring it out")
   }
-}
-/// The bubble's clicks, straight from AppKit (a press that moves is a drag out, one that does not is a click, right click its
-/// menu). Only the round bubble itself takes them; everything round it goes to whatever is behind.
-final class OrbitBubbleCatcher: NSView {
-  var radius: CGFloat = 16
-  var onDown: ((NSPoint) -> Void)?, onMove: ((NSPoint) -> Void)?, onUp: ((NSPoint) -> Void)?, onMenu: ((NSPoint) -> Void)?
-  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-  override func hitTest(_ point: NSPoint) -> NSView? {
-    let p = convert(point, from: superview)
-    return hypot(p.x - bounds.midX, p.y - bounds.midY) <= radius ? self : nil
-  }
-  override func mouseDown(with e: NSEvent) { onDown?(NSEvent.mouseLocation) }
-  override func mouseDragged(with e: NSEvent) { onMove?(NSEvent.mouseLocation) }
-  override func mouseUp(with e: NSEvent) { onUp?(NSEvent.mouseLocation) }
-  override func rightMouseDown(with e: NSEvent) { onMenu?(NSEvent.mouseLocation) }
 }
 
 // MARK: - the island's own motion
@@ -395,9 +380,9 @@ struct OrbitBloomLayer: View {
 final class OrbitSettingsModel: ObservableObject {
   @Published var p = OrbitIslandCore.Prefs()
   /// 0 Colours, 1 Layout.
-  @Published var tab = 0
+  @Published var tab = 0 { didSet { if tab != oldValue { contentChanged() } } }
   /// The state whose custom sliders are open.
-  @Published var custom: OrbitIslandCore.State?
+  @Published var custom: OrbitIslandCore.State? { didSet { if custom != oldValue { contentChanged() } } }
   @Published var hue = 30.0
   @Published var lit = 55.0
   /// The previews stand still (Reduce motion, Low Power Mode, the frame proofs).
@@ -406,6 +391,7 @@ final class OrbitSettingsModel: ObservableObject {
   @Published var holding: String?
   /// Every change, at once.
   var changed: (OrbitIslandCore.Prefs) -> Void = { _ in }
+  var contentChanged: () -> Void = {}
   var close: () -> Void = {}
   var click: () -> Void = {}
 
@@ -425,24 +411,36 @@ final class OrbitSettingsModel: ObservableObject {
     hue = c.hue; lit = c.lit; custom = s
   }
   func slide(_ s: OrbitIslandCore.State) { edit { $0.set(s, OrbitIslandCore.hslToHex(hue, OrbitIslandCore.customSat, lit)) } }
+  func toggleSound() { edit { $0.sound.toggle() }; click() }
+  func pickLayout(_ l: OrbitIslandCore.Layout) { if p.layout != l { click(); edit { $0.layout = l } } }
   func reset() { click(); custom = nil; edit { $0 = $0.reset() } }
 }
 
 struct OrbitSettingsView: View {
   @ObservedObject var m: OrbitSettingsModel
+  var measuring = false
   private let dim = Color.white.opacity(0.52)
+
+  static func contentHeight(_ m: OrbitSettingsModel, width: CGFloat) -> CGFloat {
+    let host = NSHostingView(rootView: OrbitSettingsView(m: m, measuring: true)
+      .fixedSize(horizontal: false, vertical: true).frame(width: width))
+    return host.fittingSize.height
+  }
+
   var body: some View {
     VStack(spacing: 0) {
       header
       tabs
-      ScrollView(.vertical, showsIndicators: false) {
-        Group { if m.tab == 0 { OrbitLookPane(m: m) } else { OrbitLayoutPane(m: m) } }
-          .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 16)
-      }
+      if measuring { pane }
+      else { ScrollView(.vertical) { pane }.id(m.tab) }
       footer
     }
     .font(.system(size: 13))
     .foregroundColor(.white)
+  }
+  private var pane: some View {
+    Group { if m.tab == 0 { OrbitLookPane(m: m) } else { OrbitLayoutPane(m: m, measuring: measuring) } }
+      .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 16)
   }
   private var header: some View {
     HStack(spacing: 12) {
@@ -527,22 +525,13 @@ struct OrbitLookPane: View {
   @ObservedObject var m: OrbitSettingsModel
   var body: some View {
     VStack(spacing: 12) {
-      Button(action: { m.click(); m.edit { $0.enabled.toggle() } }) {
-        HStack(spacing: 11) {
-          VStack(alignment: .leading, spacing: 1) {
-            Text("Dynamic Orb").font(.system(size: 13, weight: .bold))
-            Text("Shows once two chats are running").font(.system(size: 11.5, weight: .medium)).foregroundColor(Color.white.opacity(0.5))
-          }
-          Spacer(minLength: 8)
-          OrbitSwitch(on: m.p.enabled)
+      OrbitCard(title: nil, line: nil) {
+        switchRow("Dynamic Orb", line: "Shows once two chats are running", on: m.p.enabled) {
+          m.click(); m.edit { $0.enabled.toggle() }
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.04)))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.09), lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        Divider().overlay(Color.white.opacity(0.07)).padding(.vertical, 2)
+        switchRow("Sound", on: m.p.sound, action: m.toggleSound)
       }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Dynamic Orb").accessibilityValue(m.p.enabled ? "On" : "Off")
       OrbitCard(title: "Colours", line: "One for each state a chat can be in") {
         ForEach(OrbitIslandCore.State.allCases, id: \.rawValue) { s in OrbitColourRow(m: m, s: s) }
       }
@@ -551,6 +540,21 @@ struct OrbitLookPane: View {
         sizeRow("Branch length", m.p.branch, OrbitIslandCore.branchRange) { v in m.edit { $0.branch = v } }
       }
     }
+  }
+  private func switchRow(_ title: String, line: String? = nil, on: Bool, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      HStack(spacing: 11) {
+        VStack(alignment: .leading, spacing: 1) {
+          Text(title).font(.system(size: 13, weight: .bold))
+          if let line { Text(line).font(.system(size: 11.5, weight: .medium)).foregroundColor(Color.white.opacity(0.5)) }
+        }
+        Spacer(minLength: 8)
+        OrbitSwitch(on: on)
+      }
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(title).accessibilityValue(on ? "On" : "Off")
   }
   private func sizeRow(_ label: String, _ v: Double, _ r: ClosedRange<Double>, _ set: @escaping (Double) -> Void) -> some View {
     HStack(spacing: 10) {
@@ -688,18 +692,19 @@ struct OrbitSlider: View {
 
 struct OrbitLayoutPane: View {
   @ObservedObject var m: OrbitSettingsModel
+  var measuring = false
   var body: some View {
     OrbitCard(title: "Layout", line: "How your chats sit around the orb. The orb on screen changes as you pick") {
-      LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 10)], spacing: 10) {
         ForEach(OrbitIslandCore.Layout.allCases, id: \.rawValue) { l in card(l) }
       }
     }
   }
   private func card(_ l: OrbitIslandCore.Layout) -> some View {
     let on = m.p.layout == l
-    return Button(action: { if !on { m.click(); m.edit { $0.layout = l } } }) {
+    return Button(action: { m.pickLayout(l) }) {
       VStack(alignment: .leading, spacing: 5) {
-        OrbitMiniView(layout: l, palette: m.p.palette, still: m.still)
+        OrbitMiniView(layout: l, palette: m.p.palette, still: m.still || measuring)
           .aspectRatio(OrbitIslandCore.miniBox.width / OrbitIslandCore.miniBox.height, contentMode: .fit)
           .background(Color.black.opacity(0.38))
           .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
