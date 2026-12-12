@@ -16,8 +16,8 @@
 .as-in:focus { border-color: color-mix(in srgb, var(--k-acc, #EC4E86) 70%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-acc, #EC4E86) 20%, transparent); }
 .as-send, .as-go, .as-sec, .as-next { all: unset; box-sizing: border-box; cursor: pointer; font-size: calc(13.5px * var(--k-fs, 1)); font-weight: 700; padding: 0 calc(14px * var(--k-dn, 1)); height: calc(34px * var(--k-dn, 1)); display: inline-flex; align-items: center; border-radius: 999px; transition: background .16s ease, transform .16s ease; }
 .as-send, .as-go { background: var(--k-acc, #EC4E86); color: #fff; }
-.as-send:disabled { opacity: .4; cursor: default; }
-.as-send:not(:disabled):hover, .as-go:hover { transform: translateY(-1px); }
+.as-send:disabled, .as-go:disabled { opacity: .4; cursor: default; }
+.as-send:not(:disabled):hover, .as-go:not(:disabled):hover { transform: translateY(-1px); }
 .as-sec { background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(10% * var(--k-ia, 1))), transparent); color: var(--k-fg, #FFFFFF); }
 .as-sec:hover { background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(17% * var(--k-ia, 1))), transparent); }
 .as-sec.quiet { background: transparent; color: var(--as-soft); }

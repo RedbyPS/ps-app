@@ -95,7 +95,7 @@ import { islandBox, islandInstant, onIsland } from "../ui/islandspot";
 import { EDGE_ZONE, edgeRamp } from "../core/overviewnav";
 import { keepPopsOnScreen } from "../ui/popfit";
 import { tickSoundOf } from "../core/ticksound";
-import { playTaskTick } from "../ui/ticksfx";
+import { playTaskTick, undoneTick } from "../ui/ticksfx";
 import { BACKDROP_USUAL, backdropLook, backdropOf, bgFade, transparencyOf } from "../core/bgfade";
 import { previewBackdrop, setLiveBackdrop, watchBackdrop } from "./ListTransparency";
 import { ADD_ANIMS, addAnimOf, addColorOf, addInkOn, type AddAnim } from "../core/addbutton";
@@ -109,6 +109,7 @@ import { Completed } from "./Completed";
 import { Scheduled } from "./Scheduled";
 import { schedCut, scheduledList, scheduledOn } from "../core/scheduled";
 import { SleepHost, SleepRow } from "./SleepMode";
+import { LullMenuButton } from "./Lullaby";
 import { TaskMenuHost, openTaskMenu, openTaskMenuAt } from "./TaskMenu";
 import { EmptyList, ListDots, ListMenuHost, ListPager, ListStrip, PlusPage, SecTitle, addGroupHere, deleteList, goToPage, jumpToPage, listDragHint, listDropAt, listName, moveToList, newPanelsPage, openSecMenu, pageBg, pageForNewGroup, pagePrefs, restoreLostPages, setListCtx, setPageOrder, useActivePage } from "./ListPager";
 import { MAIN, allPages, isPlus, pageOfTask, pagerIds, secsByPage, shownName } from "../core/lists";
@@ -684,6 +685,7 @@ function undoLast(entry = undoStack.filter((item) => !item.used).at(-1)) {
   undoStack = undoStack.map((item) => item === last ? { ...item, used: true } : item);
   undoEmit();
   sfx.click();
+  if (!last.reset) undoneTick(last.aware ? last.aware.todoId : last.id, !last.run);   // PS 1.88: a quick real tick again plays its sound
   if (last.reset) void taskMapActions.undoReset(last.id);               // puts the whole list back as it was
   else if (last.aware) void taskMapActions.awareUndone(last.aware.item, last.aware.index, last.aware.todoId);   // an Urgent tick
   else if (last.run) last.run();                                // a mini task ticked or deleted
@@ -1509,7 +1511,7 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
                   Remote screen switch beside it (PS 1.69, views/ScreenSwitch.tsx). */}
               {secondOnSnap(s) && <Slot id="second"><span className="sc-pair"><SecondButton s={s} /><ScreenSwitch /></span></Slot>}
               {/* PS's Tab switch and Lock (views/PsApp.tsx OverlayControls). */}
-              {controls && <Slot id="pskeys">{controls}</Slot>}
+              {controls && <Slot id="pskeys">{controls}<LullMenuButton /></Slot>}
               {/* Security (views/Security.tsx, the developer 1 Nov 2026): PS on a Mac only. */}
               {!docked && PS && <Slot id="security"><SecurityButton s={s} /></Slot>}
               {/* Minecraft mode has no button here (the developer, 4 Nov 2026: "I don't want the pickaxe to be anywhere on my main

@@ -10,7 +10,7 @@ import { cleanGroups, cleanSecOrder, groupKey, planMove, planUngroup, tabLists, 
 import { clientBridgeOps } from "./clientsop";
 import { addPage, cleanPages, moveSec } from "./lists";
 import { moveLeftovers, taskToIdea } from "./dimxmove";
-import { createWorkspace, deleteBlob, doc, docs, freshCopy, put, putBlob, rematchMail, remove, roleConfirmed, setMerger, syncStale, vaultStore } from "./vault";
+import { createWorkspace, deleteBlob, doc, docs, freshCopy, put, putBlob, rematchMail, remove, roleConfirmed, setMerger, signInProblem, syncStale, vaultStore } from "./vault";
 import { parseMatchEntry } from "./mail";
 import { agendas, allTodos, dayLogs, extraSettingsIds, tzZonesDoc, journal, notes, projectViews, quotes, rawScreenTimeDays, settings, todos } from "./select";
 import { addDays, todayISO } from "../ui/kit";
@@ -26,7 +26,7 @@ import { mergeSettings, settingsWrite, settingsMergeBase, changedSettings, priva
 import { carrySettings } from "./keepunknown";
 import { cleanRuleEntry, mergeSender, setRule, type MailSender, type RuleList } from "./mailrules";
 import { addToLog, DAY_ENDS_DEFAULT, mergeDayLog, workDayOf, type DayLog } from "./daylog";
-import { bedClose } from "./bedcheck";
+import { bedClose, bedUnclose } from "./bedcheck";
 import { addEvent, historyOn, type EvKind } from "./taskhist";
 import { feature } from "./features";
 import { dndApply, type DndOp } from "./dnd";
@@ -892,7 +892,11 @@ export function resetTodos(opts: ResetOptions = {}): Promise<ResetUndo | null> {
     }
     if (navigator.onLine && (!fresh || syncStale())) {
       if (opts.auto) return null;   // the next scheduled check can try again
-      throw new Error("Your list is still syncing.");
+      // PS 1.88 (endday): no login and none to be had now (cal401's offline open, the login refused, or a sign in tried
+      // seconds ago): the download can never come, so say that, never "still syncing" (the developer's Mac on 1.87).
+      const why = await signInProblem();
+      checkResetAccount(account);
+      throw new Error(why ?? "Your list is still syncing.");
     }
     return resetTodosNow(opts, account);
   });
@@ -932,6 +936,7 @@ async function resetTodosNow(opts: ResetOptions, account: string): Promise<Reset
   let previous: ResetStamp | undefined;
   let resetDay = plan.today;
   let skipClose = false;
+  const closeAt = Math.round(opts.closeAt ?? ms);   // the bedtime close this End day writes, and an Undo takes back
   const undoWrites = async (restoreStamp: boolean) => {
     checkResetAccount(account);
     await undoResetPuts(written, io);
@@ -949,7 +954,8 @@ async function resetTodosNow(opts: ResetOptions, account: string): Promise<Reset
       const a = cleanAns(cur.cdAns);
       if (endKey && !answeredYes(a, endKey)) return null;
       const cdAns = endKey ? { ...previous?.cdAns, ...(a.rem ? { rem: a.rem } : {}) } : cur.cdAns;
-      return { ...previous, cdAns };
+      // PS 1.88 (review finding 10): the bedtime close this End day wrote goes too, so a later real End day counts.
+      return { ...previous, cdAns, ...(endKey ? { bedLog: bedUnclose(cur.bedLog, endKey, closeAt) } : {}) };
     }, account);
   };
   try {
@@ -972,9 +978,9 @@ async function resetTodosNow(opts: ResetOptions, account: string): Promise<Reset
       resetDay = coveredDay && coveredDay > plan.today ? coveredDay : plan.today;
       if (latestDay && latestDay > resetDay) resetDay = latestDay;
       const cdAns = endKey ? { ...cur?.cdAns, ...answer(latest, endKey, "yes", ms), snooze: undefined } : cur?.cdAns;
-      // PS 1.87 the bedtime check-in (core/bedcheck.ts): when this end of day was really ended, in this same save. An Undo
-      // leaves it: the press was when the person ended the day.
-      return { lastResetAt: t, lastResetDay: resetDay, cdAns, ...(endKey ? { bedLog: bedClose(cur?.bedLog, endKey, opts.closeAt ?? ms) } : {}) };
+          // PS 1.87 the bedtime check-in (core/bedcheck.ts): when this end of day was really ended, in this same save. PS 1.88: an
+      // Undo takes this close back (bedUnclose), so the later real End day is the one that counts.
+      return { lastResetAt: t, lastResetDay: resetDay, cdAns, ...(endKey ? { bedLog: bedClose(cur?.bedLog, endKey, closeAt) } : {}) };
     }, account);
   } catch (error) {
     // A retry must not treat the ticks from a partly saved Reset as missed tasks.

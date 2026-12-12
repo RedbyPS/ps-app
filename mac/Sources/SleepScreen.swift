@@ -197,6 +197,18 @@ enum SleepRules {
     p.rings.first { !done.contains("\($0.id)@\(Int64($0.at))") && now >= $0.at && now < $0.at + ringGrace }
   }
   static func key(_ r: SleepPlanN.Ring) -> String { "\(r.id)@\(Int64(r.at))" }
+  /// PS 1.88 Gate 2 round 2 finding 7: the screen's own quiet audio (mixer taps, PS sounds, the pages' media). `wanted`:
+  /// Sleep mode is up (not an alarm with Sleep mode off). Once a Lullaby sleep's wake time has passed while this screen
+  /// is up (an unattended Night light screen), the Mac's sound is back for the rest of that screen, also after the page
+  /// closes the sleep 4 hours later; PS's other alerts keep their own 4 hour hold (DND's lull switch). A new screen
+  /// (`generation`) starts quiet again; Sleep mode with no Lullaby sleep is quiet until it closes, as before.
+  struct QuietGate {
+    private(set) var backFor: Int?
+    mutating func quiet(wanted: Bool, generation: Int, lullSoundBack: Bool) -> Bool {
+      if wanted && lullSoundBack { backFor = generation }
+      return wanted && backFor != generation
+    }
+  }
   static func driftAt(_ now: Double) -> CGPoint {
     let k = floor(now / driftEvery)
     return CGPoint(x: (drift * sin(k * 0.71)).rounded(), y: (drift * cos(k * 0.53)).rounded())
@@ -477,6 +489,12 @@ final class SleepScreen: NSObject {
   static let shared = SleepScreen()
   /// V1.52: set by main.swift (SleepSentry.shared).
   weak var guardian: SleepGuard?
+  /// PS 1.88 Lullaby: true while a Lullaby sleep answered Yes to "Is AI working in the background?" is open; then the
+  /// 20 percent stop never ends the sleep (contract D8). Set by main.swift (LullSystem); false everywhere else.
+  var lullKeepsOn: () -> Bool = { false }
+  /// PS 1.88 Gate 2 round 2 finding 7: true once a Lullaby sleep's wake time has passed (the Mac's sound is back then,
+  /// LullCore soundBack). Set by LullSystem.start; false everywhere else.
+  var lullSoundBack: () -> Bool = { false }
   private var guardClosing = false
   private var protected: Bool { guardian?.isOn == true }
   var authInProgress: Bool { asking || onceLatch.busy || authBehind }
@@ -615,6 +633,10 @@ final class SleepScreen: NSObject {
   private var systemAssertion: IOPMAssertionID? // power queue only
   private var quietAvailable: Bool?
   private var quietActive = false
+  /// The screen's own wish for quiet (Sleep mode up), which also holds its system sleep assertion; `quietActive` is the
+  /// audio part, which a Lullaby wake time gives back (round 2 finding 7).
+  private var quietWanted = false
+  private var quietGate = SleepRules.QuietGate()
   private var tick: Timer?
   private var powerTick = 0
   private var onBattery = false, pct: Int?
@@ -757,7 +779,7 @@ final class SleepScreen: NSObject {
       DispatchQueue.main.async {
         guard let self, !self.isUp, self.pendingStart == request, self.currentAccount == account else { return }
         self.onBattery = pw.onBattery; self.pct = pw.pct
-        if SleepRules.batteryStops(onBattery: pw.onBattery, pct: pw.pct) {
+        if SleepRules.batteryStops(onBattery: pw.onBattery, pct: pw.pct) && !self.lullKeepsOn() {
           psLog("PS sleep: not opened, on battery at \(pw.pct ?? -1)%")
           self.send(refused: "battery"); return
         }
@@ -808,6 +830,7 @@ final class SleepScreen: NSObject {
     // screen is up and in front: never anywhere else.
     if moveMon == nil {
       moveMon = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .rightMouseDown, .leftMouseDragged, .scrollWheel, .keyDown]) { [weak self] e in
+        if Protected.front, e.type == .keyDown { return e }   // PS 1.88: a key with 1Password or Signal in front is never read
         guard let self, e.window === self.window else { return e }
         self.lastMove = Date().timeIntervalSince1970 * 1000
         if e.type == .mouseMoved || e.type == .leftMouseDragged { self.cursorHidden = false }
@@ -881,10 +904,12 @@ final class SleepScreen: NSObject {
       self.onWoke?()
     }
   }
-  private func setQuietAudio(_ quiet: Bool) {
+  private func setQuietAudio(_ wanted: Bool) {
+    if wanted != quietWanted { quietWanted = wanted; systemSleepAssertion(hold: wanted && keepDisplayAwake) }
+    let quiet = quietGate.quiet(wanted: wanted, generation: screenGeneration, lullSoundBack: wanted && lullSoundBack())
     guard quiet != quietActive else { return }
+    if wanted && !quiet { psLog("PS sleep: the Lullaby wake time passed, the Mac's sound is back (the screen stays)") }
     quietActive = quiet; quietAvailable = nil
-    systemSleepAssertion(hold: quiet && keepDisplayAwake)
     onAudioQuiet?(quiet)
     let generation = screenGeneration
     sys.quietAudio(quiet) { [weak self] available in
@@ -1035,6 +1060,8 @@ final class SleepScreen: NSObject {
       let loud = WakeRules.spec(ringStyle).loud
       playback.setVolume(Float(WakeRules.volume(ringStyle, now - r.start) * (loud ? 1 : ListMath.fadeAt(now - r.start, fade: ringFade))))
     }
+    // Round 2 finding 7: an unattended Night light screen gives the Mac's sound back at the Lullaby wake time.
+    if quietActive, lullSoundBack() { setQuietAudio(quietWanted) }
     powerTick += 1
     if powerTick % 60 == 0 { checkPower() }
     updateDim(input: false)
@@ -1052,7 +1079,8 @@ final class SleepScreen: NSObject {
         let changed = self.onBattery != pw.onBattery || self.pct != pw.pct
         self.onBattery = pw.onBattery; self.pct = pw.pct
         // V1.52: while Sentry mode protects it, its own battery stop applies instead (Sentry.swift).
-        if !self.protected, SleepRules.batteryStops(onBattery: pw.onBattery, pct: pw.pct) { self.close(why: "battery"); return }
+        // PS 1.88: never in a Lullaby sleep answered Yes to the AI question (contract D8; LullSystem.swift).
+        if !self.protected, SleepRules.batteryStops(onBattery: pw.onBattery, pct: pw.pct), !self.lullKeepsOn() { self.close(why: "battery"); return }
         if changed { self.send(); self.draw() }
       }
     }

@@ -54,6 +54,30 @@ ok("the same name on another task counts; a similar but different name never doe
   assert.deepEqual(C.taskTimes(d, "t1", "Write the pitch deck"), { last: 40, quick: 30, avg: 35, n: 2 });
 });
 
+// PS 1.88 (review finding 9): titles in other scripts
+ok("another task in another language is never taken for this one (both used to read as \"1\")", () => {
+  const d = done([{ id: "letter", n: "Письмо 1", m: 33, at: T0 }]);
+  assert.deepEqual(C.taskTimes(d, "train", "Тренировка 1"), C.NO_TIMES);
+});
+ok("the same all Cyrillic name on another task counts, as an English one does", () => {
+  const d = done([{ id: "old", n: "Тренировка", m: 30, at: T0 }, { id: "t1", n: "тренировка!", m: 40, at: T0 + H }]);
+  assert.deepEqual(C.taskTimes(d, "t1", "Тренировка"), { last: 40, quick: 30, avg: 35, n: 2 });
+  const g = done([{ id: "old", n: "Ελληνικά μάθημα", m: 25, at: T0 }]);
+  assert.equal(C.taskTimes(g, "new", "ελληνικα μαθημα").last, 25, "accents aside, as for English");
+  const j = done([{ id: "old", n: "日本語 練習", m: 15, at: T0 }]);
+  assert.equal(C.taskTimes(j, "new", "日本語 練習").last, 15);
+  assert.deepEqual(C.taskTimes(j, "new", "日本語 宿題"), C.NO_TIMES);
+});
+ok("a name with no letter at all matches only its own task", () => {
+  const d = done([{ id: "a", n: "1", m: 20, at: T0 }, { id: "b", n: "🏋️ 1", m: 50, at: T0 + H }]);
+  assert.deepEqual(C.taskTimes(d, "c", "📧 1"), C.NO_TIMES);
+  assert.equal(C.taskTimes(d, "a", "1").last, 20);
+});
+ok("English titles match exactly as before", () => {
+  const d = done([{ id: "old", n: "Café visits", m: 30, at: T0 }]);
+  assert.equal(C.taskTimes(d, "new", "the cafe visit").last, 30);
+});
+
 ok("a task renamed keeps its own earlier rounds (same id)", () => {
   const d = done([{ id: "t1", n: "Old name", m: 20, at: T0 }, { id: "t1", n: "Old name", m: 26, at: T0 + H }]);
   assert.deepEqual(C.taskTimes(d, "t1", "A new name"), { last: 26, quick: 20, avg: 23, n: 2 });

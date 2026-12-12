@@ -25,6 +25,7 @@ import type { OpenSleep } from "../core/fitness";
 import { onSleepSquad, sleepSquadNow } from "./squad";
 import { cancelMacOnceEdits, clearSpentOnce, macOnceResult, onceAuthAnswer, onceFromShell, onceOn } from "./once";
 import { lpInterval } from "../core/lowpower.ts";
+import { lullUnlockSid } from "./lullaby";
 
 export type Where = "mac" | "phone" | "web";
 // The build mode itself, not ps.ts's PS: this module can load before ps.ts finishes (they import each other), and then
@@ -91,6 +92,11 @@ export function currentPlan(since: number): SleepPlan {
 // ---------- "Wake me up in" (V1.43) ----------
 /** Set before the sleep is saved (Sleep pressed with a timer, the Mac or phone not up yet): it goes in with it. */
 let pendingTimer: SleepTimer | null = null;
+/** Gate 2 r9 (coordinator: the phone gets 1.87's order back): a Night light chosen on the phone is not written before the
+ *  phone answers. Its Lull waits here for that one ask (its start) in the unlock that chose it, and goes into the open sleep
+ *  only when the phone says its screen is really up (recordAsleep), so a refusal has nothing to take back. Dropped by the
+ *  next ask, a lock or another account. Gate 2 r10 (Astra 1, 2): only the Lull; its timer waits as 1.87's pendingTimer. */
+let pendingLull: { lull: NonNullable<OpenSleep["lull"]>; since: number; g: Origin } | null = null;
 /** "Wake me up in `mins`" (null: no timer). On the open sleep, so every device rings it; the shells get a new plan. */
 export async function setWakeIn(mins: number | null, now = Date.now()) {
   const m = mins == null ? null : okWakeIn(mins);
@@ -99,11 +105,22 @@ export async function setWakeIn(mins: number | null, now = Date.now()) {
   sleepLog(m == null ? "Wake me up in: no timer" : `Wake me up in ${m} min`);
   if (live(o, now)) {
     await savePrefs({ sleepOpen: timerOpen(o!, m, now, style) }).catch((e) => sleepLog(`timer not saved (${errText(e)})`));
-  } else pendingTimer = m == null ? null : { at: new Date(wakeInAt(now, m)).toISOString(), mins: m, style };
+  } else {
+    pendingTimer = m == null ? null : { at: new Date(wakeInAt(now, m)).toISOString(), mins: m, style };
+    if (timerAcked && !timerAcked.current()) timerAcked = null;   // Gate 2 r11 (Astra 2): this unlock's own choice
+  }
   if (WHERE === "web") bumpWeb(); else { lastPlan = ""; refreshPlan(); }
 }
-/** The timer for this sleep, if any (the open sleep's, else one waiting to go in with it). */
-export function wakeInNow(): SleepTimer | null { const o = openSleep(); return live(o) ? o!.timer ?? null : pendingTimer; }
+/** The timer for this sleep, if any (the open sleep's, else one waiting to go in with it). Gate 2 r11 (Astra 2): a timer
+ *  the phone or Mac already acknowledged stays for the screen's plan while its record is written, but only the unlock it
+ *  was acknowledged in sees it here (the picker's first value); an ask with no answer yet is 1.87's. */
+export function wakeInNow(): SleepTimer | null {
+  const o = openSleep();
+  if (live(o)) return o!.timer ?? null;
+  return timerAcked && !timerAcked.current() ? null : pendingTimer;
+}
+/** Gate 2 r11 (Astra 2): the unlock in which the shell acknowledged the start pendingTimer waits to be saved with. */
+let timerAcked: Origin | null = null;
 let webBumps = 0;
 const webSubs = new Set<() => void>();
 function bumpWeb() { webBumps++; webSubs.forEach((f) => f()); }
@@ -137,8 +154,9 @@ export function leaveScreen() {
 
 // ---------- going to sleep ----------
 /** The Sleep button. Keeps a sleep another device already started (both then say the same "Asleep for"). */
-export async function goToSleep(opt?: { wakeIn?: number | null }) {
-  if (st.here || st.asking) return;
+export async function goToSleep(opt?: { wakeIn?: number | null; night?: { lull: NonNullable<OpenSleep["lull"]>; timer: SleepTimer | null } }) {
+  if (st.here || st.asking || phoneStartBusy()) return;
+  timerAcked = null;   // Gate 2 r11 (Astra 2): a new ask, not yet answered
   const now = Date.now();
   if (opt && opt.wakeIn !== undefined) {   // V1.43: Sleep with "Wake me up in" (Sleep mode's settings, the row)
     const m = opt.wakeIn == null ? null : okWakeIn(opt.wakeIn);
@@ -151,6 +169,16 @@ export async function goToSleep(opt?: { wakeIn?: number | null }) {
   const since = live(o, now) ? Date.parse(o!.at) : now;
   // V1.43: Sleep again while a Wake up waits for its answer, or during a break: the time up is kept as a break.
   if (live(o, now) && (o!.paused || o!.brk)) { void savePrefs({ sleepOpen: resumeOpen(o!, now) }).catch(() => {}); set({ choose: null, breakAsk: 0 }); }
+  // Gate 2 r9: every phone ask replaces the waiting Night light; only the chooser's own new sleep gets one (a sleep already
+  // open is joined as a plain Sleep press joins it). Gate 2 r10 (Astra 1, 2): its timer is set as Sleep with "Wake me up in"
+  // sets one (pendingTimer, above), so plans, timer edits and No timer before the record is saved are 1.87's.
+  if (WHERE === "phone") {
+    const g = originNow(), night = opt?.night && g && !live(o, now) ? opt.night : null;
+    if (night) pendingTimer = night.timer;
+    pendingLull = night ? { lull: night.lull, since, g: g! } : null;
+    phoneAsk = { since, night: !!night };   // Gate 2 r11 (Astra 1)
+    const d = deadAsks.indexOf(since); if (d >= 0) deadAsks.splice(d, 1);
+  }
   const plan = currentPlan(since);
   sleepLog(`Sleep pressed (${WHERE}${live(o, now) ? ", keeps a sleep from another device" : ""})`);
   if (WHERE === "web") { set({ here: true, woke: null, since, note: null, customising: false }); void holdWakeLock(); }
@@ -158,21 +186,88 @@ export async function goToSleep(opt?: { wakeIn?: number | null }) {
     set({ asking: true, woke: null, note: null, customising: false });
     if (WHERE === "mac") psPost({ type: "sleep:start", plan }); else gosPost({ type: "sleep:start", plan });
     // An older PS without Sleep mode never answers.
-    window.setTimeout(() => { if (st.asking) { sleepLog("no answer from the shell"); set({ asking: false, note: "Update PS app to use Sleep mode on this device." }); } }, 2500);
+    // Gate 2 r11 (Astra 1): a Night light ask with no answer is over: its late success changes nothing (lateStart, below).
+    window.setTimeout(() => { if (st.asking) { sleepLog("no answer from the shell"); if (WHERE === "phone" && phoneAsk?.night) askOver("its Night light ask had no answer"); set({ asking: false, note: "Update PS app to use Sleep mode on this device." }); } }, 2500);
   }
   lastPlan = JSON.stringify(plan);
   // The website records "went to sleep" now; the Mac and the phone only once their screen is really up (a refusal
   // on battery or over 1Password or Signal must not leave a sleep open).
   if (WHERE === "web") await recordAsleep(since);
 }
+/** Gate 2 r11 (Astra 1): on the phone, Sleep and the chooser do nothing until this record is written. */
 async function recordAsleep(since: number) {
+  phoneRecording++;
+  try { await recordAsleepNow(since); } finally { phoneRecording--; }
+}
+async function recordAsleepNow(since: number) {
   if (live(openSleep())) return;
-  await logUnsaved(true);   // PS 1.68: last night, still waiting for its Save, goes into the Sleep log before this one starts
-  const timer = pendingTimer && Date.parse(pendingTimer.at) > since ? pendingTimer : null;
-  pendingTimer = null;
-  await savePrefs({ sleepOpen: { at: new Date(since).toISOString(), tz: homeTz(), ...(timer ? { timer } : {}) } }).catch((e) => sleepLog(`went to sleep not saved (${errText(e)})`));
+  const g = originNow();
+  if (!g) { sleepLog("went to sleep not saved: no unlocked owner"); return; }
+  if (pendingTimer) timerAcked = g;   // Gate 2 r11 (Astra 2): acknowledged in this unlock
+  await logUnsaved(true, g);   // PS 1.68: last night, still waiting for its Save, goes into the Sleep log before this one starts
+  // Gate 2 round 3 (Astra 2): that save waited; "went to sleep" goes in only while the same unlock is open.
+  if (!g.current()) { sleepLog("went to sleep not saved: the vault locked or changed owner"); return; }
+  // Gate 2 r9: the phone's Night light for this start, chosen in the unlock open now. Gate 2 r10 (Astra 1, 2): read after last
+  // night's save, like the timer, and let go of only once this write has finished (a newer timer or ask stays).
+  const waiting = pendingLull, held = pendingTimer;
+  const night = waiting && waiting.since === since && waiting.g.current() ? waiting : null;
+  const timer = held && Date.parse(held.at) > since ? held : null;
+  if (night) sleepLog("Lullaby night from phone (new sleep, the phone's screen is up)");
+  await savePrefs({ sleepOpen: { at: new Date(since).toISOString(), tz: homeTz(), ...(timer ? { timer } : {}), ...(night ? { lull: night.lull } : {}) } }, undefined, g.current).catch((e) => sleepLog(`went to sleep not saved (${errText(e)})`));
+  if (pendingTimer === held) pendingTimer = null;
+  if (!pendingTimer) timerAcked = null;
+  if (night && pendingLull === waiting) pendingLull = null;
+}
+
+// ---------- Gate 2 r11 (Astra 1): one phone sleep start at a time ----------
+/** The phone's screen ask out now (its start, and whether it is a Night light), until the phone answers it. */
+let phoneAsk: { since: number; night: boolean } | null = null;
+/** Starts whose late "screen is up" changes nothing: a Night light ask with no answer in 2.5 s, and any ask still
+ *  unanswered when quiet Sleep began. Only the last few are kept (a new ask for the same start takes its own back). */
+const deadAsks: number[] = [];
+let phoneRecording = 0, phoneQuiet = 0;
+/** On the phone, from the moment a quiet Sleep, a Night light or a classic Sleep is accepted until its record is written
+ *  (or its ask had no answer), Sleep and the chooser do nothing: two starts never overlap. */
+export function phoneStartBusy(): boolean { return WHERE === "phone" && (st.asking || phoneRecording > 0 || phoneQuiet > 0); }
+function askOver(why: string) {
+  if (!phoneAsk) return;
+  sleepLog(`a late screen for this start changes nothing (${why})`);
+  deadAsks.push(phoneAsk.since); if (deadAsks.length > 8) deadAsks.shift();
+  if (pendingLull?.since === phoneAsk.since) pendingLull = null;
+  phoneAsk = null;
+}
+/** The phone's sleep:state, before 1.87's handler (fromPhone): true when it is the late success of a start that is over,
+ *  which then records nothing and changes no plan, and its screen goes (unless a newer ask is out, whose start replaces it). */
+function lateStart(m: Record<string, unknown>): boolean {
+  if (m.type !== "sleep:state" || m.alarmOnly === true) return false;
+  const since = Number(m.since);
+  if (m.running !== true) { if (st.asking) phoneAsk = null; return false; }   // not up: that ask is answered
+  if (phoneAsk && phoneAsk.since === since) phoneAsk = null;
+  if (st.here || !deadAsks.includes(since)) return false;
+  sleepLog("a late screen for a start that is over: nothing recorded, it goes");
+  if (!st.asking) gosPost({ type: "sleep:stop" });
+  return true;
 }
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 80);
+
+// ---------- Gate 2 round 3 (Astra 2): sleep work belongs to the unlock it started in ----------
+/** The unlock a piece of sleep work starts in (sleepmode/lullaby.ts lullUnlockSid: the Tab list the main page's session in
+ *  its mirror, every other page its own owner session) and the vault account open then. Work that waits (the Mac's idle
+ *  answer, last night's save) checks it again after the wait, and every write after it carries `current`, so nothing of
+ *  owner A's lands in B's vault or on B's screen when the vault locks or opens for someone else (or opens again) meanwhile. */
+type Origin = { sid: string; current: () => boolean };
+function originNow(): Origin | null {
+  const s = vaultStore.get(), sid = lullUnlockSid();
+  if (!sid || s.status !== "unlocked" || !s.userId) return null;
+  const account = s.userId;
+  return { sid, current: () => { const n = vaultStore.get(); return n.status === "unlocked" && n.userId === account && lullUnlockSid() === sid; } };
+}
+/** saveSleep for an origin: checked here, and saveSleep reaches put's own account check with no wait in between
+ *  (fitPush.write runs the save at once), so the check and the write see the same vault. */
+function saveSleepIn(g: Origin, log: SleepLog) {
+  if (!g.current()) return Promise.reject(new Error("Vault changed."));
+  return saveSleep(log);
+}
 
 // ---------- waking up ----------
 /** Wake up (on any device): the screen goes and, V1.43, the sleep waits for "Up for the day, or just checking
@@ -184,13 +279,15 @@ export async function wokeUp(at = Date.now(), sinceHint: number | null = null, p
   const since = st.since ?? sinceHint;
   const o = openSleep();
   const live = !!o && !o.woke;
+  const g = originNow();   // Gate 2 round 3 (Astra 2): the wake time goes only into the unlock it was pressed in
   sleepLog(`Wake up (${WHERE}, screen ${was ? "up here" : "elsewhere"}, ${o ? (o.woke ? "already woke" : "open sleep") : "no open sleep"})`);
   set({ here: false, asking: false, since: null, choose: live || since != null ? { at, since } : null, breakAsk: 0,
     woke: !live && since == null ? wakeCard(o, at, null, homeTz()) : null });
   releaseWakeLock();
   if (was && WHERE !== "web") (WHERE === "mac" ? psPost : gosPost)({ type: "sleep:stop" });
   if (!live || !persist) return;
-  try { await savePrefs({ sleepOpen: pauseOpen(o!, at) }); sleepLog("wake time kept, asking: up or a break"); }
+  if (!g) { sleepLog("wake time not saved: no unlocked owner"); return; }   // the chooser still shows (st.choose)
+  try { await savePrefs({ sleepOpen: pauseOpen(o!, at) }, undefined, g.current); sleepLog("wake time kept, asking: up or a break"); }
   catch (e) { sleepLog(`wake time not saved (${errText(e)})`); }   // the chooser still shows (st.choose)
 }
 /** "I'm up": the sleep ends when you got up, then the Sleep log card (or straight into the log with "Log straight
@@ -211,18 +308,23 @@ export async function chooseBreak(mins: number) {
     o = { at: new Date(c.since).toISOString(), tz: homeTz() };
   }
   const o2 = breakOpen(o.paused ? o : pauseOpen(o, c?.at ?? now), mins, now, WHERE);
+  const g = originNow();   // Gate 2 round 3 (Astra 2)
   set({ choose: null, breakAsk: 0, breakHidden: 0 });
+  if (!g) { sleepLog("break not saved: no unlocked owner"); return; }
   sleepLog(`a break of ${mins} min`);
   if (WHERE === "phone") gosPost({ type: "sleep:break", until: Date.parse(o2.brk!.until), plan: currentPlan(Date.parse(o2.at)) });
-  await savePrefs({ sleepOpen: o2 }).catch((e) => sleepLog(`break not saved (${errText(e)})`));
+  await savePrefs({ sleepOpen: o2 }, undefined, g.current).catch((e) => sleepLog(`break not saved (${errText(e)})`));
 }
 /** "Back to sleep" (the break is over and kept): the sleep screen comes back, the same sleep goes on. */
 export async function breakBack() {
   const o = openSleep();
   set({ breakAsk: 0, breakHidden: 0, choose: null });
   if (!o || o.woke) return;
+  const g = originNow();   // Gate 2 round 3 (Astra 2)
+  if (!g) { sleepLog("back to sleep not saved: no unlocked owner"); return; }
   sleepLog("back to sleep");
-  await savePrefs({ sleepOpen: resumeOpen(o, Date.now()) }).catch((e) => sleepLog(`back to sleep not saved (${errText(e)})`));
+  await savePrefs({ sleepOpen: resumeOpen(o, Date.now()) }, undefined, g.current).catch((e) => sleepLog(`back to sleep not saved (${errText(e)})`));
+  if (!g.current()) { sleepLog("back to sleep stopped: the vault locked or changed owner"); return; }
   await goToSleep();
 }
 /** "5 more minutes". */
@@ -231,9 +333,11 @@ export async function breakMore() {
   set({ breakAsk: 0, breakHidden: 0 });
   if (!o?.brk) return;
   const o2 = moreOpen(o, Date.now());
+  const g = originNow();   // Gate 2 round 3 (Astra 2)
+  if (!g) { sleepLog("5 more minutes not saved: no unlocked owner"); return; }
   sleepLog("5 more minutes");
   if (WHERE === "phone") gosPost({ type: "sleep:break", until: Date.parse(o2.brk!.until), plan: currentPlan(Date.parse(o2.at)) });
-  await savePrefs({ sleepOpen: o2 }).catch((e) => sleepLog(`5 more minutes not saved (${errText(e)})`));
+  await savePrefs({ sleepOpen: o2 }, undefined, g.current).catch((e) => sleepLog(`5 more minutes not saved (${errText(e)})`));
 }
 /** "I'm up now" on a break: the sleep ended when the break began. */
 export async function breakUp() {
@@ -246,7 +350,15 @@ export async function breakUp() {
 }
 /** Esc on "Go back to sleep?": put away until the next ask. Never a trap. */
 export function hideBreakAsk() { set({ breakHidden: st.breakAsk }); }
-async function finishSleep(o2: OpenSleep) {
+/** PS 1.88 Lullaby (sleepmode/lullaby.ts): told whenever a Lullaby sleep ends here (Wake up, I'm up, the wake time),
+ *  so it can show "You slept for X". */
+let lullWokeHook: ((o: OpenSleep, sid: string) => void) | null = null;
+export function onLullWoke(f: (o: OpenSleep, sid: string) => void) { lullWokeHook = f; }
+/** `g`: the unlock the sleep ended in (Gate 2 round 3, Astra 2), read by the caller before any wait; by default the one
+ *  open now (every caller but breakTimeout reads the sleep and calls this with no wait in between). */
+async function finishSleep(o2: OpenSleep, g: Origin | null = originNow()) {
+  if (!g?.current()) { sleepLog("sleep not ended here: the vault locked or changed owner"); return; }
+  if (o2.lull) try { lullWokeHook?.(o2, g.sid); } catch { /* the card must never stop the sleep being saved */ }
   const woke = Date.parse(o2.woke ?? "");
   set({ woke: { at: o2.at, tz: o2.tz, woke: o2.woke!, ...(o2.breaks?.length ? { breaks: o2.breaks } : {}) } });
   try {
@@ -254,11 +366,12 @@ async function finishSleep(o2: OpenSleep) {
       const p = propose(o2, woke);
       const had = p?.log ? sleepNow().days.get(p.log.day) : undefined;
       if (p?.log && (!had || had.src === "sleepmode")) {
-        await saveSleep(p.log); await savePrefs({ sleepOpen: null });
-        set({ woke: null }); sleepLog("logged straight away"); return;
+        await saveSleepIn(g, p.log); await savePrefs({ sleepOpen: null }, undefined, g.current);
+        if (g.current()) set({ woke: null });
+        sleepLog("logged straight away"); return;
       }
     }
-    await savePrefs({ sleepOpen: o2 });
+    await savePrefs({ sleepOpen: o2 }, undefined, g.current);
     sleepLog("wake time saved");
   } catch (e) {
     sleepLog(`wake time not saved (${errText(e)})`);   // the card still shows (st.woke); its Save writes the sleep
@@ -270,15 +383,23 @@ let ending = false;
 async function breakTimeout() {
   const o = openSleep();
   if (ending || !o?.brk) return;
+  // Gate 2 round 3 (Astra 2): the unlock and the sleep this end belongs to, read before the Mac's idle answer (up to 2.5 s).
+  const g = originNow();
+  if (!g) return;
   ending = true;
   try {
     const now = Date.now();
     let last = now;
     if (WHERE === "mac") { const idle = await macIdle(); if (idle != null) last = now - idle; }
     else if (WHERE === "web") last = pageActive;
+    // After the wait: the same unlock, and the same sleep on the same break (not answered or ended elsewhere meanwhile).
+    const o2 = openSleep();
+    if (!g.current() || !o2?.brk || o2.woke || o2.at !== o.at || JSON.stringify(o2.brk) !== JSON.stringify(o.brk)) {
+      sleepLog("break end dropped: the vault or the sleep changed while waiting"); return;
+    }
     sleepLog(`no answer to "Go back to sleep?", ending at the last activity (${Math.round((now - last) / 60000)} min ago)`);
     set({ breakAsk: 0, breakHidden: 0 });
-    await finishSleep(timeoutOpen(o, last, now));
+    await finishSleep(timeoutOpen(o2, last, now), g);
   } finally { ending = false; }
 }
 let pageActive = Date.now();
@@ -307,9 +428,13 @@ function breakTick() {
 }
 /** The card's Save: the sleep (as shown or as changed) goes into the Sleep log, and the open sleep is closed. */
 export async function confirmSleep(log: SleepLog) {
-  await saveSleep(log);
-  await savePrefs({ sleepOpen: null });
-  set({ woke: null });
+  // Gate 2 round 4 (Astra 2): the unlock and the sleep this Save belongs to, read at the press, before any wait. Both writes
+  // go only into that unlock, and only that sleep is closed (never one another owner, or another device, has open since).
+  const g = originNow(), at = st.woke?.at ?? openSleep()?.at ?? null;
+  if (!g || !at) { sleepLog("sleep not saved: no unlocked owner"); return; }
+  await saveSleepIn(g, log);
+  await savePrefs((cur) => (cur.sleepOpen?.at === at ? { sleepOpen: null } : null), undefined, g.current, g.sid);
+  if (g.current()) set({ woke: null });
   sleepLog("sleep saved to the Sleep log");
 }
 /** The card's "Don't log": closes the open sleep without saving anything. */
@@ -317,6 +442,92 @@ export async function discardSleep() {
   set({ woke: null, choose: null });
   sleepLog("sleep not logged");
   await savePrefs({ sleepOpen: null });
+}
+
+// ---------- PS 1.88 Lullaby (rules core/lullaby.ts, the flow sleepmode/lullaby.ts) ----------
+/** Sleep confirmed in the chooser: the open sleep gets its Lull (a sleep another device already started keeps its start;
+ *  a Wake up waiting or a break is kept as a break), plus the Night light timer (D6). Last night's unanswered sleep is
+ *  logged first, as a Sleep press does. */
+export async function lullBegin(lull: NonNullable<OpenSleep["lull"]>, timer: SleepTimer | null, now = Date.now()): Promise<boolean> {
+  // Gate 2 round 3 (Astra 2): the unlock the chooser was confirmed in. Last night's save waits; the new sleep goes in (and
+  // the caller goes on to the Night light screen) only while that same unlock is open. False: nothing was started.
+  const g = originNow();
+  if (!g) { sleepLog("Lullaby not saved: no unlocked owner"); return false; }
+  if (WHERE !== "phone") return lullBeginIn(g, lull, timer, now);
+  // Gate 2 r11 (Astra 1): on the phone, nothing else starts until this is written, and an ask still unanswered is over.
+  askOver("quiet Sleep began");
+  phoneQuiet++;
+  try { return await lullBeginIn(g, lull, timer, now); } finally { phoneQuiet--; }
+}
+async function lullBeginIn(g: Origin, lull: NonNullable<OpenSleep["lull"]>, timer: SleepTimer | null, now: number): Promise<boolean> {
+  let o = openSleep();
+  if (!live(o, now)) {
+    await logUnsaved(true, g);
+    if (!g.current()) { sleepLog("Lullaby not saved: the vault locked or changed owner"); return false; }
+    o = null;
+  }
+  else if (o!.paused || o!.brk) o = resumeOpen(o!, now);
+  const base: OpenSleep = o ?? { at: new Date(now).toISOString(), tz: homeTz() };
+  // Gate 2 round 5 (Astra 6): a refusal names no start. While an earlier start's refusal could still arrive, a refusal could
+  // be either's, so this start's rollback is marked unsure and a refusal then changes nothing (never another start's sleep).
+  const unsure = !!lullAdded && now - lullAdded.at <= 120_000;
+  lullAdded = lull.mode === "night" ? { at: now, created: !o, timer: o?.timer ?? null, sleep: base.at, g, unsure } : null;
+  if (lull.mode === "night") hearRefusalHere();
+  const next: OpenSleep = { ...base, lull, timer: timer ?? (lull.mode === "night" ? base.timer ?? null : null) };
+  sleepLog(`Lullaby ${lull.mode} from ${lull.from} (${o ? "keeps the open sleep" : "new sleep"})`);
+  await savePrefs({ sleepOpen: next }, undefined, g.current).catch((e) => sleepLog(`Lullaby not saved (${errText(e)})`));
+  return g.current();
+}
+/** A Lullaby sleep ends here now (Wake up, or a quiet sleep's wake time, D5): no "Up or a break" question, straight to
+ *  the Sleep log path. The Night light screen, if it is up here, goes too. */
+export async function lullEnd(at = Date.now()) {
+  const o = openSleep();
+  if (!o || o.woke || !o.lull) return;
+  sleepLog(`Lullaby ends (${WHERE})`);
+  if (st.here) {
+    set({ here: false, asking: false, since: null });
+    releaseWakeLock();
+    if (WHERE !== "web") (WHERE === "mac" ? psPost : gosPost)({ type: "sleep:stop" });
+  }
+  set({ choose: null, breakAsk: 0 });
+  await finishSleep(upOpen(o, at));
+}
+
+/** PS 1.88 integration: the Mac or the phone refused the Night light screen (battery, a protected app in front, a locked
+ *  vault, alarms not allowed). The chooser already wrote the Lullaby sleep, so it is taken back: a sleep the chooser
+ *  started just now goes (as 1.87 never records a refused sleep), a sleep another device had already started only loses
+ *  its Lull and the timer the chooser put on it. The note says why, and Sleep can be pressed again. */
+export async function lullRefused(since?: number, now = Date.now()) {
+  const o = openSleep();
+  if (!o || o.woke || !o.lull || o.lull.mode !== "night") return;
+  const a = lullAdded;
+  if (a == null || now - a.at > 120_000) return;
+  if (a.unsure) { sleepLog("Night light refusal dropped: it may answer an earlier start"); return; }
+  // Gate 2 round 6 (Astra 4): the phone's refusal names the start it answers (its plan's since, the sleep's start). One
+  // naming another start, or none, changes nothing (an older refusal never takes a newer sleep back). The Mac's names none:
+  // it answers at once, in the same unlock (its own guard), and stays with the start this page made just now.
+  if (since !== undefined && since !== Date.parse(a.sleep)) { sleepLog("Night light refusal dropped: it names another start"); return; }
+  const fresh = a.created;
+  const prevTimer = a.timer;
+  lullAdded = null;
+  // Gate 2 round 4 (Astra 2): only in the unlock the chooser started it in, and only that sleep; a refusal arriving after a
+  // lock, another owner or another sleep changes nothing.
+  if (!a.g.current() || o.at !== a.sleep) { sleepLog("Night light refusal dropped: the vault or the sleep changed"); return; }
+  sleepLog(`Night light refused: ${fresh ? "the new sleep is taken back" : "the open sleep loses its Lull"}`);
+  await savePrefs((cur) => { const c = cur.sleepOpen; return c && c.at === a.sleep && !c.woke && c.lull?.mode === "night" ? { sleepOpen: fresh ? null : { ...c, lull: null, timer: prevTimer } } : null; },
+    undefined, a.g.current, a.g.sid).catch((e) => sleepLog(`refusal not saved (${errText(e)})`));
+}
+/** The two minute rollback state: when, what the chooser changed, the sleep it named (its start) and the unlock (Gate 2 round 4). */
+let lullAdded: { at: number; created: boolean; timer: SleepTimer | null; sleep: string; g: Origin; unsure: boolean } | null = null;
+/** Gate 2 round 6 (Astra 1): on a Mac the island's Go starts Night light in the main page, so the rollback above lives
+ *  there, but only the Tab list runs the engine and its window.__psSleep. The main page hears the Mac's refusal too, and
+ *  nothing else: the screen's other states stay the Tab list's. Its own rollback state is empty, so it never takes a
+ *  sleep back a second time. */
+function hearRefusalHere() {
+  if (WHERE !== "mac" || started || typeof window === "undefined") return;
+  const w = window as Window & { __psSleep?: (m: MacState) => void };
+  if (w.__psSleep) return;
+  w.__psSleep = (m) => { if (m && typeof m === "object" && m.refused) void lullRefused(); };
 }
 
 // ---------- the shells' answers ----------
@@ -366,6 +577,7 @@ function fromMac(m: MacState) {
   const pct = Number.isFinite(Number(m.pct)) && m.pct !== null ? Math.round(Number(m.pct)) : null;
   sleepLog(`shell says ${running ? "up" : "down"}${m.refused ? `, refused ${String(m.refused).slice(0, 20)}` : ""}${m.stopped ? `, stopped ${String(m.stopped).slice(0, 20)}` : ""}`);
   const patch: Partial<SleepState> = { here: running, asking: false, since: running && Number.isFinite(since) ? since : null, onBattery: m.onBattery === true, pct };
+  if (m.refused) void lullRefused();
   if (m.refused === "battery") patch.note = "Plug in your Mac first. Sleep mode needs mains power below 20% battery.";
   else if (m.refused === "vault") patch.note = "Unlock PS before starting Sleep mode.";
   else if (m.refused === "protected") patch.note = "Sleep mode did not open: a protected app is in front.";
@@ -535,18 +747,21 @@ function releaseWakeLock() { const l = lock; lock = null; if (l && !l.released) 
 let started = false;
 /** PS 1.68 (core/sleepmode.ts unsavedLog): a woken sleep nobody saved or discarded is logged by itself. */
 let logging = false;
-async function logUnsaved(force = false) {
+/** `origin` (Gate 2 round 3, Astra 2): the unlock the caller started in; by default the one open now. */
+async function logUnsaved(force = false, origin?: Origin) {
   if (logging) return;
   const o = openSleep();
   if (!o?.woke) return;
   const day = propose(o, Date.parse(o.woke))?.log?.day;
   const log = unsavedLog(o, Date.now(), day ? sleepNow().days.get(day) : null, force);
   if (!log && !(force && o.woke)) return;
+  const g = origin ?? originNow();
+  if (!g?.current()) return;
   logging = true;
   try {
-    if (log) await saveSleep(log);
-    await savePrefs({ sleepOpen: null });
-    if (st.woke) set({ woke: null });
+    if (log) await saveSleepIn(g, log);
+    await savePrefs({ sleepOpen: null }, undefined, g.current);
+    if (st.woke && g.current()) set({ woke: null });
     sleepLog(log ? "an unanswered sleep was logged by itself" : "an unanswered sleep could not be logged (a hand typed one stays)");
   } catch (e) { sleepLog(`unanswered sleep not logged (${errText(e)})`); }
   finally { logging = false; }
@@ -559,12 +774,12 @@ export function startSleepEngine() {
     (window as Window & { __psSleep?: (m: MacState) => void }).__psSleep = (m) => { if (m && typeof m === "object") fromMac(m); };
     psPost({ type: "sleep:get" });
   }
-  if (WHERE === "phone") { onShell(fromPhone); gosPost({ type: "sleep:get" }); }
+  if (WHERE === "phone") { onShell((m) => { if (!lateStart(m)) fromPhone(m); }); gosPost({ type: "sleep:get" }); }
   if (WHERE === "web") {
     // The browser drops the wake lock when the page is hidden; it is asked for again when it comes back.
     document.addEventListener("visibilitychange", () => { if (st.here && document.visibilityState === "visible" && (!lock || lock.released)) void holdWakeLock(); });
   }
-  vaultStore.subscribe(() => { resetOtherAccount(); if (deferredOnceResult && psSleepAccountNow()) { const m = deferredOnceResult; deferredOnceResult = null; fromMac(m); } refreshPlan(); flushWoke(); flushMacWake(); flushOnce(); flushBreak(); flushWakeIn(); endIfWokeElsewhere(); sendAlarms(); void logUnsaved(); });
+  vaultStore.subscribe(() => { if (pendingLull && !pendingLull.g.current()) pendingLull = null; resetOtherAccount(); if (deferredOnceResult && psSleepAccountNow()) { const m = deferredOnceResult; deferredOnceResult = null; fromMac(m); } refreshPlan(); flushWoke(); flushMacWake(); flushOnce(); flushBreak(); flushWakeIn(); endIfWokeElsewhere(); sendAlarms(); void logUnsaved(); });
   lpInterval("alarms", sendAlarms, 30_000);   // PS 1.65: Sleep mode alarms ring in Low power mode while Keep reminders ringing is on
   sendAlarms();
   // V1.43 breaks: checked every 10 seconds; a browser also notes the last touch or key (the last moment of activity).

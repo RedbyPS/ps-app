@@ -14,6 +14,8 @@ import { DEVICE_TZ } from "./core/tz";
 import { doneAct, remStatus, snoozeAct, type PlanItem, type Reminder, type RemState } from "./core/remind";
 import { cleanSub, dueCard, keyBytes, pushState, pushTimes, sameTimes, wordsOf, PUSH_WORDS, type PushState, type PushTime } from "./core/webpush";
 import { lpInterval } from "./core/lowpower.ts";
+import { lullHush, lullHushUntil } from "./core/lullhush";
+import "./sleepmode/hush";
 
 export const FEATURE = "remind-push";
 let items: PlanItem[] = [];
@@ -28,6 +30,8 @@ const stateOf = (i: PlanItem): RemState | undefined => (i.done || i.snoozeUntil 
 
 function look() {
   const now = Date.now();
+  // PS 1.88 Lullaby D4: no reminder card while a Lullaby sleep keeps PS quiet; the next ring after the wake time shows.
+  if (lullHush(now)) { if (card) { card = null; emit(); } return; }
   if (card) {   // answered on another device (a new plan): it goes
     const still = items.find((i) => i.id === card!.id);
     if (!still || remStatus(asReminder(still), stateOf(still), now, DEVICE_TZ) !== "show") { card = null; emit(); }
@@ -45,6 +49,8 @@ export function webRemPlan(plan: { items?: PlanItem[] }) {
   void syncSchedule();
 }
 export function remCardNow() { return card; }
+/** PS 1.88 Lullaby: a quiet sleep began or ended; the push schedule follows at once (sleepmode/lullaby.ts). */
+export function resyncPush() { if (started) { look(); void syncSchedule(true); } }
 export function useRemCard(): PlanItem | null { return useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, remCardNow, remCardNow); }
 export function closeCard() { card = null; emit(); }   // Esc or Back: away until it rings again in its own time
 export function answerCard(act: "done" | "snooze") {
@@ -108,7 +114,8 @@ export async function disablePush(): Promise<PushState> {
 async function syncSchedule(force = false) {
   if (vaultStore.get().status !== "unlocked" || !feature(FEATURE)) return;
   const s = await current(); if (!s) return;
-  const times = pushTimes(items, Date.now(), DEVICE_TZ);
+  const quietUntil = lullHushUntil();   // PS 1.88 Lullaby D4: no push inside a quiet sleep
+  const times = pushTimes(items, Date.now(), DEVICE_TZ).filter((t) => !quietUntil || t.at >= quietUntil);
   if (!force && sameTimes(times, lastSent)) return;
   const { error } = await sb.rpc("push_set_schedule", { p_endpoint: s.endpoint, p_times: times });
   if (!error) lastSent = times;

@@ -132,7 +132,7 @@ ok("PS 1.87: no sound of its own; only a dismissal by the person plays the share
    && view.contains("esc: { [weak self] in self?.close(sound: true) }") && view.contains("double: { [weak self] in self?.close(sound: true) }")
    && view.contains("self?.close(sound: false) }"))
 ok("PS 1.87: Esc (keyCode 53) and a double click anywhere, in PS and in any app, never over 1Password or Signal", stage.contains("keyCode == 53") && stage.contains("addGlobalMonitorForEvents") && stage.contains("addLocalMonitorForEvents")
-   && stage.contains("CheckInCore.closesOnDoubleClick(self.kind, clicks: e.clickCount)") && stage.contains("e.keyCode == 53, !Protected.front"))
+   && stage.contains("CheckInCore.closesOnDoubleClick(self.kind, clicks: e.clickCount)") && stage.contains("!Protected.front, e.keyCode == 53"))   // PS 1.88: 1Password or Signal checked first
 ok("PS 1.87: the island itself morphs out (one shape, no separate box)", view.contains("IslandCheckIn.shared.open(kind: .progress") && stage.contains("buzzOut = true") && !view.contains("NSPanel("))
 ok("Reduce motion is read", view.contains("accessibilityDisplayShouldReduceMotion"))
 ok("PS 1.80: the Mac's Do Not Disturb check goes through dndHolds, and logs the reason", view.contains("IslandProgressCore.dndHolds(p, macMutes: DND.shared.mutes(\"island\"))") && view.contains("psLog(IslandProgressCore.gateLine("))

@@ -330,7 +330,7 @@ node scripts/ps-public.mjs approved || echo "Public patch notes for this version
 # shows them next to the update in the gear and in the What's new panel. A failed drop never stops the release.
 step notes node scripts/ps-private.ts drop || echo "The developer's private notes did not reach his vault: send them again with node scripts/ps-private.ts drop"
 step site npm run build        # website: dist/ (strict CSP headers, version.json; copies client/gos and client/ps)
-step deploy netlify deploy --prod --dir=dist --site "$SITE"
+step deploy netlify deploy --prod --no-build --dir=dist --site "$SITE"   # PS 1.88: never let netlify-cli rebuild (the 1.87 deviation): deploy the built bytes
 # V1.57: the same channel on GitHub, where PS V1.57 and newer look (no addresses for the developer there): a release v<version>
 # with exactly the files the notes name, marked latest, then the website's web-version.json. After the deploy, so the
 # website's note never points at a build that is not live yet. Only a clean channel goes up. A failure stops nothing

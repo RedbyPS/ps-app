@@ -64,6 +64,10 @@ BUILD="${PS_BUILD:-$(date -u +%y%m%d%H%M)}"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$APP/Contents/Info.plist"
 # The version the developer sees, one for the Mac and the phone (web/ps-version.json): "V1.07 · Wisdom".
 PSV="$(node "$WEB/scripts/ps-version.mjs")"
+# PS 1.88 (review finding 14): the web files carry that same record (dist-ps/ps-version.json) when the build that made them
+# did not write it (the G Squad workflow, a friend's build): written once here, before the app takes its web files, so the
+# app and the web zip match. A private release writes it itself first (release.sh write_psv) and it is kept.
+[ -f "$WEB/dist-ps/ps-version.json" ] || printf '%s\n' "$PSV" > "$WEB/dist-ps/ps-version.json"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(node -pe 'JSON.parse(process.argv[1]).version' "$PSV")" "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Delete :PSKeyword" "$APP/Contents/Info.plist" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :PSKeyword string $(node -pe 'JSON.parse(process.argv[1]).keyword' "$PSV")" "$APP/Contents/Info.plist"

@@ -743,7 +743,8 @@ ok("PS 1.68: an unanswered sleep is logged by itself (at the next Sleep press, o
   assert.equal(M.unsavedLog({ at: open.at, tz: TB }, woke + 5 * 3_600_000, null), null, "not woken yet: nothing");
   assert.equal(M.unsavedLog(null, woke, null), null);
   const e = readFileSync(new URL("../src/sleepmode/engine.ts", import.meta.url), "utf8");
-  assert.match(e, /if \(live\(openSleep\(\)\)\) return;\n  await logUnsaved\(true\);/, "before a new sleep writes over it");
+  // Gate 2 round 3 (Astra 2): with the unlock it started in, read first (tests/sleep-origin.test.ts runs the switch).
+  assert.match(e, /if \(live\(openSleep\(\)\)\) return;\n  const g = originNow\(\);\n.*\n  await logUnsaved\(true, g\);/, "before a new sleep writes over it");
   assert.match(e, /void logUnsaved\(\); \}\);/, "and on every vault change");
 });
 ok("authenticated native wake retains the original sleep start after the clock goes down", () => {

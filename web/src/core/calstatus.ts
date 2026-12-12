@@ -81,7 +81,7 @@ export function calStatusFrom(r: { ok?: boolean; connected?: boolean; lastOk?: s
 function plainError(e: string): string {
   if (/offline|network|failed to fetch|load failed/i.test(e)) return "Offline";
   if (/feed 40[134]/.test(e)) return "Google refused the calendar link";
-  if (/unauthorized|401/.test(e)) return "Sign in again";
+  if (/unauthorized|\b401\b/i.test(e)) return "Sign in again";   // cal401: the vault sends "unauthorized" for a 401 or a missing login
   return "Could not reach Google Calendar";
 }
 

@@ -3,8 +3,10 @@
 // the right of their row; a bigger one opens below it (`open` keeps it open, else the row's arrow or a search jump
 // opens it). A row with no control here and a `go` in the index is an Open button (onGo below).
 // Adding a setting: an entry in core/settingsindex.ts and its control here, under the same id.
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { PS, psPost, usePsMic, usePsSettings, type PsSettings } from "../ps";
+import { askOrbit, setOrbit, useOrbit } from "../orbit";
+import { orbitShown } from "../core/orbit";
 import { GOS, MWEB } from "../gos/bridge";
 import { useVault } from "../ui/kit";
 import { LocalBackupSetting, LocalDataSetting } from "./LocalFirst";
@@ -13,7 +15,7 @@ const hasLocalBackup = () => { const v = localView(); return !!v.mirror?.backup 
 import { editSfx, sfx } from "../ui/sfx";
 import { editSoundsOn } from "../core/editsounds";
 import { isRedAccount } from "../core/account";
-import { settingsData } from "../core/select";
+import { settingsData, tabLayoutDoc } from "../core/select";
 import { CRM_LOOKS, cleanCrmAppearance, isCrmLook } from "../core/crmdata";
 import { lookById } from "../core/looks";
 import { appName } from "../core/appname";
@@ -109,7 +111,9 @@ import { PHONE_CONTROLS } from "../gos/PhoneRows";
 import { LowPowerMain, LowPowerPref, LowPowerStatus } from "./LowPowerButton";
 import type { ProductivityFeature } from "../core/productivity";
 import { chooseProductivity, productivityAccount } from "../productivityprefs";
-import { productivityOn } from "../core/productivity";
+import { PLACE_WORDS, PRODUCTIVITY_PIECES, placeable, productivityOn } from "../core/productivity";
+import { addPanel, cleanLayout, emptyLayout, MAIN_PAGE } from "../core/tablayout";
+import { saveTabLayout } from "../core/actions";
 import { ProductivityExplainer } from "./ProductivityChoices";
 
 // ---------- what the Tab list hands in (the volume, the task size slider, the time zone) ----------
@@ -224,8 +228,17 @@ function ProductivitySetting({ e, id }: RowProps & { id: ProductivityFeature }) 
     setFailed(false);
     chooseProductivity(account, { id, on }).catch(() => setFailed(true)).finally(() => setSaving(false));
   };
+  // PS 1.88 (review finding 5): the website has no Edit mode, so for a feature with a Tab list button Settings adds it on a click
+  // (the same synced Tab layout copy Edit, then Add panel makes on a Mac). Never by itself; gone once the button is in the list.
+  const layoutDoc = tabLayoutDoc(s);
+  const layout = layoutDoc ? cleanLayout(layoutDoc.data) : emptyLayout();
+  const place = !PS && !GOS && s.lastSync && placeable(settingsData(s), id, layout.extra) ? () => {
+    const r = addPanel(layout, PRODUCTIVITY_PIECES[id as keyof typeof PRODUCTIVITY_PIECES], MAIN_PAGE, new Date().toISOString());
+    if (r.id) void saveTabLayout(r.layout).catch(() => setFailed(true));
+  } : null;
   return <SetRow e={e} open right={<OnOff label={e.name} on={productivityOn(settingsData(s), id)} set={set} />}
-    body={<ProductivityExplainer key={account} id={id} failed={failed} />} />;
+    body={<ProductivityExplainer key={account} id={id} failed={failed}
+      action={place && <button type="button" className="tm-ed-chip productivity-place" onClick={place}>{PLACE_WORDS.add}</button>} />} />;
 }
 
 export const CONTROLS: Controls = {
@@ -506,6 +519,12 @@ export const CONTROLS: Controls = {
   "start-animation": function StartAnimation({ e }) {
     const st = usePsSettings();
     return <SetRow e={e} right={<OnOff label={e.name} on={st?.launchScene !== false} ready={!!st} set={(on) => psPost({ type: "psSettings:launchScene", on })} />} />;
+  },
+  // PS 1.88 the Dynamic Orb (ps-mac OrbitFeed.swift): on unless switched off, kept by this Mac, never in the vault's settings
+  "dynamic-orb": function DynamicOrb({ e }) {
+    const st = useOrbit();
+    useEffect(() => { askOrbit(); }, []);
+    return <SetRow e={e} right={<OnOff label={e.name} on={orbitShown(st)} ready={!!st} set={(v) => setOrbit(v)} />} />;
   },
   "afk": function Afk({ e }) {
     const on = useAfkOn();

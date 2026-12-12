@@ -143,9 +143,11 @@ const OWN_DEVICE = new Set(["screentime", "stline", "calendar", "brief", "cstats
   "sdev", "spair", "sjob", "sjobst", "smsg", "sfile", "sack", "sstat", "scmd", "sidx", "sget", "sgot", "sbudget", "sojob", "sores"]);
 /** How long the server's records, once brought in, count as fresh enough to send a change over them without asking again. */
 export const ASK_FIRST_MS = 3000;
-/** Ask if the latest pull still needs to confirm the records, or its confirmation is outside the grace period. */
+/** Ask if the latest pull still needs to confirm the records, or its confirmation is outside the grace period.
+ *  PS 1.88 (from the 1.89 syncmerge work): also when this device's clock went back since that pull. The pull then looked
+ *  fresh for as long as the step back, and changes went up without looking, each over whatever another device had saved. */
 export function askServerFirst(pull: { running: boolean; readyAt: number | null } | null, now: number): boolean {
-  return pull?.readyAt == null || (!pull.running && now - pull.readyAt > ASK_FIRST_MS);
+  return pull?.readyAt == null || (!pull.running && (now - pull.readyAt > ASK_FIRST_MS || now < pull.readyAt));
 }
 /** A failed pull leaves the copy stale even when a previous pull succeeded. */
 export function copyStale(pull: { readyAt: number | null } | null): boolean {

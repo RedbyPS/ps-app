@@ -57,6 +57,7 @@ import { cleanSentry } from "./core/sentry";
 import { startTgBot, tgShellMessage } from "./tgbot";
 import { protonShellMessage } from "./core/protonmail";
 import { aiDoneMessage } from "./aidone";
+import { bindOrbitShell, orbitShellMessage } from "./orbit";
 import { apiMessage, apiOverlayMessage } from "./taskapi";
 import { cleanPairOp } from "./core/pairengine";
 import { mainPair, pairForMirror, runPairOp, setPairMirror } from "./core/pairmac";
@@ -157,6 +158,7 @@ export function cleanLooks(p: Record<string, unknown>): Partial<Settings> {
   return o;
 }
 import { cleanChk } from "./core/chkremind";
+import { fitOpInUnlock, lullSidNow, lullStatusMessage, startLullaby } from "./sleepmode/lullaby";
 import { islandMessage, islandNow, islandProgressTest, islandStandTest, startIsland } from "./island";
 import { lowPower } from "./core/lowpower.ts";
 import { bindLowPowerShell, lowPowerPatch, lowPowerShellMessage, lpForShell, setLowPowerMirror, startLowPowerMirror } from "./lowpower";
@@ -245,6 +247,7 @@ import { cleanEst, cleanTe } from "./core/timeest";
 import { cleanCheckEvery } from "./core/islandprogress";
 import { clockChange, clockWrite } from "./core/islandclock";
 import { sleepAccount, sleepLookPatch } from "./core/sleepmode";
+import { lullOriginSid } from "./core/lullaby";
 import { saveProductivityPreference } from "./productivityprefs";
 import { taskViewRequest } from "./taskviewwrites";
 import { PLAN_ACK, type PlanReply } from "./core/planbridge";
@@ -271,8 +274,10 @@ const TAB_KINDS = new Set<string>([...FIT_KINDS, RCPT_KIND]);
 const okId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9-]{8,64}$/.test(v);
 /** One Fitness write from the Tab list, checked: only Fitness kinds, only Fitness records removed. */
 async function runFitOp(o: unknown) {
-  const w = (o && typeof o === "object" ? o : {}) as { op?: unknown; kind?: unknown; id?: unknown; data?: unknown };
+  const w = (o && typeof o === "object" ? o : {}) as { op?: unknown; kind?: unknown; id?: unknown; data?: unknown; sid?: unknown };
   if (!okId(w.id)) return;
+  // Gate 2 round 3 (Astra 2): only a write made in this unlock (the session the Tab list's mirror named when it was made).
+  if (!fitOpInUnlock(w.sid)) { psPost({ type: "log", text: "fitness: a save from the Tab list was from another unlock, not saved" }); return; }
   const have = vaultStore.get().docs.get(w.id);
   if (w.op === "put" && typeof w.kind === "string" && TAB_KINDS.has(w.kind) && w.data && typeof w.data === "object" && (!have || have.kind === w.kind)) {
     const data = w.kind === RCPT_KIND ? cleanReceipt(w.data) : w.data;
@@ -343,9 +348,12 @@ function fitCard(o: unknown) {
 let overlayPage = false;
 let mirrorSleepAccount: string | null = null;
 export const psSleepAccountNow = () => mirrorSleepAccount;
+let mirrorLullSid: string | null = null;
+export const psLullSidNow = () => mirrorLullSid;
 /** This page is the Tab list (it holds no keys; the main page does the saving). */
 export const psInOverlay = () => overlayPage;
 bindLowPowerShell((m) => psPost(m), psInOverlay);   // PS 1.65 Low power mode (src/lowpower.ts): its way to the Mac shell
+bindOrbitShell((m) => psPost(m));   // PS 1.88 the Dynamic Orb's switch (src/orbit.ts): its way to the Mac shell
 
 type W = Window & {
   webkit?: { messageHandlers?: { ps?: { postMessage(m: string): void } } };
@@ -571,7 +579,7 @@ export function startPsOverlay() {
     if (w.op === "put" && w.kind === "remind") { psPost({ type: "looks", patch: { remindOp: w } }); return true; }
     if (w.op === "put" && !TAB_KINDS.has(w.kind)) return false;
     if (w.op === "remove" && !TAB_KINDS.has(vaultStore.get().docs.get(w.id)?.kind ?? "")) return false;
-    psPost({ type: "looks", patch: { fitOp: w } });
+    psPost({ type: "looks", patch: { fitOp: { ...w, sid: mirrorLullSid } } });   // Gate 2 r3 (Astra 2): the unlock it was made in
     return true;
   });
   (window as Window & { __psBg?: unknown }).__psBg = (list: unknown) => {
@@ -590,9 +598,10 @@ export function startPsOverlay() {
     // Called with new data, and every time the floating list is shown (opening; an older PS app
     // leaves it out, which counts as showing). Only a show wakes the sounds and plays the pop-in,
     // so new data arriving while the list is up never makes it blink.
-    load(st: { unlocked: boolean; docs: Doc[]; lastSync: string | null; routineSync?: unknown; red?: boolean; primary?: boolean; second?: unknown; clive?: unknown; cal?: unknown; squad?: unknown; sqchat?: unknown; gym?: unknown; sbsq?: unknown; local?: { since: string } | null; lf?: unknown; leads?: unknown; pair?: unknown; sleepAccount?: unknown }, opening?: boolean) {
+    load(st: { unlocked: boolean; docs: Doc[]; lastSync: string | null; routineSync?: unknown; red?: boolean; primary?: boolean; second?: unknown; clive?: unknown; cal?: unknown; squad?: unknown; sqchat?: unknown; gym?: unknown; sbsq?: unknown; local?: { since: string } | null; lf?: unknown; leads?: unknown; pair?: unknown; sleepAccount?: unknown; lullSid?: unknown }, opening?: boolean) {
       if (!st.unlocked) cancelCrmFileRequests();
       mirrorSleepAccount = st.unlocked ? sleepAccount(st.sleepAccount) : null;
+      mirrorLullSid = st.unlocked ? lullOriginSid(st.lullSid) : null;   // PS 1.88 (Astra 5): the unlock these docs are from, named on the Lullaby cards built from them
       setRoutineMirrorSync(st.unlocked && st.routineSync === true);
       __mirrorLoad(st.unlocked, st.docs || [], st.lastSync, st.red === true, st.local ?? null, st.primary === true);
       setLocalMirror(st.unlocked ? st.lf : null);   // local first: the last export or import, the copy kept after a move
@@ -627,6 +636,7 @@ export function startPsOverlay() {
       if (m.type === "productivitySaved") { window.dispatchEvent(new CustomEvent("ps-productivity-saved", { detail: m })); return; }
       if (m.type === "meetingKeywordsSaved") { window.dispatchEvent(new CustomEvent("ps-meeting-keywords-saved", { detail: m })); return; }
       if (apiOverlayMessage(m as { type?: string })) return;   // Settings, AI task API: the key, shown when asked (src/taskapi.ts)
+      if (orbitShellMessage(m as { type?: string })) return;   // PS 1.88 the Dynamic Orb: on or off and a count of chats, for its switch in Settings (src/orbit.ts)
       if (m.type === PLAN_ACK) { window.dispatchEvent(new CustomEvent(PLAN_ACK, { detail: m })); return; }
       if (m.type === "tab") { tabState = { enabled: m.enabled, trusted: m.trusted }; settingsListeners.forEach((l) => l()); }
       else if (m.type === "mailOpen") requestMailOpen((m as { via?: unknown }).via);   // PS 1.61: the island's envelope or reply arrow: the email panel opens its newest email (core/mailopen.ts)
@@ -710,9 +720,11 @@ export function startPsBridge() {
   bridged = true;
   vaultStore.subscribe(() => { if (vaultStore.get().status !== "unlocked") clearCrmFileTransfers(); });
   psPost({ type: "proton:get" });   // PS 1.65: the main window needs the status too (Settings)
+  startLullaby(psPost);   // PS 1.88 Lullaby: lull:apply from the page that holds the vault, the wake time, the wake card
   (window as W).__ps = {
     apply(m) {
       if (meetingReminderMessage(m as unknown as Record<string, unknown>)) return;
+      if (lullStatusMessage(m as unknown as Record<string, unknown>)) return;   // PS 1.88 Lullaby: the Mac's mute, restart and Sentry state (log only)
       if ((m as { type?: string }).type === "sleep:writeWake") { void writeMacWake(m as unknown as Parameters<typeof writeMacWake>[0]); return; }
       if ((m as { type?: string }).type === "sleep:writeOnce") { void writeMacOnce(m as unknown as Parameters<typeof writeMacOnce>[0]); return; }
       if (lowPowerShellMessage(m as { type?: string })) return;   // PS 1.65: macOS Low Power Mode went on or off (src/lowpower.ts)
@@ -724,6 +736,7 @@ export function startPsBridge() {
       if (replyMessage(m as { type?: string })) return;   // Reply from PS: the card's Reply, a send done (src/replyengine.ts)
       if (mailCardMessage(m as { type?: string })) return;   // client email cards (src/mailcards.ts)
       if (aiDoneMessage(m as { type?: string })) return;   // an AI chat on this Mac finished: its card (src/aidone.ts, V1.53)
+      if (orbitShellMessage(m as { type?: string })) return;   // PS 1.88 the Dynamic Orb: on or off and a count of chats, for its switch in Settings (src/orbit.ts)
       if (runCrmFileRequest(m as unknown as Record<string, unknown>, psPost)) return;
       if (apiMessage(m as { type?: string })) return;   // the Task API: a checked request from PS on the Mac (src/taskapi.ts)
       if (notesCardMessage(m as { type?: string })) return;  // meeting notes card (src/notescard.ts)
@@ -1142,7 +1155,7 @@ export function startPsBridge() {
     const leads = unlocked && mailOnSnap(s) ? leadRows(leadCards(irepFeed(s), settingsData(s).leadCards)) : null;
     // And Link your phone's pairing (core/pairmac.ts): its phase, the six digit code and the QR's public offer part.
     const pair = unlocked ? pairForMirror() : null;
-    const json = JSON.stringify({ type: "state", eod: eodStore.get(), eodGate: unlocked ? eodGate.get() : null, lp: lpForShell(), unlocked, sleepAccount: unlocked ? sleepAccount(s.userId) : null, red: unlocked && s.red, primary: unlocked && s.primary, lastSync: s.lastSync, routineSync: unlocked && routineSyncHealthy(s), docs, second: secondLocal(), clive, cal: calStatus.get(), squad, sqchat, gym, sbsq, local, lf, leads, pair });
+    const json = JSON.stringify({ type: "state", eod: eodStore.get(), eodGate: unlocked ? eodGate.get() : null, lp: lpForShell(), unlocked, sleepAccount: unlocked ? sleepAccount(s.userId) : null, lullSid: unlocked ? lullSidNow() : null, red: unlocked && s.red, primary: unlocked && s.primary, lastSync: s.lastSync, routineSync: unlocked && routineSyncHealthy(s), docs, second: secondLocal(), clive, cal: calStatus.get(), squad, sqchat, gym, sbsq, local, lf, leads, pair });
     if (json !== last) { last = json; psPost({ type: "state", unlocked, payload: json }); }
   };
   // At most 120 ms after the first change (not after the last one), so a busy vault (sync, screen

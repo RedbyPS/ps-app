@@ -9,6 +9,7 @@ import type { Doc } from "../core/model";
 import { put, remove, setMerger, vaultStore, type Snapshot } from "../core/vault";
 import { useVault, todayISO } from "../ui/kit";
 import { fitPush } from "./sync";
+import { fitLane } from "./lane";
 import {
   addSet, canContinueWorkout, normalizeWorkoutState, workoutIsFresh, workoutState, endExercise, extraSet, fitSetCount, mergePrefs, mergeProgram, mergeWorkout, nextDay, patchSet, removeSet, setComment, startWorkout, stampPrefs, uidF,
   type FitDay, type FitLogEx, type FitPrefs, type FitProgram, type FitSet, type FitWorkout, type NextDay,
@@ -77,22 +78,34 @@ export const fitnessNow = () => viewOf(vaultStore.get());
 // ---------- writes, one at a time (put encrypts before the new copy lands in memory) ----------
 // Each one is saved on this device first (put: the vault's encrypted outbox, kept in IndexedDB), and only then is a
 // debounced push to the vault booked (sync.ts fitPush, V1.29: in the vault within a few seconds, retried when offline).
+// PS 1.88 Gate 2 round 3 (Astra 2): each queued write belongs to the unlock it was made in. The session is read when the
+// write joins the lane and again when its turn comes; if the vault locked, opened again or opened for another owner in
+// between, the write is dropped (a line in the log, nothing on screen). sleepmode/lullaby.ts gives the session (fitness/
+// lane.ts; the Tab list: the main page's session in its mirror; elsewhere the page's own owner session) as it loads.
 let lane: Promise<unknown> = Promise.resolve();
-function queue<T>(f: () => Promise<T>): Promise<T> {
-  const p = lane.then(f, f);
+const laneSid = () => { try { return fitLane.session(); } catch { return null; } };
+// Gate 2 round 4 (Astra 2): `sid`, the unlock the work began in, when the write joins the lane after a wait of its own.
+function queue<T>(f: () => Promise<T>, sid: string | null = laneSid()): Promise<T> {
+  const run = () => {
+    if (laneSid() !== sid) { fitLane.log("a queued Fitness write from another unlock was dropped"); return Promise.reject(new Error("Vault changed.")); }
+    return f();
+  };
+  const p = lane.then(run, run);
   lane = p.catch(() => {});
   return fitPush.write(() => p);
 }
 const nowIso = () => new Date().toISOString();
 
-export function savePrefs(change: Partial<FitPrefs> | ((current: FitPrefs) => Partial<FitPrefs> | null), expectedAccount?: string) {
+/** `current` (PS 1.88 Gate 2 round 3, Astra 2): work that started in one unlock (a sleep ending after a wait) saves only
+ *  while that unlock is still open; checked when the queued write runs and again by put itself. */
+export function savePrefs(change: Partial<FitPrefs> | ((current: FitPrefs) => Partial<FitPrefs> | null), expectedAccount?: string, current?: () => boolean, sid?: string) {
   return queue(async () => {
-    if (expectedAccount != null && vaultStore.get().userId !== expectedAccount) throw new Error("Vault changed.");
+    if (current?.() === false || (expectedAccount != null && vaultStore.get().userId !== expectedAccount)) throw new Error("Vault changed.");
     const v = fitnessNow();
     const patch = typeof change === "function" ? change(v.prefs) : change;
     if (!patch) return;
-    await put<FitPrefs>("fit", stampPrefs(v.prefs, patch), { id: v.prefsId ?? undefined, ws: null, expectedAccount });
-  });
+    await put<FitPrefs>("fit", stampPrefs(v.prefs, patch), { id: v.prefsId ?? undefined, ws: null, expectedAccount, current });
+  }, sid);
 }
 export function saveProgram(data: FitProgram, id?: string | null) {
   return queue(() => put<FitProgram>("fprog", { ...data, updatedAt: nowIso() }, { id: id ?? undefined, ws: null }));

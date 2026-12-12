@@ -79,16 +79,17 @@ ok("the bundled notes are checked again: no notes, a long dash or HTML means no 
   assert.equal(W.cleanWhatsNew({ ...NOTES, notes: ["Fine.", 3] }), null);
   assert.equal(W.cleanWhatsNew({ ...NOTES, version: "" }), null);
   assert.equal(W.cleanWhatsNew(null), null);
-  assert.equal(W.cleanWhatsNew({ ...NOTES, notes: Array.from({ length: 9 }, (_, i) => `Point ${i}.`) })!.notes.length, W.MAX_POINTS);
+  assert.equal(W.cleanWhatsNew({ ...NOTES, notes: Array.from({ length: 12 }, (_, i) => `Point ${i}.`) })!.notes.length, W.MAX_POINTS);
+  assert.equal(W.MAX_POINTS, 9, "PS 1.88: all nine approved lines show");
   assert.equal(W.whatsNewTitle(NOTES), "What's new in V1.36 · Example");
   assert.equal(W.whatsNewTitle({ version: "1.36", keyword: "" }), "What's new in V1.36");
 });
 
-ok("a long approved line is trimmed for display and leaves the other five notes intact", () => {
+ok("a long approved line is trimmed for display and leaves the other notes intact", () => {
   const prefix = "x".repeat(217);
   const long = `${prefix}👩‍💻${"a".repeat(90)}`;
   const notes = ["First.", long, "Third.", "Fourth.", "Fifth.", "Sixth.", "Seventh."];
-  assert.deepEqual(W.cleanWhatsNew({ ...NOTES, notes })?.notes, ["First.", `${prefix}…`, ...notes.slice(2, 6)]);
+  assert.deepEqual(W.cleanWhatsNew({ ...NOTES, notes })?.notes, ["First.", `${prefix}…`, ...notes.slice(2)]);
   assert.equal(W.cleanWhatsNew({ ...NOTES, notes: [`${long}<b>`] }), null, "the trimmed suffix still has to validate");
   assert.equal(notes[1], long, "approved source text stays intact");
 });

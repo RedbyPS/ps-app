@@ -42,6 +42,9 @@ struct IslandGeo: Equatable {
   /// where the island sits over a full screen app (V1.40).
   var notchLeft: CGFloat = 0
   var leftW: CGFloat = 0
+  /// PS 1.88 islandfit: the visible frame's bottom (above the Dock when it sits at the bottom): the open island stops
+  /// short of it (IslandFitCore.room).
+  var visibleMinY: CGFloat = 0
 
   /// From one screen's numbers (bottom left origin, as NSScreen gives them): its frame and visible frame, the camera
   /// inset (safeAreaInsets.top) and the clear strips either side of the camera (auxiliaryTopLeftArea, ...RightArea).
@@ -49,6 +52,7 @@ struct IslandGeo: Equatable {
     var g = IslandGeo()
     g.frame = frame
     g.centerX = frame.midX
+    g.visibleMinY = visible.minY
     g.menuH = menuHeight(frame: frame, visible: visible, inset: inset)
     if inset > 0, let l = left, let r = right, r.minX > l.maxX {
       // The two clear strips either side of the camera: the gap between them is the notch. macOS has given them both
@@ -79,7 +83,10 @@ struct IslandGeo: Equatable {
 enum FullScreenPlace { case off, bar, dropped }
 
 enum IslandPlace {
-  static let panelW: CGFloat = 480, panelH: CGFloat = 270
+  /// PS 1.88 islandfit: 460 points high (270 until 1.87, which cut the open island with a meeting row and a timer
+  /// straight across). The window is clear and lets every click through outside the island's shape; the open island
+  /// itself is capped to the room on the screen (IslandFitCore.swift).
+  static let panelW: CGFloat = 480, panelH: CGFloat = 460
   /// Moved: the gap between the pill and the panel's edge, and V1.57's least gap to the screen's edge (legacyRoom only;
   /// since V1.58 edgeGap and topGap).
   static let freeGap: CGFloat = 6, screenGap: CGFloat = 8

@@ -275,6 +275,7 @@ final class IslandProgress {
     if Protected.front { hideImmediately() }
     else { check() }
     BedCheck.shared.protectedChanged()   // PS 1.87: the bedtime check-in on the same stage
+    LullIsland.shared.protectedChanged()   // PS 1.88: the Sleep chooser and the wake card on the same stage
     IslandCheckIn.shared.protectedChanged()   // and the stage itself, whatever is on it: gone at once
   }
 

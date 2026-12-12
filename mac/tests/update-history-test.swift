@@ -72,9 +72,15 @@ check("current-notes-kept-at-cap-and-trimmed-at-grapheme-boundary", trimmed.note
 check("same-UTF16-budget-for-current-and-history", trimmed.history.first?.notes == [prefix + "…"] && trimmed.notes.allSatisfy { $0.utf16.count <= 220 })
 
 // Short blocks, capped counts.
-let many: [Any] = (10...40).map { block("1.\($0)", "K", (1...8).map { "Line \($0)." }) }
+let many: [Any] = (10...40).map { block("1.\($0)", "K", (1...12).map { "Line \($0)." }) }
 let k = note(["history": many])
-check("at-most-20-blocks-6-lines", k.history.count == 20 && k.history.allSatisfy { $0.notes.count == 6 } && k.history.first?.version == "1.40")
+check("at-most-20-blocks-9-lines", k.history.count == 20 && k.history.allSatisfy { $0.notes == (1...9).map { "Line \($0)." } } && k.history.first?.version == "1.40")
+// PS 1.88: the developer approved nine lines for 1.88. All nine reach the card (at six the three Dynamic Orb lines were cut), a tenth never.
+let nine = (1...9).map { "Approved line \($0)." }
+let n9 = note(["notes": nine + ["A tenth line."], "history": [block("1.87", "Hush", nine)]])
+check("nine-current-lines-kept-tenth-dropped", n9.notes == nine && UpdateManifest.maxNotes == 9, "\(n9.notes.count)")
+check("nine-history-lines-kept", n9.history.first?.notes == nine)
+check("catch-up-carries-all-nine", n9.catchUp(installed: "V1.86").first?.notes == nine)
 
 // An older note with no history at all still opens (old releases, web only releases before V1.52).
 let o = note([:])

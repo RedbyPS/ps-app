@@ -6,6 +6,7 @@
 // Pure: no React, no DOM (gos/GosLayer.tsx draws it, tests/phonemenu.test.ts checks it).
 import { menuItems } from "./menu.ts";
 import type { MenuId } from "./menu.ts";
+import { LULL_WORDS } from "../core/lullaby.ts";
 
 /** A point on the screen (where an item's icon sits, so its screen can zoom out of it, gos/launch.ts). */
 export interface Pt { x: number; y: number }
@@ -25,7 +26,8 @@ export interface NavItem {
 
 /** The items that are not in the old menu: each has its own screen or page on the phone. */
 const EXTRA: Record<"sleep" | "dnd" | "gym" | "sounds" | "clients" | "whatsnew" | "plan" | "inbox" | "vault", { label: string; line: string; icon: string }> = {
-  sleep: { label: "Sleep mode", line: "A calm clock and your alarms, logged when you wake.",
+  // PS 1.88 Lullaby: the chooser (Sleep, or Sleep mode with Night light); Wake up while one is open (navItems asleep).
+  sleep: { label: LULL_WORDS.button, line: LULL_WORDS.navLine,
     icon: "M3 18v-6.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V18M3 15h18M3 18v2M21 18v2M6.5 9.5V8a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 12.5 8v1.5" },
   dnd: { label: "Do Not Disturb", line: "Mutes cards and sounds until you say.",
     icon: "M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" },
@@ -58,7 +60,7 @@ export const NAV_ORDER: { id: NavId; section: NavSection }[] = [
   { id: "whatsnew", section: "Tools" }, { id: "edit", section: "Tools" }, { id: "endday", section: "Tools" },
   { id: "clipboard", section: "Tools" }, { id: "campaigns", section: "Tools" }, { id: "vault", section: "Tools" },
 ];
-export function navItems({ red, has, show }: { red: boolean; has: (sel: string) => boolean; show: (id: NavId) => boolean }): NavItem[] {
+export function navItems({ red, has, show, asleep }: { red: boolean; has: (sel: string) => boolean; show: (id: NavId) => boolean; asleep?: boolean }): NavItem[] {
   const menu = new Map(menuItems({ red, has }).map((m) => [m.id as NavId, m]));
   const out: NavItem[] = [];
   for (const o of NAV_ORDER) {
@@ -66,7 +68,8 @@ export function navItems({ red, has, show }: { red: boolean; has: (sel: string) 
     const x = (EXTRA as Record<string, { label: string; line: string; icon: string }>)[o.id];
     if (m) { if (!show(o.id)) continue; }
     else if (!x || !show(o.id)) continue;
-    out.push({ id: o.id, label: m?.label ?? x.label, line: m?.line ?? x.line, icon: m?.icon ?? x.icon, section: o.section });
+    const wake = o.id === "sleep" && asleep;
+    out.push({ id: o.id, label: wake ? LULL_WORDS.wakeButton : m?.label ?? x.label, line: wake ? LULL_WORDS.navWakeLine : m?.line ?? x.line, icon: m?.icon ?? x.icon, section: o.section });
   }
   return out;
 }

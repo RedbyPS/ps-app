@@ -7,6 +7,7 @@
 //  - The website (and the phone's browser): the browser's own private storage (OPFS), or a folder you pick where the
 //    browser can (showDirectoryPicker). Timed plays there only play while the page is open.
 // The full contract is in the shared notes (v147-soundboard-contract.md). Nothing here ever goes to the vault.
+import { lullHush } from "../core/lullhush";
 import { useSyncExternalStore } from "react";
 import { psPost } from "../ps";
 import { GOS, gosPost, onShell } from "../gos/bridge";
@@ -515,7 +516,7 @@ function look() {
   const due = dueBetween(st.prefs.plays, lastLook, now, deviceTz());
   lastLook = now;
   const last = due[due.length - 1];
-  if (last) {
+  if (last && !lullHush(now)) {   // PS 1.88 Lullaby D4b: a timed play inside a quiet sleep is skipped
     set({ ring: { plan: last.play.id, media: last.play.media, name: last.play.name, by: "page" } });
     window.dispatchEvent(new CustomEvent<TimedPlay>("ps-sb-ring", { detail: last.play }));
   }

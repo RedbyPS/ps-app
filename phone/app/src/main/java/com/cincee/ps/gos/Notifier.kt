@@ -100,6 +100,9 @@ object Notifier {
         if (id.startsWith("ms:") && MeetingReminders.ownsUpcoming) return
         // Do Not Disturb (Dnd below): the page holds its own cards; this catches the shell's call alarms too.
         if (Dnd.mutes(c, Dnd.kind(id))) return
+        // PS 1.88 Lullaby: no PS card while a sleep is open (Lullaby.kt). Nothing is marked as shown, so a card the page
+        // still has (a client email, a chat) comes after waking.
+        if (Lullaby.quiet(c)) return
         // Client emails, lead replies and finished chats ("m:", "n:", "c:", re-sent by the page until dismissed):
         // shown before, replace it quietly if it is still in the shade, else leave it gone (a repeat from the
         // page's minute resync, a background check or a restart). A new revision shows, with sound. Meeting
@@ -302,6 +305,9 @@ object Notifier {
  * PS Do Not Disturb on this phone (web src/core/dnd.ts decides, src/dnd.ts sends
  * {type:"dnd", state:{on, until, mute}} already worked out for the phone). PS only: never Android's own
  * Do Not Disturb or any system setting. Kept in prefs so a background check while the page sleeps follows it.
+ * The message is the person's own Do Not Disturb only (web dndNative, Gate 2 round 3, Astra 3): a Lullaby sleep
+ * is never in it. Every alert applies the sleep in its own gate (Lullaby.quiet, Lullaby.meetQuiet), which ends by itself
+ * at the sleep's deadlines with no page.
  */
 object Dnd {
     private fun sp(c: Context) = c.getSharedPreferences("dnd", Context.MODE_PRIVATE)
@@ -319,11 +325,14 @@ object Dnd {
         id.startsWith("g:") -> "gsquad"
         else -> "meetings"      // booked, declined, a lead's message, 10 minutes before (and the shell's own alarms)
     }
-    fun mutes(c: Context, kind: String): Boolean {
-        val st = runCatching { JSONObject(sp(c).getString("state", "{}") ?: "{}") }.getOrNull() ?: return false
-        if (!st.optBoolean("on")) return false
+    /** The kept message, or null (MeetingGate reads it with the meeting plan). */
+    fun state(c: Context): JSONObject? = runCatching { JSONObject(sp(c).getString("state", "{}") ?: "{}") }.getOrNull()
+    fun mutes(c: Context, kind: String, now: Long = System.currentTimeMillis()): Boolean = rule(state(c), kind, now)
+    /** The rule with no Android in it (MeetingDndTest): on, its end still ahead, and this kind muted. */
+    fun rule(st: JSONObject?, kind: String, now: Long): Boolean {
+        if (st == null || !st.optBoolean("on")) return false
         val until = st.optLong("until")
-        if (until > 0 && until <= System.currentTimeMillis()) return false
+        if (until > 0 && until <= now) return false
         return st.optJSONObject("mute")?.optBoolean(kind) == true
     }
 }

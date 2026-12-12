@@ -223,6 +223,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   lazy var replyWin = ReplyWindow(app: self)   // Reply from PS (V1.44): the compose window, the pill and the queue
   var loadedIndex = ""
   var overlayIndex = ""            // the build the overlay page runs
+  var mainWaitsForWeb = false      // PS 1.88 Gate 2 finding 13: loadMain waits for the launch's web copy
   var updateSeen: Date?            // when a newer build was first noticed on disk
   var updateWait = ""              // why the last auto reload waited (logged once per reason)
   var lastKeyAt = Date.distantPast // the last key typed in PS's own windows (time only)
@@ -343,8 +344,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if Protected.front {
         AssistLink.shared.close()
       }
+      OrbitFeed.shared.protectedChanged()   // the Dynamic Orb: no key is counted and History's search stops at once
       Posture.shared.place(); self?.replyWin.protectedChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Reminders.shared.check(); Toast.shared.protectedChanged(); Island.shared.protectedChanged(); Popup.shared.protectedChanged(); Updater.shared.conditionsChanged(); Soundboard.shared.protectedChanged(); HelperAlert.shared.protectedChanged(); Cake.shared.protectedChanged(); TabBlocked.shared.protectedChanged(); MeetingReminders.shared.contextChanged()
+      Orbit.shared.protectedChanged(); OrbitHistory.shared.protectedChanged()   // the Dynamic Orb and its History panel step aside at once (Orbit.swift)
     }
+    // The Dynamic Orb (Sources/Orbit.swift): the circle with a branch to every running AI chat. Gone while Sleep, Lullaby or
+    // Sentry cover the screen; it hears those come and go through the three lines further down.
+    Orbit.shared.coverUp = { [weak self] in self?.sleepUp == true || DND.shared.lullSilences }
+    Orbit.shared.start()
     TabWatch.shared.start()
     KeyLayout.watch()
     KeyLayout.onChange = { [weak self] in self?.sendSettings(); self?.sendTabState(force: true) }   // V1.47: key labels follow the layout
@@ -362,6 +369,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // Set up and Open it again open Login Items in System Settings: the Tab list floats above every
     // window, so it is put away first or the page opened underneath it (1 Nov).
     AutoReboot.shared.beforeSystemSettings = { [weak self] in if self?.shown == true { self?.hideOverlay(force: true, giveBack: false) } }
+    // PS 1.88 Lullaby (LullSystem.swift): before AutoReboot.start, so a sleep PS was in when it quit is picked up first
+    // (its longer restart timer is part of what AutoReboot sends the helper).
+    LullSystem.shared.deliver = { [weak self] j in self?.sendToMain(j) }
+    SleepScreen.shared.lullKeepsOn = { LullSystem.shared.aiKeepsOn }
+    SleepSentry.shared.lullDecides = { LullSystem.shared.decides }
+    LullSystem.shared.start()
     AutoReboot.shared.start()
     Travel.shared.start()   // PS 1.80: after AutoReboot, whose push lays Travel mode's timer over the person's own
     // V1.49: the restart helper pop up, whenever the helper is not active and auto reboot or Sentry's restart needs it (HelperAlert.swift).
@@ -391,7 +404,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // Sleep mode (Sources/SleepScreen.swift, V1.40): its state goes to both pages; the Tab list goes away while it is up,
     // and comes back pinned after Wake up (Touch ID or the Mac password) so the sleep can be confirmed there.
     SleepScreen.shared.writeOnce = { [weak self] json in self?.sendToMain(json) }
-    SleepScreen.shared.deliver = { [weak self] js in for w in [self?.overlay, self?.main] { w?.evaluateJavaScript(js, completionHandler: nil) } }
+    SleepScreen.shared.deliver = { [weak self] js in for w in [self?.overlay, self?.main] { w?.evaluateJavaScript(js, completionHandler: nil) }; Orbit.shared.contextChanged() }
     SleepScreen.shared.onOpen = { [weak self] in self?.hideOverlay(force: true, giveBack: false) }
     SleepScreen.shared.onAudioQuiet = { [weak self] quiet in
       guard let self, !self.selfTest else { return }
@@ -407,7 +420,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // V1.52: the AI Sentry mode button on the sleep screen puts Sentry mode's protection under it (SleepSentry.swift).
     SleepScreen.shared.guardian = SleepSentry.shared
     // Sentry mode (Sources/Sentry.swift, V1.48): its state goes to both pages; the Tab list goes away while it engages.
-    Sentry.shared.deliver = { [weak self] js in for w in [self?.overlay, self?.main] { w?.evaluateJavaScript(js, completionHandler: nil) } }
+    Sentry.shared.deliver = { [weak self] js in for w in [self?.overlay, self?.main] { w?.evaluateJavaScript(js, completionHandler: nil) }; Orbit.shared.contextChanged() }
     RemoteScreen.shared.deliver = { [weak self] js in for w in [self?.overlay, self?.main] { w?.evaluateJavaScript(js, completionHandler: nil) } }   // PS 1.69: the Tab list's Remote screen switch
     Sentry.shared.onOpen = { [weak self] in self?.hideOverlay(force: true, giveBack: false); Reminders.shared.check() }   // V1.55: reminder cards step aside at once
     // PS 1.80 Travel mode (Sources/Travel.swift): its state to both pages; the Tab list steps aside for its scenes and sheets.
@@ -447,6 +460,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       self?.sendToMain(json)
     }
     AiDone.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"])
+    // The Dynamic Orb's feed (Sources/OrbitFeed.swift, PS 1.88): which AI chats run on this Mac and their state, names
+    // only, local only. Its switch is in Settings, Mac ({type:"orbit:set"}); the page gets {type:"orbit:state"}.
+    OrbitFeed.shared.onState = { [weak self] in self?.sendOrbitState() }
+    OrbitFeed.shared.start()
     // Auto approve (Sources/AutoApprove.swift): answers AI tools' permission prompts in AI mode, Sleep mode or always,
     // as the person chose in Settings, Sentry mode (all off by default). Questions always wait. Everyone's.
     AutoApprove.shared.onChange = { [weak self] in self?.sendSettings() }
@@ -591,6 +608,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // island settings window (web views/IslandSettings.tsx; the usual Settings if that page is older).
     Island.shared.onAway = { [weak self] in self?.sendSettings() }
     Island.shared.onSettings = { [weak self] in self?.openList(then: Island.openSettingsJS) }
+    // PS 1.88: Set up on the Sleep chooser's helper warning opens the Tab list on Security (LullIsland.swift).
+    LullIsland.shared.onSetup = { [weak self] in self?.openList(then: LullIsland.securityJS) }
     // V1.59: See settings on the first stand-up's question: the Tab list, Settings open on Stand-up reminders.
     IslandTimers.shared.onStandSettings = { [weak self] in self?.openList(then: StandAsk.settingsJS) }
     // V1.53 island clearance: the list hears where the island is, so Keep overlay and Hover mode slide out of its way.
@@ -612,9 +631,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // A newer build installed on disk: PS reloads itself as soon as that is safe (see
     // checkLocalUpdate); until then the refresh button lights up.
     // Only the time of the last key in PS's own windows is kept, never which key.
-    NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in self?.lastKeyAt = Date(); return e }
+    NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in if !Protected.front { self?.lastKeyAt = Date() }; return e }
     // V1.41 Esc always backs out, also with the keyboard tap off (macOS Secure Input): PS's own windows only.
-    NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in (self?.localEsc(e) == true) ? nil : e }
+    NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in if Protected.front { return e }; return (self?.localEsc(e) == true) ? nil : e }
     // PS 1.65 Low power mode (LowPower.swift): the page's answer, macOS Low Power Mode to the page, and the Mac's own feeds.
     LowPower.shared.start { [weak self] j in self?.sendToMain(j) }
     updateTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in if !LowPower.shared.asleep("updates") { self?.checkLocalUpdate() } }
@@ -709,7 +728,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
 
   func logTabStatus(_ why: String) {
     let w = TabWatch.shared
-    let front = Protected.front ? "(protected)" : NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"
+    // Golden rule: never a protected app's name, also while a self test pretends neither is in front (Protected.simulate,
+    // Protected.testCalm) and the real front app is one of them (it wrote Signal's id into ps.log on 11 Dec 2026).
+    let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+    let front = Protected.front || Protected.matches(id) ? "(protected)" : id ?? "?"
     psLog("PS tab: \(why) trusted=\(AXIsProcessTrusted() ? 1 : 0) tap=\(w.tap == nil ? "nil" : "ok") enabled=\(w.enabled ? 1 : 0) vaultUnlocked=\(vaultUnlocked ? 1 : 0) key=\(w.triggerKey) front=\(front) tapOn=\(w.tap.map { CGEvent.tapIsEnabled(tap: $0) ? 1 : 0 } ?? 0) signalPeek=\(SafePeek.shared.armed ? 1 : 0) app=\(Bundle.main.bundlePath)")
   }
 
@@ -730,6 +752,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     _ = AXIsProcessTrustedWithOptions(opts)
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { TabWatch.shared.askPermission(force: true) }
     logTabStatus("after fix")
+  }
+
+  /// The Dynamic Orb's switch and how many chats it shows (a count, never a name), to both pages.
+  func sendOrbitState() {
+    let j = OrbitFeed.shared.stateJSON()
+    sendToMain(j); sendToOverlay(j)
   }
 
   func sendToOverlay(_ json: String) {
@@ -964,6 +992,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
 
   func loadMain() {
     if ProjectSetup.shared.holding { return }   // no page until this Mac knows its Supabase project (ProjectSetup.swift)
+    // PS 1.88 Gate 2 finding 13: the launch's web copy first (it runs off the main thread); then this load, once.
+    if LaunchWeb.shared.pending {
+      if !mainWaitsForWeb { mainWaitsForWeb = true; LaunchWeb.shared.whenReady { [weak self] in self?.mainWaitsForWeb = false; self?.loadMain() } }
+      return
+    }
     loadedIndex = readText(webRoot().appendingPathComponent("index.html"))
     main.load(URLRequest(url: URL(string: "ps://app/client/")!))
     secondWin.reloadPage()   // an open Second Computer window must not keep the old build (1 Nov 2026)
@@ -971,6 +1004,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   }
 
   func checkLocalUpdate() {
+    guard !LaunchWeb.shared.pending else { return }   // PS 1.88 Gate 2 finding 13: the launch's copy is still going in
     let now = readText(webRoot().appendingPathComponent("index.html"))
     guard !now.isEmpty, now != loadedIndex else { updateSeen = nil; return }
     if updateSeen == nil { updateSeen = Date() }
@@ -1137,8 +1171,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     overlay.uiDelegate = self
     blur.addSubview(overlay)
     blur.target = overlay
-    overlayIndex = readText(webRoot().appendingPathComponent("index.html"))
-    overlay.load(URLRequest(url: URL(string: "ps://app/client/overlay")!))
+    // PS 1.88 Gate 2 finding 13: the first load waits for the launch's web copy (off the main thread); at once without one.
+    LaunchWeb.shared.whenReady { [weak self] in
+      guard let self else { return }
+      self.overlayIndex = readText(webRoot().appendingPathComponent("index.html"))
+      self.overlay.load(URLRequest(url: URL(string: "ps://app/client/overlay")!))
+    }
     // The list stays on screen at all times, invisible and click-through, so macOS never puts the
     // page to sleep: it appears instantly with its sounds and animations already running.
     panel.alphaValue = 0
@@ -1553,8 +1591,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if type.hasPrefix("torch:") && !MINECRAFT_ENABLED { return }   // Minecraft mode is off (MinecraftSwitch.swift): no torch
     if (fromMain || fromOverlay) && TorchLight.shared.handle(type, msg, from: message.webView) { return }   // torch:* (Torch.swift)
     if (fromMain || fromOverlay) && message.frameInfo.isMainFrame && type.hasPrefix("assist:") {
+      if type == "assist:linkClose" { _ = AssistLink.shared.escape(); return }   // PS 1.88: the assistant was switched Off
       if type == "assist:link" || type == "assist:setupDecision" {
         guard vaultUnlocked, !selfTest else { return }
+        if type == "assist:link" && !AssistLinkRules.pageSaysOn(msg) { return }   // PS 1.88 (review finding 7): the Off switch
         if type == "assist:link" { connectLink(msg, fromOverlay: fromOverlay) } else if let later = msg["later"] as? Bool { AssistService.shared.setupDecision(later: later) }
         return
       }
@@ -1591,6 +1631,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       return
     }
     if (fromMain || fromOverlay) && SleepScreen.shared.handle(type, msg) { return }   // sleep:* Sleep mode (SleepScreen.swift, V1.40)
+    if (fromMain || fromOverlay) && LullSystem.shared.handle(type, msg, fromMain: fromMain) { return }   // lull:apply Lullaby (LullSystem.swift, PS 1.88)
     if (fromMain || fromOverlay) && Sentry.shared.handle(type, msg) { return }   // sentry:* Sentry mode (Sentry.swift, V1.48)
     if (fromMain || fromOverlay) && Travel.shared.handle(type, msg) { return }   // travel:* Travel mode (Travel.swift, PS 1.80)
     if (fromMain || fromOverlay) && ProtonBridge.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // proton:* Proton Mail through Bridge (ProtonBridge.swift, PS 1.65)
@@ -1735,6 +1776,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       AiDone.shared.handle(msg)
     case "autoApprove:set" where fromMain || fromOverlay, "autoApprove:clearLog" where fromMain || fromOverlay, "autoApprove:noticed" where fromMain || fromOverlay:   // Settings > Sentry mode > Auto approve (AutoApprove.swift)
       AutoApprove.shared.handle(msg)
+    case "orbit:set" where fromMain || fromOverlay:            // Settings > Mac > Dynamic Orb, a click on its switch (Sources/OrbitFeed.swift)
+      if let on = msg["enabled"] as? Bool { OrbitFeed.shared.setEnabled(on) }
+    case "orbit:get" where fromMain || fromOverlay:            // the switch came on screen: it asks how things stand
+      sendOrbitState()
     case "aiDone:taken" where fromMain:                        // those finished chats are in the vault now: their files go
       if let keys = msg["keys"] as? [String] { AiDone.shared.taken(Array(keys.prefix(100))) }
     case "psSettings:helperRemind" where fromMain || fromOverlay:   // Security > Remind me to set up the restart helper (HelperAlert.swift)
@@ -1950,7 +1995,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     case "dayCard" where fromMain:              // PS 1.70 the day countdown: End day now? or a time left reminder out of the island (DayCountdown.swift)
       DayCardWindow.shared.fromPage(msg["card"])
     case "bedCheck" where fromMain:             // PS 1.87 the bedtime check-in on the third snooze of End day now? (BedCheck.swift, src/bedcheck.ts)
-      BedCheck.shared.fromPage(msg["card"])
+      let bs = BedSession.parse(msg)   // PS 1.88: the page session and its drop (BedSessionCore.swift)
+      if !BedCheck.shared.testHold { BedCheck.shared.fromPage(msg["card"], sid: bs.sid, drop: bs.drop) }
+    case "lull:open" where fromMain || fromOverlay, "lull:woke" where fromMain || fromOverlay, "lull:close" where fromMain || fromOverlay:   // PS 1.88 Lullaby: the Sleep chooser and the wake card out of the island (LullIsland.swift, src/core/lullaby.ts; Sleep is pressed in the Tab list)
+      _ = LullIsland.shared.handle(type, msg)
     case "cardHide" where fromMain:
       if let id = msg["id"] as? String { Toast.shared.hideCard(id) }
     case "dnd" where fromMain:                  // Do Not Disturb: what is muted right now (src/dnd.ts, DND.swift)
@@ -2074,7 +2122,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   }
 
   func applicationWillTerminate(_ n: Notification) {
-    AutoApprove.shared.stop(); Sentry.shared.quitting(); ScreenTime.shared.save(); RemoteScreen.shared.quit(); Second.shared.quit(); MCEngine.shared.stop()
+    AutoApprove.shared.stop(); Sentry.shared.quitting(); LullSystem.shared.quitting(); ScreenTime.shared.save(); RemoteScreen.shared.quit(); Second.shared.quit(); MCEngine.shared.stop()
   }
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -2580,6 +2628,9 @@ final class TabWatch {
     // Golden rule: with 1Password or Signal in front, PS does nothing at all with any key (the tap
     // is switched off then; this line only covers a key already on its way when they came forward).
     if Protected.front && state == .idle { if type == .keyDown { noteIgnored("protected app in front") }; return Unmanaged.passUnretained(e) }
+    // The Dynamic Orb (contract O8): THAT a key went down while a chat app is in front, never which key (OrbitFeed.swift,
+    // OrbitKeys.down checks 1Password and Signal first and reads nothing of the event).
+    if type == .keyDown { OrbitKeys.down() }
     // FAILSAFE (the developer, 16 Oct): whenever the list is up and Tab is not held, Esc closes it,
     // whatever mode it is in (pinned, Keep overlay, Hover mode, typing in it). V1.47: a timed Soundboard play ringing
     // takes the Esc too, whatever app is in front (that one Esc stops it; Soundboard.swift). V1.49: so does the restart
@@ -3026,7 +3077,7 @@ enum SelfTest {
              "createdAt": ISO8601DateFormatter().string(from: Date().addingTimeInterval(-1800))]]]],
           ["id": "cl1", "ws": NSNull(), "kind": "client", "author": NSNull(), "updatedAt": NSNull(), "data": ["name": "Northwind Silk", "contactName": "Jane Doe", "email": "jane@northwindsilk.example"]],
           ["id": "r1", "ws": NSNull(), "kind": "reply", "author": NSNull(), "updatedAt": NSNull(), "data": [
-            "clientId": "cl1", "account": "person20@gmail.com", "threadId": "abc", "msgIds": ["m1"], "from": "jane@northwindsilk.example", "fromName": "Jane Doe",
+            "clientId": "cl1", "account": "test@example.com", "threadId": "abc", "msgIds": ["m1"], "from": "jane@northwindsilk.example", "fromName": "Jane Doe",
             "subject": "Homepage draft", "snippet": "Hi Sam. Loved the draft! Can we move the banner up a little? Also the font feels small on phones.",
             "date": ISO8601DateFormatter().string(from: Date().addingTimeInterval(-600)), "count": 2, "handled": false]],
           ["id": "c1", "ws": NSNull(), "kind": "calendar", "author": NSNull(), "updatedAt": NSNull(), "data": [
@@ -3056,6 +3107,20 @@ enum SelfTest {
           DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             a.overlay.evaluateJavaScript("document.querySelector('.nt-min') && document.querySelector('.nt-min').click()", completionHandler: nil)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { panels(a, dir) { print(ScreenGuard.report()); print(NetGuard.report()); print("DONE"); exit(0) } }
+          }
+          return
+        }
+        if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "lullaby" {   // PS 1.88 the Sleep chooser and the wake card out of the island (LullSelfTest.swift)
+          DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            a.overlay.evaluateJavaScript("document.querySelector('.nt-min') && document.querySelector('.nt-min').click()", completionHandler: nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { a.vaultUnlocked = true; LullIsland.selfTest(dir, page: a.overlay, hideList: { a.hideOverlay(force: true) }) { print(ScreenGuard.report()); print(NetGuard.report()); print("DONE"); exit(0) } }
+          }
+          return
+        }
+        if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "orbit" {   // PS 1.88 the Dynamic Orb, live, with fixture chats (OrbitSelfTest.swift)
+          DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            a.overlay.evaluateJavaScript("document.querySelector('.nt-min') && document.querySelector('.nt-min').click()", completionHandler: nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { a.hideOverlay(force: true); SelfTest.orbitCheck(a, dir) { print(ScreenGuard.report()); print(NetGuard.report()); print("DONE"); exit(0) } }
           }
           return
         }
@@ -5264,6 +5329,9 @@ enum SelfTest {
         a.vaultUnlocked = true
         Protected.simulate(front: false, signal: false)                  // a normal app, Secure Input stuck on
         ok("any:normal-app-disarmed", !p.armed)
+        // Held by a process in the background, as simulated here: the real front app (the developer's Mac, a locked screen's
+        // login window, a password box) never decides this check (SafePeek.testFrontHolds).
+        p.testFrontHolds = false
         p.secureStuck = true
         ok("any:secure-stuck-armed", p.armed)
         let before = p.testPassed
@@ -5278,6 +5346,7 @@ enum SelfTest {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
               ok("any:secure-release-hides", !a.shown)
               p.secureStuck = false
+              p.testFrontHolds = nil
               ok("any:secure-cleared-disarmed", !p.armed)
               stalePart()
             }
@@ -5409,19 +5478,19 @@ SentryGuard.runIfAsked()
 // (UpdateHandoff.swift), and PS opened from the DMG shows "Install PS" instead (Installer.swift).
 UpdateBoot.early()
 let INSTALL_MODE = Installer.shouldRun()
+// Sentry mode was engaged when PS last stopped (a crash, a kill, a quit): lock the Mac first thing (Sentry.swift).
+// PS 1.88 Gate 2 finding 13: before the web copy below, so storage never delays it.
+if !INSTALL_MODE { Sentry.recoverAtLaunch() }
 // PS 1.87 Gate 2 (9 Dec 2026): a PS.app replaced by hand (the DMG's app dragged over the installed one) never runs the installer,
 // so its newer bundled web files would wait behind the older ones in Application Support and the new app would show the old
 // pages. The installer's own rule (Installer.swift): the bundled files go in only when they were built later, so a newer web only
 // update that came after this app is kept. Test copies never get here (UpdatePaths.test).
+// PS 1.88 Gate 2 finding 13: the copy runs on a background queue (UpdateCore.swift LaunchWeb); the launch goes on, and only the
+// web views' first load waits for it (App.loadMain, App.setupOverlay).
 if !INSTALL_MODE && !UpdatePaths.test, let res = Bundle.main.resourceURL {
   let bundled = res.appendingPathComponent("web", isDirectory: true)
-  if let b = PSVersion.web(at: bundled), (PSVersion.web()?.built ?? "") < b.built {   // no readable note counts as older, as in the installer
-    do { try UpdateFiles.installWeb(from: bundled, to: UpdatePaths.web); psLog("PS launch: bundled web \(b.built) replaced the older installed one") }
-    catch { psLog("PS launch: bundled web not installed: \(error)") }
-  }
+  LaunchWeb.shared.start { if let line = LaunchWeb.copyIfNewer(bundled: bundled, to: UpdatePaths.web) { psLog(line) } }
 }
-// Sentry mode was engaged when PS last stopped (a crash, a kill, a quit): lock the Mac first thing (Sentry.swift).
-if !INSTALL_MODE { Sentry.recoverAtLaunch() }
 
 // Only one self test copy at a time on this Mac, whichever session starts it (20 Oct 2026).
 var testLockFD: Int32 = -1

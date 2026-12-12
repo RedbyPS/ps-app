@@ -135,7 +135,10 @@ export function applyLookFx(stored: unknown, op: LookFxOp): Obj {
     raw.swatches = [...list, { id: op.id, c: op.addSwatch }];
     return raw;
   }
-  raw.swatches = list.filter((x) => x.id !== op.removeSwatch);
+  // PS 1.88 (review finding 13): two devices can save the same colour at once under two ids; the picker shows it once, so
+  // removing it removes every copy of that colour. A swatch this build cannot read is kept as it was.
+  const gone = list.find((x) => x.id === op.removeSwatch), c = gone ? hexColour(gone.c) : null;
+  raw.swatches = list.filter((x) => x.id !== op.removeSwatch && (c === null || hexColour(x.c) !== c));
   return raw;
 }
 /** Whether one more colour can be saved. */

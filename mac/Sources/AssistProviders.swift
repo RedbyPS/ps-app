@@ -300,7 +300,7 @@ final class AssistService {
 
   /// PS 1.87, the island's Connect: which of Claude and Codex are signed in on this Mac, checked first, once per click (never
   /// polled). Both checks run side by side off the main thread, each with its own 5 s cap; only the providers come back.
-  func checkLogins(_ done: @escaping ([AssistPick]) -> Void) {
+  func checkLogins(each: @escaping (AssistPick) -> Void = { _ in }, _ done: @escaping ([AssistPick]) -> Void) {
     guard !test else { DispatchQueue.main.async { done([]) }; return }
     DispatchQueue.global(qos: .userInitiated).async { [self] in
       proc.forget()
@@ -309,7 +309,10 @@ final class AssistService {
       for p in [AssistPick.claude, .chatgpt] {
         group.enter()
         DispatchQueue.global(qos: .userInitiated).async { [self] in
-          if AssistCLI.hasLogin(p, exec: proc) { lock.lock(); found.append(p); lock.unlock() }
+          if AssistCLI.hasLogin(p, exec: proc) {
+            lock.lock(); found.append(p); lock.unlock()
+            DispatchQueue.main.async { each(p) }   // PS 1.88: told at once, not only once the slower check ends
+          }
           group.leave()
         }
       }

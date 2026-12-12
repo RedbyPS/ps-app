@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { mergeSettings } from "../src/core/cardsync.ts";
 import type { Settings } from "../src/core/model.ts";
-import { choicePatch, legacyPlaced, pieceFeature, pieceShown, PRODUCTIVITY, PRODUCTIVITY_IDS, PRODUCTIVITY_PIECES, PRODUCTIVITY_STAMP, productivityChoice, productivityOn, productivityPieces } from "../src/core/productivity.ts";
+import { choicePatch, legacyPlaced, placeable, PLACE_WORDS, stampFor, stampValue, pieceFeature, pieceShown, PRODUCTIVITY, PRODUCTIVITY_IDS, PRODUCTIVITY_PIECES, PRODUCTIVITY_STAMP, productivityChoice, productivityOn, productivityPieces } from "../src/core/productivity.ts";
 import { addPanel, cleanLayout, gallery, onPage, setPiecesOn, SLOTS, type TabLayout } from "../src/core/tablayout.ts";
 import { routineBlockPatch, routineEditAllowed, visibleRoutineBlocks, type RoutineBlock } from "../src/core/routines.ts";
 import { rowsOf } from "../src/core/settingsindex.ts";
@@ -52,6 +52,7 @@ test("Map Off stops new and stale writes and hides only blocks belonging to the 
 
 // ---------- PS 1.87: out of sight by default, opt-ins kept, buttons added with Edit ----------
 const PIECE_IDS = Object.keys(PRODUCTIVITY_PIECES) as (keyof typeof PRODUCTIVITY_PIECES)[];
+const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 test("1.87 fresh install: no choice means every feature is Off and no button is drawn", () => {
   for (const st of [undefined, null, {}, { productivity: {} }, { productivitySet: {} }]) {
@@ -73,7 +74,7 @@ test("1.87 choices carry the stamp, so a new On needs the button added with Edit
   const before = { productivity: { "plan-today": true, "map-blocks": false } };
   const patch = choicePatch(before, { id: "smart-views", on: true });
   assert.deepEqual(patch.productivity, { "plan-today": true, "map-blocks": false, "smart-views": true });
-  assert.deepEqual(patch.productivitySet, { "smart-views": PRODUCTIVITY_STAMP });
+  assert.deepEqual(patch.productivitySet, { "smart-views": stampFor(true) });
   const st = { ...before, ...patch };
   assert.equal(legacyPlaced(st, "plan-today"), true);    // untouched in 1.87: still where it was
   assert.equal(legacyPlaced(st, "smart-views"), false);  // chosen in 1.87
@@ -99,6 +100,66 @@ test("the stamp merges per feature across devices, and a save without it keeps i
   const server = { productivity: { "plan-today": true }, productivitySet: { "plan-today": PRODUCTIVITY_STAMP } } as Settings;
   const merged = mergeSettings(old, server, new Set(["productivity"]), { productivity: { "plan-today": true } });
   assert.deepEqual(merged.productivitySet, { "plan-today": PRODUCTIVITY_STAMP });
+});
+
+// ---------- PS 1.88 (review finding 11): a mixed 1.86 and 1.88 round trip ----------
+/** Exactly what a 1.86 device saves for a choice (1.86 src/productivityprefs.ts): the value only, never a stamp. */
+const save186 = (cur: Settings, id: string, on: boolean) => ({ ...cur, productivity: { ...cur.productivity, [id]: on } }) as Settings;
+const save188 = (cur: Settings, id: "plan-today" | "smart-views", on: boolean) => ({ ...cur, ...choicePatch(cur, { id, on }) }) as Settings;
+test("legacy button, Off on 1.88, On again on a 1.86 device: after it upgrades the button is still there", () => {
+  for (const id of PIECE_IDS) {
+    let st = { productivity: { [id]: true } } as Settings;                 // the 1.86 button
+    assert.equal(pieceShown(st, id, []), true);
+    st = save188(st, id, false);                                           // Off on 1.88
+    assert.equal(pieceShown(st, id, []), false);
+    // the 1.86 device turns it On; it keeps the stamp it does not know (sync carries it through the merge as the server has it)
+    const server = st;
+    const old = save186(server, id, true);
+    st = mergeSettings(old, server, new Set(["productivity"]), server);
+    assert.equal(st.productivity?.[id], true);
+    assert.equal(legacyPlaced(st, id), true, "the stamp was written for Off; On came from the older build");
+    assert.equal(pieceShown(st, id, []), true, "the upgraded device shows the button the 1.86 device shows");
+  }
+});
+test("one way upgrade stays as 1.87 had it: a 1.88 On needs the button added; a 1.87 stamp keeps its meaning", () => {
+  const up = save188({ productivity: { "plan-today": true } } as Settings, "plan-today", true);
+  assert.equal(up.productivitySet?.["plan-today"], "1.88:on");
+  assert.equal(legacyPlaced({ productivity: { "plan-today": true } }, "plan-today"), true);
+  const fresh = save188({} as Settings, "plan-today", true);
+  assert.equal(pieceShown(fresh, "plan-today", []), false);
+  assert.equal(pieceShown(fresh, "plan-today", ["plantoday.k3f9a2b1"]), true);
+  const s187 = { productivity: { "plan-today": true }, productivitySet: { "plan-today": "1.87" } };
+  assert.equal(legacyPlaced(s187, "plan-today"), false);
+  assert.equal(stampValue("1.87"), null); assert.equal(stampValue("1.88:on"), true); assert.equal(stampValue("1.88:off"), false); assert.equal(stampValue(7), null);
+  // a 1.87 device that changes it later writes its own plain stamp, which keeps the 1.87 meaning
+  const later187 = { ...fresh, productivity: { "plan-today": true }, productivitySet: { "plan-today": "1.87" } };
+  assert.equal(legacyPlaced(later187, "plan-today"), false);
+});
+
+// ---------- PS 1.88 (review finding 5): the website, which has no Edit mode ----------
+test("a website only account can place the button itself: only On, only a feature with a button, only while not placed", () => {
+  const on = save188({} as Settings, "plan-today", true);
+  assert.equal(placeable(on, "plan-today", []), true);
+  assert.equal(placeable(on, "plan-today", undefined), true);
+  assert.equal(placeable(on, "map-blocks", []), false, "no Tab list button");
+  assert.equal(placeable({} as Settings, "plan-today", []), false, "Off: nothing to add");
+  assert.equal(placeable({ productivity: { "plan-today": true } }, "plan-today", []), false, "kept from 1.86");
+  // the click: the same copy Edit, then Add panel adds on a Mac
+  const r = addPanel({ pos: {}, hidden: [], at: "" }, PRODUCTIVITY_PIECES["plan-today"], "main", "2026-12-11T00:00:00.000Z");
+  assert.ok(r.id && r.id.startsWith("plantoday."));
+  assert.equal(placeable(on, "plan-today", r.layout.extra), false, "placed: the offer goes");
+  assert.equal(pieceShown(on, "plan-today", r.layout.extra), true, "and the list shows the button");
+  assert.equal(pieceShown(save188(on, "plan-today", false), "plan-today", r.layout.extra), false, "Off still removes it");
+  assert.equal(PLACE_WORDS.add, "Add its button");
+  assert.ok(!/[\u2013\u2014-]/.test(PLACE_WORDS.add));
+});
+test("wired in: Settings offers it on the website only (no Edit mode there), never by itself", () => {
+  const sg = read("../src/views/SettingsGroups.tsx");
+  assert.match(sg, /const place = !PS && !GOS && s\.lastSync && placeable\(settingsData\(s\), id, layout\.extra\) \? \(\) => \{/);
+  assert.match(sg, /if \(r\.id\) void saveTabLayout\(r\.layout\)/);
+  assert.match(read("../src/views/ProductivityChoices.tsx"), /<p>\{feature\.how\}<\/p>\n\s*\{action\}/);
+  // the approved 1.87 explainer words are unchanged
+  assert.ok(PRODUCTIVITY["plan-today"].how.startsWith("Turn it on, then add its button to your Tab list: Edit, then Add panel, then Plan Today."));
 });
 
 test("Edit mode offers the Plan Today and Smart views pieces only while their feature is On", () => {

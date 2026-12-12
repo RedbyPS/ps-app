@@ -14,14 +14,24 @@ ok("the three buttons keep their 1.86 words", LINK_WORDS.connect === "Connect" &
 ok("no em or en dashes", Object.values(LINK_WORDS).every((w) => !/[\u2013\u2014]/.test(w)));
 
 // ---- the message: never a key
-const m = linkMessage({ vol: 0.4, away: true });
-ok("Connect from the list: away, volume, nothing else", JSON.stringify(m) === JSON.stringify({ type: "assist:link", vol: 0.4, away: true }));
-ok("a Link button in Settings: the provider, no away", JSON.stringify(linkMessage({ pick: "chatgpt", vol: 1 })) === JSON.stringify({ type: "assist:link", vol: 1, pick: "chatgpt" }));
-ok("apple or anything else is never a pick", linkMessage({ pick: "apple", vol: 1 }).pick === undefined && linkMessage({ pick: KEY, vol: 1 }).pick === undefined);
-ok("the volume is kept between 0 and 1", linkMessage({ vol: 7 }).vol === 1 && linkMessage({ vol: -2 }).vol === 0 && linkMessage({ vol: Number.NaN }).vol === 0);
-ok("reduce motion is passed on only when on", linkMessage({ vol: 0, reduce: true }).reduce === true && !("reduce" in linkMessage({ vol: 0, reduce: false })));
-ok("the message has only known fields", [linkMessage({ pick: "claude", vol: 0.5, away: true, reduce: true })].every((x) => Object.keys(x).every((k) => ["type", "vol", "pick", "away", "reduce"].includes(k))));
-ok("no key can ride along, whatever is passed", !JSON.stringify(linkMessage({ pick: KEY, vol: 0.5, away: true, ...({ key: KEY, secret: KEY } as object) })).includes("FICTIONAL"));
+const L = (o: Omit<Parameters<typeof linkMessage>[0], "on">) => linkMessage({ ...o, on: true })!;
+const m = L({ vol: 0.4, away: true });
+ok("Connect from the list: away, volume, nothing else", JSON.stringify(m) === JSON.stringify({ type: "assist:link", on: true, vol: 0.4, away: true }));
+ok("a Link button in Settings: the provider, no away", JSON.stringify(L({ pick: "chatgpt", vol: 1 })) === JSON.stringify({ type: "assist:link", on: true, vol: 1, pick: "chatgpt" }));
+ok("apple or anything else is never a pick", L({ pick: "apple", vol: 1 }).pick === undefined && L({ pick: KEY, vol: 1 }).pick === undefined);
+ok("the volume is kept between 0 and 1", L({ vol: 7 }).vol === 1 && L({ vol: -2 }).vol === 0 && L({ vol: Number.NaN }).vol === 0);
+ok("reduce motion is passed on only when on", L({ vol: 0, reduce: true }).reduce === true && !("reduce" in L({ vol: 0, reduce: false })));
+ok("the message has only known fields", [L({ pick: "claude", vol: 0.5, away: true, reduce: true })].every((x) => Object.keys(x).every((k) => ["type", "on", "vol", "pick", "away", "reduce"].includes(k))));
+ok("no key can ride along, whatever is passed", !JSON.stringify(L({ pick: KEY, vol: 0.5, away: true, ...({ key: KEY, secret: KEY } as object) })).includes("FICTIONAL"));
+// PS 1.88 (review finding 7): the assistant's Off switch governs every way in
+ok("assistant Off: no link message at all, from the list or Settings", linkMessage({ pick: "claude", vol: 1, on: false }) === null && linkMessage({ vol: 1, away: true, on: false }) === null);
+{
+  const assist = readFileSync(new URL("../src/assist.ts", import.meta.url), "utf8");
+  const set = readFileSync(new URL("../src/views/AssistSettings.tsx", import.meta.url), "utf8");
+  ok("the page asks the switch for every link and sends nothing when Off", /linkMessage\(\{[^}]*on: assistOn\(\) \}\);\s*if \(m\) psPost\(m\);/.test(assist));
+  ok("Settings' Link at the Island is off while the assistant is Off; removing a key is not", /className="as-go" disabled=\{!on\} onClick=\{\(\) => \{ if \(!on\) return;/.test(set) && /onClick=\{\(\) => removeKey\(pick\)\}/.test(set));
+  ok("switching Off puts a Connect card still up back into the island", /if \(!on\) closeLink\(\);/.test(set) && /psPost\(LINK_CLOSE\)/.test(assist));
+}
 
 // ---- the way out
 ok("the list goes in 240 ms, 120 ms under Reduce Motion", leaveMs(false) === LEAVE_MS && LEAVE_MS === 240 && leaveMs(true) === LEAVE_SOFT_MS && LEAVE_SOFT_MS === 120);

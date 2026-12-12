@@ -856,12 +856,16 @@ final class SetupIsland {
     let move: (NSEvent) -> Void = { [weak self] _ in self?.pointer() }
     if let m = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged], handler: move) { monitors.append(m) }
     if let m = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .keyDown], handler: { [weak self] e in
+      if Protected.front, e.type == .keyDown { return e }   // PS 1.88: a key with 1Password or Signal in front is never read
       if e.type == .keyDown && e.keyCode == 53 { self?.escape() }   // Esc hides the hint (and still reaches the screen under it)
       if e.type != .mouseMoved { self?.guide.activity(now: Date()) } else { self?.pointer() }
       return e
     }) { monitors.append(m) }
     // Esc in any app (works once Accessibility is on, like PS's own keys).
-    if let m = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in if e.keyCode == 53 { self?.escape() } }) { monitors.append(m) }
+    if let m = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
+      guard !Protected.front else { return }   // PS 1.88: 1Password or Signal in front: dropped at once, never read
+      if e.keyCode == 53 { self?.escape() }
+    }) { monitors.append(m) }
   }
   private func stopMonitors() {
     monitors.forEach { NSEvent.removeMonitor($0) }

@@ -892,9 +892,11 @@ final class ClockMenu {
   private func watch() {
     guard monitors.isEmpty else { return }
     if let g = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown], handler: { [weak self] e in
+      if Protected.front, e.type == .keyDown { return }   // PS 1.88: a key with 1Password or Signal in front is never read or kept
       DispatchQueue.main.async { if e.type != .keyDown || e.keyCode == 53 { self?.close() } }
     }) { monitors.append(g) }
     if let l = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown], handler: { [weak self] e in
+      if Protected.front, e.type == .keyDown { return e }   // PS 1.88: a key with 1Password or Signal in front is never read
       if e.type == .keyDown { if e.keyCode == 53 { self?.close() }; return e }
       if e.window !== self?.win { DispatchQueue.main.async { self?.close() } }
       return e

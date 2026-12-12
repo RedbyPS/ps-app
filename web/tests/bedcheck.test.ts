@@ -194,12 +194,12 @@ ok("each count rides on a save that already happens: the snooze's and the close'
   const dc = read("../src/daycount.ts");
   assert.match(dc, /cdAns: \{ \.\.\.cur\?\.cdAns, \.\.\.answer\(ans, end, act, now\), yes: undefined \}, bedLog: bedSnooze\(cur\?\.bedLog, end\)/);
   const ac = read("../src/core/actions.ts");
-  assert.match(ac, /return \{ lastResetAt: t, lastResetDay: resetDay, cdAns, \.\.\.\(endKey \? \{ bedLog: bedClose\(cur\?\.bedLog, endKey, opts\.closeAt \?\? ms\) \} : \{\}\) \};/);
+  assert.match(ac, /return \{ lastResetAt: t, lastResetDay: resetDay, cdAns, \.\.\.\(endKey \? \{ bedLog: bedClose\(cur\?\.bedLog, endKey, closeAt\) \} : \{\}\) \};/);
   assert.match(read("../src/core/cardsync.ts"), /if \(k === "bedLog"\) \{ o\[k\] = mergeBedLog\(l\[k\], o\[k\]\); continue; \}/);
 });
 ok("the buttons change nothing: the page only marks the card shown; nothing ends the day", () => {
   const pg = read("../src/bedcheck.ts");
-  assert.match(pg, /if \(act !== "shown"/);
+  assert.match(read("../src/core/bedcheck.ts"), /if \(act !== "shown"/);
   assert.ok(!/closeDay|resetTodos|countdownYes|dayAnswer|setWorkingOn/.test(pg));
   assert.match(read("../src/island.ts"), /if \(m\.action === "bedCheck"\) \{ bedIslandAction\(m\.id\); return true; \}/);
   assert.match(read("../src/daycount.ts"), /if \(where === "mac" && post\) bedTick\(s, v, post\);/);
@@ -209,6 +209,88 @@ ok("the V1.28 removal holds: no \"Shall I end my day now?\" prompt in the new co
   assert.match(read("../src/bedcheck.ts"), /snoozesOf\(st\.bedLog, key\) < BED\.snoozes/);
   assert.equal(B.BED.snoozes, 3); assert.equal(B.BED.need, 3);
 });
+// ---------- PS 1.88 (review finding 10): Undo of End day takes back its bedtime close ----------
+ok("End day on time, Undo, an hour more work, End day for real: the night counts as late", () => {
+  const key = iso(at(9, "23:00")), onTime = at(9, "23:00") + 2 * M, real = onTime + 60 * M;
+  let log = B.bedSnooze(B.bedSnooze({}, key), key);
+  log = B.bedClose(log, key, onTime);
+  log = B.bedUnclose(log, key, onTime);
+  assert.equal(log[key].c, undefined, "the undone close is gone");
+  assert.equal(log[key].n, 2, "the snoozes stay");
+  log = B.bedClose(log, key, real);
+  assert.equal(log[key].c, real, "the real close is kept, not refused");
+  const s = streak({ log: { ...logOf([[6, 20], [7, 25], [8, 30]]), ...log }, tonight: at(10, "23:00") });
+  assert.equal(s.lateMin[0], 62);
+});
+ok("the take back survives sync: an older copy with the undone close never brings it back", () => {
+  const key = iso(at(9, "23:00")), onTime = at(9, "23:00"), real = onTime + 60 * M;
+  const stale = B.bedSeen(B.bedClose({}, key, onTime), key);          // another device, before the Undo reached it
+  const here = B.bedClose(B.bedUnclose(stale, key, onTime), key, real); // this device: undone, then ended for real
+  for (const m of [B.mergeBedLog(here, stale), B.mergeBedLog(stale, here)]) {
+    assert.equal(m[key].c, real); assert.equal(m[key].s, 1);
+  }
+  const notYet = B.bedUnclose(stale, key, onTime);
+  assert.equal(B.mergeBedLog(stale, notYet)[key].c, undefined, "undone and not ended again: no close from either copy");
+  // a 1.87 device keeps the unknown field and its own merge picks the old close again: 1.88 reads past it
+  const fromOld = { [key]: { c: onTime, u: [onTime] } };
+  assert.equal(B.cleanBedLog(fromOld)[key].c, undefined);
+});
+ok("only the close that End day wrote goes; a close made elsewhere first stays", () => {
+  const key = iso(at(9, "23:00")), other = at(9, "23:00") - 5 * M, mine = at(9, "23:00") + 3 * M;
+  const l = B.bedClose(B.bedClose({}, key, other), key, mine);   // the first close wins: other
+  assert.equal(B.bedUnclose(l, key, mine)[key].c, other);
+});
+ok("wired in: the Undo of End day saves the take back with the restored answer", () => {
+  const ac = read("../src/core/actions.ts");
+  assert.match(ac, /return \{ \.\.\.previous, cdAns, \.\.\.\(endKey \? \{ bedLog: bedUnclose\(cur\.bedLog, endKey, closeAt\) \} : \{\}\) \};/);
+  assert.match(ac, /const closeAt = Math\.round\(opts\.closeAt \?\? ms\);/);
+});
+
+// ---------- PS 1.88 (review finding 3): the card belongs to one unlock of one owner ----------
+const card = (key: string): B.BedCard => ({ key, title: "t", line: "13 minutes past your bedtime on average, the last 3 nights", know: "k", bed: "b", type: "y", hint: "yes", nights: 3, avgMin: 13 });
+let mints = 0;
+const mint = () => `s${++mints}`;
+ok("a lock, a client or no account: the Mac hears drop, not the same null it hears after the card was marked shown", () => {
+  const none = B.bedMessage(null, null);
+  assert.deepEqual(none, { type: "bedCheck", card: null, drop: true });
+  const ses = B.bedSessionFor(null, "owner-a", mint)!;
+  const seen = B.bedMessage(ses, null);
+  assert.equal(seen.drop, undefined);
+  assert.notEqual(JSON.stringify(none), JSON.stringify(seen), "the page's change check must post the lock even when the last message was null");
+  assert.equal(B.bedSessionFor(ses, null, mint), null);
+});
+ok("every message names its session; a new unlock or another owner gets a new one", () => {
+  const a = B.bedSessionFor(null, "owner-a", mint)!;
+  assert.equal(B.bedSessionFor(a, "owner-a", mint), a, "the same unlock keeps its session");
+  const m = B.bedMessage(a, card(iso(at(9, "23:00"))));
+  assert.equal(m.sid, a.sid); assert.equal(m.card?.sid, a.sid);
+  const b = B.bedSessionFor(a, "owner-b", mint)!;
+  assert.notEqual(b.sid, a.sid);
+  const relock = B.bedSessionFor(B.bedSessionFor(a, null, mint), "owner-a", mint)!;
+  assert.notEqual(relock.sid, a.sid, "locked and unlocked again: a new session");
+});
+ok("the shown mark only for a card sent in this session, never one from before a lock or from another account", () => {
+  const k = iso(at(9, "23:00"));
+  const a = B.bedSessionFor(null, "owner-a", mint)!;
+  assert.equal(B.bedShownKey(`shown|${k}|${a.sid}`, a), null, "not sent yet");
+  B.bedMessage(a, card(k));
+  assert.equal(B.bedShownKey(`shown|${k}|${a.sid}`, a), k);
+  assert.equal(B.bedShownKey(`shown|${k}`, a), k, "an older Mac without the session id: still only a card sent in this session");
+  const b = B.bedSessionFor(a, "owner-b", mint)!;
+  assert.equal(B.bedShownKey(`shown|${k}|${a.sid}`, b), null, "the old owner's card is never marked on the new owner");
+  assert.equal(B.bedShownKey(`shown|${k}`, b), null);
+  assert.equal(B.bedShownKey(`shown|${k}|${a.sid}`, null), null, "locked: nothing");
+  assert.equal(B.bedShownKey(`know|${k}|${a.sid}`, a), null);
+  assert.equal(B.bedShownKey(`shown|not a date|${a.sid}`, a), null);
+});
+ok("wired in: the page sends through the session and marks shown only through it", () => {
+  const pg = read("../src/bedcheck.ts");
+  assert.match(pg, /session = bedSessionFor\(session, ownerNow\(s\), mint\);/);
+  assert.match(pg, /const msg = bedMessage\(session, session \? bedCardNow\(s, v\) : null\);/);
+  assert.match(pg, /bedShownKey\(id, session\)/);
+  assert.match(pg, /crypto\.getRandomValues/);
+});
+
 ok("no em or en dashes in the words", () => {
   assert.ok(!/[–—]/.test(JSON.stringify([B.BED_WORDS.title, B.BED_WORDS.know, B.BED_WORDS.bed, B.BED_WORDS.type, B.BED_WORDS.line("13 minutes", 3)])));
 });

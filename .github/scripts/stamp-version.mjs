@@ -24,6 +24,8 @@ const keyword = (v.names && v.names[version]) || "";
 v.version = version;
 v.keyword = keyword;
 v.by = by;
+// PS 1.88: who made it also where scripts/ps-version.mjs reads it, so the version record the builds carry says "by" too.
+v.made = { ...(v.made && typeof v.made === "object" ? v.made : {}), [version]: { ...(v.made && v.made[version]), by } };
 writeFileSync(vf, JSON.stringify(v, null, 1) + "\n");
 
 const pf = join(core, "phone", "version.properties");

@@ -126,10 +126,17 @@ internal object MeetingReminders {
     private fun hasRingingAlarm(c: Context) = Gym.ringing(c) || Remind.ringing(c) || Sleep.ringing(c) ||
         c.getSystemService(NotificationManager::class.java).activeNotifications.any { parseTag(it.tag, Action.SHOW)?.step == MeetingClock.Step.RING }
 
-    private fun alertAllowed(c: Context, now: Long = System.currentTimeMillis()) = plan?.alertsOff(now) == false && !Dnd.mutes(c, "meetings") &&
-        c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+    // PS 1.88 Lullaby: no meeting reminder while a sleep is open (Lullaby.kt); one that is up goes (refresh), one due meanwhile
+    // is used up like under Do Not Disturb, and the later ones come again after waking. Gate 2 ruling: a Night light sleep
+    // nobody woke from brings them back at the wake time (Lullaby.meetQuiet), not 4 h later with the other alerts.
+    // Gate 2 round 2 (Astra 6): the page keeps the non skipped schedule in the plan through the sleep with its cutoff
+    // (quietUntil), so the steps are armed for the wake time with no page; the cutoff is applied here, at delivery.
+    // Gate 2 round 3 (Astra 3): the kept Do Not Disturb message is the person's own choice only; the sleep is this gate's
+    // own Lullaby.meetQuiet, so with the page closed an allowed meeting comes back at the wake time (MeetingGate).
+    private fun alertAllowed(c: Context, now: Long = System.currentTimeMillis()) = MeetingGate.alertAllowed(plan, Dnd.state(c), now) &&
+        !Lullaby.meetQuiet(c, now) && c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
 
-    private fun soundOff(c: Context, now: Long) = plan?.soundsOff(now) != false || Dnd.mutes(c, "sounds")
+    private fun soundOff(c: Context, now: Long) = MeetingGate.soundOff(plan, Dnd.state(c), now)
 
     private fun checkIntent(c: Context, step: MeetingClock.Step) = PendingIntent.getBroadcast(c, 9422 + step.ordinal,
         Intent(c, Receivers.Alarm::class.java).putExtra("meetingStep", step.name),
@@ -156,7 +163,7 @@ internal object MeetingReminders {
         if (!c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) return emptyList()
         val delivered = entries(c).mapTo(HashSet()) { it.substringAfter('|') }
         val pending = queued(c, now).mapTo(HashSet()) { it.key }
-        return MeetingClock.steps(plan, now, Remember.backgroundReady(c)).filterNot {
+        return MeetingClock.steps(plan, now, Remember.backgroundReady(c), Lullaby.meetUntil(c, now)).filterNot {
             it.key in delivered || "${it.event.key}:dismissed" in delivered || it.event.key in pending ||
                 (it.step == MeetingClock.Step.CHECKPOINT && "${it.event.key}:${MeetingClock.Step.RING.name}" in delivered)
         }
@@ -348,4 +355,14 @@ internal object MeetingReminders {
     fun detailsAllowed(info: ViewData) = info.revision == revision && WebHost.allowsMeetingDetails(info.account)
 
     fun cancelNotice(c: Context, card: Card) { c.getSystemService(NotificationManager::class.java).cancel(tag(card), NOTICE_ID) }
+}
+
+/** The meeting reminders' delivery gate with no Android in it (MeetingDndTest): the plan the page sent (its own Do Not
+ *  Disturb flags and the sleep cutoff) and the kept Do Not Disturb message (the person's choice only, Notifier.kt Dnd).
+ *  The sleep's meetings deadline is the caller's own Lullaby.meetQuiet. Each holds its own deadline; none is read for another. */
+internal object MeetingGate {
+    fun alertAllowed(plan: MeetingClock.Plan?, dnd: JSONObject?, now: Long) =
+        plan != null && !plan.alertsOff(now) && plan.quietEdge(now) == 0L && !Dnd.rule(dnd, "meetings", now)
+
+    fun soundOff(plan: MeetingClock.Plan?, dnd: JSONObject?, now: Long) = plan?.soundsOff(now) != false || Dnd.rule(dnd, "sounds", now)
 }

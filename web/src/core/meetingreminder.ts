@@ -94,15 +94,17 @@ export function timedMeeting(e: CalEvent) {
 export type ReminderEvent = { id: string; start: number; end: number; title: string; link: string | null };
 
 /** Opaque 64-bit occurrence ID. The vault's raw calendar ID and original date stay in the calendar record. */
-function occurrenceId(e: CalEvent, start: number): string {
+export function occurrenceId(e: Pick<CalEvent, "id">, start: number): string {
   const key = `${e.id}\0${start}`;
   let hash = 0xcbf29ce484222325n;
   for (let i = 0; i < key.length; i++) hash = BigInt.asUintN(64, (hash ^ BigInt(key.charCodeAt(i))) * 0x100000001b3n);
   return `mr:${hash.toString(16).padStart(16, "0")}`;
 }
 
-/** Source order is newest first. Compare equivalent date stamps across copies without changing hide keys. */
-export function reminderEvents(events: readonly CalEvent[], st: Pick<Settings, "meetHidden" | "calChoices" | "meetingTitleKeywords">, now: number): ReminderEvent[] {
+/** Source order is newest first. Compare equivalent date stamps across copies without changing hide keys.
+ *  PS 1.88 Lullaby (D3): `skip`, the meeting keys answered "okay to miss" on the open sleep (core/lullaby.ts skipNow),
+ *  drop out like hidden ones while that sleep is open. */
+export function reminderEvents(events: readonly CalEvent[], st: Pick<Settings, "meetHidden" | "calChoices" | "meetingTitleKeywords">, now: number, skip?: ReadonlySet<string>): ReminderEvent[] {
   const hidden = hiddenKeys(st.meetHidden);
   const keywords = ["preply", ...cleanMeetingTitleKeywords(st.meetingTitleKeywords).map((keyword) => keyword.toLowerCase())];
   const excluded = new Set<string>();
@@ -111,7 +113,7 @@ export function reminderEvents(events: readonly CalEvent[], st: Pick<Settings, "
     const start = Date.parse(e.start || "");
     if (!e.id || e.allDay || !(start < now + 2 * 86_400_000)) continue;
     const id = occurrenceId(e, start);
-    if (hidden.has(meetKey(e))) { excluded.add(id); byId.delete(id); continue; }
+    if (hidden.has(meetKey(e)) || skip?.has(meetKey(e))) { excluded.add(id); byId.delete(id); continue; }
     if (excluded.has(id) || calUse(st.calChoices, e.cal) !== "meeting") continue;
     const existing = byId.get(id);
     if (existing?.link) continue;
@@ -136,8 +138,9 @@ export function reminderAudio(st: ReminderFields) { return st.meetAlerts?.sSoon 
 export function reminderPlan(account: string | null, events: ReminderEvent[], st: ReminderFields, device: "mac" | "phone" | "web", now: number, autoOpen: boolean, alarmsAllowed = true) {
   const enabled = !!account && reminderOn(st) && alarmsAllowed;
   const privateMode = st.privateMode === true;
-  const alertMuted = dndMutes(st.dnd, "meetings", now, device);
-  const soundMuted = dndMutes(st.dnd, "sounds", now, device);
+  // PS 1.88 Lullaby: meeting reminders follow the meetings deadline (back at the wake time; the skip list is already out).
+  const alertMuted = dndMutes(st.dnd, "meetings", now, device, "meetings");
+  const soundMuted = dndMutes(st.dnd, "sounds", now, device, "meetings");
   const sound = reminderAudio(st) && !st.tmMuted;
   const storedVolume = st.meetingReminderVolume ?? st.tmSound;
   const volume = Number.isFinite(storedVolume) ? Math.max(0, Math.min(100, storedVolume!)) / 100 : 0.4;
@@ -148,6 +151,15 @@ export function reminderPlan(account: string | null, events: ReminderEvent[], st
   };
 }
 export type MeetingReminderPlan = ReturnType<typeof reminderPlan>;
+/** PS 1.88 Lullaby, Gate 2 round 2 (Astra 6): the plan the GrapheneOS phone keeps natively. During a sleep (quietUntil, the
+ *  meetings deadline: the wake time) it keeps the non skipped future schedule as it will be at the wake time, so the phone
+ *  can still ring a meeting at or after it with its web layer closed; the phone applies the cutoff when it delivers
+ *  (ps-gos MeetingClock quietEdge). The person's own Do Not Disturb counts as it will be at the wake time. No sleep: the
+ *  ordinary plan. The skip list is already out of `events` (reminderEvents). */
+export function phoneSleepPlan(account: string | null, events: ReminderEvent[], st: ReminderFields, now: number, alarmsAllowed: boolean, quietUntil: number) {
+  const until = quietUntil > now ? quietUntil : 0;
+  return { ...reminderPlan(account, events, st, "phone", Math.max(now, until), false, alarmsAllowed), quietUntil: until };
+}
 
 export type MeetingFire = { id: string; start: number; firedAt: number; expiresAt: number };
 export type MeetingDismiss = { id: string; start: number; dismissedAt: number };

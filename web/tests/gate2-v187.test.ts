@@ -69,7 +69,8 @@ ok("the Mac cancels a bedtime card that is withdrawn while it waits, and forgets
   assert.match(sw, /private func withdraw\(\) \{\n    want = resume\n    guard open == nil, resume == nil else \{ return \}\n    waiting\?\.cancel\(\); waiting = nil\n    finishQueue\(\)/);
   // Round 2: a card hidden for 1Password or Signal is kept apart from what the page wants, so the page's null resend
   // never cancels it; it is cleared only when shown again, answered, or replaced by another evening's card.
-  assert.match(sw, /open = nil; want = c; resume = c;/);
+  // PS 1.88: unless it was already answered and only going back into the island (review finding 3's close ordering).
+  assert.match(sw, /open = nil; m\.typing = false; m\.text = ""\n[^\n]*\n\s*if !answered\.contains\(c\.key\) \{ want = c; resume = c \}/);
   assert.match(sw, /open = c; resume = nil/);
   assert.match(sw, /if resume\?\.key != c\.key \{ resume = nil \}/);
   assert.match(read("../../mac/Sources/IslandCheckInSelfTest.swift"), /bed:comes-back-after-1password-despite-a-null-resend/);
@@ -119,12 +120,17 @@ ok("an untick on the page reaches the Mac, so tick, untick, tick within 1.2 seco
 ok("an app replaced by hand installs its own bundled web files when they are newer, and keeps a newer web update", () => {
   const m = read("../../mac/Sources/main.swift");
   const at = m.indexOf("let INSTALL_MODE = Installer.shouldRun()");
-  const block = m.slice(at, at + 1400);
+  const block = m.slice(at, at + 2400);
   assert.match(block, /if !INSTALL_MODE && !UpdatePaths\.test, let res = Bundle\.main\.resourceURL \{/);
+  // PS 1.88 Gate 2 finding 13: the copy runs off the main thread (UpdateCore.swift LaunchWeb), after Sentry recovery has
+  // started, and the web views' first load waits for it (App.loadMain, App.setupOverlay).
+  assert.match(block, /LaunchWeb\.shared\.start \{ if let line = LaunchWeb\.copyIfNewer\(bundled: bundled, to: UpdatePaths\.web\) \{ psLog\(line\) \} \}/);
+  assert.ok(m.indexOf("if !INSTALL_MODE { Sentry.recoverAtLaunch() }") < m.indexOf("LaunchWeb.shared.start {"), "Sentry recovery first");
+  assert.ok(at < m.indexOf("LaunchWeb.shared.start {"), "before the first page loads");
+  const u = read("../../mac/Sources/UpdateCore.swift");
   // No readable note on the installed files counts as older, as in the installer (Installer.swift).
-  assert.match(block, /if let b = PSVersion\.web\(at: bundled\), \(PSVersion\.web\(\)\?\.built \?\? ""\) < b\.built \{/);
-  assert.match(block, /try UpdateFiles\.installWeb\(from: bundled, to: UpdatePaths\.web\)/);
-  assert.ok(at < m.indexOf("Sentry.recoverAtLaunch()"), "before the first page loads");
+  assert.match(u, /guard let b = PSVersion\.web\(at: bundled\), \(PSVersion\.web\(at: dest\)\?\.built \?\? ""\) < b\.built else \{ return nil \}/);
+  assert.match(u, /do \{ try UpdateFiles\.installWeb\(from: bundled, to: dest\)/);
 });
 
 console.log(`\n${n} passed`);

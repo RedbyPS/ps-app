@@ -260,6 +260,7 @@ final class DndAskCard {
     RunLoop.main.add(t, forMode: .common); check = t
     // Esc closes it, only from PS's own windows (a local monitor: it never sees keys typed in other apps).
     if let l = NSEvent.addLocalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
+      guard !Protected.front else { return e }   // PS 1.88: 1Password or Signal in front: passed on, never read
       if e.keyCode == 53, self?.isOpen == true { self?.close(.closed) }
       return e
     }) { monitors.append(l) }

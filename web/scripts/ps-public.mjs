@@ -115,7 +115,7 @@ if (cmd === "show") {
   if (n.ru.length) { console.log("\n  Russian:"); n.ru.forEach((s) => console.log(`  - ${s}`)); }
   const b = bad(n);
   if (b.length) { console.log(`\nFix first: ${b.join("; ")}`); process.exit(1); }
-  if (n.en.length < 3 || n.en.length > 6) console.log(`\nNote: the What's new panel in PS is made for 3 to 6 points (these are ${n.en.length}; it shows the first 6).`);
+  if (n.en.length < 3 || n.en.length > 9) console.log(`\nNote: the What's new panel in PS is made for 3 to 9 points (these are ${n.en.length}; it shows the first 9).`);
   console.log(`\nCode: ${code(n)}${approved() ? " (already approved)" : ""}`);
   console.log("Show the developer these exact words in chat. Only after his yes: node scripts/ps-public.mjs approve " + code(n));
 } else if (cmd === "approve") {

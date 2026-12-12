@@ -10,12 +10,13 @@
 // account, the website) is left out. The same idea as the phone's menu (gos/menu.ts).
 // Pure: no React, no DOM, so tests/topmenu.test.ts checks it.
 import { ACTIVITY_FEATURE, featureAvailable } from "./features.ts";
+import { LULL_WORDS } from "./lullaby.ts";
 
 export type TopMenuId =
   | "afk" | "brief" | "endday"
   | "net" | "activity" | "mixer" | "lowpower" | "clipboard"
   | "dnd" | "second" | "screen"
-  | "tab" | "security" | "lock";
+  | "sleep" | "tab" | "security" | "lock";
 
 /** What a row does when picked. open: presses the button, the menu closes (its screen or pop-up opens). toggle: presses
  *  it, the menu stays and its switch flips. action: presses it, says it is done, then closes. moon: Do Not Disturb, a
@@ -52,6 +53,9 @@ export const TOP_MENU: readonly TopMenuItem[] = [
   { id: "second", label: "Second Computer", group: 2, kind: "open", sel: ".sc-btn[aria-haspopup]", slot: "second", was: "Second Computer" },
   // Its click opens the other Mac's screen and the Tab list steps aside, so the menu closes too (it says On while open).
   { id: "screen", label: "Remote screen", group: 2, kind: "open", sel: ".sc-btn[aria-pressed]", slot: "second", was: "Remote screen switch" },
+  // PS 1.88 Lullaby (the developer: "the menu that holds Security and Activity monitor"): Sleep opens the chooser; it says Wake up
+  // while a Lullaby sleep is open (views/Lullaby.tsx LullMenuButton, in the Tab and Lock slot that is never removed).
+  { id: "sleep", label: LULL_WORDS.button, group: 3, kind: "open", sel: ".lull-menu-btn", slot: "pskeys", was: "new in PS 1.88 (Sleep, Wake up while asleep)" },
   { id: "tab", label: "Tab overlay", group: 3, kind: "toggle", sel: ".ps-tab", slot: "pskeys", was: "Tab On / Off" },
   { id: "security", label: "Security", group: 3, kind: "open", sel: ".sec-btn", slot: "security", was: "Security (the padlock)" },
   { id: "lock", label: "Lock", group: 3, kind: "open", sel: ".ps-ovl-btn:not(.ps-tab)", slot: "pskeys", was: "Lock" },
@@ -99,6 +103,7 @@ export function rowLive(id: TopMenuId, b: RealButton | null): RowLive {
     case "dnd": case "screen": return b.pressed ? { value: TOP_MENU_WORDS.on } : {};
     case "lowpower": case "tab": return { on: !!b.pressed };
     case "security": return { dot: /\bsec-warn\b/.test(b.cls) };
+    case "sleep": return /\basleep\b/.test(b.cls) ? { label: LULL_WORDS.wakeButton } : {};
     case "second": {
       const m = /:\s*(online|offline|working)\s*$/i.exec(b.label);
       if (!m) return {};

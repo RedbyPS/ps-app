@@ -90,6 +90,18 @@ export function tickSoundDecide(a: TickAsk): TickWhy {
   if (last !== undefined && a.now - last >= 0 && a.now - last < TICK_ONCE_MS) return "again";
   return "play";
 }
+/** PS 1.88 (review finding 12): the tick sound's key behind an Undo entry, so a successful Undo forgets it (here and on the
+ *  Mac) and a quick real tick again plays. `tick`: the entry is a task's own tick (its id is the key). Otherwise only these are
+ *  ticks: a mini task's Undo "mini:<task>/<mini>" (key "<task>/<mini>") and Complete all's "all:<first>:<n>" (key
+ *  "all:<n>:<first>"). Anything else (a date moved, a delete, an edit, End day) is not a tick: null. */
+export function undoTickKey(undoId: string, tick = false): string | null {
+  if (!undoId) return null;
+  if (tick) return undoId;
+  const mini = /^mini:([^/]+\/[^/]+)$/.exec(undoId);
+  if (mini) return mini[1];
+  const all = /^all:(.+):(\d+)$/.exec(undoId);
+  return all ? `all:${all[2]}:${all[1]}` : null;
+}
 /** Write down what was decided: a play keeps its time, an untick forgets the task (its next tick is a new one). Kept small. */
 export function tickPlayed(played: Map<string, number>, key: string | null, why: TickWhy, now: number): void {
   if (!key) return;

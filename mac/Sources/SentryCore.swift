@@ -13,6 +13,14 @@ struct SentryPlanN: Equatable {
   /// Restart if not unlocked, hours after engaging (0 off; SentryRules.restartHours). Default 8. From Sleep mode's AI
   /// Sentry mode button the page sends its Sleep mode time here instead (V1.52, default 18).
   var restartH = 8
+  /// PS 1.88 Lullaby (LullSystem.swift): an AI Yes sleep's restart if not unlocked, seconds after engaging, stretched to
+  /// cover the sleep plus 4 hours (LullEngine.sentryRestartSecs; 0 is Off). Nil: restartH as always. Never from the page.
+  var restartSecs: Double?
+  /// PS 1.88 Gate 2 finding 6: Sentry mode engaged by a Lullaby sleep (AI Yes, on battery) runs with no battery stop for
+  /// that sleep only; this is the person's own battery stop it goes back to when the sleep ends (SentryRules.afterLull).
+  /// Nil: any other Sentry mode, the person's own, which keeps its own rules. Never from the page.
+  var lull: LullTie?
+  struct LullTie: Equatable { var lowStop: Bool; var lowPct: Int }
 
   static func parse(_ any: Any?) -> SentryPlanN {
     var p = SentryPlanN()
@@ -115,6 +123,17 @@ enum SentryRules {
     guard onButton else { return DimState() }
     if input || s.woke { return DimState(dark: false, woke: true) }
     return DimState(dark: true, woke: false)
+  }
+
+  /// PS 1.88 Gate 2 finding 6: the Lullaby sleep a Sentry mode was engaged for has ended. Its plan with the person's own
+  /// battery stop back and no tie to the sleep; nil for a Sentry mode the person started (it keeps its own rules).
+  static func afterLull(_ p: SentryPlanN) -> SentryPlanN? {
+    guard let t = p.lull else { return nil }
+    var q = p
+    q.lowStop = t.lowStop
+    q.lowPct = max(lowMin, min(lowMax, t.lowPct))
+    q.lull = nil
+    return q
   }
 
   /// Engaging now would stop at once, or the battery reached the stop level while engaged.

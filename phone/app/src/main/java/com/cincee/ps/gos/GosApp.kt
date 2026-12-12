@@ -17,7 +17,7 @@ class GosApp : Application(), Configuration.Provider {
         Pulse.schedule(this)
         // The sealed call schedule needs the Keystore: never on the main thread (2 Nov 2026 freeze).
         val app = this
-        Work.post { MeetingReminders.restore(app); Alarms.restore(app) }
+        Work.post { Lullaby.restore(app); MeetingReminders.restore(app); Alarms.restore(app) }   // PS 1.88: a Lullaby sleep open across a restart
         WatchService.sync(this)
         LiveService.sync(this)   // V1.59 the island and the live link (Island.kt)
         Quiet.sync(this)

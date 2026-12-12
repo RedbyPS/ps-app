@@ -14,7 +14,7 @@ import { Chevron, Collapse } from "./Accordion";
 import { MiniList, MiniToggle, miniAllDone, useMiniOpen, useSubOpenList } from "./MiniTasks";
 import "./todo.css";
 import "./today.css";
-import { playTaskTick } from "../ui/ticksfx";
+import { playTaskTick, undoneTick } from "../ui/ticksfx";
 
 const isActive = (pv: ProjectView) => !pv.p.archived && pv.p.pipeline !== "lead" && pv.p.pipeline !== "finished" && !startsLater(pv.p);
 const projectHref = (pv: ProjectView) => pv.client ? `#/client/${pv.client.id}/project/${pv.doc.id}` : "#/clients";
@@ -27,7 +27,7 @@ function softRel(iso: string) {
 
 function tick(id: string, title: string) {
   playTaskTick(id);   // PS 1.87: the Tab list's tick sound (ui/ticksfx.ts); its Undo is silent
-  void toggleTodo(id).then(() => toast(`Ticked off: ${title}`, { label: "Undo", run: () => { void toggleTodo(id); } }));
+  void toggleTodo(id).then(() => toast(`Ticked off: ${title}`, { label: "Undo", run: () => { undoneTick(id, true); void toggleTodo(id); } }));
 }
 
 /** Purple tick: Claude finished this to-do in a chat. The developer's own tick still completes it. */
@@ -52,7 +52,7 @@ function ItemPill({ i }: { i: AgendaItem }) {
 
 // Mini tasks on Today: Undo comes as a toast here (the Tab list has its own Undo button).
 const miniUndo = (id: string, title: string, run: () => void) =>
-  toast(`${id.startsWith("mini-rm:") ? "Deleted" : "Ticked off"}: ${title}`, { label: "Undo", run });
+  toast(`${id.startsWith("mini-rm:") ? "Deleted" : "Ticked off"}: ${title}`, { label: "Undo", run: () => { undoneTick(id); run(); } });
 function useTodayMini(t?: Doc<Todo>) {
   const saved = useSubOpenList();
   const fake = { id: "", ws: null, kind: "todo", author: null, updatedAt: null, data: { title: "", type: "once", done: false, order: 0 } } as unknown as Doc<Todo>;

@@ -18,6 +18,8 @@ internal object MeetingClock {
     const val RING_FOR = 45_000L
     private const val HORIZON = 2 * 86_400_000L
     private const val LAST_DATE = 253402300799999L
+    /** A sleep cutoff further ahead than this is not a real sleep (LullClock.MAX_AHEAD) and is ignored. */
+    private const val QUIET_MAX = LullClock.MAX_AHEAD
 
     data class Event(val account: String, val id: String, val start: Long, val end: Long, val link: String?) {
         val key: String = eventKey(account, id, start)
@@ -26,13 +28,16 @@ internal object MeetingClock {
 
     data class Plan(val account: String, val enabled: Boolean, val linked: Boolean, val headsUp: Boolean, val privateMode: Boolean,
                     val alertMuted: Boolean, val soundMuted: Boolean, val audioEnabled: Boolean, val dndUntil: Long,
-                    val lead: Long, val events: List<Event>) {
+                    val lead: Long, val events: List<Event>, val quietUntil: Long = 0L) {
         fun json() = JSONObject().put("version", VERSION).put("account", account).put("enabled", enabled)
             .put("linkedPhoneAlarm", linked).put("phoneHeadsUp", headsUp).put("privateMode", privateMode)
             .put("alertMuted", alertMuted).put("soundMuted", soundMuted).put("sound", audioEnabled).put("volume", if (audioEnabled) 1 else 0)
             .put("dndUntil", dndUntil).put("idleLeadMinutes", lead / MINUTE)
-            .put("events", JSONArray(events.map { it.json() }))
+            .put("events", JSONArray(events.map { it.json() })).put("quietUntil", quietUntil)
         fun alertsOff(now: Long) = alertMuted && (dndUntil == 0L || now < dndUntil)
+        /** PS 1.88 Lullaby, Gate 2 round 2 (Astra 6): the page keeps the non skipped schedule in the plan through a sleep and
+         *  names its cutoff (the wake time); nothing is delivered before it. 0 when it is past (or not a real sleep). */
+        fun quietEdge(now: Long) = quietUntil.takeIf { it > now && it <= now + QUIET_MAX } ?: 0L
         fun soundsOff(now: Long) = !audioEnabled || (soundMuted && (dndUntil == 0L || now < dndUntil))
     }
 
@@ -79,7 +84,8 @@ internal object MeetingClock {
         }.distinctBy { it.key }.sortedBy { it.start }.take(40)
         return Plan(account, m.optBoolean("enabled"), m.opt("linkedPhoneAlarm") == true, m.opt("phoneHeadsUp") == true,
             privateMode, m.optBoolean("alertMuted"), m.optBoolean("soundMuted"), m.opt("sound") == true && m.optDouble("volume", 0.0) > 0,
-            m.optLong("dndUntil").coerceAtLeast(0), m.optLong("idleLeadMinutes", 10).coerceIn(3, 60) * MINUTE, events)
+            m.optLong("dndUntil").coerceAtLeast(0), m.optLong("idleLeadMinutes", 10).coerceIn(3, 60) * MINUTE, events,
+            m.optLong("quietUntil", 0L).coerceIn(0L, LAST_DATE))
     }
 
     fun parseFire(m: JSONObject): Fire? {
@@ -102,7 +108,7 @@ internal object MeetingClock {
         plan.events.any { it.id == dismissal.id && it.start == dismissal.start }
 
     fun match(plan: Plan?, fire: Fire, now: Long): Due? {
-        if (plan == null || !plan.enabled || !plan.linked || plan.alertsOff(now) || plan.privateMode || fire.account != plan.account) return null
+        if (plan == null || !plan.enabled || !plan.linked || plan.alertsOff(now) || plan.quietEdge(now) > 0 || plan.privateMode || fire.account != plan.account) return null
         val event = plan.events.firstOrNull { it.id == fire.id && it.start == fire.start } ?: return null
         val target = event.start - plan.lead
         val headsUpAt = event.start - HEADS_UP_LEAD
@@ -113,7 +119,9 @@ internal object MeetingClock {
         return Due(event, Step.RING, fire.firedAt, fire.expiresAt)
     }
 
-    fun steps(plan: Plan?, now: Long, background: Boolean): List<Due> {
+    /** `sleepEdge`: this phone's own Lullaby meetings deadline (Lullaby.meetUntil), 0 when none. A step due before the sleep
+     *  cutoff (the plan's or this phone's, whichever is later) waits for it, and goes when its window closed meanwhile. */
+    fun steps(plan: Plan?, now: Long, background: Boolean, sleepEdge: Long = 0L): List<Due> {
         if (plan == null || !plan.enabled) return emptyList()
         val steps = mutableListOf<Due>()
         for (e in plan.events) {
@@ -124,7 +132,9 @@ internal object MeetingClock {
                 steps.add(Due(e, Step.CHECKPOINT, target, minOf(target + CHECKPOINT_SLACK, e.start - HEADS_UP_LEAD)))
             }
         }
-        return steps.filter { now < it.until && it.at < it.until && !plan.alertsOff(maxOf(now, it.at)) }.sortedBy { it.at }
+        val edge = maxOf(plan.quietEdge(now), sleepEdge)
+        return steps.map { if (it.at < edge) it.copy(at = edge) else it }
+            .filter { now < it.until && it.at < it.until && !plan.alertsOff(maxOf(now, it.at)) }.sortedBy { it.at }
     }
 
     fun keeps(plan: Plan?, step: Step, key: String, now: Long): Event? {

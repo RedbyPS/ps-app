@@ -16,6 +16,8 @@ import { unmatchedMail } from "./core/vault";
 import { homeTz, setHomeTz, tzLabel } from "./core/tz";
 import { isMeeting } from "./core/notescard";
 import { dndMutes } from "./core/dnd";
+import { meetKey, meetCardHush, skipNow } from "./core/lullaby";
+import { fitnessNow } from "./fitness/store";
 import { calendarMeetings } from "./core/meetingselect";
 import { hasNativeMeetingReminders } from "./meetingreminders";
 import { notePref, noteSoundName } from "./core/notelook";
@@ -151,14 +153,18 @@ export function startMeetAlerts(post: Post) {
     const calEvents = calendarMeetings(s);
     const prefs = meetPrefs(st);
     const home = homeTz();
+    // PS 1.88 Lullaby D3: a meeting answered "okay to miss" rings no card here either while its sleep is open.
+    const skip = skipNow(fitnessNow().prefs.sleepOpen, Date.now());
     const r = meetAlerts({
-      now: new Date(), events: calEvents, leads: leadsOf(docs), msgs: msgsOf(docs), seen, prefs: { ...prefs, soon: prefs.soon && !hasNativeMeetingReminders() },
+      now: new Date(), events: skip.size ? calEvents.filter((e) => !skip.has(meetKey(e))) : calEvents, leads: leadsOf(docs), msgs: msgsOf(docs), seen, prefs: { ...prefs, soon: prefs.soon && !hasNativeMeetingReminders() },
       homeTz: home, homeName: tzLabel(home).replace(/\s*\(.*\)$/, ""), privateMode: !!st.privateMode,
     });
     // Do Not Disturb holds meeting cards: what they are about is not marked as told, so the same cards
     // come up the moment DND ends (a restart in between loses nothing, and no names are kept anywhere).
     // A "10 minutes before" whose call is long over is not shown late (core/meetalerts.ts windows).
-    const held = dndMutes(st.dnd, "meetings", Date.now(), DEVICE) && r.cards.length > 0;
+    // PS 1.88 Lullaby: "10 minutes before" cards come back at the wake time, any other meeting card with the other alerts.
+    const hush = meetCardHush(r.cards);
+    const held = dndMutes(st.dnd, "meetings", Date.now(), DEVICE, hush) && r.cards.length > 0;
     if (!held) { seen = r.seen; saveSeen(seen); }
     const priv = !!st.privateMode;
     if (priv !== wasPrivate) { wasPrivate = priv; post({ type: "meetPrivacy", on: priv }); }
@@ -200,7 +206,7 @@ export function startMeetAlerts(post: Post) {
     // either side, and checks it with its own clock (Sources/MeetingTime.swift). Hidden meetings are left out.
     const windows = afkMeetWindows(calEvents, st.meetHidden, now);
     if (!sameWindows(sentWindows, windows)) { sentWindows = windows; post({ type: "afkMeetings", windows }); }
-    const vol = st.tmMuted || dndMutes(st.dnd, "sounds", Date.now(), DEVICE) ? 0 : (st.tmSound ?? 40) / 100;
+    const vol = st.tmMuted || dndMutes(st.dnd, "sounds", Date.now(), DEVICE, hush) ? 0 : (st.tmSound ?? 40) / 100;
     // Settings, Notifications (core/notelook.ts, V1.36): meeting sounds off, or one sound for every meeting card;
     // left on "By kind" each meaning keeps its own sound, as before. The switches per meaning above still apply.
     const look = notePref(st, "meet");

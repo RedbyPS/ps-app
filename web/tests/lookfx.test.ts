@@ -111,6 +111,24 @@ ok("sync: a colour saved on each device meanwhile is kept, a removal holds, fiel
   assert.equal(fx.island.fx, "rain");
   assert.equal(fx.island.text, "#ffd21f");
 });
+ok("sync: the same colour saved on two devices at once is one swatch, and removing it removes both copies", () => {
+  const base = { lookFx: { swatches: [{ id: "bbbb2222", c: "#1fe0ff" }] } } as any;
+  const mac = { lookFx: add(base.lookFx, "#A35BFF", "mac00001") } as any;
+  const phone = { lookFx: add(base.lookFx, "#a35bff", "phone001") } as any;
+  const out = mergeSettings(mac, phone, new Set(["lookFx"]), base) as any;
+  const shown = F.lookFx(out.lookFx).swatches;
+  assert.equal(shown.filter((x) => x.c === "#a35bff").length, 1, "the picker shows it once");
+  const visible = shown.find((x) => x.c === "#a35bff")!.id;
+  const after = F.applyLookFx(out.lookFx, { removeSwatch: visible });
+  assert.deepEqual(F.lookFx(after).swatches, [{ id: "bbbb2222", c: "#1fe0ff" }], "no second copy comes up");
+  // a swatch a newer build wrote (an id this build reads, a colour it cannot) is kept, and so are unknown fields
+  const odd = { swatches: [{ id: "newr0001", c: "oklch(70% 0.1 200)" }, { id: "aaaa1111", c: "#ff7a9c", tag: "x" }, { id: "cccc3333", c: "#FF7A9C" }] };
+  const r = F.applyLookFx(odd, { removeSwatch: "cccc3333" }) as any;
+  assert.deepEqual(r.swatches, [{ id: "newr0001", c: "oklch(70% 0.1 200)" }]);
+  const keep = F.applyLookFx(odd, { removeSwatch: "newr0001" }) as any;
+  assert.deepEqual(keep.swatches.map((x: any) => x.id), ["aaaa1111", "cccc3333"], "removing an unreadable one touches only it");
+  assert.equal(keep.swatches[0].tag, "x");
+});
 ok("sync: an older 1.86 device saving the island or the widget never touches the new colours and effects", () => {
   const server = { island: { mode: "notch" }, lookFx: { swatches: [{ id: "aaaa1111", c: "#ff7a9c" }], islandFx: "snow", islandText: "#ffffff" },
     routineWidgetColour: "#37A2F0", routineWidgetEffect: "lightning", routineWidgetText: "#ffd21f", routineWidgetBolt: "#ff2e3e" } as any;

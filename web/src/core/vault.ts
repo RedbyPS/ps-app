@@ -67,11 +67,50 @@ function limitedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Res
   if (!init?.signal) return fetch(input, { ...init, signal: limit });
   return typeof AbortSignal.any === "function" ? fetch(input, { ...init, signal: AbortSignal.any([init.signal, limit]) }) : fetch(input, init);
 }
+// PS 1.88 (endday): a request that went out with the publishable key alone, because this unlocked vault had no login at that
+// moment (opened from its saved copy, cal401), and was refused for it (PostgREST 42501 "permission denied" answers 401 or
+// 403, an owner only function 401) signs in again with the held login (ensureSession: at most every 30 s, never after the
+// server refused the login) and is sent once more with it. Before this only the sync's download and the owner only
+// functions signed in again: the 12 hour background video check, the upload of saved changes, files, devices and the
+// rest failed for good, and End day waited for a download that could never come ("Your list is still syncing").
+// A request that carried a login is never repeated here: its refusal is real and its caller decides. Sign in itself is
+// never repeated either, nor a body that can be read only once.
+// PS 1.88 Gate 2 r2 (Astra 4): a request belongs to the unlock it was sent in. The unlock and its held login are taken
+// before the first send; the retry goes only while that same unlock is still open, with a login that is that account's
+// own (checked again right before the second send). A slow refusal that lands after a lock, or after another account
+// opened, is answered as it came: one account's request is never sent again with another account's login.
+async function serverFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const account = meta, creds = authCreds;
+  const res = await limitedFetch(input, init);
+  if ((res.status !== 401 && res.status !== 403) || !account || account.local || !creds) return res;
+  const same = () => meta === account && authCreds === creds && creds.userId === account.userId;
+  if (!same()) return res;
+  if (typeof input !== "string" && !(input instanceof URL)) return res;
+  if (/\/auth\/v1\//.test(String(input))) return res;
+  const body = init?.body as { getReader?: unknown } | null | undefined;
+  if (body && typeof body.getReader === "function") return res;
+  const headers = new Headers(init?.headers);
+  if (headers.get("Authorization") !== `Bearer ${SB_KEY}`) return res;
+  if (await ensureSession() !== "ok" || !same()) return res;
+  const session = (await sb.auth.getSession().catch(() => null))?.data.session ?? null;
+  const token = session?.access_token;
+  if (!token || !same() || session!.user?.id !== account.userId || tokenOwner(token) !== account.userId) return res;
+  headers.set("Authorization", `Bearer ${token}`);
+  return limitedFetch(input, { ...init, headers });
+}
+/** The account an access token was issued to (its sub), or null when it cannot be read. */
+function tokenOwner(token: string): string | null {
+  try {
+    const part = token.split(".")[1] || "";
+    const sub = (JSON.parse(new TextDecoder().decode(C.unb64url(part))) as { sub?: unknown }).sub;
+    return typeof sub === "string" ? sub : null;
+  } catch { return null; }
+}
 
 export const sb = createClient(SB_URL, SB_KEY, {
   // PS (Mac app) keeps nothing in web storage: it signs in again from the macOS Keychain on launch.
   auth: { persistSession: import.meta.env.MODE !== "ps", autoRefreshToken: true, detectSessionInUrl: false, storageKey: authStorageKey(PROJECT) },
-  global: { fetch: limitedFetch },
+  global: { fetch: serverFetch },
   // A project shared with someone's own app keeps PS in the schema ps (core/project.ts), never in public.
   db: { schema: PROJECT.schema as "public" },
 });
@@ -161,7 +200,9 @@ async function kvSet(key: string, val: unknown, current?: () => boolean): Promis
   const db = await idb();
   if (current?.() === false) return;
   return new Promise((res, rej) => {
-    const t = db.transaction("kv", "readwrite");
+    // PS 1.88 (offline1): the unsent changes are flushed to the disk before the write counts as done (Chromium, the phone's
+    // WebView, otherwise answers before the OS has it, so a power cut or a phone crash right after could lose the last one).
+    const t = db.transaction("kv", "readwrite", key.endsWith(":outbox") ? { durability: "strict" } : undefined);
     t.objectStore("kv").put(val, key);
     t.oncomplete = () => res();
     t.onerror = () => rej(t.error);
@@ -301,6 +342,73 @@ async function signIn(login: string, password: string) {
     throw error;
   }
   return data.user!.id;
+}
+
+// PS 1.88 (cal401): the login that opened this vault, held in memory while it is unlocked (the derived login password,
+// never the passphrase or a key), so a vault that opened from its saved copy because the network was not up yet (right
+// after an update or a wake, the VPN still connecting) signs in again by itself once the server answers. Before 1.88
+// nothing did: PS on the Mac keeps no login in web storage, so every server call then went out with the publishable key
+// alone, sync stopped and the owner only functions (calendar-inbox) answered 401. Cleared by lock().
+let authCreds: { login: string; auth: string; userId: string } | null = null;
+let signingIn: Promise<"ok" | "offline" | "signedout"> | null = null;
+let signInTriedAt = 0;
+let authRefused = false;   // the server refused this login (a new passphrase elsewhere): only Lock and unlock helps
+const RESIGN_GAP_MS = 30_000;
+const fnStatus = (e: unknown) => (e as { context?: { status?: number } } | null)?.context?.status;
+/** Whether the Supabase client holds this vault's own login, signing in again with the held one when it does not (at
+ *  most every 30 seconds). force: the server just answered 401, so sign in again even with a login in hand. */
+async function ensureSession(force = false): Promise<"ok" | "offline" | "signedout"> {
+  const account = meta;
+  if (!account || account.local) return "signedout";
+  if (!navigator.onLine) return "offline";
+  const s = (await sb.auth.getSession().catch(() => null))?.data.session ?? null;
+  if (!force && s && s.user.id === account.userId) return "ok";
+  const c = authCreds;
+  if (!c || c.userId !== account.userId || authRefused) return "signedout";
+  if (!signingIn) {
+    if (Date.now() - signInTriedAt < RESIGN_GAP_MS) return force ? "signedout" : "offline";   // tried just now: not again yet
+    signInTriedAt = Date.now();
+    signingIn = (async (): Promise<"ok" | "offline" | "signedout"> => {
+      try {
+        if (await signIn(c.login, c.auth) === c.userId) return "ok";
+        await sb.auth.signOut().catch(() => {});
+      } catch (e) {
+        if (isNetworkError(e)) return "offline";
+        if (!/wrong username or passphrase/i.test((e as Error)?.message || "")) return "offline";   // a server hiccup: try again later
+      }
+      if (authCreds === c) authRefused = true;
+      return "signedout";
+    })().finally(() => { signingIn = null; });
+  }
+  const r = await signingIn;
+  if (r !== "ok" || meta !== account) return meta === account ? r : "signedout";
+  startRealtime();   // the private channel joined without a login hears nothing
+  if (roleConfirmedFor !== account.userId) void confirmRole();
+  return "ok";
+}
+const SIGNED_OUT = "Signed out on the server. Lock and unlock to reconnect.";
+/** Whether the Supabase client holds this vault's own login right now (local: getSession sends nothing). */
+async function ownLogin(): Promise<boolean> {
+  const s = (await sb.auth.getSession().catch(() => null))?.data.session ?? null;
+  return !!meta && !!s && s.user.id === meta.userId;
+}
+/** PS 1.88 (endday): null while this vault holds its own login or gets it back now (signing in again at most every 30 s);
+ *  else the existing words for a vault that is not signed in on the server. End day says this, never "still syncing",
+ *  when the download it needs cannot happen for want of a login. */
+export async function signInProblem(): Promise<string | null> {
+  if (!meta || meta.local) return null;
+  return await ensureSession() === "ok" ? null : SIGNED_OUT;
+}
+/** A change the server refused because this vault had no login: never dropped (flush). */
+class NoLogin extends Error {}
+/** An owner only edge function, only with this vault's own login: never with the publishable key alone, which the
+ *  function refuses with 401. A 401 signs in again once with the held login and asks once more. */
+async function invokeOwner(name: string, body: Record<string, unknown>): Promise<{ data: any; error: unknown }> {   // eslint-disable-line @typescript-eslint/no-explicit-any
+  const s = await ensureSession();
+  if (s !== "ok") return { data: null, error: new Error(s === "offline" ? "Offline" : "unauthorized") };
+  let r = await sb.functions.invoke(name, { body });
+  if (fnStatus(r.error) === 401 && await ensureSession(true) === "ok") r = await sb.functions.invoke(name, { body });
+  return r;
 }
 
 async function fetchKeys(userId: string): Promise<KeysRow | null> {
@@ -526,6 +634,8 @@ async function confirmRole() {
   if (!meta || !navigator.onLine) return;
   const m = meta;
   try {
+    const own = (await sb.auth.getSession())?.data.session;
+    if (!own || own.user.id !== m.userId || meta !== m) return;   // cal401: opened offline; ensureSession asks again once signed in
     const r = await fetchRole();
     const primary = r.role === "owner" && r.red;   // the database says primary owner of THIS project (any project)
     r.red = r.red && onRedProject();   // the first owner of any other project is "red" there; never the developer here
@@ -651,8 +761,9 @@ export async function unlockOnDevice(username: string, authPassword: string, kek
   let vk: CryptoKey;
   try { vk = await C.unwrapKey(kek, cached.keys.wrapped_vk, C.aad.vk); }
   catch { return unlock(username, "", { authPassword, kek }); }   // passphrase changed elsewhere: sign in properly
+  authCreds = { login, auth: authPassword, userId: cached.userId }; authRefused = false; signInTriedAt = 0;
   try { await finishUnlock(login, username.trim(), cached.userId, cached.role, cached.keys, vk, cached.red ?? cached.role === "owner"); }
-  catch (e) { emit({ status: "locked" }); throw e; }
+  catch (e) { authCreds = null; emit({ status: "locked" }); throw e; }
 }
 
 export async function unlock(username: string, passphrase: string, derived?: { authPassword: string; kek: CryptoKey }, opts: { remember?: boolean } = {}) {
@@ -700,6 +811,7 @@ export async function unlock(username: string, passphrase: string, derived?: { a
       await sb.from("user_keys").update({ wrapped_vk_prev: null }).eq("user_id", userId!);
       keys = { ...keys, wrapped_vk_prev: null };
     }
+    authCreds = { login, auth: d.authPassword, userId: userId! }; authRefused = false; signInTriedAt = 0;   // cal401: see ensureSession
     await finishUnlock(login, username.trim(), userId!, role!, keys, vk, red);
     let kekRaw = "";
     if ((ps || MOBILE_PAGE) && d.kek.extractable) { try { kekRaw = C.b64url(new Uint8Array(await crypto.subtle.exportKey("raw", d.kek))); } catch { /* not exportable */ } }
@@ -713,6 +825,7 @@ export async function unlock(username: string, passphrase: string, derived?: { a
     // account hint up to date, so any new device opens it with the passphrase alone (V1.55, writeAccountHint).
     if (passphrase && !offline) void writeAccountHint(passphrase, username.trim());
   } catch (e) {
+    if (!meta) authCreds = null;
     emit({ status: "locked" });
     throw e;
   }
@@ -966,7 +1079,7 @@ export async function setPhoneStay(on: boolean): Promise<void> {
 
 export function lock() {
   void kvDel(kSession).catch(() => {});
-  linkCreds = null; phoneDevice = null; phoneCreds = null;
+  linkCreds = null; phoneDevice = null; phoneCreds = null; authCreds = null; authRefused = false;
   stopLoops();
   VK = null; inboxPriv = null; WKS.clear(); meta = null; trustedAuthors = null; roleConfirmedFor = null;
   rows = new Map(); outbox = new Map(); undecryptable = new Set(); held.clear(); opened.clear(); saved.forget();
@@ -1536,13 +1649,17 @@ async function flush() {
     if (!batch.length) { holdTimer(); emit({ pendingCount: outbox.size, syncError: heldWords(held) }); return; }
     const kinds = new Map(batch.map((r) => [r.id, String(snap.docs.get(r.id)?.kind ?? "")]));
     let data: Row[] = [];
-    let dropped = 0;
     try {
       data = await send(batch);
     } catch (e) {
       if (!current() || isNetworkError(e)) throw e;
-      // One bad row must not block the rest: retry one by one and drop rows the server will
-      // never accept (eg edits to a client that was destroyed on another device).
+      // PS 1.88 (endday): refused with no login (serverFetch could not sign in again yet): nothing was judged, so nothing is
+      // dropped. Before, every new change in the batch was taken for a row the server would never accept (42501).
+      if (!await ownLogin()) throw new NoLogin();
+      // One bad row must not block the rest: retry one by one. PS 1.88 (offline1, the developer: a refused upload is never dropped):
+      // a row the server refuses with a login (eg edits to a client that was destroyed on another device) waits like a
+      // storage limit refusal (core/refused.ts), longer each time, and is tried again at once after the next sign in
+      // (lock() clears `held`). It stays in the outbox on disk; before, it was deleted from it and lost for good.
       for (const row of batch) {
         // Break-it 1.74: a row dropped (another device deleted the record, core/keepedits.ts staleEditGone) or replaced
         // while the ones before it were tried is never sent from this old list (it would bring a deleted record back).
@@ -1551,13 +1668,14 @@ async function flush() {
         catch (e2) {
           if (!current() || isNetworkError(e2)) throw e2;
           const code = (e2 as { code?: string }).code;
-          if ((row.workspace_id && !WKS.has(row.workspace_id)) || code === "42501" || code === "23503") { outbox.delete(row.id); dropped++; }
-          else if (isQuotaRefusal(e2)) { const h = refusedAgain(held.get(row.id), e2, Date.now()); held.set(row.id, h); console.warn(heldLog(row.id, h, Date.now())); }
+          if (code === "42501" && !await ownLogin()) throw new NoLogin();   // the login went meanwhile: keep the rest too
+          if (!current()) throw e2;   // Gate 2 r5 (Astra 1): the unlock changed during the request or the login check
+          const forGood = (row.workspace_id && !WKS.has(row.workspace_id)) || code === "42501" || code === "23503";
+          if (forGood || isQuotaRefusal(e2)) { const h = refusedAgain(held.get(row.id), e2, Date.now()); held.set(row.id, h); console.warn(heldLog(row.id, h, Date.now())); }
         }
       }
     }
     if (!current()) return;
-    if (dropped) console.warn(`vault: dropped ${dropped} change(s) the server refused`);
     for (const r of data) {
       held.delete(r.id);   // it went up: the account has room again
       const sent = outbox.get(r.id);
@@ -1577,7 +1695,8 @@ async function flush() {
     if (sendable(outbox.values(), held, Date.now()).length) scheduleFlush();
     else holdTimer();
   } catch (e) {
-    if (current()) emit({ syncError: isNetworkError(e) ? "Offline. Changes are saved on this device and will sync." : String((e as Error).message || e) });
+    const saved = "Offline. Changes are saved on this device and will sync.";
+    if (current()) emit({ syncError: e instanceof NoLogin ? (authRefused ? SIGNED_OUT : saved) : isNetworkError(e) ? saved : String((e as Error).message || e) });
   } finally {
     if (flushAccount === owner && flushAt === startedAt) flushAccount = null;
   }
@@ -1962,7 +2081,13 @@ async function pullNow(run: PullRun, finishBeforeInbox: () => void) {
   try {
     const { data: s } = await sb.auth.getSession();
     if (!current()) return;
-    if (!s.session || s.session.user.id !== account.userId) { emit({ syncError: "Signed out on the server. Lock and unlock to reconnect." }); return; }
+    if (!s.session || s.session.user.id !== account.userId) {
+      // cal401: opened from the saved copy while offline (or the login was dropped): sign in again with the held login.
+      const back = await ensureSession();
+      if (!current()) return;
+      if (back === "offline") { emit({ syncError: "Offline. Showing your saved copy." }); return; }
+      if (back !== "ok") { emit({ syncError: SIGNED_OUT }); return; }
+    }
     const { data: pd, error: pe } = await sb.rpc("vault_probe");
     if (!current()) return;
     // Older database without the probe: behave as if everything changed.
@@ -2260,7 +2385,7 @@ let gmailAskedAt = 0;
 export async function refreshGmail() {
   if (snap.status !== "unlocked" || !(snap.red || mailOnSnap(snap)) || Date.now() - gmailAskedAt < 20_000) return;
   gmailAskedAt = Date.now();
-  try { await sb.functions.invoke("gmail-inbox", { body: { op: "refresh" } }); } catch { /* the cron run catches up */ }
+  try { await invokeOwner("gmail-inbox", { op: "refresh" }); } catch { /* the cron run catches up */ }
   await sync();
 }
 
@@ -2271,8 +2396,8 @@ export async function refreshCalendar(): Promise<{ ok: boolean; lastOk: string |
   let out: Awaited<ReturnType<typeof refreshCalendar>> = { ok: false, lastOk: null };
   if (!snap.red) return out;
   try {
-    const { data, error } = await sb.functions.invoke("calendar-inbox", { body: { op: "refresh" } });
-    if (error) throw error;
+    const { data, error } = await invokeOwner("calendar-inbox", { op: "refresh" });
+    if (error) throw fnStatus(error) === 401 ? new Error("unauthorized") : error;   // cal401: a 401 reads "Sign in again", not "Could not reach Google Calendar"
     const off = data?.connected === false || data?.skipped === "not connected";
     out = { ok: !!data?.ok, lastOk: data?.lastOk ?? null, feedsCheckedAt: data?.feedsCheckedAt, connected: !off, error: data?.error };
   } catch (e) {
@@ -2299,10 +2424,10 @@ export async function linkCalendar(url: string, feed?: string): Promise<{ ok: bo
     // take the address as the usual calendar's, so it is asked first (op "feeds") and nothing is sent if it does not.
     if (feed) {
       if (!okFeedId(feed)) return { ok: false, lastOk: null, error: "Could not link" };
-      const probe = await sb.functions.invoke("calendar-inbox", { body: { op: "feeds" } });
+      const probe = await invokeOwner("calendar-inbox", { op: "feeds" });
       if (probe.error || probe.data?.feeds !== true) return { ok: false, lastOk: null, error: "The server update for more calendars is not live yet" };
     }
-    const { data, error } = await sb.functions.invoke("calendar-inbox", { body: { op: "link", url: url.trim(), ...(feed ? { feed } : {}) } });
+    const { data, error } = await invokeOwner("calendar-inbox", { op: "link", url: url.trim(), ...(feed ? { feed } : {}) });
     if (error) {
       // The function's own plain words for a refused link come back in the response body.
       const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
@@ -2321,7 +2446,7 @@ export async function refreshInstantly(): Promise<{ ok: boolean; lastOk: string 
   let out = { ok: false, lastOk: null as string | null, connected: true, error: undefined as string | undefined };
   if (!(snap.red || mailOnSnap(snap))) return { ...out, connected: false };
   try {
-    const { data, error } = await sb.functions.invoke("instantly-inbox", { body: { op: "refresh" } });
+    const { data, error } = await invokeOwner("instantly-inbox", { op: "refresh" });
     if (error) throw error;
     out = { ok: !!data?.ok, lastOk: data?.lastOk ?? null, connected: data?.skipped !== "not connected", error: data?.error };
   } catch (e) {
@@ -2336,7 +2461,7 @@ export async function refreshInstantly(): Promise<{ ok: boolean; lastOk: string 
 export async function campaignsLiveFetch(today: string, have: string): Promise<{ data: Record<string, unknown>; payload: unknown | null } | null> {
   if (snap.status !== "unlocked" || !snap.red || !inboxPriv) return null;
   try {
-    const { data, error } = await sb.functions.invoke("campaigns-live", { body: { op: "live", today, have } });
+    const { data, error } = await invokeOwner("campaigns-live", { op: "live", today, have });
     const status = (error as { context?: { status?: number } } | null)?.context?.status;
     if (error && typeof status === "number") return { data: { ok: false, error: `http ${status}` }, payload: null };
     if (error) throw error;
@@ -2430,8 +2555,10 @@ function startRealtime() {
 }
 /** PS after the Mac wakes (or a long freeze): a fresh Realtime connection and a sync now. */
 export function reconnect() {
-  if (snap.status !== "unlocked" || !rtChannel) return;
-  startRealtime();
+  if (snap.status !== "unlocked") return;
+  // PS 1.88 (offline1): every account catches up at once after a wake (the other devices' changes, then this one's
+  // outbox), not only one with a Realtime channel; the rest used to wait for the next paced look.
+  if (rtChannel) startRealtime();
   void sync();
 }
 function stopRealtime() {

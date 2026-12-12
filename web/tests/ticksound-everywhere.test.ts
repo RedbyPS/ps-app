@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   TICK_ONCE_MS, TICK_LIVE_MS, TICK_SOUNDS, cleanTickSoundLooks, nativeTickName, tickIsland, tickLive, tickPlayed, tickSoundDecide, tickSoundOf,
-  tickVolume, type TickAsk, type TickWhy,
+  tickVolume, undoTickKey, type TickAsk, type TickWhy,
 } from "../src/core/ticksound.ts";
 
 let n = 0;
@@ -147,6 +147,30 @@ ok("one function reads the setting from the vault each time and hands PS the tas
   assert.match(t, /settingsData\(vaultStore\.get\(\)\)/);
   assert.match(t, /tickSoundDecide\(/);
   assert.match(src("ui/sfx.ts"), /type: "sfx", name, vol, tick: key \?\? ""/);
+});
+// ---------- PS 1.88 (review finding 12): Undo by keyboard, the Undo button, a toast or a batch ----------
+ok("tick, Undo, tick again within the second: the last tick plays, for every kind of Undo", () => {
+  const cases: [string, boolean, string][] = [["t1", true, "t1"], ["mini:t1/s2", false, "t1/s2"], ["all:t1:3", false, "all:3:t1"]];
+  for (const [undoId, tick, key] of cases) {
+    const played = new Map<string, number>();
+    const step = (why: TickWhy, at: number, k: string | null) => { tickPlayed(played, k, why, at); return why; };
+    assert.equal(step(tickSoundDecide(ask({ key, now: T, played })), T, key), "play");
+    // the Undo goes through: what the page now does for it (ui/ticksfx.ts undoneTick)
+    const k = undoTickKey(undoId, tick);
+    assert.equal(k, key, undoId);
+    step(tickSoundDecide(ask({ key: k, now: T + 300, undo: true, played })), T + 300, k);
+    assert.equal(tickSoundDecide(ask({ key, now: T + 700, played })), "play", `${undoId}: the real tick after a quick Undo is heard`);
+  }
+});
+ok("only ticks are forgotten: a date moved, a delete, an edit or an End day Undo names no tick", () => {
+  for (const id of ["due:t1", "del:t1", "est:t1", "mini-rm:t1/s2", "res:t1:2", "clr:t1:2", "add:x", "list:p", "3f2b0c9e-1111-4222-8333-944455556666"]) assert.equal(undoTickKey(id), null, id);
+  assert.equal(undoTickKey(""), null);
+});
+ok("wired in: every Undo that takes back a tick forgets its sound key, here and on the Mac", () => {
+  assert.match(src("ui/ticksfx.ts"), /export function undoneTick\(undoId: string, tick = false\) \{\n  const k = undoTickKey\(undoId, tick\);\n  if \(k\) playTaskTick\(k, \{ undo: true \}\);/);
+  assert.match(src("views/TaskMap.tsx"), /if \(!last\.reset\) undoneTick\(last\.aware \? last\.aware\.todoId : last\.id, !last\.run\);/);
+  assert.match(src("views/Today.tsx"), /label: "Undo", run: \(\) => \{ undoneTick\(id, true\); void toggleTodo\(id\); \}/);
+  assert.match(src("views/Today.tsx"), /label: "Undo", run: \(\) => \{ undoneTick\(id\); run\(\); \}/);
 });
 ok("no dashes in the new words", () => {
   for (const p of ["ui/ticksfx.ts", "core/ticksound.ts"]) assert.doesNotMatch(src(p), /[–—]/, p);

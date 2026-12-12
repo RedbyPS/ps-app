@@ -428,7 +428,7 @@ final class TorchLight {
     }))
     // Backstop: Esc reaching any of PS's own windows while the torch is up (if the torch was not key).
     keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] e in
-      guard let self, self.open, !self.closing, e.keyCode == 53 else { return e }
+      guard !Protected.front, let self, self.open, !self.closing, e.keyCode == 53 else { return e }
       self.input("esc")
       return nil
     }

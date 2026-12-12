@@ -75,7 +75,7 @@ node -e 'const [code,name,keyword,apk,sha,size,cert,notes,hist,by]=process.argv.
 let h=[];try{h=JSON.parse(hist||"[]")}catch{}
 const bad=/[\u2013\u2014<>]/;
 if(bad.test(notes)){console.error("STOP: a long dash or HTML in the notes");process.exit(1)}
-h=(Array.isArray(h)?h:[]).filter(x=>x&&/^\d{1,3}\.\d{1,3}$/.test(String(x.version))&&Array.isArray(x.notes)&&x.notes.length>0&&x.notes.length<=6&&x.notes.every(n=>typeof n==="string"&&n.trim()&&n.length<=220&&!bad.test(n))&&!bad.test(String(x.keyword||""))).slice(0,20).map(x=>({version:String(x.version),keyword:String(x.keyword||""),notes:x.notes.map(n=>n.trim())}));
+h=(Array.isArray(h)?h:[]).filter(x=>x&&/^\d{1,3}\.\d{1,3}$/.test(String(x.version))&&Array.isArray(x.notes)&&x.notes.length>0&&x.notes.length<=9&&x.notes.every(n=>typeof n==="string"&&n.trim()&&n.length<=220&&!bad.test(n))&&!bad.test(String(x.keyword||""))).slice(0,20).map(x=>({version:String(x.version),keyword:String(x.keyword||""),notes:x.notes.map(n=>n.trim())}));
 const o={versionCode:+code,versionName:name,keyword,apk,sha256:sha,size:+size,cert,notes,released:new Date().toISOString(),channel:"gsquad",flavour:"gsquad",by};if(h.length)o.history=h;
 process.stdout.write(JSON.stringify(o,null,1))' \
   "$CODE" "$NAME" "$KEYWORD" "$FILE" "$SHA" "$SIZE" "$CERT" "$NOTES" "$HIST" "$BY" > "$OUT/gos-release/version.json"

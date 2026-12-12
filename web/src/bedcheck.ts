@@ -10,11 +10,15 @@ import type { Snapshot } from "./core/vault";
 import { vaultStore } from "./core/vault";
 import { dayLogs, settingsData } from "./core/select";
 import { saveSettings } from "./core/actions";
-import { bedCard, bedSeen, seenOf, snoozesOf, BED, type BedCard } from "./core/bedcheck";
+import { bedCard, bedMessage, bedSeen, bedSessionFor, bedShownKey, seenOf, snoozesOf, BED, type BedCard, type BedSession } from "./core/bedcheck";
 import type { DayView } from "./daycount";
 
 type Post = (m: object) => void;
 let last = "";
+/** PS 1.88: this unlock of this owner (core/bedcheck.ts bedSessionFor); the Mac drops a card from any other. */
+let session: BedSession | null = null;
+const mint = () => { const b = new Uint8Array(9); crypto.getRandomValues(b); return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join(""); };
+const ownerNow = (s: Snapshot) => (s.status === "unlocked" && s.role === "owner" && s.userId ? s.userId : null);
 
 /** The card due now for this vault and countdown view, or null. The cheap checks first: the day log is read only on the evening
  *  of a third snooze. */
@@ -33,23 +37,23 @@ export function bedCardNow(s: Snapshot, v: DayView): BedCard | null {
 
 /** From the countdown's engine on the Mac, at each look: tells the Mac when the card changes. */
 export function bedTick(s: Snapshot, v: DayView, post: Post) {
-  const card = bedCardNow(s, v);
-  const json = JSON.stringify(card);
+  session = bedSessionFor(session, ownerNow(s), mint);
+  const msg = bedMessage(session, session ? bedCardNow(s, v) : null);
+  const json = JSON.stringify(msg);
   if (json === last) return;
   last = json;
-  post({ type: "bedCheck", card });
+  post(msg);
 }
 /** The Mac's native side restarted: it hears the card again. */
 export function bedResend(s: Snapshot, v: DayView, post: Post) { last = ""; bedTick(s, v, post); }
 
-/** From the Mac's island: {type:"islandAction", action:"bedCheck", id}. "shown|<iso>": the card is on screen, marked once.
+/** From the Mac's island: {type:"islandAction", action:"bedCheck", id}. "shown|<iso>|<session>": the card is on screen, marked once.
  *  "know|<iso>" and "bed|<iso>": the card was closed by a button; nothing is saved or changed. */
 export function bedIslandAction(id: unknown) {
-  const v = typeof id === "string" ? id.slice(0, 80) : "";
-  const [act, key] = v.split("|");
-  if (act !== "shown" || !key || !Number.isFinite(Date.parse(key))) return;
   const s = vaultStore.get();
-  const account = s.userId;
-  if (s.status !== "unlocked" || s.role !== "owner" || !account) return;
+  const account = ownerNow(s);
+  // PS 1.88: only for a card sent in this unlock of this owner, never one from before a lock or from another account.
+  const key = account && session?.who === account ? bedShownKey(id, session) : null;
+  if (!account || !key) return;
   void saveSettings((cur) => (seenOf(cur?.bedLog, key) ? null : { bedLog: bedSeen(cur?.bedLog, key) }), account).catch(() => {});
 }

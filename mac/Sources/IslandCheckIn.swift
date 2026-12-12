@@ -155,6 +155,7 @@ final class IslandCheckIn {
   func open(kind: CheckInCore.Kind, card: CGSize, calm: Bool, standIn: Bool = false, content: AnyView,
             esc: @escaping () -> Void, double: @escaping () -> Void) -> Bool {
     guard !isOpen, !Protected.front else { return false }
+    OrbitIslandHub.shared.cardOpening()   // the Dynamic Orb's settings panel steps aside for a card (OrbitIsland.swift)
     let isl = Island.shared
     let now = Self.islandNow()
     if now == nil && !standIn { return false }
@@ -291,14 +292,14 @@ final class IslandCheckIn {
   // ---------- Escape, a double click anywhere, and the mouse over the card ----------
   private func pointer() {
     guard isOpen, !closing, let w = win else { return }
-    let inCard = cardRect.contains(NSEvent.mouseLocation)
+    let inCard = cardRect.contains(OrbitTest.mouse)
     if w.isKeyWindow { w.ignoresMouseEvents = false; return }
     if w.ignoresMouseEvents == inCard { w.ignoresMouseEvents = !inCard }
   }
   private func startMonitors() {
     stopMonitors()
     let key: (NSEvent) -> Void = { [weak self] e in
-      guard e.keyCode == 53, !Protected.front, let self, self.isOpen, !self.closing else { return }
+      guard !Protected.front, e.keyCode == 53, let self, self.isOpen, !self.closing else { return }
       self.onEsc()
     }
     let mouse: (NSEvent) -> Void = { [weak self] e in
@@ -306,9 +307,11 @@ final class IslandCheckIn {
       if e.type == .mouseMoved || e.type == .leftMouseDragged { self.pointer(); return }
       if e.type == .leftMouseDown, !Protected.front, CheckInCore.closesOnDoubleClick(self.kind, clicks: e.clickCount) { self.onDouble() }
     }
-    if let l = NSEvent.addLocalMonitorForEvents(matching: [.keyDown], handler: { e in key(e); return e }) { monitors.append(l) }   // never swallowed
+    if let l = NSEvent.addLocalMonitorForEvents(matching: [.keyDown], handler: { e in if !Protected.front { key(e) }; return e }) { monitors.append(l) }   // never swallowed
     // Escape in any app closes only the progress check-in; the bedtime card hears Escape only in its own yes box.
+    // PS 1.88: 1Password or Signal in front is checked here first, before the key is looked at or kept for later.
     if let g = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
+      guard !Protected.front, e.keyCode == 53 else { return }
       DispatchQueue.main.async { if let k = self?.kind, CheckInCore.closesOnEsc(k) { key(e) } }
     }) { monitors.append(g) }
     if let l = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .mouseMoved, .leftMouseDragged], handler: { e in mouse(e); return e }) { monitors.append(l) }

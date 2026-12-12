@@ -34,6 +34,10 @@ import { onSleepSquad } from "../sleepmode/squad";
 import { dayIn as listDay } from "../core/alarmlist";
 import { taskMapActions } from "./TaskMap";
 import { AlarmOnce } from "./AlarmOnce";
+import { LULL_WORDS, fill, lullOpen } from "../core/lullaby";
+import { sleepPressed } from "../sleepmode/lullaby";
+import { LullabyHost } from "./Lullaby";
+import { gosPost } from "../gos/bridge";
 import "./sleepmode.css";
 
 const hm = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
@@ -83,9 +87,16 @@ export function SleepRow({ standalone, where }: { standalone?: boolean; where?: 
   const onBreak = fresh && !!o!.brk && !s.here && !s.woke;
   // V1.41: a Wake up pressed here hides the row at once (s.woke, s.choose), whether or not the vault write has landed yet.
   const elsewhere = fresh && !o!.brk && !o!.paused && !s.here && !s.woke && !s.choose;
+  // PS 1.88 Lullaby: while one is open (any device) the row says until when, and its button is Wake up.
+  const lull = lullOpen(o, Date.now());
   const body = (
     <span className="slp-row">
-      {onBreak ? (
+      {lull && !s.here && !s.woke && !s.choose ? (
+        <span className="slp-away">
+          <span className="slp-away-t">{BED}<span>{fill(LULL_WORDS.asleepUntil, { time: hm(Date.parse(lull.until)) })}</span></span>
+          <button type="button" className="slp-wake-btn" onClick={(e) => { sfx.click(); sleepPressed(e.currentTarget); }}>{LULL_WORDS.wakeButton}</button>
+        </span>
+      ) : onBreak ? (
         <span className="slp-away">
           <span className="slp-away-t">{BED}<span>On a break, back to sleep at {hm(Date.parse(o!.brk!.until))}</span></span>
           <button type="button" className="slp-wake-btn" onClick={() => { sfx.drop(); void breakBack(); }}>Back to sleep</button>
@@ -97,11 +108,11 @@ export function SleepRow({ standalone, where }: { standalone?: boolean; where?: 
           <button type="button" className="slp-wake-btn" onClick={() => { sfx.click(); void wokeUp(); }}>Wake up</button>
         </span>
       ) : (
-        <button type="button" className={`slp-btn${s.asking ? " busy" : ""}`} onClick={() => { sfx.drop(); void goToSleep(); }}
+        <button type="button" className={`slp-btn${s.asking ? " busy" : ""}`} onClick={(e) => { sfx.drop(); sleepPressed(e.currentTarget); }}
           onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); sfx.click(); openSleepSettings(); }}
-          aria-label="Sleep mode" data-tip="Sleep mode" data-tip-line="A calm clock, your alarms, and your sleep logged when you wake up. Right click for its settings.">
+          aria-label={LULL_WORDS.button} data-tip={LULL_WORDS.button} data-tip-line={LULL_WORDS.tipLine}>
           <span className="slp-icon">{BED}<span className="slp-z" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span></span>
-          <span>Sleep</span>
+          <span>{LULL_WORDS.button}</span>
         </button>
       )}
       {where !== "thumb" && <button type="button" className="slp-pen" aria-label="Sleep mode settings" title="Sleep mode settings" onClick={() => { sfx.click(); openSleepSettings(); }}>{PENCIL}</button>}
@@ -202,6 +213,7 @@ export function SleepHost() {
       {choose && <SleepChooser />}
       {ask && o?.brk && <BreakAsk until={Date.parse(o.brk.until)} />}
       {s.note && <SleepNote text={s.note} />}
+      <LullabyHost post={WHERE === "phone" ? gosPost : null} />
     </>
   );
 }

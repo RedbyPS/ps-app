@@ -18,7 +18,17 @@ final class AssistLinkFake: AssistLinkBackend {
   var checks = 0
   var stored: [(AssistPick, String)] = []
   var verified: [AssistPick] = []
-  func checkLogins(_ done: @escaping ([AssistPick]) -> Void) { checks += 1; let l = logins; DispatchQueue.main.async { done(l) } }
+  /// PS 1.88: with `slowSecond`, the first sign in is found at once and the whole check takes longer than the card waits.
+  var slowSecond = false
+  func checkLogins(each: @escaping (AssistPick) -> Void, _ done: @escaping ([AssistPick]) -> Void) {
+    checks += 1; let l = logins
+    if slowSecond, let first = l.first {
+      DispatchQueue.main.async { each(first) }
+      DispatchQueue.main.asyncAfter(deadline: .now() + AssistLinkRules.checkWait + 1.5) { done(l) }
+      return
+    }
+    DispatchQueue.main.async { done(l) }
+  }
   func store(_ p: AssistPick, key: String, _ done: @escaping (Bool) -> Void) { stored.append((p, key)); let ok = storeOK; DispatchQueue.main.async { done(ok) } }
   func verify(_ p: AssistPick, _ done: @escaping (Bool) -> Void) { verified.append(p); let ok = verifyOK; DispatchQueue.main.async { done(ok) } }
 }
@@ -83,6 +93,10 @@ enum AssistLinkSelfTest {
                 r.append(("key-held-until-pick", L.testPending))
                 r.append(("escape-closes-and-forgets", L.escape() && !L.isUp && !L.testPending))
                 r.append(("escape-unused-when-closed", !L.escape()))
+                // PS 1.88 (review finding 2): the way back is still playing; 1Password or Signal now ends it at once.
+                Protected.simulate(front: true, signal: true)
+                r.append(("way-back-ends-at-once-for-1password-or-signal", !L.testTearing && L.log.last == "hidden"))
+                Protected.simulate(front: false, signal: false)
                 L.open(nil, volume: 0) { true }
                 later(0.15) {
                   L.submitted(KEY)
@@ -100,7 +114,17 @@ enum AssistLinkSelfTest {
                       L.event(.retry)
                       r.append(("try-again-paste-step", L.flow.step == .paste))
                       _ = L.escape()
-                      finish()
+                      // PS 1.88 (review finding 8): Claude found at once, the Codex check slower than the card waits.
+                      fake.logins = [.claude]; fake.slowSecond = true
+                      later(0.5) {
+                        L.open(nil, volume: 0) { true }
+                        later(AssistLinkRules.checkWait + 0.4) {
+                          r.append(("slow-second-check-still-offers-the-sign-in-found", L.flow.step == .found && L.flow.found == [.claude]))
+                          _ = L.escape()
+                          fake.slowSecond = false
+                          later(1.6) { finish() }   // the slow fake's late answer lands on a closed card and is ignored
+                        }
+                      }
                     }
                   }
                 }

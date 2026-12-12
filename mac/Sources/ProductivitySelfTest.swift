@@ -11,7 +11,8 @@ import WebKit
 // four false). Each: the list's buttons, nothing popping up, Settings > Productivity (four rows, explainer, On or Off, the demo
 // closed), Edit then Add panel (the two pieces offered only while On), Map (Block task time, Add event) and a task's editor
 // (Next action). OPT IN: from Off, Settings On for Plan Today and Smart views puts no button on screen, Add panel offers it, a
-// real click adds it, Off removes it and its tile. WHATSNEW: a 1.87 build with no notes after 1.86 and after 1.85.
+// real click adds it, Off removes it and its tile. WHATSNEW: an update from 1.87, 1.86 and 1.85 shows only this build's own
+// approved notes (none until approved) and records this version (see the WHATSNEW part below).
 // Real mouse events into the parked overlay. Pictures: prod-<red|stranger>-*.png.
 extension SelfTest {
   static func productivityCheck(_ a: App, _ dir: String, _ done: @escaping () -> Void) {
@@ -380,12 +381,23 @@ extension SelfTest {
       next()
     }
 
-    // ---------- WHATSNEW: the 1.87 build with its approved notes, after 1.86 and after 1.85 ----------
-    // The developer approved six 1.87 lines (9 Dec 2026). An update from 1.85 or 1.86 shows the panel with ONLY the 1.87 block
-    // (ps-version.json listFrom: never the 1.86 feature lines), and "Got it" records 1.87 here and synced.
+    // ---------- WHATSNEW: an update to this build from 1.87, 1.86 and 1.85 ----------
+    // PS 1.88 (ps-version.json listFrom "1.88"): an update from 1.85, 1.86 or 1.87 lists ONLY this build's own approved
+    // notes, never an older version's lines. Whether those notes are approved yet is read from the web files this test
+    // copy runs (the What's new record vite.config.ts bundles: its notes stay empty until the developer approves the words), so the
+    // checks hold before and after approval. Approved: the panel shows those lines and nothing older, and Got it records
+    // the version. Not approved: no panel at all (no older notes either), and the version is recorded as handled at once
+    // (views/WhatsNew.tsx). Either way this device's marker and the synced one (a looks patch) say this version.
     var wn: [(String, Bool)] = []
-    let oldLines = ["See what fits before the end of your day", "Reserve time for a task or add an event in Map", "Pick up a task with the next step you wrote down", "Keep useful task filters within reach", "V1.86", "V1.85"]
-    for from in ["1.86", "1.85"] {
+    let cur = runningWebVersion()
+    let approved = bundledNotes(cur)
+    // Older versions' lines (1.86 and 1.87, ps-notes.json), and any version heading other than this one.
+    let oldLines = ["See what fits before the end of your day", "Reserve time for a task or add an event in Map", "Pick up a task with the next step you wrote down",
+                    "Keep useful task filters within reach", "stay off until you turn them on in Settings", "paste your key, then choose which one it is",
+                    "add rain, snow or lightning", "Every tick now plays the tick sound", "show your last, quickest and average time", "third snooze of the evening"]
+    let curTag = cur.replacingOccurrences(of: ".", with: "")
+    notes.append("whatsnew.build=\(cur) approved=\(approved.map { "\($0.count) lines" } ?? "no record found")")
+    for from in ["1.87", "1.86", "1.85"] {
       step { next in
         setState("untouched")
         edit { j, docs in
@@ -404,11 +416,17 @@ extension SelfTest {
               js("(function(){var c=document.querySelector('.wn-card');return JSON.stringify({wn:!!c,title:c?(c.querySelector('#wn-title')||c).textContent.slice(0,80):'',text:c?c.textContent:''})})()") { v in
                 let s = obj(v)
                 let tag = from.replacingOccurrences(of: ".", with: "")
+                let shown = s["wn"] as? Bool == true
                 let title = s["title"] as? String ?? "", text = s["text"] as? String ?? ""
-                wn.append(("from-\(tag)-panel-shows-187", s["wn"] as? Bool == true && title.contains("V1.87")))
-                wn.append(("from-\(tag)-only-187-lines", s["wn"] as? Bool == true && text.contains("third snooze of the evening") && !oldLines.contains { text.contains($0) }))
-                notes.append("whatsnew.from\(from)=\(s["wn"] ?? "nil") \(title)")
-                if s["wn"] as? Bool == true { print("WHATSNEW 187 PANEL (from \(from)):", text.prefix(900)) }
+                let heads = Set((try? NSRegularExpression(pattern: #"V\d+\.\d+"#)).map { rx in
+                  rx.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range, in: text).map { String(text[$0]) } }
+                } ?? [])
+                let own = approved ?? []
+                wn.append(("from-\(tag)-panel-only-if-approved", approved != nil && shown == !own.isEmpty && (!shown || title.contains("V\(cur)"))))
+                wn.append(("from-\(tag)-only-\(curTag)-lines", !oldLines.contains { text.contains($0) } && heads.subtracting(["V\(cur)"]).isEmpty
+                           && own.allSatisfy { !shown || text.contains(String($0.prefix(40))) }))
+                notes.append("whatsnew.from\(from)=\(shown) \(title) heads=\(heads.sorted())")
+                if shown { print("WHATSNEW PANEL (from \(from)):", text.prefix(900)) }
                 pic("whatsnew-from-\(from)") {
                   js("(function(){var b=document.querySelector('.wn-card button');if(b)b.click();return !!b})()") { _ in
                     later(1.5) {
@@ -416,9 +434,10 @@ extension SelfTest {
                         let t = obj(v2)
                         // Recorded as handled (views/WhatsNew.tsx record): this device's own marker, and the synced one
                         // sent to the main page as a looks patch.
-                        let sent = a.testRaw.suffix(from: min(raw0, a.testRaw.count)).contains { $0.contains("\"type\":\"looks\"") && $0.contains("\"whatsNewSeen\":\"1.87\"") }
-                        wn.append(("from-\(tag)-got-it-records", t["wn"] as? Bool == false && t["seen"] as? String == "1.87" && sent))
-                        notes.append("whatsnew.from\(from).seen=\(t["seen"] ?? "nil") sent=\(sent)")
+                        let sentRaw = a.testRaw.suffix(from: min(raw0, a.testRaw.count)).filter { $0.contains("whatsNewSeen") }
+                        let sent = sentRaw.contains { $0.contains("\"type\":\"looks\"") && $0.contains("\"whatsNewSeen\":\"\(cur)\"") }
+                        wn.append(("from-\(tag)-records-\(curTag)", t["wn"] as? Bool == false && t["seen"] as? String == cur && sent))
+                        notes.append("whatsnew.from\(from).seen=\(t["seen"] ?? "nil") sent=\(sent) raws=\(sentRaw.map { $0.prefix(120) })")
                         next()
                       }
                     }
@@ -433,7 +452,7 @@ extension SelfTest {
 
     func finish() {
       print("PRODUCTIVITY 187 CHECK (\(who)):", r.map { "\($0.0)=\($0.1 ? "ok" : "FAIL")" }.joined(separator: " "))
-      print("WHATSNEW 187 CHECK (\(who)):", wn.map { "\($0.0)=\($0.1 ? "ok" : "FAIL")" }.joined(separator: " "))
+      print("WHATSNEW CHECK (\(who)):", wn.map { "\($0.0)=\($0.1 ? "ok" : "FAIL")" }.joined(separator: " "))
       print("PRODUCTIVITY 187 NOTES:", notes.joined(separator: " | "))
       a.lastState = keep; a.pushState()
       later(0.6, done)
@@ -443,5 +462,29 @@ extension SelfTest {
       print("PRODUCTIVITY 187 START:", (v as? String) ?? "error \(String(describing: e))", "state=\(keep != nil)", "frame=\(a.panel.frame)", "visible=\(a.panel.isVisible)")
       run(0)
     }
+  }
+
+  /// The version of the web files this test copy runs (their ps-version.json, written by build.sh), else the app's own.
+  static func runningWebVersion() -> String {
+    if let d = FileManager.default.contents(atPath: webRoot().appendingPathComponent("ps-version.json").path),
+       let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let v = j["version"] as? String, !v.isEmpty { return v }
+    return Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+  }
+
+  /// This build's own What's new lines as the web files carry them (vite.config.ts psWhatsNew: version, keyword, notes,
+  /// the notes empty until the developer approved those exact words): [] not approved, nil when no record for `version` is found.
+  static func bundledNotes(_ version: String) -> [String]? {
+    let dir = webRoot().appendingPathComponent("assets", isDirectory: true)
+    let v = NSRegularExpression.escapedPattern(for: version)
+    let str = #""(?:[^"\\]|\\.)*""#
+    guard !version.isEmpty, let rx = try? NSRegularExpression(pattern: #"\{"?version"?:""# + v + #"","?keyword"?:"# + str + #","?notes"?:(\[(?:[^\]"]|"# + str + #")*\])"#),
+          let files = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return nil }
+    for f in files.sorted() where f.hasSuffix(".js") {
+      guard let s = try? String(contentsOf: dir.appendingPathComponent(f), encoding: .utf8),
+            let m = rx.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)), let r = Range(m.range(at: 1), in: s),
+            let arr = try? JSONSerialization.jsonObject(with: Data(s[r].utf8)) as? [String] else { continue }
+      return arr
+    }
+    return nil
   }
 }

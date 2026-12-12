@@ -79,6 +79,10 @@ final class SafePeek {
   private(set) var testPassed = 0
   /// Self test: what the last hold did.
   private(set) var lastHold: SafePeekCore.HoldAction?
+  /// Self test only: whether the app in front holds Secure Input, in place of asking macOS. A test copy runs on the developer's
+  /// real Mac, whose front app can really hold it (the lock screen did during the 1.88 run on 11 Dec 2026), so the
+  /// simulated "stuck in the background" hold would wait for a front holder that is not part of the test.
+  var testFrontHolds: Bool?
   private let postQ = DispatchQueue(label: "ps.safepeek.post", qos: .userInteractive)
 
   func start() {
@@ -279,7 +283,7 @@ final class SafePeek {
           return
         }
         // An old background registration can still receive a press before the front holder is observed.
-        if self.secureStuck, let front = self.foreground, SecureInputWatch.isHolder(front.pid) { return }
+        if self.secureStuck, let front = self.foreground, self.frontHolds(front.pid) { return }
         self.held(app)
       }
       RunLoop.main.add(timer!, forMode: .common)
@@ -332,6 +336,11 @@ final class SafePeek {
     case .nothing:
       if app.sleepUp { app.showOverlay() }   // it refuses and logs why (Wake up first)
     }
+  }
+
+  private func frontHolds(_ pid: Int32) -> Bool {
+    if app?.selfTest == true, let t = testFrontHolds { return t }
+    return SecureInputWatch.isHolder(pid)
   }
 
   /// Tab held for the hold time: the same as the keyboard tap does over any other app.

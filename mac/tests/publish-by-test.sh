@@ -44,4 +44,12 @@ web '{"version":"1.60","name":"V1.60","keyword":"Test","by":"red","shared":true}
 PS_HISTORY='[{"version":"1.59","keyword":"T","notes":["One."],"by":"jan","shared":true},{"version":"1.58","keyword":"U","notes":["Two."]}]' pub
 check history-by "$(node -e 'const o=require(process.argv[1]);const p=JSON.parse(Buffer.from(o.signed,"base64"));process.stdout.write(p.history.map(h=>h.by||"-").join(","))' "$T/out/ps-update.json")" "jan,-"
 
+# PS 1.88: nine approved lines (UpdateCore.maxNotes) stay in the signed note, and a nine line earlier version stays in its history.
+web '{"version":"1.88","name":"V1.88","keyword":"Test","by":"red","shared":true}'
+NINE="$(printf 'Line %s.\n' 1 2 3 4 5 6 7 8 9)"
+PS_NOTES="$NINE" PS_HISTORY='[{"version":"1.87","keyword":"T","notes":["1.","2.","3.","4.","5.","6.","7.","8.","9."]}]' pub
+check nine-notes-runs $? 0
+check nine-notes-kept "$(field notes)" '["Line 1.","Line 2.","Line 3.","Line 4.","Line 5.","Line 6.","Line 7.","Line 8.","Line 9."]'
+check nine-history-kept "$(node -e 'const o=require(process.argv[1]);const p=JSON.parse(Buffer.from(o.signed,"base64"));process.stdout.write(String((p.history||[]).map(h=>h.notes.length)))' "$T/out/ps-update.json")" 9
+
 [ "$FAILS" = 0 ] && echo "publish-by: all ok" || { echo "publish-by: $FAILS FAILED"; cat "$T/log"; exit 1; }

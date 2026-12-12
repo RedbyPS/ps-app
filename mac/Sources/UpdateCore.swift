@@ -527,7 +527,8 @@ struct UpdateManifest: Equatable {
                           by: by, shared: by == nil ? nil : (p["shared"] as? Bool) ?? true, channel: channel)
   }
   /// The earlier versions' notes (V1.52): a real version, plain lines, no long dash or HTML. A malformed block is
-  /// left out whole; one per version, newest first, at most 20. Valid long lines are shortened for display.
+  /// left out whole; one per version, newest first, at most 20, each with at most `maxNotes` lines. Valid long lines are
+  /// shortened for display.
   static func cleanHistory(_ x: Any?) -> [NoteBlock] {
     var seen = Set<String>(), out: [NoteBlock] = []
     for e in ((x as? [Any]) ?? []) {
@@ -540,7 +541,7 @@ struct UpdateManifest: Equatable {
       let kw = (o["keyword"] as? String).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
       guard kw.rangeOfCharacter(from: bad) == nil else { continue }
       seen.insert(v)
-      out.append(NoteBlock(version: v, keyword: String(kw.prefix(30)), notes: lines.prefix(6).map(shortenNote), by: PSVersion.byName(o["by"]) == nil ? nil : o["by"] as? String))
+      out.append(NoteBlock(version: v, keyword: String(kw.prefix(30)), notes: lines.prefix(maxNotes).map(shortenNote), by: PSVersion.byName(o["by"]) == nil ? nil : o["by"] as? String))
     }
     return Array(out.sorted { PSVersion.hundredths($0.version) > PSVersion.hundredths($1.version) }.prefix(20))
   }
@@ -555,10 +556,14 @@ struct UpdateManifest: Equatable {
       && !blocks.contains(where: { $0.version == h.version }) { blocks.append(h) }
     return blocks.sorted { PSVersion.hundredths($0.version) > PSVersion.hundredths($1.version) }
   }
-  /// Patch notes as the gear menu shows them: at most 6 plain lines, each within a 220 UTF-16 unit budget.
+  /// The most lines one version's notes may have on the Mac (the update card, the gear menu). PS 1.88: nine (the developer approved
+  /// nine 1.88 lines; at six the three Dynamic Orb lines never showed). The card grows with them and then scrolls inside
+  /// (ui/update.html), so no line is ever cut.
+  static let maxNotes = 9
+  /// Patch notes as the gear menu shows them: at most `maxNotes` plain lines, each within a 220 UTF-16 unit budget.
   static func cleanNotes(_ x: Any?) -> [String] {
     ((x as? [Any]) ?? []).compactMap { $0 as? String }.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-      .filter { !$0.isEmpty }.prefix(6).map(shortenNote)
+      .filter { !$0.isEmpty }.prefix(maxNotes).map(shortenNote)
   }
 
   private static func shortenNote(_ line: String) -> String {
@@ -731,6 +736,10 @@ enum UpdateFiles {
 
   /// Installs a web build like install-web.sh: every file but index.html first (old hashed files
   /// stay so an open page never breaks), then index.html in one rename.
+  /// PS 1.88 (review finding 4): the version notes (version.json, which says these files are current, and ps-version.json)
+  /// go in only after index.html, so a copy cut short (PS quit, the disk full) never leaves a new note over old pages: the
+  /// next launch or update sees the older note and copies again.
+  static let webNotes = ["ps-version.json", "version.json"]   // in this order; version.json last
   static func installWeb(from src: URL, to dest: URL) throws {
     let fm = FileManager.default
     try fm.createDirectory(at: dest, withIntermediateDirectories: true)
@@ -738,7 +747,7 @@ enum UpdateFiles {
     let e = fm.enumerator(at: src, includingPropertiesForKeys: [.isDirectoryKey])
     while let u = e?.nextObject() as? URL {
       let rel = String(u.standardizedFileURL.path.dropFirst(src.standardizedFileURL.path.count + 1))
-      if rel == "index.html" { continue }
+      if rel == "index.html" || webNotes.contains(rel) { continue }
       let to = dest.appendingPathComponent(rel)
       if (try? u.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { try fm.createDirectory(at: to, withIntermediateDirectories: true); continue }
       let tmp = to.deletingLastPathComponent().appendingPathComponent(".\(to.lastPathComponent).new")
@@ -750,7 +759,49 @@ enum UpdateFiles {
     try? fm.removeItem(at: tmp)
     try fm.copyItem(at: src.appendingPathComponent("index.html"), to: tmp)
     guard rename(tmp.path, dest.appendingPathComponent("index.html").path) == 0 else { throw UpdateError("could not place index.html") }
+    for n in webNotes where fm.fileExists(atPath: src.appendingPathComponent(n).path) {
+      let to = dest.appendingPathComponent(n), t = dest.appendingPathComponent(".\(n).new")
+      try? fm.removeItem(at: t)
+      try fm.copyItem(at: src.appendingPathComponent(n), to: t)
+      guard rename(t.path, to.path) == 0 else { throw UpdateError("could not place \(n)") }
+    }
     try? stripQuarantine(dest)
+  }
+}
+
+// MARK: - PS 1.88 Gate 2 finding 13: the launch time web copy, off the main thread
+
+/// A PS.app replaced by hand copies its newer bundled web files into Application Support at launch (main.swift). That
+/// copy runs on its own background queue, after Sentry recovery has started, so slow or failing storage never holds the
+/// launch, the app's event loop or the crash recovery lock. Only the web views' first load waits for it (whenReady).
+final class LaunchWeb {
+  static let shared = LaunchWeb()
+  /// The copy has not finished yet (main thread).
+  private(set) var pending = false
+  private var waiting: [() -> Void] = []
+  private let q: DispatchQueue
+  init(queue: DispatchQueue = DispatchQueue(label: "ps.launch-web", qos: .userInitiated)) { q = queue }
+  /// Main thread. `work` runs on the background queue; whenReady waits until it returns.
+  func start(_ work: @escaping () -> Void) {
+    pending = true
+    q.async {
+      work()
+      DispatchQueue.main.async { [self] in
+        pending = false
+        let w = waiting; waiting = []
+        w.forEach { $0() }
+      }
+    }
+  }
+  /// Main thread: `f` now when no copy is pending, else once it finished (in the order asked).
+  func whenReady(_ f: @escaping () -> Void) { if pending { waiting.append(f) } else { f() } }
+
+  /// The installer's rule (no readable note counts as older): the bundled files go in only when they were built later,
+  /// so a newer web only update that came after this app is kept. Any thread. Returns the line for the log, nil: nothing.
+  static func copyIfNewer(bundled: URL, to dest: URL) -> String? {
+    guard let b = PSVersion.web(at: bundled), (PSVersion.web(at: dest)?.built ?? "") < b.built else { return nil }
+    do { try UpdateFiles.installWeb(from: bundled, to: dest); return "PS launch: bundled web \(b.built) replaced the older installed one" }
+    catch { return "PS launch: bundled web not installed: \(error)" }
   }
 }
 

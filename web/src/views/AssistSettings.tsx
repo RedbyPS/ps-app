@@ -10,7 +10,7 @@ import { LINK_WORDS } from "../core/assistlink";
 import { canUndo, squadListText, type FrEntry, type SquadRow } from "../core/featreq";
 import { groupById, type GroupId } from "../core/settingsindex";
 import { toast } from "../ui/kit";
-import { askProviderOffer, askStatus, assistOn, decideProviderOffer, installBridge, installLeave, linkProvider, removeKey, requestList, setProviderModel, setProviderOrder, testProvider, undoRequest, useAssist, type ExternalAi, type ProviderModel } from "../assist";
+import { askProviderOffer, askStatus, assistOn, closeLink, decideProviderOffer, installBridge, installLeave, linkProvider, removeKey, requestList, setProviderModel, setProviderOrder, testProvider, undoRequest, useAssist, type ExternalAi, type ProviderModel } from "../assist";
 import { Choice } from "./TaskMap";
 import { SetRow } from "./SettingsScreen";
 import type { RowProps } from "./SettingsScreen";
@@ -28,7 +28,8 @@ const save = (patch: { on?: boolean; pop?: boolean }, cur: unknown) => void save
 
 export function AssistOnRow({ e }: RowProps) {
   const v = useVault(), cur = settingsData(v).assistant;
-  return <SetRow e={e} right={<Seg label={e.name} on={assistPrefs(cur).on} ready={v.status === "unlocked"} set={(on) => save({ on }, cur)} />} />;
+  // PS 1.88 (review finding 7): Off also puts a Connect card still up back into the island.
+  return <SetRow e={e} right={<Seg label={e.name} on={assistPrefs(cur).on} ready={v.status === "unlocked"} set={(on) => { save({ on }, cur); if (!on) closeLink(); }} />} />;
 }
 export function AssistPopRow({ e }: RowProps) {
   const v = useVault(), cur = settingsData(v).assistant;
@@ -48,6 +49,8 @@ function ModelChoice({ pick, value }: { pick: ExternalAi; value: ProviderModel }
 
 function Provider({ pick }: { pick: AiPick }) {
   const a = useAssist();
+  useVault();   // re-drawn when the assistant's switch changes
+  const on = assistOn();   // PS 1.88 (review finding 7): Link only while the assistant is On
   const prov = a.status?.providers[pick], chosen = (a.status?.pick ?? "apple") === pick;
   const profile = pick === "apple" ? null : a.status?.models?.[pick];
   return (
@@ -65,7 +68,7 @@ function Provider({ pick }: { pick: AiPick }) {
       {pick !== "apple" && <>
         <p className="as-note">{W.sendsTo[pick]}</p>
         <div className="as-acts">
-          <button type="button" className="as-go" onClick={() => { sfx.click(); linkProvider(pick); }}>Link at the Island</button>
+          <button type="button" className="as-go" disabled={!on} onClick={() => { if (!on) return; sfx.click(); linkProvider(pick); }}>Link at the Island</button>
           {prov?.how === "key" && <button type="button" className="as-sec quiet" onClick={() => removeKey(pick)}>{W.remove}</button>}
         </div>
         {profile && <ModelChoice key={JSON.stringify(profile)} pick={pick} value={profile} />}

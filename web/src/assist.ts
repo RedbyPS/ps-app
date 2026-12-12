@@ -21,7 +21,7 @@ import { squadRecNow } from "./squad/engine";
 import { sendRequest, deleteRequest } from "./squad/featreqhub";
 import { assistSound } from "./ui/sfx";
 import { ASSIST_FEATURE, ASSIST_WORDS, PAGE_WAIT_MS, walkModeFor, CHANGEABLE, PICKS, TOOLS, assistPrefs, assistRoute, cleanSay, closestFor, confirmButtons, digest, islandMsg, outsideGuideFor, recheck, simplePlan, type AiPick, type IslandState, type Match, type Plan, type Via } from "./core/assist";
-import { leaveClass, leaveMs, linkMessage } from "./core/assistlink";
+import { LINK_CLOSE, leaveClass, leaveMs, linkMessage } from "./core/assistlink";
 import { buildWalk, nextTimeLine, startWalk, walkSay, walkStep, type Effect, type Mode, type WalkState } from "./core/assistwalk";
 import { afterSend, buildRequest, canUndo, cleanEntries, due, hold, retryable, undo, UNDO_MS, type FrEntry } from "./core/featreq";
 import { settingById, type Ctx } from "./core/settingsindex";
@@ -378,8 +378,11 @@ export const testProvider = (pick: AiPick) => psPost({ type: "assist:test", pick
 /** Connect Claude or Codex at the Mac's island (PS 1.87, core/assistlink.ts). `away`: from the Tab list's task, the list goes first. */
 export const linkProvider = (pick?: ExternalAi, away = false) => {
   const st = settingsData(vaultStore.get());
-  psPost(linkMessage({ pick, vol: st.tmMuted ? 0 : (st.tmSound ?? 40) / 100, away, reduce: reduceNow() }));
+  const m = linkMessage({ pick, vol: st.tmMuted ? 0 : (st.tmSound ?? 40) / 100, away, reduce: reduceNow(), on: assistOn() });
+  if (m) psPost(m);
 };
+/** PS 1.88: the assistant was switched Off here: a Connect card still up goes back into the island. */
+export const closeLink = () => { if (PS) psPost(LINK_CLOSE); };
 /** The Mac calls this on the list's page once it has said yes to Connect: the list lifts away while its window fades, then
  *  the island opens. The class goes again by itself (and the Mac clears it whenever the list shows). */
 export function installLeave(): () => void {

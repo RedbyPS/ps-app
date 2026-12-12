@@ -446,5 +446,18 @@
    "Progress check ins now grow out of the island and show your last, quickest and average time for the task.",
    "If you keep going to bed late, PS checks in after your third snooze of the evening."
   ]
+ },
+ "1.88": {
+  "en": [
+   "Sleep now has two modes: Sleep keeps your screen as it is, and Sleep mode with Night light shows your full screen clock.",
+   "Choose how long to sleep or when to wake, and PS asks about any meetings in that time.",
+   "While you sleep, PS mutes your Mac and goes quiet on your phone, then puts your sound back when you wake.",
+   "Outside Travel mode, a restart timer that would go off while you sleep now waits until four hours after you wake.",
+   "Tell PS that AI is working and your Mac stays awake through the night, even if the power goes.",
+   "Wake up shows how long you slept, with your average and recent nights.",
+   "Dynamic Orb: a small circle with a branch for each AI chat on your Mac. Orange is working, green is done and red needs an answer. Click a chat to jump to it.",
+   "Hold it for 1 second to move it, or tuck it into the Dynamic Island. Its settings bloom out of the island with your own colours and six layouts.",
+   "Right click it for History and search your recent chats. Names and states only, and nothing leaves this Mac."
+  ]
  }
 }

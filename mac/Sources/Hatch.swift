@@ -427,10 +427,12 @@ final class Hatch: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private func startEsc() {
     guard monitors.isEmpty, !Protected.front else { return }
     if let l = NSEvent.addLocalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
+      guard !Protected.front else { return e }   // PS 1.88: 1Password or Signal in front: passed on, never read
       if e.keyCode == 53, self?.escapable == true { self?.skip() }
       return e   // never swallowed: the same Esc still backs out of the Tab list (EscAlways.swift)
     }) { monitors.append(l) }
     if let g = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
+      guard !Protected.front else { return }   // PS 1.88: 1Password or Signal in front: dropped at once, never read
       if e.keyCode == 53 { DispatchQueue.main.async { if self?.escapable == true && !Protected.front { self?.skip() } } }
     }) { monitors.append(g) }
   }

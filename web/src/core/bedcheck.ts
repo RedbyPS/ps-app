@@ -41,8 +41,11 @@ export const BED = {
   toMs: 8 * 3_600_000,
 } as const;
 
-/** One evening: c, when its end of day was ended (ms); n, how many times it was snoozed; s, the check-in showed. */
-export interface BedNight { c?: number; n?: number; s?: 1 }
+/** One evening: c, when its end of day was ended (ms); n, how many times it was snoozed; s, the check-in showed; u (PS 1.88), the
+ *  closes an Undo of End day took back, so no copy of the log brings one back (review finding 10). */
+export interface BedNight { c?: number; n?: number; s?: 1; u?: number[] }
+/** How many undone closes a night remembers. */
+const UNDONE_KEEP = 4;
 /** Keyed by the end of day (ISO), the same key as settings.cdAns.end. */
 export type BedLog = Record<string, BedNight>;
 
@@ -59,8 +62,10 @@ export function cleanBedLog(v: unknown): BedLog {
     if (!okKey(k) || !x || typeof x !== "object" || Array.isArray(x)) continue;
     const o = x as Record<string, unknown>;
     const night: BedNight & Record<string, unknown> = { ...o };
-    delete night.c; delete night.n; delete night.s;
-    if (okTs(o.c)) night.c = Math.round(o.c);
+    delete night.c; delete night.n; delete night.s; delete night.u;
+    const u = Array.isArray(o.u) ? [...new Set(o.u.filter(okTs).map(Math.round))].slice(-UNDONE_KEEP) : [];
+    if (u.length) night.u = u;
+    if (okTs(o.c) && !u.includes(Math.round(o.c))) night.c = Math.round(o.c);   // a close an Undo took back stays gone
     if (typeof o.n === "number" && Number.isFinite(o.n) && o.n > 0) night.n = Math.min(99, Math.round(o.n));
     if (o.s === 1 || o.s === true) night.s = 1;
     out[new Date(Date.parse(k)).toISOString()] = night;
@@ -81,7 +86,10 @@ export function mergeBedLog(a: unknown, b: unknown): BedLog {
     const p = out[k];
     if (!p) { out[k] = q; continue; }
     const m: BedNight = { ...q, ...p };
-    if (p.c !== undefined || q.c !== undefined) m.c = Math.min(p.c ?? Infinity, q.c ?? Infinity);
+    const u = [...new Set([...(q.u ?? []), ...(p.u ?? [])])].sort((i, j) => i - j).slice(-UNDONE_KEEP);
+    if (u.length) m.u = u; else delete m.u;
+    const cs = [p.c, q.c].filter((c): c is number => c !== undefined && !u.includes(c));
+    if (cs.length) m.c = Math.min(...cs); else delete m.c;
     if (p.n !== undefined || q.n !== undefined) m.n = Math.max(p.n ?? 0, q.n ?? 0);
     if (p.s || q.s) m.s = 1;
     out[k] = m;
@@ -101,6 +109,16 @@ export function bedClose(log: unknown, key: string, at: number): BedLog {
   const l = cleanBedLog(log), k = iso(key);
   if (!k || !okTs(at) || l[k]?.c !== undefined) return l;
   return prune({ ...l, [k]: { ...l[k], c: Math.round(at) } });
+}
+/** PS 1.88 (review finding 10): Undo of End day takes back the close that End day wrote (`at`), and only that one: snoozes, the
+ *  shown mark and a close made elsewhere stay. It is remembered as undone, so an older copy of the log never brings it back. */
+export function bedUnclose(log: unknown, key: string, at: number): BedLog {
+  const l = cleanBedLog(log), k = iso(key);
+  if (!k || !okTs(at)) return l;
+  const at0 = Math.round(at), night: BedNight = { ...l[k] };
+  night.u = [...new Set([...(night.u ?? []), at0])].sort((i, j) => i - j).slice(-UNDONE_KEEP);
+  if (night.c === at0) delete night.c;
+  return prune({ ...l, [k]: night });
 }
 /** The check-in showed for the end of day `key`. */
 export function bedSeen(log: unknown, key: string): BedLog {
@@ -216,4 +234,31 @@ export function bedCard(i: BedIn): BedCard | null {
   const key = new Date(tonight).toISOString();
   return { key, title: BED_WORDS.title, line: BED_WORDS.line(lateWords(s.avgMin), s.nights), know: BED_WORDS.know, bed: BED_WORDS.bed,
     type: BED_WORDS.type, hint: BED_WORDS.hint, nights: s.nights, avgMin: Math.round(s.avgMin) };
+}
+
+// ---------- PS 1.88 (review finding 3): the card belongs to one unlock of one owner ----------
+/** One unlock of one owner account: a random id the Mac gets with every bedtime message, and the cards sent in it. A lock,
+ *  a client account or another account ends it; the next unlock starts a new one. */
+export interface BedSession { who: string; sid: string; keys: string[] }
+/** The session for who is in the vault now (`who`: the owner's account while unlocked, else null). */
+export function bedSessionFor(cur: BedSession | null, who: string | null, mint: () => string): BedSession | null {
+  if (!who) return null;
+  return cur && cur.who === who ? cur : { who, sid: mint(), keys: [] };
+}
+/** What the Mac hears. No session (locked, a client, signed out): drop, so it takes away any card at once, on screen,
+ *  waiting or held for 1Password or Signal. A session: the card (or none) with its session id; a new id means a new owner or
+ *  a new unlock, and the Mac drops whatever it had from before. */
+export function bedMessage(ses: BedSession | null, card: BedCard | null): { type: "bedCheck"; card: (BedCard & { sid: string }) | null; sid?: string; drop?: true } {
+  if (!ses) return { type: "bedCheck", card: null, drop: true };
+  if (card && !ses.keys.includes(card.key)) ses.keys = [...ses.keys, card.key].slice(-8);
+  return { type: "bedCheck", card: card ? { ...card, sid: ses.sid } : null, sid: ses.sid };
+}
+/** The Mac's "shown|<end of day>|<session>": the end of day to mark shown, only for a card sent in this session (an older
+ *  Mac sends no session id: the card must still have been sent in this one). Anything else: null, nothing saved. */
+export function bedShownKey(id: unknown, ses: BedSession | null): string | null {
+  const v = typeof id === "string" ? id.slice(0, 120) : "";
+  const [act, key, sid] = v.split("|");
+  if (act !== "shown" || !key || !Number.isFinite(Date.parse(key)) || !ses) return null;
+  if (sid !== undefined && sid !== ses.sid) return null;
+  return ses.keys.includes(key) ? key : null;
 }

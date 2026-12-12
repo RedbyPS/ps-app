@@ -464,4 +464,17 @@ ok("the analogue face keeps the room too") {
   return SleepRules.dialPoints(width: W, height: H, size: 300, sides: SleepRules.sentrySide) <= W - 2 * SleepRules.sentrySide
     && SleepRules.dialPoints(width: W, height: H, size: 100) == SleepRules.dialPoints(width: W, height: H, size: 100, sides: SleepRules.sentrySide)
 }
+// PS 1.88 Gate 2 round 2 finding 7: an unattended Night light screen gives the Mac's sound back at the Lullaby wake time.
+ok("Sleep quiet: a Lullaby wake time passing gives the sound back for the rest of that screen, an ordinary screen keeps it") {
+  var g = SleepRules.QuietGate()
+  let open = g.quiet(wanted: true, generation: 1, lullSoundBack: false)          // the Night light screen opens
+  var other = SleepRules.QuietGate()
+  let alarmOnly = other.quiet(wanted: false, generation: 1, lullSoundBack: true)   // an alarm with Sleep mode off: never quiet
+  let atWake = g.quiet(wanted: true, generation: 1, lullSoundBack: true)         // the wake time passed, nobody pressed Wake up
+  let plusFour = g.quiet(wanted: true, generation: 1, lullSoundBack: false)      // 4 h later the page closes the sleep: still back
+  let next = g.quiet(wanted: true, generation: 2, lullSoundBack: false)          // the next night's screen is quiet again
+  var plain = SleepRules.QuietGate()                                             // Sleep mode with no Lullaby sleep
+  let ordinary = (0..<3).allSatisfy { _ in plain.quiet(wanted: true, generation: 7, lullSoundBack: false) }
+  return open && !alarmOnly && !atWake && !plusFour && next && ordinary
+}
 print("\n\(n) passed")

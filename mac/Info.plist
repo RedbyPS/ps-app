@@ -15,7 +15,7 @@
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
-  <key>NSAppleEventsUsageDescription</key><string>Lets the AirPods button hand play, pause and volume back to Spotify or Music. It only talks to those two apps, and only when you click it.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Lets the AirPods button hand play, pause and volume back to Spotify or Music, and lets the Dynamic Orb bring a chat's tab in the CLI app forward or launch a closed chat in the CLI app. Only when you click.</string>
   <key>NSCalendarsFullAccessUsageDescription</key><string>Shows your meetings from the Calendar app in the Meetings panel and meeting alerts. It only reads: it never adds, changes or deletes an event. Your meetings are kept encrypted in your own vault, so your other devices see them too.</string>
   <key>NSCalendarsUsageDescription</key><string>Shows your meetings from the Calendar app in the Meetings panel and meeting alerts. It only reads: it never adds, changes or deletes an event. Your meetings are kept encrypted in your own vault, so your other devices see them too.</string>
   <key>NSMicrophoneUsageDescription</key><string>Two uses, each only when you press its button. Speak your tasks: PS listens only while you hold the microphone button or until Stop, turns your words into text on this Mac and never saves the sound. Screen recording: PS records your voice from the microphone you pick, into a file on your Mac, when you press Record. Nothing is recorded or sent until then.</string>

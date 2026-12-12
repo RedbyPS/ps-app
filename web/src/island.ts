@@ -40,6 +40,7 @@ import { asleepNames, lowPower } from "./core/lowpower.ts";
 import { dayIsland, dayIslandAction } from "./daycount";
 import { landDayNow } from "./clients/clientsday";
 import { bedIslandAction } from "./bedcheck";
+import { lullIslandAction, lullWokeAction } from "./sleepmode/lullaby";
 import { TE_FEATURE, TE_KIND, allDone, foldTime } from "./core/timeest";
 import { taskTimes, type TaskTimes } from "./core/checkin";
 import { localProgressClock, progressAskPatch } from "./core/islandprogress";
@@ -262,6 +263,9 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
   if (m.action === "dayEnd" || m.action === "dayRem") { dayIslandAction(m.action, m.id); return true; }
   // PS 1.87 the bedtime check-in out of the island (ps-mac BedCheck.swift): shown (marked once), or closed by a button (nothing changes).
   if (m.action === "bedCheck") { bedIslandAction(m.id); return true; }
+  // PS 1.88 Lullaby: the island's chooser (go|<json>, cancel, setup) and its wake card (shown|id, closed|id).
+  if (m.action === "lull") { lullIslandAction(m.id); return true; }
+  if (m.action === "lullWoke") { lullWokeAction(m.id); return true; }
   // PS 1.65 Low power mode: the leaf card's Wake everything.
   if (m.action === "lowPowerWake") { lowPower.wakeAll(); return true; }
   // PS 1.80 the grey bar's and the island's menus (ps-mac IslandGhostBar.swift): Turn on, Turn off, Turn off and hide the

@@ -132,6 +132,7 @@ function route(): "demo" | "join" | "join-owner" | "app" | "overlay" | "campaign
     return "app";
   }
   if (import.meta.env.DEV && p === "/dev-alarm-once") { void import("./dev/alarmonce-fake").then((f) => f.startAlarmOnceFake()); return "app"; }   // Just tomorrow with made up alarms (src/dev/alarmonce-fake.ts)
+  if (import.meta.env.DEV && p === "/dev-lullaby") { void import("./dev/lullaby-fake").then((f) => f.startLullabyFake()); return "app"; }   // PS 1.88 Lullaby with made up meetings and nights (src/dev/lullaby-fake.ts)
   if (import.meta.env.DEV && p === "/dev-expics") return "expics";
   if (import.meta.env.DEV && p === "/dev-activity") return "activity-dev";
   if (p === "/demo") return "demo";
