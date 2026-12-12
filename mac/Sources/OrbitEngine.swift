@@ -45,7 +45,7 @@ extension OrbLayout {
 
 /// One chat as the orb draws it: a name, a state, and its springs.
 final class OrbPill {
-  let id: String
+  var id: String
   var title: String
   /// Where it runs ("Claude Code", "Codex", "Orca", "Terminal"), and where a click opens it when that is known.
   var source: String
@@ -271,11 +271,20 @@ final class OrbitEngine {
   var lineK: CGFloat { CGFloat(min(1, max(0, lk.x))) }
   var curveK: CGFloat { CGFloat(min(1, max(0, curv.x))) }
   private func safe(_ p: CGPoint) -> CGPoint { OrbGeo.safeCircle(p, radius: R0, zones: zones, air: layout.clearance) }
+  private func settingsRingSpot(near p: CGPoint) -> CGPoint? {
+    guard settingsOpen, layout == .ring,
+          let spot = OrbGeo.ringPreviewSpot(near: p, boxes: open.map { OrbBox(id: $0.id, w: $0.natural.width, h: $0.natural.height) },
+                                            radius: R0, length: CGFloat(prefs.branch), zones: zones),
+          hypot(spot.x - p.x, spot.y - p.y) > 1 else { return nil }
+    return spot
+  }
 
   // MARK: - Dots circle slowly
 
   /// How far round the dots are now (radians). It only counts while the layout is Dots.
-  var orbit: Double { layout == .dots && !free.custom ? orbitBase + (orbitPaused ? 0 : (now - orbitSince) * dotSpeedNow) : 0 }
+  /// Dots too many for their ring hang as a still column (OrbGeo.arrange): nothing circles then.
+  private var dotColumn = false
+  var orbit: Double { layout == .dots && !free.custom && !dotColumn ? orbitBase + (orbitPaused ? 0 : (now - orbitSince) * dotSpeedNow) : 0 }
   /// Radians a second the dots circle at now (slow on a calm Mac).
   var dotSpeedNow: Double { OrbGeo.dotSpeed(calm: calm) }
   /// The speed changed (calm came or went): the dots carry on from exactly where they are.
@@ -284,7 +293,7 @@ final class OrbitEngine {
     orbitBase += (now - orbitSince) * OrbGeo.dotSpeed(calm: was); orbitSince = now
   }
   /// True while the dots are circling by themselves: the scene moves them without asking for frames.
-  var orbiting: Bool { layout == .dots && shown && !docked && !orbitPaused && !tucked && !fanOff && !free.custom }
+  var orbiting: Bool { layout == .dots && shown && !docked && !orbitPaused && !tucked && !fanOff && !free.custom && !dotColumn }
   private func pauseOrbit() { guard !orbitPaused else { return }; orbitBase = orbit; orbitPaused = true }
   private func resumeOrbit() { guard orbitPaused else { return }; orbitSince = now; orbitPaused = false }
   private func turned(_ ox: Double, _ oy: Double, by a: Double) -> (Double, Double) { a == 0 ? (ox, oy) : (ox * cos(a) - oy * sin(a), ox * sin(a) + oy * cos(a)) }
@@ -305,6 +314,7 @@ final class OrbitEngine {
     let boxes = list.map { OrbBox(id: $0.id, w: $0.w, h: $0.h) }
     guard let res = OrbGeo.arrange(layout, boxes, center: c, r: R0, len: CGFloat(prefs.branch), zones: zones, card: card.vis ? card.rect : nil) else { return }
     if res.chipRight != chipRight { chipRight = res.chipRight; for p in list { p.version += 1 } }
+    dotColumn = layout == .dots && res.horiz == true
     if !free.custom, let k = kept, res.items.contains(where: { k.place($0.id) != nil }) {
       // kept from before PS restarted: the arrangement comes back round the circle where it is now (1.88 orbpersist)
       free.restore(res.items.map { (id: $0.id, x: $0.cx - c.x, y: $0.cy - c.y, w: $0.w, h: $0.h) }, from: k, now: now)
@@ -429,6 +439,7 @@ final class OrbitEngine {
     return OrbGeo.bestSpot(radius: R0, zones: zones, air: layout.clearance)
   }
   private func keepSpot() {
+    guard !settingsOpen || home == nil else { return }
     let s = OrbGeo.spot(for: CGPoint(x: x, y: y), zones: zones)
     let tuckedIn = docked || parkedOut                    // out only because the island is away still counts as tucked in
     if prefs.lastSpot != s || prefs.docked != tuckedIn { prefs.lastSpot = s; prefs.docked = tuckedIn; save() }
@@ -503,16 +514,19 @@ final class OrbitEngine {
   }
 
   /// Dropped on the island (or chosen from its menu): the chats fold in, it shrinks and glides into the island.
-  func dock(now t: Double) {
+  func dock(now t: Double, remember: Bool = true) {
     at(t)
     guard !docked, shown, let p = OrbGeo.dockPoint(zones) else { return }
     dismissCard(quiet: true, tip: false); hint.s.t = 0
-    prefs.dockHintSeen = true
-    firstRun = firstRun.next(.docked, tipSeen: true)
-    if lastPos == nil { lastPos = CGPoint(x: x, y: y) }
-    if let lp = lastPos { prefs.lastSpot = OrbGeo.spot(for: lp, zones: zones) }
+    if remember {
+      prefs.dockHintSeen = true
+      firstRun = firstRun.next(.docked, tipSeen: true)
+      if lastPos == nil { lastPos = CGPoint(x: x, y: y) }
+      if let lp = lastPos { prefs.lastSpot = OrbGeo.spot(for: lp, zones: zones) }
+    }
     retractAll(); travel.on = false
-    docked = true; prefs.docked = true; save()
+    docked = true; prefs.docked = true
+    if remember { save() }
     pressAt = nil; launching = false; trail = false
     dockK.tune(210, 21); dockK.t = 1; press.t = 1
     var arrived = false, taken = false
@@ -625,7 +639,7 @@ final class OrbitEngine {
     } else {
       guard parkedOut else { return }
       parkedOut = false
-      if shown, mode == .idle || mode == .glide, OrbGeo.dockPoint(zones) != nil { dock(now: now) }
+      if shown, mode == .idle || mode == .glide, OrbGeo.dockPoint(zones) != nil { dock(now: now, remember: !settingsOpen) }
       else if !shown { docked = true; mode = .docked; refresh() }
     }
     dirty = true
@@ -659,6 +673,18 @@ final class OrbitEngine {
   }
 
   // MARK: - the chats
+
+  func migrateChats(_ aliases: [String: String]) {
+    kept = kept?.rekey(aliases)
+    for old in aliases.keys.sorted() {
+      guard let id = aliases[old] else { continue }
+      free.rekey(old, to: id, now: now)
+      if pillHold?.id == old { pillHold = nil; draggingPill = false }
+      if let p = pill(old), pill(id) == nil { p.id = id }
+      if activeId == old { activeId = id }
+    }
+    keepFree()
+  }
 
   /// The feed's chats now. New ones draw on, changed ones change, missing ones fold away; then it shows or hides by the rule.
   func setChats(_ list: [Chat], now t: Double) {
@@ -770,6 +796,7 @@ final class OrbitEngine {
         if cx != 0 || cy != 0 { c.ox.wake(); c.oy.wake() }
       }
     }
+    if free.custom || kept != nil { exitFree() }
     layoutWas = morph.x > 0.5 ? layout : layoutWas
     layout = l
     orbitBase = 0; orbitSince = now; orbitPaused = false
@@ -784,28 +811,37 @@ final class OrbitEngine {
     if l != .grid { gcA.t = 0 }
     needLayout = false
     if shown && !docked {
-      let s = safe(CGPoint(x: x, y: y))
-      if hypot(s.x - x, s.y - y) > 1 && mode == .idle { glideTo(s, carry: false) } else { layoutPills(stagger: true) }
+      let p = restPos
+      let ring = settingsRingSpot(near: p)
+      let s = ring ?? safe(p)
+      if hypot(s.x - p.x, s.y - p.y) > 1, mode == .idle || (mode == .glide && !launching) {
+        if settingsOpen, home == nil { home = p }
+        glideTo(s, carry: false)
+      } else { layoutPills(stagger: true) }
     }
     dirty = true
   }
 
-  /// The settings panel opened or closed: while it is open the orb steps aside and the chats keep clear of it.
-  func settings(open isOpen: Bool, now t: Double) {
+  /// Use the panel's live frame as it opens and resizes, and give the orb its old place back on close.
+  func settings(panel: OrbRect?, now t: Double) {
     at(t)
-    guard isOpen != settingsOpen else { return }
-    settingsOpen = isOpen
-    if isOpen {
-      dismissCard(quiet: true, tip: true); hint.s.t = 0
-      let panel = OrbGeo.settingsPanel(zones)
+    if let panel {
+      if !settingsOpen { dismissCard(quiet: true, tip: true); hint.s.t = 0 }
+      settingsOpen = true
       zones.extra = [panel.inflate(14)]
-      if shown, mode == .idle || mode == .glide {
-        if let a = OrbGeo.aside(from: restPos, radius: R0, panel: panel, zones: zones) { home = restPos; glideTo(a, carry: false) } else { layoutPills() }
+      if shown, mode == .idle || (mode == .glide && !launching) {
+        let p = restPos
+        if let a = settingsRingSpot(near: p) ?? OrbGeo.aside(from: p, radius: R0, panel: panel, zones: zones) {
+          if home == nil { home = p }
+          glideTo(a, carry: false)
+        } else { layoutPills() }
       }
     } else {
+      guard settingsOpen else { return }
+      settingsOpen = false
       zones.extra = []
       if fanOff { fanOff = false }
-      if shown, mode == .idle {
+      if shown, mode == .idle || (mode == .glide && !launching) {
         if let h = home { glideTo(safe(h), carry: false) } else { layoutPills(); fanOut() }
       }
       home = nil
@@ -1045,7 +1081,10 @@ final class OrbitEngine {
       return cardHot(card.kind, CGSize(width: r.w, height: r.h)).contains { $0.contains(local) } ? .cardClose : .card
     }
     if orbOn, shown, hypot(p.x - x, p.y - y) <= max(rr, 12) + 3 { return .orb }
-    for c in pills.reversed() where !c.closing && c.visible && c.pop.x > 0.6 && c.hitRect.inflate(layout == .dots ? 9 : 0).contains(p) { return .pill(c.id) }
+    let under = pills.filter { !$0.closing && $0.visible && $0.pop.x > 0.6 && $0.hitRect.inflate(layout == .dots ? 9 : 0).contains(p) }
+    // Dots get a bigger target than they look: where two targets meet, the dot nearest the point wins (Astra 1.89 finding 5)
+    if layout == .dots, let c = under.min(by: { hypot($0.hitRect.midX - p.x, $0.hitRect.midY - p.y) < hypot($1.hitRect.midX - p.x, $1.hitRect.midY - p.y) }) { return .pill(c.id) }
+    if let c = under.last { return .pill(c.id) }
     return .none
   }
 
@@ -1062,7 +1101,12 @@ final class OrbitEngine {
       needLayout = false
       if shown {
         if card.vis { placeCard() }
-        layoutPills()
+        if mode == .idle, let s = settingsRingSpot(near: restPos) {
+          if home == nil { home = restPos }
+          glideTo(s, carry: false)
+        } else {
+          layoutPills()
+        }
         if mode == .idle {
           let s = safe(CGPoint(x: x, y: y))
           if hypot(s.x - x, s.y - y) > 1 { glideTo(s, carry: false) }

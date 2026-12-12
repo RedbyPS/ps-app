@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 // Run: bash tests/orbit-island-test.sh. The Dynamic Orb's island side (Sources/OrbitIslandCore.swift): the prototype's springs,
-// where the orb docks, the bubble beside the island, the orb going in, the ways out, the settings bloom, the colours, the
+// where the orb docks, the bubble inside the island, the orb going in, the ways out, the settings bloom, the colours, the
 // layouts and the sounds. Pure values only.
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool) { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)") } }
@@ -47,24 +47,31 @@ do {
      !C.receives(was: false, 0.84) && C.receives(was: false, 0.85) && C.receives(was: true, 0.6) && !C.receives(was: true, 0.49))
 }
 
-// 3. the bubble beside the island
+// 3. the embedded geometry and the route shared by the island's clicks and hover
 do {
-  let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
-  let pill = CGRect(x: 591, y: 44, width: 330, height: 34), notch = CGRect(x: 606, y: 0, width: 300, height: 68)
-  let p = C.bubble(C.BubbleIn(island: pill, home: pill, rowTop: 0, rowH: 34, screen: screen))!
-  ok("pill island: the bubble sits left of it, on the row's middle, a small gap away", p.side == -1 && near(p.centre.y, pill.midY) && near(p.centre.x + p.d / 2 + C.bubbleGap, pill.minX) && p.d == 30)
-  let q = C.bubble(C.BubbleIn(island: notch, home: notch, rowTop: 38, rowH: 30, screen: screen))!
-  ok("notch island: beside the body under the notch, never up in the menu bar", q.side == -1 && near(q.centre.y, 53) && q.centre.y - q.d / 2 >= 38 && q.d == 26)
-  let edge = CGRect(x: 6, y: 300, width: 330, height: 34)
-  let e = C.bubble(C.BubbleIn(island: edge, home: edge, rowTop: 0, rowH: 34, screen: screen))!
-  ok("an island moved to the left edge: the bubble goes to its right side, still on screen", e.side == 1 && e.centre.x - e.d / 2 >= edge.maxX && e.centre.x + e.d / 2 < screen.maxX)
-  let alone = C.bubble(C.BubbleIn(island: nil, home: pill, rowTop: 0, rowH: 34, screen: screen))!
-  ok("the island has nothing to show: the bubble waits alone where the island rests", alone.side == 0 && near(alone.centre.x, pill.midX) && near(alone.centre.y, pill.midY))
-  ok("hidden (off, away, full screen, 1Password or Signal, a card out): no bubble", C.bubble(C.BubbleIn(island: pill, home: pill, rowTop: 0, rowH: 34, screen: screen, hidden: true)) == nil)
-  let open = CGRect(x: 556, y: 44, width: 400, height: 120)
-  let o = C.bubble(C.BubbleIn(island: open, home: pill, rowTop: 0, rowH: 34, screen: screen))!
-  ok("the island opens wider: the bubble rides its edge and never sits on it", o.centre.x + o.d / 2 < open.minX && near(o.centre.y, p.centre.y))
-  ok("sizes: the bubble a little under the row, the orb inside it as in the prototype (20 in 32)", C.bubbleSize(row: 28) == 24 && C.bubbleSize(row: 60) == 30 && C.blobSize(bubble: 30) == 19 && C.blobSize(bubble: 24) == 15)
+  let pill = CGRect(x: 591, y: 44, width: 330, height: 34)
+  let p = C.bubble(in: pill, padding: 12)!
+  ok("pill: the bubble sits inside the existing leading padding, centred on the row", pill.contains(p.rect) && near(p.rect.minX, pill.minX + 12) && near(p.centre.y, pill.midY) && p.d == 24)
+  ok("the content starts after the circle and normal gap", near(pill.minX + 12 + p.leadingSpace, p.rect.maxX + 6) && p.leadingSpace == 30)
+  let compact = CGRect(x: 6, y: 300, width: 270, height: 28)
+  let c = C.bubble(in: compact, padding: 10)!
+  ok("moved compact pill: stays inside the left edge, with a smaller ring", compact.contains(c.rect) && c.rect.minX == 16 && c.d == 21 && C.blobSize(bubble: c.d) == 13)
+  let notchBody = CGRect(x: 606, y: 38, width: 300, height: 30)
+  let q = C.bubble(in: notchBody, padding: 14)!
+  ok("Drop notch: the bubble fits in the body below the menu bar", notchBody.contains(q.rect) && q.d == 22 && near(q.centre.y, 53))
+  let openRow = CGRect(x: 556, y: 50, width: 400, height: 34)
+  let o = C.bubble(in: openRow, padding: 16)!
+  ok("open island: the dock stays at the leading edge of the content", openRow.contains(o.rect) && near(o.rect.minX, openRow.minX + 16))
+  ok("a closed notch look without a body has no circle outside its island", C.bubble(in: .zero, padding: 12) == nil)
+  ok("no orb: the island keeps the pointer over its original area", C.pointerTarget(p.centre, insideIsland: true, bubble: nil, protectedFront: false) == .island)
+  ok("on the orb: only the orb gets the press and hover-opening is suppressed", C.pointerTarget(p.centre, insideIsland: true, bubble: p, protectedFront: false) == .orb)
+  let rim = CGPoint(x: p.rect.maxX, y: p.centre.y)
+  let next = CGPoint(x: p.rect.maxX + 0.1, y: p.centre.y)
+  let corner = CGPoint(x: p.rect.minX + 0.25, y: p.rect.minY + 0.25)
+  ok("the visible rim is interactive", C.pointerTarget(rim, insideIsland: true, bubble: p, protectedFront: false) == .orb)
+  ok("just outside the circle and in the bounding square corners: normal island hover and click", [next, corner].allSatisfy { C.pointerTarget($0, insideIsland: true, bubble: p, protectedFront: false) == .island })
+  ok("outside the island: the pointer still passes through", C.pointerTarget(p.centre, insideIsland: false, bubble: p, protectedFront: false) == .outside)
+  ok("in front of 1Password or Signal: the orb never receives the pointer even if the island can show", C.pointerTarget(p.centre, insideIsland: true, bubble: p, protectedFront: true) == .island)
   let s1 = C.pull(8, 0), s2 = C.pull(0, 60), s3 = C.pull(900, 0)
   ok("pulled, it stretches after the pointer: half way at first, then less, never far", near(s1.x, 4) && s2.y > 8 && s2.y < 30 && near(s3.x, 46) && C.pull(0, 0).x == 0)
   ok("a press that moves past 16 points is a drag", C.dragStart == 16)
@@ -191,10 +198,10 @@ do {
   let screen = CGSize(width: 1512, height: 982)
   for (name, isl, top, bottom) in [("notch", CGRect(x: 606, y: 0, width: 300, height: 68), CGFloat(0), CGFloat(15)), ("pill", CGRect(x: 591, y: 44, width: 330, height: 34), CGFloat(17), CGFloat(17))] {
     let zone = C.zoneBottom(island: isl, screen: screen, menuBar: 38)
-    let panel = C.panelRect(screen: screen, zoneBottom: zone)
+    let panel = C.panelRect(visible: CGRect(origin: .zero, size: screen), zoneBottom: zone, contentHeight: 524)
     let g = C.Morph(island: isl, panel: panel, fromTop: top, fromBottom: bottom)
     let f0 = C.morph(0, g), f1 = C.morph(1, g)
-    ok("\(name): the panel is centred, 580 wide, under the island, on screen", near(panel.midX, 756, 0.6) && panel.width == 580 && panel.minY >= isl.maxY + 14 && panel.maxY <= screen.height - 14 && panel.height == CGFloat(C.K.panelH))
+    ok("\(name): the panel fits its content, is centred, 580 wide, under the island and on screen", near(panel.midX, 756, 0.6) && panel.width == 580 && panel.minY >= isl.maxY + 14 && panel.maxY <= screen.height - 14 && panel.height == 524)
     ok("\(name): at 0 it is exactly the island (place, size, corners), all black, no panel, no dim", near(f0.rect, isl) && f0.top == top && f0.bottom == bottom && f0.skin == 1 && f0.content == 0 && f0.dim == 0 && f0.chrome == 0 && f0.sx == 1)
     ok("\(name): at 1 it is exactly the panel, round all over, its things in, the screen dimmed", near(f1.rect, panel) && near(f1.top, 22) && near(f1.bottom, 22) && f1.skin == 0 && f1.content == 1 && f1.rise == 0 && f1.dim == 1 && f1.chrome == 1)
     var grows = true, calm = true
@@ -215,8 +222,10 @@ do {
       return area.contains(r.insetBy(dx: -66, dy: -66)) })
     ok("\(name): corners never more than half the side", (0...112).allSatisfy { let f = C.morph(Double($0) / 100, g); return f.top <= f.rect.height / 2 + 0.001 && f.bottom <= f.rect.height / 2 + 0.001 })
   }
-  ok("a small screen: the panel shrinks to fit, never under the island or off the bottom", { let p = C.panelRect(screen: CGSize(width: 1280, height: 600), zoneBottom: 78); return p.minY >= 92 && p.maxY <= 586 && p.height < CGFloat(C.K.panelH) }()
-     && C.panelRect(screen: CGSize(width: 500, height: 900), zoneBottom: 40).width == 476)
+  let small = CGRect(x: 76, y: 28, width: 500, height: 492)
+  let limited = C.panelRect(visible: small, zoneBottom: 78, contentHeight: 580)
+  ok("a small screen: the panel shrinks to fit above the Dock and below the island", limited == CGRect(x: 88, y: 92, width: 476, height: 414))
+  ok("a shorter tab uses its own exact height on the same screen", C.panelRect(visible: small, zoneBottom: 78, contentHeight: 360).height == 360)
   ok("an island moved away from the top: the panel opens under the menu bar", C.zoneBottom(island: CGRect(x: 100, y: 700, width: 330, height: 34), screen: screen, menuBar: 38) == 38
      && C.zoneBottom(island: nil, screen: screen, menuBar: 24) == 24 && C.zoneBottom(island: CGRect(x: 591, y: 44, width: 330, height: 34), screen: screen, menuBar: 38) == 78)
   var b = C.Bloom()
@@ -248,14 +257,14 @@ do {
   ok("hue and brightness of the prototype's orange", near(h.h, 34.85, 0.05) && near(h.s, 100, 0.01) && near(h.l, 55.1, 0.05))
   ok("the prototype's custom colour (hue, 90, brightness)", C.hslToHex(0, 90, 50) == "#F20D0D" && C.hslToHex(120, 90, 50) == "#0DF20D" && C.hslToHex(210, 90, 60) == "#3D99F5" && C.hslToHex(0, 0, 100) == "#FFFFFF")
   ok("there and back keeps a colour", C.presets(.working).allSatisfy { let c = C.hexToHsl($0)!; return C.hslToHex(c.h, c.s, c.l) == $0 })
-  ok("the defaults are the prototype's DEF", C.def.size == 56 && C.def.branch == 120 && C.def.working == "#FF9F1A" && C.def.done == "#34D27B" && C.def.need == "#FF4D5E" && C.def.enabled && C.def.layout == .branches)
+  ok("the defaults keep the prototype's appearance and play the dock sounds", C.def.size == 56 && C.def.branch == 120 && C.def.working == "#FF9F1A" && C.def.done == "#34D27B" && C.def.need == "#FF4D5E" && C.def.enabled && C.def.sound && C.def.layout == .branches)
   ok("six presets for each state, the first is its default", C.State.allCases.allSatisfy { C.presets($0).count == 6 && C.presets($0)[0] == C.def.hex($0) && C.isPreset(C.def.hex($0).lowercased(), $0) } && !C.isPreset("#123456", .done))
   ok("the labels", C.label(.working) == "Working" && C.label(.done) == "Done" && C.label(.need) == "Needs you")
   var p = C.Prefs(); p.set(.need, "#ff2e3e"); p.set(.done, "nonsense"); p.size = 300; p.branch = -.infinity; p.working = "zzz"
   let c = p.checked()
   ok("what comes in is tidied: colours upper case or the default, sizes inside their sliders", c.need == "#FF2E3E" && c.done == C.def.done && c.working == C.def.working && c.size == 88 && c.branch == 120)
-  var r = C.Prefs(); r.enabled = false; r.layout = .ring; r.size = 80; r.working = "#000000"
-  ok("Reset to defaults: colours, sizes and layout back (as the prototype does), on or off kept", r.reset().size == 56 && r.reset().working == C.def.working && !r.reset().enabled && r.reset().layout == .branches)
+  var r = C.Prefs(); r.enabled = false; r.sound = true; r.layout = .ring; r.size = 80; r.working = "#000000"
+  ok("Reset to defaults restores colours, sizes and layout and keeps both switches", r.reset().size == 56 && r.reset().working == C.def.working && !r.reset().enabled && r.reset().sound && r.reset().layout == .branches)
   ok("the sliders: whole numbers, ends held", C.sliderValue(0, C.sizeRange) == 40 && C.sliderValue(1, C.sizeRange) == 88 && C.sliderValue(0.5, C.branchRange) == 145 && C.sliderValue(7, C.sizeRange) == 88
      && near(C.sliderFraction(56, C.sizeRange), 1.0 / 3, 0.001) && C.px(56.4) == "56 px")
   let cs = C.customStart("#34d27b")
@@ -310,6 +319,7 @@ do {
   ok("in: a falling note and a small high one", C.tones(.absorb) == [C.Tone(f: 560, to: 250, dur: 0.18, peak: 0.045, wave: 0, at: 0), C.Tone(f: 1100, to: 1500, dur: 0.08, peak: 0.018, wave: 0, at: 0.07)])
   ok("squeeze falls, swell rises, the pop is two rising notes", C.tones(.squeeze)[0].to! < C.tones(.squeeze)[0].f && C.tones(.swell)[0].to! > C.tones(.swell)[0].f && C.tones(.pop).count == 2 && C.tones(.pop)[0].f == 520)
   ok("settings open rises with a soft hiss, close falls", C.tones(.open)[0].f == 300 && C.tones(.open)[0].to == 620 && C.tones(.open)[1].wave == 3 && C.tones(.close) == [C.Tone(f: 620, to: 300, dur: 0.24, peak: 0.04, wave: 0, at: 0)])
+  ok("1.89: the island plays only the orb leaving it (its pop); settings, list, clicks and the squeeze are silent", C.Sound.allCases.filter(C.plays) == [.pop] && C.Prefs().sound)
 }
 
 print("\(n - bad)/\(n) passed")

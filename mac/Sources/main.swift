@@ -165,7 +165,8 @@ final class MouseFeed: NSView {
 
 final class OverlayPanel: NSPanel {
   var onMouseDown: (() -> Void)?
-  override var canBecomeKey: Bool { true }
+  var yieldingToSpotlight = false
+  override var canBecomeKey: Bool { !Protected.front && !yieldingToSpotlight }
   override var canBecomeMain: Bool { false }
   /// The list takes the keyboard while it is up (for hover), so a key nothing on the page wants used
   /// to end here and play the Mac's alert sound. The list never beeps (the developer, 2 Nov 2026).
@@ -342,6 +343,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     Owner.onChange = { [weak self] in LocalCalendar.shared.ownerChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Island.shared.rulesChanged(); self?.sendSettings() }
     Protected.onChange = { [weak self] in
       if Protected.front {
+        self?.cancelSpotlightForProtectedApp()
         AssistLink.shared.close()
       }
       OrbitFeed.shared.protectedChanged()   // the Dynamic Orb: no key is counted and History's search stops at once
@@ -353,6 +355,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     Orbit.shared.coverUp = { [weak self] in self?.sleepUp == true || DND.shared.lullSilences }
     Orbit.shared.start()
     TabWatch.shared.start()
+    if !selfTest, !Protected.front { refreshSpotlightShortcut() }
     KeyLayout.watch()
     KeyLayout.onChange = { [weak self] in self?.sendSettings(); self?.sendTabState(force: true) }   // V1.47: key labels follow the layout
     TabWatch.shared.loadShortcuts()   // V1.47 Tab overlay shortcuts: the saved list, or the old settings as the list
@@ -361,7 +364,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // Re-check the Accessibility permission and the keyboard tap every 3 seconds: installs the tap
     // as soon as the developer switches PS on (no relaunch) and re-enables it if macOS turned it off.
     // Tolerances (27 Oct 2026, macOS 27.2 energy check): macOS may bundle these wake ups with others.
-    Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in TabWatch.shared.check(); self?.sendTabState() }.tolerance = 0.5
+    Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+      TabWatch.shared.check()
+      self?.sendTabState()
+      if self?.selfTest == false, !Protected.front { self?.refreshSpotlightShortcut() }
+    }.tolerance = 0.5
     logTabStatus("launch")
     // While macOS has not allowed PS yet, write the full state every 30 seconds.
     Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in if !AXIsProcessTrusted() { self?.logTabStatus("waiting") } }.tolerance = 5
@@ -675,6 +682,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     TabWatch.shared.frontID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
     NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
       let front = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+      if front?.bundleIdentifier == SpotlightSystem.bundleID { self?.watchSpotlight(shortcut: true) }
       TabWatch.shared.frontID = front?.bundleIdentifier
       if let front, front.processIdentifier != ProcessInfo.processInfo.processIdentifier { self?.lastOtherApp = front }
       SafePeek.shared.foregroundChanged(activatedPID: front?.processIdentifier)
@@ -868,7 +876,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     SafePeek.shared.recording = on
     if on {
       w.mu.lock(); w.editing = true; w.pinned = true; w.mu.unlock()
-      if shown && !Protected.front && !selfTest { panel.makeKey() }
+      focusOverlay()
       recordTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: false) { [weak self] _ in self?.recordShortcut(false) }
     } else {
       w.mu.lock(); w.editing = false; w.mu.unlock()
@@ -1124,6 +1132,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   func setupOverlay() {
     panel = OverlayPanel(contentRect: NSScreen.main?.frame ?? .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     panel.level = .statusBar
+    NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
+      self?.watchSpotlight(lostKey: true)
+    }
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]   // transient: Mission Control hides it (it is always on screen, invisible)
     panel.isOpaque = false
     panel.backgroundColor = .clear
@@ -1194,9 +1205,22 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   /// Sleep mode or the Sentry mode cover is up (read by the keyboard tap for its Esc and by SafePeek, like `shown`).
   var sleepUp: Bool { SleepScreen.shared.isUp || Sentry.shared.isUp }
   /// True while the list is actually showing (the window itself is always there, invisible).
-  var shown = false { didSet { if oldValue != shown { SafePeek.shared.refresh(); IslandGhostBar.shared.overlayShown(shown); if shown { Updater.shared.listShown() } } } }
+  var shown = false {
+    didSet {
+      if oldValue != shown {
+        SafePeek.shared.refresh()
+        IslandGhostBar.shared.overlayShown(shown)
+        if shown {
+          Updater.shared.listShown()
+          if !selfTest, !Protected.front { restartSpotlightProbe() }
+        }
+      }
+    }
+  }
 
   func showOverlay(takeKeyboard: Bool = true) {
+    guard !spotlightYielding, !TabWatch.shared.isSpotlightPassing,
+          !Protected.front || BuildRules.now.tabOverProtected else { return }
     glideHold.stop()   // PS 1.73: back up during a held glide: the hold is over, the list takes every event again
     if Sentry.shared.isUp { TabWatch.shared.noteOnce("PS tab: the list stays hidden while Sentry mode is engaged"); return }   // Sentry.swift (V1.48)
     if SleepScreen.shared.isUp { TabWatch.shared.noteOnce("PS tab: the list stays hidden while Sleep mode is up (Wake up first)"); return }   // Sleep mode is up (SleepScreen.swift)
@@ -1222,8 +1246,130 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // hover ticks) straight away instead of only after a click. Focus goes back to your app on hide.
     // Over 1Password or Signal the list never takes the keyboard: it stays theirs (hover comes from
     // MouseFeed instead), so nothing typed there can ever land in PS.
-    if takeKeyboard && !Protected.front && !selfTest { panel.makeKey() }
+    if takeKeyboard { focusOverlay() }
     NSAnimationContext.runAnimationGroup { $0.duration = 0.07; panel.animator().alphaValue = selfTest ? 0 : 1 }
+  }
+
+  private var spotlightHandoff = SpotlightHandoff()
+  private var spotlightProbe = 0
+  private var spotlightFrame: NSRect?
+  private var spotlightHadKey = false
+  private var spotlightPreviousPID: pid_t?
+  private(set) var spotlightShortcut: SpotlightShortcut? = .defaultChord
+  var spotlightYielding: Bool { spotlightHandoff.yielding }
+
+  private func refreshSpotlightShortcut() {
+    SpotlightSystem.queue.async { [weak self] in
+      guard !Protected.front else { return }
+      let shortcut = SpotlightShortcut.read()
+      DispatchQueue.main.async {
+        guard let self, !Protected.front, self.spotlightShortcut != shortcut else { return }
+        self.spotlightShortcut = shortcut
+        TabWatch.shared.setSpotlightShortcut(shortcut)
+        SafePeek.shared.refresh()
+      }
+    }
+  }
+
+  func watchSpotlight(shortcut: Bool = false, lostKey: Bool = false) {
+    guard shown, !selfTest, !Protected.front, !sleepUp else {
+      if shortcut && !spotlightHandoff.yielding { TabWatch.shared.setSpotlightPassing(false) }
+      return
+    }
+    let watching = spotlightHandoff.watching
+    if !watching {
+      let front = NSWorkspace.shared.frontmostApplication
+      if Protected.matches(front) {
+        if shortcut { TabWatch.shared.setSpotlightPassing(false) }
+        return
+      }
+      spotlightHadKey = panel.isKeyWindow
+      spotlightPreviousPID = front?.bundleIdentifier == SpotlightSystem.bundleID ? lastOtherApp?.processIdentifier : front?.processIdentifier
+    }
+    if lostKey { spotlightHadKey = true }
+    spotlightHandoff.watch(at: CACurrentMediaTime(), shortcut: shortcut)
+    if spotlightHandoff.yielding { yieldToSpotlight() }
+    if !watching { restartSpotlightProbe() }
+  }
+
+  private func restartSpotlightProbe() {
+    spotlightProbe += 1
+    sampleSpotlight(spotlightProbe)
+  }
+
+  private func sampleSpotlight(_ probe: Int) {
+    guard probe == spotlightProbe, shown || spotlightYielding, !Protected.front else { return }
+    SpotlightSystem.queue.async { [weak self] in
+      guard !Protected.front else { return }
+      let visible = SpotlightSystem.visible()
+      DispatchQueue.main.async {
+        guard let self, probe == self.spotlightProbe, !Protected.front else { return }
+        // Some hardware keys are handled before a session tap or workspace activation sees them.
+        // The fallback is scoped to a shown list, at a slower rate than an active handoff.
+        if visible && !self.spotlightHandoff.watching {
+          self.watchSpotlight(shortcut: true)
+          return
+        }
+        let yielded = self.spotlightHandoff.yielding
+        self.spotlightHandoff.sample(visible: visible, at: CACurrentMediaTime())
+        if self.spotlightHandoff.yielding { self.yieldToSpotlight() }
+        if yielded && !self.spotlightHandoff.yielding { self.restoreAfterSpotlight() }
+        if self.shown || self.spotlightYielding {
+          let interval = self.spotlightHandoff.watching ? 0.08 : 0.25
+          DispatchQueue.main.asyncAfter(deadline: .now() + interval) { [weak self] in self?.sampleSpotlight(probe) }
+        }
+      }
+    }
+  }
+
+  private func yieldToSpotlight() {
+    guard spotlightFrame == nil, shown else { return }
+    spotlightFrame = panel.frame
+    TabWatch.shared.setSpotlightPassing(true)
+    escSeq += 1
+    escTimes = []
+    panel.yieldingToSpotlight = true
+    panel.ignoresMouseEvents = true
+    panel.orderOut(nil)   // releases the nonactivating panel's keyboard focus
+    tuck()
+    SafePeek.shared.refresh()
+  }
+
+  private func restoreAfterSpotlight() {
+    let frame = spotlightFrame
+    spotlightFrame = nil
+    panel.yieldingToSpotlight = false
+    TabWatch.shared.setSpotlightPassing(false)
+    SafePeek.shared.refresh()
+    guard let frame, shown else { return }
+    let front = NSWorkspace.shared.frontmostApplication
+    guard vaultUnlocked, !sleepUp, !Protected.front, !Protected.matches(front) else {
+      hideOverlay(force: true, giveBack: false)
+      return
+    }
+    panel.setFrame(frame, display: false)
+    panel.alphaValue = 1
+    panel.ignoresMouseEvents = clickThrough
+    updateClickThrough()
+    panel.orderFrontRegardless()
+    if spotlightHadKey && front?.processIdentifier == spotlightPreviousPID && NSApp.keyWindow == nil {
+      focusOverlay()
+    }
+  }
+
+  private func cancelSpotlightForProtectedApp() {
+    guard spotlightHandoff.watching else { return }
+    if spotlightHandoff.yielding, shown { hideOverlay(force: true, giveBack: false) }
+    spotlightHandoff = SpotlightHandoff()
+    spotlightProbe += 1
+    spotlightFrame = nil
+    panel.yieldingToSpotlight = false
+    TabWatch.shared.setSpotlightPassing(false)
+  }
+
+  func focusOverlay() {
+    guard shown, !selfTest, panel.canBecomeKey, !TabWatch.shared.isSpotlightPassing else { return }
+    panel.makeKey()
   }
 
   // MARK: keep overlay (the tick above the glass slider): the list stays up over other apps, eg a
@@ -1270,7 +1416,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   /// card route in SwipeLeakCore.swift chose the list). Inside PS only: the event goes through the list's own window,
   /// never to the system. The page swipe's phases and the glide watch hear it like the list's own events.
   func handToList(_ e: NSEvent) {
-    guard shown, !selfTest, let cg = e.cgEvent?.copy() else { return }
+    guard shown, !spotlightYielding, !selfTest, let cg = e.cgEvent?.copy() else { return }
     cg.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(panel.windowNumber))
     cg.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(panel.windowNumber))
     if let ev = NSEvent(cgEvent: cg), ev.window === panel {
@@ -1290,7 +1436,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   var clickThrough = true
   /// `at` (page coordinates) is for the self test; normally the real mouse position is used.
   func updateClickThrough(at test: NSPoint? = nil) {
-    guard kept, shown else { return }
+    guard kept, shown, !spotlightYielding else { return }
     if selfTest && test == nil { return }   // a self test copy follows only its own test points, never the developer's real mouse
     let m = NSEvent.mouseLocation, f = panel.frame
     let p = test ?? ScreenFit.toPage(NSPoint(x: m.x - f.minX, y: f.maxY - m.y), overlay)   // page coordinates, top left origin (V1.40: over the page zoom)
@@ -1378,6 +1524,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   /// (1Password and Signal included) is ever seen here. True: the Esc was PS's and is used up.
   func localEsc(_ e: NSEvent) -> Bool {
     guard e.type == .keyDown, e.keyCode == 53 else { return false }
+    if e.window === panel && TabWatch.shared.isSpotlightPassing { return false }
     if SleepScreen.shared.isUp { SleepScreen.shared.escape(); return true }
     if Sentry.shared.isUp { Sentry.shared.escape(); return true }   // V1.48 Sentry mode: Esc locks the Mac at once
     if HelperAlert.shared.escape() { return true }   // V1.49: the restart helper pop up
@@ -1405,7 +1552,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   func keepOpen() {
     let w = TabWatch.shared
     guard shown else { w.mu.lock(); w.pinned = false; w.mu.unlock(); return }
-    if !Protected.front && !selfTest { panel.makeKey() }
+    focusOverlay()
   }
   /// A screen pinned or unpinned by double clicking its top bar (web src/ui/pin.ts).
   func pinChanged(_ on: Bool) {
@@ -1444,7 +1591,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if AssistLink.shared.isUp { AssistLink.shared.open(pick, volume: volume, unlocked: unlocked); return }
     let back: () -> Bool = { [weak self] in
       guard let self, !Protected.front else { return false }
-      if fromOverlay { guard self.shown else { return false }; self.panel.makeKey(); return true }
+      if fromOverlay { guard self.shown, !self.spotlightYielding else { return false }; self.focusOverlay(); return true }
       guard self.window.isVisible else { return false }
       self.window.makeKey(); return true
     }
@@ -1470,6 +1617,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   /// giveBack: hand the keyboard back to the app the developer was in (not when a PS window or question comes next).
   func hideOverlay(force: Bool = false, giveBack: Bool = true) {
     if kept && !force { return }          // kept up: only the Keep overlay tick (or locking) closes it
+    let giveBack = giveBack && !spotlightHandoff.watching && !TabWatch.shared.isSpotlightPassing
+    if !spotlightYielding {
+      spotlightHandoff = SpotlightHandoff()
+      spotlightProbe += 1
+    }
     SleepSound.shared.stopTest()   // V1.44: an alarm Test never plays on after the Tab list goes away
     Reminders.shared.stopTest()    // V1.46: nor does a reminder Test card
     if kept { kept = false; keepMonitors.forEach { NSEvent.removeMonitor($0) }; keepMonitors = []; hitRects = [] }
@@ -1485,7 +1637,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // PS 1.73 swipe leak: Tab let go while a sideways swipe or its glide runs. The list still goes invisible at once,
     // but it keeps catching that gesture's scroll until it ends (at most 1.2 s), so the rest of the glide never lands
     // on a notification or the app behind (SwipeLeakCore.swift). No gesture running: click through at once, as before.
-    if !selfTest, let hold = SwipeLeak.glide.holdOnHide(SwipeLeak.now) {
+    if !selfTest, !spotlightYielding, let hold = SwipeLeak.glide.holdOnHide(SwipeLeak.now) {
       glideHold.start(panel, for: hold) { [weak self] in
         guard let self, !self.shown else { return }
         self.panel.ignoresMouseEvents = true
@@ -1501,8 +1653,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if self.panel.isKeyWindow { self.panel.resignKey() }
       if !self.glideHold.active { self.tuck() }   // PS 1.73: a held glide tucks the window when its hold ends
       // Hand the keyboard straight back to the app you were in (the list took it to get hover).
-      if giveBack, !self.selfTest, !AssistLink.shared.holdsKeyboard, let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
-         !Protected.matches(front) {   // golden rule: never touch 1Password or Signal (PS 1.87: nor take the keys from the Connect card)
+      if giveBack, !self.selfTest, !self.spotlightYielding, !TabWatch.shared.isSpotlightPassing,
+         !AssistLink.shared.holdsKeyboard, let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+         !Protected.matches(front), front.bundleIdentifier != SpotlightSystem.bundleID {   // never take focus from Spotlight or the Connect card
         front.activate(options: [])
       }
     }
@@ -1944,14 +2097,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       // is hidden (a pinned screen reopening itself after a restart must not take the keyboard).
       // PS 1.65: `quiet` (a choice notice) keeps the list up without taking the keyboard; Esc still reaches it (escape above).
       let quiet = msg["quiet"] as? Bool == true
-      if on && shown { if !screenPinned { TabWatch.shared.pinned = true }; if !quiet && !Protected.front && !selfTest { panel.makeKey() } }
+      if on && shown { if !screenPinned { TabWatch.shared.pinned = true }; if !quiet { focusOverlay() } }
       if selfTest { print("DIMX FLAG:", on ? "open" : "closed") }
     case "pin" where fromOverlay:             // a screen pinned by double clicking its top bar (web src/ui/pin.ts)
       pinChanged(msg["on"] as? Bool ?? false)
     case "edit" where fromOverlay:            // typing in the floating list: keep it open, send it the keys
       let on = msg["on"] as? Bool ?? false
       TabWatch.shared.editing = on
-      if on { TabWatch.shared.pinned = true; if !selfTest { panel.makeKey() } }
+      if on { TabWatch.shared.pinned = true; focusOverlay() }
     case "clipboard:clear" where fromOverlay || fromMain:
       NSPasteboard.general.clearContents()
     case "mic:get" where fromOverlay || fromMain:   // the microphone picker in Settings
@@ -2276,11 +2429,34 @@ final class TabWatch {
   static let shared = TabWatch()
   weak var app: App?
   var tap: CFMachPort?
-  enum State { case idle, pending, showing, swallowUp, passUp, optPending, optShowing }
+  typealias State = TabHoldState
   var state = State.idle
   var pinned = false
   var swallowOneUp = false          // Tab+1 (Tab+W, / . Space) swallowed its key: that key's up is swallowed too
   var swallowUpCode: Int64 = 18     // which key that was (V1.34)
+  // Only plain values on the tap thread. Preference and window reads are on SpotlightSystem.queue.
+  private var spotlightShortcut: SpotlightShortcut? = .defaultChord
+  private var spotlightKeysDown = Set<Int64>()
+  private var spotlightPassing = false
+  var isSpotlightPassing: Bool { mu.lock(); defer { mu.unlock() }; return spotlightPassing }
+  func setSpotlightShortcut(_ shortcut: SpotlightShortcut?) {
+    mu.lock(); defer { mu.unlock() }
+    spotlightShortcut = shortcut
+  }
+  func setSpotlightPassing(_ on: Bool) {
+    mu.lock(); defer { mu.unlock() }
+    if on { passToSpotlight() } else { spotlightPassing = false }
+  }
+  private func passToSpotlight() {
+    guard !spotlightPassing else { return }
+    spotlightPassing = true
+    RSHoldTap.shared.yieldPendingKey()
+    if state == .pending || state == .optPending {
+      holdWork?.cancel()
+      held = nil
+      state = HeldKeys.yielded(state)
+    }
+  }
   var editing = false { didSet { if oldValue != editing { SafePeek.shared.refresh() } } }   // typing in the floating list: every key goes to it
   var held: CGEvent?
   /// The key that started the current hold: 48 Tab, or SLASH_KEY for the / then . chord. V1.47: any key from the
@@ -2398,7 +2574,7 @@ final class TabWatch {
     ignoreQ.async { [self] in if ignoreLog.allow(why, now) { psLog("PS tab: Tab hold ignored, \(why)") } }
   }
   /// The main thread's heartbeat (every 0.25 s). Over 1 s old: the main thread is stuck, so the
-  /// tap passes every key straight through until it is back (the watchdog).
+  /// tap passes every key straight through until it is back (the watchdog), except keys a hold already took.
   var beat = CACurrentMediaTime()
   private var stalled = false
   /// Kept up to date on main, so the tap never asks AppKit from its own thread.
@@ -2507,6 +2683,7 @@ final class TabWatch {
   func protectedChanged() {
     mu.lock()
     var hide = false
+    if Protected.front { spotlightKeysDown.removeAll(); spotlightPassing = false }
     if Protected.front && state != .idle {
       holdWork?.cancel()
       held = nil
@@ -2562,7 +2739,7 @@ final class TabWatch {
 
   func install() {
     guard tap == nil else { return }
-    let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) | (1 << CGEventType.flagsChanged.rawValue)
+    let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) | (1 << CGEventType.flagsChanged.rawValue) | (1 << SpotlightSystem.systemDefined.rawValue)
     tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                             eventsOfInterest: CGEventMask(mask), callback: { _, type, event, ref in
       let me = Unmanaged<TabWatch>.fromOpaque(ref!).takeUnretainedValue()
@@ -2594,31 +2771,45 @@ final class TabWatch {
       noteOnce("PS tab: macOS switched the keyboard tap off (\(type == .tapDisabledByTimeout ? "timeout" : "user input check")), switched it back on")
       return Unmanaged.passUnretained(e)
     }
+    if Protected.front { return Unmanaged.passUnretained(e) }
+    if type == SpotlightSystem.systemDefined {
+      if app?.shown == true, CACurrentMediaTime() - beat <= 1 {
+        DispatchQueue.main.async { self.app?.watchSpotlight() }
+      }
+      return Unmanaged.passUnretained(e)
+    }
     if CACurrentMediaTime() - beat > 1.0 { return mainStuck(e) }
     mu.lock(); defer { mu.unlock() }
     return handleLocked(type, e)
   }
   /// The watchdog: main has not answered for over a second. A Tab that was waiting goes out at once
-  /// with this key, nothing is swallowed, and the list's state is reset.
+  /// with this key and every other key passes. Keys a hold already took (Tab holding the list, a swallowed
+  /// add key) stay PS's until they go up, and letting go hides the list as usual once main is back.
   func mainStuck(_ e: CGEvent) -> Unmanaged<CGEvent>? {
-    RSHoldTap.shared.reset()   // PS 1.69: a held remote screen key goes out too
     mu.lock()
+    if spotlightPassing {
+      let result = spotlightInput(e.type, e)
+      mu.unlock()
+      return result
+    }
+    RSHoldTap.shared.reset()   // PS 1.69: a held remote screen key goes out too
     lastTapKey = CACurrentMediaTime()
-    holdWork?.cancel()
-    swallowOneUp = false
-    closingHold = false
-    if state == .pending, let h = held {
-      state = .idle
-      repost([h, e.copy()])
+    let waiting = state == .pending ? held : nil
+    if HeldKeys.stalled(state) != state {
+      holdWork?.cancel()
+      held = nil
+      state = HeldKeys.stalled(state)
+    }
+    if let waiting {
+      repost([waiting, e.copy()])
       mu.unlock()
       noteStall()
       return nil
     }
-    held = nil
-    state = .idle
+    let result = heldInput(e.type, e)
     mu.unlock()
     noteStall()
-    return Unmanaged.passUnretained(e)
+    return result
   }
   private func noteStall() {
     if !stalled { stalled = true; psLog("PS tab: main thread busy for over 1 s, every key passes straight through") }
@@ -2627,7 +2818,27 @@ final class TabWatch {
     if type == .keyDown { lastTapKey = CACurrentMediaTime() }   // Tab health: when, never which key
     // Golden rule: with 1Password or Signal in front, PS does nothing at all with any key (the tap
     // is switched off then; this line only covers a key already on its way when they came forward).
-    if Protected.front && state == .idle { if type == .keyDown { noteIgnored("protected app in front") }; return Unmanaged.passUnretained(e) }
+    if Protected.front { return Unmanaged.passUnretained(e) }
+    if spotlightPassing { return spotlightInput(type, e) }
+    if type == .keyDown || type == .keyUp {
+      let code = e.getIntegerValueField(.keyboardEventKeycode)
+      if type == .keyUp, spotlightKeysDown.remove(code) != nil { return Unmanaged.passUnretained(e) }
+      if type == .keyDown, app?.shown == true, e.getIntegerValueField(.eventSourceUserData) != MAGIC {
+        let firstPress = e.getIntegerValueField(.keyboardEventAutorepeat) == 0
+        if firstPress { spotlightKeysDown.remove(code) }
+        let configured = spotlightShortcut?.matches(code, e.flags) == true
+        if configured || SpotlightShortcut.defaultChord.matches(code, e.flags) {
+          if firstPress {
+            spotlightKeysDown.insert(code)
+            if configured {
+              passToSpotlight()
+              DispatchQueue.main.async { self.app?.watchSpotlight(shortcut: true) }
+            }
+          }
+          return Unmanaged.passUnretained(e)
+        }
+      }
+    }
     // The Dynamic Orb (contract O8): THAT a key went down while a chat app is in front, never which key (OrbitFeed.swift,
     // OrbitKeys.down checks 1Password and Signal first and reads nothing of the event).
     if type == .keyDown { OrbitKeys.down() }
@@ -2728,6 +2939,7 @@ final class TabWatch {
         }
         if overlayOpen && pinned {                               // pinned open: Tab closes it
           DispatchQueue.main.async { self.app?.hideOverlay() }
+          chordKey = code; fromChord = false                     // its key up is this key's, not an earlier chord's
           state = .swallowUp
           return nil
         }
@@ -2807,7 +3019,41 @@ final class TabWatch {
       return
     }
     if !pinned { DispatchQueue.main.async { self.app?.hideOverlay() } }
-    else { DispatchQueue.main.async { self.app?.panel.makeKey() } }
+    else { DispatchQueue.main.async { self.app?.focusOverlay() } }
+  }
+
+  private func spotlightInput(_ type: CGEventType, _ e: CGEvent) -> Unmanaged<CGEvent>? {
+    let code = e.getIntegerValueField(.keyboardEventKeycode)
+    if type == .keyUp, spotlightKeysDown.remove(code) != nil { return Unmanaged.passUnretained(e) }
+    // Let an already captured remote screen hold finish, without starting another.
+    if RSHoldTap.shared.tap(type, e, tabIdle: false) == .swallow { return nil }
+    return heldInput(type, e)
+  }
+  /// Only the keys a hold already took (HeldKeys): Spotlight open, or the watchdog. Under the lock.
+  private func heldInput(_ type: CGEventType, _ e: CGEvent) -> Unmanaged<CGEvent>? {
+    let pass = Unmanaged.passUnretained(e)
+    let code = e.getIntegerValueField(.keyboardEventKeycode)
+    if type == .flagsChanged, state == .optShowing, code == modCode,
+       let flag = Self.familyFlag(code), !e.flags.contains(flag) {
+      state = .idle
+      released()
+    }
+    guard type == .keyDown || type == .keyUp else { return pass }
+    if type == .keyDown {
+      lastTapKey = CACurrentMediaTime()
+      if spotlightKeysDown.contains(code) { return pass }
+    }
+    var keys = HeldKeys(state: state, holdKey: chordKey, addKey: swallowOneUp ? swallowUpCode : nil,
+                        dotKey: swallowDotUp ? swallowDotCode : nil)
+    let out = keys.key(down: type == .keyDown, code: code, repeating: e.getIntegerValueField(.keyboardEventAutorepeat) != 0)
+    state = keys.state
+    swallowOneUp = keys.addKey != nil
+    swallowDotUp = keys.dotKey != nil
+    switch out {
+    case .pass: return pass
+    case .swallow: return nil
+    case .released: released(); return nil
+    }
   }
   /// A hold while the list is kept open by `stays` puts it away (/ and . or Right Option). Under the lock.
   func closesKept() -> Bool { stays && pinned && app?.shown == true && app?.kept != true }
@@ -2887,6 +3133,14 @@ final class TabWatch {
     case .passUp:
       if code == chordKey && !down { state = .idle }
       return .pass
+    case .swallowUp:
+      // Spotlight took over while this first key was down (passToSpotlight) and closed before it went up:
+      // its repeats and key up are still PS's, and letting go ends the hold so the next Tab hold starts.
+      guard code == chordKey else { return .notMine }
+      var keys = HeldKeys(state: state, holdKey: chordKey)
+      let out = keys.key(down: down, code: code, repeating: rep)
+      state = keys.state
+      return out == .pass ? .pass : .swallow
     default:
       return .notMine
     }

@@ -31,7 +31,7 @@ let screens = [mbp, ext, small]
 // ---------- 1. the choices ----------
 do {
   let d = OrbitPrefs()
-  ok("defaults: on, tucked in the island, nothing seen yet, Branches", d.enabled && d.docked && !d.firstRunDone && !d.dockHintSeen && !d.whatsNewSeen && d.lastSpot == nil && d.layout == .branches)
+  ok("defaults: on, dock sounds on, tucked in the island, nothing seen yet, Branches", d.enabled && d.sound && d.docked && !d.firstRunDone && !d.dockHintSeen && !d.whatsNewSeen && d.lastSpot == nil && d.layout == .branches)
   ok("defaults: the prototype's colours and sizes", d.working == "#ff9f1a" && d.done == "#34d27b" && d.need == "#ff4d5e" && d.size == 56 && d.branch == 120)
   let suite = "com.cincee.ps.orbit-core-test.\(ProcessInfo.processInfo.processIdentifier)"
   let ud = UserDefaults(suiteName: suite)!
@@ -39,16 +39,29 @@ do {
   ok("an update from a PS without the orb (nothing kept): the defaults", OrbitPrefs.load(ud) == OrbitPrefs())
   var p = OrbitPrefs()
   p.enabled = false; p.working = "#8AB4FF"; p.size = 72; p.branch = 180; p.docked = false; p.lastSpot = CGPoint(x: 0.91, y: 0.8); p.firstRunDone = true
-  p.dockHintSeen = true; p.whatsNewSeen = true; p.layout = .ring
+  p.dockHintSeen = true; p.whatsNewSeen = true; p.layout = .ring; p.sound = true
   p.save(ud)
   let back = OrbitPrefs.load(ud)
   ok("round trip: every choice comes back", back.enabled == false && back.working == "#8ab4ff" && back.size == 72 && back.branch == 180 && !back.docked
-     && back.lastSpot == CGPoint(x: 0.91, y: 0.8) && back.firstRunDone && back.dockHintSeen && back.whatsNewSeen && back.layout == .ring, "\(back)")
+     && back.lastSpot == CGPoint(x: 0.91, y: 0.8) && back.firstRunDone && back.dockHintSeen && back.whatsNewSeen && back.layout == .ring && back.sound, "\(back)")
   ok("kept as JSON under orbit.prefs", ud.data(forKey: "orbit.prefs").flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["size"] as? Double == 72)
   // a file from a build that knew fewer things
   ud.set(Data(#"{"enabled":true,"size":64,"docked":false}"#.utf8), forKey: "orbit.prefs")
   let part = OrbitPrefs.load(ud)
-  ok("a file with fields missing keeps what it has and takes the default for the rest", part.size == 64 && !part.docked && part.branch == 120 && part.working == "#ff9f1a" && part.layout == .branches && !part.firstRunDone)
+  ok("a file with fields missing (an update from 1.88) plays the dock sounds and keeps the other choices", part.size == 64 && part.sound && !part.docked && part.branch == 120 && part.working == "#ff9f1a" && part.layout == .branches && !part.firstRunDone)
+  for value in ["true", "false", "null", "\"bad\""] {
+    ud.set(Data("{\"sound\":\(value),\"size\":64}".utf8), forKey: "orbit.prefs")
+    var p = OrbitPrefs.load(ud)
+    p.branch = 140
+    p.save(ud)
+    let kept = OrbitPrefs.load(ud)
+    ok("sound \(value): keeps an explicit Boolean, otherwise on, across an unrelated save", kept.sound == (value != "false") && kept.size == 64 && kept.branch == 140)
+  }
+  ud.set(#"{"sound":true,"enabled":false,"layout":"ring"}"#, forKey: "orbit.prefs")
+  let stringPrefs = OrbitPrefs.load(ud)
+  ok("a JSON string from a legacy writer keeps all its choices", stringPrefs.sound && !stringPrefs.enabled && stringPrefs.layout == .ring)
+  ok("1.89: the orb view plays only going into the island and being pulled out", OrbSfx.dockIn.plays && OrbSfx.dragOut.plays
+     && ![OrbSfx.click, .blip(2), .lift, .fold, .thud(0.03), .whoosh(0.5), .bloom, .draw, .pop, .send, .land, .hop, .need, .done, .nearIsland, .opened].contains { $0.plays })
   ud.set(Data(##"{"size":900,"branch":-4,"working":"red","done":"#12345","lastSpot":[4,-2]}"##.utf8), forKey: "orbit.prefs")
   let odd = OrbitPrefs.load(ud)
   ok("values out of range are pulled back in, a colour that is not one becomes the default", odd.size == 88 && odd.branch == 70 && odd.working == "#ff9f1a" && odd.done == "#34d27b" && odd.lastSpot == CGPoint(x: 1, y: 0))
@@ -657,17 +670,16 @@ do {
   let z = zones(mbp)
   let left = OrbGeo.placeCard(size: CGSize(width: 292, height: 214), center: CGPoint(x: 1380, y: 500), radius: 28, zones: z, pills: [])
   ok("with room it sits to the left of the circle and grows from the circle's side", left.rect.r == 1380 - 44 && left.origin == CGPoint(x: 1, y: 0.5))
-  let panel = OrbGeo.settingsPanel(z)
-  ok("the settings panel's place: centred below the island, as the prototype has it", panel.midX == 756 && panel.t >= z.top!.b + 14 && panel.w == 580 && panel.b <= z.size.height - 14)
+  let panel = OrbRect(466, 210, w: 580, h: 482)
   let r = Rig(prefs: seen)
   r.set(4); r.settle()
   // put the orb in the middle, where the panel opens
   r.e.orbDown(r.here, now: r.t); r.run(1.05); r.e.orbMove(CGPoint(x: 756, y: 500), now: r.t); r.run(0.3); r.e.orbUp(r.here, now: r.t); r.settle()
   let was = r.here
-  r.e.settings(open: true, now: r.t); r.settle()
+  r.e.settings(panel: panel, now: r.t); r.settle()
   ok("settings open over the orb: it steps aside, clear of the panel", OrbRect(around: r.here, radius: 28).over(panel) == 0 && r.here != was)
   ok("and its chats keep clear of the panel, or fold in when there is no room", r.e.fanOff || r.e.open.allSatisfy { $0.target!.over(panel) == 0 })
-  r.e.settings(open: false, now: r.t); r.settle()
+  r.e.settings(panel: nil, now: r.t); r.settle()
   ok("settings closed: it goes back where it was, chats out", hypot(r.e.x - was.x, r.e.y - was.y) < 1 && r.e.open.allSatisfy { $0.pos.x == 1 } && !r.e.fanOff)
   // live changes
   var p = seen; p.size = 88; p.branch = 200; p.need = "#a35bff"
@@ -679,6 +691,44 @@ do {
   var q = p; q.docked = true; q.lastSpot = nil; q.firstRunDone = false
   r.e.apply(q, now: r.t)
   ok("the settings panel cannot move it into the island or undo what it has shown: those stay the orb's own", !r.e.prefs.docked && r.e.prefs.firstRunDone && r.e.prefs.lastSpot != nil)
+}
+
+do {
+  var p = seen
+  p.docked = true; p.dockHintSeen = false; p.lastSpot = CGPoint(x: 0.94, y: 0.82)
+  let r = Rig(prefs: p)
+  var handPlaced = OrbFreeSaved()
+  handPlaced.places = [.init(id: "c0", x: -180, y: -100), .init(id: "c1", x: -210, y: 0)]
+  r.e.restoreFree(handPlaced)
+  r.set(3); r.settle()
+  let panel = OrbRect(466, 210, w: 580, h: 560)
+  r.e.settings(panel: panel, now: r.t)
+  r.e.islandAway(true, now: r.t); r.settle()
+  ok("a docked orb becomes visible for settings while its saved dock choice stays on", r.e.shown && r.e.parkedOut && r.e.prefs.docked)
+  ok("opening settings leaves hand placements alone until a different layout is chosen", r.e.free.custom)
+  var last = r.e.open.map { $0.target }
+  for l in [OrbLayout.straight, .grid, .stack, .ring, .dots, .branches] {
+    p.layout = l
+    r.e.apply(p, now: r.t); r.settle()
+    let targets = r.e.open.map { $0.target }
+    ok("\(l.title) visibly repositions the chats with settings still open", r.e.layout == l && r.e.morphT == 1
+       && r.e.zones.extra == [panel.inflate(14)] && last != targets
+       && r.e.open.allSatisfy { clear($0.target, r.e.zones) && $0.pos.x == 1 })
+    last = targets
+    if l == .ring {
+      let pts = r.e.open.compactMap(\.target)
+      ok("Ring puts chats on opposite sides of the live orb instead of fanning them inward from the screen edge",
+         pts.contains { $0.midX < r.e.x - 20 } && pts.contains { $0.midX > r.e.x + 20 })
+    }
+  }
+  ok("choosing a different layout replaces hand placement, including the saved copy", !r.e.free.custom && r.e.kept == nil)
+  let taller = panel.inflate(30)
+  r.e.settings(panel: taller, now: r.t); r.settle()
+  ok("resizing replaces the collision area with the latest frame", r.e.zones.extra == [taller.inflate(14)])
+  r.e.islandAway(false, now: r.t)
+  r.e.settings(panel: nil, now: r.t); r.settle()
+  ok("the preview ends and a previously docked orb returns to the island", r.e.docked && !r.e.parkedOut && r.e.zones.extra.isEmpty)
+  ok("previewing from the dock preserves the saved spot and the unseen dock hint", r.e.prefs.lastSpot == p.lastSpot && !r.e.prefs.dockHintSeen)
 }
 
 // ---------- 12. History's list ----------
@@ -997,6 +1047,16 @@ do {
   q.restore([("x", 160, 0, 160, 44), ("y", -170, 0, 160, 44)], from: bad, now: 0)
   _ = run(&q, from: 0, seconds: 4, orb: os, zz: zs)
   ok("restore: kept on a big screen, started on a small one: everything is on the screen it has now", q.bodies.keys.allSatisfy { q.rect($0, orb: os)!.inside(zs.bounds) })
+  let canonical = sv.rekey(["a": "actual"])
+  ok("a proven ID change preserves the saved offset and cluster", canonical.place("actual")?.x == sv.place("a")?.x
+     && canonical.place("a") == nil && canonical.clusters == [["actual", "b"]])
+  let deduped = sv.rekey(["a": "b"])
+  ok("the canonical position wins over a duplicate legacy placement", deduped.place("b") == sv.place("b")
+     && deduped.place("a") == nil && deduped.clusters.isEmpty)
+  h.rekey("a", to: "actual", now: 0)
+  ok("a visible hand-placed branch moves its identity and keeps its body in the same cluster",
+     h.bodies["actual"]?.x == CGFloat(sv.place("a")!.x) && h.bodies["a"] == nil
+     && h.clusters.first.map { h.members($0) } == ["actual", "b"])
   // --- prune and merge (pure) ---
   ok("prune: only the chats still here are kept; a cluster left with one chat goes", sv.keeping(["b", "c"])!.places.map(\.id) == ["b", "c"] && sv.keeping(["b", "c"])!.clusters.isEmpty
      && sv.keeping(["a", "b"])!.clusters == [["a", "b"]] && sv.keeping(["zz"]) == nil)
@@ -1171,8 +1231,15 @@ do {
      && orbit.contains("hidePanel()\n      OrbMenu.shared.close(animated: false)\n      OrbitHistory.shared.close()\n      OrbToast.shared.hide()\n      OrbitIsland.setDockedBlob(false, state: nil)") && orbit.contains("stopWatching()\n    hold.reset()"))
   ok("the screen saver and the lock screen hide it too", orbit.contains("com.apple.screensaver.didstart") && orbit.contains("com.apple.screenIsLocked"))
   ok("Low Power Mode and Reduce motion calm it, as the island does", orbit.contains("accessibilityDisplayShouldReduceMotion || ProcessInfo.processInfo.isLowPowerModeEnabled || LowPower.shared.asleep(\"backgrounds\")"))
-  ok("sounds go the island's way (never in a test copy, never while Do Not Disturb mutes sounds)", orbit.contains("BigIslandSound.play(s.name")
-     && orbit.contains("if test { if !blocked { OrbitTest.heard.append(s.name) }; return }   // a test copy only writes the sound's name down\n    guard !blocked else { return }"))
+  ok("scene, menu and toast sounds share the preference and use the silent recorder in a test copy",
+     orbit.contains("BigIslandSound.play(s.name") && orbit.contains("guard !blocked, (engine?.prefs ?? prefs).sound else { return }")
+     && orbit.contains("if test { if !blocked { OrbitTest.heard.append(s.name) }; return }")
+     && orbit.contains("Orbit.shared.play(.opened)") && orbit.contains("self?.play(.click)"))
+  ok("the island Orb effects check the 1.89 list and the sound preference, and the launch card closes silently",
+     src("OrbitIsland.swift").contains("guard Core.plays(s), prefs.sound, !test, !Protected.front,")
+     && src("OrbitIsland.swift").contains("p.sound = c.sound")
+     && src("Orbit.swift").contains("guard s.plays else { return }")
+     && src("OrbitLaunchCard.swift").contains("IslandCheckIn.shared.close(sound: false, then: then)"))
   ok("the choices are kept locally only, and a test copy keeps nothing", orbit.contains("if !test { p.save(keepStoredSwitch: true) }") && core.contains("static let key = \"orbit.prefs\"") && !orbit.contains("sendToMain"))
   // main.swift's wiring
   let startAt = main.range(of: "Orbit.shared.start()")?.lowerBound, protAt = main.range(of: "Protected.start()")?.lowerBound

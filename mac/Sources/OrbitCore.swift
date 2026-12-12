@@ -25,6 +25,8 @@ enum OrbLayout: String, Codable, CaseIterable { case branches, straight, grid, s
 
 struct OrbitPrefs: Codable, Equatable {
   var enabled = true
+  /// PS 1.89 (the developer): the orb sounds only going into or coming out of the island, On unless switched off.
+  var sound = true
   var working = OrbitPrefs.defaults.work
   var done = OrbitPrefs.defaults.done
   var need = OrbitPrefs.defaults.need
@@ -43,7 +45,7 @@ struct OrbitPrefs: Codable, Equatable {
   /// A layout name from a newer build: drawn as Branches here, and written back as it was so the newer build keeps it.
   private(set) var unknownLayout: String?
 
-  enum CodingKeys: String, CodingKey { case enabled, working, done, need, size, branch, docked, lastSpot, firstRunDone, dockHintSeen, whatsNewSeen, layout }
+  enum CodingKeys: String, CodingKey { case enabled, sound, working, done, need, size, branch, docked, lastSpot, firstRunDone, dockHintSeen, whatsNewSeen, layout }
 
   /// The prototype's DEF: its colours and sizes.
   static let defaults = (work: "#ff9f1a", done: "#34d27b", need: "#ff4d5e")
@@ -56,6 +58,7 @@ struct OrbitPrefs: Codable, Equatable {
   init(from d: Decoder) throws {
     let c = try d.container(keyedBy: CodingKeys.self)
     enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+    sound = (try? c.decodeIfPresent(Bool.self, forKey: .sound)) ?? true
     working = try c.decodeIfPresent(String.self, forKey: .working) ?? OrbitPrefs.defaults.work
     done = try c.decodeIfPresent(String.self, forKey: .done) ?? OrbitPrefs.defaults.done
     need = try c.decodeIfPresent(String.self, forKey: .need) ?? OrbitPrefs.defaults.need
@@ -76,6 +79,7 @@ struct OrbitPrefs: Codable, Equatable {
   func encode(to e: Encoder) throws {
     var c = e.container(keyedBy: CodingKeys.self)
     try c.encode(enabled, forKey: .enabled)
+    try c.encode(sound, forKey: .sound)
     try c.encode(working, forKey: .working); try c.encode(done, forKey: .done); try c.encode(need, forKey: .need)
     try c.encode(size, forKey: .size); try c.encode(branch, forKey: .branch)
     try c.encode(docked, forKey: .docked)
@@ -102,14 +106,17 @@ struct OrbitPrefs: Codable, Equatable {
 
   /// What is kept on this Mac, or the defaults when nothing is (a fresh install, or the update that brings the orb).
   static func load(_ ud: UserDefaults = .standard) -> OrbitPrefs {
-    guard let d = ud.data(forKey: key), let p = try? JSONDecoder().decode(OrbitPrefs.self, from: d) else { return OrbitPrefs() }
+    guard let d = storedData(ud), let p = try? JSONDecoder().decode(OrbitPrefs.self, from: d) else { return OrbitPrefs() }
     return p
+  }
+  private static func storedData(_ ud: UserDefaults) -> Data? {
+    ud.data(forKey: key) ?? ud.string(forKey: key)?.data(using: .utf8)
   }
   /// `keepStoredSwitch`: the on or off switch is written by the feed (it changes only that one field of the same record),
   /// so the orb reads what is kept before it writes and never puts an older answer back over it.
   func save(_ ud: UserDefaults = .standard, keepStoredSwitch: Bool = false) {
     var p = cleaned()
-    if keepStoredSwitch, let d = ud.data(forKey: OrbitPrefs.key), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let on = o["enabled"] as? Bool { p.enabled = on }
+    if keepStoredSwitch, let d = OrbitPrefs.storedData(ud), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let on = o["enabled"] as? Bool { p.enabled = on }
     if let d = try? JSONEncoder().encode(p) { ud.set(d, forKey: OrbitPrefs.key) }
   }
 }
@@ -484,14 +491,6 @@ enum OrbGeo {
     return best!.place
   }
 
-  /// Where the settings panel opens (the prototype's computePanel): centred below the island. While it is open the orb
-  /// and its chats keep clear of it.
-  static func settingsPanel(_ z: OrbZones) -> OrbRect {
-    let W = z.size.width, H = z.size.height
-    let pw = min(580, W - 24), top = (z.top?.b ?? z.mb) + 14, avail = H - 14 - top
-    let ph = min(540, avail), pt = top + max(0, (avail - ph) * 0.42)
-    return OrbRect((W - pw) / 2, pt, w: pw, h: ph)
-  }
   /// The settings panel opened over the circle: where it steps aside to (the side with more room first, then below),
   /// or nil when it need not move or there is no free place.
   static func aside(from c: CGPoint, radius r: CGFloat, panel: OrbRect, zones z: OrbZones) -> CGPoint? {
@@ -733,6 +732,10 @@ enum OrbSfx: Equatable {
   /// Over the island while dragged, into the island, pulled out of the island, the note's tick.
   case nearIsland, dockIn, dragOut, opened
 
+  /// PS 1.89 (the developer): the only orb sounds left are going into the island and being pulled out of it. The island plays the
+  /// click launch's own sound (OrbitIslandCore.plays), so each move in or out is heard once.
+  var plays: Bool { self == .dockIn || self == .dragOut }
+
   /// A name per sound and per step of the ones with a number, so each is made once and kept.
   var name: String {
     switch self {
@@ -911,7 +914,58 @@ extension OrbGeo {
     return x
   }
 
+  private static func ringRadius(_ list: [OrbBox], radius: CGFloat, length: CGFloat) -> CGFloat {
+    radius + 30 * (length / 120) + (list.map(\.w).max() ?? 0) * 0.32 + CGFloat(max(0, list.count - 4)) * 12
+  }
+
+  /// While the settings preview is open, give a full Ring room before trying the usual corner fallback.
+  static func ringPreviewSpot(near point: CGPoint, boxes: [OrbBox], radius: CGFloat, length: CGFloat, zones: OrbZones) -> CGPoint? {
+    guard !boxes.isEmpty else { return nil }
+    let ring = ringRadius(boxes, radius: radius, length: length)
+    let dx = ring + (boxes.map(\.w).max() ?? 0) / 2 + 2
+    let dy = ring * 0.8 + (boxes.map(\.h).max() ?? 0) / 2 + 2
+    let b = zones.bounds, obstacles = zones.obstacles()
+    let bounds = OrbRect(l: b.l + dx, t: b.t + dy, r: b.r - dx, b: b.b - dy)
+    guard bounds.w > 0, bounds.h > 0 else { return nil }
+    let xs = [OrbMath.clamp(point.x, bounds.l, bounds.r), bounds.l, bounds.r] + obstacles.flatMap { [$0.l - dx, $0.r + dx] }
+    let ys = [OrbMath.clamp(point.y, bounds.t, bounds.b), bounds.t, bounds.b] + obstacles.flatMap { [$0.t - dy, $0.b + dy] }
+    var best: CGPoint?, distance = CGFloat.infinity
+    for x in xs where x >= bounds.l && x <= bounds.r {
+      for y in ys where y >= bounds.t && y <= bounds.b {
+        let d = hypot(x - point.x, y - point.y)
+        let footprint = OrbRect(x - dx, y - dy, w: dx * 2, h: dy * 2)
+        if d < distance, !obstacles.contains(where: { footprint.over($0) > 0.01 }) { best = CGPoint(x: x, y: y); distance = d }
+      }
+    }
+    return best
+  }
+
+  /// How much chats cover each other (0: none touches another).
+  static func pileUp(_ items: [OrbPlaced]) -> CGFloat {
+    var x: CGFloat = 0
+    for i in 0..<items.count { for j in (i + 1)..<max(i + 1, items.count) { x += items[i].rect.over(items[j].rect) } }
+    return x
+  }
+
+  /// Every layout, with one rule over all of them (the developer, 1.89 overlap): two chats never sit on each other. A layout that
+  /// still piles chats up, or leaves one off screen or on a zone, near an edge or a corner is reflowed into a Stack
+  /// (a column that never overlaps by construction) when that comes out cleaner. Dots are small and evenly spaced already.
   static func arrange(_ layout: OrbLayout, _ list: [OrbBox], center c: CGPoint, r: CGFloat, len: CGFloat, zones z: OrbZones, card: OrbRect? = nil, phase: CGFloat = 0) -> OrbArrange? {
+    guard let a = laid(layout, list, center: c, r: r, len: len, zones: z, card: card, phase: phase) else { return nil }
+    guard layout != .stack else { return a }
+    let pile = pileUp(a.items)
+    // Dots: a ring with more dots than fit (dozens of chats) hangs them as a clean column instead (Astra 1.89 finding 5)
+    if layout == .dots {
+      guard pile > 0, let s = laid(.stack, list, center: c, r: r, len: len, zones: z, card: card, phase: 0), pileUp(s.items) <= 0 else { return a }
+      return s
+    }
+    guard pile > 0 || a.resid > 0, let s = laid(.stack, list, center: c, r: r, len: len, zones: z, card: card, phase: 0) else { return a }
+    let obs = z.obstacles(card: card)
+    func off(_ items: [OrbPlaced]) -> CGFloat { items.reduce(0) { $0 + blockResid($1.rect, bounds: z.bounds, obstacles: obs) } }
+    return pileUp(s.items) <= 0 && off(s.items) < pile * 4 + off(a.items) ? s : a
+  }
+
+  private static func laid(_ layout: OrbLayout, _ list: [OrbBox], center c: CGPoint, r: CGFloat, len: CGFloat, zones z: OrbZones, card: OrbRect?, phase: CGFloat) -> OrbArrange? {
     guard !list.isEmpty else { return nil }
     let bd = z.bounds, obs = z.obstacles(card: card), cRect = OrbRect(around: c, radius: r).inflate(10)
     let n = list.count
@@ -976,8 +1030,7 @@ extension OrbGeo {
     case .ring:
       // A constellation: chats spaced evenly on a ring round the circle. The ring is tried at a few turns and the one
       // that fits the screen best is kept, before the chats are nudged apart.
-      let mw = list.map(\.w).max() ?? 0
-      let RR = r + 30 * (len / 120) + mw * 0.32 + CGFloat(max(0, n - 4)) * 12
+      let RR = ringRadius(list, radius: r, length: len)
       var res: [OrbPlaced] = [], bestPen = CGFloat.infinity
       for k in 0..<12 {
         let a0 = -CGFloat.pi / 2 + CGFloat(k) * (2 * .pi / CGFloat(n)) / 12

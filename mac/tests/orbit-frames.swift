@@ -447,6 +447,28 @@ do {
   }
 }
 
+// Draw the scene beside an open settings panel at the default corner, with the same chat count as the developer's screenshot.
+for screen in [notch, plain] {
+  var p = seen
+  p.lastSpot = CGPoint(x: 0.95, y: 0.87)
+  let r = Rig(screen, prefs: p)
+  r.chats(Array(three.prefix(2)), active: 1); r.settle()
+  let size = r.e.zones.size
+  let view = OrbRect(0, 0, w: size.width, h: size.height)
+  let panel = OrbRect((size.width - 580) / 2, 140, w: 580, h: 584)
+  r.e.settings(panel: panel, now: r.t); r.settle()
+  var previous = r.picture(view, scale: 1)
+  for l in [OrbLayout.straight, .grid, .stack, .ring, .dots, .branches] {
+    p.layout = l
+    r.e.apply(p, now: r.t); r.settle()
+    let image = r.picture(view, scale: 1)
+    ok("\(screen.name): with settings open, \(l.title) visibly changes the rendered scene",
+       r.e.layout == l && r.e.zones.extra == [panel.inflate(14)] && changed(previous, image, view: view).count > 100)
+    save(image, "settings-open-\(screen.name)-\(l.rawValue)", shrink: false)
+    previous = image
+  }
+}
+
 // ---------- 9. a throw: the panel travels with the circle ----------
 do {
   let r = Rig(notch, prefs: seen)

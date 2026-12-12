@@ -207,6 +207,13 @@ do {
   ok("a chat inside Orca is kept, with Orca's own id for it and nothing else of Orca's", d.count == 1 && d[0].orca == "0a0a0a0a-1111-4222-8333-444444444444" && d[0].handle == "structworker_abc" && d[0].host == "com.stablyai.orca"
      && !everything(p.home).contains("SECRET-TOKEN"))
   h.clearInbox()
+  let aliasID = "aaaaaaa1-aaaa-4bbb-8ccc-000000000001"
+  h.claude(claudeEvent(aliasID, "UserPromptSubmit"))
+  orcaChat.claude(claudeEvent(aliasID, "PreToolUse"))
+  d = h.drops()
+  ok("a fresh Orca mark is written even when the cached event state did not change",
+     d.count == 2 && d[1].orca == "0a0a0a0a-1111-4222-8333-444444444444" && d[1].sig == "working")
+  h.clearInbox()
   h.claude(claudeEvent("../../etc/passwd", "UserPromptSubmit"))
   h.claude(claudeEvent("has space", "UserPromptSubmit"))
   h.claude("{not json")
@@ -341,23 +348,19 @@ do {
   ok("the processes to watch are the chats' own", b.pids == [5151])
 }
 
-// /clear and /resume keep the window: one branch, a new chat behind it
+// /clear starts a different Claude session even in the same process.
 do {
-  var b = OrbBook()
-  b.apply(drop("old", "UserPromptSubmit", 0) { $0.title = "Named by hand" }, now: at(0)); b.apply(drop("old", "Stop", 1) { $0.title = "Named by hand" }, now: at(1))
-  b.apply(drop("old", "SessionEnd", 2) { $0.reason = "clear" }, now: at(2))
-  ok("/clear does not close the chat", b.chats(now: at(2)).count == 1 && b.history().isEmpty)
-  b.apply(drop("new", "SessionStart", 2) { $0.source = "clear" }, now: at(2))
-  ok("the new chat of the same process takes its place: same branch, new id to resume, the old title gone", b.chats(now: at(3)).count == 1 && b.chats(now: at(3))[0].id == "claude:old" && b.rec("claude:old")?.sessionId == "new" && b.chats(now: at(3))[0].title == "shop-site chat")
-  ok("a late event of the old id is ignored", !b.apply(drop("old", "SessionEnd", 3), now: at(3)) && b.chats(now: at(3)).count == 1)
-  // the other order: the new chat's start arrives before the old one's end
-  var c = OrbBook()
-  c.apply(drop("a1", "UserPromptSubmit", 0), now: at(0))
-  c.apply(drop("a2", "SessionStart", 1) { $0.source = "clear" }, now: at(1))
-  c.apply(drop("a1", "SessionEnd", 1) { $0.reason = "clear" }, now: at(1))
-  ok("in either order", c.chats(now: at(2)).count == 1 && c.rec("claude:a1")?.sessionId == "a2" && c.history().isEmpty)
-  c.apply(drop("zz", "SessionStart", 5) { $0.pid = 9999 }, now: at(5))
-  ok("a chat in another process is its own chat", c.rec("claude:zz") != nil)
+  for startFirst in [false, true] {
+    var book = OrbBook()
+    book.apply(drop("old", "UserPromptSubmit", 0) { $0.title = "Named by hand" }, now: at(0))
+    let end = drop("old", "SessionEnd", 2) { $0.reason = "clear" }
+    let start = drop("new", "SessionStart", 2) { $0.source = "clear" }
+    for event in (startFirst ? [start, end] : [end, start]) { book.apply(event, now: at(2)) }
+    book.apply(drop("new", "UserPromptSubmit", 3), now: at(3))
+    book.apply(drop("old", "Stop", 4), now: at(4))
+    ok("Claude clear keeps two identities in either event order", book.chats(now: at(4)).map(\.id) == ["claude:new"]
+       && book.history().map(\.id) == ["claude:old"] && book.history().first?.title == "Named by hand")
+  }
 }
 
 // Orca: its own list, one row for a chat both report, Orca's title wins
@@ -385,8 +388,8 @@ do {
   // the same chat reports through the script too
   var d = drop("claude-sid-1", "UserPromptSubmit", 2) { $0.orca = "o1"; $0.host = "com.stablyai.orca"; $0.tty = ""; $0.cwd = "/Users/someone/Projects/landing" }
   b.apply(d, now: at(2))
-  ok("Orca merge: the script's report joins Orca's row, one row", b.chats(now: at(2)).count == 4 && b.chats(now: at(2))[0].id == "orca:o1")
-  ok("Orca merge: Orca's title wins over the folder", b.chats(now: at(2))[0].title == "Landing page redesign" && b.rec("orca:o1")?.sessionId == "claude-sid-1" && b.rec("orca:o1")?.hooked == true)
+  ok("Orca merge: the script's report joins Orca's row, one row", b.chats(now: at(2)).count == 4 && b.chats(now: at(2))[0].id == "claude:claude-sid-1")
+  ok("Orca merge: Orca's title wins over the folder", b.chats(now: at(2))[0].title == "Landing page redesign" && b.rec("claude:claude-sid-1")?.sessionId == "claude-sid-1" && b.rec("claude:claude-sid-1")?.hooked == true)
   d = drop("claude-sid-1", "PermissionRequest", 3) { $0.orca = "o1" }
   ok("Orca merge: the script is first with a new state", b.apply(d, now: at(3)) && b.chats(now: at(3))[0].state == .need)
   ok("Orca merge: Orca's older word does not undo it", !b.applyOrca(parsed.agents, now: at(3.5)) && b.chats(now: at(3.5))[0].state == .need)
@@ -408,7 +411,7 @@ do {
   z3.applyOrca(ends.agents, now: at(21))
   ok("but not when it merely finishes", !z3.chats(now: at(21)).contains { $0.id == "orca:o2" } && z3.history().first { $0.id == "orca:o2" }?.state == .done)
   b.apply(drop("claude-sid-1", "Stop", 8) { $0.orca = "o1"; $0.title = "My own name" }, now: at(8))
-  ok("the chat's own title, when the person gave one, comes before Orca's", b.chats(now: at(8))[0].title == "My own name")
+  ok("the actual Orca title takes precedence", b.chats(now: at(8))[0].title == "Landing page redesign v2")
   // a chat an AI starts from inside this one inherits its Orca marks: it must never take the row over or close it
   var n = b
   let stateBefore = n.chats(now: at(8))[0].state
@@ -416,16 +419,20 @@ do {
   n.apply(drop("nested-sid", "UserPromptSubmit", 8.2) { $0.orca = "o1"; $0.pid = 777 }, now: at(8.2))
   n.apply(drop("nested-sid", "Stop", 8.3) { $0.orca = "o1"; $0.pid = 777; $0.title = "Not mine" }, now: at(8.3))
   n.apply(drop("nested-sid", "SessionEnd", 8.4) { $0.orca = "o1"; $0.pid = 777 }, now: at(8.4))
-  ok("a chat started from inside an Orca chat never takes its row, its title or its id, and never closes it", n.rec("orca:o1")?.sessionId == "claude-sid-1" && n.chats(now: at(9)).count == 3
-     && n.chats(now: at(9))[0].state == stateBefore && n.chats(now: at(9))[0].title == "My own name" && n.history().count == b.history().count)
+  ok("a chat started from inside an Orca chat never takes its row, its title or its id, and never closes it", n.rec("claude:claude-sid-1")?.sessionId == "claude-sid-1" && n.chats(now: at(9)).count == 3
+     && n.chats(now: at(9))[0].state == stateBefore && n.chats(now: at(9))[0].title == "Landing page redesign v2" && n.history().count == b.history().count)
   n.apply(drop("claude-sid-1", "SessionEnd", 9) { $0.orca = "o1"; $0.reason = "clear" }, now: at(9))
   n.apply(drop("claude-sid-2", "SessionStart", 9.1) { $0.orca = "o1"; $0.source = "clear" }, now: at(9.1))
-  ok("/clear inside an Orca chat does hand the row to the new id", n.rec("orca:o1")?.sessionId == "claude-sid-2" && n.chats(now: at(10)).count == 3)
+  n.apply(drop("claude-sid-2", "UserPromptSubmit", 9.2) { $0.orca = "o1" }, now: at(9.2))
+  n.applyOrca(later.agents, now: at(10))
+  ok("Claude clear in Orca archives the old session and gives the new one the live alias",
+     n.rec("claude:claude-sid-2")?.orcaId == "o1" && n.chats(now: at(13)).count == 3
+     && n.history().contains { $0.id == "claude:claude-sid-1" })
   // a chat inside Orca that the script reports before Orca lists it waits a moment for its name
   var e = OrbBook()
   e.apply(drop("sid-x", "UserPromptSubmit", 0) { $0.orca = "o9"; $0.host = "com.stablyai.orca" }, now: at(0))
   ok("a chat inside Orca waits for Orca's name before it shows", e.chats(now: at(1)).isEmpty && e.expire(now: at(1)).next == at(OrbitFeedCore.orcaGrace))
-  ok("and shows with its folder's name if Orca does not answer", e.chats(now: at(4)).count == 1 && e.chats(now: at(4))[0].title == "shop-site chat" && e.chats(now: at(4))[0].id == "orca:o9")
+  ok("and shows with its folder's name if Orca does not answer", e.chats(now: at(4)).count == 1 && e.chats(now: at(4))[0].title == "shop-site chat" && e.chats(now: at(4))[0].id == "claude:sid-x")
   e.applyOrca(OrbitFeedCore.parseOrcaList(orcaJSON([agent("o9", "chat", "claude", "working", "Named by Orca", 0)]))!.agents, now: at(5))
   ok("same row once Orca lists it", e.chats(now: at(5)).count == 1 && e.chats(now: at(5))[0].title == "Named by Orca")
   // a cut list closes nothing; Orca quitting takes its chats off the orb quietly
@@ -436,8 +443,155 @@ do {
   var t = OrbBook()
   t.apply(drop("sid-t", "UserPromptSubmit", 0) { $0.pane = "tab7:pane1"; $0.host = "com.stablyai.orca" }, now: at(0))
   t.applyOrca(OrbitFeedCore.parseOrcaList(orcaJSON([agent("o7", "terminal", "claude", "working", "Terminal agent", 0, pane: "tab7:pane1")]))!.agents, now: at(1))
-  ok("a terminal agent in Orca: the pane joins the two reports", t.chats(now: at(1)).count == 1 && t.rec("pane:tab7:pane1")?.orcaId == "o7" && t.chats(now: at(1))[0].title == "Terminal agent")
+  ok("a terminal agent in Orca: the pane joins the two reports", t.chats(now: at(1)).count == 1 && t.rec("claude:sid-t")?.orcaId == "o7" && t.chats(now: at(1))[0].title == "Terminal agent")
   ok("it opens through Orca's terminal switch", OrbitFeedCore.openPlan(orcaId: "o7", orcaKind: "terminal", paneKey: "tab7:pane1", host: "com.stablyai.orca", term: "", tty: "ttys009") == .orcaTerminal(orcaId: "o7"))
+  ok("a pane-only join keeps the Orca ID provisional (Orca's own report had no pill, so nothing moves)", t.rec("claude:sid-t")?.paneOrca == "o7" && t.takeMigrations().isEmpty)
+  t.apply(drop("sid-t", "Stop", 2) { $0.pane = "tab7:pane1"; $0.host = "com.stablyai.orca"; $0.orca = "o7" }, now: at(2))
+  ok("the hook's own Orca ID confirms it", t.rec("claude:sid-t")?.paneOrca == "" && t.rec("claude:sid-t")?.orcaId == "o7")
+}
+
+// Final review finding 3: a reused pane. Orca last saw chat A there; chat B starts in it within five seconds.
+do {
+  func list(_ agents: [[String: Any]]) -> [OrbitFeedCore.OrcaAgent] { OrbitFeedCore.parseOrcaList(orcaJSON(agents))!.agents }
+  let pane = "tab9:pane1"
+  func reused() -> OrbBook {
+    var b = OrbBook()
+    b.applyOrca(list([agent("pane-a", "terminal", "claude", "done", "Chat A title", 0, pane: pane)]), now: at(0))
+    _ = b.takeMigrations()
+    b.apply(drop("chat-b", "UserPromptSubmit", 2) { $0.pane = pane; $0.host = "com.stablyai.orca" }, now: at(2))
+    return b
+  }
+  var b = reused()
+  ok("reused pane: B's first hook without an Orca ID joins A's branch only provisionally",
+     b.chats(now: at(2)).map(\.id) == ["claude:chat-b"] && b.rec("claude:chat-b")?.paneOrca == "pane-a" && b.takeMigrations() == ["orca:pane-a": "claude:chat-b"])
+  b.apply(drop("chat-b", "Stop", 4) { $0.pane = pane; $0.host = "com.stablyai.orca"; $0.orca = "pane-b" }, now: at(4))
+  let r = b.rec("claude:chat-b")
+  ok("B's own Orca ID discards A's: no alias, title or placement of A stays on B",
+     r?.orcaId == "pane-b" && r?.orcaAliases == ["pane-b"] && r?.orcaTitle == "" && r?.paneOrca == ""
+     && b.takeMigrations() == ["orca:pane-b": "claude:chat-b"])
+  b.applyOrca(list([agent("pane-a", "terminal", "claude", "done", "Chat A title", 5, pane: "tab9:pane2"),
+                    agent("pane-b", "terminal", "claude", "done", "Chat B title", 5, pane: pane)]), now: at(5))
+  ok("A's later Orca report never matches B; each keeps its own title and jump target",
+     b.rec("claude:chat-b")?.orcaTitle == "Chat B title" && b.rec("claude:chat-b")?.orcaId == "pane-b"
+     && b.rec("orca:pane-a")?.orcaTitle == "Chat A title" && b.chats(now: at(5)).count == 2)
+  b.close("claude:chat-b", now: at(6))
+  ok("B's History row carries only B's Orca ID", b.row("claude:chat-b")?.orcaId == "pane-b" && b.row("claude:chat-b")?.title == "Chat B title")
+
+  var c = reused()
+  c.apply(drop("chat-c", "Stop", 3) { $0.orca = "pane-a"; $0.pid = 5151; $0.tty = "ttys006" }, now: at(3))
+  ok("another provider naming A's Orca ID discards B's provisional link; A's placement goes to that provider",
+     c.rec("claude:chat-b")?.orcaId == "" && c.rec("claude:chat-b")?.orcaTitle == "" && c.rec("claude:chat-c")?.orcaId == "pane-a"
+     && c.takeMigrations() == ["orca:pane-a": "claude:chat-c"])
+
+  var h = reused()
+  h.close("claude:chat-b", now: at(3))
+  ok("History never keeps a provisional Orca ID or its title", h.row("claude:chat-b")?.orcaId == "" && h.row("claude:chat-b")?.title == "shop-site chat")
+
+  // Final review delta: an Orca only Codex chat A closed into History, then Codex chat B's pane only TurnComplete
+  // inside the reuse window must not take A's record, dismissal or History row.
+  var d = OrbBook()
+  d.applyOrca(list([agent("pane-cx", "terminal", "codex", "done", "Codex A title", 0, pane: pane)]), now: at(0))
+  _ = d.takeMigrations()
+  d.close("orca:pane-cx", now: at(1))
+  let rowBefore = d.row("orca:pane-cx")
+  d.apply(drop("thread-b", "TurnComplete", 2) { $0.tool = "codex"; $0.sig = "done"; $0.pane = pane; $0.host = "com.stablyai.orca" }, now: at(2))
+  d.apply(drop("thread-b", "TurnComplete", 3) { $0.tool = "codex"; $0.sig = "done"; $0.pane = pane; $0.host = "com.stablyai.orca" }, now: at(3))
+  ok("a pane only hook never takes a chat closed into History: its row stays and B is a chat of its own",
+     rowBefore != nil && d.row("orca:pane-cx") != nil && d.rec("codex:thread-b")?.orcaId == "" && d.rec("codex:thread-b")?.dismissedAt == nil
+     && d.takeMigrations().isEmpty)
+
+  // the same with an Orca poll between B's two turn completions (Astra's confirmation round)
+  var e = OrbBook()
+  e.applyOrca(list([agent("pane-cx", "terminal", "codex", "done", "Codex A title", 0, pane: pane)]), now: at(0))
+  _ = e.takeMigrations()
+  e.close("orca:pane-cx", now: at(1))
+  e.apply(drop("thread-b", "TurnComplete", 2) { $0.tool = "codex"; $0.sig = "done"; $0.pane = pane; $0.host = "com.stablyai.orca" }, now: at(2))
+  e.applyOrca(list([agent("pane-cx", "terminal", "codex", "done", "Codex A title", 2.5, pane: pane)]), now: at(2.5))
+  e.apply(drop("thread-b", "TurnComplete", 3) { $0.tool = "codex"; $0.sig = "done"; $0.pane = pane; $0.host = "com.stablyai.orca" }, now: at(3))
+  ok("with an Orca poll in between, the closed chat's History row still stays and B stays its own",
+     e.row("orca:pane-cx") != nil && e.rec("codex:thread-b")?.orcaId == "" && e.rec("codex:thread-b")?.dismissedAt == nil)
+
+  // Astra's confirmation round 2: three more orders. A saved History row is only ever taken away by a proven identity.
+  func reload(_ b: OrbBook) -> OrbBook { var r = OrbBook(); r.loadHistory(b.historyData()); return r }
+  func codexB(_ t: Double) -> OrbitFeedCore.Drop { drop("thread-b", "TurnComplete", t) { $0.tool = "codex"; $0.sig = "done"; $0.pane = pane; $0.host = "com.stablyai.orca" } }
+  var r1 = OrbBook()
+  r1.applyOrca(list([agent("pane-cx", "terminal", "codex", "done", "Codex A title", 0, pane: pane)]), now: at(0))
+  r1.close("orca:pane-cx", now: at(1))
+  r1 = reload(r1)
+  r1.apply(codexB(2), now: at(2))
+  r1.applyOrca(list([agent("pane-cx", "terminal", "codex", "done", "Codex A title", 2.5, pane: pane)]), now: at(2.5))
+  r1.apply(codexB(3), now: at(3))
+  ok("History reloaded, B's pane only turns with A's poll between: A's saved row stays", r1.row("orca:pane-cx") != nil)
+
+  var r2 = OrbBook()
+  r2.apply(drop("chat-b2", "Stop", 0) { $0.pane = "tab4:pane2"; $0.host = "com.stablyai.orca" }, now: at(0))
+  r2.close("claude:chat-b2", now: at(1))
+  r2 = reload(r2)
+  r2.applyOrca(list([agent("pane-a2", "terminal", "claude", "done", "Claude A title", 2, pane: "tab4:pane2")]), now: at(2))
+  r2.apply(drop("chat-b2", "Stop", 3) { $0.pane = "tab4:pane2"; $0.host = "com.stablyai.orca" }, now: at(3))
+  ok("History reloaded, A polled in B's pane, then B's pane only Stop: B's saved row stays", r2.row("claude:chat-b2") != nil)
+
+  var r3 = OrbBook()
+  r3.apply(drop("chat-b3", "Stop", 0) { $0.pane = "tab5:pane1"; $0.host = "com.stablyai.orca" }, now: at(0))
+  r3.applyOrca(list([agent("pane-a3", "terminal", "claude", "done", "Claude A title", 1, pane: "tab5:pane1")]), now: at(1))
+  r3.close("claude:chat-b3", now: at(2))
+  r3.applyOrca(list([agent("pane-a3", "terminal", "claude", "working", "Claude A title", 5, pane: "tab5:pane1")]), now: at(5))
+  ok("a provisionally joined pill closed, then only A reports working: B's saved row stays", r3.row("claude:chat-b3") != nil)
+
+  var k = reused()
+  k.apply(drop("chat-b", "Stop", 4) { $0.pane = pane; $0.orca = "orca_session_id:pane-a" }, now: at(4))
+  ok("B's hook naming the same Orca ID confirms the link; A's placement is B's",
+     k.rec("claude:chat-b")?.paneOrca == "" && k.rec("claude:chat-b")?.orcaId == "pane-a" && k.takeMigrations() == ["orca:pane-a": "claude:chat-b"])
+}
+
+// Regressions from the released Orb: partial lists, both feed orders, and old persisted rows.
+do {
+  let parsed = OrbitFeedCore.parseOrcaList(orcaJSON([
+    ["orcaSessionId": NSNull(), "kind": "terminal"],
+    agent("orca_session_id:stable", "chat", "codex", "working", "Orca title", 10),
+    agent("distinct", "chat", "codex", "working", "Orca title", 10),
+  ]))!
+  ok("an Orca terminal without an ID cannot poison the list", parsed.whole && parsed.agents.count == 2)
+  for hookFirst in [false, true] {
+    var book = OrbBook()
+    let hook = drop("thread", "TurnComplete", 11) { $0.tool = "codex"; $0.orca = "orca_session_id:stable"; $0.sig = "done" }
+    if hookFirst { book.apply(hook, now: at(11)) }
+    book.applyOrca(parsed.agents, now: at(11))
+    if !hookFirst { book.apply(hook, now: at(11)) }
+    let next = drop("thread", "TurnComplete", 15) { $0.tool = "codex"; $0.orca = "stable"; $0.sig = "done" }
+    book.apply(next, now: at(15))
+    ok("repeated Codex completion updates the same titled branch in either feed order",
+       book.chats(now: at(15)).count == 2 && book.rec("orca:stable")?.state == .done
+       && book.rec("orca:distinct")?.state == .working && book.chats(now: at(15)).allSatisfy { $0.title == "Orca title" })
+  }
+  var resumed = OrbBook()
+  for id in ["first-chat", "second-chat"] {
+    resumed.apply(drop("same-provider-thread", "TurnComplete", 10) { $0.tool = "codex"; $0.orca = id; $0.sig = "done" }, now: at(14))
+  }
+  ok("two Orca chats that resume the same Codex provider thread still have distinct primary keys",
+     Set(resumed.chats(now: at(14)).map(\.id)) == ["orca:first-chat", "orca:second-chat"])
+  var book = OrbBook()
+  book.apply(drop("late-mark", "UserPromptSubmit", 1), now: at(1))
+  book.applyOrca(OrbitFeedCore.parseOrcaList(orcaJSON([agent("late-orca", "chat", "claude", "working", "Actual title", 2)]))!.agents, now: at(2))
+  book.apply(drop("late-mark", "Stop", 3) { $0.orca = "late-orca" }, now: at(3))
+  ok("a late exact alias folds both live records and moves the old placement key",
+     book.chats(now: at(3)).map(\.id) == ["claude:late-mark"] && book.chats(now: at(3)).first?.title == "Actual title"
+     && book.takeMigrations()["orca:late-orca"] == "claude:late-mark")
+  book.apply(drop("late-mark", "SessionEnd", 4) { $0.orca = "late-orca" }, now: at(4))
+  ok("a hook process ending does not remove a chat Orca still lists", book.chats(now: at(4)).map(\.id) == ["claude:late-mark"])
+  book.close("claude:late-mark", now: at(5))
+  let current = book.hist[0]
+  var old = current
+  old.id = "orca:late-orca"; old.sessionId = ""; old.closedAt = at(6)
+  var sameTitle = old
+  sameTitle.id = "orca:unrelated"; sameTitle.orcaId = "unrelated"
+  let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .secondsSince1970
+  var restored = OrbBook()
+  restored.loadHistory(try! encoder.encode([old, current, sameTitle]))
+  ok("restoring History merges proven duplicates and preserves another chat with the same name and folder",
+     Set(restored.history().map(\.id)) == ["claude:late-mark", "orca:unrelated"]
+     && restored.row("claude:late-mark")?.closedAt == at(6)
+     && restored.takeMigrations()["orca:late-orca"] == "claude:late-mark")
 }
 
 // Close task, folding away by itself, History's cap, a restart
@@ -525,7 +679,7 @@ do {
 
 // ---------- names ----------
 do {
-  ok("title order: its own, then Orca's, then the folder", OrbitFeedCore.title(custom: "Mine", orca: "Orca's", cwd: "/a/proj", agent: "claude") == "Mine"
+  ok("title order: Orca's, then its own, then the folder", OrbitFeedCore.title(custom: "Mine", orca: "Orca's", cwd: "/a/proj", agent: "claude") == "Orca's"
      && OrbitFeedCore.title(custom: "", orca: "Orca's", cwd: "/a/proj", agent: "claude") == "Orca's" && OrbitFeedCore.title(custom: "", orca: "", cwd: "/a/proj", agent: "claude") == "proj chat")
   ok("a title that is only an id is never shown", OrbitFeedCore.title(custom: "0f3a9c2e-1b2c-4d5e-8f90-123456789abc", orca: "", cwd: "/a/proj", agent: "claude") == "proj chat")
   ok("a worktree gives its project's folder; no folder gives the tool's name", OrbitFeedCore.title(custom: "", orca: "", cwd: "/Users/x/Projects/shop/.claude/worktrees/dazzling-taussig-91586f", agent: "claude") == "shop chat"
@@ -550,8 +704,18 @@ do {
   ok("nothing known: the launch fallback", C.openPlan(orcaId: "", orcaKind: "", paneKey: "", host: "", term: "", tty: "") == .nowhere)
   ok("1Password or Signal is never an app to bring forward", C.openPlan(orcaId: "", orcaKind: "", paneKey: "", host: "com.1password.1password", term: "", tty: "") == .nowhere)
   ok("the focus scripts only take a tty", C.terminalFocusScript(tty: "ttys004")!.contains("is \"/dev/ttys004\"") && C.terminalFocusScript(tty: "x\" & (do shell script \"id\") & \"") == nil && C.itermFocusScript(tty: "../x") == nil)
-  ok("Orca's terminal handle is read from agent show", C.orcaTerminalHandle(Data(#"{"ok":true,"result":{"orcaSessionId":"o7","kind":"terminal","places":[{"terminalHandle":"term_abc123","paneKey":"t:p"}]}}"#.utf8)) == "term_abc123"
-     && C.orcaTerminalHandle(Data(#"{"ok":true,"result":{"orcaSessionId":"o7","kind":"terminal","places":[]}}"#.utf8)) == nil && !C.orcaHasPlace(Data(#"{"ok":true,"result":{"places":[]}}"#.utf8)))
+  let shown = Data(#"{"ok":true,"result":{"orcaSessionId":"o7","kind":"terminal","places":[{"kind":"terminal","paneKey":"t:p"},{"kind":"chat","terminalHandle":"term_wrong"}]}}"#.utf8)
+  let places = C.orcaTerminalPlaces(shown, session: "o7") ?? []
+  ok("Orca agent show returns only terminal places for the requested session", places == [.init(handle: "", pane: "t:p")]
+     && C.orcaTerminalPlaces(shown, session: "other") == nil)
+  let listed = Data(#"{"ok":true,"result":{"terminals":[{"handle":"term_actual","tabId":"t","leafId":"p","connected":true},{"handle":"structworker_fake","tabId":"t","leafId":"p","connected":true},{"handle":"term_other","tabId":"t","leafId":"q","connected":true},{"handle":"term_asleep","tabId":"t","leafId":"p","connected":false}]}}"#.utf8)
+  ok("a real live terminal handle is joined by exact tab and leaf", C.orcaTerminalHandles(listed, places: places) == ["term_actual"])
+  let succeeded = Data(#"{"ok":true,"result":{"focus":{"handle":"term_actual","tabId":"t","navigated":true}}}"#.utf8)
+  let superseded = Data(#"{"ok":true,"result":{"focus":{"handle":"term_actual","tabId":"t","navigated":false}}}"#.utf8)
+  ok("Orca must confirm navigation to the requested handle before PS claims selection",
+     C.orcaTerminalSwitched(succeeded, handle: "term_actual") && !C.orcaTerminalSwitched(succeeded, handle: "term_other")
+     && !C.orcaTerminalSwitched(superseded, handle: "term_actual")
+     && !C.orcaTerminalSwitched(Data(#"{"ok":true}"#.utf8), handle: "term_actual"))
   // the folder names nobody should have but somebody does
   let root = fm.temporaryDirectory.appendingPathComponent("orbit-quote-\(UUID().uuidString)").resolvingSymlinksInPath()
   let names = ["plain", "with space", "it's", "say \"hi\"", "cash $HOME $(whoami) `id`", "back\\slash", "semi;colon && echo no", "tab\tand 'both' \"kinds\" $x", "-dash first", "émoji 🚀 ünïcode"]

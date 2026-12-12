@@ -80,9 +80,10 @@ enum OrbitFeedCore {
   enum Words {
     static let codexMissing = "Codex is not installed on this Mac, so this chat cannot be opened again here."
     static let orcaReopen = "Orca is in front. Open this chat again from its history there."
+    static let orcaSelect = "Select this chat in Orca."
     static let cannotReopen = "This chat cannot be opened again from here."
     static let terminalBlocked = "PS may not control the CLI app. Allow it in System Settings, Privacy and Security, Automation."   // The developer: never "Terminal" (1.88 orbfix)
-    static let all = [codexMissing, orcaReopen, cannotReopen, terminalBlocked]
+    static let all = [codexMissing, orcaReopen, orcaSelect, cannotReopen, terminalBlocked]
   }
 
   // MARK: - the script
@@ -171,9 +172,7 @@ enum OrbitFeedCore {
       case "$prev" in working|done) ;; *) prev=working ;; esac
       title="$otitle"
       case "$ev" in PreToolUse|PostToolUse|PostToolUseFailure|TurnComplete) ;; *) title="$(get session_title | LC_ALL=C tr -d '\000-\037\177' | head -c 300)" ;; esac
-      # only a change is written: a new state, a prompt sent (that clears the draft dot), a new process, a new title,
-      # and each Codex turn (its end is the only thing Codex ever says)
-      if [ "$st" = "$cur" ] && [ "$ev" != UserPromptSubmit ] && [ "$ev" != SessionStart ] && [ "$ev" != TurnComplete ] && [ "$title" = "$otitle" ]; then return 0; fi
+      oldfacts="$facts"
       if [ -z "$facts" ] || [ "$ev" = SessionStart ]; then
         # which process and terminal the chat runs in: up from this script past the shells that ran it
         p="$PPID"; tty=""; n=0
@@ -202,20 +201,27 @@ enum OrbitFeedCore {
         host="${__CFBundleIdentifier:-}"; ok "$host" || host=""
         term="${TERM_PROGRAM:-}"; ok "$term" || term=""
         entry="${CLAUDE_CODE_ENTRYPOINT:-}"; ok "$entry" || entry=""
-        oid="${ORCA_AGENT_SESSION_ID:-}"; ok "$oid" || oid=""
-        pane="${ORCA_PANE_KEY:-}"; ok "$pane" || pane=""
-        handle="${ORCA_TERMINAL_HANDLE:-}"; ok "$handle" || handle=""
-        facts="\"cwd\":\"$(esc "$cwd")\",\"tty\":\"$tty\",\"pid\":$p,\"host\":\"$host\",\"term\":\"$term\",\"entry\":\"$entry\",\"orca\":\"$oid\",\"pane\":\"$pane\",\"handle\":\"$handle\""
+        facts="\"cwd\":\"$(esc "$cwd")\",\"tty\":\"$tty\",\"pid\":$p,\"host\":\"$host\",\"term\":\"$term\",\"entry\":\"$entry\""
+      else
+        # 1.88 cached Orca marks with process facts. Read them from this event instead.
+        facts="${facts%%,\"orca\"*}"
+      fi
+      oid="${ORCA_AGENT_SESSION_ID:-}"; ok "$oid" || oid=""
+      pane="${ORCA_PANE_KEY:-}"; ok "$pane" || pane=""
+      handle="${ORCA_TERMINAL_HANDLE:-}"; ok "$handle" || handle=""
+      identity="\"orca\":\"$oid\",\"pane\":\"$pane\",\"handle\":\"$handle\""
+      if [ "$st" = "$cur" ] && [ "$ev" != UserPromptSubmit ] && [ "$ev" != SessionStart ] && [ "$ev" != TurnComplete ] && [ "$title" = "$otitle" ]; then
+        case "$oldfacts" in *,"$identity") return 0 ;; esac
       fi
       ok "$ntype" || ntype=""
       umask 077
       now="$(date +%s)"
-      line="{\"v\":1,\"tool\":\"$tool\",\"event\":\"$ev\",\"sig\":\"$sig\",\"id\":\"$id\",\"sub\":$sub,\"ask\":$ask,\"ntype\":\"$ntype\",\"reason\":\"$reason\",\"source\":\"$src\",\"title\":\"$(esc "$title")\",$facts,\"at\":$now}"
+      line="{\"v\":1,\"tool\":\"$tool\",\"event\":\"$ev\",\"sig\":\"$sig\",\"id\":\"$id\",\"sub\":$sub,\"ask\":$ask,\"ntype\":\"$ntype\",\"reason\":\"$reason\",\"source\":\"$src\",\"title\":\"$(esc "$title")\",$facts,$identity,\"at\":$now}"
       tmp="$base/inbox/.$$.tmp"
       printf '%s\n' "$line" > "$tmp" && mv -f "$tmp" "$base/inbox/$now.$$.drop"
       if [ "$st" = closed ]; then rm -f "$sf"; return 0; fi
       tmp="$base/sessions/.$$.tmp"
-      { printf '%s %s\n' "$st" "$prev"; printf '%s\n' "$title"; printf '%s\n' "$facts"; printf '%s\n' "$line"; } > "$tmp" && mv -f "$tmp" "$sf"
+      { printf '%s %s\n' "$st" "$prev"; printf '%s\n' "$title"; printf '%s\n' "$facts,$identity"; printf '%s\n' "$line"; } > "$tmp" && mv -f "$tmp" "$sf"
     }
     note || true
     # your own Codex notify program, exactly as Codex would have run it
@@ -289,12 +295,24 @@ enum OrbitFeedCore {
     if d.pid < 2 { d.pid = 0 }
     d.host = token(o["host"]); if protected(d.host) { d.host = "" }
     d.term = token(o["term"]); d.entry = token(o["entry"])
-    d.orca = token(o["orca"]); d.pane = token(o["pane"]); d.handle = token(o["handle"])
+    d.orca = orcaId(o["orca"]); d.pane = token(o["pane"], max: 200); d.handle = token(o["handle"], max: 200)
     d.at = Date(timeIntervalSince1970: (o["at"] as? Double) ?? Double(o["at"] as? Int ?? 0))
     return d
   }
 
-  // MARK: - a chat's name (contract O2: its own title, then Orca's, then its folder; never the first prompt)
+  static func orcaId(_ value: Any?) -> String {
+    let raw = token(value, max: 100)
+    let prefix = "orca_session_id:"
+    return token(raw.hasPrefix(prefix) ? String(raw.dropFirst(prefix.count)) : raw, max: 80, extra: "_-")
+  }
+
+  static func chatId(agent: String, session: String, orca: String) -> String {
+    if agent == "claude" && !session.isEmpty { return "claude:\(session)" }
+    if !orca.isEmpty { return "orca:\(orca)" }
+    return "\(agent):\(session)"
+  }
+
+  // MARK: - a chat's name
 
   /// The folder's NAME for a chat (a worktree gives its project's folder; a scratch space or an id gives nothing).
   static func folder(_ cwd: String) -> String? {
@@ -306,8 +324,8 @@ enum OrbitFeedCore {
     default: return agent.prefix(1).uppercased() + agent.dropFirst() }
   }
   static func title(custom: String, orca: String, cwd: String, agent: String) -> String {
-    if let t = AiDoneCore.usable(custom) { return t }
     if let t = AiDoneCore.usable(orca) { return t }
+    if let t = AiDoneCore.usable(custom) { return t }
     if let f = folder(cwd) { return f + " chat" }
     return (agent == "claude" ? "Claude" : agentName(agent)) + " chat"
   }
@@ -332,53 +350,91 @@ enum OrbitFeedCore {
   /// One agent as Orca lists it. Orca's answer also carries each agent's last message: this type has no place for
   /// it, so it is dropped while the answer is read and never reaches PS's memory as a value.
   struct OrcaAgent: Decodable, Equatable {
-    var orcaSessionId: String
-    var kind: String?
-    var agent: String?
-    var state: String?
-    var paneKey: String?
-    var title: String?
-    var updatedAt: Double?
-  }
-  private struct OrcaAnswer: Decodable {
-    struct Result: Decodable { var agents: [OrcaAgent]; var truncated: Bool? }
-    var ok: Bool?
-    var result: Result?
-  }
-  /// The agents, and whether the list is whole (a cut list never closes a chat). nil: not Orca's answer.
-  static func parseOrcaList(_ data: Data) -> (agents: [OrcaAgent], whole: Bool)? {
-    guard let a = try? JSONDecoder().decode(OrcaAnswer.self, from: data), a.ok == true, let r = a.result else { return nil }
-    let list = r.agents.compactMap { x -> OrcaAgent? in
-      var x = x
-      x.orcaSessionId = token(x.orcaSessionId, max: 80)
-      guard !x.orcaSessionId.isEmpty else { return nil }
-      x.kind = token(x.kind); x.agent = token(x.agent); x.state = token(x.state); x.paneKey = token(x.paneKey, max: 200)
-      x.title = oneLine(x.title ?? "")
-      return x
+    let orcaSessionId: String
+    let kind: String
+    let agent: String
+    let state: String
+    let paneKey: String
+    let title: String
+    let updatedAt: Double?
+
+    private enum Field: String, CodingKey { case orcaSessionId, kind, agent, state, paneKey, title, updatedAt }
+    init(from decoder: Decoder) throws {
+      let o = try? decoder.container(keyedBy: Field.self)
+      func text(_ field: Field) -> String? { try? o?.decode(String.self, forKey: field) }
+      orcaSessionId = OrbitFeedCore.orcaId(text(.orcaSessionId))
+      kind = OrbitFeedCore.token(text(.kind))
+      let name = OrbitFeedCore.token(text(.agent))
+      agent = name.isEmpty ? "orca" : name
+      state = OrbitFeedCore.token(text(.state))
+      paneKey = OrbitFeedCore.token(text(.paneKey), max: 200)
+      title = OrbitFeedCore.oneLine(text(.title) ?? "")
+      updatedAt = try? o?.decode(Double.self, forKey: .updatedAt)
     }
-    return (list, r.truncated != true)
   }
+  private struct OrcaReply<Result: Decodable>: Decodable { let ok: Bool; let result: Result? }
+  private static func orcaResult<T: Decodable>(_ data: Data, as type: T.Type) -> T? {
+    guard let r = try? JSONDecoder().decode(OrcaReply<T>.self, from: data), r.ok else { return nil }
+    return r.result
+  }
+
+  /// A terminal without an ID has not reported yet. One such row must not discard the rest of the list.
+  static func parseOrcaList(_ data: Data) -> (agents: [OrcaAgent], whole: Bool)? {
+    struct List: Decodable { let agents: [OrcaAgent]; let truncated: Bool? }
+    guard let r = orcaResult(data, as: List.self) else { return nil }
+    return (r.agents.filter { !$0.orcaSessionId.isEmpty }, r.truncated != true)
+  }
+
   /// Contract O4: working -> working, blocked -> need, waiting or done -> done.
-  static func orcaState(_ s: String?) -> OrbState? {
+  static func orcaState(_ s: String) -> OrbState? {
     switch s { case "working": return .working; case "blocked": return .need; case "waiting", "done": return .done; default: return nil }
   }
-  /// The handle `orca terminal switch --terminal` takes, from `orca agent show <id> --json` (nil: Orca has no pane for it).
-  static func orcaTerminalHandle(_ data: Data) -> String? {
-    guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], o["ok"] as? Bool == true,
-          let r = o["result"] as? [String: Any], let places = r["places"] as? [[String: Any]] else { return nil }
-    for p in places {
-      for key in ["terminalHandle", "terminal", "handle", "terminalId"] {
-        let h = token(p[key], max: 200)
-        if !h.isEmpty { return h }
-      }
-    }
-    return nil
+
+  struct OrcaTerminal: Equatable { var handle: String; var pane: String }
+  static func terminalHandle(_ value: Any?) -> String {
+    let h = token(value, max: 200, extra: "_-")
+    return h.hasPrefix("term_") && h.count > 5 ? h : ""
   }
-  /// Whether `orca agent show` found the chat in a pane at all.
-  static func orcaHasPlace(_ data: Data) -> Bool {
-    guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let r = o["result"] as? [String: Any],
-          let places = r["places"] as? [Any] else { return false }
-    return !places.isEmpty
+
+  /// Join only terminal places for this session. A structured worker selector is not a terminal handle.
+  static func orcaTerminalPlaces(_ data: Data, session: String) -> [OrcaTerminal]? {
+    struct Show: Decodable {
+      struct Place: Decodable { let orcaSessionId, kind, terminalHandle, handle, paneKey: String? }
+      let orcaSessionId, kind: String
+      let places: [Place]
+    }
+    guard let r = orcaResult(data, as: Show.self), orcaId(r.orcaSessionId) == session, r.kind == "terminal" else { return nil }
+    return r.places.compactMap { p in
+      guard p.kind == "terminal", p.orcaSessionId == nil || orcaId(p.orcaSessionId) == session else { return nil }
+      let handle = terminalHandle(p.terminalHandle ?? p.handle)
+      let pane = token(p.paneKey, max: 200)
+      return handle.isEmpty && pane.isEmpty ? nil : OrcaTerminal(handle: handle, pane: pane)
+    }
+  }
+
+  /// Orca's documented pane key is tabId:leafId. Match it exactly against the runtime's live handles.
+  static func orcaTerminalHandles(_ data: Data, places: [OrcaTerminal]) -> [String] {
+    struct List: Decodable {
+      struct Terminal: Decodable { let handle, tabId, leafId: String?; let connected, orphaned: Bool? }
+      let terminals: [Terminal]
+    }
+    guard let rows = orcaResult(data, as: List.self)?.terminals else { return [] }
+    return rows.compactMap { row in
+      guard row.connected == true, row.orphaned != true else { return nil }
+      let handle = terminalHandle(row.handle), tab = token(row.tabId), leaf = token(row.leafId)
+      guard !handle.isEmpty, !tab.isEmpty, !leaf.isEmpty,
+            places.contains(where: { $0.pane == "\(tab):\(leaf)" }) else { return nil }
+      return handle
+    }
+  }
+
+  static func orcaTerminalSwitched(_ data: Data, handle: String) -> Bool {
+    struct Switch: Decodable {
+      struct Focus: Decodable { let handle: String; let navigated: Bool }
+      let focus: Focus
+    }
+    guard let focus = orcaResult(data, as: Switch.self)?.focus else { return false }
+    return focus.handle == handle && focus.navigated
   }
 
   // MARK: - opening a chat: the scripts (Terminal and iTerm by their tty; the launch fallback, contract O10)
@@ -458,14 +514,14 @@ enum OrbitFeedCore {
   /// Where a click on a chat goes.
   enum OpenPlan: Equatable {
     case orcaTerminal(orcaId: String)      // `orca agent show`, then `orca terminal switch --terminal <handle>`
-    case orcaChat                          // Orca has no way to show one chat from outside: Orca comes forward
+    case orcaChat                          // Orca has no supported structured pane focus API
     case terminalTab(tty: String)          // Terminal's tab by its tty
     case itermTab(tty: String)             // iTerm's session by its tty
     case app(bundle: String)               // any other app: it comes forward
     case nowhere                           // nothing known: the launch fallback
   }
   static func openPlan(orcaId: String, orcaKind: String, paneKey: String, host: String, term: String, tty: String) -> OpenPlan {
-    if !orcaId.isEmpty || !paneKey.isEmpty {
+    if !orcaId.isEmpty || !paneKey.isEmpty || host == orcaBundle {
       if orcaKind == "terminal", !orcaId.isEmpty { return .orcaTerminal(orcaId: orcaId) }
       return .orcaChat
     }
@@ -487,8 +543,10 @@ struct OrbBook {
     var id: String                 // the orb's id for the chat (never shown)
     var agent: String              // claude, codex, or what Orca calls it
     var sessionId = ""             // the tool's own id, what --resume takes ("" when only Orca knows the chat)
-    var formerIds: [String] = []   // ids it had before /clear or /resume in the same window
     var orcaId = "", paneKey = "", orcaKind = "", orcaTitle = "", handle = ""
+    var orcaAliases = Set<String>()
+    var paneOrca = ""              // an Orca ID joined only by a shared pane: no History or placement moves until a hook names it
+    var paneMoves = Set<String>()  // the old ids whose placement moves only once that Orca ID is confirmed
     var customTitle = ""
     var cwd = ""
     var state = OrbState.done
@@ -504,11 +562,11 @@ struct OrbBook {
     var shown = false              // it has had a turn (a chat that was only opened is not on the orb yet)
     var dismissedAt: Date?         // closed by the person or folded away: in History until it runs again
     var dismissedState = OrbState.done
-    var swapAt: Date?              // /clear or /resume: the next chat of the same process takes its place
+    var providerEnded = false     // the hook ended, though Orca may still list the chat
     var draftKeys = 0
     var typingAt: Date?
     var touched: Date?             // when the person last typed in it or it became the chat in front
-    var inOrca: Bool { !orcaId.isEmpty || !paneKey.isEmpty }
+    var inOrca: Bool { !orcaId.isEmpty || !paneKey.isEmpty || host == OrbitFeedCore.orcaBundle }
   }
   struct Hist: Codable, Equatable {
     var id: String
@@ -538,6 +596,9 @@ struct OrbBook {
   private(set) var hist: [Hist] = []
   private(set) var activeId: String?
   private var seq = 0
+  private var migrations: [String: String] = [:]
+  private var knownMigrations: [String: String] = [:]
+  private var cleared = Set<String>()
 
   // MARK: reading
 
@@ -567,6 +628,9 @@ struct OrbBook {
   // MARK: History
 
   private mutating func file(_ r: Rec, at: Date, alive: Bool) {
+    // A record joined only by a pane is not proven to be the chat a saved row names: it never replaces that row.
+    if !r.paneOrca.isEmpty && hist.contains(where: { $0.id == r.id }) { return }
+    let r = OrbBook.proven(r)
     hist.removeAll { $0.id == r.id }
     let h = Hist(id: r.id, agent: r.agent, title: OrbitFeedCore.title(custom: r.customTitle, orca: r.orcaTitle, cwd: r.cwd, agent: r.agent),
                  state: r.state == .closed ? .done : r.state, folder: OrbitFeedCore.folder(r.cwd), cwd: r.cwd, sessionId: r.sessionId,
@@ -582,7 +646,137 @@ struct OrbBook {
   mutating func loadHistory(_ data: Data) {
     let d = JSONDecoder(); d.dateDecodingStrategy = .secondsSince1970
     guard let h = try? d.decode([Hist].self, from: data) else { return }
-    hist = Array(h.sorted { $0.closedAt > $1.closedAt }.prefix(OrbitFeedCore.historyMax)).map { var x = $0; x.alive = false; return x }
+    hist = h.sorted { $0.closedAt > $1.closedAt }.map { var x = $0; x.alive = false; x.orcaId = OrbitFeedCore.orcaId(x.orcaId); return x }
+    reconcileHistory()
+    hist = Array(hist.prefix(OrbitFeedCore.historyMax))
+  }
+
+  /// The feed forwards proven ID changes to the saved layout before it publishes new pills.
+  mutating func takeMigrations() -> [String: String] {
+    let result = migrations.mapValues { destination in
+      var seen = Set<String>(), id = destination
+      while let next = migrations[id], seen.insert(id).inserted { id = next }
+      return id
+    }.filter { $0.key != $0.value }
+    migrations.removeAll()
+    return result
+  }
+
+  private mutating func migrate(_ from: String, to: String) {
+    guard from != to else { return }
+    if knownMigrations[from] != to {
+      knownMigrations[from] = to
+      migrations[from] = to
+    }
+    if activeId == from { activeId = to }
+  }
+
+  private mutating func reconcileHistory(_ live: Rec? = nil) {
+    // Index only provider identities. An old Orca-only row can be folded when it has one known provider.
+    let known = hist.compactMap { row in
+      row.sessionId.isEmpty || row.orcaId.isEmpty ? nil : (row.agent, row.sessionId, row.orcaId)
+    } + (live.map { [($0.agent, $0.sessionId, $0.orcaId)] } ?? [])
+    var rows: [Hist] = []
+    for var row in hist {
+      let old = row.id
+      let peers = known.filter { $0.0 == row.agent && $0.2 == row.orcaId && !$0.1.isEmpty }
+      if !row.orcaId.isEmpty, row.sessionId.isEmpty, Set(peers.map { $0.1 }).count == 1 {
+        row.sessionId = peers[0].1
+      }
+      if row.agent == "codex", row.orcaId.isEmpty, !row.sessionId.isEmpty {
+        let peers = Set(known.filter { $0.0 == row.agent && $0.1 == row.sessionId && !$0.2.isEmpty }.map { $0.2 })
+        if peers.count == 1 { row.orcaId = peers.first! }
+      }
+      if let live, !live.sessionId.isEmpty, row.agent == live.agent, row.sessionId == live.sessionId,
+         row.orcaId.isEmpty || row.orcaId == live.orcaId {
+        if !live.orcaId.isEmpty { row.orcaId = live.orcaId }
+        if !live.orcaTitle.isEmpty { row.title = live.orcaTitle }
+        if row.paneKey.isEmpty { row.paneKey = live.paneKey }
+        if row.orcaKind.isEmpty { row.orcaKind = live.orcaKind }
+      }
+      if !row.sessionId.isEmpty || !row.orcaId.isEmpty {
+        row.id = OrbitFeedCore.chatId(agent: row.agent, session: row.sessionId, orca: row.orcaId)
+      }
+      migrate(old, to: row.id)
+      if let i = rows.firstIndex(where: { $0.id == row.id }) {
+        rows[i].since = min(rows[i].since, row.since)
+        if rows[i].cwd.isEmpty { rows[i].cwd = row.cwd; rows[i].folder = row.folder }
+        if rows[i].sessionId.isEmpty { rows[i].sessionId = row.sessionId }
+        if rows[i].orcaId.isEmpty { rows[i].orcaId = row.orcaId }
+        if rows[i].orcaKind.isEmpty { rows[i].orcaKind = row.orcaKind }
+        if rows[i].paneKey.isEmpty { rows[i].paneKey = row.paneKey }
+      } else { rows.append(row) }
+    }
+    hist = rows
+  }
+
+  /// Resolve two reports only after matching a provider ID or an Orca ID. Keep the older branch's order.
+  private mutating func bind(_ matching: [Int], to id: String, pane: String = "") -> Int? {
+    guard let main = matching.first else { return nil }
+    var r = recs[main]
+    for index in matching.dropFirst() {
+      let other = recs[index]
+      if r.paneOrca.isEmpty { r.paneOrca = other.paneOrca }
+      r.paneMoves.formUnion(other.paneMoves)
+      if other.seq < r.seq { r.seq = other.seq }
+      r.firstSeen = min(r.firstSeen, other.firstSeen)
+      if other.updated > r.updated {
+        r.state = other.state; r.preNeed = other.preNeed; r.since = other.since; r.updated = other.updated
+      }
+      if r.orcaId.isEmpty { r.orcaId = other.orcaId }
+      r.orcaAliases.formUnion(other.orcaAliases)
+      if r.orcaTitle.isEmpty { r.orcaTitle = other.orcaTitle }
+      if r.orcaKind.isEmpty { r.orcaKind = other.orcaKind }
+      if r.paneKey.isEmpty { r.paneKey = other.paneKey }
+      if r.dismissedAt == nil || (other.dismissedAt ?? .distantPast) > r.dismissedAt! {
+        r.dismissedAt = other.dismissedAt; r.dismissedState = other.dismissedState
+      }
+      r.touched = [r.touched, other.touched].compactMap { $0 }.max()
+      r.shown = r.shown || other.shown
+      r.orcaListed = r.orcaListed || other.orcaListed
+    }
+    // The placement follows at once, also for a pane link (Astra 1.89 delta: holding it back dropped the saved hand
+    // placement when the old pill folded away). The Orca ID, title and History stay provisional until a hook names it.
+    for i in matching { migrate(recs[i].id, to: id) }
+    if !pane.isEmpty { r.paneOrca = pane }
+    r.id = id
+    recs[main] = r
+    for i in matching.dropFirst().sorted(by: >) { recs.remove(at: i) }
+    return recs.firstIndex { $0.id == id }
+  }
+
+  // A terminal pane can be reused. It is a current location hint only, never a persisted identity.
+  private func sameTerminal(_ r: Rec, pane: String, agent: String, at: Date) -> Bool {
+    !pane.isEmpty && r.paneKey == pane && r.agent == agent &&
+      (r.orcaKind.isEmpty || r.orcaKind == "terminal") && !r.providerEnded &&
+      abs(r.updated.timeIntervalSince(at)) <= 5
+  }
+
+  /// A record as History may keep it: an Orca ID joined only by a pane is left out.
+  private static func proven(_ r: Rec) -> Rec {
+    guard !r.paneOrca.isEmpty, r.orcaId == r.paneOrca else { return r }
+    var r = r
+    r.orcaId = ""; r.orcaTitle = ""; r.orcaKind = ""
+    return r
+  }
+  /// A hook named the Orca ID a pane suggested: the held placement moves happen now.
+  private mutating func confirmPane(_ k: Int) {
+    let from = recs[k].paneMoves
+    recs[k].paneOrca = ""; recs[k].paneMoves = []
+    for old in from { migrate(old, to: recs[k].id) }
+    reconcileHistory(recs[k])
+  }
+  /// An exact ID contradicts the pane: the other chat's Orca ID, title and placement are let go, nothing migrated.
+  private mutating func dropPane(_ k: Int) {
+    let o = recs[k].paneOrca
+    recs[k].paneOrca = ""; recs[k].paneMoves = []
+    recs[k].orcaAliases.remove(o)
+    if recs[k].orcaId == o { recs[k].orcaId = ""; recs[k].orcaTitle = ""; recs[k].orcaKind = ""; recs[k].orcaListed = false }
+    let id = OrbitFeedCore.chatId(agent: recs[k].agent, session: recs[k].sessionId, orca: recs[k].orcaId)
+    if id != recs[k].id, !recs.contains(where: { $0.id == id }) {
+      if activeId == recs[k].id { activeId = id }
+      recs[k].id = id
+    }
   }
 
   // MARK: changes
@@ -600,21 +794,22 @@ struct OrbBook {
   /// Out of History and back on the orb (it ran again, or the person reopened it).
   private mutating func bringBack(_ i: Int) {
     recs[i].dismissedAt = nil
-    hist.removeAll { $0.id == recs[i].id }
+    // Astra 1.89 delta: only a proven identity takes a saved History row away (a pane link may be another chat).
+    if recs[i].paneOrca.isEmpty { hist.removeAll { $0.id == recs[i].id } }
   }
   /// The chat is over: into History (unless it never showed), its record goes.
   private mutating func end(_ i: Int, at: Date) {
     let r = recs[i]
     if r.dismissedAt != nil {
-      if let h = hist.firstIndex(where: { $0.id == r.id }) { hist[h].alive = false; hist[h].state = r.state }
+      if r.paneOrca.isEmpty, let h = hist.firstIndex(where: { $0.id == r.id }) { hist[h].alive = false; hist[h].state = r.state }
     } else if r.shown { file(r, at: at, alive: false) }
     if activeId == r.id { activeId = nil }
     recs.remove(at: i)
   }
   /// A chat seen again after PS started: a row in History for it decides whether it is still put away.
   private mutating func meetHistory(_ i: Int, newTurn: Bool, at: Date) {
-    guard let h = hist.first(where: { $0.id == recs[i].id }) else { return }
-    if newTurn || at.timeIntervalSince(h.closedAt) > 1.5 && recs[i].state == .working { hist.removeAll { $0.id == h.id }; return }
+    guard recs[i].paneOrca.isEmpty, let h = hist.first(where: { $0.id == recs[i].id }) else { return }
+    if (newTurn && at > h.closedAt) || at.timeIntervalSince(h.closedAt) > 1.5 && recs[i].state == .working { hist.removeAll { $0.id == h.id }; return }
     recs[i].dismissedAt = h.closedAt
     recs[i].dismissedState = h.state
     if let k = hist.firstIndex(where: { $0.id == h.id }) { hist[k].alive = true }
@@ -623,35 +818,71 @@ struct OrbBook {
   /// One event from the script. True when something the orb shows may have changed.
   @discardableResult mutating func apply(_ d: OrbitFeedCore.Drop, now: Date) -> Bool {
     let before = snapshotKey(now)
-    // an id this window had before /clear: its late events mean nothing now
-    if recs.contains(where: { $0.formerIds.contains(d.id) && $0.agent == d.tool }) { return false }
-    var i = recs.firstIndex { $0.agent == d.tool && $0.sessionId == d.id && $0.hooked }
-    var byMark = false
-    if i == nil, !d.orca.isEmpty { i = recs.firstIndex { $0.orcaId == d.orca }; byMark = i != nil }
-    if i == nil, !d.pane.isEmpty { i = recs.firstIndex { $0.paneKey == d.pane }; byMark = i != nil }
-    // Another chat that carries this chat's Orca marks (one an AI started from inside it inherits them) is not this
-    // chat. Only /clear and /resume hand a row over to a new id: the old one said so, or the new one starts that way.
-    if byMark, let k = i, recs[k].hooked, !recs[k].sessionId.isEmpty, recs[k].sessionId != d.id {
-      let handover = recs[k].swapAt != nil || (d.sig == "start" && (d.source == "clear" || d.source == "resume" || d.source == "compact"))
-      if !handover { return false }
+    let providerKey = "\(d.tool):\(d.id)"
+    if d.sig == "start" { cleared.remove(providerKey) }
+    if cleared.contains(providerKey) { return false }
+    var oid = OrbitFeedCore.orcaId(d.orca)
+    if !oid.isEmpty {
+      for k in recs.indices where !recs[k].paneOrca.isEmpty {
+        let mine = recs[k].agent == d.tool && recs[k].sessionId == d.id, named = recs[k].paneOrca == oid
+        if mine && named { confirmPane(k) } else if mine || named { dropPane(k) }
+      }
     }
-    // /clear and /resume keep the window and its process: the new chat takes the old one's place on the orb
-    if i == nil, d.sig == "start", d.pid > 1 { i = recs.firstIndex { $0.hooked && $0.pid == d.pid && $0.agent == d.tool && $0.sessionId != d.id } }
-    var fresh = false
-    if i == nil {
-      if d.sig == "closed" { return false }
-      let id = !d.orca.isEmpty ? "orca:\(d.orca)" : !d.pane.isEmpty ? "pane:\(d.pane)" : "\(d.tool):\(d.id)"
-      i = add(Rec(id: id, agent: d.tool, since: d.at, updated: d.at, firstSeen: d.at))
-      fresh = true
+    let providerMatches = recs.indices.filter {
+      let r = recs[$0]
+      return r.agent == d.tool && r.sessionId == d.id &&
+        (d.tool == "claude" || oid.isEmpty || r.orcaId.isEmpty || r.orcaId == oid)
     }
-    guard let i else { return false }
-    if recs[i].sessionId != d.id {
-      if !recs[i].sessionId.isEmpty && recs[i].hooked { recs[i].formerIds.append(recs[i].sessionId); recs[i].customTitle = ""; recs[i].draftKeys = 0 }
-      recs[i].sessionId = d.id
+    if oid.isEmpty && providerMatches.count > 1 { return false }
+    let sid = providerMatches.first(where: { recs[$0].orcaId == oid }) ?? providerMatches.first
+    if oid.isEmpty, let sid { oid = recs[sid].orcaId }
+    // Only a hook's own Orca ID ties the provider to an Orca session. A shared pane stays a provisional link.
+    var pane = sid.map { recs[$0].paneOrca == oid ? oid : "" } ?? ""
+    if oid.isEmpty, sid == nil {
+      // Never onto a chat closed into History: an unproven pane link must not take its row (or bring it back and drop it).
+      let matches = recs.filter { $0.orcaListed && $0.orcaKind == "terminal" && $0.sessionId.isEmpty && $0.dismissedAt == nil && sameTerminal($0, pane: d.pane, agent: d.tool, at: d.at) }
+      if matches.count == 1 { oid = matches[0].orcaId; pane = oid }
     }
+    var orca = oid.isEmpty ? nil : recs.firstIndex { $0.orcaId == oid || $0.orcaAliases.contains(oid) }
+    if let i = orca, !recs[i].sessionId.isEmpty, recs[i].sessionId != d.id {
+      // A new Claude session may take the same Orca pane after /clear. Keep the old chat in History.
+      guard d.tool == recs[i].agent else { return false }
+      if d.tool == "codex" && recs[i].orcaKind != "terminal" && !d.orca.isEmpty {
+        guard d.at >= recs[i].updated else { return false }
+      } else {
+        guard d.sig == "start", d.source == "clear" || d.source == "resume" else { return false }
+        cleared.insert("\(recs[i].agent):\(recs[i].sessionId)")
+        recs[i].orcaId = ""; recs[i].paneKey = ""; recs[i].orcaKind = ""; recs[i].orcaAliases.removeAll()
+        if let h = hist.firstIndex(where: { $0.id == recs[i].id }) {
+          hist[h].orcaId = ""; hist[h].paneKey = ""; hist[h].orcaKind = ""
+        }
+        end(i, at: d.at)
+        return apply(d, now: now) || before != snapshotKey(now)
+      }
+    }
+    if let i = orca, recs[i].agent != d.tool && recs[i].agent != "orca" { orca = nil; oid = ""; pane = "" }
+    if sid == nil, orca == nil, d.tool == "claude", d.sig == "start", d.source == "clear", d.pid > 1,
+       let old = recs.firstIndex(where: { $0.agent == "claude" && $0.hooked && $0.pid == d.pid && $0.orcaId.isEmpty }) {
+      cleared.insert("claude:\(recs[old].sessionId)")
+      end(old, at: d.at)
+      return apply(d, now: now) || before != snapshotKey(now)
+    }
+    let id = OrbitFeedCore.chatId(agent: d.tool, session: d.id, orca: oid)
+    let existing = [sid, orca].compactMap { $0 }
+    let matches = existing.enumerated().filter { existing.firstIndex(of: $0.element) == $0.offset }.map(\.element)
+    let found = bind(matches, to: id, pane: pane)
+    let fresh = found == nil
+    if fresh && d.sig == "closed" { return false }
+    let i = found ?? add(Rec(id: id, agent: d.tool, since: d.at, updated: d.at, firstSeen: d.at))
+    if !oid.isEmpty {
+      if recs[i].orcaId.isEmpty || d.at >= recs[i].updated { recs[i].orcaId = oid }
+      recs[i].orcaAliases.insert(oid)
+      migrate("orca:\(oid)", to: id)
+      if !pane.isEmpty { recs[i].paneOrca = pane }
+    }
+    recs[i].sessionId = d.id
+    recs[i].agent = d.tool
     recs[i].hooked = true
-    recs[i].swapAt = nil
-    if recs[i].agent != d.tool && !recs[i].inOrca { recs[i].agent = d.tool }
     if !d.cwd.isEmpty && recs[i].cwd.isEmpty { recs[i].cwd = d.cwd }
     if !d.title.isEmpty || d.event == "SessionStart" || d.event == "UserPromptSubmit" || d.event == "Stop" { recs[i].customTitle = d.title }
     if !d.tty.isEmpty { recs[i].tty = d.tty }
@@ -659,9 +890,15 @@ struct OrbBook {
     if !d.host.isEmpty { recs[i].host = d.host }
     if !d.term.isEmpty { recs[i].term = d.term }
     if !d.entry.isEmpty { recs[i].entry = d.entry }
-    if !d.orca.isEmpty { recs[i].orcaId = d.orca }
     if !d.pane.isEmpty { recs[i].paneKey = d.pane }
     if !d.handle.isEmpty { recs[i].handle = d.handle }
+
+    if fresh || matches.count > 1 || hist.contains(where: { $0.id == id || ($0.orcaId == oid && !oid.isEmpty) }) {
+      reconcileHistory(OrbBook.proven(recs[i]))
+    }
+    // The hook records whole seconds. A late event can supply identity without rewinding newer state.
+    if !fresh && d.at.addingTimeInterval(1) < recs[i].updated { return before != snapshotKey(now) }
+    recs[i].providerEnded = d.sig == "closed"
 
     var newTurn = false
     let wasDone = recs[i].state == .done && recs[i].shown
@@ -687,8 +924,14 @@ struct OrbBook {
       if d.tool == "codex" && (wasDone || fresh) { newTurn = true }   // Codex only says when a turn completes: a second one is a new turn
       set(i, .done, at: d.at); recs[i].shown = true; recs[i].draftKeys = 0
     case "closed":
-      if d.reason == "clear" || d.reason == "resume" { recs[i].swapAt = d.at }   // the window lives on: its next chat follows
-      else { end(i, at: d.at); return before != snapshotKey(now) }
+      if recs[i].orcaListed {
+        recs[i].pid = 0
+        if d.reason != "clear" { set(i, .done, at: d.at) }
+      } else {
+        if d.reason == "clear" { cleared.insert(providerKey) }
+        end(i, at: d.at)
+        return before != snapshotKey(now)
+      }
     default: return false
     }
     if fresh { meetHistory(i, newTurn: newTurn, at: d.at) }
@@ -696,41 +939,61 @@ struct OrbBook {
       // Closed by hand (or folded away) while it still runs: its later events only colour its row in History. It comes
       // back on the orb by itself for two things only: a new prompt, or the moment it starts to need an answer.
       if newTurn || (recs[i].state == .need && stateWas != .need) { bringBack(i) }
-      else if let h = hist.firstIndex(where: { $0.id == recs[i].id }) { hist[h].state = recs[i].state }
+      else if recs[i].paneOrca.isEmpty, let h = hist.firstIndex(where: { $0.id == recs[i].id }) { hist[h].state = recs[i].state }
     }
-    if recs[i].shown && recs[i].dismissedAt == nil { hist.removeAll { $0.id == recs[i].id } }
+    if recs[i].shown && recs[i].dismissedAt == nil && recs[i].paneOrca.isEmpty { hist.removeAll { $0.id == recs[i].id } }
     return before != snapshotKey(now)
   }
 
   /// Orca's own list. `whole` false (a cut list) never closes a chat.
   @discardableResult mutating func applyOrca(_ list: [OrbitFeedCore.OrcaAgent], whole: Bool = true, now: Date) -> Bool {
     let before = snapshotKey(now)
-    var seen = Set<String>()
-    for a in list {
-      guard let st = OrbitFeedCore.orcaState(a.state) else { continue }
+    let seen = Set(list.map(\.orcaSessionId))
+    var reported = Set<String>(), routed = Set<String>()
+    let ordered = list.sorted { ($0.updatedAt ?? 0) > ($1.updatedAt ?? 0) }
+    for a in ordered {
+      guard let st = OrbitFeedCore.orcaState(a.state), reported.insert(a.orcaSessionId).inserted else { continue }
       let at = a.updatedAt.map { Date(timeIntervalSince1970: $0 / 1000) } ?? now
-      let pane = a.paneKey ?? "", kind = a.kind ?? "", agent = (a.agent ?? "").isEmpty ? "orca" : a.agent!
-      var i = recs.firstIndex { $0.orcaId == a.orcaSessionId }
-      if i == nil, kind == "terminal", !pane.isEmpty { i = recs.firstIndex { $0.paneKey == pane } }
-      if i == nil {
-        // a finished chat Orca still lists from long ago was never on the orb: it is not history either
-        if st == .done && now.timeIntervalSince(at) > OrbitFeedCore.doneKeep { continue }
-        var r = OrbBook.Rec(id: "orca:\(a.orcaSessionId)", agent: agent, since: at, updated: at, firstSeen: now)
-        r.state = st; r.shown = true
-        i = add(r)
-        recs[i!].orcaId = a.orcaSessionId
-        meetHistory(i!, newTurn: false, at: at)
+      let oid = a.orcaSessionId
+      let direct = recs.firstIndex { $0.orcaId == oid || $0.orcaAliases.contains(oid) }
+      var peer: Int?, byPane = false
+      // Never a pane join onto a chat closed into History: its row and dismissal stay its own (Astra 1.89 delta).
+      if a.kind == "terminal", direct.map({ recs[$0].sessionId.isEmpty && recs[$0].dismissedAt == nil }) ?? true,
+         !ordered.contains(where: { $0.kind == "terminal" && $0.paneKey == a.paneKey && $0.orcaSessionId != oid }) {
+        let candidates = recs.indices.filter {
+          recs[$0].hooked && recs[$0].orcaId.isEmpty && recs[$0].dismissedAt == nil && sameTerminal(recs[$0], pane: a.paneKey, agent: a.agent, at: at)
+        }
+        if candidates.count == 1 { peer = candidates[0]; byPane = true }
       }
-      guard let i else { continue }
-      seen.insert(recs[i].id)
-      recs[i].orcaId = a.orcaSessionId
+      let agent = peer.map { recs[$0].agent } ?? (direct.flatMap { recs[$0].hooked ? recs[$0].agent : nil } ?? a.agent)
+      let saved = Set(hist.filter { $0.orcaId == oid && $0.agent == agent && !$0.sessionId.isEmpty }.map(\.sessionId))
+      let provider = (peer ?? direct).map { recs[$0].sessionId } ?? ""
+      let sid = provider.isEmpty && saved.count == 1 ? saved.first! : provider
+      let id = OrbitFeedCore.chatId(agent: agent, session: sid, orca: oid)
+      if peer == nil { peer = recs.firstIndex { $0.id == id } }
+      // A hook record found only by its pane stays provisional until a hook names this Orca ID.
+      let found = bind(peer == direct ? [direct].compactMap { $0 } : [peer, direct].compactMap { $0 }, to: id, pane: byPane ? oid : "")
+      if found == nil && st == .done && now.timeIntervalSince(at) > OrbitFeedCore.doneKeep { continue }
+      let i = found ?? add(Rec(id: id, agent: agent, since: at, updated: at, firstSeen: now))
+      recs[i].orcaAliases.insert(oid)
+      guard routed.insert(id).inserted else { continue }
+      recs[i].orcaId = oid
+      if recs[i].sessionId.isEmpty { recs[i].sessionId = sid }
       recs[i].orcaListed = true
-      recs[i].orcaKind = kind
-      if kind == "terminal" || recs[i].paneKey.isEmpty { recs[i].paneKey = kind == "terminal" ? pane : recs[i].paneKey }
-      recs[i].orcaTitle = a.title ?? ""
-      if !recs[i].hooked || recs[i].agent == "orca" { recs[i].agent = agent }
+      recs[i].orcaKind = a.kind
+      if !a.paneKey.isEmpty { recs[i].paneKey = a.paneKey }
+      if !a.title.isEmpty {
+        recs[i].orcaTitle = a.title
+        if recs[i].paneOrca != oid, let h = hist.firstIndex(where: { $0.id == id }) { hist[h].title = a.title }
+      }
+      if !recs[i].hooked { recs[i].agent = a.agent }
+      if found == nil || (peer != nil && peer != direct) {
+        if found == nil { recs[i].state = st; recs[i].shown = true }
+        reconcileHistory(OrbBook.proven(recs[i]))
+        if found == nil || recs[i].dismissedAt == nil { meetHistory(i, newTurn: false, at: at) }
+      }
       // Both report (Claude inside Orca): the script is first by a second or so. Orca's word counts when it is newer.
-      let newer = !recs[i].hooked || at.timeIntervalSince(recs[i].updated) > 1.5
+      let newer = at.timeIntervalSince(recs[i].updated) >= (recs[i].hooked ? 1.5 : 0)
       if newer && (recs[i].state != st || !recs[i].shown) {
         let ran = st == .working && recs[i].state == .done   // done to working: a new prompt
         let asks = st == .need && recs[i].state != .need
@@ -738,13 +1001,13 @@ struct OrbBook {
         set(i, st, at: at); recs[i].shown = true
         if recs[i].dismissedAt != nil {
           if (ran || asks) && at > recs[i].dismissedAt! { bringBack(i) }
-          else if let h = hist.firstIndex(where: { $0.id == recs[i].id }) { hist[h].state = st }
+          else if recs[i].paneOrca.isEmpty, let h = hist.firstIndex(where: { $0.id == recs[i].id }) { hist[h].state = st }
         }
       } else if !recs[i].hooked && at > recs[i].updated { recs[i].updated = at }
     }
     // gone from Orca's list: closed (contract O4)
     if whole {
-      for r in recs where r.orcaListed && !seen.contains(r.id) {
+      for r in recs where r.orcaListed && r.orcaAliases.isDisjoint(with: seen) {
         if let i = recs.firstIndex(where: { $0.id == r.id }) {
           if recs[i].hooked && recs[i].pid > 1 { recs[i].orcaListed = false } else { end(i, at: now) }
         }
@@ -767,7 +1030,10 @@ struct OrbBook {
   /// The process a chat ran in ended and its script never said so (a closed window, a crash): closed.
   @discardableResult mutating func processEnded(_ pid: Int32, now: Date) -> Bool {
     let before = snapshotKey(now)
-    while let i = recs.firstIndex(where: { $0.pid == pid && pid > 1 }) { end(i, at: now) }
+    while let i = recs.firstIndex(where: { $0.pid == pid && pid > 1 }) {
+      if recs[i].orcaListed { recs[i].pid = 0; recs[i].providerEnded = true }
+      else { end(i, at: now) }
+    }
     return before != snapshotKey(now)
   }
 
@@ -1619,8 +1885,8 @@ enum OrbLaunch {
 enum OrbitOrcaPlugin {
   /// The access this prepared plugin asks Orca for, with Orca's own words for it.
   static let access: [(kind: String, orca: String)] = [("agent:read", "Get notified when agent status changes")]
-  /// The fuller route in the orbfeed report (focus a chat's pane, Orca's own Resume, the focused workspace, Orca's
-  /// history) would ask for these too. NOT prepared: each needs the developer's yes on its own.
+  /// Permissions considered in the earlier report. The current API can focus real terminals only.
+  /// It requires broad workspace:write, and exposes no structured chat focus operation.
   static let laterAccess: [(kind: String, orca: String)] = [
     ("workspace:read", "Read your projects and workspaces (names, branches, paths and agent status) and the terminals in them, and get notified when they change"),
     ("workspace:write", "Open and rename your workspaces, hide projects from the sidebar or show them again, focus their terminals, open their files in Orca, and run its built-in commands"),

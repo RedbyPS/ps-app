@@ -36,7 +36,7 @@ final class OrbitLaunchCard {
     guard card != nil else { then?(); return }
     card = nil
     stopMonitors()
-    if IslandCheckIn.shared.isOpen && IslandCheckIn.shared.kind == .launch { IslandCheckIn.shared.close(sound: sound, then: then) } else { then?() }
+    if IslandCheckIn.shared.isOpen && IslandCheckIn.shared.kind == .launch { IslandCheckIn.shared.close(sound: false, then: then) } else { then?() }   // PS 1.89: the orb's card closes silently
   }
   /// 1Password or Signal came to the front: the stage hides itself at once (IslandCheckIn); this forgets the card.
   func protectedChanged() { if Protected.front, card != nil { card = nil; stopMonitors() } }

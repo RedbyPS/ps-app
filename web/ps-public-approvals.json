@@ -623,5 +623,17 @@
   ],
   "by": "red",
   "shared": true
+ },
+ "1.89": {
+  "code": "4d73a4c34693",
+  "at": "2026-12-12T13:05:35.910Z",
+  "keyword": "Stardust",
+  "notes": [
+   "On Mac, the Dynamic Orb keeps one branch per chat and can jump straight to Orca CLI tabs.",
+   "On Mac, the Dynamic Orb docks inside the Dynamic Island. Its settings fit the content, layout changes show immediately, and it only makes a sound as it goes into or comes out of the island.",
+   "On Mac, Spotlight opens above the Tab overlay from its shortcut or the magnifying glass key."
+  ],
+  "by": "red",
+  "shared": true
  }
 }

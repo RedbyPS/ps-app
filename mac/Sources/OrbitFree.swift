@@ -53,6 +53,8 @@ struct OrbFree: Equatable {
   private(set) var order: [String] = []
   private var samples: [(t: Double, x: CGFloat, y: CGFloat)] = []
   private var t0 = 0.0
+  /// Brought back from before a restart: the first frame settles it at once (kept places can land on each other).
+  private var settleFirst = false
 
   static func == (a: OrbFree, b: OrbFree) -> Bool { a.custom == b.custom && a.active == b.active && a.drag == b.drag && a.bodies == b.bodies && a.clusters == b.clusters && a.order == b.order }
 
@@ -93,7 +95,7 @@ struct OrbFree: Equatable {
     active = true; t0 = now
   }
   /// Tidy up: everything is the layout's again.
-  mutating func exit() { custom = false; active = false; drag = nil; armed = false; bodies = [:]; clusters = []; order = []; samples = [] }
+  mutating func exit() { custom = false; active = false; drag = nil; armed = false; bodies = [:]; clusters = []; order = []; samples = []; settleFirst = false }
   /// A chat the layout just placed, free from now on (a new chat while the arrangement is by hand). One kept from before PS
   /// restarted (`kept`) goes to its kept place and back into its kept cluster; its place round the orb stays the layout's.
   mutating func add(_ id: String, x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat, kept: OrbFreeSaved? = nil) {
@@ -108,7 +110,7 @@ struct OrbFree: Equatable {
     custom = true; drag = nil; armed = false; samples = []
     bodies = [:]; clusters = []; order = []
     for c in list { add(c.id, x: c.x, y: c.y, w: c.w, h: c.h, kept: k) }
-    active = true; t0 = now
+    active = true; t0 = now; settleFirst = true
   }
   /// What to keep across a restart: every chat's offset from the circle and the clusters (nil: nothing placed by hand).
   /// A cluster member is kept exactly where it rides (its root's place and its offset), so the cluster comes back the same.
@@ -146,6 +148,20 @@ struct OrbFree: Equatable {
   mutating func resize(_ id: String, w: CGFloat, h: CGFloat) { if var b = bodies[id], b.w != w || b.h != h { b.w = w; b.h = h; bodies[id] = b } }
   /// Its place is wanted again (the orb moved, the screen changed, a new chat came): ease anything off a zone and freeze.
   mutating func wake(now: Double) { if custom { active = true; t0 = now } }
+  /// Carry a proven identity change through the open free arrangement.
+  mutating func rekey(_ old: String, to id: String, now: Double) {
+    guard let body = bodies[old] else { return }
+    if bodies[id] != nil { remove(old); return }
+    if drag == old { endDrag(now: now) }
+    bodies.removeValue(forKey: old)
+    bodies[id] = body
+    if let i = order.firstIndex(of: old) { order[i] = id }
+    if let i = cluster(of: old) {
+      if clusters[i].root == old { clusters[i].root = id }
+      else if let j = clusters[i].list.firstIndex(where: { $0.id == old }) { clusters[i].list[j].id = id }
+    }
+  }
+
   /// A chat closed: it leaves its cluster and the arrangement.
   mutating func remove(_ id: String) {
     leave(id)
@@ -202,8 +218,20 @@ struct OrbFree: Equatable {
   /// just stuck together (the dragged one and the one it was brought onto), if any.
   mutating func step(dt: Double, now: Double, orb: CGPoint, r: CGFloat, bounds bd: OrbRect, obstacles: [OrbRect]) -> (moving: Bool, stuck: (String, String)?) {
     guard active, custom else { return (false, nil) }
+    if settleFirst, drag == nil {
+      // brought back from before a restart: the first frame puts every chat apart, clear of the edges and zones, and
+      // freezes there (easing on from a pile would drag chats back across each other on the way)
+      settleFirst = false; settle(orb: orb, r: r, bounds: bd, obstacles: obstacles)
+      active = false
+      for id in bodies.keys { bodies[id]?.vx = 0; bodies[id]?.vy = 0 }
+      for ki in clusters.indices { for mi in clusters[ki].list.indices { clusters[ki].list[mi].vx = 0; clusters[ki].list[mi].vy = 0 } }
+      return (false, nil)
+    }
     let dt = CGFloat(dt)
     let rs = roots
+    // which way two chats exactly on top of each other part: by their order, never both the same way
+    let rank = Dictionary(rs.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+    func away(_ d: CGFloat, _ c: String, _ o: String) -> CGFloat { abs(d) > 0.5 ? OrbMath.sign1(d) : (rank[c] ?? 0) < (rank[o] ?? 0) ? -1 : 1 }
     let orbRect = OrbRect(around: orb, radius: r).inflate(OrbFree.orbAir)
     let dragRoot = drag.map(root)
     let damp = drag != nil ? OrbFree.dampDragging : OrbFree.dampRest
@@ -219,7 +247,7 @@ struct OrbFree: Equatable {
         let ox = min(a.r, q.r) - max(a.l, q.l), oy = min(a.b, q.b) - max(a.t, q.t)
         guard ox > 0, oy > 0 else { continue }
         let k = o == dragRoot ? OrbFree.repelDragged : OrbFree.repel
-        if ox < oy { fx += OrbMath.sign1((a.l + a.r) - (q.l + q.r)) * ox * k } else { fy += OrbMath.sign1((a.t + a.b) - (q.t + q.b)) * oy * k }
+        if ox < oy { fx += away((a.l + a.r) - (q.l + q.r), c, o) * ox * k } else { fy += away((a.t + a.b) - (q.t + q.b), c, o) * oy * k }
       }
       if drag != nil {
         // the soft pull towards its own place round the orb (only while something is dragged)
@@ -277,13 +305,96 @@ struct OrbFree: Equatable {
     let quiet = now - t0 > OrbFree.quietAfter && !rs.contains { b in bodies[b].map { hypot($0.vx, $0.vy) > OrbFree.quietSpeed } ?? false }
     let memberQuiet = !clusters.contains { $0.list.contains { hypot($0.vx, $0.vy) > OrbFree.quietSpeed } }
     if (quiet && memberQuiet) || now - t0 > OrbFree.mostSeconds {
-      // everything has eased to a stop: frozen exactly here
+      // everything has eased to a stop: frozen exactly here, never on top of each other (a chat pressed into a corner with
+      // another is reflowed into the nearest free room)
       active = false
       for id in bodies.keys { bodies[id]?.vx = 0; bodies[id]?.vy = 0 }
       for ki in clusters.indices { for mi in clusters[ki].list.indices { clusters[ki].list[mi].vx = 0; clusters[ki].list[mi].vy = 0 } }
+      settle(orb: orb, r: r, bounds: bd, obstacles: obstacles)
       return (false, nil)
     }
     return (true, nil)
+  }
+
+  // MARK: never on top of each other (the developer, 1.89 overlap)
+
+  /// The gap kept between chats that had to be moved apart.
+  static let apart: CGFloat = 6
+
+  /// Two chats that are not one cluster never cover each other. Each cluster's members are first spread so none hides
+  /// another; then every body (a lone chat or a whole cluster) that is clear of the edge, the zones, the circle and the
+  /// bodies kept before it stays exactly where it is, and each of the rest moves to the nearest free room (beside, above or
+  /// below what is there: it stacks or fans inward from an edge or a corner). With no free room left anywhere it stays.
+  mutating func settle(orb: CGPoint, r: CGFloat, bounds bd: OrbRect, obstacles: [OrbRect]) {
+    spreadClusters()
+    let block = obstacles + [OrbRect(around: orb, radius: r).inflate(OrbFree.orbAir)]
+    func onZone(_ q: OrbRect) -> Bool { !q.inside(bd) || block.contains { q.over($0) > 0 } }
+    var kept: [OrbRect] = [], moving: [String] = []
+    for c in roots {
+      guard let rc = bodyRect(c, orb: orb) else { continue }
+      if onZone(rc) || kept.contains(where: { rc.over($0) > 0 }) { moving.append(c) } else { kept.append(rc) }
+    }
+    for c in moving {
+      guard let rc = bodyRect(c, orb: orb) else { continue }
+      let g = OrbFree.apart
+      func free(_ q: OrbRect) -> Bool { !onZone(q) && !kept.contains { q.inflate(g).over($0) > 0 } }
+      // the places that touch something: an edge, a zone or a body, beside, above or below it
+      var xs: [CGFloat] = [rc.l, bd.l, bd.r - rc.w], ys: [CGFloat] = [rc.t, bd.t, bd.b - rc.h]
+      for q in kept { xs += [q.l, q.r - rc.w, q.l - g - rc.w, q.r + g]; ys += [q.t, q.b - rc.h, q.t - g - rc.h, q.b + g] }
+      for q in block { xs += [q.l - rc.w, q.r]; ys += [q.t - rc.h, q.b] }
+      var best: (d: CGFloat, l: CGFloat, t: CGFloat)?
+      for x in xs {
+        for y in ys {
+          let d = hypot(x - rc.l, y - rc.t)
+          if let b = best, d >= b.d { continue }
+          if free(OrbRect(x, y, w: rc.w, h: rc.h)) { best = (d, x, y) }
+        }
+      }
+      if best == nil {
+        // no room touching what is there (a crowded corner): the nearest free room anywhere on the screen, scanned once
+        let step: CGFloat = 8
+        var y = bd.t
+        while y <= bd.b - rc.h {
+          var x = bd.l
+          while x <= bd.r - rc.w {
+            let d = hypot(x - rc.l, y - rc.t)
+            if best.map({ d < $0.d }) ?? true, free(OrbRect(x, y, w: rc.w, h: rc.h)) { best = (d, x, y) }
+            x += step
+          }
+          y += step
+        }
+      }
+      guard let b = best else { kept.append(rc); continue }
+      shift(c, dx: b.l - rc.l, dy: b.t - rc.t)
+      kept.append(OrbRect(b.l, b.t, w: rc.w, h: rc.h))
+    }
+  }
+  /// A body moved as one: its root and every member with it.
+  private mutating func shift(_ root: String, dx: CGFloat, dy: CGFloat) {
+    let ids = cluster(of: root).map { members(clusters[$0]) } ?? [root]
+    for id in ids { bodies[id]?.x += dx; bodies[id]?.y += dy }
+  }
+  /// A cluster reads as a cluster: a member that covers the root or a member before it (its size changed since it stuck,
+  /// or it came back from a restart onto another) slides out the way it hangs until every one shows whole, edge and state.
+  mutating func spreadClusters() {
+    for ki in clusters.indices {
+      guard let rb = bodies[clusters[ki].root] else { continue }
+      var taken = [OrbRect(-rb.w / 2, -rb.h / 2, w: rb.w, h: rb.h)]
+      for mi in clusters[ki].list.indices {
+        var m = clusters[ki].list[mi]
+        guard let b = bodies[m.id] else { continue }
+        func rc() -> OrbRect { OrbRect(m.rx - b.w / 2, m.ry - b.h / 2, w: b.w, h: b.h) }
+        if taken.contains(where: { rc().over($0) > 0 }) {
+          let side = abs(m.rx) / max(1, rb.w + b.w) > abs(m.ry) / max(1, rb.h + b.h)
+          let dx: CGFloat = side ? OrbMath.sign1(m.rx) : 0, dy: CGFloat = side ? 0 : OrbMath.sign1(m.ry)
+          var n = 0
+          while n < 4000, taken.contains(where: { rc().inflate(OrbFree.touchGap - 0.5).over($0) > 0 }) { m.rx += dx; m.ry += dy; n += 1 }
+          clusters[ki].list[mi] = m
+          bodies[m.id]?.x = rb.x + m.rx; bodies[m.id]?.y = rb.y + m.ry
+        }
+        taken.append(rc())
+      }
+    }
   }
 
   /// `b` (a lone chat or a whole cluster) joins the cluster of the dragged chat `a`: each touches on the side it came from,
@@ -352,6 +463,25 @@ struct OrbFreeSaved: Codable, Equatable {
     s.clusters = clusters.map { $0.filter { keep.contains($0) } }.filter { $0.count >= 2 }
     return s.places.isEmpty ? nil : s
   }
+  /// Prefer an existing canonical placement, otherwise carry the legacy offset and cluster forward.
+  func rekey(_ aliases: [String: String]) -> OrbFreeSaved {
+    var s = self, used = Set<String>()
+    let canonical = ids.subtracting(aliases.keys)
+    s.places = places.compactMap { p in
+      let id = aliases[p.id] ?? p.id
+      guard (p.id == id || !canonical.contains(id)), used.insert(id).inserted else { return nil }
+      return Place(id: id, x: p.x, y: p.y)
+    }
+    s.clusters = clusters.map { group in
+      var members = Set<String>()
+      return group.compactMap { old in
+        let id = aliases[old] ?? old
+        return (old == id || !canonical.contains(id)) && members.insert(id).inserted ? id : nil
+      }
+    }
+    return s.clean()
+  }
+
   /// At most `most` chats, every cluster only of kept chats, two or more, each chat in one cluster at most.
   func clean() -> OrbFreeSaved {
     var s = self

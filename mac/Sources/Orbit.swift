@@ -105,6 +105,7 @@ final class Orbit {
   private enum Press { case none, orb, pill(String) }
   private var press = Press.none
   private var settingsOpen = false
+  private var settingsFrame: CGRect?
   private var now: Double { CACurrentMediaTime() }
 
   // MARK: - start (main.swift, after Protected.start)
@@ -135,6 +136,7 @@ final class Orbit {
     // the feed: every change of the chats, one call a frame at most (the island's own listener stays in the chain)
     let before = OrbitFeed.shared.onChange
     OrbitFeed.shared.onChange = { [weak self] list in before?(list); self?.feedChanged(list) }
+    OrbitFeed.shared.onMigrate = { [weak self] aliases in self?.engine?.migrateChats(aliases) }
     OrbitFeed.shared.onNote = { [weak self] n in self?.note(n) }
     // Launch in CLI could not start a chat: the island opens the Unable to launch card (never over 1Password or Signal)
     OrbitFeed.shared.onLaunchFailed = { [weak self] card in guard let self, !self.blocked else { return }; OrbitLaunchCard.shared.show(card) }
@@ -219,8 +221,12 @@ final class Orbit {
     guard let s = screen else { return OrbZones(size: screenFrame.size, mb: 24, notch: nil, island: nil, dock: []) }
     let g = IslandGeo.make(frame: s.frame, visible: s.visibleFrame, inset: s.safeAreaInsets.top, left: s.auxiliaryTopLeftArea, right: s.auxiliaryTopRightArea)
     var z = OrbZones.make(frame: s.frame, visible: s.visibleFrame, inset: g.notch ? g.notchH : 0, notchLeft: g.notchLeft, notchW: g.notch ? g.notchW : 0, island: OrbitIsland.dockRect())
-    if settingsOpen { z.extra = [OrbGeo.settingsPanel(z).inflate(14)] }
+    if let p = settingsObstacle { z.extra = [p.inflate(14)] }
     return z
+  }
+  private var settingsObstacle: OrbRect? {
+    guard let r = settingsFrame, screenFrame.intersects(r) else { return nil }
+    return OrbRect(r.minX - screenFrame.minX, screenFrame.maxY - r.maxY, w: r.width, h: r.height)
   }
   /// The screens, the Dock, the menu bar or the island changed: everything is placed again by the same rules.
   private func placeChanged() {
@@ -338,7 +344,7 @@ final class Orbit {
   func setEnabled(_ on: Bool) { OrbitFeed.shared.setEnabled(on) }
 
   private func keep(_ p: OrbitPrefs) {
-    let look = p.working != prefs.working || p.done != prefs.done || p.need != prefs.need || p.size != prefs.size
+    let look = p.working != prefs.working || p.done != prefs.done || p.need != prefs.need || p.size != prefs.size || p.sound != prefs.sound
     prefs = p
     if !test { p.save(keepStoredSwitch: true) }           // the switch itself is the feed's to write (OrbitFeed.setEnabled)
     if look { OrbitIsland.prefsChanged(p) }                // the island's blob follows the colours and the size
@@ -346,9 +352,10 @@ final class Orbit {
 
   // MARK: - sounds (soft, the island's way: never in a test copy, never while Do Not Disturb mutes sounds)
 
-  private func play(_ s: OrbSfx) {
+  fileprivate func play(_ s: OrbSfx) {
+    guard s.plays else { return }   // PS 1.89: only into and out of the island
     if test { if !blocked { OrbitTest.heard.append(s.name) }; return }   // a test copy only writes the sound's name down
-    guard !blocked else { return }
+    guard !blocked, (engine?.prefs ?? prefs).sound else { return }
     BigIslandSound.play(s.name, s.tones.map { Sfx.Tone(f: $0.f, to: $0.to == $0.f ? nil : $0.to, dur: $0.dur, peak: $0.peak, wave: $0.wave, at: $0.at) }, 1)
   }
 
@@ -562,12 +569,18 @@ final class Orbit {
   private func openSettings() {
     guard !blocked, let e = engine, !settingsOpen else { return }
     settingsOpen = true
-    e.settings(open: true, now: now)
-    kick()
-    OrbitIsland.openSettings(prefs: e.prefs, live: { [weak self] p in self?.live(p) }, closed: { [weak self] in
+    OrbitIsland.openSettings(prefs: e.prefs, live: { [weak self] p in self?.live(p) }, placed: { [weak self] frame in
+      guard let self, let e = self.engine else { return }
+      self.settingsFrame = frame
+      e.settings(panel: self.settingsObstacle, now: self.now)
+      // The panel takes the island's place. Show the live orb as soon as there is a panel to preview beside.
+      e.islandAway(true, now: self.now)
+      self.kick()
+    }, closed: { [weak self] in
       guard let self, let e = self.engine else { return }
       self.settingsOpen = false
-      e.settings(open: false, now: self.now)
+      self.settingsFrame = nil
+      e.settings(panel: nil, now: self.now)
       self.kick()
     })
   }
@@ -713,7 +726,7 @@ final class OrbToast {
     after(1.05) { [weak self] in
       guard let self else { return }
       self.spin.removeAllAnimations(); self.spin.opacity = 0; self.tick.opacity = 1
-      if !IS_TEST_COPY, !DND.shared.mutes("sounds") { let s = OrbSfx.opened; BigIslandSound.play(s.name, s.tones.map { Sfx.Tone(f: $0.f, to: $0.to, dur: $0.dur, peak: $0.peak, wave: $0.wave, at: $0.at) }, 1) }
+      Orbit.shared.play(.opened)
     }
     after(2.5) { [weak self] in
       guard let self, let p = self.panel else { return }

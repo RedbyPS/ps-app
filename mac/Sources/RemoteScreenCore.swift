@@ -661,6 +661,8 @@ struct RSHold {
 
   /// The watchdog (main stuck): back to idle. True when a held key is waiting and must be sent on.
   mutating func reset() -> Bool { let held = state == .pending; state = .idle; return held }
+
+  mutating func yieldPendingKey() { if state == .pending { state = .swallowUp } }
 }
 
 // MARK: the Dock app's words (part 2, RemoteScreenDock.swift)

@@ -121,6 +121,7 @@ final class OrbitFeed {
   private(set) var history: [OrbChat] = []
   /// Called on main when chats or history changed, at most once a frame.
   var onChange: (([OrbChat]) -> Void)?
+  var onMigrate: (([String: String]) -> Void)?
   /// The same for a second reader (the expanded island's list beside the orb): each adds itself, none replaces another.
   func observe(_ f: @escaping ([OrbChat]) -> Void) { dispatchPrecondition(condition: .onQueue(.main)); watchers.append(f) }
   private var watchers: [([OrbChat]) -> Void] = []
@@ -388,7 +389,7 @@ final class OrbitFeed {
       guard let size = (try? fm.attributesOfItem(atPath: url.path))?[.size] as? Int, size < 16384,
             let text = try? String(contentsOf: url, encoding: .utf8), let d = OrbitFeedCore.parseDrop(text) else { continue }
       if book.apply(d, now: now) { any = true }
-      if !d.orca.isEmpty || !d.pane.isEmpty { askOrca = true }
+      if !d.orca.isEmpty || !d.pane.isEmpty || d.host == OrbitFeedCore.orcaBundle { askOrca = true }
       // a prompt just sent from the app in front: that is the chat the person is in
       if d.event == "UserPromptSubmit", !d.sub, d.orca.isEmpty, d.pane.isEmpty, let r = book.recs.first(where: { $0.sessionId == d.id && $0.hooked }),
          !frontBundle.isEmpty, r.host == frontBundle, book.setActive(r.id, now: now) { any = true }
@@ -478,7 +479,7 @@ final class OrbitFeed {
     orcaBusy = false
     guard running else { return }
     if let parsed {
-      let key = parsed.agents.map { "\($0.orcaSessionId)|\($0.state ?? "")|\($0.title ?? "")" }.joined(separator: "\n")
+      let key = parsed.agents.map { "\($0.orcaSessionId)|\($0.state)|\($0.title)" }.sorted().joined(separator: "\n")
       if key == orcaKey { orcaGap = min(orcaGap * 2, lowPower ? 30 : 8) } else { orcaGap = 1; orcaKey = key }
       if book.applyOrca(parsed.agents, whole: parsed.whole, now: Date()) { changed() }
       noteHosts()
@@ -512,14 +513,14 @@ final class OrbitFeed {
       expiry = w
       q.asyncAfter(deadline: .now() + max(0.05, next.timeIntervalSince(now) + 0.02), execute: w)
     }
-    let c = book.chats(now: now), h = book.history()
+    let c = book.chats(now: now), h = book.history(), migrations = book.takeMigrations()
     let data = book.historyData()
     if data != lastHistoryData {
       lastHistoryData = data
       try? data.write(to: paths.history, options: .atomic)
       try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: paths.history.path)
     }
-    guard c != lastChats || h != lastHistory else { return }
+    guard c != lastChats || h != lastHistory || !migrations.isEmpty else { return }
     lastChats = c; lastHistory = h
     var f: [String: (app: String, agent: String, launch: Bool)] = [:]
     let can = { (agent: String, sid: String) in (agent == "claude" || agent == "codex") && OrbLaunch.validId(sid) }
@@ -529,6 +530,7 @@ final class OrbitFeed {
       guard enabled else { return }
       let count = chats.count
       chats = c; history = h; facts = f
+      if !migrations.isEmpty { onMigrate?(migrations) }
       tell(c)
       if c.count != count { onState?() }
     }
@@ -697,15 +699,43 @@ final class OrbitFeed {
         switch plan {
         case .orcaTerminal(let orcaId):
           how = "orca terminal"
+          // A reported terminal place stays live even when no handle is found for it. Only an answer with no place
+          // confirms the session is gone; no answer while Orca still lists it does not.
+          var hasLivePlace = false, gone = false
+          var reported: [OrbitFeedCore.OrcaTerminal]?
           if let cli, let shown = fx.run(cli, ["agent", "show", "orca_session_id:\(orcaId)", "--json"], 3), shown.code == 0 {
+            reported = OrbitFeedCore.orcaTerminalPlaces(shown.out, session: orcaId)
+            gone = reported?.isEmpty == true
+          }
+          if let cli, let places = reported, !places.isEmpty {
+            hasLivePlace = true
             guard live(job) else { return }
-            if let h = OrbitFeedCore.orcaTerminalHandle(shown.out), let sw = fx.run(cli, ["terminal", "switch", "--terminal", h, "--json"], 3), sw.code == 0 { reached = true }
-            else if OrbitFeedCore.orcaHasPlace(shown.out) { reached = true }   // it has a pane PS cannot name: Orca comes forward
+            var handles = places.map(\.handle).filter { !$0.isEmpty }
+            if handles.isEmpty, let listed = fx.run(cli, ["terminal", "list", "--limit", "500", "--json"], 3), listed.code == 0 {
+              handles = OrbitFeedCore.orcaTerminalHandles(listed.out, places: places)
+            }
+            guard live(job) else { return }
+            let previous = OrbitFeedCore.terminalHandle(r.handle)
+            let handle = handles.contains(previous) ? previous : handles.first
+            if let handle, let sw = fx.run(cli, ["terminal", "switch", "--terminal", handle, "--json"], 3),
+               sw.code == 0, OrbitFeedCore.orcaTerminalSwitched(sw.out, handle: handle) { reached = true }
           }
           if reached { activate(OrbitFeedCore.orcaBundle, job) }
+          else {
+            guard live(job) else { return }
+            launch(id: id, title: title, agent: r.agent, sessionId: r.sessionId, cwd: r.cwd, orca: true,
+                   why: how, alive: hasLivePlace || (!gone && r.orcaListed) || OrbitFeed.alive(r.pid), explicit: true, job: job)
+            return
+          }
         case .orcaChat:
-          how = "orca chat"   // Orca has no way to show one chat from outside: it comes forward
-          if isRunning(OrbitFeedCore.orcaBundle) { activate(OrbitFeedCore.orcaBundle, job); reached = true }
+          if isRunning(OrbitFeedCore.orcaBundle) {
+            activate(OrbitFeedCore.orcaBundle, job)
+            if live(job) { say(.hint, id, text: OrbitFeedCore.Words.orcaSelect) }
+          } else {
+            launch(id: id, title: title, agent: r.agent, sessionId: r.sessionId, cwd: r.cwd, orca: true,
+                   why: "orca chat", alive: OrbitFeed.alive(r.pid), explicit: true, job: job)
+          }
+          return
         case .terminalTab(let tty):
           how = "terminal tab"; app = OrbitFeedCore.cliName
           if isRunning(OrbitFeedCore.terminalBundle), let s = OrbitFeedCore.terminalFocusScript(tty: tty) {

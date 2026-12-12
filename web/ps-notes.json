@@ -459,5 +459,10 @@
    "Hold it for 1 second to move it, or tuck it into the Dynamic Island. Its settings bloom out of the island with your own colours and six layouts.",
    "Right click it for History and search your recent chats. Names and states only, and nothing leaves this Mac."
   ]
- }
+ },
+ "1.89": [
+  "On Mac, the Dynamic Orb keeps one branch per chat and can jump straight to Orca CLI tabs.",
+  "On Mac, the Dynamic Orb docks inside the Dynamic Island. Its settings fit the content, layout changes show immediately, and it only makes a sound as it goes into or comes out of the island.",
+  "On Mac, Spotlight opens above the Tab overlay from its shortcut or the magnifying glass key."
+ ]
 }
