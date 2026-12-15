@@ -15,7 +15,9 @@ Do this in the Owner profile (PS's keys and data belong to the profile it is ins
 5. In PS > Phone settings (the gear in the dock):
    - **Usage access**: for screen time and Are you sure (Settings opens; switch PS on).
    - **Calls on the minute**: lets the 10 minute call alert ring on time.
-   - **Run while the phone sleeps**: optional, makes background checks a little faster.
+   - **Run while the phone sleeps**: switch it on for notifications within seconds while the phone
+     sleeps (PS 1.89). Without it PS still looks every 10 minutes. PS asks once by itself, the first
+     time you open it ("Notifications on time"); GrapheneOS then shows Deny and Allow.
    - **Updates**: allow PS to install apps once (Settings > Apps > PS > Install unknown apps), so
      Download and install works later.
 6. Add the Quick Settings tile: pull the shade down twice, the pencil, drag **PS list** up. Add the

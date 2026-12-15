@@ -219,8 +219,9 @@ ok("tapFresh (break-it 1.74): a phone tap waits for the second new copy after it
   assert.ok(mc.includes('if (DEVICE === "phone") void syncVault();'));
   assert.ok(mc.includes('if (tap && DEVICE === "phone" && !s.local && action === AI_MSG_DONE.action) {'));
   assert.ok(mc.includes("if (f.fetch) void syncVault();") && mc.includes("if (!f.fresh) return false;"));
-  assert.ok(mc.includes("if (Date.now() - tap.at > MARK_DONE_WAIT_MS) return true;"));
-  assert.ok(mc.includes("w.forEach((a) => { if (!apply(a.id, a.action, a.tap)) waiting.push(a); });"), "a held tap stays queued");
+  // PS 1.89 taps189: a phone tap kept on its shell's disk is not dropped when the wait runs out: it is tried again later.
+  assert.ok(mc.includes("if (Date.now() - tap.at > MARK_DONE_WAIT_MS) { if (k) k.retry = true; return true; }"));
+  assert.ok(mc.includes("w.forEach((a) => { if (!applyWaiting(a)) waiting.push(a); });"), "a held tap stays queued");
   const ap = mc.slice(mc.indexOf("function apply("));
   assert.ok(ap.indexOf("if (!f.fresh) return false;") < ap.indexOf("pokeCardsAfterSave();"), "no card poke while it waits");
   assert.ok(ap.indexOf("if (!f.fresh) return false;") < ap.indexOf("markDoneFor(m, todoIn(s, m.task)"), "checked before any tick");

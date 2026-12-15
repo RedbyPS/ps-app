@@ -90,7 +90,11 @@ final class Orbit {
   private let ticker = OrbTicker()
   private var hold = OrbStageHold()
   private var stageRect: OrbRect?
+  /// The screen frame the panel was last placed on (OrbScreenCore.needsFrame: the same rectangle on another screen moves it).
+  private var placedOn: CGRect?
   private var screen: NSScreen?
+  /// The display the orb lives on (OrbScreenCore.moved: another display, or this one moved, restarts the display link).
+  private var display: OrbDisplay?
   private var screenFrame = CGRect(x: 0, y: 0, width: 1440, height: 900)
   private var monitors: [Any] = []
   private var wake: DispatchWorkItem?
@@ -147,13 +151,14 @@ final class Orbit {
     OrbitIsland.onBlobDrag = { [weak self] what, at, v in self?.blobDrag(what, at, v) }
     OrbitIsland.onBlobFling = { [weak self] v in self?.blobFling(v) }
     OrbitIsland.onBlobMenu = { [weak self] at in self?.orbMenu(at: at) }
-    OrbitIsland.onDockChange = { [weak self] in self?.placeChanged() }
+    OrbitIsland.onDockChange = { [weak self] in self?.placeChanged("island") }
 
     let nc = NotificationCenter.default, ws = NSWorkspace.shared.notificationCenter, dn = DistributedNotificationCenter.default()
-    nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.placeChanged() }
-    ws.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.placeChanged(); self?.contextChanged() }
+    nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.placeChanged("screens changed") }
+    // a desktop change, also into or out of a full screen app: placed again, and the every desktop watchdog looks (PS 1.90)
+    ws.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.placeChanged("desktop change"); self?.contextChanged() }
     ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.contextChanged() }
-    ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.contextChanged() }
+    ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.contextChanged(); self?.followSpaceSoon("screens woke") }
     ws.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.refreshCalm() }
     nc.addObserver(forName: Notification.Name.NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in self?.refreshCalm() }
     LowPower.shared.onChange { [weak self] _ in DispatchQueue.main.async { self?.refreshCalm() } }
@@ -162,7 +167,7 @@ final class Orbit {
     dn.addObserver(forName: .init("com.apple.screensaver.didstart"), object: nil, queue: .main) { [weak self] _ in self?.saverUp = true; self?.contextChanged() }
     dn.addObserver(forName: .init("com.apple.screensaver.didstop"), object: nil, queue: .main) { [weak self] _ in self?.saverUp = false; self?.contextChanged() }
     dn.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.locked = true; self?.contextChanged() }
-    dn.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.locked = false; self?.saverUp = false; self?.contextChanged() }
+    dn.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.locked = false; self?.saverUp = false; self?.contextChanged(); self?.followSpaceSoon("unlock") }
 
     // PS has just started: the island may be a moment late. A tucked in orb waits for it (so the first appearance can pop
     // out of the island) rather than showing up beside an island that is about to come.
@@ -213,10 +218,16 @@ final class Orbit {
   // MARK: - the screen it lives on, and what it must keep clear of
 
   /// The island's screen (the one with the camera, else the main one), so the orb can tuck into the island.
-  private func pickScreen() {
+  /// PS 1.90: true when that is now another display, or the same one moved or resized (OrbScreenCore.moved).
+  @discardableResult private func pickScreen() -> Bool {
     screen = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens.first
     if let s = screen { screenFrame = s.frame }
+    let now = screen.map { OrbDisplay(id: Orbit.displayId($0), frame: $0.frame) }
+    let moved = OrbScreenCore.moved(from: display, to: now)
+    display = now
+    return moved
   }
+  private static func displayId(_ s: NSScreen) -> UInt32 { (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0 }
   private func zones() -> OrbZones {
     guard let s = screen else { return OrbZones(size: screenFrame.size, mb: 24, notch: nil, island: nil, dock: []) }
     let g = IslandGeo.make(frame: s.frame, visible: s.visibleFrame, inset: s.safeAreaInsets.top, left: s.auxiliaryTopLeftArea, right: s.auxiliaryTopRightArea)
@@ -228,13 +239,16 @@ final class Orbit {
     guard let r = settingsFrame, screenFrame.intersects(r) else { return nil }
     return OrbRect(r.minX - screenFrame.minX, screenFrame.maxY - r.maxY, w: r.width, h: r.height)
   }
-  /// The screens, the Dock, the menu bar or the island changed: everything is placed again by the same rules.
-  private func placeChanged() {
+  /// The screens, the desktop, the Dock, the menu bar or the island changed: everything is placed again by the same rules.
+  /// PS 1.90: on another display the display link starts again there (one made for a display that is gone may never
+  /// tick), and the every desktop watchdog looks, since nothing else here would look again by itself.
+  private func placeChanged(_ why: String) {
     guard let e = engine else { return }
-    pickScreen()
+    if pickScreen(), ticker.running { ticker.stop() }
     e.zones = zones()
     islandCheck()
     kick()
+    followSpace(why)
   }
   /// Tucked in, with no island to be in (switched off, sent away, hidden over a full screen app): the orb stays out as a
   /// free orb meanwhile, and goes back in when the island is back. An island that is only late (PS just started, a card
@@ -390,8 +404,9 @@ final class Orbit {
     let rect = hold.next(e.stage(), resting: resting, grain: 1 / scale)
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    if rect != stageRect || !p.isVisible {
+    if OrbScreenCore.needsFrame(rect: rect, placed: stageRect, screen: screenFrame, placedOn: placedOn, visible: p.isVisible) {
       stageRect = rect
+      placedOn = screenFrame
       let f = OrbZones.toScreen(rect, frame: screenFrame)
       if s.scale != scale { s.scale = scale }
       s.setStage(rect)
@@ -400,11 +415,13 @@ final class Orbit {
     }
     s.sync()
     CATransaction.commit()
-    if !p.isVisible {
+    if OrbScreenCore.orderIn(visible: p.isVisible) {
       p.alphaValue = 0
       p.orderFrontRegardless()
+      rejoin.shown(now: Date().timeIntervalSince1970)   // macOS gets its moment before the every desktop check judges it
       NSAnimationContext.runAnimationGroup { c in c.duration = 0.16; p.animator().alphaValue = 1 }
       startWatching()
+      followSpace("placed")
     }
     refreshMouse()
   }
@@ -426,11 +443,84 @@ final class Orbit {
   /// Ordered out and tucked to one point: nothing invisible is ever left over the screen (ScreenGuard, Mission Control).
   private func hidePanel() {
     stopWatching()
-    hold.reset(); stageRect = nil
+    hold.reset(); stageRect = nil; placedOn = nil
+    rejoinCheck?.cancel(); rejoinCheck = nil
     guard let p = panel, p.isVisible || p.frame.width > 1 else { return }
     p.orderOut(nil)
     p.ignoresMouseEvents = true
     p.setFrame(NSRect(x: p.frame.minX, y: p.frame.maxY - 1, width: 1, height: 1), display: false)
+  }
+
+  // MARK: - every desktop (PS 1.90, OrbScreenCore.swift: the island's watchdog, IslandRejoinCore, shared)
+
+  private var rejoin = IslandRejoinCore(who: "PS orb")
+  private var rejoinCheck: DispatchWorkItem?
+  /// The pointer has it: pressed, held, dragged, or a chat picked up (the pointer owns the panel then).
+  private var held: Bool {
+    if case .none = press {} else { return true }
+    guard let e = engine else { return false }
+    return e.holding || e.mode == .drag
+  }
+  /// A few property reads: only when the orb is drawn and its panel ordered in, yet it is missing from the desktop in
+  /// front, is it put back, once; still missing a moment later, it gets a new window. It looks again by itself until it
+  /// is back, so the resting display link does not matter, and a burst of calls does nothing extra.
+  private func followSpace(_ why: String) {
+    guard started, let p = panel, let e = engine else { return }
+    let i = OrbScreenCore.rejoinInput(panelVisible: p.isVisible, onActiveSpace: p.isOnActiveSpace, orbOn: e.orbOn,
+                                      blocked: blocked || isBlocked(), held: held, now: Date().timeIntervalSince1970)
+    let d = rejoin.step(i, why: why)
+    d.logs.forEach { psLog($0) }
+    switch d.action {
+    case .none, .wait: break
+    case .rejoin: joinAllSpaces(p)
+    case .rebuild: rebuildPanel()
+    }
+    rejoinCheck?.cancel(); rejoinCheck = nil
+    guard let wait = d.recheckIn else { return }
+    let w = DispatchWorkItem { [weak self] in self?.rejoinCheck = nil; self?.followSpace("check") }
+    rejoinCheck = w
+    DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: w)
+  }
+  /// A moment after an unlock or the screens waking: macOS puts its desktops back first.
+  private func followSpaceSoon(_ why: String) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.followSpace(why) }
+  }
+  /// The pointer let go (a press, a drag, a chat picked up, or the orb pulled out of the island): while it held the orb
+  /// the watchdog did nothing and set no look again, so it looks now, and once more when macOS has settled the window's
+  /// desktop after the button came up (the island's rejoinAfterMove). Nothing is retried while it is held.
+  private func followAfterRelease(_ why: String) {
+    followSpace(why)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+      guard let self, !self.held else { return }
+      self.followSpace(why)
+    }
+  }
+  /// Put back on every desktop (the behaviour cleared and set again, so AppKit really tells macOS), then ordered out and
+  /// straight back in on the desktop in front. Same window, frame and level; never key, PS never activates.
+  private func joinAllSpaces(_ p: OrbPanel) {
+    p.collectionBehavior = []
+    p.collectionBehavior = IslandPlace.spaces
+    guard IslandPlace.rejoin(visible: p.isVisible, onActiveSpace: p.isOnActiveSpace, dragging: held), !blocked, !isBlocked() else { return }
+    p.orderOut(nil)
+    p.orderFrontRegardless()
+  }
+  /// macOS has stopped keeping this window on every desktop and putting it back did not help: a new window, as a
+  /// relaunch would make, with the same view, frame and level. Never in a test copy (its self test holds the window).
+  private func rebuildPanel() {
+    guard let old = panel, !test, !blocked, !isBlocked() else { return }
+    let frame = old.frame, mouse = old.ignoresMouseEvents
+    old.orderOut(nil)
+    old.setFrame(NSRect(x: frame.minX, y: frame.maxY - 1, width: 1, height: 1), display: false)   // nothing invisible left over the screen
+    old.contentView = nil
+    old.close()
+    panel = nil
+    let p = makePanel()
+    p.setFrame(frame, display: false)
+    p.ignoresMouseEvents = mouse
+    p.alphaValue = 1
+    rejoin.shown(now: Date().timeIntervalSince1970)
+    p.orderFrontRegardless()
+    refreshMouse()
   }
 
   // MARK: - the pointer: clicks only count on the drawn shapes
@@ -494,6 +584,7 @@ final class Orbit {
     }
     press = .none
     kick()
+    followAfterRelease("drag")   // the watchdog rests while the pointer holds the orb: it looks again on release (PS 1.90)
   }
   private func rightDown(_ ev: NSEvent) {
     guard let e = engine, !blocked else { return }
@@ -614,6 +705,7 @@ final class Orbit {
     case .ended: e.orbMove(p, now: now); e.dragOutEnded(velocity: (vx: Double(v.dx), vy: -Double(v.dy)), now: now)   // the island counts y upwards
     }
     kick()
+    if case .ended = what { followAfterRelease("drag out") }
   }
   /// The blob was stretched after the pointer and let go (only when the island draws the drag itself): fired out with that speed.
   private func blobFling(_ v: CGVector) {
@@ -652,6 +744,18 @@ final class Orbit {
 
   /// Other parts of PS: a hint above the circle (plain words).
   func hint(_ text: String) { guard !blocked, let e = engine else { return }; e.showHint(text, now: now, seconds: 2.6); kick() }
+}
+
+// PS 1.90 Nebula launch scene (Cake.swift): where the orb is right now, read only, so the scene's orb ends where the real one
+// is. Nothing here changes the orb, its prefs, its placement or its docking.
+extension Orbit {
+  func launchLook() -> CakeCore.OrbLook {
+    guard let e = engine, prefs.enabled, !blocked else { return .none }
+    if e.docked { return CakeCore.OrbLook(docked: true, centre: nil, diameter: 0) }
+    guard e.orbOn else { return .none }
+    return CakeCore.OrbLook(docked: false, centre: OrbZones.toScreen(CGPoint(x: e.x, y: e.y), frame: screenFrame),
+                            diameter: CGFloat(max(e.sz.x, 1)))
+  }
 }
 
 // MARK: - the note at the top of the screen when a chat is opened ("Opening Fix sync bug in Orca")

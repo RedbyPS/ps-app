@@ -210,6 +210,21 @@ enum RemMath {
     if snoozeUntil > now.timeIntervalSince1970 * 1000 { return .snoozed }
     return .show
   }
+  /// One check's answer for one reminder (Reminders.check): is its card meant to be up? `quiet` is a calendar meeting, PS Do Not
+  /// Disturb for follow ups, Sleep mode or the Sentry cover. PS 1.90 (the developer, 14 Dec 2026): `lull` is an open Lullaby sleep (its PS
+  /// alerts and sounds quiet, DND.lullSilences). While it lasts no card opens, even after an unlock, and one up steps aside; when it
+  /// ends the next check opens whatever the schedule still shows, with done and snooze as they were. The Priority 1 alarm (`ring`)
+  /// keeps its own rules, as before: Lullaby never held it.
+  static func wants(_ i: Item, _ st: Status, isUp: Bool, here: Bool, quiet: Bool, lull: Bool) -> Bool {
+    if quiet || (lull && !i.ring) { return false }
+    switch st {
+    case .show: return here || isUp
+    case .closed: return isUp   // up stays up past the window; not up waits for the next one
+    case .done, .snoozed, .off: return false
+    }
+  }
+  /// The checklist card (PS 1.65) waits under the same gates; it is never an alarm.
+  static func chkQuiet(quiet: Bool, lull: Bool) -> Bool { quiet || lull }
   static func nextWake(_ i: Item, snoozeUntil: Double, now: Date) -> Date? {
     var t: [Date] = []
     if let n = nextStart(i, now: now) { t.append(n) }
@@ -224,6 +239,77 @@ enum RemMath {
   static let chkOutcomes: Set<String> = ["rethink", "forgot", "sure", "esc", "away"]
   static func confirms(_ i: Item, _ typed: String) -> Bool {
     i.click || typed.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == i.word.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+  }
+
+  // ---------- PS 1.90: same-time Priority 1 alarms share one card (the developer, 15 Dec 2026) ----------
+  // The phone rings Priority 1 alarms due at the same moment as one alarm (ps-gos GymClock.alarmsDue and alarmMembers: `one`, a
+  // `p` id, the same `at` and `day`), with one typed yes. The Mac does the same with the plan items the page already sends: one card
+  // lists them, one typed yes acknowledges each one it showed, each with its own id and day (the usual remAct done, so nothing new
+  // goes to the page). Members are fixed when the card opens: an alarm that comes later gets its own card.
+  /// The id the page works out for a Priority 1 alarm (web core/duealerts.ts autoId "p"); list reminders and alarms have 8 letters.
+  static let p1IdPattern = "^p[a-z0-9]{11}$"
+  static func isP1Id(_ id: String) -> Bool { id.range(of: p1IdPattern, options: .regularExpression) != nil }
+  /// May this item share a card? Only a Priority 1 alarm (the phone's priorityOne, plus `ring`, which only it has on a Mac plan).
+  static func groupable(_ i: Item) -> Bool { i.one && i.ring && isP1Id(i.id) }
+  /// The same ring moment: its day, its time and its zone (dueP1Items works all three out from the one moment).
+  static func groupKey(_ i: Item) -> String { "\(i.date)|\(i.at)|\(i.tz)" }
+  /// A shared card's id: "g" and a member's id (13 long, so never an item's id: those are 8 or 12 long).
+  static func groupId(_ member: String) -> String { "g" + member }
+  /// The cards one check wants. `wanted`: the items the usual gate wants (wants). `up`: the cards up now, `groups` the shared ones'
+  /// members. A shared card keeps the members it opened with that are still wanted (none left: it goes); an item already up on its
+  /// own card stays there; the rest are new: two or more Priority 1 alarms with one key share a new card, anything else gets its own.
+  /// The cards come in the list's order (a shared card where its first member is).
+  static func arrange(_ items: [Item], wanted: Set<String>, up: [String], groups: [String: [String]]) -> (cards: [String], groups: [String: [String]]) {
+    var out: [String: [String]] = [:]
+    var cardOf: [String: String] = [:]
+    for gid in up { if let m = groups[gid] { let keep = m.filter { wanted.contains($0) }; if !keep.isEmpty { out[gid] = keep; keep.forEach { cardOf[$0] = gid } } } }
+    for id in up where groups[id] == nil && wanted.contains(id) && cardOf[id] == nil { cardOf[id] = id }
+    let fresh = items.filter { wanted.contains($0.id) && cardOf[$0.id] == nil }
+    var keys: [String] = [], byKey: [String: [String]] = [:]
+    for i in fresh where groupable(i) { let k = groupKey(i); if byKey[k] == nil { keys.append(k) }; byKey[k, default: []].append(i.id) }
+    for k in keys {
+      let m = byKey[k]!
+      guard m.count > 1, let gid = m.map(groupId).first(where: { out[$0] == nil && !up.contains($0) }) else { continue }
+      out[gid] = m; m.forEach { cardOf[$0] = gid }
+    }
+    for i in fresh where cardOf[i.id] == nil { cardOf[i.id] = i.id }
+    var cards: [String] = []
+    for i in items { if let c = cardOf[i.id], !cards.contains(c) { cards.append(c) } }
+    return (cards, out)
+  }
+  /// The one typed confirm on a shared card: nil when the word does not clear every member it shows; else each member the card showed
+  /// (`posted`, the ids the card drew) that is still on it, with the day its answer is for (cycleDay, as a single card's answer).
+  static func groupAcks(_ members: [Item], posted: [String], typed: String, now: Date) -> [(id: String, day: String)]? {
+    let shown = members.filter { posted.contains($0.id) }
+    guard shown.allSatisfy({ confirms($0, typed) }) else { return nil }
+    return shown.map { ($0.id, cycleDay($0, now: now)) }
+  }
+  /// The newest answer seen for one Priority 1 alarm (a plan's state or this Mac's own), kept so an older plan never brings it back.
+  struct Mark: Codable, Equatable { var done = ""; var snoozeUntil = 0.0; var at = 0.0; var seen = 0.0 }
+  static let markKeepMs = 48 * 3_600_000.0
+  static let markMax = 120
+  /// Stale plans (PS 1.90): a Priority 1 alarm whose plan state is older than the newest one seen takes that one. `local` is this
+  /// Mac's own answers: one for an alarm that left the plan is kept as its mark (setPlan forgets the answer itself). A mark goes once
+  /// its alarm has not been in a plan for 48 hours (one still in the plan never goes), and the oldest go past 120.
+  static func reconcile(_ items: [Item], marks: [String: Mark], local: [String: Mark], now: Double) -> (items: [Item], marks: [String: Mark]) {
+    var m = marks, out = items
+    let inPlan = Set(items.filter(groupable).map(\.id))
+    for (id, l) in local where isP1Id(id) && !inPlan.contains(id) && l.at > (m[id]?.at ?? 0) { m[id] = Mark(done: l.done, snoozeUntil: l.snoozeUntil, at: l.at, seen: now) }
+    for k in out.indices where groupable(out[k]) {
+      let id = out[k].id
+      if let mk = m[id], mk.at > out[k].stateAt {
+        out[k].done = mk.done; out[k].snoozeUntil = mk.snoozeUntil; out[k].stateAt = mk.at
+        m[id]?.seen = now
+      } else if out[k].stateAt > 0 {
+        m[id] = Mark(done: out[k].done, snoozeUntil: out[k].snoozeUntil, at: out[k].stateAt, seen: now)
+      } else if m[id] != nil { m[id]?.seen = now }
+    }
+    m = m.filter { inPlan.contains($0.key) || now - $0.value.seen < markKeepMs }
+    if m.count > markMax {
+      let old = m.filter { !inPlan.contains($0.key) }.sorted { $0.value.seen < $1.value.seen }.map(\.key)
+      for k in old.prefix(m.count - markMax) { m[k] = nil }
+    }
+    return (out, m)
   }
 
   // ---------- the retired built in reminder (1.60) ----------

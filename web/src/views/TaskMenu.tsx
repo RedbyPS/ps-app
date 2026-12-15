@@ -26,6 +26,9 @@ import type { ClientRec } from "../core/model";
 import { EstPicker, setTaskEst, timeAct, timeView } from "./TimeEstimate";
 import { deleteMini, editMini, miniOf, tickMini } from "./MiniTasks";
 import { cleanEst, estLabel as estLabelOf, isRunning, TE_WORDS } from "../core/timeest";
+import { SEND_WORDS, sendDays, sendKind, sendLabel, sendPatch, sendUndo } from "../core/sendto";
+import { schedCut } from "../core/scheduled";
+import { landDayNow } from "../clients/clientsday";
 import "./taskmenu.css";
 
 const GOS = import.meta.env.MODE === "gos";
@@ -120,6 +123,7 @@ function Menu({ at, lists, onEdit }: { at: MenuAt; lists: TabLists; onEdit: (id:
   const [listOpen, setListOpen] = useState(false);   // V1.55: Move to list (views/ListPager.tsx)
   const [estOpen, setEstOpen] = useState(false);     // PS 1.65: Estimate (views/TimeEstimate.tsx)
   const [levelOpen, setLevelOpen] = useState(false); // PS 1.73: Priority (the level chips, core/prio.ts levelMove)
+  const [sendOpen, setSendOpen] = useState(false);   // PS 1.90: Send to, the next seven days (core/sendto.ts)
   const d = vaultStore.get().docs.get(at.id) as Doc<Todo> | undefined;
   const t = d?.kind === "todo" ? d.data : undefined;
   const [pickDay, setPickDay] = useState(() => (t?.due && /^\d{4}-\d{2}-\d{2}/.test(t.due) ? t.due.slice(0, 10) : todayISO()));
@@ -132,7 +136,7 @@ function Menu({ at, lists, onEdit }: { at: MenuAt; lists: TabLists; onEdit: (id:
     const w = el.offsetWidth, h = el.offsetHeight, W = window.innerWidth, H = window.innerHeight;
     const up = at.y + h + 8 > H && at.y - h - 4 >= 0;
     setPos({ left: Math.max(6, Math.min(W - w - 6, at.x + 2)), top: up ? at.y - h - 2 : Math.max(6, Math.min(H - h - 6, at.y + 2)), up });
-  }, [at, dateOpen, handOpen, listOpen, estOpen, levelOpen]);
+  }, [at, dateOpen, handOpen, listOpen, estOpen, levelOpen, sendOpen]);
   // Closes on a click anywhere else, the wheel, Esc, or the window losing focus.
   useEffect(() => {
     const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) close(); };
@@ -162,6 +166,8 @@ function Menu({ at, lists, onEdit }: { at: MenuAt; lists: TabLists; onEdit: (id:
   }, [placed]);
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => { if (!t) close(); }, [t]); // eslint-disable-line react-hooks/exhaustive-deps
+  // PS 1.90 Send to: the list opens with its first day ready; closing it puts the keyboard back on the Send to line.
+  useEffect(() => { if (sendOpen) ref.current?.querySelector<HTMLElement>(".tm-send-day:not(:disabled)")?.focus({ preventScroll: true }); }, [sendOpen]);
   if (!t || !d) return null;
 
   const done = tickView(at.id, !!t.done).done;
@@ -207,12 +213,31 @@ function Menu({ at, lists, onEdit }: { at: MenuAt; lists: TabLists; onEdit: (id:
     void taskMapActions.update(at.id, { due });
     close();
   };
+  // PS 1.90 Send to (core/sendto.ts): today is the person's day (their day end, its zone, End day early) and never before the calendar
+  // date in the list's zone, as Plan Today and the Scheduled row count it. One write through the usual task edit, with Undo.
+  const sendToday = schedCut(landDayNow(vaultStore.get()));
+  const sendChoices = sendKind(t, d.ws) ? sendDays(sendToday).map((day) => ({ day, label: sendLabel(day, sendToday), r: sendPatch(t, day, sendToday, d.ws) })) : [];
+  const sendOk = (r: ReturnType<typeof sendPatch>): r is { patch: NonNullable<ReturnType<typeof sendUndo>> } => !!r && "patch" in r;
+  const canSend = !done && sendChoices.length > 0 && sendOk(sendChoices[0].r);
+  const sendTo = (day: string) => {
+    const r = sendPatch(t, day, sendToday, d.ws);
+    if (!sendOk(r)) return;
+    sfx.drop();
+    const back = sendUndo(t, r.patch);
+    pushUndoAction(`send:${at.id}`, t.title, () => void taskMapActions.update(at.id, back, r.patch));   // only what still holds the sent day
+    void taskMapActions.update(at.id, r.patch);
+    close();
+  };
+  const sendRow = () => ref.current?.querySelector<HTMLElement>("[data-k='o']")?.focus({ preventScroll: true });
+  const openSend = () => { sfx.hover(); setSendOpen(true); };
   const items: Item[] = [
     { key: "e", label: "Edit", hint: "E", run: () => { sfx.click(); onEdit(at.id); } },
     { key: "d", label: done ? "Untick" : "Mark done", hint: "D", run: () => tickTask(at.id) },
     ...(p1able && !done ? [{ key: "p", label: t.p1 ? "Take off Priority 1" : "Priority 1", hint: "P", run: setP1 }] : []),
     ...(inRanked && !daily && !done ? [{ key: "l", label: myLevel && myLevel > 1 ? `Priority ${myLevel}` : "Priority", hint: "L", keep: true, run: () => { sfx.hover(); setLevelOpen((v) => !v); } }] : []),
     ...(!every && !done ? [{ key: "n", label: "New date", hint: "N", run: () => { sfx.hover(); ref.current?.querySelector<HTMLElement>("[data-k='n']")?.focus({ preventScroll: true }); setDateOpen((v) => !v); }, keep: true }] : []),
+    // PS 1.90: Send to tomorrow at once; its arrow, a right click on it or the right arrow key opens the next seven days.
+    ...(canSend ? [{ key: "o", label: SEND_WORDS.main, hint: "O", run: () => sendTo(sendChoices[0].day) }] : []),
     // V1.55: to another of the developer's lists (or a new one), on the list itself only.
     ...(at.from === "list" && !done ? [{ key: "m", label: "Move to list", hint: "M", keep: true, run: () => { sfx.hover(); setListOpen((v) => !v); } }] : []),
     // V1.55: an Annoying 15 min reminder on this task (views/TaskRemind.tsx). Not on a finished one-off.
@@ -230,8 +255,24 @@ function Menu({ at, lists, onEdit }: { at: MenuAt; lists: TabLists; onEdit: (id:
   const pick = (it: Item) => { it.run(); if (!it.keep) close(); };
   keyRef.current = (e: KeyboardEvent) => {
     const own = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-    if (e.key === "Escape") { own(); if (dateOpen) setDateOpen(false); else if (estOpen) setEstOpen(false); else if (levelOpen) setLevelOpen(false); else close(); return; }
+    if (e.key === "Escape") { own(); if (sendOpen) { setSendOpen(false); sendRow(); } else if (dateOpen) setDateOpen(false); else if (estOpen) setEstOpen(false); else if (levelOpen) setLevelOpen(false); else close(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // PS 1.90 Send to's days: their own keys (they are not menu lines, so the lines' numbering below stays right).
+    const act = document.activeElement as HTMLElement | null;
+    if (sendOpen && act && ref.current?.contains(act) && act.closest(".tm-send-list")) {
+      const days = [...(ref.current.querySelectorAll<HTMLElement>(".tm-send-day:not(:disabled)") ?? [])];
+      const j = days.indexOf(act);
+      const to = (n: number) => { own(); days[(n + days.length) % days.length]?.focus({ preventScroll: true }); };
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") to(j + 1);
+      else if (e.key === "ArrowUp") to(j - 1);
+      else if (e.key === "Home") to(0);
+      else if (e.key === "End") to(days.length - 1);
+      else if (e.key === "ArrowLeft") { own(); setSendOpen(false); sendRow(); }
+      else if (e.key === "Enter" || e.key === " ") { own(); act.click(); }
+      else if (e.key === "Tab") { own(); close(); }
+      return;
+    }
+    if (e.key === "ArrowRight" && act?.dataset?.k === "o") { own(); openSend(); return; }
     if ((e.target as HTMLElement | null)?.matches?.("input") && ref.current?.contains(e.target as Node)) return;   // typing a date
     const all = [...(ref.current?.querySelectorAll<HTMLElement>("[role='menuitem']") ?? [])];
     const i = all.indexOf(document.activeElement as HTMLElement);
@@ -260,11 +301,37 @@ function Menu({ at, lists, onEdit }: { at: MenuAt; lists: TabLists; onEdit: (id:
       <span className="tm-ctx-t">{t.title}</span>
       {items.map((it) => (
         <div key={it.key} className="tm-ctx-grp">
-          <button type="button" role="menuitem" data-k={it.key} className={`tm-ctx-i${it.danger ? " bad" : ""}${(it.key === "n" && dateOpen) || (it.key === "m" && listOpen) || (it.key === "t" && estOpen) || (it.key === "l" && levelOpen) ? " on" : ""}`}
+          {it.key === "o" ? (
+            <div className="tm-ctx-send">
+              {/* A click or Enter sends it to tomorrow; a right click here opens the days instead and saves nothing. */}
+              <button type="button" role="menuitem" data-k="o" className={`tm-ctx-i${sendOpen ? " on" : ""}`}
+                onMouseEnter={(e) => { e.currentTarget.focus({ preventScroll: true }); sfx.hover(); }} onClick={() => pick(it)}
+                onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); openSend(); }}>
+                <span className="tm-ctx-send-l"><span>{it.label}</span><small className="tm-ctx-send-d">{sendChoices[0].label.full}</small></span><kbd>{it.hint}</kbd>
+              </button>
+              <button type="button" className="tm-ctx-send-more" tabIndex={-1} aria-label={SEND_WORDS.more} aria-haspopup="true" aria-expanded={sendOpen}
+                onClick={() => (sendOpen ? (setSendOpen(false), sendRow()) : openSend())}
+                onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); openSend(); }}>›</button>
+            </div>
+          ) : <button type="button" role="menuitem" data-k={it.key} className={`tm-ctx-i${it.danger ? " bad" : ""}${(it.key === "n" && dateOpen) || (it.key === "m" && listOpen) || (it.key === "t" && estOpen) || (it.key === "l" && levelOpen) ? " on" : ""}`}
             aria-expanded={it.key === "n" ? dateOpen : it.key === "t" ? estOpen : undefined}
             onMouseEnter={(e) => { e.currentTarget.focus({ preventScroll: true }); sfx.hover(); }} onClick={() => pick(it)}>
             <span>{it.label}</span><kbd>{it.hint}</kbd>
-          </button>
+          </button>}
+          {it.key === "o" && sendOpen && (
+            <div className="tm-ctx-date tm-send-list" role="group" aria-label={SEND_WORDS.list}>
+              {sendChoices.map(({ day, label, r }) => {
+                const why = r && "why" in r ? (r.why === "deadline" ? SEND_WORDS.afterDeadline : SEND_WORDS.afterRepeat) : undefined;
+                return (
+                  <button key={day} type="button" className="tm-send-day" data-day={day} disabled={!sendOk(r)} title={why}
+                    aria-label={`${label.name}, ${label.full}${why ? `. ${why}` : ""}`}
+                    onMouseEnter={(e) => { if (sendOk(r)) e.currentTarget.focus({ preventScroll: true }); }} onClick={() => sendTo(day)}>
+                    <b>{label.name}</b><span>{label.date}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {it.key === "h" && handOpen && <HandPicker id={at.id} onDone={close} />}
           {it.key === "m" && listOpen && <ListPicker ids={[at.id]} onDone={close} />}
           {it.key === "l" && levelOpen && (

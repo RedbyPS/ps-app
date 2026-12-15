@@ -32,6 +32,9 @@ import Carbon.HIToolbox
 // open PS over Signal before V1.58: see SafePeekCore.swift (a typing flag left over while the list was hidden).
 // PS 1.71: "The developer's account" above now means "a build that says off" (the developer's own build, for every account), and
 // "everyone else" means "a build that says on" (the G Squad build, the developer's account too). BuildRules.now decides.
+// PS 1.90 (the developer, 13 Dec 2026): "Use Tab with PS" is remembered for that running process (SafePeekCore.FrontConsents,
+// memory only), a Tab hotkey macOS refused is asked for again at a bounded rate (SafePeekCore.HotkeyRetry), and an
+// approved app that interrupts again gets Hold Tab back by itself, told once per episode (TabBlocked's restored card).
 final class SafePeek {
   static let shared = SafePeek()
   weak var app: App?
@@ -67,8 +70,15 @@ final class SafePeek {
   var secureStuck = false { didSet { if oldValue != secureStuck { refresh() } } }
   typealias FrontApp = SafePeekCore.FrontApp
   var secureFrontPID: Int32? { didSet { if oldValue != secureFrontPID { foregroundChanged() } } }
-  private var allowedFront: FrontApp?
-  private var failedFront: FrontApp?
+  /// PS 1.90: approvals and give backs per running process (memory only, never saved).
+  private var consents = SafePeekCore.FrontConsents()
+  /// PS 1.90: a refused Tab hotkey, asked for again at a bounded rate (it used to be tried once per app until focus moved).
+  private var retry = SafePeekCore.HotkeyRetry()
+  private var retryTimer: Timer?
+  private var retryTimerAt: Double?
+  private var lastEnabled: Bool?
+  private var lastSeenTarget: FrontApp?
+  private var observing = false
   private var registeredFront: FrontApp?
   private var frontPress: (app: FrontApp, action: SafePeekCore.FrontHold)?
   /// Tab is held right now, seen by the hotkey (TabBlocked leaves the hold to it then).
@@ -98,6 +108,15 @@ final class SafePeek {
       SafePeek.shared.hit(id.id, pressed: GetEventKind(event) == UInt32(kEventHotKeyPressed))
       return noErr
     }, types.count, &types, nil, &handler)
+    if !observing {
+      observing = true
+      // PS 1.90: an approval ends with its process. No log line (a quit of 1Password or Signal is never written down).
+      NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil,
+                                                        queue: .main) { n in
+        guard let a = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+        SafePeek.shared.appQuit(pid: a.processIdentifier)
+      }
+    }
     refresh()
   }
 
@@ -105,6 +124,7 @@ final class SafePeek {
     guard let app else { return nil }
     let w = TabWatch.shared
     let front = frontTarget
+    let inFront = foreground
     let secureHere = front != nil
     let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
     let waitingForFront = frontPID != nil && frontPID == SecureInputWatch.shared.holder?.pid && SecureInputWatch.isOn()
@@ -116,7 +136,8 @@ final class SafePeek {
                                secureFront: secureHere || waitingForFront,
                                frontHoldsTab: w.shortcutList.contains { $0.kind == .hold && $0.key == OpenKeysCore.TAB },
                                frontCanPost: secureHere && Self.canPostTab, frontPromptOn: TabBlocked.shared.on,
-                               frontAllowed: secureHere && front == allowedFront, sleepUp: app.sleepUp)
+                               frontAllowed: secureHere && consents.allows(front),
+                               frontDeclined: consents.gaveBack(inFront), sleepUp: app.sleepUp)
   }
 
   private static var canPostTab: Bool { AXIsProcessTrusted() && CGPreflightPostEventAccess() }
@@ -125,19 +146,23 @@ final class SafePeek {
     guard !Protected.front, let front = NSWorkspace.shared.frontmostApplication,
           front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
           let id = front.bundleIdentifier, !id.isEmpty, !Protected.matches(id) else { return nil }
-    return FrontApp(pid: front.processIdentifier, bundleID: id)
+    return FrontApp(pid: front.processIdentifier, bundleID: id, launched: front.launchDate?.timeIntervalSinceReferenceDate)
   }
 
+  /// PS 1.90: the debounced front holder as before, or an approved process that macOS's last read names as a holder.
   var frontTarget: FrontApp? {
-    guard let pid = secureFrontPID, let front = foreground, front.pid == pid, SecureInputWatch.isOn() else { return nil }
-    return front
+    guard SecureInputWatch.isOn() else { return nil }
+    return SafePeekCore.frontTarget(front: foreground, secureOn: true, debouncedPID: secureFrontPID,
+                                    holderPIDs: SecureInputWatch.shared.lastHolderPIDs, consents: consents)
   }
 
+  /// PS 1.90: approvals are no longer dropped here (focus turnover and Secure Input going off and on keep them for the
+  /// same process). Only a hold in progress for an app that is no longer the target is cancelled, as before.
   func foregroundChanged(activatedPID: Int32? = nil) {
     let front = frontTarget
+    lastSeenTarget = front
+    consents.targetChanged(to: front)   // only an approval without a known launch time ends here (fail closed)
     let stillFront = activatedPID == nil || activatedPID == front?.pid
-    if !stillFront || allowedFront != front { allowedFront = nil }
-    if !stillFront || failedFront != front { failedFront = nil }
     if let press = frontPress, !stillFront || press.app != front {
       timer?.invalidate()
       frontPress = nil
@@ -154,7 +179,7 @@ final class SafePeek {
   func frontFailure(for target: FrontApp) -> SafePeekCore.FrontConsent? {
     guard target == frontTarget, let i = inputs(), SafePeekCore.frontEligible(i), !i.shown else { return nil }
     if !i.frontCanPost { return .permission }
-    return failedFront == target ? .unavailable : nil
+    return retry.failing(.front(target)) ? .unavailable : nil
   }
 
   func allowFrontTab(_ target: FrontApp) -> SafePeekCore.FrontConsent {
@@ -165,16 +190,70 @@ final class SafePeek {
     let decision = SafePeekCore.consent(target: target, current: current, eligible: eligible,
                                         canPost: i.frontCanPost, registered: frontTabRegistered)
     guard decision == .unavailable || decision == .allowed else { return decision }
-    if decision == .unavailable { failedFront = nil; refresh() }
+    if decision == .unavailable { retry.expedite(); refresh() }
     guard frontTarget == target, SecureInputWatch.isHolder(target.pid) else { return .changed }
     guard frontTabRegistered else { return .unavailable }
-    allowedFront = target
+    consents.grant(target)
+    refresh()
     return .allowed
+  }
+
+  // MARK: PS 1.90, the approved process's lifecycle
+
+  /// Every Secure Input read (SecureInputWatch, every 2 s while it is on, and once when it goes off): episodes are
+  /// counted, and an approved app that holds it again is re armed at once (no debounce, no countdown).
+  func secureRead(holders: [Int32]) {
+    consents.keepLive { a in
+      guard let r = NSRunningApplication(processIdentifier: a.pid), !r.isTerminated, r.bundleIdentifier == a.bundleID else { return false }
+      return r.launchDate?.timeIntervalSinceReferenceDate == a.launched
+    }
+    consents.observe(holders: holders)
+    if frontTarget != lastSeenTarget { foregroundChanged() }
+  }
+
+  /// A process quit: its approval and give back end with it (a later process with its PID is another process).
+  func appQuit(pid: Int32) {
+    consents.ended(pid: pid)
+    if case .front(let t)? = retry.context, t.pid == pid { retry.cancel() }
+    refresh()
+  }
+
+  /// The restored card is due for this app now (TabBlocked asks every second). Nothing is marked here: the episode
+  /// counts as told only once the card is really on screen (restoreTold).
+  func restoreToTell() -> FrontApp? {
+    guard let app, !app.spotlightYielding, let i = inputs() else { return nil }
+    let current = frontTarget
+    guard let t = SafePeekCore.restoreToTell(target: current, current: current, inputs: i, registered: frontTabRegistered,
+                                             consents: consents),
+          SecureInputWatch.isHolder(t.pid) else { return nil }
+    return t
+  }
+
+  /// The restored card for this app is on screen: this episode is told.
+  func restoreTold(_ t: FrontApp) { consents.announced(t) }
+
+  /// The restored card may stay up (or act) for this app: still the approved target in front, still armed.
+  func restoredStillValid(_ t: FrontApp) -> Bool {
+    guard let i = inputs(), frontTarget == t, consents.allows(t) else { return false }
+    return SafePeekCore.frontHold(i) == .overlay
+  }
+
+  /// "Give Tab to {app}": rechecked first; PS releases its hotkey for that process and leaves Tab to it.
+  func giveTab(_ t: FrontApp) -> Bool {
+    guard restoredStillValid(t), !down else { return false }
+    consents.give(t)
+    psLog("PS safepeek: Tab given back to the app in front, until a new choice (it quits, or the Tab overlay goes off and on)")
+    refresh()
+    return true
   }
 
   /// Registers or drops the two hotkeys to match the moment. Called on every change that matters.
   func refresh() {
-    guard let app, let i = inputs() else { return }
+    guard let app, var i = inputs() else { return }
+    // PS 1.90: switching the Tab overlay on again is a new explicit choice: give backs end (approvals stay), and this
+    // pass already sees that.
+    if lastEnabled == false && i.enabled { consents.overlayOn(); i = inputs() ?? i }
+    lastEnabled = i.enabled
     // `held` in the rules: never drop the key while it is held.
     let w = TabWatch.shared
     var holds = OpenKeysCore.blindHolds(w.shortcutList, legacy: w.customList == nil)
@@ -184,17 +263,36 @@ final class SafePeek {
     var want = Set(!spotlight && SafePeekCore.wantTab(i) ? holds : [])
     if let shortcut = app.spotlightShortcut { want = want.filter { !shortcut.matchesCarbon(key: $0, modifiers: 0) } }
     if down { want.insert(downCode) }
-    registeredFront = why == .secureFront && want.contains(OpenKeysCore.TAB) ? frontTarget : nil
+    let target = frontTarget
+    registeredFront = why == .secureFront && want.contains(OpenKeysCore.TAB) ? target : nil
     for code in Set(holdRefs.keys).union(testHolds).subtracting(want) { hold(code, on: false) }
-    for code in want where holdRefs[code] == nil && !testHolds.contains(code) {
-      if why == .secureFront {
-        guard let target = frontTarget, failedFront != target else { continue }
-        if handler != nil { hold(code, on: true) }
-        if !frontTabRegistered { failedFront = target }
-      } else {
-        hold(code, on: true)
+    // PS 1.90: a refused registration is asked for again at a bounded rate (HotkeyRetry) while it is still wanted for
+    // the same app or reason, never on every refresh. Over 1Password or Signal nothing changes (no retry book there).
+    let ctx: SafePeekCore.HotkeyRetry.Context? = want.isEmpty ? nil :
+      why == .secureFront ? target.map { .front($0) } : why == .secureInput ? .stuck : nil
+    let missing = want.filter { holdRefs[$0] == nil && !testHolds.contains($0) }
+    let now = CACurrentMediaTime()
+    if !missing.isEmpty, ctx.map({ retry.mayTry($0, now: now) }) ?? true {
+      let quiet = ctx.map { retry.failing($0) } ?? false
+      for code in missing {
+        if why == .secureFront {
+          guard target != nil else { continue }
+          if handler != nil { hold(code, on: true, quiet: quiet) }
+        } else {
+          hold(code, on: true, quiet: quiet)
+        }
       }
+      if let ctx {
+        let ok = why == .secureFront ? frontTabRegistered : missing.allSatisfy { holdRefs[$0] != nil || testHolds.contains($0) }
+        if let n = retry.record(ctx, ok: ok, now: now) { psLog(SafePeekCore.retryLog(n)) }
+        if case .front(let t) = ctx { consents.hotkey(t, ok: ok) }
+      }
+    } else if missing.isEmpty, let ctx, retry.failing(ctx) {
+      if let n = retry.record(ctx, ok: true, now: now) { psLog(SafePeekCore.retryLog(n)) }
+      if case .front(let t) = ctx { consents.hotkey(t, ok: true) }
     }
+    if ctx == nil, retry.context != nil { retry.cancel() }
+    scheduleRetry()
     combos(w.customList.map { OpenKeysCore.Plan($0).combos } ?? [], spotlight: app.spotlightShortcut,
            on: !spotlight && SafePeekCore.wantCombos(enabled: w.enabled, recording: recording, protectedFront: Protected.front,
                                        tabOverProtected: i.tabOverProtected))
@@ -212,11 +310,31 @@ final class SafePeek {
   }
   private var loggedSecure: SafePeekCore.Blind?
 
+  /// One timer for the next retry, if one waits. It only calls refresh, which rechecks everything first (Overlay Off,
+  /// 1Password or Signal in front, the same process still the target) and cancels the retry when it is not wanted.
+  private func scheduleRetry() {
+    guard let at = retry.due else {
+      retryTimer?.invalidate(); retryTimer = nil; retryTimerAt = nil
+      return
+    }
+    if retryTimerAt == at, retryTimer?.isValid == true { return }
+    retryTimer?.invalidate()
+    retryTimerAt = at
+    let t = Timer(timeInterval: max(0.05, at - CACurrentMediaTime()), repeats: false) { [weak self] _ in
+      guard let self else { return }
+      self.retryTimer = nil; self.retryTimerAt = nil
+      self.refresh()
+    }
+    t.tolerance = 0.1
+    RunLoop.main.add(t, forMode: .common)
+    retryTimer = t
+  }
+
   private static func holdId(_ code: Int) -> UInt32 { code == OpenKeysCore.TAB ? 1 : UInt32(1000 + code) }
-  private func hold(_ code: Int, on: Bool) {
+  private func hold(_ code: Int, on: Bool, quiet: Bool = false) {
     if app?.selfTest == true { if on { testHolds.insert(code) } else { testHolds.remove(code) }; return }
     var ref = holdRefs[code]
-    hotkey(&ref, on: on, key: code, id: SafePeek.holdId(code))
+    hotkey(&ref, on: on, key: code, id: SafePeek.holdId(code), quiet: quiet)
     holdRefs[code] = ref
   }
   /// V1.47: the list's combos, all registered or all dropped (re-registered only when the list changes).
@@ -244,12 +362,12 @@ final class SafePeek {
     }
   }
 
-  private func hotkey(_ ref: inout EventHotKeyRef?, on: Bool, key: Int, id: UInt32) {
+  private func hotkey(_ ref: inout EventHotKeyRef?, on: Bool, key: Int, id: UInt32, quiet: Bool = false) {
     if app?.selfTest == true { if id == 2 { testEsc = on }; return }
     if on, ref == nil {
       lastStatus = RegisterEventHotKey(UInt32(key), 0, EventHotKeyID(signature: SafePeek.sig, id: id),
                                        GetEventDispatcherTarget(), 0, &ref)
-      if lastStatus != noErr { ref = nil; psLog("PS safepeek: hotkey \(id) not registered (\(lastStatus)), another app may hold plain \(id == 1 ? "Tab" : id == 2 ? "Esc" : "key \(key)") as a shortcut") }
+      if lastStatus != noErr { ref = nil; if !quiet { psLog("PS safepeek: hotkey \(id) not registered (\(lastStatus)), another app may hold plain \(id == 1 ? "Tab" : id == 2 ? "Esc" : "key \(key)") as a shortcut") } }
     } else if !on, let r = ref {
       UnregisterEventHotKey(r)
       ref = nil

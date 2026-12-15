@@ -28,18 +28,37 @@ enum Protected {
   private(set) static var signalFront = false
   /// Runs on the main thread whenever either flag changes.
   static var onChange: (() -> Void)?
+  /// PS 1.90 Gate 2 round 4 (finding 2): the closed state the middle click's admissions and its log read
+  /// (MiddleClickGate.protected is this one). Published inside this file's own transition, before onChange runs any
+  /// subscriber, so nothing of the middle click is let in once PS has seen 1Password or Signal come forward, whichever
+  /// observer macOS calls first. start() sets it from the app in front too.
+  static let closure = ProtectedClosure()
   static func start() {
     set(NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
     NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { n in
       set((n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier)
     }
   }
-  private static func set(_ id: String?) {
+  /// The activation observer's transition (internal so the offline test can drive this very function).
+  static func set(_ id: String?) {
     let f = matches(id), s = f && isSignal(id)
+    closure.set(f)   // first, on every activation and at start: before any subscriber or other observer runs
     guard f != front || s != signalFront else { return }
     front = f; signalFront = s
     onChange?()
   }
   /// Self test only: act as if 1Password or Signal were in front (no real app is involved).
-  static func simulate(front f: Bool, signal s: Bool) { front = f; signalFront = s; onChange?() }
+  static func simulate(front f: Bool, signal s: Bool) { closure.set(f); front = f; signalFront = s; onChange?() }
+}
+
+/// A closed state under its own leaf lock (PS 1.90 Gate 2 round 3 and 4): reading or setting it never waits for anything
+/// else, so it may be read under any other lock. generation counts how often closing began, so work that started
+/// before a closing can tell, even when the state is open again by the time it looks (MiddleClickWindows).
+final class ProtectedClosure {
+  private let lock = NSLock()
+  private var shut = false
+  private var closings = 0
+  func set(_ c: Bool) { lock.lock(); shut = c; if c { closings += 1 }; lock.unlock() }
+  var value: Bool { lock.lock(); defer { lock.unlock() }; return shut }
+  var generation: Int { lock.lock(); defer { lock.unlock() }; return closings }
 }

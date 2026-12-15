@@ -34,9 +34,12 @@ private enum Test {
     check(plan.idleMinutes == 10 && plan.idleLeadMinutes == 10, "default idle and lead times")
     check(Rules.idleEligible(event, plan: plan, now: due, idleSeconds: 600), "ten minutes idle at the ten-minute boundary")
     check(!Rules.idleEligible(event, plan: plan, now: due - 1, idleSeconds: 601), "too early")
-    check(!Rules.idleEligible(event, plan: plan, now: due + 30_000, idleSeconds: 609), "active at due never becomes a late idle alarm")
+    // PS 1.90: the alarm starts once the idle threshold is reached anywhere up to the heads-up moment (was: only if idle at due).
+    check(Rules.idleEligible(event, plan: plan, now: due + 30_000, idleSeconds: 609), "idle threshold reached after due rings (1.90)")
+    check(!Rules.idleEligible(event, plan: plan, now: due + 30_000, idleSeconds: 599), "under the threshold after due does not ring")
     check(Rules.idleEligible(event, plan: plan, now: due + 30_000, idleSeconds: 630), "a brief late plan can recover qualifying idle time")
-    check(!Rules.idleEligible(event, plan: plan, now: due + 120_000, idleSeconds: 800), "no catch-up after grace window")
+    check(Rules.idleEligible(event, plan: plan, now: start - 120_000, idleSeconds: 800), "catch-up allowed up to and including the heads-up moment (1.90)")
+    check(!Rules.idleEligible(event, plan: plan, now: start - 119_999, idleSeconds: 800), "no idle alarm after the heads-up moment")
     check(Rules.headsUpEligible(event, plan: plan, now: start - 120_000, idleSeconds: 30), "active at two-minute boundary")
     check(!Rules.headsUpEligible(event, plan: plan, now: start - 120_001, idleSeconds: 30), "no early active card")
     check(!Rules.headsUpEligible(event, plan: plan, now: start - 30_000, idleSeconds: 700), "no active card while idle")
@@ -63,6 +66,184 @@ private enum Test {
     check(Rules.dismissEvent(dismiss.merging(["dismissedAt": due - 31_000]) { _, new in new }, plan: plan, now: due + 200) == nil, "ignore false early dismissal")
     check(MeetingReminderPlan.parse(message.merging(["enabled": false, "account": NSNull()]) { _, new in new }, now: due) == nil, "lock invalidates every prior event")
     check(MeetingReminderPlan.parse(message.merging(["version": 2]) { _, new in new }, now: due) == nil, "reject unknown plan version")
+  }
+
+  /// PS 1.90 C (Jan's missed alarm): a per second walk through the controller's order with the pure rules: drop dismissed
+  /// occurrences, start the idle alarm for the first eligible occurrence not yet handled, then the heads-up for an active Mac.
+  /// `inputs`: the moments someone touched the Mac. Returns what happened, in order: ("ring" | "headsUp", id, ms before start).
+  static func walk(_ plan: MeetingReminderPlan, inputs: [Double], from: Double, to: Double, dismissed: Set<MeetingReminderEvent.Key> = [],
+                   step: Double = 1000) -> [(kind: String, id: String, before: Double)] {
+    typealias Rules = MeetingReminderRules
+    var handled: Set<MeetingReminderEvent.Key> = dismissed
+    var out: [(kind: String, id: String, before: Double)] = []
+    var ringUntil = 0.0
+    var t = from
+    while t <= to {
+      let last = inputs.filter { $0 <= t }.max() ?? -Double.infinity
+      let idle = (t - last) / 1000
+      let events = plan.events.filter { $0.end > t && !dismissed.contains($0.key) }
+      if t >= ringUntil, let e = Rules.idleCandidate(events, plan: plan, now: t, idleSeconds: idle, handled: { handled.contains($0.key) }) {
+        // markAlarms: the chosen one and the overlapping ones eligible at the same moment.
+        for o in events where o.key == e.key || (Rules.overlaps(o, e) && Rules.idleEligible(o, plan: plan, now: t, idleSeconds: idle)) { handled.insert(o.key) }
+        out.append(("ring", e.key.id, e.start - t))
+        ringUntil = min(t + Rules.ringLimit, e.start)
+      }
+      let near = events.filter { Rules.headsUpEligible($0, plan: plan, now: t, idleSeconds: idle) }
+      if let first = near.first, !handled.contains(first.key) || !out.contains(where: { $0.kind == "headsUp" && $0.id == first.key.id }) {
+        if !out.contains(where: { $0.kind == "headsUp" && $0.id == first.key.id }) { out.append(("headsUp", first.key.id, first.start - t)) }
+        near.forEach { handled.insert($0.key) }
+      }
+      t += step
+    }
+    return out
+  }
+
+  static func idleAlarm() {
+    typealias Rules = MeetingReminderRules
+    let start = 1_800_000_000_000.0, minute = 60_000.0, day = 86_400_000.0
+    let a = "mr:00000000000000c1", b = "mr:00000000000000c2", next = "mr:00000000000000c3"
+    func plan(_ rows: [[String: Any]], linked: Bool = false, extra: [String: Any] = [:]) -> MeetingReminderPlan {
+      MeetingReminderPlan.parse(["version": 1, "enabled": true, "account": "account-01", "linkedPhoneAlarm": linked, "events": rows]
+        .merging(extra) { _, new in new }, now: start - 30 * minute)!
+    }
+    let one = plan([["id": a, "start": start, "end": start + 30 * minute, "title": "Weekly sync"]])
+    let from = start - 30 * minute, to = start + minute
+    /// Someone at the Mac (a touch every 20 s) until they walk away at `away`.
+    func activeUntil(_ away: Double) -> [Double] { stride(from: start - 40 * minute, through: away, by: 20_000).map { $0 } + [away] }
+    func label(_ r: [(kind: String, id: String, before: Double)]) -> [String] { r.map { "\($0.kind) \($0.id.suffix(2)) \(Int($0.before / 1000))" } }
+
+    // Defaults: 10 min idle, 10 min lead, no linked phone.
+    check(!one.linkedPhoneAlarm && one.idleMinutes == 10 && one.idleLeadMinutes == 10, "defaults, linked phone off")
+    check(label(walk(one, inputs: activeUntil(start - 25 * minute), from: from, to: to)) == ["ring c1 600"], "idle awake Mac, no linked phone: rings once at 10 min")
+    // The 12 to 20 minute hole (before 1.90: nothing at all) now rings once, as soon as the Mac is idle for 10 min.
+    for away in [19.5, 19.0, 17.0, 15.0, 13.0, 12.5] {
+      let got = label(walk(one, inputs: activeUntil(start - away * minute), from: from, to: to))
+      check(got == ["ring c1 \(Int((away - 10) * 60))"], "last input \(away) min before: one ring at \(away - 10) min before, got \(got)")
+    }
+    check(label(walk(one, inputs: activeUntil(start - 12 * minute), from: from, to: to)) == ["ring c1 120"], "last input 12 min before: rings at the heads-up moment, once")
+    // A recently active Mac: only the existing heads-up, never the idle ring.
+    let active = stride(from: start - 30 * minute, through: start, by: 30_000).map { $0 }
+    check(label(walk(one, inputs: active, from: from, to: to)) == ["headsUp c1 120"], "active Mac: the two minute heads-up only")
+    for away in [11.5, 8.0, 3.0] {
+      check(label(walk(one, inputs: activeUntil(start - away * minute), from: from, to: to)) == ["headsUp c1 120"], "last input \(away) min before: heads-up only")
+    }
+    // Activity inside the window resets the idle time.
+    check(label(walk(one, inputs: activeUntil(start - 25 * minute) + [start - 11 * minute], from: from, to: to)) == ["headsUp c1 120"],
+          "a touch inside the window postpones it past the heads-up: heads-up only")
+    check(label(walk(one, inputs: activeUntil(start - 10.5 * minute) + [start - 9.5 * minute], from: from, to: to)) == ["headsUp c1 120"],
+          "a touch after the lead with no 10 idle minutes left: heads-up only")
+    // Away since well before, then back at the Mac after the lead: it rang at the lead, never again; at two minutes the
+    // Mac counts as active, so the heads-up card follows (as before 1.90).
+    check(label(walk(one, inputs: activeUntil(start - 25 * minute) + [start - 9.5 * minute], from: from, to: to)) == ["ring c1 600", "headsUp c1 120"],
+          "rang at the lead, no second idle ring; back at the Mac: the heads-up as today")
+    // No double ring around the boundary: someone active (a touch every 20 s) who walks away at any moment from 30 min
+    // before to the start gets exactly one of the two (none only when they leave in the last 2 min, while still active).
+    var single = true
+    for s in stride(from: 30 * 60, through: 0, by: -5) {
+      let away = start - Double(s) * 1000
+      let inputs = stride(from: start - 40 * minute, through: away, by: 20_000).map { $0 } + [away]
+      let r = walk(one, inputs: inputs, from: from, to: to, step: 1000)
+      if r.count != 1 { single = false; print("boundary: walked away \(s) s before -> \(label(r))") }
+    }
+    check(single, "exactly one of the idle ring or the heads-up for any last input (no double, no hole)")
+    for idle in stride(from: 0.0, through: 1200, by: 0.5) {
+      for t in [start - 120_001, start - 120_000, start - 119_999] {
+        let e = one.events[0]
+        if Rules.idleEligible(e, plan: one, now: t, idleSeconds: idle) && Rules.headsUpEligible(e, plan: one, now: t, idleSeconds: idle) {
+          check(false, "idle ring and heads-up both eligible at \(t - start), idle \(idle)")
+        }
+      }
+    }
+    // Once per occurrence: a ring's minute ends and the Mac is still idle, no second ring.
+    let twice = walk(one, inputs: [start - 25 * minute], from: from, to: start - 2 * minute)
+    check(twice.filter { $0.kind == "ring" }.count == 1, "still idle after the ring: no second ring")
+
+    // Two meetings with the same title at the same time, and a dismissal (phone or Mac) of one: only that one is silent.
+    let pair = plan([["id": a, "start": start, "end": start + 30 * minute, "title": "Weekly sync"],
+                     ["id": b, "start": start, "end": start + 30 * minute, "title": "Weekly sync"]])
+    check(label(walk(pair, inputs: [start - 25 * minute], from: from, to: to)) == ["ring c1 600"], "two at once: one ring for the set")
+    // The earliest a dismissal is accepted: the lead minus 30 s (the phone's alarm or an open card).
+    let phoneAck: [String: Any] = ["version": 1, "account": "account-01", "id": a, "start": start, "dismissedAt": start - 10 * minute - 30_000]
+    let keyA = Rules.dismissEvent(phoneAck, plan: pair, now: start - 10 * minute)?.key ?? .init(id: "none", start: 0)
+    check(keyA.id == a, "the phone's dismissal names the first meeting only")
+    let afterAck = walk(pair, inputs: [start - 25 * minute], from: from, to: to, dismissed: [keyA])
+    check(label(afterAck) == ["ring c2 600"], "dismissed one never rings; the same title meeting still rings once")
+    check(label(walk(one, inputs: [start - 25 * minute], from: from, to: to, dismissed: [keyA])) == [], "a dismissed meeting rings nothing, not even late")
+
+    // Recurring: today's occurrence dismissed, tomorrow's still rings at its own lead.
+    let series = plan([["id": a, "start": start, "end": start + 30 * minute], ["id": next, "start": start + day, "end": start + day + 30 * minute]])
+    let today = Rules.dismissEvent(["version": 1, "account": "account-01", "id": a, "start": start, "dismissedAt": start - 5 * minute],
+                                   plan: series, now: start - 5 * minute) ?? series.events[1]
+    check(today.key.id == a, "today's dismissal names today's occurrence")
+    check(label(walk(series, inputs: [start - 25 * minute], from: from, to: to, dismissed: [today.key])) == [], "today's occurrence dismissed: silent")
+    check(label(walk(series, inputs: [start + day - 25 * minute], from: start + day - 30 * minute, to: start + day + minute, dismissed: [today.key]))
+          == ["ring c3 600"], "tomorrow's occurrence still rings once at 10 min")
+
+    // Gates, as today: a plan the page turned off (reminders off, Low power with Keep reminders ringing off, a Lullaby quiet,
+    // locked) is not a plan; Do Not Disturb holds; private mode is carried to the hold; a stale plan rings nothing.
+    check(MeetingReminderPlan.parse(["version": 1, "enabled": false, "account": "account-01", "events": []], now: start) == nil, "plan off: nothing to ring")
+    let dnd = plan([["id": a, "start": start, "end": start + 30 * minute]], extra: ["alertMuted": true, "dndUntil": start - 5 * minute])
+    check(dnd.alertHeld(at: start - 10 * minute) && !dnd.alertHeld(at: start - 5 * minute), "Do Not Disturb holds until it ends")
+    check(plan([["id": a, "start": start, "end": start + 30 * minute]], extra: ["privateMode": true]).privateMode, "private mode reaches the hold")
+    check(Rules.planFresh(received: start, now: start + 149_999) && !Rules.planFresh(received: start, now: start + 150_000), "a plan older than 150 s is stale")
+    check(!Rules.planFresh(received: start, now: start - 3_001), "a plan from the future is not trusted")
+
+    // The timer wakes when the threshold will be reached, only inside the window.
+    let e = one.events[0]
+    check(Rules.idleReachedAt(e, plan: one, now: start - 15 * minute, idleSeconds: 120) == start - 7 * minute, "wake at the threshold (8 min after)")
+    check(Rules.idleReachedAt(e, plan: one, now: start - 11 * minute, idleSeconds: 500) == start - 11 * minute + 100_000, "wake when the threshold is reached")
+    check(Rules.idleReachedAt(e, plan: one, now: start - 12 * minute, idleSeconds: 700) == start - 10 * minute, "already idle enough before the lead: wake at the lead")
+    check(Rules.idleReachedAt(e, plan: one, now: start - 5 * minute, idleSeconds: 0) == nil, "nothing to wake for past the heads-up moment")
+    check(Rules.idleReachedAt(e, plan: one, now: start - 5 * minute, idleSeconds: 420) == start - 2 * minute, "the heads-up moment itself is included")
+
+    // Relay only within two minutes of the lead (the page and the phone refuse later fires).
+    check(Rules.relays(e, plan: one, at: start - 10 * minute) && Rules.relays(e, plan: one, at: start - 8 * minute - 1), "relay a ring at the lead")
+    check(!Rules.relays(e, plan: one, at: start - 8 * minute) && !Rules.relays(e, plan: one, at: start - 5 * minute), "a later catch-up ring is Mac only")
+
+    // Card words (drafts): the real minutes left, rounded up, and the inactive minutes.
+    check(Rules.minutesLeftText(start: start, now: start - 10 * minute) == "Meeting in 10 minutes", "10 at the lead")
+    check(Rules.minutesLeftText(start: start, now: start - 4 * minute - 1) == "Meeting in 5 minutes", "rounds up")
+    check(Rules.minutesLeftText(start: start, now: start - 30_000) == "Meeting in 1 minute", "one minute")
+    check(Rules.inactiveText(10) == "Your Mac has been inactive for 10 minutes.", "inactive line")
+  }
+
+  /// PS 1.90 Builder B: a phone Dismiss (GrapheneOS linked alarm or two minute heads-up, iPhone or browser card) arrives
+  /// through the page as `meetingReminderDismiss`, parsed from the page's JSON text like main.swift does.
+  static func phoneDismissals() {
+    typealias Rules = MeetingReminderRules
+    let start = 1_800_000_000_000.0
+    let day = 86_400_000.0
+    let today = "mr:00000000000000a1", sameTitle = "mr:00000000000000b1", tomorrow = "mr:00000000000000a2"
+    let rows: [[String: Any]] = [
+      ["id": today, "start": start, "end": start + 1_800_000, "title": "Weekly sync"],
+      ["id": sameTitle, "start": start, "end": start + 1_800_000, "title": "Weekly sync"],
+      ["id": tomorrow, "start": start + day, "end": start + day + 1_800_000, "title": "Weekly sync"],
+    ]
+    let plan = MeetingReminderPlan.parse(["version": 1, "enabled": true, "account": "account-01", "linkedPhoneAlarm": false, "events": rows],
+                                         now: start - 900_000)!
+    func wire(_ id: String, _ at: Int, start: Int = Int(start), account: String = "account-01", version: Int = 1) -> [String: Any] {
+      // Integer JSON numbers, as the page sends them (Math.floor), read back the way main.swift reads every bridge message.
+      let text = #"{"type":"meetingReminderDismiss","version":\#(version),"account":"\#(account)","id":"\#(id)","start":\#(start),"dismissedAt":\#(at)}"#
+      return (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] ?? [:]
+    }
+    let headsUpAt = Int(start) - 120_000 + 3_000
+    let hit = Rules.dismissEvent(wire(today, headsUpAt), plan: plan, now: Double(headsUpAt + 2_000))
+    check(hit?.key == .init(id: today, start: start), "phone heads-up dismissal (integer JSON) names exactly that occurrence")
+    check(hit?.key.id != sameTitle, "a same title meeting at the same time is not dismissed")
+    check(Rules.dismissEvent(wire(tomorrow, headsUpAt + Int(day), start: Int(start + day)), plan: plan, now: Double(headsUpAt + 2_000) + day)?.key.id == tomorrow,
+          "another occurrence of the series is its own dismissal")
+    check(Rules.dismissEvent(wire(today, headsUpAt, start: Int(start + day)), plan: plan, now: Double(headsUpAt + 2_000)) == nil,
+          "the series id at another start is not today's occurrence")
+    check(Rules.dismissEvent(wire(today, headsUpAt), plan: plan, now: Double(headsUpAt + 2_000)) == hit, "a duplicate delivery names the same occurrence")
+    check(Rules.dismissEvent(wire(today, headsUpAt), plan: plan, now: start + 119_999) == hit, "delayed delivery still lands before start plus two minutes")
+    check(Rules.dismissEvent(wire(today, headsUpAt), plan: plan, now: start + 120_000) == nil, "stale delivery after start plus two minutes is ignored")
+    let ringAt = Int(start) - 600_000 + 40_000
+    check(Rules.dismissEvent(wire(today, ringAt), plan: plan, now: Double(ringAt + 1_000)) == hit, "a linked alarm dismissal names the same occurrence")
+    check(Rules.dismissEvent(wire(today, headsUpAt), plan: plan, now: Double(headsUpAt - 30_000)) == hit, "a phone clock 30 s ahead is accepted")
+    check(Rules.dismissEvent(wire(today, headsUpAt), plan: plan, now: Double(headsUpAt - 30_001)) == nil, "a phone clock more than 30 s ahead is refused")
+    check(Rules.dismissEvent(wire(today, headsUpAt, account: "account-02"), plan: plan, now: Double(headsUpAt + 2_000)) == nil, "another account is ignored")
+    check(Rules.dismissEvent(wire(today, headsUpAt, version: 2), plan: plan, now: Double(headsUpAt + 2_000)) == nil, "an unknown version is ignored")
+    check(!plan.linkedPhoneAlarm && hit != nil, "receiving does not depend on Ring on linked phones")
   }
 }
 
@@ -128,6 +309,8 @@ private final class FakeOutput {
 @main struct MeetingReminderTest {
   static func main() {
     Test.schedule()
+    Test.phoneDismissals()
+    Test.idleAlarm()
     lease()
     idleMeetingLevels()
     print("\(Test.checks - Test.failures)/\(Test.checks) meeting reminder and output lease checks passed")

@@ -106,7 +106,7 @@ locked with the squad's key. Since V1.57 the squad is invite only. Settings, G S
   page works out what it shows and posts it), `Toast.swift` and `Popup.swift` (PS's own cards), `SleepScreen.swift`,
   `Sentry*.swift`, `NotesCard.swift`, `Soundboard.swift`, `ScreenGuard.swift` (hidden windows shrink to 1x1).
 - System features: `ScreenTime.swift`, `Afk.swift`, `NetMonitor.swift`, `Mixer.swift` (Core Audio process taps),
-  `LocalCalendar.swift` (read only), `Headphones.swift`, `MediaGuard.swift`, `MiddleClick.swift`, `AreYouSure.swift`,
+  `LocalCalendar.swift` (read only), `Headphones.swift`, `MediaGuard.swift`, `MiddleClick*.swift` (Force Touch middle click, inside PS since V1.90), `AreYouSure.swift`,
   `TouchLock.swift`, `Remember.swift` and `KeychainQuiet.swift` (Remember me), `TaskApi*.swift` (the local AI task
   API, off by default), `AutoApprove*.swift` (off by default), `TelegramBot*.swift` (your own bot).
 - Updates: `UpdateCore.swift`, `Updater.swift`, `UpdateHandoff.swift`, `Installer.swift`. A signed note (Ed25519)

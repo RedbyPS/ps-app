@@ -22,6 +22,11 @@ final class SecureInputWatch {
   var onStuck: ((Bool) -> Void)?
   /// Main thread: the frontmost holder after the debounce. Never PS or a protected app.
   var onFront: ((Int32?) -> Void)?
+  /// Main thread (PS 1.90): every read while Secure Input is on, and the first read after it goes off, with every
+  /// process macOS names as holding it. SafePeek counts an approved app's episodes and re arms it without the debounce.
+  var onRead: (([Int32]) -> Void)?
+  /// Main thread (PS 1.90): the process IDs named at the last read (empty: off, or nobody named).
+  private(set) var lastHolderPIDs: [Int32] = []
   /// Main thread: who holds Secure Input as last read (nil: off, or macOS names nobody). 1Password and Signal arrive
   /// here with no name (holders() drops it at the first read).
   private(set) var holder: SecureHolder?
@@ -62,12 +67,14 @@ final class SecureInputWatch {
     // PS 1.70: held by the app in front (a password box, or one left on like DuckDuckGo's on 19 Nov).
     let fh = SecureInputCore.frontHolder(on: on, holders: hs, frontPid: frontPid, me: me, protectedFront: Protected.front)
     holder = s.stuck ? s.holder : (fh ?? hs.first)
+    lastHolderPIDs = on ? hs.map(\.pid) : []
     let now = Date()
     if frontSeen != fh?.pid { frontSeen = fh?.pid; frontArm = SecureDebounce() }
     let f = frontArm.step(stuck: fh != nil, now: now, after: TabBlockedCore.frontAfter) ? fh?.pid : nil
     let a = arm.step(stuck: s.stuck, now: now, after: 2)
     if a != armed { armed = a; onStuck?(a) }
     if f != frontArmed { frontArmed = f; onFront?(f) }
+    onRead?(lastHolderPIDs)
     let show = debounce.step(stuck: s.stuck, now: Date(), after: 6)
     if show {
       let label = SecureInputCore.label(s.holder, me: me, appName: AppName.current)

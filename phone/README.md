@@ -30,8 +30,12 @@ cincee.com/client/gos/, and its updates from GitHub (github.com/RedbyPS/ps).
   bytes); only a change wakes the page for one change only sync. Since V1.59 Instant notifications
   (LiveLink.kt, on by default) also keeps one quiet Supabase Realtime connection in a foreground service
   and hears the server's empty "something new" signals, so a card shows within seconds (LiveClock.kt says
-  why it was late before). Calls ring 10 minutes before through AlarmManager, on time even while the
-  phone sleeps.
+  why it was late before). PS 1.89: the link keeps going while the phone sleeps. Its heartbeat comes
+  from one exact wake alarm (a Handler's clock stops in sleep), the hourly token is renewed in time, and
+  the same alarm brings the service back after the process died (LiveCore.kt, LivePace in LiveClock.kt).
+  Held with a heartbeat every 45 s when PS is excluded from battery optimisation (PS asks once), one look
+  every 10 minutes when it is not. Calls ring 10 minutes before through AlarmManager, on time even while
+  the phone sleeps.
 - Dynamic island (V1.59, Island.kt, IslandShow.kt): a black pill around the camera over every app, with
   the next meeting, Pomodoro breaks, stand-ups, reminders and AI messages from the same island state the
   Mac gets. Tap opens PS, hold gives Hide for 30 minutes and Settings. Needs Display over other apps;

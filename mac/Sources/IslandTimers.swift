@@ -213,7 +213,8 @@ struct TimerMiddle: View {
   private func meetBig(_ mt: TMeet) -> some View {
     let f = DateFormatter(); f.timeStyle = .short; f.dateStyle = .none
     let when = "\(f.string(from: Date(timeIntervalSince1970: mt.start / 1000))) to \(f.string(from: Date(timeIntervalSince1970: mt.end / 1000)))"
-    return HStack(spacing: 12) {
+    let record = ScreenRecIsland.shared.meetingButtonsShown(mt)   // PS 1.90: Record Audio, Record Video and Saves to (ScreenRecMeeting.swift)
+    let top = HStack(spacing: 12) {
       Button { IslandTimers.shared.copyMeetingLink(mt.link) } label: {
         ZStack { Circle().fill(blue.opacity(0.22)); Image(systemName: "video.fill").font(.system(size: 13, weight: .bold)).foregroundColor(blue) }
           .frame(width: 36, height: 36)
@@ -231,13 +232,24 @@ struct TimerMiddle: View {
         }.buttonStyle(.plain)
       }
     }
-    .padding(.horizontal, 16).frame(height: IslandTimerLayout.bigBody)
+    return VStack(alignment: .leading, spacing: 9) {
+      top.frame(height: record ? 40 : IslandTimerLayout.bigBody)
+      if record {
+        SRMeetingRecordButtons(fg: fg, big: true) { kind in ScreenRecIsland.shared.recordMeeting(kind, meeting: mt) }
+        SRMeetingSavesLine(fg: fg, dim: dim) { ScreenRec.shared.handle(["op": "chooseFolder"]) }   // the existing folder picker, a click only
+      }
+    }
+    .padding(.horizontal, 16).frame(height: IslandTimerLayout.bigBody(record: record))
+    .onAppear { SRMeetingButtons.shared.appeared() }
+    .onDisappear { SRMeetingButtons.shared.disappeared() }
   }
 }
 
 enum IslandTimerLayout {
   /// The open island's body for an opened meeting (below the notch, or the whole pill).
   static let bigBody: CGFloat = 62
+  /// PS 1.90: 122 while Record Audio, Record Video and the Saves to line show (ScreenRecMeeting.swift), else today's 62.
+  static func bigBody(record: Bool) -> CGFloat { SRMeetingLayout.bigH(record: record) }
   static let bubbleH: CGFloat = BubbleFit.h, bubbleGap: CGFloat = BubbleFit.gap
   /// V1.59 the stand-up's Face ID look: narrower and taller than the open island, rounder, the man big in the middle.
   /// faceH is the whole pill, faceBody the part below the notch.

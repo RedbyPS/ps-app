@@ -130,7 +130,7 @@ node tools/build.mjs ../ps-<release name>-layer/layer.json all
 Your own Supabase: put your project's address and publishable key in `web/.env`, apply the migrations listed in
 `web/supabase/ps-core.json` in order and deploy `vault-auth`; on the Mac, PS can also set up a project for you
 (at setup, or Settings, Sync and account, "Supabase project"). The phone app cannot use your own Supabase yet.
-Full steps and the traps (signing, one PS at a time, the Mac build without the middle click helper) are in
+Full steps and the traps (signing, one PS at a time, the middle click inside PS since V1.90) are in
 `references/build-and-test.md`.
 
 ## Private or shared? (details: `references/contributing.md`, `references/layers-and-versions.md`)

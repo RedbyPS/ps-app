@@ -12,8 +12,8 @@ import { isRedAccount } from "../core/account";
 import { MWEB } from "../gos/bridge";
 import { disablePush, enablePush, pushStatus } from "../remweb";
 import { PUSH_WORDS, type PushState } from "../core/webpush";
-import { remindRec } from "../core/select";
-import { saveRemind } from "../core/actions";
+import { remindRec, settingsData } from "../core/select";
+import { saveRemind, saveSettings } from "../core/actions";
 import { HOME_COMMON, DEVICE_TZ, tzLabel } from "../core/tz";
 import {
   REM_COLOURS, REM_LABEL_MAX, REM_MAX, REM_SNOOZE_MAX, REM_SNOOZE_MIN, REM_SOUNDS, REM_TEXT_MAX, ALL_DAYS, REPEAT_KINDS, TASK_PILL,
@@ -26,7 +26,7 @@ import { OWN_ACCEPT } from "../core/alarmsound";
 import { ColorWheel } from "./ColorWheel";
 import { clearNote, importOwn, pickOnMac, picksNatively, removeOwn, remSoundWhere, stopTest, testReminder, useRemSound } from "../remsound";
 import { DUE_NAG_PILL, DUE_P1_TEXT, DUE_P1_TITLE, DUE_P1_WORD, DUE_P1_YES } from "../core/remind";
-import { dueCfgOf, fillWords, patchDue } from "../core/duealerts";
+import { dueCfgOf, fillWords, p1LeadOf, p1TimingOf, patchDue, type P1Timing } from "../core/duealerts";
 import { dayView } from "../daycount";
 import "./remind.css";
 
@@ -574,20 +574,27 @@ export function RemTestCard() {
 // ---------- PS 1.73: tasks due today and the Priority 1 alarm ----------
 // The developer, 21 Nov 2026. Every word here waits for the developer's yes (ps-handover-notes/p1-alarms-173.md lists them).
 const HOURS_QUICK = [1, 2, 3, 4, 6];
-const LEAD_QUICK = [15, 30, 60, 120, 180];
+const LEAD_QUICK = [15, 30, 50, 60, 120, 180];   // PS 1.90: 50 minutes, the 24 hour timer's suggestion (the developer, 14 Dec 2026)
 const EXAMPLE_TASK = "Send the invoice";
 export const DUE_WORDS = {
   head: "Due today",
   intro: "Nobody loses track of a task: these come by themselves, from your list.",
   nagTitle: "Tasks due today",
   nagSum: (h: number, snooze: number) => `Starts ${h} ${h === 1 ? "hour" : "hours"} before your day ends, then every ${snooze} mins until it is done`,
-  nagWhen: (endHm: string) => `For every task due today that is not done: a task with today's date, a client task on its day, and each Priority 1 task by its own 24 hours. It comes back every snooze length until you tick the task or the time is up. An overdue task comes at once and all day, until it is done or has a new date. Done ticks the task. Your day ends at ${endHm} (Settings, Countdown text, Day ends).`,
+  nagWhen: (endHm: string, p1On: boolean) => `For every task due today that is not done: a task with today's date${p1On ? " and" : ","} a client task on its day${p1On ? "" : ", and each Priority 1 task by its own 24 hours"}. It comes back every snooze length until you tick the task or the time is up. An overdue task comes at once and all day, until it is done or has a new date. Done ticks the task. Your day ends at ${endHm} (Settings, Countdown text, Day ends).${p1On ? " Priority 1 tasks get only their Priority 1 alarm while it is on." : ""}`,
   hours: "Starts this many hours before",
   nagNote: "{task} is the task's name, {left} the time left. Empty: the task's name.",
   p1Title: "Priority 1 alarm",
   p1Sum: (lead: string) => `Rings ${lead} before a Priority 1 task is due: its 24 hours or your day end, whichever comes first`,
   p1When: (endHm: string) => `Every Priority 1 task that is not done rings: ${"before its 24 hours run out (from when it became Priority 1, shared with the squad or not) or before your day ends at "}${endHm}, whichever comes first. Your phone rings full screen like an alarm, your Mac shows a card that rings, and the iPhone web app sends a notification. Only typing the word stops it, then it stops on every device.`,
+  // PS 1.90 (the developer, 14 Dec 2026): the 24 hour timer.
+  p1Sum24: (lead: string) => `Rings once, ${lead} before a Priority 1 task's 24 hours run out`,
+  p1When24: "Every Priority 1 task that is not done rings once, before its own 24 hours run out (from when it became Priority 1, shared with the squad or not). Its date and your day end are not used. Once its 24 hours are over it does not ring again. Your phone rings full screen like an alarm, your Mac shows a card that rings, and the iPhone web app sends a notification. Only typing the word stops it, then it stops on every device.",
+  timing: "When it rings",
+  timing24: "24 hour timer",
+  timingDay: "24 hours or day end",
   lead: "Rings this long before",
+  lead24Note: "50 mins by default. A lead you already picked carries over.",
   p1Note: (word: string, yes: string) => `{task} is the task's name, {left} the time left. One button, no Later: ${yes} only works once ${word} is typed.`,
 };
 const leadWords = (m: number) => (m % 60 ? `${m} mins` : `${m / 60} ${m === 60 ? "hour" : "hours"}`);
@@ -599,6 +606,11 @@ function DueSection({ rec, red, ready, open, setOpen, change }: {
   const cfg = dueCfgOf(rec, red);
   const endHm = s.status === "unlocked" ? dayView(s, Date.now()).endHm : "12:00";
   const set = (c: Parameters<typeof patchDue>[2]) => change((x) => patchDue(x, red, c, Date.now()));
+  // PS 1.90: the Priority 1 alarm's timing and the 24 hour timer's lead live in the synced settings (core/duealerts.ts p1TimingOf).
+  const st = s.status === "unlocked" ? settingsData(s) : null;
+  const timing = p1TimingOf(st, red), lead = p1LeadOf(st, rec, red);
+  const setTiming = (v: P1Timing) => { void saveSettings({ dueP1Timing: v }).catch(() => {}); };
+  const setLead = (m: number) => { if (timing === "24h") void saveSettings({ dueP1Lead: m }).catch(() => {}); else set({ lead: m }); };
   const nag: DueEd = {
     fill: (r) => fillWords(r.text, EXAMPLE_TASK, cfg.hours * 3_600_000),
     placeholder: EXAMPLE_TASK, note: DUE_WORDS.nagNote,
@@ -606,17 +618,22 @@ function DueSection({ rec, red, ready, open, setOpen, change }: {
       <div className="rm-row"><span className="rm-soft">{DUE_WORDS.hours}</span>
         <div className="rm-quick">{HOURS_QUICK.map((h) => <button key={h} type="button" className={`rm-small${cfg.hours === h ? " on" : ""}`} disabled={!ready} onClick={() => { sfx.hover(); set({ hours: h }); }}>{h}</button>)}</div>
       </div>
-      <p className="rm-note">{DUE_WORDS.nagWhen(endHm)}</p>
+      <p className="rm-note">{DUE_WORDS.nagWhen(endHm, cfg.p1.on)}</p>
     </>,
   };
   const p1: DueEd = {
-    fill: (r) => fillWords(r.text || DUE_P1_TEXT, EXAMPLE_TASK, cfg.lead * 60_000),
+    fill: (r) => fillWords(r.text || DUE_P1_TEXT, EXAMPLE_TASK, lead * 60_000),
     placeholder: DUE_P1_TEXT, note: DUE_WORDS.p1Note(cfg.p1.word || DUE_P1_WORD, cfg.p1.yes || DUE_P1_YES),
     when: <>
-      <div className="rm-row"><span className="rm-soft">{DUE_WORDS.lead}</span>
-        <div className="rm-quick">{LEAD_QUICK.map((m) => <button key={m} type="button" className={`rm-small${cfg.lead === m ? " on" : ""}`} disabled={!ready} onClick={() => { sfx.hover(); set({ lead: m }); }}>{leadWords(m)}</button>)}</div>
+      <div className="rm-row"><span className="rm-soft">{DUE_WORDS.timing}</span>
+        <Seg<P1Timing> value={timing} label={DUE_WORDS.timing} pick={(v) => { if (ready) setTiming(v); }}
+          options={[{ id: "24h", label: DUE_WORDS.timing24 }, { id: "dayend", label: DUE_WORDS.timingDay }]} />
       </div>
-      <p className="rm-note">{DUE_WORDS.p1When(endHm)}</p>
+      <div className="rm-row"><span className="rm-soft">{DUE_WORDS.lead}</span>
+        <div className="rm-quick">{LEAD_QUICK.map((m) => <button key={m} type="button" className={`rm-small${lead === m ? " on" : ""}`} disabled={!ready} onClick={() => { sfx.hover(); setLead(m); }}>{leadWords(m)}</button>)}</div>
+      </div>
+      {timing === "24h" && <p className="rm-note">{DUE_WORDS.lead24Note}</p>}
+      <p className="rm-note">{timing === "24h" ? DUE_WORDS.p1When24 : DUE_WORDS.p1When(endHm)}</p>
     </>,
   };
   const row = (id: string, r: Reminder, title: string, sum: string, ed: ReactNode, onOff: (on: boolean) => void) => (
@@ -640,7 +657,7 @@ function DueSection({ rec, red, ready, open, setOpen, change }: {
       <ul className="rm-list">
         {row("due:nag", cfg.nag, DUE_WORDS.nagTitle, DUE_WORDS.nagSum(cfg.hours, cfg.nag.snooze),
           <RemEditor r={cfg.nag} red={red} set={(p) => set({ nag: p })} ready={ready} due={nag} />, (on) => set({ nag: { on } }))}
-        {row("due:p1", cfg.p1, DUE_WORDS.p1Title, DUE_WORDS.p1Sum(leadWords(cfg.lead)),
+        {row("due:p1", cfg.p1, DUE_WORDS.p1Title, timing === "24h" ? DUE_WORDS.p1Sum24(leadWords(lead)) : DUE_WORDS.p1Sum(leadWords(cfg.lead)),
           <AlarmEditor r={cfg.p1} red={red} set={(p) => set({ p1: p })} ready={ready} due={p1} />, (on) => set({ p1: { on } }))}
       </ul>
     </>

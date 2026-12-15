@@ -14,6 +14,7 @@ final class MeetingReminders {
   private struct Ring {
     let request: UUID
     let key: Event.Key
+    let decidedAt: Double   // PS 1.90: when the alarm was chosen (on or before the heads-up moment); audio starts just after
     let stopAt: Double
     var token: UUID?
     var player: AVAudioPlayer?
@@ -35,6 +36,11 @@ final class MeetingReminders {
   private var picker: NSOpenPanel?
   private var soundGeneration = UUID()
   private var suppressChoice: Set<Event.Key> = []
+  /// PS 1.90: whole minutes without input when the idle card appeared (its second line), and the last log reason per
+  /// occurrence (D2: times, minutes, counts and reasons only; never a title, calendar, attendee or id).
+  private var inactive: [Event.Key: Int] = [:]
+  private var noted: [Event.Key: String] = [:]
+  private var planNote = ""
   private let soundQueue = DispatchQueue(label: "ps.meeting-sound", qos: .userInitiated)
   private let test = ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil
   private let card = MeetingReminderWindow()
@@ -90,6 +96,11 @@ final class MeetingReminders {
     startNotBefore = received + 120
     let keys = Set(incoming?.events.map(\.key) ?? [])
     attempts = attempts.filter { keys.contains($0.key) }
+    inactive = inactive.filter { keys.contains($0.key) }
+    noted = noted.filter { keys.contains($0.key) }
+    let summary = incoming.map { "plan with \($0.events.count) meetings, idle \(Int($0.idleMinutes)) min, lead \(Int($0.idleLeadMinutes)) min" }
+      ?? "no plan (locked, reminders off, Low power or a Lullaby quiet)"
+    if summary != planNote { planNote = summary; log(summary) }
     suppressChoice.formIntersection(keys)
     if let idleCard, !keys.contains(idleCard.key) { self.idleCard = nil }
     if let chime, !keys.contains(chime.key) { stopChime() }
@@ -105,6 +116,7 @@ final class MeetingReminders {
     stopChime()
     idleCard = nil
     attempts.removeAll()
+    inactive.removeAll()
     suppressChoice.removeAll()
     card.hide()
   }
@@ -131,10 +143,18 @@ final class MeetingReminders {
     timer = nil
     guard !test, let plan else { return }
     let now = self.now
-    guard now - received < Rules.planLifetime, now >= received - 3000 else { clear(); return }
+    guard Rules.planFresh(received: received, now: now) else {
+      log("plan not renewed for \(Int(Rules.planLifetime / 1000)) s, nothing rings until the page sends a new one")
+      planNote = ""
+      clear()
+      return
+    }
     // Never sample the activity clock while a protected app is frontmost.
     let held = privateOrProtected || sleeping || plan.alertHeld(at: now) || DND.shared.mutes("meetings")
     guard !held else {
+      let why = privateOrProtected ? "held: private mode or a protected app" : sleeping ? "held: Mac asleep or session switched out"
+        : "held: Do Not Disturb"
+      plan.events.filter { now >= Rules.idleDue($0, plan) && now < $0.start }.forEach { note($0, why, now: now) }
       stopRing()
       stopChime()
       card.hide()
@@ -144,7 +164,8 @@ final class MeetingReminders {
     let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
     let events = plan.events.filter { $0.end > now && !has(.dismissed, event: $0, account: plan.account) }
     if let ring {
-      if !audioAllowed || now >= ring.stopAt || !events.contains(where: { $0.key == ring.key && now < $0.start - Rules.activeLead }) {
+      // PS 1.90: an alarm that started near the heads-up moment keeps its full minute, never past the start.
+      if !audioAllowed || now >= ring.stopAt || !events.contains(where: { $0.key == ring.key && now < $0.start }) {
         stopRing()
         if let idleCard, idleCard.key == ring.key, idleCard.status == "Meeting alarm" {
           self.idleCard = (idleCard.key, idleCard.until, "Meeting reminder")
@@ -161,14 +182,22 @@ final class MeetingReminders {
     }
 
     let early = events.filter { Rules.idleEligible($0, plan: plan, now: now, idleSeconds: idle) }
+    // Once per occurrence: not after it rang, its audio failed, its heads-up showed, or a dismissal on any device.
+    let handled = { (e: Event) in [Mark.alarm, .alarmUnavailable, .headsUp, .dismissed].contains { self.has($0, event: e, account: plan.account) } }
     if ring == nil, idleCard?.until ?? 0 <= now,
-       let event = early.first(where: { !has(.alarm, event: $0, account: plan.account) && !has(.alarmUnavailable, event: $0, account: plan.account) }) {
+       let event = Rules.idleCandidate(events, plan: plan, now: now, idleSeconds: idle, handled: handled) {
       if !audioAllowed {
         markAlarms(event, in: early, plan: plan)
-        idleCard = (event.key, Rules.idleDeadline(event, plan), "Meeting reminder")
+        inactive[event.key] = Int(idle / 60)
+        idleCard = (event.key, min(now + Rules.idleWindow, event.start), "Meeting reminder")
+        note(event, "silent card (sound off, PS muted or volume 0), idle \(Int(idle / 60)) min", now: now)
       } else if attempts[event.key]?.againAt ?? 0 <= now {
         beginRing(event, plan: plan)
       }
+    }
+    for e in events where now >= Rules.idleDue(e, plan) && now <= Rules.idleDeadline(e, plan) && !handled(e)
+      && !early.contains(where: { $0.key == e.key }) {
+      note(e, "waiting: Mac active (needs \(Int(plan.idleMinutes)) min without input)", now: now)
     }
     let near = screenLocked ? [] : events.filter { Rules.headsUpEligible($0, plan: plan, now: now, idleSeconds: idle) }
     if actionable, let first = near.first {
@@ -176,7 +205,10 @@ final class MeetingReminders {
       present(.headsUp, events: near, selected: selected, text: "Starting soon")
       if card.isVisible, !has(.headsUp, event: first, account: plan.account) {
         near.forEach { mark(.headsUp, event: $0, account: plan.account) }
-        if audioAllowed { beginChime(first, level: plan.volume) }
+        note(first, "heads-up shown, Mac active", now: now)
+        // PS 1.90: no second sound right after this meeting's idle alarm (its card still current).
+        let justRang = idleCard.map { $0.key == first.key && $0.until > now } ?? false
+        if audioAllowed, !justRang { beginChime(first, level: plan.volume) }
         // One browser opening per overlapping set, and only after a previous explicit local opt-in.
         if autoOpen == .allow, !suppressChoice.contains(first.key), !has(.opened, event: first, account: plan.account),
            let link = Rules.automaticLink(first.link) {
@@ -187,12 +219,15 @@ final class MeetingReminders {
     } else if actionable, let alarm = idleCard, alarm.until > now,
               let selected = events.first(where: { $0.key == alarm.key && $0.start > now }) {
       let collisions = events.filter { $0.key == selected.key || ($0.start > now && Rules.overlaps($0, selected) && $0.start - now <= plan.idleLeadMinutes * 60_000) }
-      present(.idle, events: collisions, selected: collisions.first(where: { $0.key == card.selectedKey }) ?? selected, text: alarm.status)
+      present(.idle, events: collisions, selected: collisions.first(where: { $0.key == card.selectedKey }) ?? selected, text: alarm.status,
+              inactive: inactive[alarm.key])
     } else {
       card.hide()
     }
-    let deadlines = events.flatMap { [Rules.idleDue($0, plan), Rules.idleDeadline($0, plan), $0.start - Rules.activeLead, $0.start, $0.end] }
-    let needsCheck = ring != nil || !near.isEmpty || !early.isEmpty || events.contains { now >= $0.start - Rules.activeLead && now < $0.start }
+    // PS 1.90: also wake when the idle time will reach the threshold inside a window (no polling while away).
+    let reached = events.compactMap { handled($0) ? nil : Rules.idleReachedAt($0, plan: plan, now: now, idleSeconds: idle) }
+    let deadlines = events.flatMap { [Rules.idleDue($0, plan), Rules.idleDeadline($0, plan), $0.start - Rules.activeLead, $0.start, $0.end] } + reached
+    let needsCheck = ring != nil || !near.isEmpty || early.contains { !handled($0) } || events.contains { now >= $0.start - Rules.activeLead && now < $0.start }
     schedule(deadlines + [received + Rules.planLifetime, plan.dndUntil, idleCard?.until ?? 0, ring?.stopAt ?? 0,
                           attempts.values.map(\.againAt).filter { $0 > now }.min() ?? 0, needsCheck ? now + 1000 : 0], now: now)
   }
@@ -209,7 +244,7 @@ final class MeetingReminders {
     let count = (attempts[event.key]?.count ?? 0) + 1
     attempts[event.key] = Attempt(count: count, againAt: start + Rules.retryDelay)
     let request = UUID()
-    ring = Ring(request: request, key: event.key, stopAt: min(start + Rules.ringLimit, event.start - Rules.activeLead))
+    ring = Ring(request: request, key: event.key, decidedAt: start, stopAt: min(start + Rules.ringLimit, event.start))
     let custom = defaults.string(forKey: soundKey) != nil ? soundFile : nil
     soundQueue.async { [weak self] in
       let player = Self.makeAlarm(custom)
@@ -222,7 +257,7 @@ final class MeetingReminders {
 
   private func startPreparedRing(_ event: Event, plan: MeetingReminderPlan, player: AVAudioPlayer?) {
     let deadline = Rules.idleDeadline(event, plan)
-    guard !privateOrProtected, !sleeping, audioAllowed, now < deadline,
+    guard let decidedAt = ring?.decidedAt, decidedAt <= deadline, !privateOrProtected, !sleeping, audioAllowed, now < event.start,
           self.plan?.events.contains(where: { $0.key == event.key }) == true else {
       stopRing()
       evaluate()
@@ -239,7 +274,7 @@ final class MeetingReminders {
       guard let self, self.ring?.token == token else { return }
       let firedAt = self.now
       guard let latest = self.plan, latest.account == plan.account, !self.privateOrProtected, !self.sleeping,
-            firedAt < deadline, firedAt < (self.ring?.stopAt ?? 0), self.audioAllowed,
+            firedAt < (self.ring?.stopAt ?? 0), self.audioAllowed,
             !latest.alertHeld(at: firedAt), !DND.shared.mutes("meetings"),
             let current = latest.events.first(where: { $0.key == event.key }),
             !self.has(.dismissed, event: current, account: latest.account) else {
@@ -247,8 +282,11 @@ final class MeetingReminders {
         self.evaluate()
         return
       }
+      // Judged at the moment it was chosen: still no input since then (input after it resets the idle time).
       let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
-      guard Rules.idleEligible(current, plan: latest, now: firedAt, idleSeconds: idle) else {
+        - max(0, firedAt - decidedAt) / 1000
+      guard !self.has(.headsUp, event: current, account: latest.account),
+            Rules.idleEligible(current, plan: latest, now: decidedAt, idleSeconds: idle) else {
         self.stopRing()
         self.evaluate()
         return
@@ -261,11 +299,15 @@ final class MeetingReminders {
       }
       self.ring?.player = player
       let playingAt = self.now
-      let expires = min(playingAt + Rules.idleWindow, current.start - Rules.activeLead)
-      self.markAlarms(current, in: latest.events.filter { Rules.idleEligible($0, plan: latest, now: playingAt, idleSeconds: idle) }, plan: latest)
+      let expires = min(playingAt + Rules.idleWindow, current.start)
+      self.markAlarms(current, in: latest.events.filter { Rules.idleEligible($0, plan: latest, now: decidedAt, idleSeconds: idle) }, plan: latest)
+      self.inactive[current.key] = Int(idle / 60)
       self.idleCard = (current.key, expires, "Meeting alarm")
-      if latest.linkedPhoneAlarm {
-        self.send("meetingReminderFired", event: current, account: latest.account, field: "firedAt", at: playingAt, expires: expires)
+      self.note(current, "idle alarm rang, idle \(Int(idle / 60)) min", now: playingAt)
+      // The page and the phone accept a relay only within two minutes of the lead, ending at the heads-up moment.
+      if latest.linkedPhoneAlarm, Rules.relays(current, plan: latest, at: playingAt) {
+        self.send("meetingReminderFired", event: current, account: latest.account, field: "firedAt", at: playingAt,
+                  expires: min(playingAt + Rules.idleWindow, current.start - Rules.activeLead))
       }
       self.evaluate()
     }) else { failedAlarm(event, plan: plan); evaluate(); return }
@@ -276,7 +318,8 @@ final class MeetingReminders {
     stopRing()
     if (attempts[event.key]?.count ?? 0) >= Rules.attempts {
       mark(.alarmUnavailable, event: event, account: plan.account)
-      idleCard = (event.key, Rules.idleDeadline(event, plan), "Alarm audio unavailable")
+      idleCard = (event.key, min(now + Rules.idleWindow, event.start), "Alarm audio unavailable")
+      note(event, "alarm audio unavailable after \(Rules.attempts) tries", now: now)
     }
   }
 
@@ -322,16 +365,19 @@ final class MeetingReminders {
 
   private func applyDismiss(_ event: Event, account: String) {
     mark(.dismissed, event: event, account: account)
+    note(event, "dismissed", now: now)
     if ring?.key == event.key { stopRing() }
     if idleCard?.key == event.key { idleCard = nil }
     if chime?.key == event.key { stopChime() }
     attempts[event.key] = nil
   }
 
-  private func present(_ mode: MeetingReminderWindow.Mode, events: [Event], selected: Event, text: String) {
+  private func present(_ mode: MeetingReminderWindow.Mode, events: [Event], selected: Event, text: String, inactive: Int? = nil) {
     let ask = mode == .headsUp && autoOpen == .ask && !suppressChoice.contains(selected.key)
       && Rules.automaticLink(selected.link) != nil
-    card.show(mode, events: events, selected: selected, status: text, ask: ask,
+    // PS 1.90: the idle card says the real minutes left and how long the Mac has been inactive (drafts, Rule Zero).
+    let live = mode == .idle && (text == "Meeting alarm" || text == "Meeting reminder")
+    card.show(mode, events: events, selected: selected, status: text, live: live, inactive: live ? inactive : nil, ask: ask,
               selectionChanged: { [weak self] in self?.evaluate() }, action: { [weak self] key, action in
       self?.act(key, action)
     })
@@ -359,6 +405,18 @@ final class MeetingReminders {
     }
     evaluate()
   }
+
+  /// D2: one line per occurrence and reason. Times are relative to the start; no title, calendar, attendee or id.
+  /// Gate 2 round 3 (finding 2): nothing while 1Password or Signal is in front, not even the remembered reason, so no
+  /// line (now or after it closes) marks that one of them came forward.
+  private func note(_ event: Event, _ reason: String, now: Double) {
+    guard !Protected.front, noted[event.key] != reason else { return }
+    noted[event.key] = reason
+    log("\(reason), \(Int(((event.start - now) / 60_000).rounded())) min before start")
+  }
+
+  /// Gate 2 round 3 (finding 2): silent while 1Password or Signal is in front (BuildRules: no diagnostic marks it).
+  private func log(_ line: String) { if !test && !Protected.front { psLog("PS meeting: \(line)") } }
 
   private func send(_ type: String, event: Event, account: String, field: String, at: Double, expires: Double) {
     guard at < expires else { return }

@@ -1,7 +1,7 @@
 // Offline test for Sources/OpenKeysCore.swift (V1.47 Tab overlay shortcuts): hold, combo and chord matching, a quick
 // tap going on as typed, keys by key code (any layout), clashes, and what may run over 1Password and Signal. Asks
 // macOS nothing, registers no hotkey, sends no key.
-//   mkdir -p build/openkeys && cp tests/openkeys-test.swift build/openkeys/main.swift && swiftc build/openkeys/main.swift Sources/OpenKeysCore.swift Sources/SafePeekCore.swift -o build/openkeys/test && build/openkeys/test
+//   mkdir -p build/openkeys && cp tests/openkeys-test.swift build/openkeys/main.swift && swiftc build/openkeys/main.swift Sources/OpenKeysCore.swift Sources/SafePeekCore.swift Sources/Protected.swift -o build/openkeys/test && build/openkeys/test
 import Foundation
 
 var fails = 0

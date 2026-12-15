@@ -10,14 +10,16 @@ import { updateTodo } from "./core/actions";
 import { cdEffective, nextEnd, prevEnd } from "./core/daycount";
 import { resetAtOf } from "./core/resetday";
 import { dayPrefs, dayZone } from "./daycount";
-import { autoTask, dueNagItems, dueP1Items, dueTasks, p1OwnStamps, type DueCtx, type DueTask } from "./core/duealerts";
+import { autoTask, dueNagItems, dueP1Items, dueTasks, p1LeadOf, p1OwnStamps, p1TimingOf, type DueCtx, type DueTask } from "./core/duealerts";
 import type { AlarmRing, PlanItem } from "./core/remind";
 import { syncStale, vaultStore } from "./core/vault";
 import { clientDueTasks, dayRuleOf, landDayNow } from "./clients/clientsday";
 import { dayStartAt } from "./core/clientwork";
-import { schedCut, scheduledOn, waitsForDay, withoutWaiting } from "./core/scheduled";
+import { schedCut, scheduledOn, withoutWaiting } from "./core/scheduled";
 import { overdueZone } from "./core/overdue";
 import { wall, zonedToTs } from "./core/tz";
+import { waitsToLand } from "./core/clientwork";
+import type { Todo } from "./core/model";
 
 type Source = (ctx: DueCtx) => DueTask[];
 const sources = new Map<string, Source>();
@@ -35,8 +37,9 @@ addDueSource("clients", (ctx) => clientDueTasks(vaultStore.get(), ctx.now));
 /** The day end maths for this vault: the zone and "the first day end after". */
 export function dueCtx(s: Snapshot, now: number): DueCtx {
   const p = dayPrefs(s), tz = dayZone(s, p);
-  const eff = cdEffective(p, resetAtOf(settingsData(s)));
-  return { now, tz, dayEndAfter: (t) => nextEnd(eff, tz, t), dayEndAtOrBefore: (t) => prevEnd(eff, tz, t), listTz: overdueZone(settingsData(s).tmHomeTz) };
+  const st = settingsData(s), eff = cdEffective(p, resetAtOf(st));
+  // PS 1.90: the Priority 1 alarm's timing, "24h" (the developer's default) or "dayend" (everyone else's, as before); a saved choice wins.
+  return { now, tz, dayEndAfter: (t) => nextEnd(eff, tz, t), dayEndAtOrBefore: (t) => prevEnd(eff, tz, t), listTz: overdueZone(st.tmHomeTz), p1Timing: p1TimingOf(st, !!s.red) };
 }
 
 let last: { items: PlanItem[] } = { items: [] };
@@ -48,11 +51,14 @@ export function duePlan(s: Snapshot, now: number): { nags: PlanItem[]; p1: PlanI
   const extra: DueTask[] = [];
   for (const f of sources.values()) { try { extra.push(...f(ctx)); } catch { /* a broken source never stops the rest */ } }
   // PS 1.75 (core/scheduled.ts): a task scheduled for a later day is never nagged and its P1 alarm waits for its day.
-  const mine = withoutWaiting(allTodos(s).filter((d) => d.ws === null), landDayNow(s, now));
+  // PS 1.90 (fix A): a one day task waiting for its client do date (doOn) waits here too, whatever the switch says, as it does in the
+  // list (core/clientwork.ts waitsToLand): before 1.90 its Priority 1 alarm and nags could come while it was not in the list yet.
+  const land = landDayNow(s, now);
+  const mine = withoutWaiting(allTodos(s).filter((d) => d.ws === null), land).filter((d) => !waitsToLand(d.data as Todo, land));
   const tasks = dueTasks(mine, ctx, extra);
   const own = new Set((rec?.list ?? []).filter((r) => r.task && r.on).map((r) => r.task!));
   const nags = dueNagItems(tasks, rec, red, ctx, { ownTaskReminders: own });
-  const { items: p1, rings } = dueP1Items(tasks, rec, red, ctx);
+  const { items: p1, rings } = dueP1Items(tasks, rec, red, ctx, { lead: p1LeadOf(settingsData(s), rec, red) });
   last = { items: [...nags, ...p1] };
   return { nags, p1, rings };
 }
@@ -81,9 +87,11 @@ export function stampP1Own(s: Snapshot) {
   const now = Date.now();
   // PS 1.75: a scheduled task gets no clock until its day; on that day it starts when the day started (core/scheduled.ts).
   const on = scheduledOn(), day = landDayNow(s, now);
-  const todo = p1OwnStamps(allTodos(s).filter((d) => d.ws === null), now, on
-    ? { waits: (t) => waitsForDay(t as Parameters<typeof waitsForDay>[0], day, true), ...landedAt(s, now, day) }
-    : {});
+  // PS 1.90: whatever the switch says, a task that waits (a client do date, fix A; a Send to marker, core/scheduled.ts) gets no clock
+  // until it lands. The landing start time stays a switch on rule, as before.
+  const todo = p1OwnStamps(allTodos(s).filter((d) => d.ws === null), now, {
+    waits: (t) => waitsToLand(t as Parameters<typeof waitsToLand>[0], day), ...(on ? landedAt(s, now, day) : {}),
+  });
   if (!todo.length) return;
   stamping = true;
   void (async () => { for (const x of todo.slice(0, 60)) await updateTodo(x.id, { p1Since: x.p1Since }); })()

@@ -559,6 +559,8 @@ final class SRIslandBrain {
   private var prev: SRRunState = .off
   private var wasPrivate = false
   private(set) var meetingName: String?
+  /// PS 1.90: every moment, before private mode holds it (the orb draws nothing in private mode itself). Nothing is shown from here.
+  var onMoment: (SRMoment) -> Void = { _ in }
   var diskBytesPerHour: () -> Int64 = { 0 }
   var screenH: () -> Int = { 1080 }
 
@@ -579,16 +581,19 @@ final class SRIslandBrain {
       if why == .gone { flow.answered(a.key, yes: false) } else { flow.forget(a.key) }   // closed by the person = No; never shown or taken down = ask again later
     case SRCards.perfId:
       if why == .gone { watch.answered(stop: false) } else { watch.retractAsk() }
-    default: break
+    default: onCardClosed(id, why)   // PS 1.90: the meeting end check's card (ScreenRecEndCheck.swift)
     }
   }
   /// Esc, the x or a timeout closed a card of ours (Toast, IslandQueue.escape).
   func cardGone(_ id: String) { router.gone(id) }
+  /// PS 1.90: any other card of ours left the island without a button, or never made it (the meeting end check listens).
+  var onCardClosed: (String, SRCardRouter.Why) -> Void = { _, _ in }
 
   private var settings: SRSettings { controller.settings }
   private var busy: Bool { switch controller.snapshot.state { case .starting, .recording, .paused, .stopping: return true; default: return false } }
 
   private func show(_ m: SRMoment, sound: String?) {
+    onMoment(m)   // PS 1.90: the recording orb notes how a take ended (saved, did not start, stopped) for its short sign
     guard let go = hold.offer(m, privateOn: privateOn(), now: now()) else { return }
     router.submit(SRCards.card(go), sound: SRPrivacy.chime(sound ?? "", privateOn: privateOn(), soundsOn: settings.sounds, dndMutes: dndMutesSounds()))
   }
@@ -620,7 +625,8 @@ final class SRIslandBrain {
         router.submit(SRCards.card(.recordAsk(name: meetingName ?? "", key: ask.key, choice: c)), sound: nil)
         return .reshow
       case "yes":
-        openAsk = nil; askChoiceForStart = ask.choice; countPending = true
+        openAsk = nil; askChoiceForStart = ask.choice; countPending = true; pendingOrigin = .ask; onCountChanged()
+        pendingMeetingKey = ask.key   // PS 1.90: the meeting end check (a "cal:" key links the take to its calendar meeting)
         let n = SRCountIn.seconds(privateOn: privateOn(), reduceMotion: reduceMotion())
         return .countIn(n)
       default:   // No (or the x, or Esc): hidden for this meeting
@@ -645,11 +651,53 @@ final class SRIslandBrain {
     countPending = false
     let choice = askChoiceForStart; askChoiceForStart = nil
     let r = controller.start(meeting: meetingName, tweak: { s in choice.map { $0.apply(to: s) } ?? s })
+    if r == nil { take = (pendingOrigin ?? .page, controller.snapshot.fileName) }
+    takeKey = r == nil ? pendingMeetingKey.map { (controller.snapshot.fileName, $0) } : nil; pendingMeetingKey = nil   // PS 1.90: the end check
+    pendingOrigin = nil
+    onCountChanged()   // after the start: the meeting buttons never come back between the count in and the recording
     if let w = r?.words { show(.startFailed(why: w), sound: "warn") }
     return r
   }
+
+  // ----- PS 1.90: Record Audio and Record Video beside Join (ScreenRecMeeting.swift, ScreenRecMeetingCore.swift) -----
+  /// A count in began or ended (the meeting buttons hide or come back at once). Set by ScreenRecMeeting.swift.
+  var onCountChanged: () -> Void = {}
+  private var pendingOrigin: SRStartOrigin?
+  private var take: (origin: SRStartOrigin, file: String?)?
+  /// PS 1.90: the calendar meeting a take began from, as its key: "<id>|<start ms>" (meeting buttons) or "cal:..." (the record
+  /// question). Nil for every other start. Read only, for the meeting end check (ScreenRecEndCheckCore.swift SROccurrence).
+  private var pendingMeetingKey: String?
+  private var takeKey: (file: String?, key: String)?
+  var takeMeetingKey: String? {
+    guard controller.snapshot.isRecording, let t = takeKey, t.file == controller.snapshot.fileName else { return nil }
+    return t.key
+  }
+  /// Where the take that is counting in, starting or running came from; nil when idle. A start the brain did not make (the
+  /// page's Record button, the island menu) reads as .page. Read only, for the orb.
+  var startOrigin: SRStartOrigin? {
+    switch controller.snapshot.state {
+    case .idle, .off: return countPending ? pendingOrigin : nil
+    default:
+      if let t = take, t.file == controller.snapshot.fileName { return t.origin }
+      return .page
+    }
+  }
+  /// A click on Record Audio or Record Video (SRMeetingStart.decide said start): the same path as the record question's Yes. The
+  /// meeting's name and the one shot choice are set, and the usual count in follows, then startAfterCountIn(). The same meeting's
+  /// record question, open or waiting, is closed as answered Yes and is not asked again. Nothing is queued for later.
+  @discardableResult func beginMeetingStart(name: String, key: String, choice: SRAskChoice) -> Next {
+    guard controller.gateOpen, !countPending, !busy else { return .none }
+    if let a = openAsk, SRMeetingKey.same(askKey: a.key, meetingKey: key) {
+      openAsk = nil   // first: taking the card down is then neither a No nor "never shown, ask again"
+      if router.isOpen(SRCards.askId) { router.retract(SRCards.askId); router.answered(SRCards.askId) }
+    }
+    meetingName = name; askChoiceForStart = choice; pendingOrigin = .meetingCard; countPending = true
+    pendingMeetingKey = key   // PS 1.90: the meeting end check ("<id>|<start ms>")
+    onCountChanged()
+    return .countIn(SRCountIn.seconds(privateOn: privateOn(), reduceMotion: reduceMotion()))
+  }
   /// The count in was cancelled (feature switched off, No, private mode): nothing starts after it.
-  func cancelCount() { countPending = false; askChoiceForStart = nil }
+  func cancelCount() { let was = countPending; countPending = false; askChoiceForStart = nil; pendingOrigin = nil; if was { onCountChanged() }; pendingMeetingKey = nil }
   var countInPending: Bool { countPending }
   /// The gate may have closed (the feature switched off in Settings, or the person's No): recording or starting is stopped and saved at once,
   /// and a count in that is running is cancelled.
@@ -682,8 +730,11 @@ final class SRIslandBrain {
   }
   /// 12c: the upload is checked. Private mode holds the card like the others (no sign, no sound) and it comes out when private mode goes off.
   func uploaded(fileName: String) { guard controller.gateOpen else { return }; show(.uploaded(fileName: fileName), sound: "saved") }
-  /// The island part was clicked: Pause or Resume, Stop, Switch mic.
+  /// The old controls card: Pause or Resume, Stop, Switch mic (PS 1.90: Option click on the orb, or its VoiceOver action More controls).
   func openControls() { if controller.snapshot.isRecording { show(.controls(paused: controller.snapshot.state == .paused), sound: nil) } }
+  /// PS 1.90: the recorder panel opened from the orb: the old controls card steps aside (one control surface at a time).
+  func dropControls() { guard router.isOpen(SRCards.menuId) else { return }; router.retract(SRCards.menuId); router.answered(SRCards.menuId) }
+  var controlsOpen: Bool { router.isOpen(SRCards.menuId) }
 
   // ----- private mode changed -----
   func privateChanged() {
@@ -712,3 +763,30 @@ final class SRIslandBrain {
     }
   }
 }
+
+// ---------- PS 1.90: the meeting buttons (ScreenRecMeetingCore.swift has the rest) ----------
+/// The record question's key for a calendar meeting is "cal:" + the event id + its start as the calendar wrote it (web
+/// core/screenrecmeet.ts liveMeeting). The island's meeting has the same event id and the same start in milliseconds. The key a
+/// button passes on is "<id>|<start ms>"; it is the same meeting when the question's key is that id followed by that start.
+enum SRMeetingKey {
+  static func make(id: String, startMs: Double) -> String { "\(id)|\(Int64(startMs))" }
+  static func same(askKey: String, meetingKey: String) -> Bool {
+    guard let bar = meetingKey.lastIndex(of: "|"), let ms = Double(meetingKey[meetingKey.index(after: bar)...]) else { return false }
+    let id = String(meetingKey[..<bar])
+    guard !id.isEmpty else { return false }
+    let head = "cal:" + id
+    guard askKey.hasPrefix(head), let at = date(String(askKey.dropFirst(head.count))) else { return false }
+    return abs(at.timeIntervalSince1970 * 1000 - ms) < 1000
+  }
+  /// A calendar start: "2026-12-14T10:00:00+04:00", "2026-12-14T06:00:00Z" or with milliseconds.
+  static func date(_ s: String) -> Date? {
+    let f = ISO8601DateFormatter()
+    f.formatOptions = [.withInternetDateTime]
+    if let d = f.date(from: s) { return d }
+    f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return f.date(from: s)
+  }
+}
+
+/// Where a take that is starting or running came from (nil when idle). Read only, for the orb.
+enum SRStartOrigin: String, Equatable { case ask, meetingCard, menu, page }

@@ -183,6 +183,7 @@ object Lullaby {
         Gym.check(c, why)
         Remind.restore(c)
         DayEnd.restore(c)
+        LiveLink.phoneChanged(why)   // PS 1.89: the live link only looks now and then while a sleep is open, and holds again after
     }
 
     // ---------- the end of the sleep ----------

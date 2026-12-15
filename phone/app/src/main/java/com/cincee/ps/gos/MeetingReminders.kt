@@ -50,6 +50,13 @@ internal object MeetingReminders {
 
     private fun file(c: Context, name: String) = AtomicFile(Keys.file(c, name))
     private fun read(c: Context, name: String) = runCatching { Keys.open(file(c, name).readFully()).toString(Charsets.UTF_8) }.getOrNull()
+    /** Gate 2 (finding 8): the file's text, null only when there is no such file; throws when it is there but cannot be
+     *  read or opened now (an unreadable queue is never an empty one). */
+    private fun readOrThrow(c: Context, name: String): String? {
+        val f = file(c, name)
+        val bytes = try { f.readFully() } catch (e: java.io.FileNotFoundException) { if (f.baseFile.exists()) throw e else return null }
+        return Keys.open(bytes).toString(Charsets.UTF_8)
+    }
     private fun write(c: Context, name: String, text: String) {
         val sealed = Keys.seal(text.toByteArray())
         val target = file(c, name)
@@ -106,8 +113,8 @@ internal object MeetingReminders {
     @Synchronized fun restore(c: Context) {
         if (Nuke.done(c)) return
         load(c)
-        val pending = queued(c, System.currentTimeMillis())
-        if (queue != pending || (pending.isEmpty() && file(c, PENDING).baseFile.exists())) saveQueue(c, pending)
+        val pending = stored(c, System.currentTimeMillis())   // null: unreadable now, left as it is (Gate 2)
+        if (pending != null && (queue != pending || (pending.isEmpty() && file(c, PENDING).baseFile.exists()))) saveQueue(c, pending)
         refresh(c)
     }
 
@@ -189,6 +196,7 @@ internal object MeetingReminders {
 
     @Synchronized fun wake(c: Context, name: String) {
         if (Nuke.done(c)) return
+        MeetingClock.parseDismissExtra(name)?.let { (step, key) -> dismiss(c, Card(step, key, Action.STOP)); return }
         val step = steps.firstOrNull { it.name == name } ?: return
         load(c)
         val now = System.currentTimeMillis()
@@ -217,12 +225,17 @@ internal object MeetingReminders {
         return ledger(c).edit().putStringSet("done", (old + values).toSet()).commit()
     }
 
-    private fun queued(c: Context, now: Long): List<MeetingClock.Dismissal> {
-        val stored = queue ?: (read(c, PENDING)?.let { runCatching { JSONArray(it) }.getOrNull() } ?: JSONArray()).let { rows ->
-            (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.let { row -> MeetingClock.parseDismissal(row, now) } }
-        }.also { queue = it }
-        return stored.filter { now < it.expiresAt }
+    /** The pending dismissals (cached once read), or null when the queue file is there but cannot be read now (Gate 2,
+     *  finding 8): never taken for an empty queue and not cached, so it is read again next time and nothing rewrites or
+     *  deletes it meanwhile. */
+    private fun stored(c: Context, now: Long): List<MeetingClock.Dismissal>? {
+        val rows = queue ?: MeetingClock.storedDismissals({ readOrThrow(c, PENDING) }, now)?.also { queue = it }
+            ?: run { Plog.i("meeting: the dismissal queue could not be read now, kept as it is"); return null }
+        return rows.filter { now < it.expiresAt }
     }
+
+    /** For checks only (never written back): an unreadable queue counts as nothing pending. */
+    private fun queued(c: Context, now: Long): List<MeetingClock.Dismissal> = stored(c, now).orEmpty()
 
     private fun saveQueue(c: Context, pending: List<MeetingClock.Dismissal>) {
         if (pending.isEmpty()) file(c, PENDING).delete()
@@ -242,12 +255,17 @@ internal object MeetingReminders {
         val event = plan?.events?.firstOrNull { it.key == card.key } ?: return
         val dismissal = MeetingClock.parseDismissal(MeetingClock.Dismissal(event.account, event.id, event.start, now).json(), now) ?: return
         if (dismissed(c, event)) return
-        silenceOccurrence(c, card.key)
-        if (plan?.linked == true && card.step == MeetingClock.Step.RING) {
-            runCatching { saveQueue(c, queued(c, now) + dismissal) }
-                .onFailure { Plog.i("meeting: could not queue dismissal (${it.javaClass.simpleName})") }
-        }
-        mark(c, listOf("${dismissal.expiresAt}|${dismissal.key}:dismissed"), now)
+        // Gate 2 (finding 8): saved to the queue first; only then silenced and marked. Not saved: the heads-up keeps its
+        // Dismiss to try again and the ledger is left alone (MeetingClock.dismissInOrder).
+        val done = MeetingClock.dismissInOrder(MeetingClock.syncsDismissal(card.step),
+            persist = {
+                val next = stored(c, now)?.plus(dismissal)   // never appended over a queue that cannot be read now
+                next != null && runCatching { saveQueue(c, next) }
+                    .onFailure { Plog.i("meeting: could not queue dismissal (${it.javaClass.simpleName})") }.isSuccess
+            },
+            silence = { silenceOccurrence(c, card.key) },
+            mark = { mark(c, listOf("${dismissal.expiresAt}|${dismissal.key}:dismissed"), now) })
+        if (!done) { Plog.i("meeting: dismissal not saved, its Dismiss stays to try again"); return }
         arm(c, now)
         if (WebHost.meetingAccount == event.account) flush(c)
         if (!WebHost.meetingLinksUnlocked && Remember.backgroundReady(c)) Pulse.now(c, force = true, why = "meeting dismissed")
@@ -273,7 +291,7 @@ internal object MeetingReminders {
         load(c)
         if (plan?.account != account) return
         val now = System.currentTimeMillis()
-        val pending = queued(c, now).filter { it.account == account }
+        val pending = stored(c, now)?.filter { it.account == account } ?: return   // unreadable now: left as it is (Gate 2)
         if (queue != pending || (pending.isEmpty() && file(c, PENDING).baseFile.exists())) saveQueue(c, pending)
         for (item in pending) WebHost.post(item.json().put("type", "meetingReminderDismissed"))
     }
@@ -306,6 +324,13 @@ internal object MeetingReminders {
             .putExtra("meetingAction", card.action.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+    /** The heads-up's Dismiss: a broadcast to the private alarm receiver, so no unlock, no activity, PS never opens. The data
+     *  makes it its own PendingIntent per occurrence (the step checks on the same receiver have none). */
+    private fun dismissIntent(c: Context, card: Card) = PendingIntent.getBroadcast(c, Notifier.nid(tag(card) + "dismiss"),
+        Intent(c, Receivers.Alarm::class.java).setData(Uri.fromParts("ps-meeting-dismiss", tag(card), null))
+            .putExtra("meetingStep", MeetingClock.dismissExtra(card.step, card.key)),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
     private fun notify(c: Context, due: MeetingClock.Due, now: Long, quiet: Boolean, discreet: Boolean = false) {
         val nm = c.getSystemService(NotificationManager::class.java)
         val ring = due.step == MeetingClock.Step.RING
@@ -318,7 +343,10 @@ internal object MeetingReminders {
             due.event.start - now >= 100_000 -> "Meeting in two minutes"
             else -> "Meeting starts soon"
         }
-        val pub = Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_ps).setContentTitle(title).build()
+        // PS 1.90: the heads-up's Dismiss is on the lock screen's public copy too (it shows nothing about the meeting).
+        val headsUpDismiss = if (ring) null else Notification.Action.Builder(null, "Dismiss", dismissIntent(c, card)).build()
+        val pub = Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_ps).setContentTitle(title)
+            .apply { headsUpDismiss?.let { addAction(it) } }.build()
         val b = Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_ps).setColor(MeetingRingCard.COLOR)
             .setCategory(if (ring) Notification.CATEGORY_ALARM else Notification.CATEGORY_EVENT)
             .setContentTitle(title).setShowWhen(false)
@@ -328,6 +356,7 @@ internal object MeetingReminders {
             .setTimeoutAfter(if (ring) minOf(MeetingClock.RING_FOR, due.until - now) else due.until - now)
         if (fullScreen) b.setFullScreenIntent(intent(c, card), true)
         if (ring) b.addAction(Notification.Action.Builder(null, "Dismiss alarm", intent(c, card.copy(action = Action.STOP))).build())
+        headsUpDismiss?.let { b.addAction(it) }
         if (due.event.link != null && plan?.privateMode == false) {
             for ((action, label) in listOf(Action.JOIN to "Join", Action.COPY to "Copy link")) {
                 b.addAction(Notification.Action.Builder(null, label, intent(c, card.copy(action = action))).setAuthenticationRequired(true).build())

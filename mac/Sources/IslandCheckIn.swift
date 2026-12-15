@@ -150,9 +150,12 @@ final class IslandCheckIn {
    * Opens a card out of the island. False when it cannot now (1Password or Signal in front, already open, or the island is not on
    * screen and `standIn` is false). `standIn`: with the island not on screen, it grows from a small pill at the top centre.
    * `esc` and `double`: what Escape and a double click anywhere do (the bedtime check-in passes its own rules).
+   * `place`: PS 1.90, where the card goes given the island's rectangle and its screen (a timeline reminder sits just under the
+   * island); nil is the middle of the screen as before.
    */
   @discardableResult
   func open(kind: CheckInCore.Kind, card: CGSize, calm: Bool, standIn: Bool = false, content: AnyView,
+            place: ((CGRect, CGRect) -> CGRect)? = nil,
             esc: @escaping () -> Void, double: @escaping () -> Void) -> Bool {
     guard !isOpen, !Protected.front else { return false }
     OrbitIslandHub.shared.cardOpening()   // the Dynamic Orb's settings panel steps aside for a card (OrbitIsland.swift)
@@ -161,7 +164,7 @@ final class IslandCheckIn {
     if now == nil && !standIn { return false }
     let screen = now?.screen ?? (NSScreen.main ?? NSScreen.screens.first)?.frame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
     let from = now?.rect ?? CheckInCore.standIn(screen: screen, menuBar: NSStatusBar.system.thickness)
-    let cardR = CheckInCore.middle(of: screen, size: card)
+    let cardR = place?(from, screen) ?? CheckInCore.middle(of: screen, size: card)
     stageRect = CheckInCore.stage(island: from, card: cardR)
     cardRect = cardR
     cancelAll()

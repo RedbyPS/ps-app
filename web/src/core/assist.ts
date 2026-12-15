@@ -69,6 +69,9 @@ export const CHANGEABLE: Record<string, ChangeSpec> = {
   "stand-on": { kind: "toggle", ...standT("on") },
   "stand-sound": { kind: "toggle", ...standT("sound") },
   "reply-in-panel": { kind: "toggle", read: (s) => s.replyInPanel !== false, patch: (_s, v) => ({ replyInPanel: v as boolean }) },
+  // PS 1.89 human or automated (core/mailkind.ts): both on unless switched off.
+  "mail-human": { kind: "toggle", read: (s) => s.mailKindOff !== true, patch: (_s, v) => ({ mailKindOff: !(v as boolean) }) },
+  "mail-human-cloud": { kind: "toggle", read: (s) => s.mailKindCloud !== false, patch: (_s, v) => ({ mailKindCloud: v as boolean }) },
   // Plain switches saved with the other settings (each reads and saves exactly like its row in views/SettingsGroups.tsx).
   "ps-presence": { kind: "toggle", ...plain("psPresence") },
   "fuller-history": { kind: "toggle", ...plain("taskHistory") },

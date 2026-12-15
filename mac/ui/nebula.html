@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Start animation</title>
+<style>
+/* PS 1.90 Nebula: the start scene (Cake.swift, CakeCore.swift). Ported from the approved preview
+   (ps-handover-notes/v189q/animation-preview): a starfield with gentle snow, a glowing orb that the island forms from at
+   the centre, then the island's flight to its real saved place. Silent: this page never asks for a sound. */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:transparent}
+#sky{position:fixed;inset:0;opacity:0;background:
+  radial-gradient(ellipse at 48% 53%,#322547 0,transparent 43%),
+  radial-gradient(ellipse at 84% 28%,#172c4d 0,transparent 47%),
+  radial-gradient(ellipse at 13% 83%,#161d3a 0,transparent 50%),
+  linear-gradient(153deg,#080911,#121529 63%,#070d18)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#island,#orb{position:fixed;left:0;top:0;pointer-events:none;opacity:0;will-change:transform,opacity}
+#island{border:1px solid #7783a8;border-radius:999px;
+  background:linear-gradient(180deg,#292d42,#11141f 51%,#10131d);
+  box-shadow:inset 0 1px #e3eafd40,0 10px 32px #050812ab,0 0 34px #8ba7f14d}
+#island.notch{border-top-color:transparent;border-radius:0 0 999px 999px;background:#06070c}
+#orb{border:1px solid #ffadc3;border-radius:50%;
+  background:
+    radial-gradient(ellipse at 35% 24%,#fff4f8 0%,#ffcedf 8%,#ff81a6 24%,transparent 48%),
+    radial-gradient(ellipse at 48% 38%,#fa527e 18%,#cf315b 48%,#841d49 72%,#381333 100%);
+  box-shadow:inset 0 -3px 9px #3c0d377a,0 0 12px #ff658bc4,0 0 42px 5px #de4b8160}
+</style>
+</head>
+<body>
+<div id="sky" aria-hidden="true"></div>
+<canvas id="stars" aria-hidden="true"></canvas>
+<canvas id="motion" aria-hidden="true"></canvas>
+<div id="island" aria-hidden="true"></div>
+<div id="orb" aria-hidden="true"></div>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const post = message => window.webkit?.messageHandlers.cake.postMessage(JSON.stringify(message));
+const sky = $('sky'), island = $('island'), orb = $('orb');
+const stars = $('stars').getContext('2d'), motion = $('motion').getContext('2d');
+
+const clamp = v => Math.min(1, Math.max(0, v));
+const ease = v => { const t = clamp(v); return t * t * (3 - 2 * t); };
+const between = (a, b, t) => a + (b - a) * t;
+const span = (t, a, b) => ease((t - a) / (b - a));
+const at = (x, y) => ({ x, y });
+const blend = (a, b, t) => at(between(a.x, b.x, t), between(a.y, b.y, t));
+const ORB = 48;          // the orb's own size in the preview, in points
+const FADE = { quiet: 180, brief: 350, full: 600 };
+
+let seed = 190;
+const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+const starData = Array.from({ length: 420 }, (_, i) => {
+  const x = random(), z = random();
+  const band = 0.76 - 0.5 * x + (random() + random() - 1) * 0.4;
+  return { x, y: i < 170 ? band : random(), z, tint: random() };
+});
+const flakes = Array.from({ length: 66 }, () => ({ x: random(), y: random(), depth: 0.15 + random() * 0.85, phase: random() * 6.28 }));
+
+let W = 0, H = 0, run = null, frame = 0;
+const valid = r => r && [r.x, r.y, r.w, r.h].every(Number.isFinite) && r.w > 0 && r.h > 0;
+const validOrb = o => o && (o.docked === true || ([o.x, o.y, o.d].every(Number.isFinite) && o.d > 0));
+const centre = r => at(r.x + r.w / 2, r.y + r.h / 2);
+
+function size() {
+  W = innerWidth; H = innerHeight;
+  const dpr = Math.min(1.5, devicePixelRatio || 1);
+  for (const c of [stars, motion]) {
+    c.canvas.width = Math.round(W * dpr); c.canvas.height = Math.round(H * dpr);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  stars.clearRect(0, 0, W, H);
+  for (const { x, y, z, tint } of starData) {
+    const px = x * W, py = y * H, r = 0.36 + z ** 4 * 1.35;
+    stars.fillStyle = tint > 0.78 ? `rgba(255,207,224,${0.19 + z ** 2 * 0.52})` : `rgba(203,225,255,${0.18 + z ** 2 * 0.67})`;
+    stars.beginPath(); stars.arc(px, py, r, 0, Math.PI * 2); stars.fill();
+    if (z > 0.984) {
+      stars.strokeStyle = 'rgba(204,225,255,.29)'; stars.lineWidth = 0.65;
+      stars.beginPath(); stars.moveTo(px - 4, py); stars.lineTo(px + 4, py); stars.moveTo(px, py - 4); stars.lineTo(px, py + 4); stars.stroke();
+    }
+  }
+}
+
+function drawSnow(seconds, opacity) {
+  if (opacity <= 0) return;
+  for (const { x, y, depth, phase } of flakes) {
+    const sway = 8 * depth * (Math.sin(seconds * 0.72 + phase) - Math.sin(phase));
+    const px = ((x * W + seconds * (5 + depth * 13) + sway + 9) % (W + 18)) - 9;
+    const py = ((y * H + seconds * (9 + depth * 22) + 9) % (H + 18)) - 9;
+    motion.fillStyle = `rgba(229,242,255,${depth * opacity})`;
+    motion.beginPath(); motion.arc(px, py, 0.6 + depth * 1.5, 0, Math.PI * 2); motion.fill();
+  }
+}
+
+function drawOrbit(origin, seconds, opacity) {
+  if (opacity <= 0) return;
+  const radius = Math.min(W * 0.225, H * 0.26, 164);
+  motion.save(); motion.translate(origin.x, origin.y); motion.rotate(-0.34);
+  for (let ring = 0; ring < 3; ring++) {
+    const rx = radius * (0.58 + ring * 0.21), ry = rx * (0.32 + ring * 0.023);
+    const angle = seconds * (1.22 - ring * 0.19) + ring * 2.2;
+    motion.lineWidth = 0.9;
+    motion.beginPath(); motion.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    motion.strokeStyle = `rgba(192,187,243,${opacity * (0.27 - ring * 0.04)})`; motion.stroke();
+    motion.beginPath(); motion.ellipse(0, 0, rx, ry, 0, angle - 0.46, angle);
+    motion.strokeStyle = `rgba(239,189,227,${opacity * 0.69})`; motion.stroke();
+    motion.beginPath(); motion.arc(rx * Math.cos(angle), ry * Math.sin(angle), 1.8 - ring * 0.35, 0, Math.PI * 2);
+    motion.fillStyle = `rgba(255,225,245,${opacity * 0.92})`; motion.fill();
+  }
+  motion.restore();
+}
+
+// The arc from the centre to the island's real place (the preview's flight), dipping a little on the way.
+function flight(from, to, t) {
+  const p = blend(from, to, t);
+  p.y += Math.sin(Math.PI * t) * Math.min(H * 0.087, 64);
+  return p;
+}
+function drawFlight(from, to, opacity) {
+  if (opacity <= 0) return;
+  motion.strokeStyle = `rgba(174,196,255,${opacity})`; motion.lineWidth = 1; motion.setLineDash([2, 7]);
+  motion.beginPath(); motion.moveTo(from.x, from.y);
+  for (let s = 1; s <= 24; s++) { const p = flight(from, to, s / 24); motion.lineTo(p.x, p.y); }
+  motion.stroke(); motion.setLineDash([]);
+}
+
+function place(el, p, w, h, sx = 1, sy = sx) {
+  el.style.width = w + 'px'; el.style.height = h + 'px';
+  el.style.transform = `translate3d(${p.x - w / 2}px,${p.y - h / 2}px,0) scale(${sx},${sy})`;
+}
+
+// Where the orb ends: in the island's pocket (kept in the island), at its own spot (out), or melted into the island.
+function orbEnd(r, p) {
+  const o = r.orb;
+  if (o && o.docked) return { p: at(p.x - r.box.w / 2 + r.box.h / 2, p.y), d: r.box.h * 0.62, o: 1 };
+  if (o && Number.isFinite(o.x)) return { p: at(o.x, o.y), d: o.d, o: 1 };
+  return { p, d: ORB * 0.2, o: 0 };
+}
+
+function draw(now) {
+  const r = run;
+  const elapsed = now - r.started, seconds = elapsed / 1000;
+  const t = clamp(elapsed / r.ms);
+  const full = r.mode === 'full', quiet = r.mode === 'quiet';
+  const dest = r.target ? centre(r.target) : r.origin;
+  r.box = r.target ? { w: r.target.w, h: r.target.h } : r.box;
+  // the island forms, flies, and the orb arrives (the preview's own phases for each length)
+  const form = quiet ? 1 : full ? span(t, 0.26, 0.48) : span(t, 0.06, 0.38);
+  const travel = quiet ? 1 : full ? span(t, 0.48, 0.8) : span(t, 0.23, 0.87);
+  const arrival = quiet ? 1 : full ? span(t, 0.79, 0.97) : span(t, 0.64, 1);
+  // a late answer (the island moved, or was only known at landing) glides from where the island is now
+  let p = r.target ? flight(r.origin, dest, travel) : at(r.origin.x, r.origin.y);
+  if (r.glide) {
+    const g = ease((now - r.glide.at) / r.glide.ms);
+    p = blend(r.glide.from, dest, g);
+  }
+  r.now = p; r.travel = travel;
+  island.classList.toggle('notch', !!r.notch && travel === 1);
+  place(island, p, r.box.w, r.box.h, quiet ? 1 : between(0.18, 1, form), quiet ? 1 : between(0.32, 1, form));
+  const fadeIn = quiet ? between(0.26, 1, ease(elapsed / r.ms)) : 1;
+  const hold = r.built ? 0.5 + 0.5 * Math.sin((now - r.built) / 900) : 0;
+  island.style.opacity = quiet ? fadeIn : form;
+  island.style.boxShadow = `inset 0 1px #e3eafd40,0 10px 32px #050812ab,0 0 ${34 + 14 * hold}px #8ba7f1${hold ? '70' : '4d'}`;
+
+  const end = orbEnd(r, p);
+  const rim = at(p.x - 94 * between(0.18, 1, form) * r.box.w / 200, p.y - 30 * between(0.32, 1, form));
+  const startScale = full ? between(0.47, 1.08, span(t, 0, 0.22)) : 0.64;
+  const approach = blend(p, rim, quiet ? 0 : form);
+  const op = quiet ? end.p : blend(approach, end.p, arrival);
+  if (!quiet && r.orb && !r.orb.docked && Number.isFinite(r.orb.x)) op.y += Math.sin(arrival * Math.PI) * Math.min(46, H * 0.07);
+  const d = quiet ? end.d : between(between(startScale * ORB, 0.5 * ORB, form), end.d, arrival);
+  place(orb, op, d, d);
+  orb.style.opacity = quiet ? fadeIn * end.o : (full ? between(0.68, 1, span(t, 0, 0.23)) : 1) * between(1, end.o, arrival);
+
+  motion.clearRect(0, 0, W, H);
+  if (full) {
+    drawSnow(seconds, between(0.17, 0.27, span(t, 0, 0.24)) * (1 - span(t, 0.82, 1)));
+    drawOrbit(r.origin, seconds, (0.44 + 0.56 * span(t, 0, 0.13)) * (1 - span(t, 0.34, 0.56)));
+    if (r.target) drawFlight(r.origin, dest, 0.27 * span(t, 0.29, 0.48) * (1 - span(t, 0.72, 0.94)));
+  }
+  // the calm loop while PS gets ready: gentle snow, the island's glow breathing (still in the quiet fade)
+  if (r.built && !quiet) drawSnow(seconds, 0.18 * clamp((now - r.built) / 600));
+  sky.style.opacity = quiet ? fadeIn : String(clamp(elapsed / (full ? 260 : 120)));
+}
+
+function tick(now) {
+  const r = run;
+  if (!r || r.done) return;
+  try {
+    draw(now);
+    if (!r.built && now - r.started >= r.ms) { r.built = now; post({ type: 'built' }); }
+    if (r.leaving && (!r.glide || now - r.glide.at >= r.glide.ms)) { leave(r); return; }
+  } catch (error) {
+    stop();
+    post({ type: 'error', why: String(error?.message ?? error) });
+    return;
+  }
+  frame = requestAnimationFrame(tick);
+}
+
+function leave(r) {
+  r.done = true;
+  post({ type: 'exit' });
+  const fade = document.body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE[r.mode], fill: 'forwards' });
+  fade.finished.then(() => { if (run !== r) return; finish(); }).catch(() => {});
+}
+
+function finish() {
+  stop();
+  document.body.style.opacity = 0;
+  post({ type: 'done' });
+}
+
+function stop() {
+  cancelAnimationFrame(frame);
+  run = null;
+  document.getAnimations().forEach(a => a.cancel());
+}
+
+function play(o = {}) {
+  stop();
+  size();
+  document.body.style.opacity = '';
+  const quiet = o.quiet === true || o.reduce === true;
+  const full = !quiet && o.afterUpdate === true;
+  const mode = quiet ? 'quiet' : full ? 'full' : 'brief';
+  const fallback = { quiet: 180, brief: 850, full: 5800 }[mode];
+  const ms = Number.isFinite(o.seconds) && o.seconds > 0 && o.seconds < 30 ? o.seconds * 1000 : fallback;
+  const target = valid(o.target) ? o.target : null;
+  run = { mode, ms, started: performance.now(), origin: at(W / 2, H / 2), target, notch: !!o.notch && !!target,
+          box: target ? { w: target.w, h: target.h } : { w: 200, h: 36 }, orb: validOrb(o.orb) ? o.orb : null,
+          built: 0, glide: null, leaving: false, done: false, now: at(W / 2, H / 2), travel: 0 };
+  if (!quiet) post({ type: 'aim' });   // the latest real place, asked once at the start
+  frame = requestAnimationFrame(tick);
+}
+
+function retarget(r, target, notch) {
+  if (!valid(target)) return;
+  const same = r.target && ['x', 'y', 'w', 'h'].every(k => Math.abs(r.target[k] - target[k]) < 1);
+  if (same) return;
+  // before the flight starts the flight simply goes to the new place; once moving (or there) it glides over from where it is
+  if (r.built || r.travel > 0) r.glide = { from: r.now, at: performance.now(), ms: r.mode === 'quiet' ? 1 : 420 };
+  r.target = target; r.notch = !!notch;
+}
+
+window.__cake = {
+  play,
+  aimed(data) {
+    const r = run;
+    if (!r || r.done || !data) return;
+    retarget(r, data.target, data.notch);
+  },
+  land(data) {
+    const r = run;
+    if (!r || r.done || r.leaving) return;
+    if (data && data.real) retarget(r, data.target, data.notch);
+    if (data && validOrb(data.orb)) r.orb = data.orb;
+    r.leaving = true;
+  },
+  skip() {
+    const r = run;
+    if (!r || r.done) return;
+    r.done = true;
+    cancelAnimationFrame(frame);
+    const opacity = getComputedStyle(document.body).opacity;
+    const fade = document.body.animate([{ opacity }, { opacity: 0 }], { duration: r.mode === 'quiet' ? 180 : 260, fill: 'forwards' });
+    fade.finished.then(() => { if (run !== r) return; finish(); }).catch(() => {});
+  }
+};
+document.addEventListener('mousedown', () => post({ type: 'click' }));
+post({ type: 'ready' });
+})();
+</script>
+</body>
+</html>

@@ -27,7 +27,25 @@ export const scheduledOn = (): boolean => { try { return gate(); } catch { retur
 export function setScheduledGate(f: (() => boolean) | null): void { gate = f ?? (() => feature("scheduled-tasks")); }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-type SchedLike = Pick<Todo, "type" | "done"> & { due?: string | null; doOn?: string | null; clearedAt?: string | null };
+type SchedLike = Pick<Todo, "type" | "done"> & { due?: string | null; doOn?: string | null; clearedAt?: string | null; sentTo?: string | null };
+
+// ---------- PS 1.90 Send to (the developer, 15 Dec 2026): one task waits for its day even with the switch off ----------
+// Send to (views/TaskMenu.tsx, core/sendto.ts) saves `due` and `sentTo` with the same day in one patch. While the two are equal the
+// task waits like a scheduled task whatever "Hide tasks until their day" says; the switch itself is never changed. Any other date
+// (New date, the editor, Do today, a merge with another device's date) makes the marker inert at once, and the next edit through
+// core/actions.ts updateTodo clears it (tidySent). On its day the task is in the list as usual and the marker has no further effect.
+// A build before 1.90 does not know `sentTo`: it keeps it (fields merge one by one) and shows the task as any dated task.
+/** Was this task sent to its current scheduled day (and so waits whatever the switch says)? */
+export function sentMarked(t: SchedLike | null | undefined): boolean {
+  const d = schedDay(t);
+  return !!d && t!.sentTo === d;
+}
+/** The one switch point: may this task wait for its day? The switch on, or Send to's marker for this day. */
+export const mayWait = (t: SchedLike | null | undefined, on: boolean): boolean => on || sentMarked(t);
+/** A saved task's marker, kept only while it still names its date: a stale one goes (null) with the next edit. */
+export function tidySent<T extends { due?: string | null; sentTo?: string | null }>(t: T): T {
+  return t.sentTo != null && t.sentTo !== t.due ? { ...t, sentTo: null } : t;
+}
 
 /** The day this task is scheduled for (its `due`), or null when it is not the kind that waits: repeating, done, cleared,
  *  without a date, or a Clients task with its own do date. Past or today's days still answer: waitsForDay compares. */
@@ -50,19 +68,19 @@ export function schedCut(day: string, wall: string | null = wallNow()): string {
   return wall && wall > day ? wall : day;
 }
 
-/** Does this task wait out of the list on `day` (the person's land day)? Only while the feature is on. */
+/** Does this task wait out of the list on `day` (the person's land day)? While the feature is on, or (PS 1.90) when Send to
+ *  marked it for this very date (mayWait). */
 export function waitsForDay(t: SchedLike | null | undefined, day: string, on = scheduledOn(), wall: string | null = wallNow()): boolean {
-  if (!on) return false;
+  if (!mayWait(t, on)) return false;
   const d = schedDay(t);
   return !!d && DAY.test(day) && d > schedCut(day, wall);
 }
 
 /** The tasks waiting for their day, soonest first (then in list order), for the Scheduled row. AI Inbox tasks stay there. */
 export function scheduledList<T extends Doc<Todo>>(all: T[], day: string, on = scheduledOn()): T[] {
-  if (!on) return [];
   const wall = wallNow();
   return all
-    .filter((d) => d.data.aiInbox !== true && waitsForDay(d.data, day, true, wall))
+    .filter((d) => d.data.aiInbox !== true && waitsForDay(d.data, day, on, wall))   // PS 1.90: switch off, only tasks Send to marked
     .sort((a, b) => (a.data.due! < b.data.due! ? -1 : a.data.due! > b.data.due! ? 1 : (a.data.order ?? 0) - (b.data.order ?? 0)));
 }
 
@@ -78,5 +96,5 @@ export const doTodayPatch = (day: string): { due: string } => ({ due: day });
 /** Leaving out the tasks that wait (for the due nags and the P1 alarm, src/duewatch.ts). */
 export function withoutWaiting<T extends { data: SchedLike }>(list: T[], day: string, on = scheduledOn()): T[] {
   const wall = wallNow();
-  return on ? list.filter((d) => !waitsForDay(d.data, day, true, wall)) : list;
+  return list.filter((d) => !waitsForDay(d.data, day, on, wall));   // PS 1.90: switch off, only tasks Send to marked wait
 }

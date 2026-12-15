@@ -174,6 +174,8 @@ class MainActivity : FragmentActivity() {
         overlayBack()
         WatchService.sync(this)
         LiveService.sync(this)
+        LiveLink.phoneChanged("PS opened")   // PS 1.89: back from GrapheneOS's battery question, or just back: the link checks itself
+        askBattery()
     }
 
     private var openAlarm: Button? = null
@@ -223,7 +225,7 @@ class MainActivity : FragmentActivity() {
         val granted = Settings.canDrawOverlays(this)
         val sp = getSharedPreferences("island", MODE_PRIVATE)
         if (!isShown || isFinishing) return
-        if (islandCard?.isShowing == true || granted) return
+        if (islandCard?.isShowing == true || granted || batteryCard?.isShowing == true) return
         if (!still && !force && !OverlayHelp.showFirst(granted, Prefs.island(this), sp.getBoolean("asked", false))) return
         sp.edit().putBoolean("asked", true).putBoolean("waiting", true).apply()
         islandCard = android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
@@ -233,6 +235,24 @@ class MainActivity : FragmentActivity() {
             .setNeutralButton(OverlayHelp.OPEN_OVERLAY) { _, _ -> openPermission("overlay") }
             .setNegativeButton(OverlayHelp.LATER) { _, _ -> sp.edit().putBoolean("waiting", false).apply() }
             .setOnCancelListener { sp.edit().putBoolean("waiting", false).apply() }
+            .show()   // Back closes it (Not now)
+    }
+    /** PS 1.89 (gospush): the one time question about battery optimisation (BatteryHelp.kt has the words and the rule).
+     *  It explains, and Continue opens GrapheneOS's own "Let app always run in background?" question. Marked as shown
+     *  before it is drawn, so it can never come twice; Back or Not now closes it for good. */
+    private var batteryCard: android.app.AlertDialog? = null
+    fun askBattery() {
+        if (!isShown || isFinishing || islandCard?.isShowing == true || batteryCard?.isShowing == true) return
+        val sp = getSharedPreferences("live", MODE_PRIVATE)
+        val exempt = getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        val islandOwed = OverlayHelp.showFirst(Settings.canDrawOverlays(this), Prefs.island(this), getSharedPreferences("island", MODE_PRIVATE).getBoolean("asked", false))
+        if (!BatteryHelp.show(Prefs.live(this), Prefs.background(this), exempt, sp.getBoolean("batteryAsked", false), WebHost.unlocked, islandOwed)) return
+        sp.edit().putBoolean("batteryAsked", true).apply()
+        batteryCard = android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+            .setTitle(BatteryHelp.TITLE)
+            .setMessage(BatteryHelp.MESSAGE)
+            .setPositiveButton(BatteryHelp.OPEN) { _, _ -> openPermission("battery") }
+            .setNegativeButton(BatteryHelp.LATER, null)
             .show()   // Back closes it (Not now)
     }
     /** PS 1.60: back from Settings after the card sent the person there: done, or still off (the card says so). */

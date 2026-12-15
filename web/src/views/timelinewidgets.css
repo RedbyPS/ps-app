@@ -1,0 +1,126 @@
+/* PS 1.90 Timeline widgets (views/TimelineWidgets.tsx): the handle on each countdown in the Timelines panel, the countdown cards
+   on the Tab map, the card in flight, the keyboard line and the reminder pop-up. The look the developer was shown is the private preview in
+   ps-handover-notes/v190/timeline-widgets/preview (these rules are its tw-* rules). Only transform and opacity animate. */
+/* New: the handle on each countdown. Always visible (it is how you find out a card can leave the panel), a plain six dot grip. */
+.tw-grip { all: unset; box-sizing: border-box; flex: none; cursor: grab; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; touch-action: none;
+  color: color-mix(in srgb, var(--k-fg, #FFFFFF) 62%, transparent); background: color-mix(in srgb, var(--k-fg, #FFFFFF) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k-fg, #FFFFFF) 12%, transparent); transition: background .15s ease, color .15s ease, transform .2s cubic-bezier(.3, 1.5, .5, 1); }
+.tw-grip:hover { color: var(--k-fg, #FFFFFF); background: color-mix(in srgb, var(--c, var(--k-acc, #EC4E86)) 32%, transparent); transform: scale(1.08); }
+.tw-grip:active { cursor: grabbing; transform: scale(.94); }
+[data-tl-card] .tw-grip { margin-left: 4px; }
+[data-tl-card] .tl-acts + .tw-grip { margin-left: 0; }
+[data-tl-card].big .tw-grip { width: 32px; height: 32px; }
+.tw-on { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 750;
+  color: var(--cl); background: color-mix(in srgb, var(--c) 14%, transparent); }
+
+/* ---------- New: the countdown card on the map ---------- */
+.tw-map { position: fixed; inset: 0; z-index: 34; pointer-events: none; }
+.tw-slot { position: fixed; pointer-events: auto; touch-action: none; }
+.tw-slot.moving .tw-card { opacity: .2; box-shadow: inset 0 0 0 1.5px var(--c); }
+.tw-card { --cl: color-mix(in srgb, var(--c) 72%, var(--k-fg, #FFFFFF)); position: relative; box-sizing: border-box; font-family: var(--k-font, "Inter Variable", Inter, system-ui, -apple-system, sans-serif); width: 272px; display: grid; gap: 5px; padding: 12px 14px 12px; border-radius: 20px; pointer-events: auto; cursor: grab;
+  user-select: none; -webkit-user-select: none; touch-action: none; color: var(--k-fg, #FFFFFF);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 22%, #1B1018), color-mix(in srgb, #1B1018 92%, var(--c)) 72%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 38%, transparent), 0 18px 40px -22px rgba(0, 0, 0, .9), 0 0 50px -26px color-mix(in srgb, var(--c) 70%, transparent);
+  transition: box-shadow .2s ease; }
+.tw-card:hover, .tw-card:focus-within { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 60%, transparent), 0 22px 46px -22px rgba(0, 0, 0, .9), 0 0 60px -22px color-mix(in srgb, var(--c) 80%, transparent); }
+.tw-card:focus-visible { outline: 2px solid color-mix(in srgb, var(--k-acc-t, #FF9CC0) 75%, transparent); outline-offset: 3px; }
+.tw-card.landing { animation: tw-land .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes tw-land { 0% { transform: scale(1.05) rotate(-1.2deg); } 55% { transform: scale(.985); } 100% { transform: none; } }
+.tw-card.gone { animation: tw-gone .26s cubic-bezier(.4, 0, .8, .3) both; pointer-events: none; }
+@keyframes tw-gone { to { opacity: 0; transform: scale(.82); } }
+.tw-card { grid-template-columns: minmax(0, 1fr); }
+.tw-card > * { min-width: 0; }
+.tw-top { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.tw-kind { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--cl); }
+.tw-top .tl-ico { width: 26px; height: 26px; }
+.tw-name { font-size: 14px; font-weight: 760; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.tw-acts { flex: none; display: inline-flex; gap: 4px; opacity: 0; transition: opacity .15s ease; }
+.tw-card:hover .tw-acts, .tw-card:focus-within .tw-acts { opacity: 1; }
+.tw-acts button { all: unset; box-sizing: border-box; cursor: pointer; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; line-height: 1;
+  color: color-mix(in srgb, var(--k-fg, #FFFFFF) 80%, transparent); background: color-mix(in srgb, var(--k-fg, #FFFFFF) 9%, transparent); transition: background .15s ease; }
+.tw-acts button:hover { background: color-mix(in srgb, var(--c) 42%, transparent); color: var(--k-fg, #FFFFFF); }
+.tw-acts button[aria-pressed="true"] { color: #1B1018; background: var(--cl); }
+.tw-acts .tw-grip { width: 26px; height: 26px; border-radius: 50%; }
+.tw-big { display: flex; align-items: baseline; gap: 7px; }
+.tw-big b { font-size: 42px; font-weight: 860; letter-spacing: -.035em; line-height: .95; font-variant-numeric: tabular-nums; }
+.tw-big span { font-size: 15px; font-weight: 720; color: color-mix(in srgb, var(--k-fg, #FFFFFF) 66%, transparent); }
+.tw-big .tw-until { font-size: 13px; font-weight: 650; color: color-mix(in srgb, var(--k-fg, #FFFFFF) 50%, transparent); }
+.tw-today { font-size: 34px; font-weight: 860; background: linear-gradient(90deg, var(--k-fg, #FFFFFF), var(--cl)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tw-more { display: flex; flex-wrap: wrap; gap: 5px; }
+.tw-more span { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 720; font-variant-numeric: tabular-nums; color: var(--cl); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.tw-card .tl-bar { height: 4px; margin: 2px 0 1px; }
+.tw-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 11.5px; color: color-mix(in srgb, var(--k-fg, #FFFFFF) 52%, transparent); }
+.tw-foot > span { white-space: nowrap; }
+.tw-rem, .tw-pin { display: inline-flex; align-items: center; gap: 4px; color: var(--cl); font-weight: 700; }
+.tw-rem { margin-left: auto; }
+
+/* the card in flight: the live countdown follows the pointer */
+.tw-ghost { position: fixed; left: 0; top: 0; z-index: 2147483200; pointer-events: none; will-change: transform; }
+.tw-ghost .tw-card { position: relative; cursor: grabbing; animation: none; transform-origin: var(--ox, 50%) var(--oy, 50%);
+  transform: rotate(-1.4deg) scale(1.04); transition: transform .22s cubic-bezier(.2, 1.3, .4, 1);
+  box-shadow: inset 0 0 0 1.5px var(--c), 0 34px 60px -20px rgba(0, 0, 0, .85), 0 0 70px -24px color-mix(in srgb, var(--c) 90%, transparent); }
+.tw-ghost.settle .tw-card { transform: none; }
+.tw-ghost.kb .tw-card { transform: none; outline: 2px dashed color-mix(in srgb, var(--cl) 80%, transparent); outline-offset: 5px; }
+body.tw-dragging, body.tw-dragging * { cursor: grabbing !important; }
+.tw-safe { position: fixed; z-index: 2147482900; border-radius: 22px; border: 1.5px dashed color-mix(in srgb, var(--k-fg, #FFFFFF) 16%, transparent); pointer-events: none; animation: tl-fade .25s ease both; }
+
+/* the keyboard placement line */
+.tw-hint { position: fixed; z-index: 2147483300; left: 50%; bottom: 60px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 9px 16px; border-radius: 999px;
+  font-size: 13px; font-weight: 650; color: var(--k-fg, #FFFFFF); background: color-mix(in srgb, var(--k-base, #0B070A) 86%, var(--k-fg, #FFFFFF)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-fg, #FFFFFF) 16%, transparent), 0 14px 30px -12px rgba(0, 0, 0, .7); }
+.tw-hint kbd { font: inherit; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--k-fg, #FFFFFF) 12%, transparent); }
+
+/* ---------- New: the reminder pop-up, anchored to the card ---------- */
+.tw-pop { --cl: color-mix(in srgb, var(--c) 72%, var(--k-fg, #FFFFFF)); position: fixed; z-index: 2147483250; width: 304px; max-height: calc(100vh - 24px); overflow-y: auto; display: grid; gap: 10px; padding: 14px 14px 12px; border-radius: 20px;
+  color: var(--k-fg, #FFFFFF); background: linear-gradient(180deg, #2A1927, #1C1119);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-fg, #FFFFFF) 14%, transparent), 0 0 60px -24px color-mix(in srgb, var(--c) 60%, transparent), 0 30px 70px -20px rgba(0, 0, 0, .8);
+  transform-origin: var(--px, 0) var(--py, 50%); animation: tw-pop .42s cubic-bezier(.18, 1.25, .35, 1) both; }
+@keyframes tw-pop { from { opacity: 0; transform: scale(.6); } 50% { opacity: 1; } }
+.tw-pop.out { animation: tw-unpop .18s ease both; }
+@keyframes tw-unpop { to { opacity: 0; transform: scale(.9); } }
+.tw-pop::before { content: ""; position: absolute; top: var(--ny, 40px); width: 14px; height: 14px; background: #29192A; transform: rotate(45deg);
+  box-shadow: -1px 1px 0 0 color-mix(in srgb, var(--k-fg, #FFFFFF) 14%, transparent); }
+.tw-pop.right::before { left: -7px; }
+.tw-pop.left::before { right: -7px; box-shadow: 1px -1px 0 0 color-mix(in srgb, var(--k-fg, #FFFFFF) 14%, transparent); }
+.tw-pop.below::before { display: none; }
+.tw-pop h3 { margin: 0; font-size: 15px; font-weight: 820; letter-spacing: -.01em; }
+.tw-sec { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--k-fg, #FFFFFF) 48%, transparent); margin-bottom: -4px; }
+.tw-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--k-fg, #FFFFFF) 7%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k-fg, #FFFFFF) 10%, transparent); }
+.tw-seg button { all: unset; box-sizing: border-box; cursor: pointer; text-align: center; padding: 6px 4px; border-radius: 9px; font-size: 12.5px; font-weight: 750;
+  color: color-mix(in srgb, var(--k-fg, #FFFFFF) 65%, transparent); transition: background .18s ease, color .18s ease; }
+.tw-seg button[aria-checked="true"] { color: var(--k-fg, #FFFFFF); background: color-mix(in srgb, var(--c) 40%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent); }
+.tw-row { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; animation: tl-fade .2s ease both; }
+.tw-row input, .tw-row select { font: inherit; font-size: 14px; font-weight: 650; color: var(--k-fg, #FFFFFF); color-scheme: dark; padding: 5px 9px; border-radius: 10px;
+  background: color-mix(in srgb, #000 32%, transparent); border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 18%, transparent); }
+.tw-row input:focus, .tw-row select:focus { outline: none; border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 25%, transparent); }
+.tw-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tw-chips button { all: unset; box-sizing: border-box; cursor: pointer; padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 720;
+  color: color-mix(in srgb, var(--k-fg, #FFFFFF) 72%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k-fg, #FFFFFF) 16%, transparent); }
+.tw-chips button[aria-pressed="true"] { color: var(--k-fg, #FFFFFF); background: color-mix(in srgb, var(--c) 30%, transparent); box-shadow: inset 0 0 0 1.5px var(--c); }
+.tw-sample { display: grid; gap: 4px; padding: 10px 12px; border-radius: 14px; background: #000; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent); }
+.tw-sample small { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--k-fg, #FFFFFF) 42%, transparent); }
+.tw-sample b { font-size: 14px; font-weight: 780; line-height: 1.3; }
+.tw-sample span { font-size: 12px; font-weight: 650; color: var(--cl); font-variant-numeric: tabular-nums; }
+.tw-pfoot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 2px; }
+.tw-pfoot .tl-ghost, .tw-pfoot .tl-save { padding: 7px 14px; font-size: 13px; }
+
+
+
+/* the panel's tag on a countdown that is on the map */
+[data-tl-card] .tw-on svg { flex: none; }
+body.tw-dragging .tl-ghostcard { display: none; }
+/* The panel steps aside while a countdown is dragged out of it (fades and sinks), and comes back if the drag is cancelled. Once it
+   has stepped aside its opening pop is not played again. */
+.tl-layer.tw-settled .tl-win, .tl-layer.tw-settled .tl-dim { animation: none; transition: opacity .26s cubic-bezier(.4, 0, .2, 1), transform .26s cubic-bezier(.4, 0, .2, 1); }
+.tl-layer.tw-lifted { pointer-events: none; }
+.tl-layer.tw-lifted .tl-win { opacity: 0; transform: scale(.94) translateY(14px); }
+.tl-layer.tw-lifted .tl-dim { opacity: 0; }
+[data-tl-card].tw-from { opacity: .22; }
+@media (prefers-reduced-motion: reduce) {
+  .tw-card.landing, .tw-card.gone, .tw-pop, .tw-pop.out { animation: none !important; }
+  .tw-ghost .tw-card { transform: none; transition: none; }
+  .tl-layer.tw-settled .tl-win, .tl-layer.tw-settled .tl-dim { transition: opacity .12s linear; }
+  .tl-layer.tw-lifted .tl-win { transform: none; }
+}
+/* A countdown in hand: no tooltip left hanging where the drag started (ui/hovercard.ts). */
+body.tw-dragging .hc-card { display: none; }

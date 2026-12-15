@@ -41,7 +41,7 @@ export function same(a: unknown, b: unknown): boolean {
 
 type Item = Obj & { id: string };
 /** A list of items that each have their own id (mini tasks, goals): merged item by item, not as one value. */
-function idList(v: unknown): v is Item[] {
+export function idList(v: unknown): v is Item[] {
   if (!Array.isArray(v)) return false;
   const seen = new Set<string>();
   for (const x of v) {
@@ -51,18 +51,46 @@ function idList(v: unknown): v is Item[] {
   return true;
 }
 
-function mergeFields(base: Obj, local: Obj, remote: Obj): Obj {
+// PS 1.89 syncmerge (core/fieldtimes.ts, the developer 11 Dec 2026: the newest edit wins). A merge may be given a judge: it is asked
+// which copy keeps a field both devices changed, and told which copy every field came from so each field's change time
+// follows its value. With no judge, or when the judge has no answer (a copy an older build wrote carries no time for that
+// change), the merge is the 1.88 merge to the letter: this device's value stays.
+export type TookFrom = "l" | "r" | "same" | "both" | "mix" | "none";
+export interface Judge {
+  /** Both changed field `k` to different values: "l" this device's, "r" the server's, null the 1.88 rule. */
+  pick(k: string, l: unknown, r: unknown): "l" | "r" | null;
+  /** Field `k` of the result: this device's ("l"), the server's ("r"), unchanged on both ("same"), changed to the same
+   *  value on both ("both"), joined from both (a list merged item by item: "mix"), or left out ("none"). */
+  took(k: string, from: TookFrom): void;
+  /** One copy (`back`) set field `k` back to the value both started from, the other changed it. Does the set back count
+   *  as a change at its time? Only for what a Reset writes, on a copy that ran a Reset since (it unticked the task and it
+   *  was ticked again: by its value alone that copy would look unchanged and lose to the older change). A value typed and
+   *  taken back, or a tick and an untick, never counts: the other device's change stays, as in 1.88 (review M1). */
+  setBack?(k: string, back: "l" | "r"): boolean;
+  /** The judge of one item in the list of items with ids `k`. */
+  item?(k: string, id: string): Judge | undefined;
+  /** Both reordered the list `k`: whose order. */
+  order?(k: string): "l" | "r" | null;
+}
+
+function mergeFields(base: Obj, local: Obj, remote: Obj, j?: Judge): Obj {
   const out: Obj = {};
   for (const k of new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(remote)])) {
     const b = base[k], l = local[k], r = remote[k];
     const mine = !same(l, b), theirs = !same(r, b);
-    let v: unknown;
+    let v: unknown, from: TookFrom = mine ? "l" : theirs ? "r" : "same";
     if (mine && theirs && k === "matchAddrs" && [b ?? [], l ?? [], r ?? []].every((x) => Array.isArray(x) && x.every((i) => typeof i === "string"))) {
       const B = new Set((b ?? []) as string[]), L = new Set((l ?? []) as string[]), R = new Set((r ?? []) as string[]);
       v = [...new Set([...L, ...R])].filter((x) => !B.has(x) || (L.has(x) && R.has(x)));
-    } else if (mine && theirs && idList(l) && idList(r)) v = mergeList(idList(b) ? b : [], l, r);
-    else if (mine && theirs && Array.isArray(b) && Array.isArray(l) && Array.isArray(r)) v = grownBoth(b, l, r) ?? l;
-    else v = mine ? l : r;
+      from = "mix";
+    } else if (mine && theirs && idList(l) && idList(r)) {
+      v = mergeList(idList(b) ? b : [], l, r, j && { item: (id) => j.item?.(k, id), order: () => j.order?.(k) ?? null });
+      from = "mix";
+    } else if (mine && theirs && Array.isArray(b) && Array.isArray(l) && Array.isArray(r) && (v = grownBoth(b, l, r))) from = "mix";
+    else if (mine && theirs && !same(l, r)) { from = j?.pick(k, l, r) ?? "l"; v = from === "l" ? l : r; }
+    else if (mine !== theirs && !idList(l) && !idList(r) && j?.setBack?.(k, mine ? "r" : "l")) { from = j.pick(k, l, r) ?? (mine ? "l" : "r"); v = from === "l" ? l : r; }
+    else { v = mine ? l : r; if (mine && theirs) from = "both"; }
+    j?.took(k, from);
     if (v !== undefined) out[k] = v;
   }
   return out;
@@ -85,17 +113,19 @@ function grownBoth(b: unknown[], l: unknown[], r: unknown[]): unknown[] | null {
 /** Two changed lists of items with ids, from one list they both started from. An item deleted on either side stays
  *  deleted, items added on either side are both kept, an item changed on both keeps each side's own changes, and the
  *  order is the one of the side that reordered (this device's when both did). */
-export function mergeList(base: Item[], local: Item[], remote: Item[]): Item[] {
+export function mergeList(base: Item[], local: Item[], remote: Item[], timed?: { item(id: string): Judge | undefined; order(): "l" | "r" | null }): Item[] {
   const B = new Map(base.map((x) => [x.id, x])), L = new Map(local.map((x) => [x.id, x])), R = new Map(remote.map((x) => [x.id, x]));
   const common = (list: Item[], other: Map<string, Item>) => list.filter((x) => other.has(x.id)).map((x) => x.id);
   const localMoved = !same(common(base, L), common(local, B));
-  const spine = localMoved ? local : remote, other = localMoved ? remote : local;
+  // PS 1.89 (core/fieldtimes.ts): both reordered and both copies know when: the newer order. Otherwise as before.
+  const remoteNewer = localMoved && !!timed && !same(common(base, R), common(remote, B)) && timed.order() === "r";
+  const spine = localMoved && !remoteNewer ? local : remote, other = localMoved && !remoteNewer ? remote : local;
   const out: Item[] = [];
   const at = new Map<string, number>();
   const value = (id: string): Item | null => {
     const b = B.get(id), l = L.get(id), r = R.get(id);
-    if (b) return l && r ? mergeFields(b, l, r) as Item : null;   // there before: deleted on one side means deleted
-    return l && r ? mergeFields({}, l, r) as Item : (l || r || null);
+    if (b) return l && r ? mergeFields(b, l, r, timed?.item(id)) as Item : null;   // there before: deleted on one side means deleted
+    return l && r ? mergeFields({}, l, r, timed?.item(id)) as Item : (l || r || null);
   };
   for (const x of spine) { const v = value(x.id); if (v) { at.set(x.id, out.length); out.push(v); } }
   // What only the other side has (added there): right after the item it followed there, or first.
@@ -116,19 +146,31 @@ export function mergeList(base: Item[], local: Item[], remote: Item[]): Item[] {
 /** This device's unsent copy (`local`) was made on `base`; the server now has a newer `remote`. What this device changed
  *  since `base` comes from its copy, everything else from the server's. Not an object on any side: this device's copy,
  *  as before. */
-export function mergeStale<T>(base: unknown, local: T, remote: unknown): T {
+export function mergeStale<T>(base: unknown, local: T, remote: unknown, judge?: Judge): T {
   if (!isObj(base) || !isObj(local) || !isObj(remote)) return local;
-  return mergeFields(base, local, remote) as T;
+  return mergeFields(base, local, remote, judge) as T;
 }
 
 /** A clear or its Undo applies to the completion it was made on. A reopen or a later tick gets its own clear state. */
-export function mergeRecordEdit(kind: string, base: unknown, local: unknown, remote: unknown): unknown {
-  const result = mergeStale(base, local, remote);
+export function mergeRecordEdit(kind: string, base: unknown, local: unknown, remote: unknown, judge?: Judge): unknown {
+  const result = mergeStale(base, local, remote, judge);
   if (kind !== "todo" || !isObj(base) || !isObj(local) || !isObj(remote) || !isObj(result)) return result;
   const sameCompletion = (a: Obj, b: Obj) => a.done === b.done && (a.doneAt ?? null) === (b.doneAt ?? null) && a.type === b.type;
   if ((local.clearedAt || base.clearedAt) && !same(local.clearedAt, base.clearedAt) && !sameCompletion(local, result)) {
-    if (remote.done === true && sameCompletion(remote, result) && remote.clearedAt !== undefined) result.clearedAt = remote.clearedAt;
-    else delete result.clearedAt;
+    if (remote.done === true && sameCompletion(remote, result) && remote.clearedAt !== undefined) { result.clearedAt = remote.clearedAt; judge?.took("clearedAt", "r"); }
+    else { delete result.clearedAt; judge?.took("clearedAt", "none"); }
+  }
+  // PS 1.89 syncmerge (review M1): the tick time follows the tick. An untick writes doneAt null where a new task had none,
+  // so that field can be judged apart from `done` and leave a task ticked with no tick time (or unticked with one).
+  const ticked = result.done === true;
+  if (ticked === (result.doneAt == null)) {
+    const fits = (c: Obj) => (c.done === true) === ticked && (c.doneAt == null) !== ticked;
+    const from = fits(local) ? "l" : fits(remote) ? "r" : null;
+    if (from) {
+      const v = (from === "l" ? local : remote).doneAt;
+      if (v === undefined) delete result.doneAt; else result.doneAt = v;
+      judge?.took("doneAt", from);
+    }
   }
   return result;
 }
@@ -240,6 +282,13 @@ export function markSent(row: SentRow) {
 /** A downloaded copy that is one this device sent itself (its answer was lost): never merged as another device's. */
 export function isOwnSent(row: SentRow | undefined, ct: string): boolean {
   return !!row?.sent?.includes(ct) || !!row?.past?.includes(ct);
+}
+/** PS 1.89 syncmerge (review 2 High 1): the server answered that the send `ct` did not land (its conditional update matched
+ *  no row): it is no longer in doubt, so no merge may take it for a copy the server built on. */
+export function notLanded(row: SentRow, ct: string) {
+  if (!row.sent?.includes(ct)) return;
+  const left = row.sent.filter((c) => c !== ct);
+  if (left.length) row.sent = left; else delete row.sent;
 }
 /** What a newer unsent copy of the record carries over from the one it replaces (put). */
 export function carrySent(prev: SentRow | undefined): { sent?: string[]; past?: string[] } {

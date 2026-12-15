@@ -7,7 +7,7 @@
 import type { Doc, Settings, Todo } from "./model";
 import { tabLists } from "./groups.ts";
 import { waitsToLand } from "./clientwork.ts";
-import { scheduledOn } from "./scheduled.ts";
+import { mayWait, scheduledOn } from "./scheduled.ts";
 import { overdueZone } from "./overdue.ts";
 import { dndMutes } from "./dnd.ts";
 import { PROGRESS_DEFAULT, progressPrefs, type ProgressPrefs } from "./islandprogress.ts";
@@ -237,8 +237,10 @@ export function islandState(inp: IslandInput): IslandState {
   const ids = inp.settings.workingIds ?? (inp.settings.workingOn ? [inp.settings.workingOn] : []);
   // PS 1.75: a task scheduled for a later day (or a client task before its do date) is never the island's task (core/scheduled.ts).
   // Off: as in 1.74 (the working task shows whatever it is).
-  const wait = !!inp.land && scheduledOn();
-  const working = ids.map((id) => byId.get(id)).filter((d): d is Doc<Todo> => !!d && open(d.data) && !(wait && waitsToLand(d.data, inp.land!)));
+  // PS 1.90: a task Send to marked for a later day waits here with the switch off too (core/scheduled.ts mayWait).
+  const on = scheduledOn();
+  const wait = (t: Todo) => !!inp.land && mayWait(t, on) && waitsToLand(t, inp.land);
+  const working = ids.map((id) => byId.get(id)).filter((d): d is Doc<Todo> => !!d && open(d.data) && !wait(d.data));
   const name = (d: Doc<Todo>) => (priv ? PRIVATE_TITLE : clip(d.data.title || "") || "Untitled task");
   let task: IslandState["task"] = null;
   if (working.length) task = { id: working[0].id, title: name(working[0]), dim: false };

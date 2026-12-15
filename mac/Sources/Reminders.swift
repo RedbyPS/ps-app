@@ -12,6 +12,9 @@
 // - Never during a calendar meeting or under PS Do Not Disturb (it waits, and a card already up steps aside).
 // - Never over 1Password or Signal (golden rule): only whether one of them is in front is checked.
 // - Never while Sleep mode or the Sentry mode cover is up (V1.55): it waits, and a card already up steps aside.
+// - PS 1.90 (the developer, 14 Dec 2026): never while a Lullaby sleep keeps PS alerts quiet, unlocked or not: it waits, and a card already
+//   up steps aside. When Lullaby says PS alerts and sounds are back, the cards the schedule still shows come up at once. The
+//   Priority 1 alarm keeps its own rules (RemMath.wants).
 // - A reminder on a task (V1.55, core/remind.ts) says the task's name and has a third button, Open task: the Tab list
 //   opens with that task glowing; the card stays until Done or Remind me in. Done ticks the task (the page does that).
 // - Its snooze button ("Remind me in 15 mins", the length and the words are the reminder's) puts it away for its
@@ -29,6 +32,10 @@
 //   is a card with `one` (only "I acknowledge", no snooze button; it opens the box and only "yes" typed clears it, the usual
 //   typed confirm, the developer 21 Nov 2026: a click alone must not do it) and `ring`: its sound loops while it is up, for at most
 //   ringFor, and stops when it is answered, closed or answered on another device. Another card's chime never cuts it off.
+// - PS 1.90 (the developer, 15 Dec 2026): Priority 1 alarms due at the same moment share ONE card, as the phone rings them as one alarm
+//   (RemMath.arrange): "N unfinished tasks", a row per task, one I acknowledge and one typed yes, then each task it showed gets
+//   its own answer (answerGroup). Its members are fixed when it opens: one answered elsewhere leaves it, one that comes later
+//   gets its own card. An older plan never brings back an alarm already answered (reconcileP1, rem.p1seen).
 // Everything here is a few comparisons every 5 seconds on the main thread; file reading is on its own queue.
 import AppKit
 import WebKit
@@ -72,6 +79,9 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   var shieldNow: () -> Bool = { Protected.front }
   /// Sleep mode or the Sentry mode cover is up: no card opens, and one up steps aside (it comes back after).
   var coveredNow: () -> Bool = { SleepScreen.shared.isUp || Sentry.shared.isUp }
+  /// PS 1.90: a Lullaby sleep is open (PS alerts and sounds quiet, LullSystem .alerts): no card opens, the Priority 1 alarm aside
+  /// (RemMath.wants). Its end reaches check() at once through DND.onChange (main.swift, dndChanged).
+  var lullNow: () -> Bool = { DND.shared.lullSilences }
   /// Open task on a card (V1.55): the task's id, checked (main.swift opens the Tab list at it).
   var onOpenTask: ((String) -> Void)?
 
@@ -94,6 +104,10 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   /// tells the page.
   var onChk: ((String) -> Void)?
   private var timer: Timer?
+  /// PS 1.90: the shared cards up now (card id "g...", RemMath.groupId) and the Priority 1 alarms each one shows, in the list's order.
+  private(set) var groups: [String: [String]] = [:]
+  /// PS 1.90: the newest answer seen per Priority 1 alarm (RemMath.reconcile), kept in rem.p1seen (never in a test copy).
+  private(set) var p1Seen: [String: RemMath.Mark] = [:]
   private var player: AVAudioPlayer?
   private let q = DispatchQueue(label: "ps.reminders.sound", qos: .utility)
 
@@ -106,6 +120,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       t.removePersistentDomain(forName: "com.cincee.ps.fu-selftest"); store = t
     }
     load()
+    loadP1Seen()
     if testDir != nil { items = [] }     // a test copy stays quiet until its self test hands it a plan
     let t = Timer(timeInterval: 5, repeats: true) { [weak self] _ in if !LowPower.shared.asleep("alarms") { self?.check() } }   // PS 1.65: rings in Low power mode while Keep reminders ringing is on
     t.tolerance = 1
@@ -136,28 +151,27 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
   /// Every 5 seconds, and whenever the plan, a meeting, Do Not Disturb or the app in front changes.
   func check() {
-    let now = clock(), here = hereNow(), quiet = meeting || DND.shared.mutes("followup") || coveredNow()
+    let now = clock(), here = hereNow(), quiet = meeting || DND.shared.mutes("followup") || coveredNow(), lull = lullNow()
     var want: [String] = []
+    let shown = shownIds()   // PS 1.90: a member of a shared card up counts as up
     for i in items {
       let s = state(i)
       let st = RemMath.status(i, done: s.done, snoozeUntil: s.snoozeUntil, now: now)
-      let isUp = up.contains(i.id)
-      switch st {
-      case .show: if !quiet && (here || isUp) { want.append(i.id) }
-      case .closed: if isUp && !quiet { want.append(i.id) }   // up stays up past the window; not up waits for the next one
-      case .done, .snoozed, .off: break
-      }
+      if RemMath.wants(i, st, isUp: shown.contains(i.id), here: here, quiet: quiet, lull: lull) { want.append(i.id) }
     }
-    // A checklist card that is not up yet is never held for later: the person is away or a meeting, Sleep mode or Do Not Disturb is on.
-    // It is dropped and the page starts its count again (any quiet spell restarts it), so it never lands the moment they come back.
-    if chkItem != nil, !up.contains(Reminders.chkId), quiet || !here {
+    want = arrangeCards(want)   // PS 1.90: same-time Priority 1 alarms share one card
+    let chkQuiet = RemMath.chkQuiet(quiet: quiet, lull: lull)
+    // A checklist card that is not up yet is never held for later: the person is away or a meeting, Sleep mode, Do Not Disturb or a
+    // Lullaby sleep (PS 1.90) is on. It is dropped and the page starts its count again (any quiet spell restarts it), so it never lands
+    // the moment they come back.
+    if chkItem != nil, !up.contains(Reminders.chkId), chkQuiet || !here {
       chkItem = nil
       if testDir == nil { onChk?("away") }
     }
-    if chkItem != nil, !quiet, here || up.contains(Reminders.chkId) { want.append(Reminders.chkId) }
+    if chkItem != nil, !chkQuiet, here || up.contains(Reminders.chkId) { want.append(Reminders.chkId) }
     for id in up where !want.contains(id) { close(id) }
     for id in want where !up.contains(id) { open(id) }
-    up = items.map(\.id).filter { want.contains($0) } + (want.contains(Reminders.chkId) ? [Reminders.chkId] : [])
+    up = want.filter { $0 != Reminders.chkId } + (want.contains(Reminders.chkId) ? [Reminders.chkId] : [])   // PS 1.90: arrangeCards keeps the list's order
     place()
   }
 
@@ -165,7 +179,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   func setMeeting(_ on: Bool) { if meeting != on { meeting = on; check() } }
   /// The plan: replaces the list. Answers this Mac made that the plan does not carry yet are sent again.
   func setPlan(_ plan: Any?) {
-    let next = RemMath.items(plan)
+    let next = reconcileP1(RemMath.items(plan))   // PS 1.90: an older plan never brings back an answered Priority 1 alarm
     let now = clock().timeIntervalSince1970 * 1000
     for i in next { if let l = local[i.id], l.at <= i.stateAt { local[i.id] = nil } }
     local = local.filter { id, _ in next.contains { $0.id == id } }
@@ -181,6 +195,74 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   }
   func settingsJSON() -> [String: Any] {
     ["count": items.count, "up": up.count]
+  }
+
+  // ---------- PS 1.90: same-time Priority 1 alarms share one card ----------
+  /// What a shared card drew last, per card: drawn again only when a member leaves or its words change.
+  private var groupLook: [String: [RemMath.Item]] = [:]
+  /// The ids on screen: the cards up and every member of a shared card up.
+  private func shownIds() -> Set<String> { Set(up + up.flatMap { groups[$0] ?? [] }) }
+  /// The cards for the items one check wants (RemMath.arrange), in the list's order. A shared card that lost a member is drawn
+  /// again without restarting its sound; one that lost its last member is closed by check (its ring stops with it).
+  private func arrangeCards(_ want: [String]) -> [String] {
+    let r = RemMath.arrange(items, wanted: Set(want), up: up, groups: groups)
+    groups = r.groups
+    groupLook = groupLook.filter { groups[$0.key] != nil }
+    for (gid, m) in groups {
+      let look = m.compactMap { id in items.first { $0.id == id } }
+      guard groupLook[gid] != look else { continue }
+      groupLook[gid] = look
+      if let c = cards[gid], let i = groupItem(gid) { c.item = i; show(c) }
+    }
+    return r.cards
+  }
+  /// A shared card's look: its first member, under the card's id (so its ring belongs to the card).
+  private func groupItem(_ gid: String) -> RemMath.Item? {
+    guard let m = groups[gid], let first = m.lazy.compactMap({ id in self.items.first { $0.id == id } }).first else { return nil }
+    var i = first
+    i.id = gid
+    return i
+  }
+  /// What the card draws besides the item: the ids it shows (sent back with the typed confirm), and on a shared card of two or more
+  /// the headline and one row per member (each member's own words from the plan).
+  private func groupArgs(_ id: String) -> [String: Any] {
+    guard let m = groups[id] else { return ["ids": [id], "list": [String](), "head": ""] }
+    let rows = m.compactMap { mid in items.first { $0.id == mid } }
+    return ["ids": rows.map(\.id), "list": rows.map(\.text), "head": rows.count > 1 ? "\(rows.count) unfinished tasks" : ""]
+  }
+  /// The one typed yes on a shared card: each member the card showed (`posted`) and still has gets this Mac's own done for its day
+  /// and its usual remAct, one per alarm; members it did not show are left for their own card. A wrong word acknowledges nothing.
+  private func answerGroup(_ c: Card, typed: String, posted: Any?) {
+    let ids = (posted as? [Any] ?? []).compactMap { $0 as? String }
+    let members = (groups[c.id] ?? []).compactMap { id in items.first { $0.id == id } }
+    guard let acks = RemMath.groupAcks(members, posted: ids, typed: typed, now: clock()) else {
+      c.web.evaluateJavaScript("window.__fu && window.__fu.wrong()", completionHandler: nil); return
+    }
+    let at = (clock().timeIntervalSince1970 * 1000).rounded()
+    for a in acks { local[a.id] = Local(done: a.day, at: at) }
+    save()
+    psLog("PS reminders: \(acks.count) Priority 1 alarms acknowledged on one card")
+    for a in acks { if let l = local[a.id] { send(a.id, l) } }
+    groups[c.id] = nil; groupLook[c.id] = nil
+    close(c.id)
+    up.removeAll { $0 == c.id }
+    check()
+  }
+  /// setPlan: the plan's Priority 1 alarms with the newest answer seen (RemMath.reconcile), the marks kept on this Mac.
+  private func reconcileP1(_ next: [RemMath.Item]) -> [RemMath.Item] {
+    let own = local.mapValues { RemMath.Mark(done: $0.done, snoozeUntil: $0.snoozeUntil, at: $0.at) }
+    let r = RemMath.reconcile(next, marks: p1Seen, local: own, now: clock().timeIntervalSince1970 * 1000)
+    if r.marks != p1Seen { p1Seen = r.marks; saveP1Seen() }
+    return r.items
+  }
+  /// rem.p1seen: the developer's own store only. A test copy keeps its marks in memory and never reads or writes them.
+  private func loadP1Seen() {
+    guard testDir == nil else { p1Seen = [:]; return }
+    if let d = store.data(forKey: "rem.p1seen"), let m = try? JSONDecoder().decode([String: RemMath.Mark].self, from: d) { p1Seen = m } else { p1Seen = [:] }
+  }
+  private func saveP1Seen() {
+    guard testDir == nil, let d = try? JSONEncoder().encode(p1Seen) else { return }
+    store.set(d, forKey: "rem.p1seen")
   }
 
   // ---------- answers ----------
@@ -209,7 +291,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   }
 
   // ---------- the cards (main thread) ----------
-  private func item(_ id: String) -> RemMath.Item? { id == Reminders.testId ? testItem : id == Reminders.chkId ? chkItem : items.first { $0.id == id } }
+  private func item(_ id: String) -> RemMath.Item? { id == Reminders.testId ? testItem : id == Reminders.chkId ? chkItem : items.first { $0.id == id } ?? groupItem(id) }
   private func card(_ id: String) -> Card? {
     if let c = cards[id] { return c }
     guard let i = item(id) else { return nil }
@@ -247,8 +329,8 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private func show(_ c: Card, fresh: Bool = false) {
     guard c.ready else { return }
     let i = c.item
-    c.web.callAsyncJavaScript("window.__fu && window.__fu.set(o, f)", arguments: ["o": ["pill": i.pill, "text": i.text, "later": i.later, "yes": i.yes, "word": i.word, "click": i.click, "open": i.open, "one": i.one,
-      "bg": i.bg, "accent": i.accent, "ink": i.ink, "test": c.id == Reminders.testId, "choices": i.choices, "sure": i.sure, "ask": i.ask], "f": fresh], in: nil, in: .page, completionHandler: nil)
+    c.web.callAsyncJavaScript("window.__fu && window.__fu.set(o, f)", arguments: ["o": groupArgs(c.id).merging(["pill": i.pill, "text": i.text, "later": i.later, "yes": i.yes, "word": i.word, "click": i.click, "open": i.open, "one": i.one,
+      "bg": i.bg, "accent": i.accent, "ink": i.ink, "test": c.id == Reminders.testId, "choices": i.choices, "sure": i.sure, "ask": i.ask] as [String: Any]) { _, b in b }, "f": fresh], in: nil, in: .page, completionHandler: nil)
   }
   private func close(_ id: String) {
     PrivateHold.shared.gone("rem:" + id)   // V1.57: its pill goes with it
@@ -363,6 +445,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     case "confirm":
       let typed = String((msg["text"] as? String ?? "").prefix(60))
       if c.id == Reminders.chkId { if RemMath.confirms(c.item, typed) { finishChk("sure") } else { c.web.evaluateJavaScript("window.__fu && window.__fu.wrong()", completionHandler: nil) }; return }
+      if groups[c.id] != nil { answerGroup(c, typed: typed, posted: msg["ids"]); return }   // PS 1.90: a shared card
       if RemMath.confirms(c.item, typed) { if test { stopTest() } else { answer(c.id, done: true) } }
       else { c.web.evaluateJavaScript("window.__fu && window.__fu.wrong()", completionHandler: nil) }
     default: break
@@ -521,7 +604,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   func web(_ id: String) -> WKWebView? { cards[id]?.web }
   func setMeetingForTest(_ on: Bool) { meeting = on }
   /// As after a restart: forget the cards in memory and read everything back from the store.
-  func reloadForTest() { for id in Array(cards.keys) { cards[id]?.panel.orderOut(nil); cards[id] = nil }; up = []; load() }
+  func reloadForTest() { for id in Array(cards.keys) { cards[id]?.panel.orderOut(nil); cards[id] = nil }; up = []; groups = [:]; groupLook = [:]; load() }
 
   // The card: the same family as the other PS cards (dark glass, its accent), its words as plain text. Colours come
   // in as CSS custom properties; motion is transform and opacity only.
@@ -546,6 +629,10 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   button{border:0;border-radius:99px;padding:9px 16px;font:700 13px -apple-system,sans-serif;color:var(--ink);background:color-mix(in srgb,var(--ink) var(--btn),transparent);cursor:pointer;transition:background .2s,transform .1s}
   button:active{transform:scale(.97)}
   button.main{color:var(--on);background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 80%,#fff),color-mix(in srgb,var(--acc) 85%,#000));box-shadow:0 8px 20px color-mix(in srgb,var(--acc) 35%,transparent)}
+  #ls{display:none;margin:-6px 0 14px;padding:0 0 0 20px;max-height:230px;overflow-y:auto}
+  body.grp #ls{display:block}
+  #ls li{margin:4px 0;font-size:15px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+  #ls li::marker{color:var(--acc)}
   #ch{display:none;flex-direction:column;gap:8px}
   body.multi #ch{display:flex}
   body.multi #later,body.multi #open,body.multi #yes,body.multi .row{display:none}
@@ -573,6 +660,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     <span class="pill"><i></i><span id="p"></span><em id="tt"></em></span>
     <button id="x" type="button" aria-label="Close (Esc)">&times;</button>
     <h1 id="q"></h1>
+    <ul id="ls"></ul>
     <div id="ch"></div>
     <div class="row"><button id="later" type="button"></button><button id="open" type="button" hidden></button><button id="yes" class="main" type="button"></button></div>
     <div id="box">
@@ -635,6 +723,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   })();
   // <<< rem look
   let click = false;
+  let ids = [];
   window.__fu = {
     set(o, fresh) {
       const r = document.documentElement.style;
@@ -660,6 +749,12 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       $('lb').textContent = o.ask || ('Type ' + o.word + ' and press Enter to confirm');
       $('t').placeholder = 'Type ' + o.word; $('hint').textContent = 'Only ' + o.word + ' closes this.';
       click = !!o.click;
+      // PS 1.90: a shared card of Priority 1 alarms: its headline, a row per task (plain text), and the ids it shows go back with yes.
+      ids = Array.isArray(o.ids) ? o.ids.filter((x) => typeof x === 'string') : [];
+      const grp = Array.isArray(o.list) && o.list.length > 1;
+      document.body.classList.toggle('grp', grp);
+      const ls = $('ls'); ls.textContent = '';
+      if (grp) { $('q').textContent = o.head; o.list.forEach((w) => { const li = document.createElement('li'); li.textContent = w; ls.appendChild(li); }); }
       if (fresh) { document.body.classList.remove('box', 'wrong', 'in', 'out'); $('t').value = ''; void document.body.offsetWidth; document.body.classList.add('in'); }
       size();
     },
@@ -672,12 +767,12 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   $('later').addEventListener('click', () => post({ type: 'snooze' }));
   $('open').addEventListener('click', () => post({ type: 'open' }));
   $('yes').addEventListener('click', () => {
-    if (click) { post({ type: 'confirm', text: '' }); return; }
+    if (click) { post({ type: 'confirm', ids, text: '' }); return; }
     document.body.classList.add('box'); size(); post({ type: 'box', open: true });
   });
-  $('done').addEventListener('click', () => post({ type: 'confirm', text: $('t').value }));
+  $('done').addEventListener('click', () => post({ type: 'confirm', ids, text: $('t').value }));
   $('t').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); post({ type: 'confirm', text: $('t').value }); }
+    if (e.key === 'Enter') { e.preventDefault(); post({ type: 'confirm', ids, text: $('t').value }); }
     else if (e.key === 'Escape') { window.__fu.unbox(); post({ type: 'box', open: false }); }
   });
   </script></body></html>

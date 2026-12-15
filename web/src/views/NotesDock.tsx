@@ -116,7 +116,7 @@ export function NotesDock() {
 
   if (!open) {
     return (
-      <button type="button" className="nt-launch" onClick={() => toggle(true)} aria-label="Open notes" title="Notes">
+      <button type="button" className="nt-launch" data-corner="notes" onClick={() => toggle(true)} aria-label="Open notes" title="Notes">
         <NoteGlyph /> <span className="nt-launch-l">Notes</span>
       </button>
     );

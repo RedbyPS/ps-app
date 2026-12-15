@@ -98,6 +98,10 @@ final class AssistProcess: AssistExec {
   func forget() { lock.lock(); cache = [:]; lock.unlock() }
 
   func run(_ exe: String, args: [String], stdin: Data, timeout: TimeInterval, cancel: AssistCancel) throws -> AssistExecResult {
+    try run(exe, args: args, stdin: stdin, env: [:], timeout: timeout, cancel: cancel)
+  }
+  /// The same, with extra environment values (PS 1.89 mail check, MailKindCore.swift MailKindCloud.claudeEnv).
+  func run(_ exe: String, args: [String], stdin: Data, env extraEnv: [String: String], timeout: TimeInterval, cancel: AssistCancel) throws -> AssistExecResult {
     let work = FileManager.default.temporaryDirectory.appendingPathComponent("ps-assist-" + UUID().uuidString)
     try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     defer { try? FileManager.default.removeItem(at: work) }
@@ -109,6 +113,7 @@ final class AssistProcess: AssistExec {
     let extra = ([(exe as NSString).deletingLastPathComponent] + Self.dirs + ["/bin", "/usr/sbin", "/sbin"]).joined(separator: ":")
     env["PATH"] = extra + ":" + (env["PATH"] ?? "")
     env["NO_COLOR"] = "1"
+    for (k, v) in extraEnv { env[k] = v }
     p.environment = env
     let inPipe = Pipe(), outPipe = Pipe()
     p.standardInput = inPipe; p.standardOutput = outPipe; p.standardError = FileHandle.nullDevice
@@ -519,6 +524,15 @@ final class AssistService {
       pages.removeAll { $0.web == nil }
       for p in pages { p.web?.evaluateJavaScript(js, completionHandler: nil) }
     }
+  }
+
+  // MARK: PS 1.89 mail kind (MailKind.swift)
+
+  /// The person's connected Claude or Codex, for the mail check: locked down, with no tools of any kind (review H1,
+  /// MailKindCore.swift MailKindCloud): Claude's own command with every tool, MCP server and personal setup taken away, or
+  /// a saved key; Codex only through a saved key. Nil for Apple (asked directly) and in a test copy.
+  func linkedProvider(_ p: AssistPick) -> AssistProvider? {
+    test || p == .apple ? nil : MailKindCloud.provider(p, preferKey: how(p) == .key, exec: proc, keys: keys, http: http, profile: profile(p))
   }
 
   // MARK: carried over to the next build (like the AI task API key)

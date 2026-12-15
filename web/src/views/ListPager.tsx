@@ -864,7 +864,7 @@ export function ListDots({ ids, index, names }: { ids: string[]; index: number; 
   }
   const lead = ids.slice(0, first), tail = ids.slice(first + real.length);
   return (
-    <div ref={ref} className={`tl-dots tl-phone${held ? " held" : ""}`} role="tablist" aria-label="Your lists" onMouseDown={(e) => e.stopPropagation()}>
+    <div ref={ref} className={`tl-dots tl-phone${held ? " held" : ""}`} data-corner="lists" role="tablist" aria-label="Your lists" onMouseDown={(e) => e.stopPropagation()}>
       {lead.map((id, k) => dot(id, k))}
       <div ref={bed} className="tl-bed" {...gesture}>
         <i className="tl-pill" aria-hidden="true" />

@@ -98,16 +98,49 @@ enum MeetingReminderRules {
     event.start - plan.idleLeadMinutes * 60_000
   }
 
+  /// The last moment the idle alarm may start: the two minute heads-up moment, included (PS 1.90).
   static func idleDeadline(_ event: MeetingReminderEvent, _ plan: MeetingReminderPlan) -> Double {
-    min(idleDue(event, plan) + idleWindow, event.start - activeLead)
+    event.start - activeLead
   }
 
-  /// Reconstruct only the elapsed idle time at the due instant. Activity after due invalidates a late start.
+  /// PS 1.90 (Jan's missed alarm): the idle alarm starts as soon as the Mac has had no input for the idle threshold,
+  /// anywhere from the lead up to and including two minutes before the start. Before 1.90 the Mac had to be idle for the
+  /// whole threshold already at the lead, while the heads-up needs it active at two minutes before, so a last input 12 to
+  /// 20 minutes before a meeting (defaults) got neither. Input resets the idle time, so an active Mac never qualifies, and
+  /// at the same moment exactly one of this and `headsUpEligible` can hold (idle at or over the threshold, or under it).
   static func idleEligible(_ event: MeetingReminderEvent, plan: MeetingReminderPlan, now: Double, idleSeconds: Double) -> Bool {
-    let due = idleDue(event, plan)
-    return now >= due && now < idleDeadline(event, plan)
-      && idleSeconds - (now - due) / 1000 >= plan.idleMinutes * 60
+    now >= idleDue(event, plan) && now <= idleDeadline(event, plan) && idleSeconds >= plan.idleMinutes * 60
   }
+
+  /// When the idle time reaches the threshold if nothing is touched, while that is still inside the window; nil otherwise.
+  static func idleReachedAt(_ event: MeetingReminderEvent, plan: MeetingReminderPlan, now: Double, idleSeconds: Double) -> Double? {
+    let at = max(now + max(0, plan.idleMinutes * 60 - idleSeconds) * 1000, idleDue(event, plan))
+    return at <= idleDeadline(event, plan) && at > now ? at : nil
+  }
+
+  /// The occurrence the idle alarm may start for now: the first eligible one not already handled. `handled` is the
+  /// occurrence's own record (rang, audio unavailable, heads-up shown, or dismissed on any device), so it rings at most once.
+  static func idleCandidate(_ events: [MeetingReminderEvent], plan: MeetingReminderPlan, now: Double, idleSeconds: Double,
+                            handled: (MeetingReminderEvent) -> Bool) -> MeetingReminderEvent? {
+    events.first { idleEligible($0, plan: plan, now: now, idleSeconds: idleSeconds) && !handled($0) }
+  }
+
+  /// A plan the page has not renewed for `planLifetime` (or one from the future) rings nothing.
+  static func planFresh(received: Double, now: Double) -> Bool { now - received < planLifetime && now >= received - 3000 }
+
+  /// Only an alarm that started within two minutes of the lead is relayed (the page and the phone refuse later ones).
+  static func relays(_ event: MeetingReminderEvent, plan: MeetingReminderPlan, at: Double) -> Bool {
+    at >= idleDue(event, plan) && at < idleDue(event, plan) + idleWindow
+  }
+
+  /// The idle card's first line: the real minutes left, rounded up (10 at the lead).
+  static func minutesLeftText(start: Double, now: Double) -> String {
+    let minutes = max(1, Int(ceil((start - now) / 60_000)))
+    return minutes == 1 ? "Meeting in 1 minute" : "Meeting in \(minutes) minutes"
+  }
+
+  /// The idle card's second line. The idle threshold is at least 2 minutes, so it is always plural.
+  static func inactiveText(_ minutes: Int) -> String { "Your Mac has been inactive for \(max(2, minutes)) minutes." }
 
   static func headsUpEligible(_ event: MeetingReminderEvent, plan: MeetingReminderPlan, now: Double, idleSeconds: Double) -> Bool {
     return now >= event.start - activeLead && now < event.start && idleSeconds < plan.idleMinutes * 60

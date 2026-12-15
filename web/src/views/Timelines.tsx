@@ -14,6 +14,8 @@ import {
 } from "../core/timelines";
 import { psPost } from "../ps";
 import { sfx } from "../ui/sfx";
+import { cleanWidgets, widgetOf, type TimelineWidget, type WidgetOp } from "../core/timelinewidgets";
+import { TimelineGrip, cancelTimelineDrag, placedOn, registerTimelinesPanel, timelineDragActive } from "./TimelineWidgets";
 import "./timelines.css";
 
 type Props = {
@@ -21,6 +23,9 @@ type Props = {
   onSave: (list: TimelineItem[]) => void; onOrder: (ids: string[]) => void; onHide: (ids: string[]) => void; onMap?: () => void;
   /** The list's own Undo (and Cmd+Z), for a removed timeline. */
   undo?: (id: string, title: string, run: () => void) => void;
+  /** PS 1.90 Timeline widgets (views/TimelineWidgets.tsx), the Mac's Tab list only: a handle on each countdown drags it onto the
+   *  map. widgets: the saved cards (for the "On <page>" tag, and so removing or replacing a timeline keeps its card in step). */
+  widgetsOn?: boolean; widgets?: Record<string, TimelineWidget>; onWidgetOp?: (op: WidgetOp) => void;
 };
 
 function useNow(fast: boolean) {
@@ -66,7 +71,8 @@ export function Timelines(p: Props) {
   return (
     <div className={`tm-tl${open ? " open" : ""}`} onMouseDown={(e) => e.stopPropagation()}>
       {open && <Win lines={lines} now={now} items={items} hidden={hidden} order={order} birthday={p.birthday} from={pill.current}
-        save={save} hide={hide} reorder={reorder} undo={p.undo} onMap={p.onMap} onClose={() => setOpen(false)} />}
+        save={save} hide={hide} reorder={reorder} undo={p.undo} onMap={p.onMap} onClose={() => setOpen(false)}
+        tw={p.widgetsOn ? { widgets: p.widgets, op: p.onWidgetOp ?? (() => {}) } : null} />}
       <div ref={pill} className="tm-tl-pill" role="button" tabIndex={0} aria-haspopup="dialog" aria-expanded={open} aria-label="Timelines (click to open)" data-tip="Timelines" data-tip-line="Click to see every countdown"
         onClick={toggle} onMouseEnter={() => sfx.hover()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 2h12M6 22h12M7 2c0 5 10 5 10 10S7 17 7 22M17 2c0 5-10 5-10 10s10 5 10 10" /></svg>
@@ -194,16 +200,24 @@ type Draft = { kind: TimelineKind; name: string; date: string; time: string; tim
 type View = { v: "grid" } | { v: "pick" } | { v: "form"; draft: Draft; edit: Line | null };
 const blank = (kind: TimelineKind): Draft => ({ kind, name: "", date: "", time: "18:00", timeOn: false, repeat: kindInfo(kind).repeat });
 
-function Win({ lines, now, items, hidden, order, birthday, from, save, hide, reorder, undo, onMap, onClose }: {
+function Win({ lines, now, items, hidden, order, birthday, from, save, hide, reorder, undo, onMap, onClose, tw }: {
   lines: Line[]; now: number; items: TimelineItem[]; hidden: string[]; order: string[]; birthday?: string | null; from: HTMLElement | null;
   save: (l: TimelineItem[]) => void; hide: (ids: string[]) => void; reorder: (ids: string[]) => void;
   undo?: Props["undo"]; onMap?: () => void; onClose: () => void;
+  tw: { widgets?: Record<string, TimelineWidget>; op: (op: WidgetOp) => void } | null;
 }) {
   const [view, setView] = useState<View>({ v: "grid" });
   const [out, setOut] = useState(false);
   const [toast, setToast] = useState<{ title: string; run: () => void; key: number } | null>(null);
   const win = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
+  const closeNow = useRef(onClose); closeNow.current = onClose;
+  // PS 1.90: a countdown dragged out by its handle: the panel steps aside (fades and sinks) and closes once it is put down.
+  useEffect(() => registerTimelinesPanel({
+    lift: (on) => { const l = layerRef.current; if (!l) return; l.classList.add("tw-settled"); l.classList.toggle("tw-lifted", on); },
+    close: () => closeNow.current(),
+  }), []);
   const mine = order.length > 0;
   const sorted = sortLines(lines, now, order);
   const ids = sorted.map((l) => l.id);
@@ -221,13 +235,13 @@ function Win({ lines, now, items, hidden, order, birthday, from, save, hide, reo
   esc.current = () => { if (view.v !== "grid") { sfx.click(); setView({ v: "grid" }); } else close(); };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || timelineDragActive()) return;   // PS 1.90: a countdown in hand: its own Esc puts it back
       e.preventDefault(); e.stopImmediatePropagation();
       esc.current();
     };
     const g = window as Window & { __psDimxClose?: () => boolean };
     const before = g.__psDimxClose;
-    const mine = () => { esc.current(); return true; };
+    const mine = () => { if (timelineDragActive()) cancelTimelineDrag(); else esc.current(); return true; };
     window.addEventListener("keydown", key, true);
     g.__psDimxClose = mine;
     return () => {
@@ -262,6 +276,9 @@ function Win({ lines, now, items, hidden, order, birthday, from, save, hide, reo
       hide([...hidden, l.id]);
       run = () => latest.hide(latest.hidden.filter((x) => x !== l.id));
     }
+    // PS 1.90: its card on the map goes with it, and the same Undo brings both back.
+    const card = tw ? widgetOf(cleanWidgets(tw.widgets), l.id) : null;
+    if (card && tw) { tw.op({ op: "remove", id: card[0] }); const run0 = run; run = () => { run0(); tw.op({ op: "restore", id: card[0], w: card[1] }); }; }
     const once = { done: false };
     const go = () => { if (once.done) return; once.done = true; sfx.drop(); run(); };
     setToast({ title: l.title, run: go, key: Date.now() });
@@ -286,6 +303,7 @@ function Win({ lines, now, items, hidden, order, birthday, from, save, hide, reo
       // A built in one (your birthday, New Year...): your copy takes its place, the built in one is hidden.
       save([...items, base]);
       hide([...hidden, editing.id]);
+      tw?.op({ op: "retarget", from: editing.id, to: base.id });   // PS 1.90: its card on the map now follows your copy
       if (mine) reorder(order.map((x) => (x === editing.id ? base.id : x)));
     } else save([...items, base]);
     setView({ v: "grid" });
@@ -299,12 +317,14 @@ function Win({ lines, now, items, hidden, order, birthday, from, save, hide, reo
   const hero = !mine && firstUp.length > 2 ? firstUp[0] : null;
   const flat = mine || !!drag;
   const cardOf = (l: Line, i: number, big = false) => (
-    <Card key={l.id} l={l} now={now} i={i} big={big} dragging={drag?.id === l.id} bind={big ? null : card(l.id)} onEdit={() => edit(l)} onRemove={() => remove(l)} />
+    <Card key={l.id} l={l} now={now} i={i} big={big} dragging={drag?.id === l.id} bind={big ? null : card(l.id)} onEdit={() => edit(l)} onRemove={() => remove(l)}
+      grip={tw ? <TimelineGrip tl={l.id} title={l.title} card={() => document.querySelector<HTMLElement>(`.tl-win .tl-card[data-tl-card="${CSS.escape(l.id)}"]`)} /> : undefined}
+      on={tw ? placedOn(tw.widgets, l.id) : null} />
   );
   const count = lines.length;
 
   return createPortal(
-    <div className={`tl-layer${out ? " out" : ""}`} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+    <div ref={layerRef} className={`tl-layer${out ? " out" : ""}`} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
       <div className="tl-dim" aria-hidden="true" onMouseDown={(e) => { if (e.button === 0) close(); }} />
       <section ref={win} className="tl-win" role="dialog" aria-modal="true" aria-labelledby="tl-title" tabIndex={-1}>
         <header className="tl-head">
@@ -357,6 +377,7 @@ function Win({ lines, now, items, hidden, order, birthday, from, save, hide, reo
               </>
             )}
             {count > 1 && <p className="tl-hint">{mine ? "Drag a card to move it" : "Drag a card to put them in your own order"}. Esc closes.</p>}
+            {tw && !!count && <p className="tl-hint">Drag a card's handle onto your screen to keep that countdown in view.</p>}
           </div>
         )}
         {view.v === "pick" && <Picker onPick={(k) => { sfx.click(); setView({ v: "form", edit: null, draft: blank(k) }); }} />}
@@ -381,9 +402,11 @@ function Win({ lines, now, items, hidden, order, birthday, from, save, hide, reo
   );
 }
 
-function Card({ l, now, i, big, dragging, bind, onEdit, onRemove }: {
+function Card({ l, now, i, big, dragging, bind, onEdit, onRemove, grip, on }: {
   l: Line; now: number; i: number; big: boolean; dragging: boolean;
   bind: ReturnType<ReturnType<typeof useGridDrag>["card"]> | null; onEdit?: () => void; onRemove?: () => void;
+  /** PS 1.90: the handle that puts it on the map, and the page it is already on. */
+  grip?: ReactNode; on?: string | null;
 }) {
   const ph = phaseOf(l.at, now);
   const c = countOf(l.at, now);
@@ -392,7 +415,7 @@ function Card({ l, now, i, big, dragging, bind, onEdit, onRemove }: {
   const ago = ph === "past" ? Math.max(1, Math.floor((now - l.at) / 86400000)) : 0;
   const info = kindInfo(l.kind);
   return (
-    <article {...(bind || {})} className={`tl-card k-${l.kind} ${ph}${soon ? " soon" : ""}${big ? " big" : ""}${dragging ? " placeholder" : ""}`}
+    <article {...(bind || {})} data-tl-card={l.id} className={`tl-card k-${l.kind} ${ph}${soon ? " soon" : ""}${big ? " big" : ""}${dragging ? " placeholder" : ""}`}
       style={{ "--c": info.colour, "--i": Math.min(i, 14) } as CSSProperties} aria-label={`${l.title}, ${ph === "today" ? "today" : ph === "past" ? `${ago} days ago` : `in ${c.big} ${c.unit}`}`}>
       <div className="tl-card-top">
         <span className="tl-ico" title={info.label}><KindIcon kind={l.kind} size={big ? 20 : 17} /></span>
@@ -410,6 +433,7 @@ function Card({ l, now, i, big, dragging, bind, onEdit, onRemove }: {
             <button type="button" data-tip="Remove" data-tip-line="Takes it off. Undo brings it back" aria-label={`Remove ${l.title}`} onClick={onRemove}>×</button>
           </span>
         )}
+        {grip}
       </div>
       <div className="tl-name" title={l.title}>{l.title}</div>
       <div className="tl-big num">
@@ -420,6 +444,7 @@ function Card({ l, now, i, big, dragging, bind, onEdit, onRemove }: {
       {l.sub && <div className="tl-sub">{l.sub}</div>}
       {pct != null && ph === "upcoming" && <div className="tl-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>}
       <div className="tl-date">{fmtDate(l.at, l.time)}{l.note ? `, ${l.note}` : ""}</div>
+      {on && <span className="tw-on">On {on}</span>}
     </article>
   );
 }

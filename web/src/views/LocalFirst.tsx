@@ -12,6 +12,7 @@ import {
   LOCAL_PLATFORM, allowAndOpen, canStartHere, localOp, moveChoice, notNow, openLocal, startNow, syncNudgeDue, syncWanted,
   reopenLocalBackup, useLocalView,
 } from "../localfirst";
+import { carriedNow, dropCarry, useCarried } from "../core/carry";
 import { Strength } from "./Lock";
 import { PsSignInShell } from "./PsSignIn";
 import "./localfirst.css";
@@ -295,13 +296,19 @@ export function LocalDataSetting({ s }: { s: Snapshot }) {
  *  (core/backup.ts), the same record shape as the Fitness health export (format "ps-health"). */
 export function LocalBackupSetting({ s }: { s: Snapshot }) {
   const lf = useLocalView();
-  const [mode, setMode] = useState<"" | "export" | "import">("");
+  // PS 1.88 carry187 (core/carry.ts): a 1.87 backup PS found in Downloads. Import a backup opens with that file chosen, so
+  // only its passphrase is asked; leaving this screen or the other button lets it go (it is offered once).
+  const carried = useCarried();
+  const [mode, setMode] = useState<"" | "export" | "import">(() => (carriedNow() ? "import" : ""));
   const [pass, setPass] = useState("");
   const [pass2, setPass2] = useState("");
   const [show, setShow] = useState(false);
   const [err, setErr] = useState("");
   const note = inOverlay() ? lf.mirror?.note ?? null : lf.note;
   const picker = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (carried) { setMode("import"); setErr(""); } }, [carried]);
+  const here = useRef(false);   // a real unmount, not React's development double run
+  useEffect(() => { here.current = true; return () => { here.current = false; queueMicrotask(() => { if (!here.current) dropCarry(); }); }; }, []);
   if (s.status !== "unlocked") return null;
   const reset = () => { setPass(""); setPass2(""); setErr(""); };
   function doExport(e: FormEvent) {
@@ -318,6 +325,8 @@ export function LocalBackupSetting({ s }: { s: Snapshot }) {
     e.preventDefault();
     setErr("");
     if (!pass) { setErr("Type the file's passphrase first."); return; }
+    const c = carriedNow();
+    if (c) { dropCarry(); act({ op: "import", text: c.text, pass, carry: c.hash, sid: c.sid }); reset(); setMode(""); return; }   // carry187: the chosen file
     picker.current?.click();
   }
   function picked(f: File | undefined) {
@@ -330,8 +339,8 @@ export function LocalBackupSetting({ s }: { s: Snapshot }) {
     <div className="lf-set">
       <p>Save an encrypted copy of everything as a file, and keep it somewhere safe. Only the passphrase you pick here opens it.{s.local ? "" : " Your synced account keeps everything anyway; this is an extra copy that is yours."}</p>
       <div className="lf-row">
-        <button type="button" className="btn sm" aria-pressed={mode === "export"} onClick={() => { reset(); setMode(mode === "export" ? "" : "export"); }}>Export my data</button>
-        <button type="button" className="btn sm" aria-pressed={mode === "import"} onClick={() => { reset(); setMode(mode === "import" ? "" : "import"); }}>Import a backup</button>
+        <button type="button" className="btn sm" aria-pressed={mode === "export"} onClick={() => { dropCarry(); reset(); setMode(mode === "export" ? "" : "export"); }}>Export my data</button>
+        <button type="button" className="btn sm" aria-pressed={mode === "import"} onClick={() => { if (mode === "import") dropCarry(); reset(); setMode(mode === "import" ? "" : "import"); }}>Import a backup</button>
       </div>
       {mode === "export" && (
         <form className="lf-form" onSubmit={doExport}>

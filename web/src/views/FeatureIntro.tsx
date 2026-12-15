@@ -57,6 +57,8 @@ import { useFaceShowing, useIslandTurn, useWhatsNewShowing, islandCards } from "
 import { readWaStatus } from "./WhatsAppSettings";
 import { WaGuide } from "./WaGuide";
 import { WaMark } from "./WaMark";
+import { RecOrbGuide } from "./RecOrbGuide";
+import { REC_ORB_INTRO, recOrbAudience, recOrbMayShow } from "../core/recorbintro";
 import { sfx } from "../ui/sfx";
 import "./featureintro.css";
 
@@ -119,6 +121,8 @@ function recordMark(n: number) {
 /** The guides "Show me" opens, by the name in the list. */
 const GUIDES: Record<NonNullable<IntroDef["guide"]>, (p: { onClose: () => void; anchor: IslandAnchor | null }) => ReactNode> = {
   "wa-link": (p) => <WaGuide onClose={p.onClose} anchor={p.anchor} />,
+  // PS 1.90: the recording orb's demo (pictures on a fixture clock only; it never talks to the Mac)
+  "rec-orb": (p) => <RecOrbGuide onClose={p.onClose} anchor={p.anchor} mark={recordMark(30)} />,
 };
 /** Has the person already done what the intro is about? "done" retires it for good. "open" keeps it. "unknown" waits (never shows on a guess). */
 /** PS 1.65: the tour's steps for this person on this device (only features on in this build; core/tour.ts). */
@@ -189,6 +193,12 @@ const DONE_PROBES: Record<string, (can: boolean, s: Snapshot) => Promise<"done" 
   "scheduled-tasks-176": async (_can, s) => (feature("scheduled-tasks") && s.status === "unlocked" && s.role === "owner" ? "open" : "unknown"),
   "island-task-only-174": async (_can, s) => (PS && feature(TASK_ONLY_FEATURE) && s.status === "unlocked" && s.role === "owner" ? "open" : "unknown"),
   screenrec: async () => { askScreenRec(); return introAudience({ mac: PS, st: screenRecNow() }); },
+  // PS 1.90 the recording orb: updaters only, on a Mac with the recorder in the build, never while private mode is on (it waits).
+  // Reads the Mac's saved recorder state only (nothing from macOS, no permission, no setting).
+  [REC_ORB_INTRO.id]: async (_can, s) => {
+    askScreenRec();
+    return recOrbAudience({ mac: PS, st: screenRecNow(), privateMode: settingsData(s).privateMode === true, updater: updaterProbe(REC_ORB_INTRO.id, s) });
+  },
   whatsapp: async (can) => {
     if (!can) return "unknown";   // no own Supabase project to link (yet): wait and look again, never retire for good on what may be a still loading vault
     const st = await readWaStatus();
@@ -300,10 +310,13 @@ export function FeatureIntroHost() {
       const meeting = afkMeetWindows(meetingEvents(cal ? (cal.data as CalendarSnap).events : [], st.calChoices), st.meetHidden, now).some(([a, b]) => now >= a && now < b);
       // A tour that is running stops quietly when a meeting, Sleep mode, Sentry mode, Do Not Disturb or a full screen app begins. It comes back later.
       if (openRef.current?.tour && (meeting || sleepState().here || sentryUp() || dndActive(st.dnd, now) || fullScreen)) { setOpen(null); holdUntil.current = now + 60_000; return; }
+      // PS 1.90: the recording orb intro goes away at once when private mode comes on (nothing about recording shows then).
+      if (openRef.current?.id === REC_ORB_INTRO.id && !recOrbMayShow({ privateMode: st.privateMode === true })) { setOpen(null); return; }
       if (openRef.current || checking || now < holdUntil.current) return;
       const facts = {
         now,
-        notForThem: INTROS.filter((d) => probe.current[d.id] === "done" || probe.current[d.id] === "unknown").map((d) => d.id),
+        notForThem: INTROS.filter((d) => probe.current[d.id] === "done" || probe.current[d.id] === "unknown"
+          || (d.id === REC_ORB_INTRO.id && !recOrbMayShow({ privateMode: st.privateMode === true }))).map((d) => d.id),   // PS 1.90: never in private mode
         islandBusy: L.welcome || L.face || L.wn || popupOn() || tipOn() || walkOn() || !!islandCards.queue.active || islandCards.queue.waiting.length > 0,
         sleep: sleepState().here, sentry: sentryUp(), dnd: dndActive(st.dnd, now), sharing: false, fullScreen, meeting,
         off: !feature("feature-intros"),

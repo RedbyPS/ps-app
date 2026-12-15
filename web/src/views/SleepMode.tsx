@@ -93,18 +93,18 @@ export function SleepRow({ standalone, where }: { standalone?: boolean; where?: 
     <span className="slp-row">
       {lull && !s.here && !s.woke && !s.choose ? (
         <span className="slp-away">
-          <span className="slp-away-t">{BED}<span>{fill(LULL_WORDS.asleepUntil, { time: hm(Date.parse(lull.until)) })}</span></span>
+          <span className="slp-away-t">{BED}<span data-corner-more="">{fill(LULL_WORDS.asleepUntil, { time: hm(Date.parse(lull.until)) })}</span></span>
           <button type="button" className="slp-wake-btn" onClick={(e) => { sfx.click(); sleepPressed(e.currentTarget); }}>{LULL_WORDS.wakeButton}</button>
         </span>
       ) : onBreak ? (
         <span className="slp-away">
-          <span className="slp-away-t">{BED}<span>On a break, back to sleep at {hm(Date.parse(o!.brk!.until))}</span></span>
+          <span className="slp-away-t">{BED}<span data-corner-more="">On a break, back to sleep at {hm(Date.parse(o!.brk!.until))}</span></span>
           <button type="button" className="slp-wake-btn" onClick={() => { sfx.drop(); void breakBack(); }}>Back to sleep</button>
           <button type="button" className="slp-away-up" onClick={() => { sfx.click(); void breakUp(); }}>I'm up</button>
         </span>
       ) : elsewhere ? (
         <span className="slp-away">
-          <span className="slp-away-t">{BED}<span>Asleep since {hm(Date.parse(o!.at))}</span></span>
+          <span className="slp-away-t">{BED}<span data-corner-more="">Asleep since {hm(Date.parse(o!.at))}</span></span>
           <button type="button" className="slp-wake-btn" onClick={() => { sfx.click(); void wokeUp(); }}>Wake up</button>
         </span>
       ) : (

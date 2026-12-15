@@ -13,7 +13,8 @@
 //           alarmRings), so the same ring rings for them; their Acknowledge comes back as {type:"remAct"} (remwatch).
 import { vaultStore } from "./core/vault";
 import { remindRec, settings, settingsData } from "./core/select";
-import { saveSettings } from "./core/actions";
+import { saveSettings, saveSettingsTap } from "./core/actions";
+import type { TapResult } from "./core/phonetaps";
 import { rewindNote } from "./rewind";   // Rewind (PS 1.64): reminders shown, Later and Yes, as behaviour notes for the recap
 import { ackGym, gymReady, gymCard, gymCardText, gymDue, gymEnd, gymLater, gymNextWake, gymPlan, gymPrefs, gymQuiet, gymRingAt, gymSnoozed, pruneFired, YES_WORDS, type GymSnooze } from "./core/gym";
 import { alarmRings } from "./core/remind";
@@ -68,7 +69,8 @@ function run() {
   if (PHONE) {
     // PS 1.73: the Priority 1 alarms ring with the same ring (duewatch.ts), one button: I acknowledge.
     const alarms = [...alarmRings(remindRec(s), now, DEVICE_TZ), ...duePlan(s, now).rings].sort((a, b) => a.at - b.at).slice(0, 40);
-    const plan = { ...gymPlan(p, now, tz, acked), alarms };
+    // PS 1.89 taps189: the account whose vault made the plan; a Yes on it is kept for that account only (ps-gos Gym.kt).
+    const plan = { ...gymPlan(p, now, tz, acked), alarms, account: s.userId };
     const json = JSON.stringify(plan);
     if (json !== lastPlan) { lastPlan = json; post({ type: "gymPlan", plan }); }
     timer = window.setTimeout(run, 5 * 60_000);   // the plan rolls on (8 days ahead), even with nothing changing; PS 1.73: a P1 that is
@@ -117,6 +119,16 @@ export function gymCardMessage(m: { type?: string; id?: string; action?: string 
     run();   // arms the look for when Later is over
   }
   return true;
+}
+/** PS 1.89 taps189: the phone's Yes, kept on its disk until this says "saved" (src/phonetaps.ts). Saved only in `account`'s
+ *  vault, as a change made when it was tapped (`tapAt`); already there (a replay): the copy shown is made sure of instead. */
+export async function gymTap(day: unknown, account: string, tapAt: number): Promise<TapResult> {
+  if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return "saved";   // not a day: nothing to save
+  if (!(settingsData(vaultStore.get()).gymAck || []).includes(day)) rewindNote("gymYes");
+  try {
+    await saveSettingsTap((cur) => (cur?.gymAck || []).includes(day) ? null : { gymAck: ackGym(cur?.gymAck, day, tapAt, homeTz()) }, account);
+    return "saved";
+  } catch { return "retry"; }
 }
 /** The phone shell: Yes on the ring or a notification. */
 export function gymShellMessage(m: { type?: unknown; day?: unknown }) {

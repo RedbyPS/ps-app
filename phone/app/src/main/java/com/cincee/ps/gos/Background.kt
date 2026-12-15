@@ -9,9 +9,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import kotlinx.coroutines.launch
@@ -114,36 +111,35 @@ object Pulse {
         if (WebHost.activity?.isShown == true) return
         val t0 = android.os.SystemClock.elapsedRealtime()
         val sp = c.getSharedPreferences("pulse", Context.MODE_PRIVATE)
-        val before = probe(c)
-        val last = sp.getString("probe", null)
-        val stale = System.currentTimeMillis() - sp.getLong("at", 0) > 6 * 3600_000   // at least one full look every 6 hours
+        val before = probeBody(c)
+        val state = readState(sp)
         // A reminded email card is due, or a remind tapped while the page slept waits to be saved (Reminds).
         val force = force0 || Reminds.due(c)
-        if (before != null && before == last && !stale && !force) return
+        val now0 = System.currentTimeMillis()
+        if (!PulseCore.wake(state, before, force, now0)) return
         val keys = Remember.background(c)
-        if (keys == null && !WebHost.unlocked) { if (before != null) sp.edit().putString("probe", before).apply(); return }
-        val ok = WebHost.pulse(c, keys)
-        Plog.i("pulse ($why): ${if (before == null) "token renewed" else if (before != last) "change" else "asked"} -> ${if (ok) "ok" else "failed"} in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
-        if (ok) sp.edit().putString("probe", probe(c) ?: before).putLong("at", System.currentTimeMillis()).apply()
+        if (keys == null && !WebHost.unlocked) { if (before != null) sp.edit().putString("probe", ProbeMark.whole(before)).apply(); return }
+        val done = WebHost.pulse(c, keys)
+        val ok = done.ok
+        Plog.i("pulse ($why): ${PulseCore.word(state, before, now0)} -> ${if (ok) "ok" else "failed"}${if (done.retry) ", a part to read again" else ""} in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+        // PS 1.89: what is kept is the probe the page said it synced against, not one taken now, 3.5 seconds and more after
+        // that sync: a change that landed in between is then seen by the next check instead of being taken for known
+        // (ProbeMark.kt has the fault and the rules; a page from before 1.89 names no probe and all stays as it was).
+        // Review fixes 2: the whole decision is PulseCore.done (PulseCoreTest, PulseInboxHttpTest run the same code).
+        val next = PulseCore.done(state, done, if (ok) probeBody(c) else null, before, force, System.currentTimeMillis())
+        if (next != state) writeState(sp, next)
     }
+    private fun readState(sp: android.content.SharedPreferences) =
+        PulseState(sp.getString("probe", null), sp.getInt("looks", 0), sp.getLong("at", 0), sp.getInt("retryN", 0), sp.getLong("retryAt", 0))
+    private fun writeState(sp: android.content.SharedPreferences, s: PulseState) = sp.edit().putString("probe", s.mark).putInt("looks", s.looks)
+        .putLong("at", s.at).putInt("retryN", s.retryN).putLong("retryAt", s.retryAt).apply()
 
     /** vault_probe with the saved token: the answer's hash, or null when it could not ask. */
-    fun probe(c: Context): String? {
+    fun probe(c: Context): String? = probeBody(c)?.let { ProbeMark.whole(it) }
+    /** The answer itself (PS 1.89: the call is in LiveCore.kt, so the latency test runs it too). */
+    private fun probeBody(c: Context): ByteArray? {
         val token = Session.token(c) ?: return null
-        return runCatching {
-            val u = URL("${BuildConfig.SUPABASE_URL}/rest/v1/rpc/vault_probe")
-            val h = (u.openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"; connectTimeout = 10_000; readTimeout = 10_000; doOutput = true
-                setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
-                setRequestProperty("Authorization", "Bearer $token")
-                setRequestProperty("Content-Type", "application/json")
-            }
-            h.outputStream.use { it.write("{}".toByteArray()) }
-            if (h.responseCode != 200) { h.disconnect(); return null }
-            val body = h.inputStream.use { it.readBytes() }
-            h.disconnect()
-            MessageDigest.getInstance("SHA-256").digest(body).joinToString("") { "%02x".format(it) }
-        }.getOrNull()
+        return VaultProbe.read(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY, token)
     }
 }
 
@@ -171,7 +167,10 @@ object PulseNow {
     private var againForce = false
     fun start(c: Context, force: Boolean, why: String) {
         val app = c.applicationContext
-        synchronized(lock) { if (busy) { again = true; againForce = againForce || force; return }; busy = true }
+        // PS 1.89: a request from the live link ("live back", "live start": it was away and may have missed a signal)
+        // that arrives during a run makes the run after it a forced one. That run would otherwise compare against the
+        // probe the first run stores at its end, which can already hold the very change the link missed.
+        synchronized(lock) { if (busy) { again = true; againForce = againForce || force || why.startsWith("live"); return }; busy = true }
         scope.launch {
             val wl = app.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "ps:pulse")
             runCatching { wl.acquire(100_000) }

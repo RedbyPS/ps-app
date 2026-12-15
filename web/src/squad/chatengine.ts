@@ -12,7 +12,8 @@
 // Sound: none by default (the developer). The chat's own switch turns on a short sound for new messages, on the Mac only.
 import { rewindNote } from "../rewind";
 import { docs, vaultStore } from "../core/vault";
-import { saveSettings } from "../core/actions";
+import { saveSettings, saveSettingsTap } from "../core/actions";
+import type { TapResult } from "../core/phonetaps";
 import { settingsData } from "../core/select";
 import { cleanSquadRec, type SquadRec } from "../core/squadrec";
 import { joinerLine, replySnippet, voteCardDue, voteWords } from "../core/squadchat";
@@ -291,6 +292,20 @@ function finishNote(id: string) {
   dropNote(id);
   publishNotes();
   if (c) void saveSettings({ squadNoteSeen: laterSeen(settings().squadNoteSeen, c.at) });
+}
+/** PS 1.89 taps189: a phone's Dismiss on a G Squad message, kept on its shell's disk until this says "saved"
+ *  (src/phonetaps.ts): saved only in `account`'s vault. The card's time comes with the tap, so a Dismiss replayed after the
+ *  page restarted (the card not shown here yet) still marks what it saw. Not a message card: undefined. */
+export function noteTap(m: Record<string, unknown>, account: string): Promise<TapResult> | undefined {
+  if (typeof m.id !== "string" || !isNoteCard(m.id)) return undefined;
+  if (m.action !== "dismiss") return Promise.resolve("saved");   // the phone keeps only Dismiss
+  const c = noteShown.get(m.id);
+  const at = c?.at ?? (typeof m.cardAt === "string" && m.cardAt.length <= 40 && Number.isFinite(Date.parse(m.cardAt)) ? m.cardAt : null);
+  dropNote(m.id);
+  publishNotes();
+  if (!at) return Promise.resolve("saved");   // nothing known to mark: nothing to save
+  return saveSettingsTap((cur) => { const next = laterSeen(cur?.squadNoteSeen, at); return next === cur?.squadNoteSeen ? null : { squadNoteSeen: next }; }, account)
+    .then((): TapResult => "saved", (): TapResult => "retry");
 }
 /** A card's button, from the Mac's stack or the phone (ids "g:<message id>"). */
 export function noteAction(id: string, action: string, text?: string): void {

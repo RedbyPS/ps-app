@@ -230,6 +230,12 @@ export const SETTINGS: SetEntry[] = [
     words: ["whatsapp", "wa", "messages", "message", "chat", "link", "number", "meta", "cloud api", "reply", "quick replies", "mute"] },
   { id: "reply-in-panel", group: "notify", name: "Reply in the email panel", line: "A Reply button on each email in the email panel: type and send right there, with a short Undo.",
     words: ["reply", "inline", "email panel", "inbox", "emails", "send", "answer", "respond", "quick reply", "gmail", "instantly", "undo"] },
+  // PS 1.89 human or automated (core/mailkind.ts KIND_WORDS has the same words): the check itself, on unless switched off, and
+  // whether a connected Claude or Codex may do it for emails that are not a client's (the Mac does the checking).
+  { id: "mail-human", group: "notify", name: "Sort automated emails", line: "Auto replies, newsletters and notifications go to a quieter list, with no notification.", mail: true,
+    words: ["automated", "automatic", "auto reply", "out of office", "newsletter", "notification", "human", "person", "machine", "robot", "quiet", "email", "emails", "sort", "filter", "apple intelligence", "ai"] },
+  { id: "mail-human-cloud", group: "notify", name: "Let Claude or Codex check emails", line: "Only for emails that are not from a client. Client emails are always checked on this Mac.", on: MAC, mail: true,
+    words: ["claude", "codex", "chatgpt", "apple intelligence", "ai", "email", "emails", "check", "privacy", "client", "nda", "cloud", "automated"] },
   { id: "reply-from-ps", group: "notify", name: "Reply from PS app", line: "Quick replies, your signature, when Send sends, and the accounts that can send.", on: MAC, mail: true,
     words: ["reply", "send", "email", "gmail", "instantly", "signature", "responses", "templates", "canned", "schedule", "scheduled", "send later", "outbox", "api key", "quick replies", "random", "delay", "robot"] },
   { id: "gmail-replies", group: "notify", name: "Who emails me", line: "Whose Gmail replies show as cards.", on: MAC, mail: true, more: true, words: ["gmail", "email", "mail", "client", "replies", "inbox"] },
@@ -245,7 +251,7 @@ export const SETTINGS: SetEntry[] = [
   { id: "alarms", group: "remind", parent: "reminders", name: "Phone alarms", line: "Your phone rings like an alarm at the times you pick, and your Mac shows a card.", words: ["ring", "wake", "wake up", "alarm clock", "phone rings", "ring screen", "acknowledge", "time"] },
   // PS 1.73 (the developer, 21 Nov 2026): the nag for tasks due today and the Priority 1 alarm (core/duealerts.ts, views/RemindSettings.tsx DueSection).
   { id: "due-nag", group: "remind", parent: "reminders", name: "Tasks due today", line: "The annoying reminder for every task due today, from 3 hours before your day ends until it is done.", words: ["due", "due today", "today", "deadline", "dated", "date", "day ends", "day end", "client", "clients", "lost track", "forgot", "nag", "pin me", "3 hours", "hours before"] },
-  { id: "due-p1", group: "remind", parent: "reminders", name: "Priority 1 alarm", line: "Rings an hour before a Priority 1 task is due, by its 24 hours or your day end. Type yes to stop it.", words: ["priority 1", "priority one", "p1", "24 hours", "expire", "expiring", "expires", "running out", "alarm", "ring", "i acknowledge", "acknowledge", "lead time", "one hour"] },
+  { id: "due-p1", group: "remind", parent: "reminders", name: "Priority 1 alarm", line: "Rings once before a Priority 1 task's 24 hours run out, or by your day end if picked. Type yes to stop it.", words: ["priority 1", "priority one", "p1", "24 hours", "24 hour timer", "timer", "expire", "expiring", "expires", "running out", "alarm", "ring", "i acknowledge", "acknowledge", "lead time", "one hour", "50 minutes", "day end", "when it rings"] },
   { id: "rem-test", group: "remind", parent: "reminders", name: "Test a reminder", line: "Shows it right now with its sound. Esc ends it.", words: ["test", "try", "preview", "see it", "demo"] },
 
   // ---------- Posture Reminder (PS 1.65, core/posture.ts; the controls are views/PostureSettings.tsx) ----------
@@ -298,7 +304,9 @@ export const SETTINGS: SetEntry[] = [
   // PS 1.70: the Tab blocked card (ps-mac TabBlocked.swift, UserDefaults tabBlocked.on). This Mac, on unless switched off.
   { id: "tab-blocked", group: "keys", name: "Tell me when Tab is blocked", line: "When an app hides your keys from PS app, holding Tab names it and shows how to fix it.", on: MAC,
     words: ["tab", "blocked", "not working", "dead", "secure input", "password", "password box", "keys", "permission", "alert", "warning", "fix", "island", "off", "turn off", "disable"] },
-  { id: "middle-click", group: "keys", name: "Force Touch middle click", line: "A firm press on the trackpad acts as a middle click.", on: MAC, words: ["trackpad", "mouse", "middle click", "press", "force touch", "click"] },
+  // PS 1.90: runs inside PS under PS's own Accessibility permission (core/middleclick.ts), no separate helper or entry.
+  { id: "middle-click", group: "keys", name: "Force Touch middle click", line: "A deeper press on the trackpad acts as a middle click, with PS app's own permission.", on: MAC,
+    words: ["trackpad", "mouse", "middle click", "press", "force touch", "click", "new tab", "link", "browser", "accessibility", "device control"] },
   { id: "ignored-apps", group: "keys", name: "Leave the key alone in these apps", line: "Games that use hold Tab for their scoreboard keep it.", on: MAC, more: true, words: ["games", "ignore", "exclude", "scoreboard", "apps", "except"] },
 
   // ---------- Mac ----------

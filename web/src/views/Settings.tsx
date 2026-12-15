@@ -564,7 +564,7 @@ function InstallPanel() {
 function DevicePanel() {
   const [busy, setBusy] = useState(false);
   async function forget() {
-    if (!confirmAsk("Sign out and remove the offline copy from this device? Anything not yet synced will be lost. You can sign in again any time with your passphrase.")) return;
+    if (!confirmAsk("Sign out and remove the offline copy from this device? Changes not synced yet stay here, encrypted, and sync the next time you sign in. You can sign in again any time with your passphrase.")) return;
     setBusy(true);
     try { if (GOS) gos.forget(); await signOutAndForget(); } catch (e) { toast(String((e as Error).message || e)); setBusy(false); }
   }

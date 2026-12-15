@@ -9,7 +9,8 @@ import { useSyncExternalStore } from "react";
 import { phoneScreenTimeOn } from "../core/offswitches";
 import { localKeyMessage } from "../core/localholders";
 import { fileSavedMessage } from "../localfirst";
-import { gosPhoneCheck, lock, setOnPhoneRemoved, setPsKeepOpen, setPsRememberHook, sb, sync, unlockOnDevice, vaultStore } from "../core/vault";
+import { gosPhoneCheck, lock, setOnPhoneRemoved, setPsKeepOpen, setPsRememberHook, sb, serverTime, sync, syncedProbe, syncRetry, unlockOnDevice, vaultStore } from "../core/vault";
+import { pulseDoneMessage, type SyncedProbe } from "./pulsedone";
 import { saveScreenLine, saveScreenTime } from "../core/actions";
 import { cleanTimeline } from "../core/stline";
 import { setPhoneAsk, setPhoneLine } from "../stlive";
@@ -17,7 +18,7 @@ import { isProtectedApp } from "../core/protected";
 import { isMeeting } from "../core/notescard";
 import { shortHash } from "../core/meetalerts";
 import { workingIdsOf, type CalendarSnap } from "../core/model";
-import { settingsData, todos } from "../core/select";
+import { settings, settingsData, todos } from "../core/select";
 import { mailCardMessage, refreshMailCards, startMailCards } from "../mailcards";
 import { chatCardMessage, setNotePost } from "../squad/chatengine";
 import { startMeetAlerts } from "../meetwatch";
@@ -29,9 +30,11 @@ import { startGymSquad } from "../squad/gym";
 import { gymShellMessage, gymWake, startGymWatch } from "../gymwatch";
 import { dayShellMessage, startDayCount } from "../daycount";
 import { remShellMessage, remWake, startRemWatch } from "../remwatch";
+import { phoneTaps } from "../core/phonetaps";
+import { applyPhoneTap } from "../phonetaps";
 import { landDayNow } from "../clients/clientsday";
 import { waitsToLand } from "../core/clientwork";
-import { scheduledOn } from "../core/scheduled";
+import { mayWait, scheduledOn } from "../core/scheduled";
 import { calRefreshIfStale, startCalRefresh } from "../calrefresh";
 import { visibleEvents } from "../core/meethide";
 import { meetingEvents } from "../core/calpick";
@@ -119,18 +122,27 @@ async function pulse(m: Record<string, unknown>) {
   pulsing = true;
   const was = vaultStore.get().status === "unlocked";
   let ok = false;
+  let synced: SyncedProbe = null;
+  let retry = false;
   try {
     if (!was) {
       if (typeof m.username !== "string" || typeof m.auth !== "string" || typeof m.kek !== "string") throw new Error("no keys");
       await unlockOnDevice(m.username, m.auth, m.kek);
     }
     await sync();
+    // PS 1.89: what this sync brought the copy up to date with, taken now. What moves on the server during the wait
+    // below is then not in it, so the shell's next check sees it and wakes this page again (gos/pulsedone.ts).
+    synced = syncedProbe();
     refreshMeetingReminders();
     refreshMailCards();                              // a reminded email card may be due with nothing changed in the vault
     gymWake();                                       // the gym plan for the shell (and an Acknowledge waiting to be saved)
     remWake();                                       // the reminders' plan (a Yes on the Mac clears the notification here)
     await new Promise((r) => setTimeout(r, 3500));   // mail cards wait 400 ms, meeting alerts 1.5 s after a change
     sendSchedule();
+    await taps.idle(10_000);                         // PS 1.89 taps189: a kept tap being saved finishes before the lock
+    // Review L5: a part of this check that failed (the inbox; a package can also fail during the wait), said so the shell
+    // wakes this page again at its next check instead of keeping a mark that leaves that part out. Asked before the lock.
+    retry = syncRetry();
     ok = true;
   } catch (e) {
     gosPost({ type: "log", text: `pulse failed: ${(e instanceof Error ? e.message : "").slice(0, 100)}` });
@@ -139,7 +151,7 @@ async function pulse(m: Record<string, unknown>) {
     // With Stay signed in on (and no Lock pressed) it stays open: the next open needs nothing either.
     if (!was && !state.visible && m.keep !== true) lock();
     pulsing = false;
-    gosPost({ type: "pulse:done", ok });
+    gosPost(pulseDoneMessage(ok, synced, retry));
   }
 }
 
@@ -169,8 +181,9 @@ function sendTasks() {
   const s = vaultStore.get();
   // PS 1.75: while "scheduled-tasks" is on, a task waiting for a later day (or a client task before its do date) is not counted
   // until its day (core/scheduled.ts). Off: as in 1.74.
-  const day = scheduledOn() ? landDayNow(s) : null;
-  const open = todos(s).filter((d) => !d.data.done && !d.data.clearedAt && d.data.type === "once" && d.data.aiInbox !== true && !(day && waitsToLand(d.data, day)))   // the AI Inbox is on no list
+  // PS 1.90: a task Send to marked for a later day is left out with the switch off too (core/scheduled.ts mayWait).
+  const on = scheduledOn(), day = landDayNow(s);
+  const open = todos(s).filter((d) => !d.data.done && !d.data.clearedAt && d.data.type === "once" && d.data.aiInbox !== true && !(mayWait(d.data, on) && waitsToLand(d.data, day)))   // the AI Inbox is on no list
     .sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0));
   const working = new Set(workingIdsOf(settingsData(s)));
   const w = open.find((d) => working.has(d.id));
@@ -198,7 +211,19 @@ function screenTime(m: Record<string, unknown>) {
 }
 
 
+// PS 1.89 taps189: a tap the shell keeps on its disk (ps-gos Taps.kt) comes with its id, the account it belongs to and when
+// it was tapped. Applied only in that account's open vault; the shell lets it go only on {type:"tap:ack"}, sent once every
+// part of it is saved (core/phonetaps.ts, src/phonetaps.ts). Logs never carry the tap.
+const taps = phoneTaps({
+  owner: () => { const s = vaultStore.get(); return { status: s.status, role: s.role, userId: s.userId, ready: !!settings(s) }; },
+  apply: applyPhoneTap,
+  ack: (pid, account) => gosPost({ type: "tap:ack", pid, account }),
+  log: (text) => gosPost({ type: "log", text }),
+  normalize: serverTime,   // fix2 (Astra M6): one time per tap, on the vault's clock
+});
+
 function onMessage(m: Record<string, unknown>) {
+  if (taps.receive(m)) return;
   if (meetingReminderMessage(m)) {
     if (m.type === "meetingReminderReady") sendSchedule();
     return;
@@ -278,15 +303,18 @@ export function startGos() {
   const card = (m: object) => {
     const t = (m as { type?: string }).type;
     if (t === "cardHide" && vaultStore.get().status !== "unlocked") return;
-    if (t === "meetCard" || t === "cardHide" || t === "aysMeeting") gosPost(m);
+    // PS 1.89 taps189: a card names the account whose vault made it; its notification's buttons answer for that account only.
+    if (t === "meetCard") { const s = vaultStore.get(); gosPost({ ...m, account: s.status === "unlocked" && s.role === "owner" ? s.userId : null }); return; }
+    if (t === "cardHide" || t === "aysMeeting") gosPost(m);
   };
-  let cardsOn = false, lastStatus = "", wasOpen = false;
+  let cardsOn = false, lastStatus = "", wasOpen = false, tapTimer = 0;
   let lastRed: boolean | null = null;
   const publishStatus = () => {
-    const s = vaultStore.get(), st = `${s.status}|${s.role}`;
+    const s = vaultStore.get(), st = `${s.status}|${s.role}|${s.userId}`;
     if (st === lastStatus) return;
     lastStatus = st;
-    gosPost({ type: "status", unlocked: s.status === "unlocked", busy: s.status === "busy", owner: s.role === "owner" });
+    // PS 1.89 taps189: whose vault is open, so the shell sends a kept tap only to the account it belongs to.
+    gosPost({ type: "status", unlocked: s.status === "unlocked", busy: s.status === "busy", owner: s.role === "owner", account: s.status === "unlocked" && s.role === "owner" ? s.userId ?? null : null });
     if (s.status === "unlocked" && s.role === "owner" && phoneScreenTimeOn(state.prefs?.screenTime)) gosPost({ type: "screentime:get" });
   };
   vaultStore.subscribe(() => {
@@ -297,6 +325,7 @@ export function startGos() {
     if (wasOpen && s.status === "locked" && state.visible && !pulsing) gosPost({ type: "lock", byHand: true });
     if (open || s.status === "locked") wasOpen = open;
     publishStatus();
+    clearTimeout(tapTimer); tapTimer = window.setTimeout(taps.run, 300);   // taps189: kept taps waiting for their own vault
     if (s.status === "unlocked" && s.role === "owner") {
       if (!cardsOn) {
         cardsOn = true;

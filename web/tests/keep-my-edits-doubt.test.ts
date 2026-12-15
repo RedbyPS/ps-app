@@ -424,6 +424,18 @@ ok("S3 the one by one retry never sends a row the outbox no longer holds (droppe
 });
 
 let failed = 0;
+ok("review 2 High 1: a send the server answered with no row (its copy had moved on) is no longer in doubt; earlier ones stay", () => {
+  const row: { ct: string; sent?: string[]; past?: string[] } = { ct: "c3", sent: ["c1", "c2", "c3"], past: ["c0"] };
+  K.notLanded(row, "c3");
+  assert.deepEqual([row.sent, row.past], [["c1", "c2"], ["c0"]], "only that send is settled, as not landed");
+  K.notLanded(row, "c9");
+  assert.deepEqual(row.sent, ["c1", "c2"], "a send it does not hold changes nothing");
+  const one: { ct: string; sent?: string[] } = { ct: "c1", sent: ["c1"] };
+  K.notLanded(one, "c1");
+  assert.equal("sent" in one, false, "none left: no list");
+  const v = readFileSync(new URL("../src/core/vault.ts", import.meta.url), "utf8");
+  assert.match(v, /for \(const r of stale\.values\(\)\) for \(const row of new Set\(\[r, outbox\.get\(r\.id\)\]\)\) if \(row\) notLanded\(row, r\.ct\);/, "flush settles it before the merge");
+});
 for (const [name, fn] of tests) {
   try { await fn(); console.log("ok  ", name); }
   catch (e) { failed++; console.log("FAIL", name, "|", (e as Error).message.split("\n")[0]); }

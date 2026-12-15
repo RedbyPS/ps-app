@@ -6,7 +6,9 @@
 //  - when the Reply button shows (PS on the Mac, the developer's account, an email PS can answer);
 //  - the card id a Reply or a lead's Done carries to the main page (the same ids the pop up cards use).
 // Nothing here sends. Reply only opens the panel; the developer writes the words and presses Send himself (hard rule 7).
-import type { LeadCard } from "./leadcards";
+import { kindOpts, leadCards, type IRep, type LeadCard } from "./leadcards.ts";
+import { QUIET_DAYS, cleanBy, replyKind, senderKey, type MailKindBy, type MailKindState, type ReplyLike } from "./mailkind.ts";
+import type { LeadCardState } from "./model";
 
 /** One email in the Tab list's email panel. */
 export interface MailRow {
@@ -23,6 +25,11 @@ export interface MailRow {
   /** Open: the Gmail thread, or the email in Instantly's Unibox. */
   url: string;
   count: number;
+  /** PS 1.89 human or automated (core/mailkind.ts): a machine sent it, so it sits in the quieter list. from: the sender, for
+   *  "This is a person". by: who decided (the row's small print). */
+  auto?: boolean;
+  from?: string;
+  by?: MailKindBy;
 }
 
 /** A lead reply as the overlay mirror carries it (small: no feed, no other replies). */
@@ -69,7 +76,29 @@ export function leadRows(cards: LeadCard[], max = 6): LeadRow[] {
     preview: c.body,
     at: c.at,
     url: c.url,
+    ...(c.kind === "auto" ? { auto: true, ...(c.from ? { from: c.from } : {}), ...(c.kindBy ? { by: c.kindBy } : {}) } : {}),   // only a quiet row carries more
   }));
+}
+/** PS 1.89: the lead rows of both lists, people first, then the quieter list (each row says which with `auto`). */
+export function leadRowsBoth(feed: { replies?: IRep[]; sent?: IRep[] } | null | undefined, st: { leadCards?: LeadCardState; mailKind?: MailKindState; mailKindOff?: boolean },
+  now = Date.now(), max = 6): LeadRow[] {
+  return [...leadRows(leadCards(feed, st.leadCards, now, 20, kindOpts(st)), max), ...leadRows(leadCards(feed, st.leadCards, now, 20, kindOpts(st, { want: "auto" })), max)];
+}
+/** PS 1.89: how many lead replies each list holds in all (the rows above stop at six each). */
+export function leadCounts(feed: { replies?: IRep[]; sent?: IRep[] } | null | undefined, st: { leadCards?: LeadCardState; mailKind?: MailKindState; mailKindOff?: boolean },
+  now = Date.now()): { people: number; quiet: number } {
+  return { people: leadCards(feed, st.leadCards, now, 20, kindOpts(st)).length, quiet: leadCards(feed, st.leadCards, now, 20, kindOpts(st, { want: "auto" })).length };
+}
+/** PS 1.89: the panel's Gmail emails by who wrote them. people: as before. quiet: a machine's, for a week; older ones leave by themselves. */
+export function splitReplies<T extends { data: ReplyLike & { date: string } }>(open: readonly T[], mk: MailKindState | undefined, on: boolean, now = Date.now()): { people: T[]; quiet: (T & { by: MailKindBy })[] } {
+  const people: T[] = [], quiet: (T & { by: MailKindBy })[] = [];
+  const oldest = new Date(now - QUIET_DAYS * 864e5).toISOString();
+  for (const r of open) {
+    const k = replyKind(r.data, mk, on);
+    if (k.kind === "human") people.push(r);
+    else if (r.data.date >= oldest) quiet.push({ ...r, by: k.kindBy });
+  }
+  return { people, quiet };
 }
 
 /** The overlay mirror's lead rows, checked (the main page sends them; anything odd is dropped). */
@@ -77,14 +106,18 @@ export function cleanLeadRows(v: unknown, max = 6): LeadRow[] {
   if (!Array.isArray(v)) return [];
   const str = (x: unknown, n: number) => (typeof x === "string" ? x.slice(0, n) : "");
   const out: LeadRow[] = [];
+  let people = 0, quiet = 0;   // PS 1.89: six of each list (people, and the quieter list)
   for (const r of v) {
     if (!r || typeof r !== "object") continue;
     const o = r as Record<string, unknown>;
     const cardId = cleanReplyCardId(o.cardId);
     const url = str(o.url, 400);
     if (!cardId || !cardId.startsWith("n:") || !/^https:\/\/app\.instantly\.ai\//.test(url) || !str(o.at, 40)) continue;
-    out.push({ cardId, who: str(o.who, 80) || "A lead", company: str(o.company, 120) || null, subject: str(o.subject, 200), preview: str(o.preview, 600), at: str(o.at, 40), url });
-    if (out.length >= max) break;
+    const auto = o.auto === true, from = senderKey(str(o.from, 254)), by = cleanBy(o.by);
+    if (auto ? quiet >= max : people >= max) continue;
+    if (auto) quiet++; else people++;
+    out.push({ cardId, who: str(o.who, 80) || "A lead", company: str(o.company, 120) || null, subject: str(o.subject, 200), preview: str(o.preview, 600), at: str(o.at, 40), url,
+      ...(auto ? { auto: true, ...(from ? { from } : {}), ...(by ? { by } : {}) } : {}) });
   }
   return out;
 }

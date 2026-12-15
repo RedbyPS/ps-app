@@ -72,9 +72,10 @@ Read before the first run:
 - **Without `NO_INSTALL=1`, `build.sh` installs into `/Applications`**, moving any installed PS to the Trash and
   replacing it. If you also use the downloaded PS, always build with `NO_INSTALL=1` and quit the downloaded PS
   before opening yours: only one PS runs at a time (a second one quits at once).
-- **The middle click helper's folder is not in the repo.** `build.sh` builds "PS Middle Click.app" from a sibling
-  folder `../middle-click` (or `PS_MIDDLECLICK_DIR`). Since V1.58, without it the build carries on, prints a
-  WARNING and makes PS without the Force Touch middle click helper (that one feature then cannot start).
+- **Force Touch middle click is inside PS (V1.90).** `mac/Sources/MiddleClick*.swift` runs it in the PS process
+  under PS's own Accessibility permission. `build.sh` builds no "PS Middle Click.app" and reads neither
+  `mac/middle-click/` nor `../middle-click` (`PS_MIDDLECLICK_DIR` is ignored). `mac/middle-click/` is only the source of
+  the separate PSMiddleClicker app. Older versions (V1.89 and before) still built that helper from it.
 - **Signing.** With no signing keychain in `mac/signing/` the build signs ad hoc and says so. Ad hoc means macOS asks
   for Accessibility again after every rebuild. For a stable identity, make your own self signed code signing
   certificate (`mac/signing/cert.cnf` shows the settings) and point `build.sh` at it in a private change. Never

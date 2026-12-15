@@ -169,7 +169,7 @@ ok("the main page opens the panel for a checked id, dismisses only n: ids on Don
   const s = src("src/ps.ts");
   assert.match(s, /const id = cleanReplyCardId\(patch\.replyOpen\); if \(id\) openReplyFor\(id\);/);
   assert.match(s, /cleanReplyCardId\(patch\.leadDone\); if \(id && id\.startsWith\("n:"\)\) mailCardMessage/);
-  assert.match(s, /const leads = unlocked && mailOnSnap\(s\) \? leadRows\(/);
+  assert.match(s, /const leads = unlocked && mailOnSnap\(s\) \? leadRowsBoth\(/);
   assert.match(s, /setLeadMirror\(st\.unlocked \? st\.leads : null\)/);
 });
 ok("the card's Reply and the panel's Reply go the same way, and nothing in it sends", () => {

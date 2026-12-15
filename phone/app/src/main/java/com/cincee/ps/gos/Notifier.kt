@@ -94,7 +94,10 @@ object Notifier {
     /** A card from the page: {id, rev, tone, title, sub, body, url, discreetText}. Off the main thread (the
      *  bridge thread, or the work thread for the shell's own call alarms): it reads and writes the ledger
      *  and asks the system what is in the shade. */
-    fun card(c: Context, card: JSONObject) {
+    /** PS 1.89 taps189: `owner` is the account whose vault sent the card; its Dismiss, Remind and Mark done carry it. */
+    /** fix2 (Astra M5): the revision a card's notification shows (the email, the message), bound into its actions. */
+    private fun revOf(card: JSONObject): String? = card.optString("rev").takeIf { it.isNotBlank() && it != "null" }?.take(400)
+    fun card(c: Context, card: JSONObject, owner: String? = WebHost.ownerAccount) {
         if (!can(c)) return
         val id = card.optString("id").take(40).ifEmpty { return }
         if (id.startsWith("ms:") && MeetingReminders.ownsUpcoming) return
@@ -114,8 +117,8 @@ object Notifier {
             if (act == NoteLedger.Act.SKIP) return
             act == NoteLedger.Act.UPDATE
         } else true
-        if (id.startsWith("c:")) return chat(c, id, card, quiet)
-        if (id.startsWith("g:")) return squad(c, id, card, quiet)
+        if (id.startsWith("c:")) return chat(c, id, card, quiet, owner)
+        if (id.startsWith("g:")) return squad(c, id, card, quiet, owner)
         // "n:" an Instantly reply from a lead (src/core/leadcards.ts): like a client email, Remind me in and Dismiss.
         val lead = id.startsWith("n:")
         val mail = id.startsWith("m:") || lead
@@ -147,13 +150,13 @@ object Notifier {
         // Swiped away (or Clear all) = Dismiss, on every device, as on the Mac's stack and the chat cards. Without
         // it a swipe only left this shade: the vault never heard, the Mac kept the card, and the next revision of it
         // (a remind coming due) brought it back here too (3 Nov 2026).
-        if (NoteLedger.swipeDismisses(id)) b.setDeleteIntent(Receivers.cardAction(c, id, "dismiss"))
+        if (NoteLedger.swipeDismisses(id)) b.setDeleteIntent(Receivers.cardAction(c, id, "dismiss", owner, rev = revOf(card)))
         card.optString("callAt").takeIf { it.isNotBlank() && it != "null" }?.let { at ->
             runCatching { java.time.Instant.parse(at).toEpochMilli() }.getOrNull()?.let { b.setWhen(it).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true) }
         }
         // "Remind me in 15 mins": the card goes away on every device and comes back then (Reminds below).
-        if (mail) b.addAction(Notification.Action.Builder(null, "Remind me in 15 mins", Receivers.cardAction(c, id, "remind")).build())
-        if (mail) b.addAction(Notification.Action.Builder(null, "Dismiss", Receivers.cardAction(c, id, "dismiss")).build())
+        if (mail) b.addAction(Notification.Action.Builder(null, "Remind me in 15 mins", Receivers.cardAction(c, id, "remind", owner, rev = revOf(card))).build())
+        if (mail) b.addAction(Notification.Action.Builder(null, "Dismiss", Receivers.cardAction(c, id, "dismiss", owner, rev = revOf(card))).build())
         // Join (a call link) and Open (the Gmail thread) open in their own apps. Opening is not sending.
         for ((k, label) in listOf("join" to "Join", "url" to "Open")) {
             val u = card.optString(k)
@@ -166,7 +169,8 @@ object Notifier {
     /** A G Squad message (PS 1.60): the sender's name and the words only behind the unlock, "New G Squad message" on the lock screen
      *  (no words, no name). Open and Reply both open the G Squad chat, where the box is; a swipe or Dismiss is the Dismiss on every
      *  device (the page saves a "seen up to here" mark). The page already holds the card back while Do Not Disturb is on. */
-    private fun squad(c: Context, id: String, card: JSONObject, quiet: Boolean) {
+    private fun squad(c: Context, id: String, card: JSONObject, quiet: Boolean, owner: String?) {
+        val at = card.optString("at").takeIf { it.isNotBlank() && it != "null" }
         val discreet = card.optString("discreetText").ifEmpty { "New G Squad message" }
         val title = if (Ays.inMeeting) discreet else card.optString("title")
         val text = if (Ays.inMeeting) "" else card.optString("body").takeIf { it != "null" } ?: ""
@@ -179,10 +183,10 @@ object Notifier {
             .setOnlyAlertOnce(quiet).setAutoCancel(true).setCategory(Notification.CATEGORY_MESSAGE)
             .setContentIntent(openIntent(c, "gsquad", nid(id)))
             .setGroup("squad")
-            .setDeleteIntent(Receivers.cardAction(c, id, "dismiss"))
+            .setDeleteIntent(Receivers.cardAction(c, id, "dismiss", owner, at, revOf(card)))
         b.addAction(Notification.Action.Builder(null, "Open", openIntent(c, "gsquad", nid(id + "open"))).build())
         b.addAction(Notification.Action.Builder(null, "Reply", openIntent(c, "gsquad", nid(id + "reply"))).build())
-        b.addAction(Notification.Action.Builder(null, "Dismiss", Receivers.cardAction(c, id, "dismiss")).build())
+        b.addAction(Notification.Action.Builder(null, "Dismiss", Receivers.cardAction(c, id, "dismiss", owner, at, revOf(card))).build())
         c.getSystemService(NotificationManager::class.java).notify(id, nid(id), b.build())
         timing(quiet)
     }
@@ -193,7 +197,7 @@ object Notifier {
         if (!quiet && at > 0 && ms < 120_000) Plog.i("live: notification shown $ms ms after the signal")
     }
     /** A Claude Code chat finished (src/core/chatdone.ts): its name, Dismiss clears it on the Mac too. */
-    private fun chat(c: Context, id: String, card: JSONObject, quiet: Boolean) {
+    private fun chat(c: Context, id: String, card: JSONObject, quiet: Boolean, owner: String?) {
         val name = if (Ays.inMeeting) "A Claude chat finished" else card.optString("title")
         val pub = Notification.Builder(c, CHATS).setSmallIcon(R.drawable.ic_stat_ps).setContentTitle("A Claude chat finished").setColor(Color.parseColor("#D97757")).build()
         val b = Notification.Builder(c, CHATS)
@@ -207,13 +211,13 @@ object Notifier {
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_STATUS)
             .setContentIntent(openIntent(c, "list", nid(id)))
-            .setDeleteIntent(Receivers.cardAction(c, id, "dismiss"))
+            .setDeleteIntent(Receivers.cardAction(c, id, "dismiss", owner, rev = revOf(card)))
             .setGroup("chats")
-            .addAction(Notification.Action.Builder(null, "Dismiss", Receivers.cardAction(c, id, "dismiss")).build())
+            .addAction(Notification.Action.Builder(null, "Dismiss", Receivers.cardAction(c, id, "dismiss", owner, rev = revOf(card))).build())
         // PS 1.74: a message from an AI tied to a task has Mark done too (MarkDone.kt), first.
         if (MarkDone.shows(id, card.optBoolean("markDone", false)))
-            b.setActions(Notification.Action.Builder(null, MarkDone.LABEL, Receivers.cardAction(c, id, MarkDone.ACTION)).build(),
-                Notification.Action.Builder(null, "Dismiss", Receivers.cardAction(c, id, "dismiss")).build())
+            b.setActions(Notification.Action.Builder(null, MarkDone.LABEL, Receivers.cardAction(c, id, MarkDone.ACTION, owner, rev = revOf(card))).build(),
+                Notification.Action.Builder(null, "Dismiss", Receivers.cardAction(c, id, "dismiss", owner, rev = revOf(card))).build())
         var at = System.currentTimeMillis()
         card.optString("at").takeIf { it.isNotBlank() && it != "null" }?.let { s ->
             runCatching { java.time.Instant.parse(s).toEpochMilli() }.getOrNull()?.let { at = it; b.setWhen(it).setShowWhen(true) }

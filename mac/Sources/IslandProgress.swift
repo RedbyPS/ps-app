@@ -276,6 +276,8 @@ final class IslandProgress {
     else { check() }
     BedCheck.shared.protectedChanged()   // PS 1.87: the bedtime check-in on the same stage
     LullIsland.shared.protectedChanged()   // PS 1.88: the Sleep chooser and the wake card on the same stage
+    RestartNotice.shared.protectedChanged()   // PS 1.89: the restart notice on the same stage (it comes back after)
+    OrbChoice.shared.protectedChanged()   // PS 1.90: the Dynamic Orb's one time choice on the same stage (it comes back after)
     IslandCheckIn.shared.protectedChanged()   // and the stage itself, whatever is on it: gone at once
   }
 

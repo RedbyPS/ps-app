@@ -121,7 +121,18 @@ function fakeServer(net: { onLine: boolean }, people: Person[]) {
     if (table.startsWith("rpc/")) return done(json(200, null));
     if (table === "user_keys") { const p = people.find((x) => x.user === user); return out(method === "GET" && p ? [p.keys] : []); }
     if (table === "records") {
-      if (method === "POST" && s.refuse?.(user)) return done(json(403, { code: "42501", details: null, hint: null, message: "new row violates row-level security policy for table \"records\"" }));
+      if ((method === "POST" || method === "PATCH") && s.refuse?.(user)) return done(json(403, { code: "42501", details: null, hint: null, message: "new row violates row-level security policy for table \"records\"" }));
+      // PostgREST: an update with filters (PS 1.89 review 2 High 1, core/vault.ts flush): only a row matching every filter changes.
+      if (method === "PATCH") {
+        const id = (url.searchParams.get("id") || "").replace(/^eq\./, ""), at = (url.searchParams.get("updated_at") || "").replace(/^eq\./, "");
+        const b = JSON.parse(String(init.body)) as Record<string, unknown>;
+        const old = s.records.get(id);
+        if (!old || old.author_id !== user || (at && old.updated_at !== at)) return out([]);
+        const row = { ...old, ct: b.ct, deleted: b.deleted, updated_at: new Date(Date.now() + s.records.size).toISOString() };
+        s.records.set(id, row);
+        const { ct: _ct, ...shown } = row;
+        return out([shown]);
+      }
       if (method === "POST") {
         const skip = (h.get("Prefer") || "").includes("resolution=ignore-duplicates");
         const list = JSON.parse(String(init.body)) as Record<string, unknown>[];
@@ -261,7 +272,8 @@ await check("r8 3: a refusal answered for the previous unlock of the same accoun
   const before = m.srv.log.length;
   await p.v.put("todo", { title: "Fictional task, edited after reopening", due: null, type: "once" }, { id, ws: null });
   await wait(800);
-  const sent = m.srv.log.slice(before).filter((x) => x.method === "POST" && x.path.endsWith("/records") && x.user === A && x.body.includes(id));
+  // PS 1.89 review 2 High 1: a record the server has goes up as a conditional update, its id in the address.
+  const sent = m.srv.log.slice(before).filter((x) => x.path.endsWith("/records") && x.user === A && ((x.method === "POST" && x.body.includes(id)) || (x.method === "PATCH" && x.query.includes(id))));
   assert.ok(sent.length > 0, "the edit made in the new unlock was not uploaded (held by the old unlock's refusal)");
   assert.equal(p.v.vaultStore.get().pendingCount, 0, "a row still waits in the outbox");
   assert.equal(p.v.vaultStore.get().syncError, null, "the old unlock's refusal is shown in the new unlock");

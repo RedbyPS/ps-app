@@ -13,6 +13,7 @@
 import type { ClientRec, Doc, Reply, Settings } from "./model";
 import { firstSentences, gmailThreadLink, replierName } from "./mail.ts";
 import { mailRulesOf, mailVerdict, ownAccounts, type MailRules } from "./mailrules.ts";
+import { QUIET_DAYS, cleanHints, mailKindOf, mailKindOnOf, mergeReplyKind, replyKey, replyKind, rulesKind, type KindLookup, type MailKind, type MailKindBy } from "./mailkind.ts";
 
 export interface MailCard {
   id: string;           // "m:" + the reply record id (at most 40 characters)
@@ -26,7 +27,15 @@ export interface MailCard {
   client: boolean;      // a client's email (false: a sender on the developer's "Always notify me" list)
   from?: string;        // V1.43: the sender, so a focus mode's "always gets through" people can come through
   fromName?: string | null;
+  // PS 1.89 human or automated (core/mailkind.ts): who wrote it and who decided; check: the Mac's check is still to come.
+  kind: MailKind; kindBy: MailKindBy; kindAt: number; check: boolean;
+  key: string;          // the email the kind is for ("m:" and its Message-ID): the Mac's check and its result carry it
+  subject: string;      // what that check reads: the subject and the opening already in the vault
+  opening: string;
+  rules: MailKind;      // the rules' own answer
 }
+/** PS 1.89: whose list to make: the people (as always), the quieter list, or both. local: the Mac's own answers of this run. */
+export interface MailCardOpts { want?: MailKind | "all"; local?: KindLookup }
 
 /** The lists that came with these records: every settings record joined entry by entry (core/mailrules.ts mailRulesOf).
  *  PS 1.83: it used to read the newest settings copy only, so a small second record saved by a device before its first
@@ -74,9 +83,15 @@ export function mergeReply(a: Reply, b: Reply): Reply {
   const base = (b.date || "") > (a.date || "") ? b : a;
   const seenAt = [a.seenAt, b.seenAt].filter((v): v is string => !!v).sort().pop();
   const rem = [a, b].filter((r) => r.remindAt && r.remindFor).sort((x, y) => x.remindAt!.localeCompare(y.remindAt!)).pop();
-  const out: Reply = { ...base };
+  let out: Reply = { ...base };
   if (seenAt) out.seenAt = seenAt;
   if (rem) { out.remindAt = rem.remindAt; out.remindFor = rem.remindFor; }
+  // PS 1.89 (core/mailkind.ts): the Mac's result for the newer email holds whichever copy has it, and so do its header marks.
+  out = mergeReplyKind(out, a, b);
+  if (!cleanHints(out.hintsFor === out.lastKey ? out.hints : null)) {
+    const other = base === a ? b : a;
+    if (other.hintsFor && other.hintsFor === out.lastKey && cleanHints(other.hints)) { out.hints = other.hints; out.hintsFor = other.hintsFor; }
+  }
   return out;
 }
 
@@ -102,14 +117,20 @@ export function groupReplies(docs: Iterable<Doc<unknown>>): ReplyGroup[] {
 }
 
 /** The cards still waiting for a Dismiss and not reminded for later, newest first (at most `max`). */
-export function mailCards(docs: Iterable<Doc<unknown>>, since: string | null | undefined, max = 20, now = Date.now()): MailCard[] {
+export function mailCards(docs: Iterable<Doc<unknown>>, since: string | null | undefined, max = 20, now = Date.now(), o: MailCardOpts = {}): MailCard[] {
   const all = [...docs];
   const clients = new Map(all.filter((d) => d.kind === "client").map((d) => [d.id, d as Doc<ClientRec>]));
   const rules = rulesIn(all), own = ownAccounts(all);
+  // PS 1.89 (core/mailkind.ts): only emails a person wrote, unless the quieter list (or both) is asked for.
+  const settings = all.filter((d) => d.kind === "settings");
+  const mk = mailKindOf(settings as Doc<{ mailKind?: unknown }>[]), on = mailKindOnOf(settings as Doc<{ mailKindOff?: unknown }>[]);
+  const want = o.want ?? "human";
+  const oldest = new Date(now - QUIET_DAYS * 864e5).toISOString();
   // One card per thread, however many records it has (core/maildedupe.ts): the winner's id, the joined Dismiss and Remind.
   return groupReplies(all)
     .filter((g) => isUnseen(g.merged, since) && !isReminding(g.merged, now) && pops(g.merged, rules, own))
-    .map((g) => ({ id: g.id, data: g.merged }))
+    .map((g) => ({ id: g.id, data: g.merged, k: replyKind(g.merged, mk, on, o.local) }))
+    .filter((r) => want === "all" || (r.k.kind === want && (want !== "auto" || r.data.date >= oldest)))
     .sort((a, b) => b.data.date.localeCompare(a.data.date))
     .slice(0, max)
     .map((r) => {
@@ -124,6 +145,9 @@ export function mailCards(docs: Iterable<Doc<unknown>>, since: string | null | u
         rev: `${r.data.lastKey || r.data.date}|${r.data.remindAt && r.data.remindFor === r.data.date ? r.data.remindAt : ""}`,   // the email's Message-ID, never a time of its own
         client: !!r.data.clientId,
         from: r.data.from, fromName: r.data.fromName ?? null,
+        kind: r.k.kind, kindBy: r.k.kindBy, kindAt: r.k.kindAt, check: !r.k.final, key: `m:${replyKey(r.data)}`.slice(0, 260),
+        subject: r.data.subject || "", opening: (r.data.opening || r.data.snippet || "").slice(0, 600),
+        rules: rulesKind({ from: r.data.from, subject: r.data.subject, opening: r.data.opening || r.data.snippet, hints: r.data.hintsFor && r.data.hintsFor === r.data.lastKey ? r.data.hints : undefined }).kind,
       };
     });
 }

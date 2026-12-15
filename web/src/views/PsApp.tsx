@@ -154,6 +154,9 @@ export function PsOverlay() {
     taskMapActions.replyInline = async (cardId, text, id) => psPost({ type: "looks", patch: { replyInline: { cardId, text, id } } });
     taskMapActions.leadDone = async (cardId) => psPost({ type: "looks", patch: { leadDone: cardId } });
     taskMapActions.dismissEmails = async (at) => psPost({ type: "looks", patch: { dismissEmailPanelAt: at } });
+    // PS 1.89 human or automated (core/mailkind.ts): the main window saves the quieter list's "This is a person" and Clear.
+    taskMapActions.mailPerson = async (from, person) => psPost({ type: "looks", patch: { mailPerson: { from, person } } });
+    taskMapActions.quietClear = async (at) => psPost({ type: "looks", patch: { quietClearAt: at } });
     // WhatsApp in the same panel: the main window holds the vault and the session, and runs it (src/ps.ts).
     taskMapActions.waSend = async (chatId, text) => psPost({ type: "looks", patch: { waOp: { op: "send", chatId, text } } });
     taskMapActions.waTemplate = async (chatId, name, language) => psPost({ type: "looks", patch: { waOp: { op: "template", chatId, name, language } } });

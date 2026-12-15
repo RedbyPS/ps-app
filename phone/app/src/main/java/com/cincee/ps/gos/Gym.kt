@@ -62,6 +62,12 @@ import java.util.concurrent.Executors
  * the alarm's own title, words, stop button and colours. One ring at a time: a new one takes over and the one it
  * replaces leaves a missed notice. An alarm's Acknowledge goes to the page as the reminder's {type:"remAct"} done
  * for that day, so the Mac's card goes too; the Mac's Acknowledge takes it out of the plan, which ends it here.
+ *
+ * PS 1.89 taps189: every plan names the account whose vault made it ("owner"). Each notification, Later wait and ring
+ * keeps the owner it was made for (in its action's identity and extras, and "ringOwner" for the ring), the days and
+ * alarms acknowledged here are kept per owner, and an answer is kept on disk for that owner only (Taps.kt). A plan
+ * from another account takes the old account's notifications and ring away; an answer that still comes from one of
+ * them (an alarm's, which needs that account's plan) is refused quietly. A Yes for the gym is kept for its own account.
  */
 object Gym {
     const val NOTE = "gym"
@@ -87,9 +93,18 @@ object Gym {
     private fun sp(c: Context) = c.getSharedPreferences("gym", Context.MODE_PRIVATE)
     fun plan(c: Context): GymPlan? = GymClock.parse(sp(c).getString("plan", null))
     private fun fired(c: Context): Set<String> = sp(c).getStringSet("fired", emptySet())!!.toSet()
-    internal fun local(c: Context): Set<String> = sp(c).getStringSet("acked", emptySet())!!.toSet()
-    /** Alarms acknowledged on this phone ("<id>:<day>"), until the page's plan says so too. */
-    internal fun alarmLocal(c: Context): Set<String> = sp(c).getStringSet("alarmAcked", emptySet())!!.toSet()
+    /** PS 1.89 taps189: the account whose vault sent the plan (null: none known yet). */
+    internal fun planOwner(c: Context): String? = TapOwner.of(sp(c).getString("owner", null))
+    private fun ringOwner(c: Context): String? = TapOwner.of(sp(c).getString("ringOwner", null))
+    /** Days acknowledged on this phone, the plan's own owner's only ("<owner>|<day>" on disk; taps189). */
+    internal fun local(c: Context): Set<String> = own(c, "acked")
+    /** Alarms acknowledged on this phone ("<id>:<day>"), until the page's plan says so too; the plan's own owner's only. */
+    internal fun alarmLocal(c: Context): Set<String> = own(c, "alarmAcked")
+    private fun own(c: Context, k: String): Set<String> {
+        val all = sp(c).getStringSet(k, emptySet())!!.toSet()
+        val o = planOwner(c)
+        return if (o == null) all.filterNot { '|' in it }.toSet() else TapOwner.keysOf(all, o)
+    }
     fun ring(c: Context): GymRing? = sp(c).getString("ringDay", null)?.let {
         GymRing(it, sp(c).getLong("ringAt", 0), sp(c).getLong("ringStart", 0), sp(c).getLong("snoozeAt", 0), sp(c).getString("ringKey", null) ?: GymClock.GYM)
     }
@@ -111,11 +126,22 @@ object Gym {
     // ---------- from the page ----------
     fun setPlan(c: Context, j: JSONObject) = work {
         val p = runCatching { GymClock.from(j) }.getOrNull() ?: return@work
-        // Days the vault knows are acknowledged no longer need this phone's own copy.
-        val keep = local(c).filter { it !in p.acked && it >= GymClock.minusDay(today()) }.toSet()
-        val keepAlarms = alarmLocal(c).filter { it.takeLast(10) >= GymClock.minusDay(today()) }.toSet()
-        val forgotten = GymClock.forgetMoved(plan(c), p, fired(c))
-        sp(c).edit().putStringSet("fired", forgotten).putString("plan", GymClock.toJson(p).toString()).putStringSet("acked", keep).putStringSet("alarmAcked", keepAlarms).apply()
+        // PS 1.89 taps189: whose plan. Another account's plan takes the old one's notifications and ring away, and starts its
+        // own steps afresh. fix2 (Astra M7): what this phone kept before 1.89 (no owner) is never given to an account.
+        val was = planOwner(c)
+        val owner = TapOwner.of(if (j.isNull("account")) null else j.optString("account")) ?: was
+        val switched = was != null && owner != was
+        if (switched) leaveOwner(c)
+        val acked = sp(c).getStringSet("acked", emptySet())!!.toSet()
+        val alarmAcked = sp(c).getStringSet("alarmAcked", emptySet())!!.toSet()
+        // Days the vault knows are acknowledged no longer need this phone's own copy (this owner's; another owner's stay
+        // until their day is past).
+        val oldest = GymClock.minusDay(today())
+        val keep = TapOwner.keepLocal(acked, owner, { it < oldest }, { it in p.acked })
+        val keepAlarms = TapOwner.keepLocal(alarmAcked, owner, { it.takeLast(10) < oldest })
+        val forgotten = if (switched) emptySet() else GymClock.forgetMoved(plan(c), p, fired(c))
+        sp(c).edit().putStringSet("fired", forgotten).putString("plan", GymClock.toJson(p).toString()).putStringSet("acked", keep).putStringSet("alarmAcked", keepAlarms)
+            .putString("owner", owner).apply()
         // 1.60: a reminder or missed notice up for a gym time the saved settings no longer have (moved from morning to
         // night, a day switched off) goes away; the ring and the next alarm are re-worked by check() below.
         sp(c).getString("noteDay", null)?.let { d -> if (d in p.acked || !p.on || !GymClock.planHas(p, d, sp(c).getLong("noteAt", 0))) cancelNote(c) }
@@ -146,7 +172,7 @@ object Gym {
             hush && r != null && LullClock.hushesRing(r.key) && state in setOf(RingNow.RINGING, RingNow.SNOOZED, RingNow.AGAIN, RingNow.MISSED) -> {
                 Plog.i("gym: ring stopped, a Lullaby sleep is open"); endRing(c); hushed(c, r)
             }
-            state == RingNow.MISSED -> { Plog.i("gym: rang 10 minutes unanswered, missed"); val a = ringAlarm(c); endRing(c); missed(c, r!!, a) }
+            state == RingNow.MISSED -> { Plog.i("gym: rang 10 minutes unanswered, missed"); val a = ringAlarm(c); val ro = ringOwner(c); endRing(c); missed(c, r!!, a, owner = ro ?: planOwner(c)) }
             state == RingNow.AGAIN -> { Plog.i("gym: Later is up, ringing again"); startRing(c, GymClock.again(r!!, now)) }
             else -> {}
         }
@@ -201,8 +227,21 @@ object Gym {
     private fun nm(c: Context) = c.getSystemService(NotificationManager::class.java)
     private fun can(c: Context) = c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     const val YES = "Yes, I'm going"
-    private fun ackIntent(c: Context, day: String, key: String = GymClock.GYM) = PendingIntent.getBroadcast(c, Notifier.nid("gymack$key$day"),
-        Intent(c, GymAction::class.java).putExtra("day", day).putExtra("key", key), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    /** taps189: the owner of the plan or ring it answers is in its identity and extras (captured now, when it is made). */
+    private fun ackIntent(c: Context, day: String, key: String = GymClock.GYM, owner: String?) = PendingIntent.getBroadcast(c, Notifier.nid("gymack$key$day"),
+        Intent(c, GymAction::class.java).setData(android.net.Uri.parse(TapOwner.uri(owner, "gym:$key:$day"))).putExtra("day", day).putExtra("key", key).putExtra("owner", owner),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    /** taps189: a plan from another account. What this phone shows for the old one goes, quietly (no missed notice). */
+    private fun leaveOwner(c: Context) {
+        Plog.i("gym: the plan is another account's now, the earlier one's notifications go")
+        val old = plan(c)
+        if (ring(c) != null) endRing(c)
+        cancelNote(c)
+        nm(c).cancel(SNOOZED_ID)
+        old?.alarms?.forEach { nm(c).cancel(missedId("a:${it.id}")) }
+        nm(c).cancel(missedId(GymClock.PRIORITY_BATCH))
+        sp(c).edit().remove("lullDay").remove("lullAt").remove("ringOwner").apply()
+    }
     private fun note(c: Context, s: GymStep, p: GymPlan) {
         if (!can(c)) return
         val item = p.items.firstOrNull { it.day == s.day }
@@ -217,18 +256,18 @@ object Gym {
             .setOnlyAlertOnce(false)
             .setTimeoutAfter(((item?.end?.takeIf { it > 0 } ?: (s.at + 90 * 60_000L)) - System.currentTimeMillis()).coerceAtLeast(60_000L))
             .setContentIntent(Notifier.openIntent(c, "fitness", 3103))
-            .addAction(Notification.Action.Builder(null, YES, ackIntent(c, s.day)).build())
+            .addAction(Notification.Action.Builder(null, YES, ackIntent(c, s.day, owner = planOwner(c))).build())
             .setGroup("gym")
             .build()
-        sp(c).edit().putString("noteDay", s.day).putLong("noteAt", s.at).apply()
+        sp(c).edit().putString("noteDay", s.day).putLong("noteAt", s.at).putString("noteOwner", planOwner(c)).apply()
         nm(c).notify(NOTE_ID, n)
     }
-    private fun cancelNote(c: Context) { nm(c).cancel(NOTE_ID); nm(c).cancel(MISSED_ID); sp(c).edit().remove("noteDay").remove("noteAt").apply() }
+    private fun cancelNote(c: Context) { nm(c).cancel(NOTE_ID); nm(c).cancel(MISSED_ID); sp(c).edit().remove("noteDay").remove("noteAt").remove("noteOwner").apply() }
     private fun missedId(key: String) = if (key == GymClock.GYM) MISSED_ID else Notifier.nid("alarm-missed-$key")
     private fun hm(at: Long) = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalTime().toString().take(5)
 
     /** It rang 10 minutes and nobody answered (or another ring took over): one notification that stays, with its Yes. */
-    private fun missed(c: Context, r: GymRing, a: AlarmItem?, slept: Boolean = false) {
+    private fun missed(c: Context, r: GymRing, a: AlarmItem?, slept: Boolean = false, owner: String? = ringOwner(c) ?: planOwner(c)) {
         if (!can(c)) return
         val alarm = r.key != GymClock.GYM
         val n = Notification.Builder(c, NOTE)
@@ -243,10 +282,10 @@ object Gym {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(Notifier.openIntent(c, if (alarm) "list" else "fitness", 3105))
             // PS 1.73: an alarm that wants its word typed (the Priority 1 alarm) is never stopped by one tap here.
-            .apply { if (!r.priorityBatch && (a == null || a.word.isEmpty())) addAction(Notification.Action.Builder(null, if (alarm) a?.yes ?: "Acknowledge" else YES, ackIntent(c, r.day, r.key)).build()) }
+            .apply { if (!r.priorityBatch && (a == null || a.word.isEmpty())) addAction(Notification.Action.Builder(null, if (alarm) a?.yes ?: "Acknowledge" else YES, ackIntent(c, r.day, r.key, owner)).build()) }
             .setGroup("gym")
             .build()
-        if (!alarm) sp(c).edit().putString("noteDay", r.day).putLong("noteAt", r.at).apply()
+        if (!alarm) sp(c).edit().putString("noteDay", r.day).putLong("noteAt", r.at).putString("noteOwner", owner).apply()
         nm(c).notify(missedId(r.key), n)
     }
     /** PS 1.88 Lullaby: a gym ring the sleep kept quiet, remembered (the newest; one gym ring a day) for afterSleep. */
@@ -260,7 +299,7 @@ object Gym {
         val day = sp(c).getString("lullDay", null) ?: return
         val at = sp(c).getLong("lullAt", 0)
         sp(c).edit().remove("lullDay").remove("lullAt").apply()
-        if (LullClock.missedAfter(p, day, at, local(c))) { Plog.i("gym: missed notice for the ring kept quiet in the sleep"); missed(c, GymRing(day, at, at), null, slept = true) }
+        if (LullClock.missedAfter(p, day, at, local(c))) { Plog.i("gym: missed notice for the ring kept quiet in the sleep"); missed(c, GymRing(day, at, at), null, slept = true, owner = planOwner(c)) }
     }
     private fun colour(hex: String?, def: String) = runCatching { Color.parseColor(hex ?: def) }.getOrDefault(Color.parseColor(def))
 
@@ -273,6 +312,7 @@ object Gym {
             missed(c, old, GymClock.alarmOf(plan(c), old))
         }
         saveRing(c, r)
+        sp(c).edit().putString("ringOwner", planOwner(c)).apply()   // taps189: the ring answers for the plan's owner now
         nm(c).cancel(SNOOZED_ID)
         runCatching { c.startForegroundService(Intent(c, GymRingService::class.java)) }.onFailure {
             // The exact alarm lets PS start the service; if the system refuses anyway, the card and one long buzz still come.
@@ -290,7 +330,7 @@ object Gym {
     }
     /** The ring is over: acknowledged, switched off, or missed. */
     private fun endRing(c: Context) {
-        sp(c).edit().remove("ringDay").remove("ringAt").remove("ringStart").remove("snoozeAt").remove("ringKey").apply()
+        sp(c).edit().remove("ringDay").remove("ringAt").remove("ringStart").remove("snoozeAt").remove("ringKey").remove("ringOwner").apply()
         silence(c)
         nm(c).cancel(SNOOZED_ID)
     }
@@ -311,7 +351,7 @@ object Gym {
             .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true).setOngoing(true)
             .setContentIntent(Notifier.openIntent(c, if (a != null) "list" else "fitness", 3106))
-            .addAction(Notification.Action.Builder(null, a?.yes ?: YES, ackIntent(c, r.day, r.key)).build())
+            .addAction(Notification.Action.Builder(null, a?.yes ?: YES, ackIntent(c, r.day, r.key, ringOwner(c))).build())
             .setGroup("gym").build())
         arm(c)
         refreshAlarmScreens()
@@ -342,25 +382,28 @@ object Gym {
             .setContentIntent(full)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             // PS 1.73: an alarm that wants a word typed (the Priority 1 alarm's "yes") has no stop button here: a tap opens its card.
-            .apply { if (r?.priorityBatch != true && (a == null || a.word.isEmpty())) addAction(Notification.Action.Builder(null, a?.yes ?: YES, ackIntent(c, day, r?.key ?: GymClock.GYM)).build()) }
+            .apply { if (r?.priorityBatch != true && (a == null || a.word.isEmpty())) addAction(Notification.Action.Builder(null, a?.yes ?: YES, ackIntent(c, day, r?.key ?: GymClock.GYM, ringOwner(c))).build()) }
             .apply { if (r?.priorityBatch != true && a?.one != true) addAction(Notification.Action.Builder(null, a?.later ?: "Later", laterIntent(c)).build()) }   // PS 1.73: the P1 alarm has one button
             .build()
     }
     private fun laterIntent(c: Context) = PendingIntent.getBroadcast(c, 3107, Intent(c, GymAction::class.java).putExtra("op", "later"),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    /** Acknowledge (or "Yes, I'm going") on this phone, for the gym or an alarm by its key. */
-    fun ack(c: Context, day: String, key: String, from: String, done: (() -> Unit)? = null) = work(done) {
+    /** Acknowledge (or "Yes, I'm going") on this phone, for the gym or an alarm by its key. `owner`: the account the
+     *  notification was made for (taps189). */
+    fun ack(c: Context, day: String, key: String, from: String, owner: String?, done: (() -> Unit)? = null) = work(done) {
         when {
             key == GymClock.PRIORITY_BATCH -> return@work   // Requires the typed confirmation on its alarm screen.
             key.startsWith("a:") -> {
+                // taps189: an alarm is answered from its own account's plan only; one from an earlier account's notification is refused.
+                if (owner != planOwner(c)) { Plog.i("gym: an answer from an earlier account's notification was refused"); return@work }
                 val active = ring(c)
                 val id = key.removePrefix("a:")
                 val item = plan(c)?.alarms?.firstOrNull { it.id == id && it.day == day }
                 if (item?.word?.isNotEmpty() == true) return@work
-                acknowledgeAlarms(c, listOf(id), day, from, active?.let { it.key == key && it.day == day } == true)
+                acknowledgeAlarms(c, listOf(id), day, from, active?.let { it.key == key && it.day == day } == true, owner)
             }
-            key == GymClock.GYM -> acknowledgeGym(c, day, from)
+            key == GymClock.GYM -> acknowledgeGym(c, day, from, owner)
         }
     }
 
@@ -369,56 +412,57 @@ object Gym {
             refreshAlarmScreens()
             return@work
         }
-        if (expected.key == GymClock.GYM) acknowledgeGym(c, expected.day, "ring")
+        val owner = ringOwner(c)   // taps189: the account the ring was started for
+        // fix2 (Astra High 5): an answer that could not be kept leaves the ring and its card up, to be answered again.
+        if (expected.key == GymClock.GYM) { if (!acknowledgeGym(c, expected.day, "ring", owner)) return@work }
         else {
+            if (owner != planOwner(c)) { refreshAlarmScreens(); return@work }
             val alarms = ringAlarms(c, expected)
             if (alarms.isEmpty() || !alarms.all { GymClock.confirms(it, typed) }) {
                 refreshAlarmScreens()
                 return@work
             }
-            acknowledgeAlarms(c, alarms.map { it.id }, expected.day, "ring", stop = true)
+            if (!acknowledgeAlarms(c, alarms.map { it.id }, expected.day, "ring", stop = true, owner = owner)) return@work
         }
         main.post { done() }
     }
-    /** An alarm's Acknowledge: quiet here at once, then the reminder's "done" for that day in the vault (the Mac's card goes). */
-    private fun acknowledgeAlarms(c: Context, ids: List<String>, day: String, from: String, stop: Boolean) {
-        if (!Regex("""^\d{4}-\d{2}-\d{2}$""").matches(day) || ids.any { !Regex("""^[a-z0-9]{1,16}$""").matches(it) }) return
-        sp(c).edit().putStringSet("alarmAcked", alarmLocal(c) + ids.map { "$it:$day" }).apply()
+    /** An alarm's Acknowledge: the reminder's "done" for that day for every task it answers, kept on disk in ONE checked
+     *  write (fix2, Astra High 5), and only then quiet here (the vault then has it and the Mac's card goes). Not kept: the
+     *  ring, its card and its notices stay, to be answered again. True when it was kept. */
+    private fun acknowledgeAlarms(c: Context, ids: List<String>, day: String, from: String, stop: Boolean, owner: String?): Boolean {
+        if (!Regex("""^\d{4}-\d{2}-\d{2}$""").matches(day) || ids.any { !Regex("""^[a-z0-9]{1,16}$""").matches(it) }) return false
+        val at = System.currentTimeMillis()
+        val actions = ids.map { id ->
+            JSONObject().put("type", "remAct").put("id", id).put("act", "done").put("day", day).put("at", at).put("by", "phone")
+        }
+        // taps189: on disk first (Taps.kt), only to the account the alarm rang for; all of its tasks or none.
+        if (!Taps.keepAll(c, owner, actions)) { Plog.i("gym: an alarm answer was not kept, it stays up ($from)"); refreshAlarmScreens(); return false }
+        sp(c).edit().putStringSet("alarmAcked", sp(c).getStringSet("alarmAcked", emptySet())!! + ids.map { TapOwner.scoped(owner, "$it:$day") }).apply()
         val active = ring(c)
         if (stop) endRing(c)
         ids.forEach { nm(c).cancel(missedId("a:$it")) }
         if (stop && active?.priorityBatch == true) nm(c).cancel(missedId(active.key))
         arm(c)
         Plog.i("gym: ${ids.size} alarm tasks acknowledged ($from)")
-        val at = System.currentTimeMillis()
-        val actions = ids.map { id ->
-            JSONObject().put("type", "remAct").put("id", id).put("act", "done").put("day", day).put("at", at).put("by", "phone")
-        }
-        if (WebHost.unlocked) actions.forEach(WebHost::post)
-        else {
-            // Kept like a reminder's answer (Receivers.flushPending sends it once the page runs), the newest per alarm.
-            val p = c.getSharedPreferences("pending", Context.MODE_PRIVATE)
-            val kept = p.getStringSet("rem", emptySet())!!.filterNot { s -> runCatching { JSONObject(s).optString("id") in ids }.getOrDefault(true) }
-            p.edit().putStringSet("rem", (kept + actions.map(JSONObject::toString)).toSet()).apply()
-            Reminds.saveSoon(c)
-        }
+        if (owner != WebHost.ownerAccount) Reminds.saveSoon(c)
         refreshAlarmScreens()
+        return true
     }
     /** Yes on this phone (the ring card or a notification): quiet here at once, then saved in the vault. */
-    private fun acknowledgeGym(c: Context, day: String, from: String) {
-        if (!Regex("""^\d{4}-\d{2}-\d{2}$""").matches(day)) return
-        sp(c).edit().putStringSet("acked", local(c) + day).apply()
-        ring(c)?.takeIf { it.key == GymClock.GYM && it.day == day }?.let { endRing(c) }
-        cancelNote(c)
+    private fun acknowledgeGym(c: Context, day: String, from: String, owner: String?): Boolean {
+        if (!Regex("""^\d{4}-\d{2}-\d{2}$""").matches(day)) return false
+        // taps189: on disk first, for the account the notification or ring was made for (Taps.kt). fix2 (Astra High 5): not
+        // kept, nothing here changes: the ring, its card and the notification stay, to be answered again.
+        if (!Taps.keep(c, owner, JSONObject().put("type", "gymAck").put("day", day))) { Plog.i("gym: a Yes was not kept, it stays up ($from)"); refreshAlarmScreens(); return false }
+        sp(c).edit().putStringSet("acked", sp(c).getStringSet("acked", emptySet())!! + TapOwner.scoped(owner, day)).apply()
+        // Only what belongs to that same account goes quiet: another account's ring or notice is left as it is.
+        ring(c)?.takeIf { it.key == GymClock.GYM && it.day == day && ringOwner(c) == owner }?.let { endRing(c) }
+        if (sp(c).getString("noteOwner", null).let { it == null || it == owner }) cancelNote(c)
         arm(c)
         Plog.i("gym: acknowledged ($from)")
-        if (WebHost.unlocked) WebHost.post(JSONObject().put("type", "gymAck").put("day", day))
-        else {
-            val p = c.getSharedPreferences("pending", Context.MODE_PRIVATE)
-            p.edit().putStringSet("gym", p.getStringSet("gym", emptySet())!! + day).apply()
-            Reminds.saveSoon(c)   // a background check soon carries it to the vault, so the Mac card goes too
-        }
+        if (owner != WebHost.ownerAccount) Reminds.saveSoon(c)   // a background check soon carries it to the vault, so the Mac card goes too
         refreshAlarmScreens()
+        return true
     }
 
     /** While it rings and the screen is off: one background check when the vault moved (see the header). */
@@ -511,7 +555,7 @@ class GymAction : BroadcastReceiver() {
         } else {
             val day = i.getStringExtra("day") ?: return
             val pending = goAsync()
-            Gym.ack(c.applicationContext, day, i.getStringExtra("key") ?: GymClock.GYM, "notification") { pending.finish() }
+            Gym.ack(c.applicationContext, day, i.getStringExtra("key") ?: GymClock.GYM, "notification", TapOwner.of(i.getStringExtra("owner"))) { pending.finish() }
         }
     }
 }

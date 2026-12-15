@@ -189,7 +189,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   var panel: OverlayPanel!
   var overlay: WKWebView!
   var lastState: String?
-  var vaultUnlocked = false { didSet { if oldValue != vaultUnlocked { SafePeek.shared.refresh(); keepAwake(vaultUnlocked); Second.shared.setUnlocked(vaultUnlocked); Updater.shared.lockChanged() } } }
+  var vaultUnlocked = false { didSet { if oldValue != vaultUnlocked { SafePeek.shared.refresh(); keepAwake(vaultUnlocked); Second.shared.setUnlocked(vaultUnlocked); Updater.shared.lockChanged()
+      if !vaultUnlocked { TimelineReminder.shared.fromPage(["drop": true]); TimelineDesk.shared.fromPage(["cards": [Any]()]) }   // PS 1.90: nothing shows once the vault locks
+    } } }
   private var awaitingMeetingLock = false
   private var meetingBridgeClosing = false
   private var meetingBridgeUnlocked: Bool { vaultUnlocked && !awaitingMeetingLock && !meetingBridgeClosing }
@@ -281,6 +283,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     MacOSWatch.atLaunch(app: self)   // V1.47: the macOS version, and a check after every macOS update (MacOSWatch.swift)
     NoReload.install()     // no "Reload" in any WebKit right click menu (Sources/NoReload.swift, V1.34)
     if !selfTest { TorchLight.restoreLeftover() }   // a brightness the torch left raised when PS last quit (Torch.swift)
+    Carry.shared.launched()   // PS 1.88 carry187: when this Mac first ran 1.88 (Carry.swift; a test copy keeps nothing)
     MouseFeed.selfTest = selfTest
     // Screen fit (V1.40): a self test copy keeps the page at zoom 1 (every area clicks by page coordinates) except in
     // its own area; the live app re-fits when a screen is plugged in, unplugged, rearranged or changes resolution.
@@ -349,6 +352,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       OrbitFeed.shared.protectedChanged()   // the Dynamic Orb: no key is counted and History's search stops at once
       Posture.shared.place(); self?.replyWin.protectedChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Reminders.shared.check(); Toast.shared.protectedChanged(); Island.shared.protectedChanged(); Popup.shared.protectedChanged(); Updater.shared.conditionsChanged(); Soundboard.shared.protectedChanged(); HelperAlert.shared.protectedChanged(); Cake.shared.protectedChanged(); TabBlocked.shared.protectedChanged(); MeetingReminders.shared.contextChanged()
       Orbit.shared.protectedChanged(); OrbitHistory.shared.protectedChanged()   // the Dynamic Orb and its History panel step aside at once (Orbit.swift)
+      TimelineReminder.shared.protectedChanged(); TimelineDesk.shared.refresh()   // PS 1.90 Timeline widgets: never over 1Password or Signal
+      AudioEditHub.shared.gateChanged()   // PS 1.90: an audio editor still waiting to be drawn is cancelled when a protected app comes to the front
     }
     // The Dynamic Orb (Sources/Orbit.swift): the circle with a branch to every running AI chat. Gone while Sleep, Lullaby or
     // Sentry cover the screen; it hears those come and go through the three lines further down.
@@ -384,6 +389,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     LullSystem.shared.start()
     AutoReboot.shared.start()
     Travel.shared.start()   // PS 1.80: after AutoReboot, whose push lays Travel mode's timer over the person's own
+    RestartNotice.shared.psUnlocked = { [weak self] in self?.vaultUnlocked == true }   // PS 1.89: its timer control works only where Security's does
+    RestartNotice.shared.start()   // PS 1.89: "PS restarted your Mac", once, after the helper's own timer restarted it (RestartNotice.swift)
     // V1.49: the restart helper pop up, whenever the helper is not active and auto reboot or Sentry's restart needs it (HelperAlert.swift).
     HelperAlert.shared.start()
     // Screen time (PS > Settings; never chosen: on for everyone but the developer, ScreenTime.swift): totals go to the page, which saves them encrypted.
@@ -456,7 +463,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // "Are you sure" mode (Sources/AreYouSure.swift): a pause card before YouTube or Netflix.
     AreYouSure.shared.onSettings = { [weak self] in self?.sendSettings() }
     AreYouSure.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"])
-    // Force Touch middle click (Sources/MiddleClick.swift): the helper inside PS, its own process.
+    // Force Touch middle click (Sources/MiddleClick.swift): in this process since 1.90, under PS's own Accessibility
+    // permission; on start it retires PS's own old "PS Middle Click" helper (MiddleClickController.swift).
     MiddleClick.shared.onChange = { [weak self] in self?.sendSettings() }
     MiddleClick.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"])
     // AI chat finished cards (Sources/AiDone.swift, V1.53): a card when a Claude Code, Codex, Gemini CLI or Cursor chat
@@ -471,6 +479,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // only, local only. Its switch is in Settings, Mac ({type:"orbit:set"}); the page gets {type:"orbit:state"}.
     OrbitFeed.shared.onState = { [weak self] in self?.sendOrbitState() }
     OrbitFeed.shared.start()
+    OrbChoice.shared.start()   // PS 1.90: the Dynamic Orb on once, then one card asks Keep it on or Turn it off (OrbChoice.swift)
     // Auto approve (Sources/AutoApprove.swift): answers AI tools' permission prompts in AI mode, Sleep mode or always,
     // as the person chose in Settings, Sentry mode (all off by default). Questions always wait. Everyone's.
     AutoApprove.shared.onChange = { [weak self] in self?.sendSettings() }
@@ -643,6 +652,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in if Protected.front { return e }; return (self?.localEsc(e) == true) ? nil : e }
     // PS 1.65 Low power mode (LowPower.swift): the page's answer, macOS Low Power Mode to the page, and the Mac's own feeds.
     LowPower.shared.start { [weak self] j in self?.sendToMain(j) }
+    TimelineReminder.shared.start { [weak self] j in self?.sendToMain(j) }   // PS 1.90 Timeline widgets: asks for the lists on wake, clock and zone changes
     updateTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in if !LowPower.shared.asleep("updates") { self?.checkLocalUpdate() } }
     updateTimer?.tolerance = 3
     // Every 20 s PS itself asks the page for a sync (inbox included), so a task the developer texts lands
@@ -699,6 +709,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     SecureInputWatch.shared.onEnded = { TabWatch.shared.afterSecureInput() }
     SecureInputWatch.shared.onStuck = { SafePeek.shared.secureStuck = $0 }   // V1.44: hold Tab works while it is stuck
     SecureInputWatch.shared.onFront = { SafePeek.shared.secureFrontPID = $0; TabBlocked.shared.evaluate() }
+    SecureInputWatch.shared.onRead = { SafePeek.shared.secureRead(holders: $0); TabBlocked.shared.evaluate() }   // PS 1.90
     TabWatch.shared.onDeaf = { deaf in Popup.shared.update { $0.deaf = deaf } }   // the tap hears nothing (V1.41)
     SecureInputWatch.shared.start()
     // At launch (also the relaunch after an update) it stays quiet while Do Not Disturb holds system notices.
@@ -1210,6 +1221,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if oldValue != shown {
         SafePeek.shared.refresh()
         IslandGhostBar.shared.overlayShown(shown)
+        TimelineDesk.shared.tabList(shown)   // PS 1.90: the map card is the one you see while the list is up (no double)
         if shown {
           Updater.shared.listShown()
           if !selfTest, !Protected.front { restartSpotlightProbe() }
@@ -1236,6 +1248,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     sendToMain(#"{"type":"sync"}"#)
     Popup.shared.hide(giveBack: false)   // the list is up: the "PS app is active" card has done its job
     TabBlocked.shared.listShown()        // PS 1.70: so has the Tab blocked card
+    RestartNotice.shared.tabShown()      // PS 1.89: the first Tab list after a restart PS made (RestartNotice.swift)
     Toast.shared.reveal(true)            // holding Tab shows the meeting cards hidden during a meeting
     shown = true
     if vaultUnlocked { SetupIsland.shared.listShown() }   // V1.58 setup island: "Hold Tab to see your list" done
@@ -1754,6 +1767,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if type == "assist:meeting" && (!fromMain || !vaultUnlocked || Protected.front || PrivateHold.shared.on) { return }
       if AssistService.shared.handle(type, msg, from: message.webView) { return }
     }
+    // PS 1.89 human or automated (MailKind.swift): the main page's check of one new email, only with the vault open. The
+    // answer goes back to that page alone. Nothing shows and nothing takes focus.
+    if type == MailKindWire.check { if fromMain && vaultUnlocked { MailKindService.shared.handle(type, msg) { [weak self] json in self?.sendToMain(json) } }; return }
     if (fromMain || fromOverlay) && type.hasPrefix("voice:") && VoiceCapture.shared.handle(type, msg, from: message.webView) { return }   // PS 1.65 voice capture (VoiceCapture.swift)
     if (fromMain || fromOverlay) && SleepSound.shared.handle(type, msg) { return }
     if (fromMain || fromOverlay) && AlarmListStore.shared.handle(type, msg) { return }   // V1.47 alarm playlists
@@ -1801,6 +1817,23 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       MeetingReminders.shared.remoteDismiss(msg)
     case "meetingKeywordsSaved", "routineSaved", "productivitySaved":
       if message.webView === main && message.frameInfo.isMainFrame && vaultUnlocked && text.utf8.count <= 160 { sendToOverlay(text) }
+    // PS 1.88 carry187 (Carry.swift), the developer's private build only: the main page, unlocked and signed in, asks once for a 1.87 backup in Downloads; the
+    // Tab list gets it. The page says when that file was imported in full: it goes to the Trash.
+    // PS 1.89 keep189 (Astra r5 7): the unlock that asked (sid) travels through the whole offer. The Tab list takes it only
+    // while its own copy is of that same unlock (web core/carry.ts acceptCarry), and the file counts as offered
+    // only when the main page, still in that unlock, says the import screen opened with it ("carry:opened"). A lock,
+    // another account or a reload before that changes nothing here: the file is offered again at the next unlock.
+    case "carry:look" where Carry.shared.enabled && message.webView === main && message.frameInfo.isMainFrame && vaultUnlocked && !selfTest:
+      if let sid = msg["sid"] as? String, CarryCore.validSid(sid) {
+        Carry.shared.look(sid: sid) { [weak self] _, json in
+          guard let self, self.vaultUnlocked else { return }
+          self.sendToOverlay(json)
+        }
+      }
+    case "carry:opened" where Carry.shared.enabled && message.webView === main && message.frameInfo.isMainFrame && vaultUnlocked && !selfTest:
+      if let h = msg["hash"] as? String, let sid = msg["sid"] as? String { Carry.shared.delivered(h, sid: sid) }
+    case "carry:done" where Carry.shared.enabled && message.webView === main && message.frameInfo.isMainFrame && vaultUnlocked && !selfTest:
+      if let h = msg["hash"] as? String, let sid = msg["sid"] as? String { Carry.shared.done(h, sid: sid) }
     case "planTodaySaved":
       if message.webView === main && message.frameInfo.isMainFrame && vaultUnlocked && text.utf8.count <= 320 { sendToOverlay(text) }
     case "meetingReminders:get", "meetingReminders:autoOpen", "meetingReminders:sound":
@@ -2150,6 +2183,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     case "bedCheck" where fromMain:             // PS 1.87 the bedtime check-in on the third snooze of End day now? (BedCheck.swift, src/bedcheck.ts)
       let bs = BedSession.parse(msg)   // PS 1.88: the page session and its drop (BedSessionCore.swift)
       if !BedCheck.shared.testHold { BedCheck.shared.fromPage(msg["card"], sid: bs.sid, drop: bs.drop) }
+    case "tlw:next" where fromMain:             // PS 1.90 Timeline widgets: the Island reminders (TimelineReminder.swift, src/tlwatch.ts)
+      TimelineReminder.shared.fromPage(msg)
+    case "tlw:desk" where fromMain:             // PS 1.90 Timeline widgets: Keep on desktop cards (TimelineDesk.swift)
+      TimelineDesk.shared.fromPage(msg)
     case "lull:open" where fromMain || fromOverlay, "lull:woke" where fromMain || fromOverlay, "lull:close" where fromMain || fromOverlay:   // PS 1.88 Lullaby: the Sleep chooser and the wake card out of the island (LullIsland.swift, src/core/lullaby.ts; Sleep is pressed in the Tab list)
       _ = LullIsland.shared.handle(type, msg)
     case "cardHide" where fromMain:
@@ -2276,6 +2313,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
 
   func applicationWillTerminate(_ n: Notification) {
     AutoApprove.shared.stop(); Sentry.shared.quitting(); LullSystem.shared.quitting(); ScreenTime.shared.save(); RemoteScreen.shared.quit(); Second.shared.quit(); MCEngine.shared.stop()
+    MiddleClick.shared.stop()   // Force Touch middle click: anything held is given back, waited for at most 200 ms
   }
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -2842,6 +2880,9 @@ final class TabWatch {
     // The Dynamic Orb (contract O8): THAT a key went down while a chat app is in front, never which key (OrbitFeed.swift,
     // OrbitKeys.down checks 1Password and Signal first and reads nothing of the event).
     if type == .keyDown { OrbitKeys.down() }
+    // PS 1.90: the recording orb panel closes on Esc through this tap, its only key path (it has no key monitor of its own). The
+    // Esc is not taken: the app in front (or the Tab list's rule below) still gets it. The tap is off while 1Password or Signal is in front.
+    if state == .idle && type == .keyDown && SROrbPanel.upNow && e.getIntegerValueField(.keyboardEventKeycode) == 53 { SROrbPanel.escFromTap() }
     // FAILSAFE (the developer, 16 Oct): whenever the list is up and Tab is not held, Esc closes it,
     // whatever mode it is in (pinned, Keep overlay, Hover mode, typing in it). V1.47: a timed Soundboard play ringing
     // takes the Esc too, whatever app is in front (that one Esc stops it; Soundboard.swift). V1.49: so does the restart
@@ -3213,8 +3254,8 @@ enum SelfTest {
   static var lastAdd: [String: Any]? = nil
   static func run(_ a: App, _ dir: String) {
     setvbuf(stdout, nil, _IONBF, 0)   // every line reaches the log at once, even if the test is stopped
-    // PS_SELFTEST_ONLY=middleclick: the helper inside this PS and the status logic. Native only, no
-    // window is shown and no helper is started (Sources/MiddleClick.swift).
+    // PS_SELFTEST_ONLY=middleclick: no helper inside this PS, the in process marker, and the status logic. Native
+    // only, no window is shown and no tap is started (Sources/MiddleClick.swift).
     if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "middleclick" {
       print(MiddleClick.selfCheck()); print("DONE"); exit(0)
     }
@@ -3246,7 +3287,7 @@ enum SelfTest {
         // Auto reboot: a test copy never registers or talks to the real helper.
         let r = AutoReboot.shared
         print("UNARMED CHECK:", r.helperState == "test" && r.helper.isEmpty ? "ok (test copy: helper never touched)" : "FAIL helper \(r.helperState)", "fileVault=\(r.fileVault)")
-        print(MiddleClick.selfCheck())   // Force Touch middle click helper (Sources/MiddleClick.swift)
+        print(MiddleClick.selfCheck())   // Force Touch middle click, in process (Sources/MiddleClick.swift)
         if MINECRAFT_ENABLED { print(PowerWatch.selfCheck()) }   // Minecraft mode's power out stopwatch, fake power source (Sources/PowerWatch.swift)
         // Auto reload on a new web build: only when the list is down, the developer is not typing in PS, and
         // Remember me can sign him straight back in.

@@ -125,6 +125,8 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private var expired: [String: Double] = [:]
   private static let expiredKey = "notes.expired"
   private var expiredLoaded = false
+  /// PS 1.90: one finished chat, one presentation (DoneOnceCore.swift). Its marks share `expired` (key "done:<id>|<rev>").
+  private var doneOnce = DoneOnce()
 
   /// Where the cards are now: the corner, or hanging from the island (the island stack only).
   private(set) var home: NoteDrop.Home = .corner
@@ -234,6 +236,22 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       stack(!k.inIsland).enqueue(k.json)
     }
   }
+  // PS 1.90 (DoneOnceCore.swift): what the island did with a finished chat's event (Island.swift update, popOrGlow).
+  private func markDone(_ occ: String) { loadExpired(); expired[occ] = Date().timeIntervalSince1970; saveExpired() }
+  /// The island got a chat event it may open for. A done card with its id drawn a moment ago goes back quietly (true: the
+  /// island opens at once instead of waiting for a card).
+  func islandEvent(_ id: String) -> Bool {
+    guard let occ = doneOnce.event(id: id, now: Date().timeIntervalSince1970) else { return false }
+    markDone(occ)
+    retractCard(id)
+    return true
+  }
+  /// The island opened for it: the held card is never drawn, and a resend of it stays away.
+  func islandOpened(_ id: String) { if let occ = doneOnce.opened(id: id, now: Date().timeIntervalSince1970) { markDone(occ) } }
+  /// The island only glowed: the held card is drawn after all.
+  func islandGlowed(_ id: String) { if let h = doneOnce.glowed(id: id) { drawHeld(id, h) } }
+  private func doneDue() { for x in doneOnce.due(now: Date().timeIntervalSince1970) { drawHeld(x.id, x.held) } }
+  private func drawHeld(_ id: String, _ h: DoneOnce.Held) { deliver(h.json, id: id, kind: NoteDrop.kind(id: id, tone: "done"), at: h.cardAt) }
   /// Which stack has this card now (self test and the note's checks): "island", "corner" or nil.
   /// Takes a card down quietly (no answer, no gulp): private mode went on and the card must not stay on screen. The screen recorder (12b) uses it.
   func retractCard(_ id: String) {
@@ -452,6 +470,18 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       card["remind"] = ["start": max(mn, min(mx, f(st))), "step": f(sp), "min": mn, "max": mx]
     }
     guard let data = try? JSONSerialization.data(withJSONObject: card), let json = String(data: data, encoding: .utf8) else { return }
+    // PS 1.90 (DoneOnceCore.swift): a finished chat the island opened for is not drawn as a card too, now or on a resend.
+    if tone == "done" {
+      loadExpired()
+      let occ = DoneOnce.occ(id: id, rev: (c["rev"] as? String).map { String($0.prefix(120)) }, at: card["at"] as? String)
+      if expired[occ] != nil { return }
+      let home = islandThere() && NoteDrop.route(kind: NoteDrop.kind(id: id, tone: tone), island: true, top: Island.shared.model.st.cardsTop)
+      switch doneOnce.card(id: id, occ: occ, json: json, cardAt: card["at"] as? String, home: home, now: Date().timeIntervalSince1970) {
+      case .drop: markDone(occ); return
+      case .hold: DispatchQueue.main.asyncAfter(deadline: .now() + DoneOnce.holdFor + 0.1) { [weak self] in self?.doneDue() }; return
+      case .show: break
+      }
+    }
     deliver(json, id: id, kind: NoteDrop.kind(id: id, tone: tone), at: card["at"] as? String)
     if ["ok", "warn", "bad", "info"].contains(tone) { chimeOther("m:\(id)|\(tone)") }
   }

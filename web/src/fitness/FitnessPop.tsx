@@ -8,6 +8,7 @@ import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState 
 import { createPortal } from "react-dom";
 import { morph } from "../views/DimensionX";
 import { haptic } from "../gos/bridge";
+import { cornerNow } from "../gos/cornerdock";
 import { FitnessApp, ownsBack } from "./FitnessApp";
 import { FitMini } from "./FitMini";
 import { fitPop, useFitPop } from "./pop";
@@ -47,6 +48,7 @@ export function FitnessPop() {
     if (phase === "open") root.dataset.fitLive = "1"; else delete root.dataset.fitLive;
     if (phase === "open") void morph(win.current, rectEl(origin.current), dim.current, "in", MORPH);
     else if (phase === "minning") {
+      cornerNow();   // PS 1.89: the card has just been drawn; the bottom corner gives it its place now, so the window shrinks into the right spot
       void morph(win.current, mini.current, dim.current, "out", MORPH).then(() => setPhase((p) => (p === "minning" ? "min" : p)));
     } else if (phase === "closing") {
       void morph(win.current, rectEl(origin.current), dim.current, "out", MORPH).then(() => setPhase((p) => (p === "closing" ? "closed" : p)));
@@ -95,7 +97,7 @@ export function FitnessPop() {
           </section>
         </div>
       )}
-      {bubble && <FitMini ref={mini} className={`fit-mini-gos${phase === "minning" ? " pre" : early.current ? " early" : ""}`} hidden={phase === "minning"}
+      {bubble && <FitMini ref={mini} corner="gym" className={`fit-mini-gos${phase === "minning" ? " pre" : early.current ? " early" : ""}`} hidden={phase === "minning"}
         onOpen={(el) => { haptic("press"); fitPop.open(el); }} />}
     </>,
     document.body,

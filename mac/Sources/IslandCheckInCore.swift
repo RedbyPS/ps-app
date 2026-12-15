@@ -118,12 +118,14 @@ enum CheckInCore {
 
   // ---------- dismissing ----------
   /// PS 1.88: `lull` the Sleep chooser (LullIsland.swift), `woke` its "You slept for X" card.
-  enum Kind: String { case progress, bed, lull, woke, launch }   // launch: the Dynamic Orb's Unable to launch card (1.88 orbfix)
+  /// PS 1.90 `timeline`: a Timeline widgets reminder ("4 months until Sam and Alex's wedding", TimelineReminder.swift).
+  enum Kind: String { case progress, bed, lull, woke, launch, restart, timeline, orbChoice }   // launch: the Dynamic Orb's Unable to launch card (1.88 orbfix); restart: PS 1.89 the restart notice (RestartNotice.swift); orbChoice: PS 1.90 the Dynamic Orb's one time choice (OrbChoice.swift)
   /** Escape and a double click anywhere close the progress check-in. The bedtime check-in closes only from its two buttons
    *  (Escape there goes back from the typing to the buttons). PS 1.88: Escape cancels the Sleep chooser at every step and
    *  closes the wake card, both with the bounce back; a double click closes neither (a quick double click on a choice must
    *  never throw the chooser away). */
-  static func closesOnEsc(_ k: Kind) -> Bool { k == .progress || k == .lull || k == .woke || k == .launch }
+  /// PS 1.90: Escape folds a timeline reminder back at once (a click on the card does too; a double click elsewhere does not).
+  static func closesOnEsc(_ k: Kind) -> Bool { k == .progress || k == .lull || k == .woke || k == .launch || k == .restart || k == .timeline || k == .orbChoice }
   static func closesOnDoubleClick(_ k: Kind, clicks: Int) -> Bool { k == .progress && clicks == 2 }
 
   // ---------- the sound of going back (the existing island tones' style, made in code) ----------

@@ -23,16 +23,18 @@ export async function waInvoke(body: Record<string, unknown>): Promise<any> {
 const groupOf = (chatId: string) => groupChats(docs("wachat")).find((g) => g.id === chatId || g.ids.includes(chatId));
 
 /** Dismiss (Done): the chat stays quiet until a newer message, on every device (the record itself says so). */
-export async function setWaSeen(chatId: string) {
+export async function setWaSeen(chatId: string, expectedAccount?: string, expect?: string) {   // expectedAccount: a phone tap's own vault only (PS 1.89 taps189)
   const g = groupOf(chatId);
   if (!g) return;
-  for (const id of g.ids) { const d = doc<WaChat>(id); if (d && (!d.data.seenAt || d.data.seenAt < g.chat.lastInAt)) await put("wachat", { ...d.data, ...waSeenPatch({ ...d.data, lastInAt: g.chat.lastInAt }) }, { id, ws: null }); }
+  if (expect !== undefined && g.chat.lastKey !== expect) return;   // taps189 fix2 (Astra M5): a newer message came since the tap
+  for (const id of g.ids) { const d = doc<WaChat>(id); if (d && (!d.data.seenAt || d.data.seenAt < g.chat.lastInAt)) await put("wachat", { ...d.data, ...waSeenPatch({ ...d.data, lastInAt: g.chat.lastInAt }) }, { id, ws: null, expectedAccount }); }
 }
 /** Remind me in N mins: off every device until then. A Dismiss always wins. */
-export async function setWaRemind(chatId: string, mins: number, at = Date.now()) {
+export async function setWaRemind(chatId: string, mins: number, at = Date.now(), expectedAccount?: string, expect?: string) {
   const g = groupOf(chatId);
   if (!g || (g.chat.seenAt && g.chat.seenAt >= g.chat.lastInAt)) return;
-  for (const id of g.ids) { const d = doc<WaChat>(id); if (d) await put("wachat", { ...d.data, ...waRemindPatch({ ...d.data, lastInAt: g.chat.lastInAt }, mins, at) }, { id, ws: null }); }
+  if (expect !== undefined && g.chat.lastKey !== expect) return;   // taps189 fix2 (Astra M5): a newer message came since the tap
+  for (const id of g.ids) { const d = doc<WaChat>(id); if (d) await put("wachat", { ...d.data, ...waRemindPatch({ ...d.data, lastInAt: g.chat.lastInAt }, mins, at) }, { id, ws: null, expectedAccount }); }
 }
 
 /** Put the outcome on the chat: the reply with Sent (its id from WhatsApp), or a "Not sent" line with the reason. */

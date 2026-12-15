@@ -54,7 +54,7 @@ export const PHONE_CONTROLS: Controls = {
       <PermRow perms={perms} which="notifications" title="Notifications" desc="So client emails and calls can reach you." />
       <PermRow perms={perms} which="exactAlarm" title="Calls on the minute" desc="The 10 minute call alert rings on time instead of up to 15 minutes late." />
       <PermRow perms={perms} which="fullScreen" title="Gym alarm on the lock screen" desc="The gym ring and your alarms show their big card over the lock screen. Without it, they still ring, as a notification." />
-      <PermRow perms={perms} which="battery" title="Run while the phone sleeps" desc="Optional. Without it checks still happen, just later when the phone is idle." />
+      <PermRow perms={perms} which="battery" title="Run while the phone sleeps" desc="Notifications within seconds while the phone sleeps. Without it PS app looks every 10 minutes." />
     </Card>} />;
   },
   "mweb-alerts": ({ e }: RowProps) => <SetRow e={e} body={<Note>{`Meetings and new tasks show inside ${MOBILE_APP_NAME} while it is open. Alerts while it is closed come in a later version.`}</Note>} />,

@@ -30,8 +30,11 @@ import java.util.concurrent.Executors
  *  - The channel is silent. PS plays the reminder's own sound itself, at its share of the notification volume (never
  *    changing any volume), only when the ringer is on normal and neither PS Do Not Disturb nor the phone's own Do Not
  *    Disturb is on. It plays when the notification first comes up in a window and each time a snooze brings it back.
- *  - An answer here goes to the page as {type:"remAct"} (saved in the vault, so the Mac's card goes too). While the
- *    page is not running it waits in prefs, exactly like the gym's Acknowledge, and a background check carries it.
+ *  - An answer here goes to the page as {type:"remAct"} (saved in the vault, so the Mac's card goes too). It waits on disk
+ *    first (Taps.kt, PS 1.89 taps189), exactly like the gym's Acknowledge, and a background check carries it. Each
+ *    notification and ring keeps the account whose plan made it; an answer goes only to that account. A plan from
+ *    another account takes the old one's notifications and ring away, and an answer still coming from one of them
+ *    (it needs that account's reminder) is refused quietly.
  *  - A reminder on a task (V1.55) says the task's name and has a third button, Open task (PS opens at the list with that
  *    task glowing). Done ticks the task: the page does that when the answer reaches it.
  *  - ONE exact alarm at the soonest wake or ring of all reminders; armed again on boot, update, a clock or zone change
@@ -65,6 +68,9 @@ object Remind {
     private fun device(): ZoneId = ZoneId.systemDefault()
     private fun plan(c: Context): List<RemItem> = RemClock.parseList(sp(c).getString("plan", null))
     private fun answers(c: Context): Map<String, RemAnswer> = RemClock.answersFrom(sp(c).getString("ans", null))
+    /** PS 1.89 taps189: the account whose vault sent the plan (null: none known yet), and the one a ring was started for. */
+    private fun planOwner(c: Context): String? = TapOwner.of(sp(c).getString("owner", null))
+    private fun ringOwner(c: Context): String? = TapOwner.of(sp(c).getString("ringOwner", null))
     /** Which window day each notification now up belongs to. */
     private fun shown(c: Context): MutableMap<String, String> {
         val o = runCatching { JSONObject(sp(c).getString("shown", null) ?: "{}") }.getOrDefault(JSONObject())
@@ -79,6 +85,16 @@ object Remind {
     // ---------- from the page ----------
     fun setPlan(c: Context, j: JSONObject) = work {
         val items = RemClock.parse(j)
+        // PS 1.89 taps189: another account's plan. The earlier one's notifications, ring and answers here go first.
+        val was = planOwner(c)
+        val owner = TapOwner.of(if (j.isNull("account")) null else j.optString("account")) ?: was
+        if (was != null && owner != was) {
+            Plog.i("rem: the plan is another account's now, the earlier one's notifications go")
+            if (ringId(c) != null) endRing(c)
+            shown(c).keys.forEach { away(c, it) }
+            sp(c).edit().remove("shown").remove("ans").remove("last").apply()
+        }
+        sp(c).edit().putString("owner", owner).apply()
         // Answers the vault already has (or for reminders no longer in the list) are not needed here any more.
         val keep = RemClock.keepAnswers(items, answers(c))
         sp(c).edit().putString("plan", RemClock.listJson(items).toString()).putString("ans", RemClock.answersJson(keep).toString()).apply()
@@ -171,7 +187,7 @@ object Remind {
         return can(c) && !phoneDnd && !Dnd.mutes(c, "followup") && !Lullaby.quiet(c) && (Features.told(c)?.containsKey("remind-ring") != true || Features.on(c, "remind-ring"))   // the feature "remind-ring" and its switch in Settings: the page's answer once it gave one, on until then
     }
     private fun ring(c: Context, r: RemItem, now: Long, from: String) {
-        sp(c).edit().putString("ringId", r.id).putLong("ringStart", now).apply()
+        sp(c).edit().putString("ringId", r.id).putLong("ringStart", now).putString("ringOwner", planOwner(c)).apply()
         Plog.i("rem: ${r.id} rings ($from)")
         startRingService(c)
         RingScreen.bring(c, RemRingActivity::class.java, RING_CH, "rem")   // 1.72: the card at once, over other apps and the lock screen
@@ -186,7 +202,7 @@ object Remind {
     }
     /** The ring is over: answered, a minute gone, or the reminder left the plan. The notification stays until answered. */
     fun endRing(c: Context) {
-        sp(c).edit().remove("ringId").remove("ringStart").apply()
+        sp(c).edit().remove("ringId").remove("ringStart").remove("ringOwner").apply()
         c.stopService(Intent(c, RemRingService::class.java))
         nm(c).cancel(RING_ID)
         RemRingActivity.closeAll()
@@ -222,8 +238,9 @@ object Remind {
     private fun can(c: Context) = c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     private fun tag(id: String) = "rem:$id"
     private fun color(r: RemItem) = runCatching { Color.parseColor(r.accent) }.getOrDefault(Color.parseColor(RemClock.ACCENT))
-    private fun action(c: Context, id: String, op: String, mutable: Boolean = false) = PendingIntent.getBroadcast(c, Notifier.nid("rem:$id:$op"),
-        Intent(c, RemAction::class.java).putExtra("id", id).putExtra("op", op),
+    /** taps189: the plan's owner when the notification is made, in the action's identity and extras. */
+    private fun action(c: Context, id: String, op: String, mutable: Boolean = false, owner: String? = planOwner(c)) = PendingIntent.getBroadcast(c, Notifier.nid("rem:$id:$op"),
+        Intent(c, RemAction::class.java).setData(android.net.Uri.parse(TapOwner.uri(owner, "rem:$id:$op"))).putExtra("id", id).putExtra("op", op).putExtra("owner", owner),
         (if (mutable) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE) or PendingIntent.FLAG_UPDATE_CURRENT)
 
     /** Heads up, its colour, its two buttons. Quiet on its own: the channel has no sound (PS plays it, see play). */
@@ -257,41 +274,43 @@ object Remind {
     }
 
     // ---------- answers ----------
-    /** A button, the reply box or a swipe on a reminder (or on the test). */
-    fun answer(c: Context, id: String, op: String, typed: String?, done: (() -> Unit)? = null) = work(done) {
-        if (op == "test") { stopTest(c); return@work }
+    /** The ring card's buttons (RemRing.kt): for the account the ring was started for (taps189). */
+    fun answerRing(c: Context, id: String, op: String, typed: String?) = work { answerNow(c, id, op, typed, ringOwner(c) ?: planOwner(c)) }
+    /** A button, the reply box or a swipe on a reminder (or on the test). `owner`: the account the notification was made for. */
+    fun answer(c: Context, id: String, op: String, typed: String?, owner: String?, done: (() -> Unit)? = null) = work(done) { answerNow(c, id, op, typed, owner) }
+    private fun answerNow(c: Context, id: String, op: String, typed: String?, owner: String?) {
+        if (op == "test") { stopTest(c); return }
+        // taps189: an answer needs its own account's reminder; one from an earlier account's notification is refused.
+        if (owner != planOwner(c)) { Plog.i("rem: an answer from an earlier account's notification was refused"); return }
         val now = System.currentTimeMillis()
         val r = items(c).firstOrNull { it.id == id }
-        if (r == null) { away(c, id); return@work }
+        if (r == null) { away(c, id); return }
         val a = when (op) {
             "snooze", "swipe" -> RemClock.snoozeAct(r, now)
             "done" -> RemClock.doneAct(r, now, device())
             "reply" -> if (RemClock.confirms(r, typed)) RemClock.doneAct(r, now, device()) else null
-            else -> return@work
+            else -> return
         }
         if (a == null) {
             // The wrong word: the same notification again, quietly, with what clears it.
             post(c, r, wrong = true)
             Plog.i("rem: $id wrong word")
-            return@work
+            return
         }
+        // fix2 (Astra High 5): kept on disk first; only then is it answered here (the notification and ring go). Not kept:
+        // the notification is up again (a swipe took it away), to be answered again.
+        if (!deliver(c, a, owner)) { Plog.i("rem: $id answer not kept, it stays up"); post(c, r, wrong = false); return }
         sp(c).edit().putString("ans", RemClock.answersJson(answers(c) + (id to a)).toString()).apply()
         away(c, id)
         saveShown(c, shown(c).apply { remove(id) })
         Plog.i("rem: $id ${a.act} ($op)")
-        deliver(c, a)
         settle(c, "answer", refresh = false)
     }
-    /** To the page now, or kept until it runs (Receivers.flushPending), like the gym's Acknowledge. */
-    private fun deliver(c: Context, a: RemAnswer) {
-        val o = RemClock.actJson(a)
-        if (WebHost.unlocked) WebHost.post(o)
-        else {
-            val p = c.getSharedPreferences("pending", Context.MODE_PRIVATE)
-            val kept = p.getStringSet("rem", emptySet())!!.filterNot { s -> runCatching { JSONObject(s).optString("id") == a.id }.getOrDefault(true) }
-            p.edit().putStringSet("rem", (kept + o.toString()).toSet()).apply()
-            Reminds.saveSoon(c)   // a background check soon carries it to the vault, so the Mac card goes too
-        }
+    /** taps189: on disk first (Taps.kt, the newest per reminder), then to the page of that account only, like the gym's Acknowledge. */
+    private fun deliver(c: Context, a: RemAnswer, owner: String?): Boolean {
+        val kept = Taps.keep(c, owner, RemClock.actJson(a))   // fix2 (Astra M4): replaces only the same answer to the same occurrence (TapKey)
+        if (kept && owner != WebHost.ownerAccount) Reminds.saveSoon(c)   // a background check soon carries it to the vault, so the Mac card goes too
+        return kept
     }
 
     // ---------- the sound ----------
@@ -413,6 +432,6 @@ class RemAction : BroadcastReceiver() {
         val op = i.getStringExtra("op") ?: return
         val typed = RemoteInput.getResultsFromIntent(i)?.getCharSequence("word")?.toString()
         val p = goAsync()
-        Remind.answer(c.applicationContext, id, op, typed) { p.finish() }
+        Remind.answer(c.applicationContext, id, op, typed, TapOwner.of(i.getStringExtra("owner"))) { p.finish() }
     }
 }

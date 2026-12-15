@@ -36,19 +36,10 @@ mkdir -p "$APP/Contents/Resources/translate"
 cp "$HERE"/translate/*.txt.gz "$APP/Contents/Resources/translate/"
 mkdir -p "$APP/Contents/Library/LaunchDaemons"
 cp "$HERE/Helper/com.cincee.ps.rebootd.plist" "$APP/Contents/Library/LaunchDaemons/"
-# Force Touch middle click helper "PS Middle Click.app", built from ~/Projects/middle-click (the same code
-# as the standalone PSMiddleClicker app) and signed there as com.cincee.ps.middleclick with the same identity.
-# PS starts and stops it (Sources/MiddleClick.swift); it runs as its own process.
-# V1.65: the public core carries the helper's source in mac/middle-click/ (web scripts/open-source.mjs), so a
-# build from core has it too; the private tree has it next door. A tree with neither builds PS without it and says so.
-MCDIR="${PS_MIDDLECLICK_DIR:-}"
-if [ -z "$MCDIR" ]; then if [ -f "$HERE/middle-click/build.sh" ]; then MCDIR="$HERE/middle-click"; else MCDIR="$HERE/../middle-click"; fi; fi
-if MC="$(cd "$MCDIR" 2>/dev/null && pwd)"; then
-  mkdir -p "$APP/Contents/Library/LoginItems"
-  PS_SIGNING_DIR="$SIGN" bash "$MC/build.sh" helper "$APP/Contents/Library/LoginItems" | grep -E "checks|Built|WARNING"
-else
-  echo "WARNING: no middle-click folder (mac/middle-click, or next to this one): PS is built without the Force Touch middle click helper"
-fi
+# Force Touch middle click: since PS 1.90 it runs inside PS itself (Sources/MiddleClick*.swift, under PS's own
+# Accessibility permission). The old helper app is no longer built or bundled, and this build reads no separate middle
+# click source folder. Info.plist says PSMiddleClickInProcess = true, which Jan's watcher and the export checks read
+# instead of looking for the helper (tests/middleclick-inproc-package-test.sh keeps it so).
 # PS 1.69: "Remote Screen.app", the remote screen's own Dock app (tools/remote-screen-app; PS copies it to ~/Applications
 # only on the person's click). Signed below like the translator helper. A build without it still works (no Dock app button).
 bash "$HERE/tools/remote-screen-app/build.sh" "$APP/Contents/Resources" || { echo "WARNING: the Remote Screen Dock app did not build"; rm -rf "$APP/Contents/Resources/Remote Screen.app"; }
@@ -89,6 +80,8 @@ sips -Z 512 "$HATCH_ICON" --out "$APP/Contents/Resources/hatch-icon.png" >/dev/n
 # must travel with the font). The small version line is Menlo: VT323 carries its author's email, which the audit blocks.
 cp "$HERE/ui/cake.html" "$HERE/ui/cake-old.webp" "$HERE/ui/cake-new.webp" "$HERE/ui/cake-anton.ttf" "$HERE/ui/cake-anton-OFL.txt" "$APP/Contents/Resources/"
 cp "$HERE/ui/update-scenes.html" "$APP/Contents/Resources/"
+# PS 1.90 Nebula: the one start scene of 1.90 (Cake.swift, CakeCore.isNebula).
+cp "$HERE/ui/nebula.html" "$APP/Contents/Resources/"
 node "$WEB/scripts/ps-kit.mjs" "$APP/Contents/Resources/project-kit"
 
 # V1.58 layers (core tools/assemble.mjs): an assembled tree has ps-build.json at its top (flavour, commits, the
@@ -116,6 +109,11 @@ else
     node -e 'const fs=require("fs"); const p=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const r={}; for (const k of ["tabOverProtectedApps","islandOverProtectedApps"]) if (p.rules && typeof p.rules[k]==="boolean") r[k]=p.rules[k]; if (Object.keys(r).length) fs.writeFileSync(process.argv[2], JSON.stringify(r)+"\n")' \
       "$WEB/ps-layer/profile.json" "$APP/Contents/Resources/build-rules.json" \
       || { echo "STOP: ps-layer/profile.json could not be read for its rules (Tab and the island over 1Password and Signal). Nothing was installed."; exit 1; }
+    # PS 1.88 carry187 (Sources/CarryCore.swift allowed): the layer profile's name ALONE as Resources/build-layer.json, so the
+    # build knows it is that person's private build (the developer's: "red"; only the developer's looks for a 1.87 backup in Downloads).
+    node -e 'const f=require("fs"); const n=JSON.parse(f.readFileSync(process.argv[1],"utf8")).name; if (typeof n==="string" && /^[a-z][a-z0-9]{0,31}$/.test(n)) f.writeFileSync(process.argv[2], JSON.stringify({ name: n })+"\n")' \
+      "$WEB/ps-layer/profile.json" "$APP/Contents/Resources/build-layer.json" \
+      || { echo "STOP: ps-layer/profile.json could not be read for its name. Nothing was installed."; exit 1; }
   fi
 fi
 
@@ -150,17 +148,17 @@ if [ -f "$KC" ] && [ -f "$SIGN/.keychain-pass" ]; then
   # left exactly as pinned.
   [ -f "$APP/Contents/Resources/PSTranslate" ] && codesign --force --options runtime --keychain "$KC" --sign "$ID" --identifier com.cincee.ps.translate "$APP/Contents/Resources/PSTranslate"
   [ -d "$APP/Contents/Resources/Remote Screen.app" ] && codesign --force --options runtime --keychain "$KC" --sign "$ID" --identifier com.cincee.ps.screen "$APP/Contents/Resources/Remote Screen.app"
-  # Not --deep: the middle click helper inside is already signed as itself (--deep with --identifier
-  # would sign it again as com.cincee.ps). The outer signature still seals it.
+  # Not --deep: --deep with --identifier would sign every nested bundle again as com.cincee.ps (it once broke the old
+  # middle click helper's own identity). The helpers above are signed as themselves; the outer signature seals them.
   codesign --force --options runtime --entitlements "$HERE/ps.entitlements" --keychain "$KC" --sign "$ID" --identifier com.cincee.ps "$APP"
 else
   echo "WARNING: signing keychain missing, signing ad hoc (Accessibility will need granting again)"
   [ -f "$APP/Contents/Resources/PSTranslate" ] && codesign --force --sign - --identifier com.cincee.ps.translate "$APP/Contents/Resources/PSTranslate"
   [ -d "$APP/Contents/Resources/Remote Screen.app" ] && codesign --force --sign - --identifier com.cincee.ps.screen "$APP/Contents/Resources/Remote Screen.app"
-  codesign --force --sign - --identifier com.cincee.ps "$APP"   # the middle click helper inside is already signed ad hoc
+  codesign --force --sign - --identifier com.cincee.ps "$APP"   # not --deep: the helpers above keep their own identifiers
 fi
 
-codesign --verify --strict --deep "$APP"   # PS and everything inside it, helper included
+codesign --verify --strict --deep "$APP"   # PS and everything inside it
 if [ "${NO_INSTALL:-}" != 1 ]; then
   # A running PS that has the updater installs the new build itself: same atomic swap and roll back
   # as an update from Drive, and it hands its sign in to the new build (no new sign in for the developer).

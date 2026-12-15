@@ -66,14 +66,16 @@ ok("core/vault.ts: only the phone skips, meta is always saved first, the mark is
   const p = v.slice(v.indexOf("async function persist("), v.indexOf("export async function lastUsername"));
   assert.match(v, /const ONE_PAGE = import\.meta\.env\.MODE === "gos";/);
   const tail = p.slice(p.indexOf("if (meta.local)"));
-  assert.ok(tail.indexOf("await kvSet(kMeta(meta.login), meta, current);") < tail.indexOf("saved.same("), "meta (with the sync cursor) still saved every time");
+  // PS 1.89 keep189: each account write carries the fence bound with the account (core/vault.ts fenceOf).
+  assert.ok(tail.indexOf("await kvSet(kMeta(meta.login), meta, current, fenceOf(meta.login));") >= 0, "meta written with its fence");
+  assert.ok(tail.indexOf("await kvSet(kMeta(meta.login), meta, current, fenceOf(meta.login));") < tail.indexOf("saved.same("), "meta (with the sync cursor) still saved every time");
   assert.match(tail, /if \(ONE_PAGE && meta && saved\.same\(meta\.login, rows, outbox\)\) return;/);
   assert.ok(tail.indexOf("saved.forget();") < tail.indexOf("await kvSet(kRows(login)"), "not counted as saved while writing");
   assert.ok(tail.indexOf("saved.done(login, sr, so);") > tail.indexOf("await kvSet(kOut(login)"), "counted only after both writes");
   assert.match(p, /saved\.done\(owner\.login, sr, so\);/, "a save for a named account marks what it wrote");
   // A lock or another sign in during the records write swaps `rows` and `outbox`: what is written was bound with the account before it.
   assert.match(tail, /const login = meta\.login, records = Object\.fromEntries\(rows\), pending = Object\.fromEntries\(outbox\);/);
-  assert.match(tail, /await kvSet\(kRows\(login\), records, current\);\s+await kvSet\(kOut\(login\), pending, current\);/);
+  assert.match(tail, /const f = fenceOf\(login, records\);[^\n]*\s+await kvSet\(kRows\(login\), records, current, f\);\s+await kvSet\(kOut\(login\), pending, current, f\);/);
   assert.doesNotMatch(tail.slice(tail.indexOf("const login = meta.login")), /await kvSet\(k(Rows|Out)\(login\), Object\.fromEntries/, "never read again after a wait");
   const lk = v.slice(v.indexOf("export function lock()"), v.indexOf("export async function signOutAndForget"));
   assert.match(lk, /saved\.forget\(\)/);

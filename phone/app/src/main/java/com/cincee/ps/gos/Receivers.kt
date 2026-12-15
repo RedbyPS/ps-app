@@ -18,39 +18,20 @@ object Receivers {
     fun alarm(c: Context, id: String): PendingIntent = PendingIntent.getBroadcast(c, Notifier.nid("alarm$id"),
         Intent(c, Alarm::class.java).putExtra("id", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    fun cardAction(c: Context, id: String, action: String): PendingIntent = PendingIntent.getBroadcast(c, Notifier.nid("$action$id"),
-        Intent(c, CardAction::class.java).putExtra("id", id).putExtra("action", action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    /** PS 1.89 taps189: a card's action carries the account whose vault posted the card (its owner, captured when the
+     *  notification is made) in its identity and its extras, so the tap is kept for that account only (Taps.kt). A G Squad
+     *  card also carries its time, so a Dismiss replayed after a restart still knows what it saw. */
+    /** fix2 (Astra M5): and the card's revision (the email it showed), in the identity and the tap, so a tap answers that
+     *  revision only: a newer email in the same thread is never dismissed or put off by it. */
+    fun cardAction(c: Context, id: String, action: String, owner: String?, cardAt: String? = null, rev: String? = null): PendingIntent = PendingIntent.getBroadcast(c, Notifier.nid("$action$id"),
+        Intent(c, CardAction::class.java).setData(android.net.Uri.parse(TapOwner.uri(owner, "card:$action:$id:${rev ?: ""}")))
+            .putExtra("id", id).putExtra("action", action).putExtra("owner", owner).putExtra("cardAt", cardAt).putExtra("rev", rev),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    /** A Dismiss or Remind tapped while the page was asleep waits here and goes over when it wakes
-     *  (the page keeps it until the vault is open). A remind travels as the time it ends, "id|ms". */
-    fun flushPending(c: Context) {
-        val sp = c.getSharedPreferences("pending", Context.MODE_PRIVATE)
-        val ids = sp.getStringSet("dismiss", emptySet())!!
-        val reminds = sp.getStringSet("remind", emptySet())!!
-        // A gym Acknowledge tapped while the page slept (Gym.kt): the page saves it once the vault is open.
-        val gym = sp.getStringSet("gym", emptySet())!!
-        gym.forEach { WebHost.post(JSONObject().put("type", "gymAck").put("day", it)) }
-        if (gym.isNotEmpty()) sp.edit().remove("gym").apply()
-        // An Annoying reminder answered while the page slept (Remind.kt): {type:"remAct"} as it was, the newest per reminder.
-        val rem = sp.getStringSet("rem", emptySet())!!
-        rem.forEach { s -> runCatching { JSONObject(s) }.getOrNull()?.takeIf { it.optString("type") == "remAct" }?.let { WebHost.post(it) } }
-        if (rem.isNotEmpty()) sp.edit().remove("rem").apply()
-        // PS 1.70 the day countdown answered on a notification while the page slept (DayEnd.kt): {type:"dayAct"} as it was.
-        val day = sp.getStringSet("day", emptySet())!!
-        day.forEach { s -> runCatching { JSONObject(s) }.getOrNull()?.takeIf { it.optString("type") == "dayAct" }?.let { WebHost.post(it) } }
-        if (day.isNotEmpty()) sp.edit().remove("day").apply()
-        // PS 1.74 Mark done on an AI message tapped while the page slept (MarkDone.kt): the page checks it again, then ticks.
-        val done = sp.getStringSet("done", emptySet())!!
-        done.forEach { WebHost.post(JSONObject().put("type", "cardAction").put("id", it).put("action", MarkDone.ACTION)) }
-        if (done.isNotEmpty()) sp.edit().remove("done").apply()
-        if (ids.isEmpty() && reminds.isEmpty()) return
-        ids.forEach { WebHost.post(JSONObject().put("type", "cardAction").put("id", it).put("action", "dismiss")) }
-        reminds.forEach { r ->
-            val id = r.substringBeforeLast('|'); val until = r.substringAfterLast('|').toLongOrNull() ?: return@forEach
-            if (id !in ids) WebHost.post(JSONObject().put("type", "cardAction").put("id", id).put("action", "remindUntil:$until"))
-        }
-        sp.edit().remove("dismiss").remove("remind").apply()
-    }
+    // PS 1.89 taps189: flushPending is gone. Taps wait in Taps.kt (one file, a checked durable write, each with its owner)
+    // and go to the page only for their own account. What a build before this one left in the "pending" prefs ("dismiss",
+    // "remind", "gym", "rem", "day", "done") names no account: it stays there and is never sent to whoever opens next
+    // (the 1.88 Gate 2 decision).
 
     /** 10 minutes before a call. The schedule is sealed (Keystore), so it is read on the work thread, never the main one. */
     class Alarm : BroadcastReceiver() {
@@ -75,27 +56,31 @@ object Receivers {
     class CardAction : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             val id = i.getStringExtra("id") ?: return
-            Notifier.cancelCard(c, id)
-            val sp = c.getSharedPreferences("pending", Context.MODE_PRIVATE)
-            when (i.getStringExtra("action")) {
-                // Dismissed here = dismissed everywhere (the vault keeps it), once the page can save it.
-                "dismiss" ->
-                    if (WebHost.unlocked) WebHost.post(JSONObject().put("type", "cardAction").put("id", id).put("action", "dismiss"))
-                    else sp.edit().putStringSet("dismiss", sp.getStringSet("dismiss", emptySet())!! + id).apply()
-                // PS 1.74 Mark done on an AI message (MarkDone.kt): the page ticks the task and dismisses the message everywhere.
-                MarkDone.ACTION ->
-                    if (WebHost.unlocked) WebHost.post(JSONObject().put("type", "cardAction").put("id", id).put("action", MarkDone.ACTION))
-                    else sp.edit().putStringSet("done", MarkDone.keep(sp.getStringSet("done", emptySet())!!, id)).apply()
-                // Remind me in 15 mins: saved in the vault (so the Mac hides it too) and back here on time.
-                "remind" -> {
-                    val until = System.currentTimeMillis() + Reminds.NOTIFICATION_MINS * 60_000
-                    if (WebHost.unlocked) WebHost.post(JSONObject().put("type", "cardAction").put("id", id).put("action", "remind:${Reminds.NOTIFICATION_MINS}"))
-                    else {
-                        val kept = sp.getStringSet("remind", emptySet())!!.filterNot { it.substringBeforeLast('|') == id }.toSet()
-                        sp.edit().putStringSet("remind", kept + "$id|$until").apply()
-                        Reminds.saveSoon(c)
+            val action = i.getStringExtra("action") ?: return
+            val owner = TapOwner.of(i.getStringExtra("owner"))
+            val cardAt = i.getStringExtra("cardAt")?.takeIf { it.length in 1..40 }
+            val rev = i.getStringExtra("rev")?.takeIf { it.length in 1..400 }
+            val app = c.applicationContext
+            val pending = goAsync()
+            // PS 1.89 taps189: on disk first, off the main thread, whether the vault is open or not; the notification goes
+            // only once the tap is kept (not kept: it stays up, to be answered again).
+            Taps.work({ pending.finish() }) {
+                val card = { a: String -> JSONObject().put("type", "cardAction").put("id", id).put("action", a).apply { if (cardAt != null) put("cardAt", cardAt); if (rev != null) put("rev", rev) } }
+                when (action) {
+                    // Dismissed here = dismissed everywhere (the vault keeps it), once the page can save it.
+                    "dismiss" -> if (Taps.keep(app, owner, card("dismiss"))) Notifier.cancelCard(app, id)
+                    // PS 1.74 Mark done on an AI message (MarkDone.kt): the page ticks the task and dismisses the message everywhere.
+                    MarkDone.ACTION -> if (Taps.keep(app, owner, card(MarkDone.ACTION))) Notifier.cancelCard(app, id)
+                    // Remind me in 15 mins: saved in the vault (so the Mac hides it too) and back here on time. It travels as the
+                    // time it ends, so a tap sent again later still ends then.
+                    "remind" -> {
+                        val until = System.currentTimeMillis() + Reminds.NOTIFICATION_MINS * 60_000
+                        if (Taps.keep(app, owner, card("remindUntil:$until"))) {
+                            Notifier.cancelCard(app, id)
+                            if (owner != WebHost.ownerAccount) Reminds.saveSoon(app)
+                            Reminds.wakeBy(app, until)
+                        }
                     }
-                    Reminds.wakeBy(c, until)
                 }
             }
         }

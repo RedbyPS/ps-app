@@ -2,6 +2,8 @@
 import { resumeEdit } from "./resumecontext";
 import type { Approval, AwareItem, ClientRec, CTask, DimxZone, Doc, Draft, Meeting, Payment, Reply, Pipeline, Preview, Project, ProjectPrivate, ProjectType, Settings, Suggestion, Tick, Todo, Update, WsMeta , ProjectDoc, Agenda, JournalEntry, Quote, Note, ScreenTimeApp, ScreenTimeDay, ScreenTimeDevice, StLine, TaskGroup } from "./model";
 import { DEFAULT_SETTINGS, newProject, stagesFor, uid, workingIdsOf } from "./model";
+import type { Kind } from "./model";   // PS 1.89 taps189 savedCopy
+import { timesOf } from "./fieldtimes.ts";   // taps189 fix2 (Astra M6)
 import { workingNext } from "./islandwork";
 import { OLD_SCENES, movedId, newTaskRank, sortPrio, unrankedAfterMove } from "./prio";
 import { islandOnPatch } from "./islandon";
@@ -10,7 +12,7 @@ import { cleanGroups, cleanSecOrder, groupKey, planMove, planUngroup, tabLists, 
 import { clientBridgeOps } from "./clientsop";
 import { addPage, cleanPages, moveSec } from "./lists";
 import { moveLeftovers, taskToIdea } from "./dimxmove";
-import { createWorkspace, deleteBlob, doc, docs, freshCopy, put, putBlob, rematchMail, remove, roleConfirmed, setMerger, signInProblem, syncStale, vaultStore } from "./vault";
+import { createWorkspace, deleteBlob, doc, docs, freshCopy, put, putBlob, rematchMail, remove, removeByHand, roleConfirmed, setMerger, signInProblem, syncStale, vaultStore } from "./vault";
 import { parseMatchEntry } from "./mail";
 import { agendas, allTodos, dayLogs, extraSettingsIds, tzZonesDoc, journal, notes, projectViews, quotes, rawScreenTimeDays, settings, todos } from "./select";
 import { addDays, todayISO } from "../ui/kit";
@@ -22,7 +24,7 @@ import { tickParentSubs, withSubOp, type SubOp } from "./subtasks";
 import { nextApps, planSplit } from "./screentime";
 import { planLines, toHours, type Timeline } from "./stline";
 import { isUnseen, mergeReply, remindPatch } from "./mailcards";
-import { mergeSettings, settingsWrite, settingsMergeBase, changedSettings, privateSettingsBase } from "./cardsync";
+import { mergeSettings, settingsWrite, settingsMergeBase, changedSettings, privateMergeBase } from "./cardsync";
 import { carrySettings } from "./keepunknown";
 import { cleanRuleEntry, mergeSender, setRule, type MailSender, type RuleList } from "./mailrules";
 import { addToLog, DAY_ENDS_DEFAULT, mergeDayLog, workDayOf, type DayLog } from "./daylog";
@@ -31,7 +33,7 @@ import { addEvent, historyOn, type EvKind } from "./taskhist";
 import { feature } from "./features";
 import { dndApply, type DndOp } from "./dnd";
 import { overdueZone } from "./overdue";
-import { autoResetDue, lastResetDayOf, resetCoveredByClose, resetDayOf, resetMinOf } from "./resetday";
+import { autoResetDue, dayStartAt, lastResetDayOf, resetCoveredByClose, resetDayOf, resetMinOf } from "./resetday";
 import { planReset } from "./resetplan";
 import { resetLane, saveResetPuts, undoLog, undoResetPuts, type ResetWrite } from "./resetsave";
 import { answer, answeredYes, cleanAns } from "./daycount";
@@ -47,6 +49,7 @@ import { cleanLive, cleanTMonth, mergeLive, mergeTMonth } from "./timeest";
 import { clockFinish, clockStart, clockStop, clockStopAll, clockUntick, learnedEst } from "./timesave";
 import { cleanRemind, mergeRemind, pickRemind, sameRemind, type RemindRec } from "./remind";
 import { buildExamples, examplesLeft, withoutExamples, type ExampleState } from "./examples";
+import { tidySent } from "./scheduled";
 
 const now = () => new Date().toISOString();
 
@@ -56,7 +59,7 @@ setMerger("settings", (a, b, original) => {
   const local = a as Settings, remote = b as Settings, old = original as Settings | undefined;
   const known = settingsDirty();
   const changed = known?.size ? known : old ? changedSettings(old, local) : known;
-  // Use the vault's decrypted original for routine contents. The legacy browser
+  // Use the vault's decrypted original for routine contents and the timeline widgets. The legacy browser
   // settings base holds only the other merge fields.
   const out = mergeSettings(local, remote, changed, { ...(old as unknown as Record<string, unknown>), ...settingsBase() });
   rebase(remote);
@@ -148,7 +151,7 @@ function noteDirty(keys: string[], sentBefore: boolean, before?: Settings) {
 }
 const BASE_KEY = "ps.settingsBase";
 function storageSettingsBase(value: Record<string, unknown>) {
-  return Object.fromEntries(Object.entries(value).filter(([key]) => !privateSettingsBase(key)));
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !privateMergeBase(key)));
 }
 let base: Record<string, unknown> | null = null;
 function settingsBase(): Record<string, unknown> | undefined {
@@ -212,16 +215,18 @@ export function saveSettings(change: Partial<Settings> | ((current: Settings | u
 // Their own small record (never the big settings record), written only when something really changed. `change` gets
 // the newest copy (merged) and returns the next one, so an answer from the phone that just arrived is never lost.
 let remindLane: Promise<unknown> = Promise.resolve();
-export function saveRemind(change: (rec: RemindRec | null) => RemindRec | null, newId?: string): Promise<void> {
+export function saveRemind(change: (rec: RemindRec | null) => RemindRec | null, newId?: string, expectedAccount?: string): Promise<void> {
   const run = async () => {
     if (!docs<RemindRec>("remind", null).length && !settings(vaultStore.get())) await firstDownload();
+    // PS 1.89 taps189: a phone's kept answer is saved only in the vault of the account it answers (src/phonetaps.ts).
+    if (expectedAccount != null && (vaultStore.get().status !== "unlocked" || vaultStore.get().userId !== expectedAccount)) throw new Error("Vault changed.");
     const { keep, extra, rec, stale } = pickRemind(docs<RemindRec>("remind", null));
     const next = change(rec);
     if (!next) return;
     const data = cleanRemind(next);
     if (rec && keep && !extra.length && !stale && sameRemind(rec, data)) return;
-    await put<RemindRec>("remind", data, { id: keep?.id ?? newId, ws: null });
-    for (const d of extra) await remove(d.id);   // a second copy from two devices that each made one
+    await put<RemindRec>("remind", data, { id: keep?.id ?? newId, ws: null, expectedAccount });
+    for (const d of extra) await remove(d.id, expectedAccount);   // a second copy from two devices that each made one
   };
   const p = remindLane.then(run, run);
   remindLane = p.catch(() => {});
@@ -376,17 +381,51 @@ export async function setReplyHandled(id: string, handled: boolean) {
 }
 
 /** The developer dismissed the pop-up card for this email (on the Mac or the website): its card goes everywhere. */
-export async function setReplySeen(id: string) {
+export async function setReplySeen(id: string, expectedAccount?: string, expect?: string) {
   const r = doc<Reply>(id);
   if (!r || (r.data.seenAt && r.data.seenAt >= r.data.date)) return;
-  await put<Reply>("reply", { ...r.data, seenAt: r.data.date }, { id, ws: null });
+  if (expect !== undefined && (r.data.lastKey || r.data.date) !== expect) return;   // taps189 fix2 (Astra M5): a newer email came since the tap
+  await put<Reply>("reply", { ...r.data, seenAt: r.data.date }, { id, ws: null, expectedAccount });
 }
 
 /** "Remind me in N mins" on a client email card: it leaves every device and comes back at that time. */
-export async function setReplyRemind(id: string, mins: number, at = Date.now()) {
+export async function setReplyRemind(id: string, mins: number, at = Date.now(), expectedAccount?: string, expect?: string) {
   const r = doc<Reply>(id);
   if (!r || !isUnseen(r.data, null)) return;   // dismissed already: a Dismiss always wins
-  await put<Reply>("reply", { ...r.data, ...remindPatch(r.data, mins, at) }, { id, ws: null });
+  if (expect !== undefined && (r.data.lastKey || r.data.date) !== expect) return;   // taps189 fix2 (Astra M5): a newer email came since the tap
+  await put<Reply>("reply", { ...r.data, ...remindPatch(r.data, mins, at) }, { id, ws: null, expectedAccount });
+}
+
+// ---------- PS 1.89 taps189: a phone tap's parts, each saved before the tap is acknowledged (src/phonetaps.ts) ----------
+/** The copy of record `id` shown now is saved: on the server, or in this device's unsent changes on disk. A copy still on
+ *  its way (an earlier save of the same change not known to have reached the disk) is written again, bound to `account`:
+ *  its unsent entry is replaced by the same, so nothing more is uploaded. A record that is not there: nothing to keep. */
+export async function savedCopy(id: string | undefined, account: string): Promise<void> {
+  const s = vaultStore.get();
+  if (s.status !== "unlocked" || s.userId !== account) throw new Error("Vault changed.");
+  const d = id ? s.docs.get(id) : undefined;
+  if (!d || !d.pending) return;
+  await put(d.kind as Kind, d.data, { id: d.id, ws: d.ws, expectedAccount: account });
+}
+/** saveSettings for a phone tap: bound to `account`, and when the tap's change is already there (a replay), the settings
+ *  shown now are made sure of instead (savedCopy), so a replay never uploads the record again for nothing. */
+export async function saveSettingsTap(change: (current: Settings | undefined) => Partial<Settings> | null, account: string): Promise<void> {
+  let wrote = false;
+  await saveSettings((cur) => {
+    const p = change(cur);
+    // A change that is already there (a replay) is no change: nothing is written or uploaded again.
+    const has = !!p && Object.entries(p).every(([k, v]) => JSON.stringify(v ?? null) === JSON.stringify((cur as Record<string, unknown> | undefined)?.[k] ?? null));
+    wrote = !!p && !has;
+    return wrote ? p : null;
+  }, account);
+  if (!wrote) await savedCopy(settings(vaultStore.get())?.id, account);
+}
+/** A phone tap's write to record `id`: when it changed nothing there (already done, a replay), the copy shown is made sure
+ *  of instead (savedCopy). Either way it resolves only once the record is saved. */
+export async function savedAfter(id: string, account: string, write: () => Promise<unknown>): Promise<void> {
+  const before = vaultStore.get().docs.get(id)?.data;
+  await write();
+  if (vaultStore.get().docs.get(id)?.data === before) await savedCopy(id, account);
 }
 
 /** Gmail: put an address or a domain on Always notify me or Muted ("off" takes it off). Mail already waiting
@@ -704,7 +743,7 @@ export async function saveResumeContext(account: string, task: string, value: un
   await put<Todo>("todo", { ...edit.doc.data, resumeContext: edit.context }, { id: task, ws: null, expectedAccount: account });
 }
 
-export async function updateTodo(id: string, patch: Partial<Todo>, onlyIf?: Partial<Todo>, expectedAccount?: string) {
+export async function updateTodo(id: string, patch: Partial<Todo>, onlyIf?: Partial<Todo>, expectedAccount?: string, madeAt?: number) {
   const d = doc<Todo>(id);
   if (!d || d.kind !== "todo" || d.ws !== null) return;
   if (onlyIf) {
@@ -715,7 +754,8 @@ export async function updateTodo(id: string, patch: Partial<Todo>, onlyIf?: Part
     }
     patch = safe;
   }
-  if (Object.keys(patch).length) await put<Todo>("todo", { ...d.data, ...patch }, { id, ws: null, expectedAccount });
+  // PS 1.90 (core/scheduled.ts tidySent): a Send to marker that no longer names the task's date goes with this edit.
+  if (Object.keys(patch).length) await put<Todo>("todo", tidySent({ ...d.data, ...patch }), { id, ws: null, expectedAccount, ...(madeAt !== undefined ? { madeAt } : {}) });
 }
 
 let taskCompletion = Promise.resolve();
@@ -725,25 +765,31 @@ function afterTaskCompletion(run: () => Promise<void>) {
   return next;
 }
 export const toggleTodo = (id: string) => afterTaskCompletion(() => tickTodoNow(id));
-async function tickTodoNow(id: string, done?: boolean) {
+/** PS 1.89 taps189 (`o`): a phone tap's tick, saved only in `account`'s vault and timed when it was tapped (`at`, ms). */
+async function tickTodoNow(id: string, done?: boolean, o?: { account?: string; at?: number }) {
   const d = doc<Todo>(id);
+  if (o?.account != null && (vaultStore.get().status !== "unlocked" || vaultStore.get().userId !== o.account)) throw new Error("Vault changed.");
   if (!d || d.kind !== "todo" || (done !== undefined && !!d.data.done === done)) return;
+  // fix2 (Astra M6): a phone tap's tick, judged here in the task lane against the same time it is written with: a change
+  // to done made after the tap (on the vault's clock) stays.
+  if (o?.at !== undefined) { const t = timesOf(d.data); if (t?.ok && typeof t.t.done === "number" && t.t.done > o.at) return; }
   // Repeating tasks count their streak here (tick adds one, untick takes it back). Its mini tasks
   // are done with it; unticking it unticks the ones it ticked.
   if (d) {
-    const p = tickPatch(d.data, now());
-    const subs = tickParentSubs(d.data.subtasks, !!p.done, now(), d.data.type === "daily");   // PS 1.68: each mini task's streak too
-    await updateTodo(id, subs ? { ...p, subtasks: subs } : p);
+    const when = o?.at !== undefined && Number.isFinite(o.at) ? new Date(o.at).toISOString() : now();
+    const p = tickPatch(d.data, when);
+    const subs = tickParentSubs(d.data.subtasks, !!p.done, when, d.data.type === "daily");   // PS 1.68: each mini task's streak too
+    await updateTodo(id, subs ? { ...p, subtasks: subs } : p, undefined, o?.account, o?.at);
     // Time spent (core/timesave.ts): a tick ends the task's clock and keeps what it took; an untick takes that back. Never awaited.
     if (p.done) void clockFinish(id); else void clockUntick(id);
   }
   // Finishing a task you were working on clears its white highlight (the others stay).
   const ids = workingIdsOf(settings(vaultStore.get())?.data || {});
-  if (d && !d.data.done && ids.includes(id)) { const next = ids.filter((x) => x !== id); await saveSettings({ workingIds: next, workingOn: next[0] ?? null }); }
+  if (d && !d.data.done && ids.includes(id)) { const next = ids.filter((x) => x !== id); await saveSettings({ workingIds: next, workingOn: next[0] ?? null }, o?.account); }
 }
 /** A tick that says which way (V1.34): ticking a task already done (or unticking one already open) changes nothing,
  *  so a press sent twice, or a slow round trip from PS's Tab list, can never undo itself. */
-export const setTodoDone = (id: string, done: boolean) => afterTaskCompletion(() => tickTodoNow(id, done));
+export const setTodoDone = (id: string, done: boolean, o?: { account?: string; at?: number }) => afterTaskCompletion(() => tickTodoNow(id, done, o));
 /** Several tasks tick or untick as one list action. */
 export function setTodosDone(ids: string[], done: boolean) {
   return afterTaskCompletion(async () => { for (const id of ids) await tickTodoNow(id, done); });
@@ -851,11 +897,13 @@ async function tidyNow() {
   for (const id of l.tasks) await deleteTodo(id, { moved: true });
 }
 
-/** moved: the task is leaving for Dimension X, which is one move (noted by noteDimxMove), not also a delete. */
+/** moved: the task is leaving for Dimension X, which is one move (noted by noteDimxMove), not also a delete.
+ *  PS 1.89 syncmerge (core/fieldtimes.ts): a task someone deletes by hand is a person's delete, judged by its time
+ *  against an edit made on another device; a move is PS's own delete and always wins. */
 export async function deleteTodo(id: string, o: { moved?: boolean; account?: string } = {}) {
   await todoAddLane;
   const d = doc<Todo>(id);
-  await remove(id, o.account);
+  await (o.moved ? remove(id, o.account) : removeByHand(id, o.account));
   if (d?.data && !d.data.example && !o.moved) void logTaskEvent("deleted", { id, title: d.data.title, p1: d.data.p1, clientId: d.data.clientId });
 }
 
@@ -932,6 +980,11 @@ async function resetTodosNow(opts: ResetOptions, account: string): Promise<Reset
     get: (id: string) => { checkResetAccount(account); return doc<Todo>(id)?.data; },
     put: (id: string, data: Todo) => put<Todo>("todo", data, { id, ws: null, expectedAccount: account }),
   };
+  // PS 1.89 syncmerge (review L4): the Reset's own changes count from the day boundary they belong to: the automatic one
+  // from the reset time it caught up on, End day from its press. A phone that runs yesterday's Reset late, offline, never
+  // unticks a task ticked on the Mac after the day began. Its Undo is a change made now (io above).
+  const resetAt = opts.auto ? dayStartAt(plan.today, tz, atMin) : Math.min(Math.round(opts.closeAt ?? ms), ms);
+  const resetIo = { ...io, put: (id: string, data: Todo) => put<Todo>("todo", data, { id, ws: null, expectedAccount: account, resetAt }) };
   type ResetStamp = Pick<Settings, "lastResetAt" | "lastResetDay" | "cdAns">;
   let previous: ResetStamp | undefined;
   let resetDay = plan.today;
@@ -968,7 +1021,7 @@ async function resetTodosNow(opts: ResetOptions, account: string): Promise<Reset
       logUndo.push({ prev: prevLog?.data, id, wrote: nextLog });
       await put<DayLog>("daylog", nextLog, { id, ws: null, expectedAccount: account });
     }
-    await saveResetPuts(plan.puts, before, io, written);
+    await saveResetPuts(plan.puts, before, resetIo, written);
     // Save the countdown answer and the automatic reset stamp together. An auto Reset that waited in the lane sees both.
     await saveSettings((cur) => {
       const latest = cleanAns(cur?.cdAns);
