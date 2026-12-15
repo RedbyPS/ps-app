@@ -10,11 +10,13 @@ import type { GymPrefs } from "./gym";
 import type { SleepModePrefs } from "./sleepmode";
 import type { NotchLook, PillLook } from "./islandlook";
 import type { BgCrop } from "./bgcrop";
+import type { TimelineWidget } from "./timelinewidgets";
 import type { CrmActivity, CrmAppearance } from "./crmdata";
 
 export type Kind =
   | "meetfire" | "meetdismiss"  // expiring, owner-private occurrence signals (meetingreminders.ts)
   | "client" | "pprivate" | "todo" | "meeting" | "draft" | "settings" | "reply" | "brief" | "calendar" | "iemail" | "ithread" | "agenda" | "journal" | "quote" | "note" | "daylog" | "screentime" | "stline" | "cstats" | "cpage" | "fup" | "irep" | "msender" | "fprog" | "fwork" | "fit" | "psnote" | "tzperson" | "tzzones" | "tablayout" | "remind" | "fsleep" | "squad" | "squadask" | "squadjoin" | "fact" | "phonelayout" | "phonedev" | "rout" | "wachat" | "srec" | "srkey" | "sqpast" | "bgdev"   // owner private (vault key); bgdev: a device that opened PS, for backgrounds per device (core/devicebg.ts, PS 1.65); sqpast: one G Squad Past boards month, the owner publishes it to the squad (core/squadpast.ts, PS 1.64); srkey: the key that seals uploaded screen recordings, kept in the vault so every device can open them (core/recordings.ts, PS 1.60); srec: one screen recording's small details, never the media (core/recordings.ts, PS 1.60);  f*: Fitness (core/fitness.ts, fsleep: core/sleep.ts, fact: core/activity.ts); psnote: the developer's private release notes (core/privatenotes.ts); tzperson: Time zones people (core/tzpeople.ts); tzzones: your list of clocks (core/tzzones.ts); tablayout: the Tab list's Edit mode places (core/tablayout.ts); remind: the Annoying 15 min reminders and their answers (core/remind.ts); squad: your G Squad keys (core/squadrec.ts); squadask: your request to join a listed squad (core/squaddir.ts, older PS); squadjoin: your automatic join into The G Squad (core/squadauto.ts); phonelayout: a phone kind's own layout (core/phonelayout.ts); phonedev: a phone that opened PS (core/phonedevices.ts); wachat: one WhatsApp conversation per number, owner private (core/whatsapp.ts, PS 1.60); rout: a reply typed in the email panel on its way to a Mac that sends it (core/inlinereply.ts, V1.59)
+  | "linkdev"  // PS 1.89 link: this Mac or phone was last seen syncing (kind, name, time), one tiny record per device, owner private (vault key) (core/linkhealth.ts)
   | "rcpt"  // A receipt (PS 1.65): one per receipt, owner private (vault key), the photo is a separate sealed file (core/receipts.ts)
   | "ttime"   // Time spent (PS 1.65): the task clocks now and, one per month, what each finished task really took, owner private (vault key), never sent to the squad (core/timeest.ts)
   | "mhist"   // Month history (PS 1.65): your own earnings and the leaderboards as you saw them, one record per month, owner private (vault key), never sent to the squad (core/monthhist.ts)
@@ -275,6 +277,7 @@ export interface Todo {
   estBy?: "past" | "off" | null; // past: the estimate came from the past times of tasks with this name ("Usually takes about"), not typed or picked; off (PS 1.77): No time set picked, so PS never learns one for it
   checkEvery?: number | null;    // PS 1.77 island check-ins on this task (core/islandprogress.ts): minutes, 0 = none on this task, none = the Settings interval
   doOn?: string | null;          // Clients (PS 1.73): a one day task stays out of the list until this day starts at the day end (core/clientwork.ts)
+  sentTo?: string | null;        // PS 1.90 Send to (core/sendto.ts): the day the task was sent to. While it equals `due` the task waits for that day even with "Hide tasks until their day" off (core/scheduled.ts sentMarked); any other date makes it inert and the next edit clears it (tidySent)
   deadline?: import("./clientwork").Deadline | null;   // Clients (PS 1.73): when it is due, maybe a calendar call; apart from `due` so overdue and pushes keep their meaning
 }
 
@@ -373,6 +376,13 @@ export interface Reply {
   seenAt?: string | null;        // the email (its date) whose pop-up card the developer dismissed; a newer one shows a card again
   remindAt?: string | null;      // "Remind me in": the card stays away until then (core/mailcards.ts)
   remindFor?: string | null;     // the email (its date) that remind was set on; a newer one shows the card at once
+  // PS 1.89 human or automated (core/mailkind.ts): the newest email's header marks, and the Mac's result for that email.
+  hints?: import("./mailkind").MailHints | null;   // Auto-Submitted, Precedence, List-Unsubscribe, X-Autoreply: marks only, never a header's text
+  hintsFor?: string;                               // the email those marks are for (its lastKey)
+  kind?: import("./mailkind").MailKind;            // "human" or "auto", as the Mac decided
+  kindBy?: import("./mailkind").MailKindBy;        // "apple", "claude", "codex" or "rules"
+  kindAt?: number;                                 // when (ms since 1970)
+  kindFor?: string;                              // the email it is for (lastKey, the date for older records); a newer email is checked again
 }
 
 export interface Draft {
@@ -477,6 +487,10 @@ export interface Settings {
   wa?: import("./whatsapp").WaPrefs;   // WhatsApp settings: on, notify, sound, mark as read, muted and always lists (core/whatsapp.ts, PS 1.60)
   mailReply?: import("./mailreply").MailReplyPrefs;   // Reply from PS: signatures and saved responses (core/mailreply.ts, V1.44)
   leadCards?: LeadCardState;      // Instantly reply cards in PS: when they started, dismissed and reminded (core/leadcards.ts)
+  // PS 1.89 human or automated (core/mailkind.ts): "This is a person" per sender and the Mac's results for Instantly replies.
+  mailKind?: import("./mailkind").MailKindState;
+  mailKindOff?: boolean;          // Settings, "Sort automated emails" switched off (missing = on)
+  mailKindCloud?: boolean;        // Settings, "Let Claude or Codex check emails" (missing = on; a client's email never goes to one)
   chatFade?: number;               // V1.55: seconds an AI chat card stays before it goes by itself (core/chatdone.ts chatFade: 10 unless set, 0 = it stays)
   chatDone?: ChatDone[];           // Claude Code chats that just finished a turn (core/chatdone.ts): a card each until dismissed
   aiMsgs?: AiMsg[];                // V1.58: messages AIs sent to the island (core/aimessage.ts): a card each until dismissed
@@ -488,6 +502,8 @@ export interface Settings {
   gosLayout?: "compact" | "cards" | "focus" | "simple";   // PS GOS only: how the phone draws the list (src/gos/layout.ts), picked in the phone settings
   tmP1Style?: string;            // the look of the Priority 1 group's outline (core/prio.ts P1_DESIGNS), default red glisten
   p1Color?: string | null;       // one colour for every Priority 1 task, "#rrggbb" (core/prio.ts p1Tones, the developer 2 Nov 2026). Unset = the look as before
+  dueP1Timing?: "24h" | "dayend";   // PS 1.90 (core/duealerts.ts p1TimingOf): when the Priority 1 alarm rings. Unset = "24h" for the developer's account, "dayend" (as before) for everyone else
+  dueP1Lead?: number;            // PS 1.90: minutes before a Priority 1 task's 24 hours run out that it rings, "24h" timing only (unset = core/duealerts.ts p1LeadOf, 50 suggested)
   tmLvLook?: Record<string, { style?: string; color?: string | null; bubble?: boolean }>;   // PS 1.73: the look of each Priority 2, 3... group box, keyed by level (core/prio.ts lvLook). Unset = plain: no glow, no effects
   tmBg?: string;                 // the screen wide background behind the Tab list (core/prio.ts BG_DESIGNS), default none
   tmBgIntensity?: number;        // lightning backgrounds: how bright and branchy (0 to 100, default 60)
@@ -608,6 +624,11 @@ export interface Settings {
   suggestMigrated?: boolean;     // the tasks Claude had added straight to the list moved into suggestions once
   timelines?: TimelineItem[];
   timelineOrder?: string[];
+  /** PS 1.90 Timeline widgets (core/timelinewidgets.ts): countdown cards on the Tab map, by widget id. Each points at a timeline
+   *  by id only. Older builds never set it, so their writes leave it as it is. */
+  timelineWidgets?: Record<string, TimelineWidget>;
+  /** PS 1.90: per widget, the last reminder occurrence a Mac really showed ("<id>@YYYY-MM-DDTHH:MM"), so it is not shown twice. */
+  timelineWidgetSeen?: Record<string, string>;
   meetingNotes?: MeetingNote[];
   standingNotes?: StandingNote[]; // reminders shown on EVERY call with the same name (eg each Psychology lesson)  // reminders of what to say on a call, shown as a checklist while the call is on
   timelineHidden?: string[];     // built-in Timelines the developer removed or replaced by editing (month, birthday, year, h-halloween, h-thanksgiving)      // Timelines order the developer set by dragging (built-in ids: month, birthday, christmas, year)    // Tab list "Timelines" countdowns the developer adds himself (birthday, New Year and month end are built in)           // Tab list "Urgent" heads-ups (settings.aware; shown as "Be aware" before 17 Oct 2026), bottom right, in red

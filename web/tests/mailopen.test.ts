@@ -60,7 +60,7 @@ ok("wired: the island counts follow the Client emails switch and the panel", () 
   const isl = src("../src/island.ts");
   assert.ok(/const mailOn = mailOnSnap\(s\);/.test(isl));
   assert.ok(isl.includes("const mail = mailOn ? mailCards(") && isl.includes("const leads = mailOn ? leadCards("));
-  assert.ok(isl.includes("islandMailOk(mailOn, tabLayout(s))") && isl.includes("mail: counts && mailOn ? openReplies(s).length : 0, leads: counts ? leads.length : 0"));
+  assert.ok(isl.includes("islandMailOk(mailOn, tabLayout(s))") && isl.includes("mail: counts && mailOn ? splitReplies(openReplies(s), st.mailKind, st.mailKindOff !== true, now).people.length : 0, leads: counts ? leads.length : 0"));
 });
 ok("wired: the Tab list hears mailOpen, goes to the panel's page, and the panel opens the newest email", () => {
   assert.ok(src("../src/ps.ts").includes('m.type === "mailOpen") requestMailOpen('));
@@ -81,6 +81,6 @@ ok("the envelope counts the client emails not dealt with yet, from clients still
 });
 ok("the island and the panel read the same rule", () => {
   assert.ok(src("../src/core/select.ts").includes("isOpenReply(r.data, live)"));
-  assert.ok(src("../src/island.ts").includes("openReplies(s).length"));
+  assert.ok(src("../src/island.ts").includes("splitReplies(openReplies(s), st.mailKind, st.mailKindOff !== true, now).people.length"))   // PS 1.89: the people among them (core/mailkind.ts);
 });
 console.log(`${n} passed`);

@@ -65,7 +65,9 @@ cd mac
 ./build.sh
 ```
 
-`build.sh` also builds the Force Touch middle click helper from `mac/middle-click/` into the app.
+The Force Touch middle click runs inside PS itself (`mac/Sources/MiddleClick*.swift`), under PS's own Device Control
+and Data Access permission. `mac/middle-click/` holds the source of the separate PSMiddleClicker app; `build.sh` does
+not build it into PS.
 `build.sh` signs with the developer's certificate by default. To sign with your own, make a self signed code signing
 certificate (`mac/signing/cert.cnf` shows the settings) and set its name in `build.sh`. Updates from cincee.com
 will not install over a copy you signed yourself, because the updater only accepts the developer's signature.

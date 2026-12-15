@@ -81,9 +81,10 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     successfulUpdate = afterUpdate
     let d = UserDefaults.standard
     let lastKey = afterUpdate ? CakeCore.lastUpdateKey : CakeCore.lastKey
+    let version = PSVersion.name
     let scene = CakeCore.pick(last: d.object(forKey: lastKey) as? Int, roll: Double.random(in: 0..<1),
-                              afterUpdate: afterUpdate, releaseName: CakeCore.headline(PSVersion.name))
-    d.set(scene.rawValue, forKey: lastKey)
+                              afterUpdate: afterUpdate, releaseName: CakeCore.headline(version), version: HatchCore.versionText(version))
+    if CakeCore.remembers(scene) { d.set(scene.rawValue, forKey: lastKey) }
     psLog("PS cake: boot \(scene.rawValue) \(scene.name)")
     kind = .boot(scene)
     after = then
@@ -131,6 +132,12 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     switch k {
     case .boot(let s):
       o["mode"] = "boot"; o["scene"] = s.rawValue; o["afterUpdate"] = successfulUpdate
+      if s == .nebula {
+        let quiet = nebulaQuiet()
+        o["quiet"] = quiet
+        o["seconds"] = CakeCore.seconds(s, afterUpdate: successfulUpdate, quiet: quiet)
+        if let orb = Orbit.shared.launchLook().page(screen: sc.frame) { o["orb"] = orb }
+      }
       if s == .stardust, let url = Bundle.main.url(forResource: "hatch-icon", withExtension: "png"),
          let data = try? Data(contentsOf: url) {
         o["iconData"] = "data:image/png;base64," + data.base64EncodedString()
@@ -217,6 +224,7 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     if real, let sc = screenNow(), let r = HatchCore.pageRect(Island.shared.shapeOnScreen(), screen: sc.frame) {
       a["target"] = r; a["notch"] = CakeCore.notchShaped(r)
     }
+    if kind == .boot(.nebula), let sc = screenNow(), let orb = Orbit.shared.launchLook().page(screen: sc.frame) { a["orb"] = orb }
     call("land", a)
   }
   /// The scene starts to fade: what comes next comes up under it.
@@ -310,6 +318,8 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       let island = Island.shared
       let hint = HatchCore.pageRect(island.shapeOnScreen() ?? island.startShape(), screen: sc.frame)
       o["from"] = IslandStartCore.approach(hint, screen: sc.frame.size)
+    } else if kind == .boot(.nebula) {
+      for (k, v) in nebulaAimNow(sc) { o[k] = v }
     } else {
       for (k, v) in aimNow(sc) { o[k] = v }
     }
@@ -326,6 +336,19 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                           spot: HatchCore.pageRect(Island.shared.startShape(), screen: sc.frame),
                           fallback: fallbackTarget(sc))
     return ["target": t, "notch": CakeCore.notchShaped(t), "from": IslandStartCore.approach(t, screen: sc.frame.size)]
+  }
+  /// PS 1.90 Nebula: the same places, read only, but never the made up fallback (CakeCore.nebulaAim). Empty: not known yet,
+  /// the page keeps the island it formed at the centre and flies once the real island is born ({type:"built"} answer).
+  private func nebulaAimNow(_ sc: NSScreen) -> [String: Any] {
+    let island = Island.shared
+    guard let t = CakeCore.nebulaAim(shown: HatchCore.pageRect(island.shapeOnScreen(), screen: sc.frame),
+                                     rest: HatchCore.pageRect(island.restShape(), screen: sc.frame),
+                                     spot: HatchCore.pageRect(island.startShape(), screen: sc.frame)) else { return [:] }
+    return ["target": t, "notch": CakeCore.notchShaped(t)]
+  }
+  private func nebulaQuiet() -> Bool {
+    CakeCore.quiet(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+                   macLowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, psLowPower: LowPower.shared.asleep("backgrounds"))
   }
   /// Where the island will be when it is not on screen yet (the page has not told it anything at a start): round the
   /// camera notch, or a pill just below the top centre. The demo's island is 196 x 34 round the notch.
@@ -361,7 +384,8 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     win = p; web = v; ready = false
     let res = Bundle.main.resourceURL!
     let page: String
-    if case .boot(let scene) = kind, scene.isUpdate { page = "update-scenes.html" }
+    if kind == .boot(.nebula) { page = "nebula.html" }
+    else if case .boot(let scene) = kind, scene.isUpdate { page = "update-scenes.html" }
     else { page = "cake.html" }
     v.loadFileURL(res.appendingPathComponent(page), allowingReadAccessTo: res)
   }
@@ -389,6 +413,7 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     case "aim":
       guard playing, !skipping else { return }
       if kind == .boot(.liquid) { aimLiquid() }
+      else if kind == .boot(.nebula) { call("aimed", screenNow().map(nebulaAimNow) ?? [:]) }
       else if let sc = screenNow() { call("aimed", aimNow(sc)) } else { call("aimed", [String: Any]()) }   // PS 1.74
     case "built": if playing, !skipping, case .boot = kind { built() }
     case "exit": if playing { exiting() }

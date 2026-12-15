@@ -3,6 +3,7 @@
 // public key. The browser opens them, keeps the ones from a known client as "reply" records
 // (owner private, vault key) and ignores the rest, which the server prunes after 7 days.
 import type { ClientRec, Reply } from "./model";
+import { cleanHints, type MailHints } from "./mailkind.ts";
 
 /** Sealed inbound message, as built by supabase/functions/gmail-inbox/lib.ts inboundPayload. */
 export interface GmailInbound {
@@ -20,6 +21,8 @@ export interface GmailInbound {
   msgId?: string | null;
   /** The verified send-as address of this Gmail account the email was addressed to (lib.ts replyFromOf). Absent: it came to the account itself. */
   replyFrom?: string | null;
+  /** PS 1.89 (core/mailkind.ts): the machine marks among its headers (lib.ts autoHints). Absent: none, or an older function. */
+  hints?: MailHints | null;
 }
 /** The email's identity: its Message-ID header without the angle brackets, lower case. Without one (rare), the Gmail id. */
 export function messageKey(m: { msgId?: string | null; account?: string | null; id?: string | null }): string {
@@ -38,7 +41,7 @@ export const FREE_DOMAINS = new Set([
   "gmx.com", "gmx.net", "zoho.com", "mail.com", "yandex.com", "yandex.ru", "fastmail.com", "hey.com", "aliasmail.com",
 ]);
 
-/** First address in a header like `"Morgan, Alex" <pmorgan@client4.example>` or `person1@b.co`. */
+/** First address in a header like `"Morgan, Alex" <pmorgan@client5.example>` or `person1@b.co`. */
 export function parseAddress(header: string | null | undefined): { name: string | null; email: string | null } {
   if (!header) return { name: null, email: null };
   const angle = header.match(/^\s*(?:"?([^"<]*?)"?\s*)?<\s*([^<>\s]+@[^<>\s]+)\s*>/);
@@ -148,14 +151,18 @@ export function applyInbound(existing: Reply | undefined, m: GmailInbound, clien
     opening: (m.opening || "").trim() || null,
     replyFrom: cleanReplyFrom(m.replyFrom, m.account),
   };
+  // PS 1.89 (core/mailkind.ts): this email's own header marks, kept with the email they are for (an older build folding a
+  // newer email keeps the old marks, and they must not count for it).
+  const hints = cleanHints(m.hints);
+  const marks = hints ? { hints, hintsFor: fresh.lastKey } : {};
   if (!existing) {
-    return { clientId, account: m.account, threadId: m.threadId, msgIds: [m.id], ...fresh, count: 1, handled: false, handledAt: null, handledHow: null };
+    return { clientId, account: m.account, threadId: m.threadId, msgIds: [m.id], ...fresh, ...marks, count: 1, handled: false, handledAt: null, handledHow: null };
   }
   if (existing.msgIds.includes(m.id)) return null;
   const newer = date >= existing.date;
   // A message that arrived after the developer dealt with the thread makes it actionable again.
   const reopen = existing.handled && date > (existing.handledAt || "");
-  return {
+  const out: Reply = {
     ...existing,
     ...(newer ? fresh : {}),
     clientId,
@@ -165,6 +172,11 @@ export function applyInbound(existing: Reply | undefined, m: GmailInbound, clien
     handledAt: reopen ? null : existing.handledAt,
     handledHow: reopen ? null : existing.handledHow,
   };
+  if (newer) {   // the newer email is checked afresh: the old email's marks and result go
+    for (const k of ["hints", "hintsFor", "kind", "kindBy", "kindAt", "kindFor"] as const) delete out[k];
+    Object.assign(out, marks);
+  }
+  return out;
 }
 
 /** The developer answered in Gmail after the client's latest message: the reply is handled. */

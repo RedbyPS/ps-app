@@ -13,13 +13,16 @@ import Foundation
 //  5. The logo reveal is available on demand from Settings, About and updates.
 //  6. Named updates select their scene. Other updates rotate (same Settings switch).
 //  7. Reduce Motion: a quiet fade. Ordinary startup uses the silent Cake scenes.
+//  8. PS 1.90 Nebula (13 Dec 2026: "just keep it at the one animation for the next release, the snowy space themed
+//     one"): every boot of 1.90 plays the Nebula scene (ui/nebula.html), brief at a start, fuller after an update. Silent.
 
-/// Three ordinary startup scenes and five update scenes.
+/// Three ordinary startup scenes, five update scenes and the 1.90 Nebula scene.
 enum CakeScene: Int, CaseIterable {
   case nightDrive = 1, harborLights, citySwarm
   case hatch = 5, stardust, liquid, sandstorm, snowstorm
-  var isUpdate: Bool { rawValue >= Self.hatch.rawValue }
-  var name: String { ["", "Night drive", "Harbor lights", "City swarm", "", "Hatch", "Stardust", "Liquid", "Sandstorm", "Snowstorm"][rawValue] }
+  case nebula = 10
+  var isUpdate: Bool { rawValue >= Self.hatch.rawValue && self != .nebula }
+  var name: String { ["", "Night drive", "Harbor lights", "City swarm", "", "Hatch", "Stardust", "Liquid", "Sandstorm", "Snowstorm", "Nebula"][rawValue] }
 }
 
 enum CakeKind: Equatable { case boot(CakeScene), reveal }
@@ -75,7 +78,18 @@ enum CakeCore {
     case .nightDrive: return 6.0
     case .harborLights, .citySwarm: return 5.4
     case .hatch, .stardust, .liquid, .sandstorm, .snowstorm: return 19
+    case .nebula: return nebulaUpdateSeconds
     }
+  }
+  /// PS 1.90 Nebula, from the approved preview (v189q animation-preview): a start or relaunch is brief, a successful update
+  /// plays the fuller sequence of the same scene, Reduce Motion and Low Power a quiet fade at the saved places.
+  static let nebulaBriefSeconds = 0.85
+  static let nebulaUpdateSeconds = 5.8
+  static let nebulaQuietSeconds = 0.18
+  /// The length the page plays this boot at (it holds its calm loop past it until PS is ready, as every scene does).
+  static func seconds(_ s: CakeScene, afterUpdate: Bool, quiet: Bool) -> Double {
+    guard s == .nebula else { return seconds(s) }
+    return quiet ? nebulaQuietSeconds : afterUpdate ? nebulaUpdateSeconds : nebulaBriefSeconds
   }
   static let revealSeconds = 6.4
   /// The scene fades away in this long at its end (after its fixed length, and after PS is ready).
@@ -85,8 +99,26 @@ enum CakeCore {
   /// A scene that could not begin within this (1Password or Signal stayed in front) is not played late.
   static let startWait = 20.0
 
+  /// PS 1.90 Nebula only (not a rule for later releases). `version` is the running version's number (HatchCore.versionText
+  /// of PSVersion.name, "1.90" on every 1.90 build: private, shared, a friend's "V1.90 by Jan"). A valid version
+  /// ("1.90", digits, a dot, two digits) decides alone: 1.90 is Nebula whatever its name, any other number never is, even
+  /// one named Nebula. Only with no valid version (missing or unreadable, so "1.9" and "1.900" never pass as 1.90) does the
+  /// release name Nebula pick it.
+  static func isNebula(releaseName: String, version: String) -> Bool {
+    if version.range(of: #"\A[0-9]+\.[0-9]{2}\z"#, options: .regularExpression) != nil { return version == "1.90" }
+    return releaseName.caseInsensitiveCompare("Nebula") == .orderedSame
+  }
+
+  /// Nebula is not part of either rotation: it leaves the last played keys as they were, so a later release rotates on from
+  /// the scenes played before 1.90 and an older build reading the keys sees only values it knows.
+  static func remembers(_ s: CakeScene) -> Bool { s != .nebula }
+  /// Nebula's quiet fade: Reduce Motion, the Mac's Low Power Mode, or PS's own Low Power (the same calm the Dynamic Orb keeps).
+  static func quiet(reduceMotion: Bool, macLowPower: Bool, psLowPower: Bool) -> Bool { reduceMotion || macLowPower || psLowPower }
+
   /// Themed releases use their scene for ordinary launches as well as updates.
-  static func pick(last: Int?, roll: Double, afterUpdate: Bool = false, releaseName: String = "") -> CakeScene {
+  static func pick(last: Int?, roll: Double, afterUpdate: Bool = false, releaseName: String = "", version: String = "") -> CakeScene {
+    // PS 1.90 Nebula: the one scene, whatever was played last, the roll, or a start versus an update.
+    if isNebula(releaseName: releaseName, version: version) { return .nebula }
     let launchThemes: [CakeScene] = [.liquid, .sandstorm, .snowstorm]
     if let scene = launchThemes.first(where: { $0.name.caseInsensitiveCompare(releaseName) == .orderedSame }) { return scene }
     if afterUpdate, let scene = CakeScene.allCases.first(where: { $0.isUpdate && $0.name.caseInsensitiveCompare(releaseName) == .orderedSame }) {
@@ -132,4 +164,25 @@ enum CakeCore {
   /// The island's place as the page sees it, and whether it is the notch shape (top edge) or a pill (moved, or a Mac with
   /// no notch). The outline is drawn a few points larger than it.
   static func notchShaped(_ r: [String: Double]?) -> Bool { (r?["y"] ?? 0) <= 1 }
+
+  /// PS 1.90 Nebula: where the island flies to is only ever a place the island really has (on screen now, its rest, or its
+  /// saved start spot). Never the made up notch fallback: with none known the scene waits for the real one at landing.
+  static func nebulaAim(shown: [String: Double]?, rest: [String: Double]?, spot: [String: Double]?) -> [String: Double]? {
+    shown ?? rest ?? spot
+  }
+
+  /// The Dynamic Orb as the Nebula scene draws its end (read only, nothing is ever changed): kept in the island, out at its
+  /// own spot (centre, bottom left origin, points), or not on screen (switched off, fewer than two chats, stepped aside).
+  struct OrbLook: Equatable {
+    let docked: Bool
+    let centre: CGPoint?
+    let diameter: CGFloat
+    static let none = OrbLook(docked: false, centre: nil, diameter: 0)
+    /// The page's view of it: {"docked": true}, {"x","y","d"} in the page's top left coordinates, or nothing.
+    func page(screen s: CGRect) -> [String: Any]? {
+      if docked { return ["docked": true] }
+      guard let c = centre, diameter > 0, diameter.isFinite, s.contains(c) else { return nil }
+      return ["x": Double(c.x - s.minX), "y": Double(s.maxY - c.y), "d": Double(diameter)]
+    }
+  }
 }

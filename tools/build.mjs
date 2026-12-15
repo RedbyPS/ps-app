@@ -49,7 +49,8 @@ if (opt.layerPath && !check && (part === "all" || part === "mac" || part === "ph
   const why = channelProblem(build.profile);
   if (why) stop(`this is your own build, but ${why} in your profile.json, so it would follow the G Squad channel and the next G Squad release would replace it. Give it a channel of its own: {"kind": "local"}, {"kind": "url", ...} or {"kind": "folder", ...} (see the skill, layers-and-versions.md). Nothing was built.`);
 }
-// The layer's own Mac folder (its signing keys and, next to it, its middle-click helper), never copied into .build/.
+// The layer's own Mac folder (its signing keys and, next to it for Mac code before V1.90, its middle-click helper), never
+// copied into .build/. From V1.90 the middle click runs inside PS and mac/build.sh ignores PS_MIDDLECLICK_DIR.
 const layerMacRoot = opt.layerPath ? (opt.rootOverrides.mac || readLayer(resolve(opt.layerPath)).roots.mac) : null;
 const parts = part === "all" ? PARTS : [part];
 const results = [];
@@ -131,6 +132,7 @@ for (const p of parts) {
       const env = { NO_INSTALL: "1", PS_WEB_DIR: join(out, "web") };
       const keys = layerMacRoot && join(layerMacRoot, "signing");
       if (keys && existsSync(join(keys, "ps-signing.keychain-db"))) env.PS_SIGNING_DIR = keys;
+      // Read only by a layer's Mac code from before V1.90 (it built the helper); a V1.90 build.sh ignores it.
       if (layerMacRoot && existsSync(join(layerMacRoot, "../middle-click"))) env.PS_MIDDLECLICK_DIR = resolve(layerMacRoot, "../middle-click");
       sh("mac build", "bash", ["build.sh"], dir, env);
     }

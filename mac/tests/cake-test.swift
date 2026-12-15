@@ -93,5 +93,110 @@ ok("the version line reads the running version", CakeCore.versionLine("V1.73 · 
 ok("no version known: just PS", CakeCore.versionLine("") == "PS")
 ok("the notch shape at the top edge, a pill lower down", CakeCore.notchShaped(["x": 757, "y": 0, "w": 196, "h": 34]) && !CakeCore.notchShaped(["x": 40, "y": 900, "w": 270, "h": 30]) && CakeCore.notchShaped(nil))
 
+// 7. PS 1.90 Nebula: one scene for every boot of 1.90, other releases exactly as before
+// The 1.89 rule, frozen here, so every other release can be compared with it value for value.
+func pick189(last: Int?, roll: Double, afterUpdate: Bool, releaseName: String) -> CakeScene {
+  let launchThemes: [CakeScene] = [.liquid, .sandstorm, .snowstorm]
+  if let scene = launchThemes.first(where: { $0.name.caseInsensitiveCompare(releaseName) == .orderedSame }) { return scene }
+  if afterUpdate, let scene = [CakeScene.hatch, .stardust, .liquid, .sandstorm, .snowstorm].first(where: { $0.name.caseInsensitiveCompare(releaseName) == .orderedSame }) {
+    return scene
+  }
+  let rotation: [CakeScene] = afterUpdate ? [.hatch, .stardust, .liquid] : [.nightDrive, .harborLights, .citySwarm]
+  let all = rotation.filter { $0.rawValue != last }
+  let r = roll.isFinite ? min(max(roll, 0), 0.999_999) : 0
+  return all[Int(r * Double(all.count))]
+}
+// What PSVersion.name gives on each build path (UpdateCore.swift show()): the private and the G Squad shared release
+// ("V1.90 · Nebula"), a build whose keyword came from the numerology list or is missing, a friend's layer, a bare number.
+let nebulaNames = ["V1.90 · Nebula", "V1.90 · nebula", "V1.90 · NEBULA", "V1.90", "V1.90 · Fulfilment", "V1.90 · Legacy",
+                   "V1.90 by Jan · Nebula", "V1.90 by the G Squad · Nebula", "V1.90 by Jan", "1.90", "V1.90 · <bad>",
+                   "V1.90 · Stardust", "V1.90 · Time To Scale"]
+let lasts: [Int?] = [nil, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 99, Int.max]
+let rolls: [Double] = [0, 0.1, 0.25, 1.0 / 3, 0.5, 2.0 / 3, 0.75, 0.999_999, 1, 5, -4, .nan, .infinity, -.infinity]
+var nebulaMisses: [String] = []
+for name in nebulaNames {
+  for last in lasts { for roll in rolls { for afterUpdate in [false, true] {
+    let s = CakeCore.pick(last: last, roll: roll, afterUpdate: afterUpdate, releaseName: CakeCore.headline(name),
+                          version: HatchCore.versionText(name))
+    if s != .nebula { nebulaMisses.append("\(name) last \(String(describing: last)) roll \(roll) update \(afterUpdate): \(s.name)") }
+  } } }
+}
+ok("1.90 Nebula: every metadata variant, last scene, roll and start or update picks Nebula (\(nebulaNames.count * lasts.count * rolls.count * 2) cases)",
+   nebulaMisses.isEmpty)
+if !nebulaMisses.isEmpty { print(nebulaMisses.prefix(5).joined(separator: "\n")) }
+ok("1.90 Nebula never picks a legacy scene from history", CakeScene.allCases.allSatisfy { last in
+  CakeCore.pick(last: last.rawValue, roll: 0.5, afterUpdate: false, releaseName: "PS", version: "1.90") == .nebula
+    && CakeCore.pick(last: last.rawValue, roll: 0.5, afterUpdate: true, releaseName: "PS", version: "1.90") == .nebula })
+ok("a known version other than 1.90 named Nebula is not Nebula (2.00, 1.91, 1.89)", [("2.00", false), ("1.91", true), ("1.89", false)].allSatisfy { v, u in
+  (0..<30).allSatisfy { i in CakeCore.pick(last: nil, roll: Double(i) / 30, afterUpdate: u, releaseName: "Nebula", version: v) != .nebula } })
+ok("version 1.90 with an empty or another name is Nebula", ["", "PS", "Stardust", "Liquid", "Snowstorm", "Fulfilment"].allSatisfy {
+  CakeCore.pick(last: nil, roll: 0.3, releaseName: $0, version: "1.90") == .nebula && CakeCore.pick(last: 7, roll: 0.9, afterUpdate: true, releaseName: $0, version: "1.90") == .nebula })
+ok("no valid version: the name Nebula picks it (fallback only)", ["", "1.9", "1.900", "190", "1.9a", "abc", "271530"].allSatisfy { v in
+  [false, true].allSatisfy { u in CakeCore.pick(last: 1, roll: 0.5, afterUpdate: u, releaseName: "nebula", version: v) == .nebula } })
+ok("no valid version and no Nebula name: the usual rotation", ["", "1.9", "1.900"].allSatisfy { v in
+  CakeCore.pick(last: 1, roll: 0.5, releaseName: "PS", version: v) == pick189(last: 1, roll: 0.5, afterUpdate: false, releaseName: "PS") })
+ok("only exactly 1.90 counts as the version", !CakeCore.isNebula(releaseName: "", version: "1.9") && !CakeCore.isNebula(releaseName: "", version: "1.900")
+   && !CakeCore.isNebula(releaseName: "", version: "11.90") && !CakeCore.isNebula(releaseName: "", version: "1.09") && CakeCore.isNebula(releaseName: "", version: "1.90"))
+ok("the version reads 1.90 from every 1.90 name", ["V1.90 · Nebula", "V1.90 by Jan · Nebula", "V1.90", "1.90"].allSatisfy { HatchCore.versionText($0) == "1.90" })
+var otherDiffs: [String] = []
+let otherNames = ["V1.89 · Stardust", "V1.85 · Liquid", "V1.86 · Sandstorm", "V1.91 · Snowstorm", "V1.88 · Orbit", "V1.87 · Hush",
+                  "V2.00 · Time To Scale", "V2.00", "V1.91", "V1.19", "V19.0", "V1.900", "V11.90 · Glow", "V1.09 · Completion",
+                  "1 Dec 10:00", "build 7", "", "V1.91 · Hatch", "V1.92 · Stardust",
+                  // a known version other than 1.90 wins over the name Nebula, and 1.9 or 1.900 are never read as 1.90
+                  "V2.00 · Nebula", "V1.91 · Nebula", "V1.89 · Nebula", "V2.00 by Jan · Nebula", "V1.9", "V1.900", "V1.9 · Stardust", "V1.900 · Glow"]
+for name in otherNames {
+  for last in lasts { for roll in rolls { for afterUpdate in [false, true] {
+    let release = CakeCore.headline(name), version = HatchCore.versionText(name)
+    let now = CakeCore.pick(last: last, roll: roll, afterUpdate: afterUpdate, releaseName: release, version: version)
+    let before = pick189(last: last, roll: roll, afterUpdate: afterUpdate, releaseName: release)
+    if now != before { otherDiffs.append("\(name) last \(String(describing: last)) roll \(roll) update \(afterUpdate): \(now.name) was \(before.name)") }
+  } } }
+}
+ok("every other release picks exactly as 1.89 did (\(otherNames.count * lasts.count * rolls.count * 2) cases)", otherDiffs.isEmpty)
+if !otherDiffs.isEmpty { print(otherDiffs.prefix(5).joined(separator: "\n")) }
+ok("the old call without a version still behaves as 1.89", (0..<30).allSatisfy { i in
+  [false, true].allSatisfy { u in CakeCore.pick(last: 2, roll: Double(i) / 30, afterUpdate: u) == pick189(last: 2, roll: Double(i) / 30, afterUpdate: u, releaseName: "") } })
+ok("Nebula is in neither rotation", (0..<300).allSatisfy { i in
+  [false, true].allSatisfy { u in CakeCore.pick(last: nil, roll: Double(i) / 300, afterUpdate: u, releaseName: "Stardust", version: "1.89") != .nebula } })
+ok("Nebula leaves the last played keys alone; every other scene is remembered",
+   !CakeCore.remembers(.nebula) && CakeScene.allCases.filter { $0 != .nebula }.allSatisfy(CakeCore.remembers))
+ok("an old saved last scene of Nebula (10) leaves a later release all three", Set((0..<30).map { CakeCore.pick(last: 10, roll: Double($0) / 30, releaseName: "Glow", version: "1.91") }) == [.nightDrive, .harborLights, .citySwarm])
+ok("Nebula's name and number", CakeScene.nebula.name == "Nebula" && CakeScene.nebula.rawValue == 10 && CakeScene(rawValue: 10) == .nebula)
+ok("Nebula is silent: it is not an update scene, the only scenes allowed to ask for a sound", !CakeScene.nebula.isUpdate
+   && [CakeScene.hatch, .stardust, .liquid, .sandstorm, .snowstorm].allSatisfy(\.isUpdate) && [CakeScene.nightDrive, .harborLights, .citySwarm].allSatisfy { !$0.isUpdate })
+ok("Nebula is brief at a start or relaunch, as the preview's 0.87 s", CakeCore.seconds(.nebula, afterUpdate: false, quiet: false) == 0.85)
+ok("Nebula after a successful update is the fuller sequence, as the preview's 5.86 s", CakeCore.seconds(.nebula, afterUpdate: true, quiet: false) == 5.8)
+ok("Nebula with Reduce Motion or Low Power is the quiet 180 ms fade, start or update",
+   CakeCore.seconds(.nebula, afterUpdate: false, quiet: true) == 0.18 && CakeCore.seconds(.nebula, afterUpdate: true, quiet: true) == 0.18)
+ok("every other scene keeps its own length whatever the entry", CakeScene.allCases.filter { $0 != .nebula }.allSatisfy { s in
+  [false, true].allSatisfy { u in [false, true].allSatisfy { q in CakeCore.seconds(s, afterUpdate: u, quiet: q) == CakeCore.seconds(s) } } })
+ok("Nebula's safety end leaves room for the fuller sequence, the whole hold and the fade",
+   CakeCore.maxSeconds(.boot(.nebula)) >= CakeCore.nebulaUpdateSeconds + CakeCore.holdMax + CakeCore.fadeSeconds)
+ok("quiet: Reduce Motion, the Mac's Low Power Mode or PS's own Low Power",
+   !CakeCore.quiet(reduceMotion: false, macLowPower: false, psLowPower: false) && CakeCore.quiet(reduceMotion: true, macLowPower: false, psLowPower: false)
+     && CakeCore.quiet(reduceMotion: false, macLowPower: true, psLowPower: false) && CakeCore.quiet(reduceMotion: false, macLowPower: false, psLowPower: true))
+ok("Nebula skips with Esc or a click like every scene", CakeCore.skippable(.boot(.nebula)))
+ok("Nebula still ends through the same readiness rule (hold until ready, at most holdMax)",
+   CakeCore.ending(signedIn: true, islandKnown: false, signedOut: false, locked: false, held: 2) == .hold
+     && CakeCore.ending(signedIn: false, islandKnown: false, signedOut: false, locked: false, held: CakeCore.holdMax) == .island)
+// The island's real place, never a made up one
+let shownR = ["x": 1200.0, "y": 40, "w": 220, "h": 34], restR = ["x": 60.0, "y": 700, "w": 270, "h": 30], spotR = ["x": 80.0, "y": 10, "w": 200, "h": 30]
+ok("Nebula aims at the island on screen first", CakeCore.nebulaAim(shown: shownR, rest: restR, spot: spotR) == shownR)
+ok("then its rest place, then its saved start spot", CakeCore.nebulaAim(shown: nil, rest: restR, spot: spotR) == restR && CakeCore.nebulaAim(shown: nil, rest: nil, spot: spotR) == spotR)
+ok("with no real place known Nebula has no target (never the hard coded notch fallback)", CakeCore.nebulaAim(shown: nil, rest: nil, spot: nil) == nil)
+// The Dynamic Orb, read only
+let mainScreen = CGRect(x: 0, y: 0, width: 1512, height: 982)
+ok("an orb kept in the island tells the page to dock it", CakeCore.OrbLook(docked: true, centre: nil, diameter: 0).page(screen: mainScreen)?["docked"] as? Bool == true)
+let outOrb = CakeCore.OrbLook(docked: false, centre: CGPoint(x: 1400, y: 120), diameter: 56).page(screen: mainScreen)
+ok("an orb out at its own spot is given in the page's top left points",
+   outOrb?["x"] as? Double == 1400 && outOrb?["y"] as? Double == 862 && outOrb?["d"] as? Double == 56)
+let leftScreen = CGRect(x: -1280, y: 300, width: 1280, height: 800)
+let leftOrb = CakeCore.OrbLook(docked: false, centre: CGPoint(x: -1000, y: 400), diameter: 40).page(screen: leftScreen)
+ok("an orb on a display left of and above the primary", leftOrb?["x"] as? Double == 280 && leftOrb?["y"] as? Double == 700)
+ok("an orb on another display, not drawn, or with no size gives the page nothing",
+   CakeCore.OrbLook(docked: false, centre: CGPoint(x: 1400, y: 120), diameter: 56).page(screen: leftScreen) == nil
+     && CakeCore.OrbLook.none.page(screen: mainScreen) == nil
+     && CakeCore.OrbLook(docked: false, centre: CGPoint(x: 10, y: 10), diameter: 0).page(screen: mainScreen) == nil)
+
 print("\n\(n - bad)/\(n) passed")
 exit(bad == 0 ? 0 : 1)

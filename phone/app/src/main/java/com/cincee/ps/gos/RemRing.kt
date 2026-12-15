@@ -113,7 +113,7 @@ class RemRingActivity : ComponentActivity() {
             val typed = field.text?.toString()
             if (!RemClock.confirms(r, typed)) { note.text = "Only ${r.word} clears this"; note.visibility = android.view.View.VISIBLE; return }
             window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
-            Remind.answer(applicationContext, r.id, if (r.click) "done" else "reply", typed)
+            Remind.answerRing(applicationContext, r.id, if (r.click) "done" else "reply", typed)
             finish()
         }
         val yes = Button(this).apply {
@@ -131,7 +131,7 @@ class RemRingActivity : ComponentActivity() {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(60)).apply { topMargin = dp(14) }
             setOnClickListener {
                 performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
-                Remind.answer(applicationContext, r.id, "snooze", null)
+                Remind.answerRing(applicationContext, r.id, "snooze", null)
                 finish()
             }
         }

@@ -235,6 +235,7 @@ export function cleanTodoData(v: unknown): Todo | null {
   for (const k of ["clientId", "projectId", "group"] as const) { const x = str(t[k], 64); if (x) out[k] = x; }
   if (typeof t.notes === "string" && t.notes) out.notes = t.notes.slice(0, 20_000);
   if (day(t.doOn)) out.doOn = day(t.doOn);
+  if (day(t.sentTo)) out.sentTo = day(t.sentTo);   // PS 1.90 Send to's marker (core/scheduled.ts sentMarked) comes back with Undo
   if (typeof t.prioGroup === "string" && /^(?:[a-z0-9]{1,24}|fixed-[234])$/.test(t.prioGroup)) out.prioGroup = t.prioGroup;
   if (t.deadline && typeof t.deadline === "object") {
     const value = t.deadline as Record<string, unknown>;

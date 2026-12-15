@@ -20,16 +20,18 @@ import { HOUR, clipTimeline, joinLines } from "../core/stline";
 import { askPhoneLine, usePhoneLine } from "../stlive";
 import { ST_HERE, ScreenTimeBars, StDeviceSwitch, StSwap, downloadScreenTime, fmtDur, totalSecs } from "./ScreenTime";
 import { macStChip, macStEmptyText, macStOff, macStOffText } from "../core/screentime";
-import type { ScreenTimeDevice } from "../core/model";
+import type { ScreenTimeDevice, Reply } from "../core/model";
 import { StTimeline } from "./StTimeline";
 import { GoalsWindow } from "./Goals";
 import type { Timeline } from "../ps";
 import { buildMatcher, gmailThreadLink, replierName } from "../core/mail";
-import { cleanReplyCardId, gmailCardId, leadMirror, leadRows, mailRows, replyRoute, type MailRow } from "../core/overlaymail";
+import { cleanReplyCardId, gmailCardId, leadMirror, leadRowsBoth, mailRows, replyRoute, splitReplies, type MailRow } from "../core/overlaymail";
+import { QuietMail, QuietToggle, useMailMotion } from "./QuietMail";   // PS 1.89 human or automated (core/mailkind.ts)
+import { markPerson } from "../mailkind";
 import { cleanOut, panelStatus, repliedRows, replyInPanelOn, sinkReplied, startUndoSend, type ReplyOut, type UndoSend } from "../core/inlinereply";
 import { ReplyBox, drafts as replyDrafts } from "./ReplyBox";
 import { leadCards } from "../core/leadcards";
-import { dismissEmailPanel, irepFeed, mailCardMessage } from "../mailcards";
+import { clearQuietMail, dismissEmailPanel, irepFeed, mailCardMessage } from "../mailcards";
 import { DAY_ENDS_DEFAULT, workDayOf } from "../core/daylog";
 import { dndMutes, type DndOp } from "../core/dnd";
 import { addDraft, addGate, addShape, cleanTitle, enterAction, quickDefaults, type AddOpts } from "../core/quickadd";
@@ -74,6 +76,7 @@ import { WaMail } from "./WaMail";
 import { PhoneTilesHost } from "../gos/PhonePages";
 import { usePhoneBg } from "../gos/phonepage";
 import { CopySlots, EditButton, EditLayer, EditScope, Inner, InlineCopies, Slot, editingNow, setMacAccounts, setOverviewPages, useEditing, useInst, useTabLayout } from "./EditMode";
+import { TimelineWidgets, saveWidgetOp } from "./TimelineWidgets";
 import { TopMenu } from "./TopMenu";
 import { NEON_CITY, NEON_CITY_SMALL } from "./neoncity";
 import { calendarFor, feedOfAccount, panelCal } from "../core/calfeeds";
@@ -131,6 +134,7 @@ import { Numerology } from "./Numerology";
 import { DEVICE_TZ, HOME_COMMON, allZones, homeTz, setHomeTz, tzLabel } from "../core/tz";
 import { NewTasks } from "./NewTasks";
 import { LocalLine } from "./LocalFirst";
+import { LinkLine } from "./LinkLine";   // PS 1.89 link: the quiet "Synced just now · Phone seen 3 min ago" line
 import { clearDuePatch, isOverdue, nextOverdueAt, overdueZone, splitOverdue } from "../core/overdue";
 import { overdueLookOf, type OverdueLook } from "../core/overduelook";
 import { OverdueFxLayer, useOverdueCard, useOverdueLook } from "./OverdueLook";
@@ -213,7 +217,9 @@ import { okTaskId } from "../core/remind";
 
 // What a tick or a click does. The PS Mac app's floating window swaps these for messages to
 // its main window, which holds the keys (see src/ps.ts).
-export type TodoPatch = Partial<Pick<Todo, "title" | "notes" | "due" | "deadline" | "type" | "clientId" | "order" | "repeat" | "p1" | "unranked" | "prioGroup" | "group" | "aiInbox" | "est" | "estBy" | "checkEvery">>;
+export type TodoPatch = Partial<Pick<Todo, "title" | "notes" | "due" | "deadline" | "type" | "clientId" | "order" | "repeat" | "p1" | "unranked" | "prioGroup" | "group" | "aiInbox" | "est" | "estBy" | "checkEvery"
+  // PS 1.90 Send to (core/sendto.ts): a client task's do date, the marker, and a Priority 1 clock taken off to start again on its day.
+  | "doOn" | "sentTo" | "p1Since">>;
 
 /** The order value that puts a task at priority p (1 = top) in a ranked list, between its new
  *  neighbours, so only that one task changes. */
@@ -255,6 +261,9 @@ export const taskMapActions: {
   /** Done on a lead reply in the email panel: dismissed on every device, like the card's Dismiss. */
   leadDone: (cardId: string) => Promise<unknown>;
   dismissEmails: (at: number) => Promise<unknown>;
+  /** PS 1.89 human or automated (core/mailkind.ts): "This is a person" on a quiet email (false: its Undo), and the quieter list's Clear. */
+  mailPerson: (from: string, person: boolean) => Promise<unknown>;
+  quietClear: (at: number) => Promise<unknown>;
   /** WhatsApp in the same panel (core/waactions.ts): Send after the Undo, a template, and Done. The server sends it, so any device can. */
   waSend: (chatId: string, text: string) => Promise<unknown>;
   waTemplate: (chatId: string, name: string, language: string) => Promise<unknown>;
@@ -371,6 +380,8 @@ export const taskMapActions: {
   replyInline: (cardId, text, id) => import("../replyengine").then((m) => m.sendInlineOrSay(cardId, text, id, import.meta.env.MODE === "ps" ? "mac" : isPhoneBuild() ? "phone" : "web")),   // PS main window; the overlay posts it (PsApp.tsx)
   leadDone: async (cardId) => mailCardMessage({ type: "cardAction", id: cardId, action: "dismiss" }),
   dismissEmails: (at) => dismissEmailPanel(at),
+  mailPerson: (from, person) => markPerson(from, person),
+  quietClear: (at) => clearQuietMail(at),
   waSend: (chatId, text) => import("../core/waactions").then((m) => m.sendWaReply(chatId, text)),
   waTemplate: (chatId, name, language) => import("../core/waactions").then((m) => m.sendWaTemplate(chatId, name, language)),
   waDone: (chatId) => import("../core/waactions").then((m) => m.setWaSeen(chatId)),
@@ -1443,7 +1454,8 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
         <div className="nu-tlrow">
           <Slot id="timelines"><Timelines birthday={st.birthday} items={st.timelines || []} order={st.timelineOrder} hidden={st.timelineHidden}
             onSave={(list) => void taskMapActions.timelines(list)} onOrder={(ids) => void taskMapActions.timelineOrder(ids)}
-            onHide={(ids) => void taskMapActions.timelineHidden(ids)} onMap={() => setGoalsOpen(true)} undo={pushUndoAction} /></Slot>
+            onHide={(ids) => void taskMapActions.timelineHidden(ids)} onMap={() => setGoalsOpen(true)} undo={pushUndoAction}
+            widgetsOn={PS && !docked} widgets={st.timelineWidgets} onWidgetOp={saveWidgetOp} /></Slot>
           <Slot id="series"><SeriesPill docked={docked} saves={{ journal: (k, p) => taskMapActions.journal(k, p), goals: (list) => taskMapActions.goals(list) }} /></Slot>
           {/* Numerology is the developer's own: other accounts (the public PS) never see it (the developer, 5 Nov 2026). */}
           {red && <Slot id="numerology"><Numerology saved={st.tmNumPeople} birthday={st.birthday} docked={docked} onSave={(people) => void taskMapActions.looks({ tmNumPeople: people })} /></Slot>}
@@ -1579,6 +1591,8 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
         <div className="rt-daybar"><DayCountdown /><RoutinesWidget active={ready && (!!docked || shown)} /></div>
         {/* Local first (V1.44, views/LocalFirst.tsx): one line while the data is only on this device, the week old card. */}
         <LocalLine s={s} st={st} />
+        {/* PS 1.89 link (views/LinkLine.tsx): when this device last synced and the other was last seen; calm words when the link is broken. */}
+        <LinkLine />
         {PS && <Suspense fallback={null}><AssistLinkOffer active={ready && (!!docked || shown)} /></Suspense>}
         <TaskViews s={s} lists={lists} sections={fullOrder} clients={clients} day={schedCut(land)} layout={layout} />
         {/* PS 1.65 time estimates (views/TimeEstimate.tsx): "You've planned 9 h with 5 h free", with Rethink. Once a day at most. */}
@@ -1626,6 +1640,9 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
       {/* PS 1.80 Travel mode: where its button lives is written once per account; the 1.80 card for a moved layout. */}
       {editable && PS && <TravelFirstLook layout={layout} ready={ready} />}
       {editable && PS && <TravelCard layout={layout} ready={ready} shown={shown} page={isPlus(curPage.id) ? MAIN : curPage.id} onDrag={travelDragChanged} />}
+      {/* PS 1.90 Timeline widgets (views/TimelineWidgets.tsx): countdown cards dragged out of Timelines, on the page they were put on. */}
+      {PS && !docked && <TimelineWidgets widgets={st.timelineWidgets} items={st.timelines || []} birthday={st.birthday} hidden={st.timelineHidden}
+        page={isPlus(curPage.id) ? MAIN : curPage.id} pages={pg.order} save={saveWidgetOp} />}
       {editable && <EditButton ready={ready} kept={kept} onKeep={setKept} shown={shown} red={red} saved={savedLayout} st={st} onSettings={(patch) => void taskMapActions.looks(patch)} />}
       </EditScope>
     </div>
@@ -4357,19 +4374,25 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
   const mirrored = useSyncExternalStore(leadMirror.subscribe, leadMirror.get);
   const protonIn = useSyncExternalStore(protonMirror.subscribe, protonMirror.get);
   const protonOn = PS && feature(PROTON_FEATURE);
-  const { list, total, protonRows } = useMemo(() => {
-    const open = openReplies(s);
-    const gmail = open.map((r): MailRow => {
+  const { list, total, protonRows, quiet, quietTotal } = useMemo(() => {
+    // PS 1.89 human or automated (core/mailkind.ts): the emails people wrote above, what a machine sent in the quieter list below.
+    const kinds = settingsData(s);
+    const open = splitReplies(openReplies(s), kinds.mailKind, kinds.mailKindOff !== true);
+    const row = (r: Doc<Reply>): MailRow => {
       const c = s.docs.get(r.data.clientId) as Doc<ClientRec> | undefined;
       const who = replierName(c?.data, r.data);
       return { cardId: gmailCardId(r.id), via: "gmail", replyId: r.id, who, company: c && c.data.name.toLowerCase() !== who.toLowerCase() ? c.data.name : null,
         subject: r.data.subject, preview: r.data.opening || r.data.snippet || "", at: r.data.date, url: gmailThreadLink(r.data.account, r.data.threadId), count: r.data.count };
-    });
+    };
+    const gmail = open.people.map(row);
+    const gmailQuiet = open.quiet.map((r): MailRow => ({ ...row(r), auto: true, from: r.data.from, by: r.by }));
     const feed = irepFeed(s);
-    const leads = feed ? leadRows(leadCards(feed, settingsData(s).leadCards)) : mirrored;
+    const leadsBoth = feed ? leadRowsBoth(feed, kinds) : mirrored;
+    const leads = leadsBoth.filter((l) => !l.auto), leadsQuiet = leadsBoth.filter((l) => l.auto);
     // PS 1.65 Proton Mail through Bridge (core/protonmail.ts): the unread client mail PS on this Mac read, marked Proton. Nothing in the vault.
     const proton = protonOn ? protonMailRows(protonIn.rows, [...s.docs.values()].filter((d): d is Doc<ClientRec> => d.kind === "client"), settingsData(s).mailRules, ownAccounts(s.docs.values(), protonIn.status.user ? [protonIn.status.user] : [])) : [];
-    return { list: mailRows([...gmail, ...proton], leads), total: gmail.length + proton.length + leads.length, protonRows: proton };
+    return { list: mailRows([...gmail, ...proton], leads), total: gmail.length + proton.length + leads.length, protonRows: proton,
+      quiet: mailRows(gmailQuiet, leadsQuiet), quietTotal: gmailQuiet.length + leadsQuiet.length };
   }, [s, mirrored, protonOn, protonIn]);
   // V1.59 Reply in the email panel (core/inlinereply.ts): the box, its Undo, and how each reply went (from the vault).
   const inline = replyInPanelOn(settingsData(s));
@@ -4444,8 +4467,13 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
   const gmail = useGmailKnown(empty && !seen && !gmailMail, gmailMail);
   const picked = useMemo(() => mailPicked([...s.docs.values()].filter((d): d is Doc<ClientRec> => d.kind === "client"), settingsData(s).mailRules), [s]);
   const shows = mailPanelShows({ rows: list.length, replied: replied.length, gmail, seen, picked });
-  if (shows === "wait") return null;
-  if (shows !== "list") return (
+  // PS 1.89 human or automated (views/QuietMail.tsx): the quieter list at the foot of the panel, and rows that ease between the two lists.
+  const quietIds = useMemo(() => new Set(quiet.map((r) => r.cardId)), [quiet]);
+  const motion = useMailMotion(inline ? sinkReplied(list, status) : list, (r) => quietIds.has(r.cardId), listEl);
+  const quietEl = (inList: boolean) => <QuietMail rows={quiet} total={quietTotal} inList={inList} onDone={(r) => void dismiss(r)}
+    onPerson={(from, person) => void taskMapActions.mailPerson(from, person)} onClear={() => void taskMapActions.quietClear(Date.now())} />;
+  if (shows === "wait" && !quiet.length) return null;
+  if (shows !== "list" && !motion.out.size) return (
     <aside className="tm-meet tm-mail" aria-label="Client emails" onMouseDown={(e) => e.stopPropagation()}>
       <span className="tm-meet-h">Client emails</span>
       {shows === "connect" ? (
@@ -4465,6 +4493,7 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
           </span>
         </div>
       ) : <span className="tm-mail-p tm-mail-none">{MAIL_EMPTY_WORDS.none}</span>}
+      {quietEl(false)}
     </aside>
   );
   const leadsIn = list.some((r) => r.via === "instantly");
@@ -4488,7 +4517,7 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
     setUndo((m) => new Map(m).set(r.cardId, u));
   };
   const undoIt = (cardId: string) => { if (undo.get(cardId)?.undo()) { dropUndo(cardId); setOpenId(cardId); } };
-  const rows = inline ? sinkReplied(list, status) : list;
+  const rows = motion.rows;
   return (
     <aside className="tm-meet tm-mail" aria-label={leadsIn ? "Emails" : "Client emails"} onMouseDown={(e) => e.stopPropagation()}>
       <span className="tm-meet-h">{leadsIn ? "Emails" : "Client emails"}<em> · {total} new</em></span>
@@ -4504,7 +4533,8 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
           const u = undo.get(r.cardId), st = status.get(r.cardId), boxOpen = canInline && openId === r.cardId;
           const busy = !!u || st?.kind === "sending";
           return (
-            <li key={r.cardId} data-card={r.cardId} className={`${fresh ? "fresh" : ""}${st?.kind === "replied" && !u ? " replied" : ""}${focusId === r.cardId ? " focus" : ""}`}>
+            <li key={r.cardId} data-card={r.cardId} aria-hidden={motion.out.has(r.cardId) || undefined}
+              className={`${fresh ? "fresh" : ""}${st?.kind === "replied" && !u ? " replied" : ""}${focusId === r.cardId ? " focus" : ""}${motion.out.has(r.cardId) ? " mk-out" : motion.fresh.has(r.cardId) ? " mk-in" : ""}`}>
               <span className="tm-mail-who">{r.who}{r.company && <em> · {r.company}</em>}{r.via === "instantly" && <em className="tm-mail-via"> · Instantly</em>}{r.via === "proton" && <em className="tm-mail-via"> · {PROTON_WORDS.badge}</em>}</span>
               <span className="tm-mail-t num" title={new Date(r.at).toLocaleString()}>{ago(r.at)}{r.count > 1 ? ` · ${r.count} emails` : ""}</span>
               <span className="tm-mail-s">{r.subject || "(no subject)"}</span>
@@ -4539,8 +4569,10 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
             <span className="tm-mail-st replied" role="status">Replied</span>
           </li>
         ))}
+        {quietEl(true)}
       </ul>
       <footer className="tm-mail-footer">
+        <QuietToggle total={quietTotal} />
         {dismissError && <span role="alert">{dismissError}</span>}
         <button type="button" className="tm-mail-done" disabled={dismissing} onClick={() => void dismissAll()}>Dismiss all</button>
       </footer>

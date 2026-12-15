@@ -16,7 +16,7 @@ import { Cog, DndSettings } from "./DndSettings";
 import { mailCards } from "../core/mailcards";
 import { isRedAccount } from "../core/account";
 import { chatDoneCards } from "../core/chatdone";
-import { leadCards } from "../core/leadcards";
+import { kindOpts, leadCards } from "../core/leadcards";
 import { irepFeed } from "../mailcards";
 import { haptic } from "../gos/bridge";
 import { sfx } from "../ui/sfx";
@@ -108,7 +108,7 @@ function waiting(st: Partial<Settings>, s: Snapshot): Partial<Record<DndKind, nu
     return {
       mail: st.mailCardsSince ? mailCards(s.docs.values(), st.mailCardsSince).length : 0,
       chats: chatDoneCards(st.chatDone, Date.now(), st.dnd).length,
-      leads: leadCards(irepFeed(s), st.leadCards).length,
+      leads: leadCards(irepFeed(s), st.leadCards, Date.now(), 20, kindOpts(st)).length,   // PS 1.89: people only (core/mailkind.ts)
     };
   } catch { return {}; }
 }

@@ -363,6 +363,7 @@ final class ScreenRec {
     controller.onChange = { [weak self] snap in
       if snap.state == .starting { self?.noteUsed(snap.fileName) }
       self?.push(); ScreenRecIsland.shared.recorderChanged()
+      SRMeetingButtons.shared.refresh()   // PS 1.90: Record Audio and Record Video beside Join hide or come back with the recorder
     }
     ScreenRecIsland.shared.attach(controller: controller, capture: capture)   // 12b: builds the island side; starts no clock while the gate is closed
     ScreenRecIsland.shared.sync()
@@ -459,6 +460,13 @@ final class ScreenRec {
     var s = controller.settings; s.folderName = u.lastPathComponent; save(s)
   }
   private func resetFolder() { defaults.removeObject(forKey: bookmarkKey); var s = controller.settings; s.folderName = nil; save(s) }
+  /// PS 1.90, read only (the orb, the opened meeting panel): the folder the running or last take is saved in. The chosen folder's
+  /// name, or "PS Recordings" when none is chosen or the take fell back to the default (snapshot.folderNote says why).
+  var saveFolderName: String {
+    guard let c = controller else { return SRMeetingWords.defaultFolder }
+    if c.snapshot.fileName != nil, c.snapshot.folderNote != nil { return SRMeetingWords.defaultFolder }
+    return c.settings.folderName ?? SRMeetingWords.defaultFolder
+  }
 
   static func screenInfoNow() -> SRScreenInfo { screenSize() }
   /// 12b: free bytes on the volume the recording goes to (the chosen folder, or the default one when it fell back).
@@ -526,7 +534,7 @@ final class ScreenRec {
     case "start": _ = controller.start(meeting: (m["meeting"] as? String).flatMap { $0.isEmpty ? nil : $0 })
     case "pause": controller.pause()
     case "resume": controller.resume()
-    case "stop": controller.stop()
+    case "stop": SRStopIntent.mark(controller.snapshot.fileName); controller.stop()   // PS 1.90: the page's Record button, a stop the person chose
     case "switchMic": let u = (m["uid"] as? String).flatMap { $0.isEmpty ? nil : String($0.prefix(200)) }; controller.switchMic(u); save(controller.settings)
     case "test": runTest()
     case "list": if controller.gateOpen { sendList() }

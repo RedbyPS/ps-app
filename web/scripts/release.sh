@@ -343,7 +343,7 @@ else
 fi
 
 # Once the private deploy is live, a legacy Drive failure must not strand the shared rollout.
-DRIVE_RC=0
+DRIVE_RC=0; PAGE_RC=0
 if [ -n "$GOSOK" ] && [ -f ../phone/scripts/release.sh ]; then
   run bash ../phone/scripts/release.sh --copy-staged-to-drive || DRIVE_RC=$?
 fi
@@ -362,8 +362,24 @@ if [ -n "$SHARED_PR" ]; then
     echo "Private channel published. Shared release incomplete. Resume with: node scripts/open-source/shared-release.mjs finish $VER_NOW"
     exit 1
   }
+  # PS 1.89: the public pages (cincee.com/ps-app-mac and the vault's download buttons) read /client/ps/release.json. With
+  # an own channel nothing wrote it after V1.67 (the stage line in swap_channel is skipped), so they kept offering 1.67.
+  # It is written here, and only now: the G Squad build everyone can download is published and verified. The notes are
+  # in it only with the developer's own yes on the exact words (ps-layer/site-approvals.json). A failure never undoes the release;
+  # the pages keep their last good file and the line below says how to send it again.
+  # PS 1.90: this is a second website deploy that has never run in a release yet, so it is off unless the developer approved it for
+  # this release: PS_PUBLIC_PAGE=approved runs it. Anything else leaves the public pages exactly as they are.
+  if [ "${PS_PUBLIC_PAGE:-}" = approved ]; then
+    step page node scripts/public-page.mjs "$VER_NOW" || {
+      PAGE_RC=$?
+      echo "The public pages still show the last version. Send them again: node scripts/public-page.mjs $VER_NOW"
+    }
+  else
+    echo "Public pages left as they are (the page step runs only with PS_PUBLIC_PAGE=approved)."
+  fi
 fi
 if [ "$DRIVE_RC" -ne 0 ]; then echo "Legacy Drive copy needs a retry."; exit "$DRIVE_RC"; fi
+if [ "$PAGE_RC" -ne 0 ]; then exit "$PAGE_RC"; fi
 if [ -n "$DRY" ]; then echo "Dry run finished: nothing was built, signed, installed, deployed or sent."; exit 0; fi
 if [ "$OWN_NAME" = red ] && [ "${PS_RELEASE_SCOPE:-all}" = own ]; then echo "Private-only rollout complete for V$VER_NOW."; exit 0; fi
 echo "Released PS $(node -pe 'const v=JSON.parse(process.argv[1]); v.name+" · "+v.keyword' "$PSV"): website and PS are on the same code ($(cat dist-ps/version.json))."

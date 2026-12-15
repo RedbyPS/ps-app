@@ -15,7 +15,9 @@ import { removeReceipt } from "./receipts";
 import { useSyncExternalStore } from "react";
 import { localKeyMessage } from "./core/localholders";
 import { localMirrorOut, localOp, localSubscribe, setLocalMirror } from "./localfirst";
-import { __mirrorLoad, lock, nudge, put, reconnect, refreshGmail, remove, saveLocalCalendar, sb, setMirrorWriter, setPkgLog, setPsKeepOpen, setPsRememberHook, unlockRemembered, vaultStore, sync } from "./core/vault";
+import { startCarryLook } from "./carry187";
+import { CARRY_FILE, acceptCarry, carriedNow, carryFor, carryOpenedOp, carryShown, dropCarry, okSid } from "./core/carry";
+import { __mirrorLoad, lock, nudge, onLiveRenewed, put, reconnect, refreshGmail, remove, saveLocalCalendar, sb, setMirrorWriter, setPkgLog, setPsKeepOpen, setPsRememberHook, unlockRemembered, unlockToken, vaultStore, sync } from "./core/vault";
 import { calendarSnap, campaignStats, latestBrief, openReplies, settings, settingsData } from "./core/select";
 import { DIMX_COLORS, DIMX_FX, DIMX_SIZES, type ClientRec, type DimxItem, type DimxStyle, type Doc, type Goal, type Reply, type Settings, type TimelineItem, type Todo } from "./core/model";
 import { addTodo, saveResumeContext, approveSuggestion, awareDone, awareToList, awareUndone, suggestionToAware, suggestionToDimx, saveScreenTime, saveScreenLine, deleteTodo, dismissSuggestion, saveSettings, setReplyHandled, setTodoOrder, setWorkingOn, subtaskOp, toggleTodo, setTodoDone, setTodosDone, clearTodos, reviveTodos, buryTodos, restoreTodo, updateTodo, addMatchAddr, setMailRule, saveDraft, moveTasks, ungroupTasks, moveTaskToIdea, moveIdeaToTask, tidyMoves, setDnd, setJournal, saveTabLayout, saveRemind, savePhoneLayout } from "./core/actions";
@@ -36,6 +38,8 @@ import { cleanSubOp } from "./core/subtasks";
 import { isProtectedApp } from "./core/protected";
 import { cleanTimeline, LINE_HOURS, type Timeline } from "./core/stline";
 import { cleanTimelines } from "./core/timelines";
+import { widgetOpPatch } from "./core/timelinewidgets";
+import { liveTimelineIds, startTlWatch, tlwResend } from "./tlwatch";
 import { todayISO } from "./ui/kit";
 import { applyScreen } from "./core/screenfit";
 import { relayoutNow } from "./ui/relayout";
@@ -95,6 +99,13 @@ export function cleanLooks(p: Record<string, unknown>): Partial<Settings> {
   if (Array.isArray(p.tmSecOrder)) o.tmSecOrder = cleanSecOrder(p.tmSecOrder);
   // PS 1.68: when it came on, stamped here with this page's clock (core/privateends.ts: it ends with the meeting).
   if (typeof p.privateMode === "boolean") Object.assign(o, privatePatch(p.privateMode, Date.now()));
+  // PS 1.90 Timeline widgets (core/timelinewidgets.ts): one change from the Tab list (place, move, remove, Undo, reminders, desktop),
+  // checked and worked out here on this window's own current record, so an older copy in the Tab list never writes over it.
+  if (p.timelineWidgetOp && typeof p.timelineWidgetOp === "object") {
+    const st = settings(vaultStore.get())?.data;
+    const w = st ? widgetOpPatch(p.timelineWidgetOp, st, liveTimelineIds(st, Date.now()), Date.now()) : null;
+    if (w) Object.assign(o, w);
+  }
   if (p.island && typeof p.island === "object") o.island = patchIslandPrefs(settings(vaultStore.get())?.data.island, p.island);
   { const c = clockChange(p.islandClock); if (c) o.islandClock = clockWrite(settings(vaultStore.get())?.data.islandClock, c); }
   { const op = cleanLookFxOp(p.lookFx); if (op) o.lookFx = applyLookFx(settings(vaultStore.get())?.data.lookFx, op); }   // PS 1.87 saved colours, the island's text colour and effect (core/lookfx.ts)   // PS 1.80 the island's timer (core/islandclock.ts)
@@ -145,6 +156,8 @@ export function cleanLooks(p: Record<string, unknown>): Partial<Settings> {
   if (typeof p.receipts === "boolean") o.receipts = p.receipts;   // Settings, Receipts and Purchases (PS 1.65)
   if (typeof p.receiptCur === "string") o.receiptCur = cleanCurrency(p.receiptCur);   // the currency a new receipt starts with
   if (typeof p.replyInPanel === "boolean") o.replyInPanel = p.replyInPanel;   // Settings, Reply in the email panel (V1.59)
+  if (typeof p.mailKindOff === "boolean") o.mailKindOff = p.mailKindOff;   // Settings, Sort automated emails (PS 1.89, core/mailkind.ts)
+  if (typeof p.mailKindCloud === "boolean") o.mailKindCloud = p.mailKindCloud;   // Settings, Let Claude or Codex check emails (PS 1.89)
   if (p.chkRemind && typeof p.chkRemind === "object") o.chkRemind = cleanChk(p.chkRemind);   // Settings, Checklist Reminder (PS 1.65, core/chkremind.ts)
   if (p.countdown && typeof p.countdown === "object") o.countdown = cdPatch(CD_DEFAULTS, cleanCd(p.countdown));   // Settings, Countdown text (PS 1.70, core/daycount.ts): only what differs from the defaults
   if (p.timeEst && typeof p.timeEst === "object") o.timeEst = cleanTe(p.timeEst);   // Settings, Your list, time estimates (PS 1.65, core/timeest.ts)
@@ -177,15 +190,19 @@ import { okResetAt } from "./core/resetday";
 import { startDnd } from "./dnd";
 import { cleanAudio } from "./core/audiomode";
 import { startPsStatus } from "./psstatus";
+import { linkAct, linkMirrorOut, linkStore, setLinkMirror } from "./core/linkwatch";   // PS 1.89 link
+import { linkCardMessage, startLinkCard } from "./linkcard";
 import { cleanDndOp } from "./core/dnd";
 import { dndIslandPatch } from "./core/dndisland";
 import { patchIslandPrefs } from "./core/island";
 import { applyLookFx, cleanLookFxOp } from "./core/lookfx";
 import { cleanRules } from "./core/rules";
 import { mailOnSnap } from "./core/mailsnap";
-import { dismissEmailPanel, irepFeed, mailCardMessage, startMailCards } from "./mailcards";
+import { clearQuietMail, dismissEmailPanel, irepFeed, mailCardMessage, startMailCards } from "./mailcards";
+import { markPerson } from "./mailkind";   // PS 1.89 human or automated (core/mailkind.ts)
+import { cleanPersonOp } from "./core/mailkind";
 import { cleanScopes } from "./core/taskapi";
-import { cleanReplyCardId, leadRows, setLeadMirror } from "./core/overlaymail";
+import { cleanReplyCardId, leadRowsBoth, setLeadMirror } from "./core/overlaymail";
 import { leadCards } from "./core/leadcards";
 import { requestWaReply } from "./core/wareplyopen";
 import { requestMailOpen } from "./core/mailopen";
@@ -349,6 +366,8 @@ let overlayPage = false;
 let mirrorSleepAccount: string | null = null;
 export const psSleepAccountNow = () => mirrorSleepAccount;
 let mirrorLullSid: string | null = null;
+/** PS 1.89 keep189 (core/carry.ts): the main page's unlock named in the Tab list's mirror state (core/vault.ts unlockToken). */
+let mirrorCarrySid: string | null = null;
 export const psLullSidNow = () => mirrorLullSid;
 /** This page is the Tab list (it holds no keys; the main page does the saving). */
 export const psInOverlay = () => overlayPage;
@@ -375,6 +394,7 @@ type ShellMsg = { type: "tick"; id: string; done?: boolean } | { type: "work"; i
   | { type: "timelines"; list: TimelineItem[] } | { type: "headline"; text: string } | { type: "sound"; tmSound?: number; tmMuted?: boolean }
   | { type: "add"; id?: string; title: string; due: string | null; kind: "once" | "daily"; order?: number; repeat?: unknown; p1?: unknown; clientId?: unknown; notes?: unknown; unranked?: unknown; prioGroup?: unknown; sqOn?: unknown; sqAnon?: unknown; group?: unknown; remind?: unknown; reminder?: unknown; est?: unknown; checkEvery?: unknown } | { type: "sync" } | { type: "tap"; on: boolean }
   | { type: "psSettings"; data: PsSettings }
+  | { type: "tlw:get" }   // PS 1.90: the Mac asks for both timeline widget lists again (src/tlwatch.ts)
   | PlanReply
   | { type: "tab"; enabled: boolean; trusted: boolean; on: boolean }
   | { type: "waReply"; id: string } | { type: "mailOpen"; via: string }
@@ -502,6 +522,10 @@ function cleanPatch(p: Record<string, unknown>) {
   if (p?.estBy === null || p?.estBy === "past" || p?.estBy === "off") o.estBy = p.estBy as "past" | "off" | null;   // off: No time set picked (PS 1.77)
   // PS 1.77 the task's own island check-in interval (core/islandprogress.ts): minutes, 0 for none on it, null for the Settings one.
   if ("checkEvery" in (p || {})) o.checkEvery = cleanCheckEvery(p.checkEvery);
+  // PS 1.90 Send to (core/sendto.ts): from the Tab list, a client task's do date, the Send to marker (both a day or null) and a
+  // Priority 1 clock (null, or the time Undo puts back). Nothing else about them is taken from the Tab list.
+  for (const k of ["doOn", "sentTo"] as const) if (p?.[k] === null || (typeof p?.[k] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p[k] as string))) o[k] = (p[k] as string | null) || null;
+  if (p?.p1Since === null || (typeof p?.p1Since === "string" && p.p1Since.length <= 40 && Number.isFinite(Date.parse(p.p1Since)))) o.p1Since = (p.p1Since as string | null) || null;
   return o;
 }
 
@@ -598,13 +622,16 @@ export function startPsOverlay() {
     // Called with new data, and every time the floating list is shown (opening; an older PS app
     // leaves it out, which counts as showing). Only a show wakes the sounds and plays the pop-in,
     // so new data arriving while the list is up never makes it blink.
-    load(st: { unlocked: boolean; docs: Doc[]; lastSync: string | null; routineSync?: unknown; red?: boolean; primary?: boolean; second?: unknown; clive?: unknown; cal?: unknown; squad?: unknown; sqchat?: unknown; gym?: unknown; sbsq?: unknown; local?: { since: string } | null; lf?: unknown; leads?: unknown; pair?: unknown; sleepAccount?: unknown; lullSid?: unknown }, opening?: boolean) {
-      if (!st.unlocked) cancelCrmFileRequests();
+    load(st: { unlocked: boolean; docs: Doc[]; lastSync: string | null; routineSync?: unknown; red?: boolean; primary?: boolean; second?: unknown; clive?: unknown; cal?: unknown; squad?: unknown; sqchat?: unknown; gym?: unknown; sbsq?: unknown; local?: { since: string } | null; lf?: unknown; leads?: unknown; pair?: unknown; sleepAccount?: unknown; lullSid?: unknown; carrySid?: unknown }, opening?: boolean) {
+      if (!st.unlocked) { cancelCrmFileRequests(); dropCarry(); }   // carry187: a locked list lets the offered 1.87 file go (core/carry.ts)
+      mirrorCarrySid = st.unlocked && okSid(st.carrySid) ? st.carrySid : null;   // PS 1.89 keep189 (Astra r5 7): the main page's unlock
+      carryFor(mirrorCarrySid);   // an offer of another unlock is let go
       mirrorSleepAccount = st.unlocked ? sleepAccount(st.sleepAccount) : null;
       mirrorLullSid = st.unlocked ? lullOriginSid(st.lullSid) : null;   // PS 1.88 (Astra 5): the unlock these docs are from, named on the Lullaby cards built from them
       setRoutineMirrorSync(st.unlocked && st.routineSync === true);
       __mirrorLoad(st.unlocked, st.docs || [], st.lastSync, st.red === true, st.local ?? null, st.primary === true);
       setLocalMirror(st.unlocked ? st.lf : null);   // local first: the last export or import, the copy kept after a move
+      setLinkMirror(st.unlocked ? (st as { link?: unknown }).link : null);   // PS 1.89 link: the main page's sync line (core/linkwatch.ts)
       setSquadMirror(st.unlocked ? st.squad : null);   // G Squad: the plain view the main page made (src/squad/engine.ts)
       setChatMirror(st.unlocked ? st.sqchat : null);   // G Squad chat: plain lines, unread count, history votes (src/squad/chatengine.ts)
       setGymMirror(st.unlocked ? st.gym : null);       // G Squad Fitness: boards, compare, posts, already opened (src/squad/gym.ts)
@@ -619,6 +646,14 @@ export function startPsOverlay() {
       if (opening === false) return;
       primeSfx();
       setPsOverlayShown(true);
+      // PS 1.88 carry187 (core/carry.ts): a 1.87 backup PS found opens the existing import screen, with that file chosen.
+      // PS 1.89 keep189 (Astra r5 7): only an offer of the unlock this list shows, and the Mac counts it as offered only once
+      // the screen opened and the main page, still in that unlock, says so (carryOpenedOp, localfirst.ts).
+      { const c = carryShown(mirrorCarrySid); if (c) void import("./views/SettingsScreen").then((v) => {
+        if (carriedNow() !== c || c.sid !== mirrorCarrySid) return;
+        v.openSettings("sync", { jump: "local-backup" });
+        psPost({ type: "looks", patch: { localOp: carryOpenedOp(c) } });
+      }); }
       relayoutNow();   // shown again: everything that measures itself measures now, and again when the new size lands (ui/relayout.ts)
       // The page never sleeps between shows, so just replay the little pop-in.
       document.querySelector(".tm-inner")?.animate(
@@ -637,6 +672,7 @@ export function startPsOverlay() {
       if (m.type === "meetingKeywordsSaved") { window.dispatchEvent(new CustomEvent("ps-meeting-keywords-saved", { detail: m })); return; }
       if (apiOverlayMessage(m as { type?: string })) return;   // Settings, AI task API: the key, shown when asked (src/taskapi.ts)
       if (orbitShellMessage(m as { type?: string })) return;   // PS 1.88 the Dynamic Orb: on or off and a count of chats, for its switch in Settings (src/orbit.ts)
+      if ((m as { type?: string }).type === CARRY_FILE) return acceptCarry(m, vaultStore.get().status === "unlocked", mirrorCarrySid);   // PS 1.88 carry187 (core/carry.ts); 1.89 keep189: only for the unlock that asked
       if (m.type === PLAN_ACK) { window.dispatchEvent(new CustomEvent(PLAN_ACK, { detail: m })); return; }
       if (m.type === "tab") { tabState = { enabled: m.enabled, trusted: m.trusted }; settingsListeners.forEach((l) => l()); }
       else if (m.type === "mailOpen") requestMailOpen((m as { via?: unknown }).via);   // PS 1.61: the island's envelope or reply arrow: the email panel opens its newest email (core/mailopen.ts)
@@ -721,6 +757,7 @@ export function startPsBridge() {
   vaultStore.subscribe(() => { if (vaultStore.get().status !== "unlocked") clearCrmFileTransfers(); });
   psPost({ type: "proton:get" });   // PS 1.65: the main window needs the status too (Settings)
   startLullaby(psPost);   // PS 1.88 Lullaby: lull:apply from the page that holds the vault, the wake time, the wake card
+  startCarryLook(psPost);   // PS 1.88 carry187: once per signed in unlock, PS looks for a 1.87 backup in Downloads (src/carry187.ts)
   (window as W).__ps = {
     apply(m) {
       if (meetingReminderMessage(m as unknown as Record<string, unknown>)) return;
@@ -741,6 +778,7 @@ export function startPsBridge() {
       if (apiMessage(m as { type?: string })) return;   // the Task API: a checked request from PS on the Mac (src/taskapi.ts)
       if (notesCardMessage(m as { type?: string })) return;  // meeting notes card (src/notescard.ts)
       if (rebootWarnMessage(m as { type?: string })) return;   // the other Mac's auto reboot is close (src/rebootwarn.ts)
+      if (linkCardMessage(m as { type?: string })) return;   // PS 1.89 link: Sign in again on the "not syncing" card (src/linkcard.ts)
       if (privateAskMessage(m as { type?: string })) return;   // "Start private mode?" (src/meetwatch.ts)
       if (gymCardMessage(m as { type?: string })) return;   // the gym reminder card (src/gymwatch.ts)
       if (remShellMessage(m as { type?: string })) return;   // an Annoying 15 min reminder card answered (src/remwatch.ts)
@@ -748,6 +786,7 @@ export function startPsBridge() {
       if (dirCardMessage(m as { type?: string })) return;  // G Squad: "X asked to join" card, Approve and Decline (src/squad/direngine.ts)
       if (chatCardMessage(m as { type?: string; id?: string; action?: string; text?: string })) return;  // G Squad chat: the history vote card's Yes and No (src/squad/chatengine.ts)
       if (islandMessage(m as { type?: string })) return;   // a tick on the Dynamic Island (src/island.ts)
+      if (m.type === "tlw:get") { tlwResend(); return; }   // PS 1.90: the Mac woke, changed time zone or clock: both timeline widget lists again (src/tlwatch.ts)
       if (screenRelayMessage(m as { type?: string }, psPost)) return;
       if (secondOn && secondMessage(m as unknown as { type?: string })) return;   // Second Computer (src/second/store.ts), only while switched on, see sayOwner
       if (m.type === "sync") rewindActive();   // Tab held: active on this Mac now (Rewind, src/rewind.ts)
@@ -821,6 +860,9 @@ export function startPsBridge() {
         if (typeof patch.dismissEmailPanelAt === "number" && Math.abs(Date.now() - patch.dismissEmailPanelAt) < 60_000) {
           void dismissEmailPanel(patch.dismissEmailPanelAt).catch(() => {});
         }
+        // PS 1.89 human or automated (core/mailkind.ts): the quieter list's "This is a person" (and its Undo) and its Clear.
+        { const o = cleanPersonOp(patch.mailPerson); if (o) void markPerson(o.from, o.person).catch(() => {}); }
+        if (typeof patch.quietClearAt === "number" && Math.abs(Date.now() - patch.quietClearAt) < 60_000) void clearQuietMail(patch.quietClearAt).catch(() => {});
         { const o = cleanWaOp(patch.waOp); if (o) void runWaOp(o).catch(() => psPost({ type: "log", text: "whatsapp: a reply from the panel was not sent" })); }   // WhatsApp (core/waops.ts): Send after its Undo, a template, Done
         { const o = cleanReplyPatch(patch.mailReplyOp); if (o) void runMailReplyOp(o).catch(() => psPost({ type: "log", text: "reply: a signature or response change failed to save" })); }   // Reply from PS (src/replyengine.ts)
         { const o = cleanMailRuleOp(patch.mailRuleOp); if (o) void (o.clientId ? addMatchAddr(o.clientId, o.entry) : setMailRule(o.entry, o.list)).catch(() => psPost({ type: "log", text: "mail rules: a change from Settings failed to save" })); }
@@ -831,6 +873,7 @@ export function startPsBridge() {
         { const o = cleanSecondOp(patch.secondOp); if (o) runSecondOp(o); }
         // Local first (src/localops.ts): Turn on sync, the reminder's Not now, Export and Import from the Tab list.
         if (patch.localOp && typeof patch.localOp === "object") void localOp(patch.localOp as Record<string, unknown>);
+        if (patch.linkOp === "signin" || patch.linkOp === "lock") void linkAct(patch.linkOp);   // PS 1.89 link: the Tab list's Sign in again (views/LinkLine.tsx)
         // The series map (views/SeriesMap.tsx, the Map pill): a note or a month title.
         { const o = cleanJournalOp(patch.journalOp); if (o) void setJournal(o.key, o.patch); }
         // The rule book (views/RuleBook.tsx): the developer's whole list, in his order.
@@ -1152,10 +1195,13 @@ export function startPsBridge() {
     // Local first (V1.44): the Tab list's one line warning, its reminder card and the last export or import result.
     const local = unlocked ? s.local : null, lf = unlocked && !s.red ? localMirrorOut() : null;
     // And the open lead replies (a few rows, no feed) for the email panel's Reply (core/overlaymail.ts), the developer only.
-    const leads = unlocked && mailOnSnap(s) ? leadRows(leadCards(irepFeed(s), settingsData(s).leadCards)) : null;
+    const leads = unlocked && mailOnSnap(s) ? leadRowsBoth(irepFeed(s), settingsData(s)) : null;   // PS 1.89: and the quieter list's rows (core/mailkind.ts)
     // And Link your phone's pairing (core/pairmac.ts): its phase, the six digit code and the QR's public offer part.
     const pair = unlocked ? pairForMirror() : null;
-    const json = JSON.stringify({ type: "state", eod: eodStore.get(), eodGate: unlocked ? eodGate.get() : null, lp: lpForShell(), unlocked, sleepAccount: unlocked ? sleepAccount(s.userId) : null, lullSid: unlocked ? lullSidNow() : null, red: unlocked && s.red, primary: unlocked && s.primary, lastSync: s.lastSync, routineSync: unlocked && routineSyncHealthy(s), docs, second: secondLocal(), clive, cal: calStatus.get(), squad, sqchat, gym, sbsq, local, lf, leads, pair });
+    // PS 1.89 link: plus the quiet sync line's state for the Tab list (core/linkwatch.ts).
+    const withLink = <T extends object>(st: T) => Object.assign(st, { link: unlocked ? linkMirrorOut() : null });
+    const withCarry = <T extends object>(st: T) => Object.assign(st, { carrySid: unlocked ? unlockToken() : null });   // PS 1.89 keep189 (core/carry.ts)
+    const json = JSON.stringify(withCarry(withLink({ type: "state", eod: eodStore.get(), eodGate: unlocked ? eodGate.get() : null, lp: lpForShell(), unlocked, sleepAccount: unlocked ? sleepAccount(s.userId) : null, lullSid: unlocked ? lullSidNow() : null, red: unlocked && s.red, primary: unlocked && s.primary, lastSync: s.lastSync, routineSync: unlocked && routineSyncHealthy(s), docs, second: secondLocal(), clive, cal: calStatus.get(), squad, sqchat, gym, sbsq, local, lf, leads, pair })));
     if (json !== last) { last = json; psPost({ type: "state", unlocked, payload: json }); }
   };
   // At most 120 ms after the first change (not after the last one), so a busy vault (sync, screen
@@ -1163,6 +1209,7 @@ export function startPsBridge() {
   const later = () => { if (t === undefined) t = window.setTimeout(() => { t = undefined; send(); }, 120); };
   vaultStore.subscribe(later);
   eodStore.subscribe(later); eodGate.subscribe(later);   // PS 1.80: End day's result and a rule check it waits for (src/endday.ts)
+  linkStore.subscribe(later);   // PS 1.89 link
   let announcedAccount: string | null | undefined;
   const announceSleepAccount = () => {
     const s = vaultStore.get(), account = s.status === "unlocked" ? sleepAccount(s.userId) : null;
@@ -1224,6 +1271,7 @@ export function startPsBridge() {
   setLocalCalReader((ask, session) => psPost({ type: "localCal", op: "read", ask, session }), () => psPost({ type: "localCal", op: "off" }));
   startCalRefresh();   // asks for the calendar every 2 minutes and on wake; the server reads Google every minute (src/calrefresh.ts)
   startIsland(psPost, "mac");   // the Dynamic Island under the notch (src/island.ts)
+  startTlWatch(psPost);   // PS 1.90 Timeline widgets: the island reminders and the desktop cards to the Mac (src/tlwatch.ts)
   startDayCount(psPost, "mac");   // PS 1.70 the day countdown: End day now? and the reminders out of the island (src/daycount.ts, ps-mac DayCountdown.swift)
   startPomodoro(() => islandNow());   // Pomodoro (src/pomodoro.ts): each phase saved as it ends, the island told at once
   // Second Computer (src/second/store.ts): started and stopped by sayOwner above, by its switch.
@@ -1235,6 +1283,7 @@ export function startPsBridge() {
   startDnd(psPost, "mac");   // Do Not Disturb: what the native side mutes (src/dnd.ts, core/dnd.ts)
   startExamples(true);   // a brand new account starts with example tasks (src/examples.ts, core/examples.ts)
   startPsStatus(psPost);   // the "PS is active" pop-up: synced, next meeting (src/psstatus.ts, ps-mac Popup.swift)
+  startLinkCard(psPost);   // PS 1.89 link: one card after the link has been broken for 10 minutes (src/linkcard.ts)
   startSquad(psPost);   // G Squad (V1.40): working heartbeat, shared tasks, the pop-up's data, all with the hub (src/squad/engine.ts)
   startSquadBoard();   // G Squad Leaderboard and Screen time; last month's amount is added in the Leaderboard, nothing pops up (src/squad/board.ts)
   startChat(psPost);   // G Squad chat (V1.40): tick every 2 min, pulls while open, the history vote card (src/squad/chatengine.ts)
@@ -1288,6 +1337,15 @@ function joinPresence(topic: string) {
     setPsOpen(Object.values(st).some((list) => list.some((p) => p.app === "ps")));
   }).subscribe((status) => { if (status === "SUBSCRIBED") retrack(); });
 }
+/** PS 1.89 link: the link replaced the socket (core/vault.ts onLiveRenewed). Join afresh on the new one; what the
+ *  website believes (psOpen) stays as it was until the new channel's first sync, so it never takes Tab for a moment. */
+function rejoinPresence() {
+  if (!chan) return;
+  const topic = chanTopic;
+  void sb.removeChannel(chan);
+  chan = null;
+  joinPresence(topic);
+}
 function leavePresence() {
   if (chan) void sb.removeChannel(chan);
   chan = null;
@@ -1308,6 +1366,7 @@ export function startPsPresence() {
     if (want && !chan) joinPresence(topic);
   };
   vaultStore.subscribe(check);
+  onLiveRenewed(rejoinPresence);   // PS 1.89 link
   check();
 }
 

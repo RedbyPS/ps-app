@@ -129,6 +129,13 @@ final class Sfx {
                   Tone(f: 329.63, to: nil, dur: 0.6, peak: 0.04, wave: 0, at: 0.3)],
     "islbar-off": [Tone(f: 2200, to: 500, dur: 0.26, peak: 0.045, wave: 3, at: 0), Tone(f: 1174.66, to: 880, dur: 0.16, peak: 0.06, wave: 0, at: 0.04),
                    Tone(f: 659.25, to: 440, dur: 0.3, peak: 0.06, wave: 0, at: 0.16), Tone(f: 220, to: 140, dur: 0.25, peak: 0.08, wave: 0, at: 0.3)],
+    // PS 1.90 Timeline widgets (interface.md 7; the page's preview TONES are the same numbers). A card picked up (a very soft
+    // rising tick) and put down (a soft low thump with a faint sparkle), asked for by the Tab list; the island reminder's own two
+    // note chime (E5, then A5 0.17 s later, each with a faint octave), played once per card by TimelineReminder.swift.
+    "tlw-lift": [Tone(f: 420, to: 640, dur: 0.07, peak: 0.05, wave: 0, at: 0)],
+    "tlw-place": [Tone(f: 520, to: 330, dur: 0.09, peak: 0.09, wave: 0, at: 0), Tone(f: 1318.5, to: nil, dur: 0.22, peak: 0.022, wave: 0, at: 0.04)],
+    "tlw-chime": [Tone(f: 659.25, to: nil, dur: 1.1, peak: 0.075, wave: 0, at: 0), Tone(f: 1318.5, to: nil, dur: 0.6, peak: 0.016, wave: 0, at: 0),
+                  Tone(f: 880, to: nil, dur: 1.4, peak: 0.07, wave: 0, at: 0.17), Tone(f: 1760, to: nil, dur: 0.7, peak: 0.014, wave: 0, at: 0.17)],
   ]
 
   init() {

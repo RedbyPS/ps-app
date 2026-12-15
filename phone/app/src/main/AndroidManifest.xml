@@ -111,6 +111,10 @@
                 android:value="Shows the PS Dynamic island over other apps and keeps one quiet connection that brings client emails and AI messages within seconds, without Google push." />
         </service>
 
+        <!-- PS 1.89 (gospush): the live link's wake alarm. A Handler's clock stops while the phone sleeps, so the heartbeat
+             comes from one exact alarm; the same alarm brings LiveService back after the process died (LiveLink.kt). -->
+        <receiver android:name=".LiveWake" android:exported="false" />
+
         <!-- Fitness: the countdown between sets, only while a rest runs (Fitness.kt). -->
         <service
             android:name=".RestService"

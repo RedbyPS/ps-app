@@ -4,6 +4,8 @@
 // survives a save by this build untouched, what the person removed stays removed, and a list changed on an old copy
 // never drops what another device made meanwhile. Jan's report (19 Nov 2026) is the first case. FICTIONAL data only.
 import assert from "node:assert/strict";
+import { mergeStale } from "../src/core/keepedits.ts";
+import { checkOf, joinTimes, splitTimes, stampEdit } from "../src/core/fieldtimes.ts";
 import { readFileSync } from "node:fs";
 import { carryGroups, carryPageOrder, carryPages, carrySecOrder, carrySettings, goneAfter, lostPanelPages, mergeLists, LIST_KEYS } from "../src/core/keepunknown.ts";
 import { mergeSettings, settingsWrite } from "../src/core/cardsync.ts";
@@ -11,6 +13,10 @@ import { cleanPages, pageOfTask, pageOrder, renamePage, removePage, PAGES_MAX } 
 import { carryUnknown, cleanLayout, moveSlot, onPage } from "../src/core/tablayout.ts";
 import { carryUnknownPhone, cleanPhoneLayout } from "../src/core/phonelayout.ts";
 import { applyLookFx } from "../src/core/lookfx.ts";
+import { addResults, cleanMailKind, mergeMailKind, setPerson } from "../src/core/mailkind.ts";
+import { applyInbound } from "../src/core/mail.ts";
+import * as LH from "../src/core/linkhealth.ts";   // review M13 (findings-astra.md): the link's "last seen" records
+import { mergeReply } from "../src/core/mailcards.ts";
 
 let n = 0;
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log("ok -", name); };
@@ -216,6 +222,97 @@ ok("every settings, Tab layout and phone layout write carries what it cannot rea
   assert.match(src("views/ListPager.tsx"), /tmPages: \[\.\.\.c\.pages, \.\.\.lost\]/);
   assert.match(src("views/ListPager.tsx"), /export const RESTORE_LOST_PAGES = true;/, "R4 is on");
   assert.match(src("views/ListPager.tsx"), /const panelPageName = \(n: number\) => `Page \$\{n\}`;/, "the name a page made with + gets, nothing else");
+});
+
+// PS 1.89 human or automated (core/mailkind.ts): settings.mailKind (the senders marked as a person, the Mac's results for
+// Instantly replies), its two switches, and the result fields on a Gmail reply record.
+ok("PS 1.89: settings.mailKind survives a save of anything else, and a newer build's entries survive this build's own writes", () => {
+  const t0 = Date.now() - 60_000;   // results are kept for a month, so these are recent
+  const future = { people: { "maya@northwindsilk.example": { p: true, at: "2026-12-11T10:00:00.000Z" }, "odd": { later: 1 } },
+    v: { e1: { k: "human", by: "apple", at: t0 }, e7: { k: "auto", by: "gemini", at: t0 } }, engine: { next: true } };
+  const stored = { tmNotify: true, mailKind: future, mailKindOff: true, mailKindCloud: false } as never;
+  // The one settings write: a key it does not set stays exactly as stored (what a build that has never heard of it does on every save).
+  const w = settingsWrite(stored, { tmNotify: false }, {} as never);
+  assert.deepEqual(w.changed, ["tmNotify"]);
+  assert.deepEqual((w.data as { mailKind?: unknown }).mailKind, future);
+  assert.deepEqual([(w.data as { mailKindOff?: unknown }).mailKindOff, (w.data as { mailKindCloud?: unknown }).mailKindCloud], [true, false]);
+  // A device holding an old copy that changed something else: the server's newer state stays, joined with its own.
+  const old = { tmNotify: false, mailKind: { v: { e0: { k: "auto", by: "claude", at: t0 - 1000 } } } } as never;
+  const merged = mergeSettings(old, stored, new Set(["tmNotify"])) as unknown as { tmNotify: boolean; mailKind: typeof future; mailKindOff: boolean };
+  assert.equal(merged.tmNotify, false); assert.equal(merged.mailKindOff, true);
+  assert.deepEqual(Object.keys(merged.mailKind.v).sort(), ["e0", "e1", "e7"]);
+  assert.deepEqual(merged.mailKind.engine, { next: true });
+  // This build's own writes: "This is a person" and the Mac's results put back what it cannot read.
+  const now = t0 + 30_000;
+  const p = setPerson(future as never, "omar@atlasgoods.example", true, now) as unknown as typeof future;
+  assert.deepEqual(p.people.odd, { later: 1 }); assert.deepEqual(p.v.e7, future.v.e7); assert.deepEqual(p.engine, { next: true });
+  const r = addResults(future as never, { e2: { kind: "auto", kindBy: "codex", kindAt: now } }, now) as unknown as typeof future;
+  assert.deepEqual(r.v.e7, future.v.e7); assert.deepEqual(r.people.odd, { later: 1 }); assert.deepEqual(r.engine, { next: true });
+  assert.deepEqual(Object.keys(cleanMailKind(r).v!).sort(), ["e1", "e2"], "reading leaves out what it cannot read");
+  assert.deepEqual((mergeMailKind(undefined, future, now) as unknown as typeof future).v.e7, future.v.e7);
+});
+ok("PS 1.89: a reply record keeps the Mac's result and fields it does not know through a fold and a merge", () => {
+  const rec = { clientId: "c1", account: "sam@gmail.example", threadId: "t1", msgIds: ["g1"], lastKey: "mid:a@x", from: "maya@northwindsilk.example", subject: "Hi", snippet: "Hi", date: "2026-12-11T10:00:00.000Z",
+    count: 1, handled: false, kind: "auto", kindBy: "apple", kindAt: 1765447200000, kindFor: "mid:a@x", hints: { lu: 1 }, hintsFor: "mid:a@x", later: { field: 1 } } as never;
+  // An older email arriving late: the newest email's result and marks stay, and so does a newer build's field.
+  const late = applyInbound(rec, { kind: "gmail", account: "sam@gmail.example", id: "g0", threadId: "t1", date: "2026-12-10T10:00:00.000Z", from: "Maya <maya@northwindsilk.example>", subject: "Old", snippet: "Old", msgId: "<z@x>" }, "c1") as never as Record<string, unknown>;
+  assert.deepEqual([late.kind, late.kindBy, late.kindFor, late.hintsFor, late.later], ["auto", "apple", "mid:a@x", "mid:a@x", { field: 1 }]);
+  // A newer email: its own judgment starts afresh; the unknown field is still kept.
+  const next = applyInbound(rec, { kind: "gmail", account: "sam@gmail.example", id: "g2", threadId: "t1", date: "2026-12-11T11:00:00.000Z", from: "Maya <maya@northwindsilk.example>", subject: "Re: Hi", snippet: "Back", msgId: "<b@x>" }, "c1") as never as Record<string, unknown>;
+  assert.equal("kind" in next, false); assert.equal("hints" in next, false); assert.deepEqual(next.later, { field: 1 });
+  // Two devices' copies: the result holds whichever copy has it.
+  const bare = { ...(rec as Record<string, unknown>) }; for (const k of ["kind", "kindBy", "kindAt", "kindFor", "hints", "hintsFor"]) delete bare[k];
+  assert.equal(mergeReply(bare as never, rec).kindBy, "apple"); assert.equal(mergeReply(rec, bare as never).kindBy, "apple");
+});
+
+// ---------- PS 1.89 syncmerge (core/fieldtimes.ts): a record's change times are unknown fields to an older build ----------
+ok("PS 1.89 change times: a build that knows nothing of them keeps them through a save and a merge, and its save is recognised", () => {
+  const task = { title: "Fictional task", notes: "", done: false, subtasks: [{ id: "s1", title: "Fictional step", done: false }] };
+  const first = splitTimes(json(joinTimes(task, stampEdit(null, task, 1000), "devaaa")));
+  const edited = { ...(first.data as object), title: "Fictional task, renamed", subtasks: [{ id: "s1", title: "Fictional step", done: true }] };
+  const stored = json(joinTimes(edited, stampEdit(first, edited, 2000), "devaaa")) as any;
+  assert.deepEqual([stored._t, stored._d, typeof stored._h, stored.subtasks[0]._t], [{ title: 2000, subtasks: 2000 }, "devaaa", "string", { done: 2000 }]);
+  // An older build saves: it spreads the stored record and changes one field.
+  const older = json({ ...stored, notes: "Fictional note from an older build" });
+  assert.deepEqual([older._t, older._d, older._h, older.subtasks[0]._t], [stored._t, stored._d, stored._h, stored.subtasks[0]._t], "nothing wiped");
+  // An older build merges its unsent change with the newer copy (its own three way merge, no judge).
+  const base = json(joinTimes(task, stampEdit(null, task, 1000), "devaaa")) as any;
+  const merged = mergeStale(base, { ...base, notes: "Fictional note typed on the older build" }, stored) as any;
+  assert.deepEqual([merged._t, merged._d, merged.subtasks[0]._t, merged.notes, merged.title], [stored._t, stored._d, { done: 2000 }, "Fictional note typed on the older build", "Fictional task, renamed"]);
+  // This build then knows an older build wrote that copy: the check value no longer fits its fields.
+  assert.equal(splitTimes(older).times!.ok, false);
+  assert.equal(splitTimes(merged).times!.ok, false);
+  assert.equal(splitTimes(stored).times!.ok, true);
+  assert.equal(stored._h, checkOf(splitTimes(stored).data));
+});
+
+// ---------- PS 1.89 link, second review M13: the "last seen" record (kind linkdev, src/devicebeat.ts) ----------
+const DAY = 86_400_000, NOW_LD = Date.parse("2026-12-12T09:00:00Z");
+ok("link: a device's beat keeps a field a newer build added to its record, and puts in only its own four", () => {
+  const stored = { dev: "macfixture001", kind: "mac", name: "Old name", seen: new Date(NOW_LD - 2 * 3_600_000).toISOString(), future: { battery: 81 }, v: 2 };
+  const linkDevRecord = (LH as Record<string, unknown>).linkDevRecord as ((raw: unknown, next: unknown) => Record<string, unknown>) | undefined;
+  assert.equal(typeof linkDevRecord, "function", "the beat patches the stored record (linkDevRecord)");
+  const next = { dev: "macfixture001", kind: "mac", name: "Fictional MacBook", seen: new Date(NOW_LD).toISOString() };
+  const out = linkDevRecord!(stored, next);
+  assert.deepEqual(out, { ...stored, ...next }, "every other field kept as it was");
+  assert.deepEqual(linkDevRecord!(undefined, next), next, "a new record is just the four fields");
+  assert.deepEqual(LH.cleanLinkDev(out), next, "and this build still reads it");
+});
+ok("link: a fresh record of a kind of device this build does not know is never expired", () => {
+  const recs = [{ id: "r-watch", data: { dev: "watchfixture1", kind: "watch", name: "Fictional Watch", seen: new Date(NOW_LD - 60_000).toISOString() } }];
+  assert.deepEqual(LH.staleLinkDevs(recs, NOW_LD), []);
+});
+ok("link: only a record this build reads, with a readable time really over 90 days old, is expired", () => {
+  const old = new Date(NOW_LD - 91 * DAY).toISOString();
+  const recs = [
+    { id: "r-old-mac", data: { dev: "macfixture002", kind: "mac", name: "", seen: old } },                       // expired
+    { id: "r-new-phone", data: { dev: "phonefixture2", kind: "phone", name: "", seen: new Date(NOW_LD - DAY).toISOString() } },
+    { id: "r-old-unknown", data: { dev: "tvfixture0001", kind: "tv", name: "", seen: old } },                     // a kind not known here
+    { id: "r-no-time", data: { dev: "macfixture003", kind: "mac", name: "", seen: "not a time" } },
+    { id: "r-ahead", data: { dev: "macfixture004", kind: "mac", name: "", seen: new Date(NOW_LD + 400 * DAY).toISOString() } },
+    { id: "r-shape", data: { something: "a newer shape" } },
+  ];
+  assert.deepEqual(LH.staleLinkDevs(recs, NOW_LD), ["r-old-mac"]);
 });
 
 console.log(`\n${n} passed`);

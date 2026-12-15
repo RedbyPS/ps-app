@@ -11,8 +11,12 @@ final class MeetingReminderWindow {
     let events: [Event]
     var selected: Event
     let status: String
+    /// PS 1.90: the idle card's first line counts the real minutes left, and its second line says how long the Mac has
+    /// been inactive (MeetingReminderRules.minutesLeftText and inactiveText).
+    let live: Bool
+    let inactive: Int?
     let ask: Bool
-    var size: CGSize { CGSize(width: 356, height: ask ? 198 : 128) }
+    var size: CGSize { CGSize(width: 356, height: (ask ? 198 : 128) + (inactive == nil ? 0 : 18)) }
   }
 
   fileprivate final class Model: ObservableObject {
@@ -39,10 +43,10 @@ final class MeetingReminderWindow {
   var selectedKey: Event.Key? { model.content?.selected.key }
   var isVisible: Bool { panel?.isVisible == true }
 
-  func show(_ mode: Mode, events: [Event], selected: Event, status: String, ask: Bool,
+  func show(_ mode: Mode, events: [Event], selected: Event, status: String, live: Bool = false, inactive: Int? = nil, ask: Bool,
             selectionChanged: @escaping () -> Void,
             action: @escaping (Event.Key, Action) -> Void) {
-    let content = Content(mode: mode, events: events, selected: selected, status: status, ask: ask)
+    let content = Content(mode: mode, events: events, selected: selected, status: status, live: live, inactive: inactive, ask: ask)
     if model.content != content { model.content = content }
     model.perform = action
     model.selectionChanged = selectionChanged
@@ -149,10 +153,14 @@ private struct MeetingReminderCard: View {
           .accessibilityLabel("Copy meeting link")
           .help("Copy meeting link")
         VStack(alignment: .leading, spacing: 3) {
-          Text(data.status).font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(accent)
+          status(data, accent: accent)
           Text(data.selected.title).font(.system(size: 17, weight: .semibold, design: .rounded))
             .foregroundStyle(.white).lineLimit(1).truncationMode(.tail)
             .help(data.selected.title)
+          if let minutes = data.inactive {
+            Text(MeetingReminderRules.inactiveText(minutes)).font(.system(size: 11, weight: .medium))
+              .foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+          }
         }.frame(maxWidth: .infinity, alignment: .leading)
         countdown(data, accent: accent)
       }
@@ -216,6 +224,17 @@ private struct MeetingReminderCard: View {
           .font(.system(size: 16, weight: .semibold)).foregroundStyle(accent)
       }
     }.frame(width: 46, height: 46)
+  }
+
+  @ViewBuilder private func status(_ data: Content, accent: Color) -> some View {
+    if data.live {
+      TimelineView(.periodic(from: .now, by: 1)) { context in
+        Text(MeetingReminderRules.minutesLeftText(start: data.selected.start, now: context.date.timeIntervalSince1970 * 1000))
+          .font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(accent)
+      }
+    } else {
+      Text(data.status).font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(accent)
+    }
   }
 
   private func countdown(_ data: Content, accent: Color) -> some View {

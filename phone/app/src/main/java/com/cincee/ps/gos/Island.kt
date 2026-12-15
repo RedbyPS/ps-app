@@ -126,12 +126,16 @@ class LiveService : Service() {
         @Volatile var running = false
         @Volatile private var self: LiveService? = null
         fun wanted(c: Context) = !Nuke.done(c) && ((Prefs.island(c) && Settings.canDrawOverlays(c)) || (Prefs.live(c) && Prefs.background(c)))
-        fun sync(c: Context) {
+        /** True when the service runs or was just asked to start. PS 1.89: when GrapheneOS refuses a start from the
+         *  background (it does unless PS is excluded from battery optimisation), an exact alarm tries again in a few
+         *  seconds, which it allows (LiveLink.rescue), instead of waiting until PS is next opened. */
+        fun sync(c: Context): Boolean {
             val i = Intent(c, LiveService::class.java)
             val want = wanted(c)
-            if (want && !running) runCatching { c.startForegroundService(i) }.onFailure { Plog.i("live service: not started (${it.javaClass.simpleName})") }
+            if (want && !running) return runCatching { c.startForegroundService(i) }.onFailure { Plog.i("live service: not started (${it.javaClass.simpleName})"); LiveLink.rescue(c) }.isSuccess
             else if (!want && running) c.stopService(i)
             else if (want) Handler(Looper.getMainLooper()).post { self?.settings() }
+            return want
         }
         /** Main thread: the island's data or a setting changed. */
         fun refresh() { self?.let { it.update(); it.watch() } }
@@ -147,8 +151,10 @@ class LiveService : Service() {
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
-                Intent.ACTION_SCREEN_OFF -> { screenOn = false; update() }
-                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> { screenOn = true; update(); watch() }
+                Intent.ACTION_SCREEN_OFF -> { screenOn = false; update(); LiveLink.phoneChanged("screen off") }
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> { screenOn = true; update(); watch(); LiveLink.phoneChanged("screen on") }
+                // PS 1.89: Doze began or ended, the charger went in or out. The live link checks its socket and its pace.
+                else -> LiveLink.phoneChanged("power")
             }
         }
     }
@@ -161,10 +167,15 @@ class LiveService : Service() {
         } catch (_: ForegroundServiceStartNotAllowedException) {
             // Eligibility can change after startForegroundService. MainActivity retries when PS returns to the foreground.
             Plog.i("live service: foreground start denied")
+            LiveLink.rescue(this)   // PS 1.89: an exact alarm may start it; try from one instead of waiting for PS to be opened
             stopSelf(id)
             return START_NOT_STICKY
         }
-        registerReceiver(screen, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) })
+        registerReceiver(screen, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT)
+            addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED); addAction(PowerManager.ACTION_DEVICE_LIGHT_IDLE_MODE_CHANGED)
+            addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED)
+        }, Context.RECEIVER_NOT_EXPORTED)   // only the system sends these; said outright so a new action can never make the start fail
         screenOn = getSystemService(PowerManager::class.java).isInteractive
         since = System.currentTimeMillis() - 10_000
         self = this
@@ -188,6 +199,7 @@ class LiveService : Service() {
     /** A setting changed: the live link on or off, then the island. */
     fun settings() {
         if (Prefs.live(this) && Prefs.background(this)) LiveLink.start(this) else LiveLink.stop()
+        LiveLink.sendState(this)   // PS 1.89: the page's live:state follows the switches
         update(); watch()
     }
 

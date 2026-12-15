@@ -193,8 +193,12 @@ ok("the website goes to To-do before it opens a screen, and the pop-up stays off
 });
 ok("the Mac drops a held card when the person is away or a quiet spell is on", () => {
   const m = readFileSync(new URL("../../mac/Sources/Reminders.swift", import.meta.url), "utf8");
-  assert.match(m, /chkItem != nil, !up\.contains\(Reminders\.chkId\), quiet \|\| !here/);
+  // PS 1.90 (ps-mac d4757c8): the checklist card's quiet gate also holds while Lullaby keeps PS alerts quiet.
+  assert.match(m, /let chkQuiet = RemMath\.chkQuiet\(quiet: quiet, lull: lull\)/);
+  assert.match(m, /chkItem != nil, !up\.contains\(Reminders\.chkId\), chkQuiet \|\| !here/);
   assert.match(m, /onChk\?\("away"\)/);
+  const r = readFileSync(new URL("../../mac/Sources/RemMath.swift", import.meta.url), "utf8");
+  assert.match(r, /static func chkQuiet\(quiet: Bool, lull: Bool\) -> Bool \{ quiet \|\| lull \}/);
 });
 ok("a Posture pop-up in the same spot holds a due card without restarting the count", () => {
   const c = chkStart(T0);

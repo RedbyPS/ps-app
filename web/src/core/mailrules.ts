@@ -22,7 +22,7 @@ export const SENDER_DAYS = 30;
 const MAX_IDS = 60;
 const OFF_KEEP_DAYS = 90;
 
-/** An entry as the developer typed it ("jan@client2.example", "@client2.example", "client2.example"), or an error. */
+/** An entry as the developer typed it ("jan@client3.example", "@client3.example", "client3.example"), or an error. */
 export function cleanRuleEntry(raw: string): { v: string; domain: boolean } | { error: string } {
   const e = parseMatchEntry(raw);
   if (!e) return { error: "That is not an email address or a domain." };

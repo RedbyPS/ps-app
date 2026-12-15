@@ -92,6 +92,18 @@ struct Profile: Equatable {
   /// PS 1.71: a build made from a private tree has no profile.json (build.sh gives it only its own update channel), so
   /// build.sh writes the layer profile's rules alone as Resources/build-rules.json (the developer's: both false). nil without one.
   static let layerRules: [String: Bool]? = loadRules(Bundle.main.url(forResource: "build-rules", withExtension: "json"))
+  /// PS 1.88 carry187: the layer profile's name alone (Resources/build-layer.json, {"name": "red"}), written by build.sh for a
+  /// private tree with a layer profile. nil without one (the G Squad and Jan builds have their profile instead, the public
+  /// export and a self test copy have neither). Only a valid profile name counts.
+  static func nameFrom(_ any: Any?) -> String? {
+    guard let n = (any as? [String: Any])?["name"] as? String, isName(n) else { return nil }
+    return n
+  }
+  static func loadName(_ url: URL?) -> String? {
+    guard let url, let data = try? Data(contentsOf: url), let any = try? JSONSerialization.jsonObject(with: data) else { return nil }
+    return nameFrom(any)
+  }
+  static let layerName: String? = loadName(Bundle.main.url(forResource: "build-layer", withExtension: "json"))
 
   /// A rule's answer for this build. PS 1.71 (the developer, 13 Nov 2026, again on 19 Nov: "it's just turned off again"): the
   /// Tab list and the island over 1Password and Signal are two rules per BUILD, never one shared switch. On in the G

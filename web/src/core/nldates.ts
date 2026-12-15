@@ -625,8 +625,8 @@ function readTime(tm: Time, bias: "am" | "pm" | undefined): { h: number; mi: num
 }
 
 // ---------- the labels ----------
-const WD3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MO3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const WD3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const MO3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
 /** "Today", "Tomorrow", "Fri 21 Nov", "Fri 1 Jan 2027". */
 export function dayLabel(day: string, today: string): string {

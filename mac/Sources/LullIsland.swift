@@ -572,6 +572,8 @@ final class LullIsland {
     if ci.isOpen {
       if ci.kind == .progress { IslandProgress.shared.close(sound: false) }
       if ci.kind == .woke { closeWake(sound: false) }
+      if ci.kind == .restart { RestartNotice.shared.stepAside() }   // PS 1.89: it comes back once the chooser has gone
+      if ci.kind == .orbChoice { OrbChoice.shared.stepAside() }   // PS 1.90: the same, still pending
       guard tries > 0 else { send("cancel"); psLog("PS lullaby: chooser not opened (the island card did not go)"); return }
       let w = DispatchWorkItem { [weak self] in self?.tryOpen(c, tries: tries - 1, sid: sid) }
       waiting = w

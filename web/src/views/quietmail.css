@@ -1,0 +1,98 @@
+/* PS 1.89 human or automated (views/QuietMail.tsx): the quieter list at the foot of the email panel. Tokens only (the Tab
+   list's --k-* set), so every look and both themes carry it. Quieter than the emails above it on purpose: smaller, dimmer,
+   folded away until opened. The phone's sizes are at the end (html.gos), in this file so the phone layer's own files stay
+   untouched. */
+
+/* The switch: in the panel's footer (pushed to the left of Dismiss all), or heading the section when nothing else is there. */
+.mk-quiet-t { display: inline-flex; align-items: center; gap: 6px; margin: 0 auto 0 -4px; padding: 2px 6px 2px 4px; border: 0; border-radius: calc(8px * var(--k-rd, 1));
+  background: transparent; cursor: pointer; font: inherit; font-size: calc(11px * var(--k-fs, 1)); font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+  color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(52% * var(--k-ia, 1))), transparent); transition: color .2s ease, background .2s ease; }
+.mk-quiet-t em { font-style: normal; letter-spacing: .04em; text-transform: none; font-weight: 650; }
+.mk-quiet-t:hover, .mk-quiet-t.mk-open { color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(80% * var(--k-ia, 1))), transparent); }
+.mk-quiet-t:hover { background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(7% * var(--k-ia, 1))), transparent); }
+.mk-quiet-t:focus-visible, .mk-quiet-c:focus-visible { outline: 2px solid var(--k-acc, #EC4E86); outline-offset: 2px; }
+.mk-quiet-t .acc-chev, .mk-quiet-t .acc-chev.open { color: currentColor; transition: transform .32s cubic-bezier(.22, .8, .22, 1); }
+.mk-quiet-t .acc-chev { transform: rotate(-90deg); }
+.mk-quiet-t .acc-chev.open { transform: rotate(0deg); }
+
+/* The section by itself (nothing else in the panel): a hairline above, its switch, then the list. */
+.mk-quiet { min-width: 0; }
+section.mk-quiet { margin-top: calc(10px * var(--k-dn, 1)); padding-top: calc(8px * var(--k-dn, 1));
+  border-top: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(10% * var(--k-ia, 1))), transparent); }
+.mk-quiet-h { display: flex; align-items: center; min-height: 24px; }
+/* In the panel's own list it is the last item, with nothing to show while folded: both lists scroll as one. */
+.tm-mail li.mk-quiet-li { display: block; margin: 0; padding: 0; border-top: 0; cursor: default; }
+.tm-mail .tm-mail-list ul.mk-quiet-list { max-height: none; overflow: visible; margin-right: 0; padding-right: 0; }
+.tm-mail ul.mk-quiet-list { max-height: min(30vh, 260px); }
+/* The list's own caption when open: where the quiet emails start, and Clear. */
+.mk-quiet-cap { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: calc(6px * var(--k-dn, 1)); padding-top: calc(8px * var(--k-dn, 1));
+  border-top: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(10% * var(--k-ia, 1))), transparent);
+  font-size: calc(10.5px * var(--k-fs, 1)); font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+  color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(46% * var(--k-ia, 1))), transparent); }
+section.mk-quiet .mk-quiet-cap { border-top: 0; margin-top: 0; padding-top: 2px; }
+section.mk-quiet .mk-quiet-cap > span { visibility: hidden; }   /* its switch above already says it */
+.mk-quiet-c { border: 0; background: transparent; cursor: pointer; font: inherit; font-size: calc(11.5px * var(--k-fs, 1)); font-weight: 700; letter-spacing: 0; text-transform: none; padding: 2px 6px; margin-right: -6px;
+  border-radius: calc(8px * var(--k-rd, 1)); color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(60% * var(--k-ia, 1))), transparent); transition: color .2s ease, background .2s ease; }
+.mk-quiet-c:hover { color: var(--k-fg, #FFFFFF); background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(9% * var(--k-ia, 1))), transparent); }
+.mk-quiet-m { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: calc(12px * var(--k-fs, 1)); font-weight: 650;
+  color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(74% * var(--k-ia, 1))), transparent); animation: mk-fade .24s ease both; }
+
+/* The list opens with the shared Collapse (accordion.css): faster here, it is a small list. */
+.mk-quiet > .acc-collapse { transition-duration: .34s, .2s; }
+.mk-quiet > .acc-collapse.open { transition-duration: .34s, .3s; }
+.mk-quiet > .acc-collapse > .acc-clip > .acc-inner { transition-duration: .34s; }
+.mk-quiet-list li { opacity: .86; padding-top: calc(7px * var(--k-dn, 1)); padding-bottom: calc(7px * var(--k-dn, 1)); }
+.mk-quiet-list .tm-mail-who { font-size: calc(12.5px * var(--k-fs, 1)); font-weight: 650; }
+.mk-quiet-list .tm-mail-s { font-size: calc(12px * var(--k-fs, 1)); font-weight: 600; color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(70% * var(--k-ia, 1))), transparent); }
+.mk-quiet-list .tm-mail-p { font-size: calc(11.5px * var(--k-fs, 1)); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
+  color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(52% * var(--k-ia, 1))), transparent); }
+.mk-quiet-list .tm-mail-a { margin-top: 4px; }
+.mk-quiet-list .tm-mail-done { padding: calc(3px * var(--k-dn, 1)) calc(11px * var(--k-dn, 1)); font-size: calc(11.5px * var(--k-fs, 1)); }
+.mk-quiet-list .mk-person { border-color: color-mix(in srgb, var(--k-acc, #EC4E86) 60%, transparent); }
+
+/* A row on its way between the two lists (useMailMotion): out folds from its own height and fades, in folds open to its
+   own height and fades in. The same length and curve for both, started at the same moment, so while one row leaves a
+   list and arrives in the other the rows around them slide and the panel keeps its height, to the pixel. For that the
+   row's hairline is drawn as a shadow while it moves (a border cannot fold below one pixel) and its top padding makes
+   up for it: --mk-h (the row's height), --mk-pt (its top padding and hairline) and --mk-line (the hairline's colour)
+   are read from the row itself and set before the first painted frame. */
+.tm-mail li.mk-out, .tm-mail li.mk-in { overflow: hidden; min-height: 0; border-top-width: 0; box-shadow: inset 0 1px 0 var(--mk-line, transparent); }
+.tm-mail li.mk-out { height: var(--mk-h); padding-top: var(--mk-pt); animation: mk-out .3s cubic-bezier(.4, 0, .2, 1) both; pointer-events: none; }
+.tm-mail li.mk-in { animation: mk-in .3s cubic-bezier(.4, 0, .2, 1) both; }
+@keyframes mk-out {
+  from { opacity: 1; height: var(--mk-h); padding-top: var(--mk-pt); }
+  to { opacity: 0; height: 0; padding-top: 0; padding-bottom: 0; }
+}
+@keyframes mk-in {
+  from { opacity: 0; height: 0; padding-top: 0; padding-bottom: 0; }
+  to { opacity: 1; height: var(--mk-h); padding-top: var(--mk-pt); }
+}
+.mk-quiet-list li.mk-in { animation-name: mk-in-quiet; }
+@keyframes mk-in-quiet {
+  from { opacity: 0; height: 0; padding-top: 0; padding-bottom: 0; }
+  to { opacity: .86; height: var(--mk-h); padding-top: var(--mk-pt); }
+}
+@keyframes mk-fade { from { opacity: 0; } to { opacity: 1; } }
+.mk-quiet-list li.mk-in { animation-name: mk-in-quiet; }
+@keyframes mk-in-quiet {
+  from { opacity: 0; height: 0; padding-top: 0; padding-bottom: 0; border-top-width: 0; }
+  to { opacity: .86; height: var(--mk-h); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-mail li.mk-out, .tm-mail li.mk-in, .mk-quiet-m { animation: none; }
+  .mk-quiet-t .acc-chev { transition: none; }
+}
+
+/* ---------- the phone (the same panel in the Inbox pane): thumb sized, one page scroll ---------- */
+html.gos .gos-home .tm-right .tm-mail ul.mk-quiet-list { max-height: none; }
+html.gos .gos-home .tm-right .mk-quiet-t { min-height: 44px; padding: 0 10px 0 6px; font-size: calc(12px * var(--k-fs, 1)); }
+html.gos .gos-home .tm-right .mk-quiet-cap { font-size: calc(11.5px * var(--k-fs, 1)); min-height: 44px; }
+html.gos .gos-home .tm-right .mk-quiet-c { min-height: 44px; padding: 0 12px; margin-right: -12px; font-size: calc(13.5px * var(--k-fs, 1)); }
+html.gos .gos-home .tm-right .mk-quiet-m { font-size: calc(13.5px * var(--k-fs, 1)); min-height: 44px; }
+html.gos .gos-home .tm-right .tm-mail li.mk-quiet-li { padding: 0; }
+html.gos .gos-home .tm-right .mk-quiet-list li { padding: calc(12px * var(--k-dn, 1)) 0; }
+html.gos .gos-home .tm-right .mk-quiet-list .tm-mail-who { font-size: calc(14.5px * var(--k-fs, 1)); }
+html.gos .gos-home .tm-right .mk-quiet-list .tm-mail-s { font-size: calc(13.5px * var(--k-fs, 1)); -webkit-line-clamp: 1; }
+html.gos .gos-home .tm-right .mk-quiet-list .tm-mail-p { font-size: calc(13px * var(--k-fs, 1)); -webkit-line-clamp: 1; }
+html.gos .gos-home .tm-right .mk-quiet-list .tm-mail-done { min-height: 44px; font-size: calc(13.5px * var(--k-fs, 1)); padding: 0 calc(10px * var(--k-dn, 1)); }
+html.gos .gos-home .tm-right .mk-quiet-list .mk-person { flex: 1.7; }   /* the longest of the three: room for its words on one line */

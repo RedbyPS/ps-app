@@ -29,3 +29,23 @@
 .tm-ctx-ed { position: fixed; z-index: 400; animation: tm-ctx-in .16s cubic-bezier(.2, .9, .3, 1) both; }
 .tm-ctx-ed .tm-row { background: color-mix(in srgb, var(--k-surface, #1C141A) 98%, transparent); box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .75); }
 @media (prefers-reduced-motion: reduce) { .tm-ctx, .tm-ctx-ed { animation: none; } }
+/* PS 1.90 Send to (views/TaskMenu.tsx, core/sendto.ts): the line sends to tomorrow; its arrow (or a right click on the line) opens the
+   next seven days inline, inside the menu, so it stays in the small Tab window. */
+.tm-ctx-send { display: flex; align-items: stretch; gap: calc(4px * var(--k-dn, 1)); }
+.tm-ctx-send .tm-ctx-i { flex: 1 1 auto; min-width: 0; }
+.tm-ctx-send-l { display: grid; gap: 1px; min-width: 0; }
+.tm-ctx-send-d { font-size: calc(11px * var(--k-fs, 1)); font-weight: 600; opacity: .72; }
+.tm-ctx-send-more {
+  flex: 0 0 auto; min-width: 32px; min-height: 32px; padding: 0 calc(8px * var(--k-dn, 1)); border: 0; border-radius: calc(9px * var(--k-rd, 1));
+  background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(8% * var(--k-ia, 1))), transparent); color: inherit; font: inherit; font-size: calc(16px * var(--k-fs, 1)); font-weight: 800; line-height: 1; cursor: pointer; outline: none;
+}
+.tm-ctx-send-more:hover, .tm-ctx-send-more:focus-visible, .tm-ctx-send-more[aria-expanded="true"] { background: var(--k-acc, #EC4E86); color: var(--k-on-acc, #FFFFFF); }
+.tm-send-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+.tm-send-day {
+  display: grid; gap: 1px; justify-items: start; min-height: 40px; padding: calc(6px * var(--k-dn, 1)) calc(8px * var(--k-dn, 1)); border: 0; border-radius: calc(9px * var(--k-rd, 1));
+  background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(6% * var(--k-ia, 1))), transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; outline: none;
+}
+.tm-send-day b { font-size: calc(12.5px * var(--k-fs, 1)); font-weight: 750; }
+.tm-send-day span { font-size: calc(11px * var(--k-fs, 1)); text-decoration: underline; text-underline-offset: 2px; opacity: .8; }
+.tm-send-day:hover:not(:disabled), .tm-send-day:focus-visible, .tm-send-day:focus { background: var(--k-acc, #EC4E86); color: var(--k-on-acc, #FFFFFF); }
+.tm-send-day:disabled { opacity: .38; cursor: default; }

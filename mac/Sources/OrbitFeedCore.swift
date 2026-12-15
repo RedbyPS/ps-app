@@ -323,11 +323,37 @@ enum OrbitFeedCore {
     switch agent { case "claude": return "Claude Code"; case "codex": return "Codex"; case "": return "Orca"
     default: return agent.prefix(1).uppercased() + agent.dropFirst() }
   }
-  static func title(custom: String, orca: String, cwd: String, agent: String) -> String {
-    if let t = AiDoneCore.usable(orca) { return t }
-    if let t = AiDoneCore.usable(custom) { return t }
+  /// PS 1.90 (the developer, 15 Dec 2026: a pill said only "Claude chat"): Orca's actual title, then the chat's own title, then its
+  /// folder, as before; a title that only names the tool, a shell or a new terminal ("Claude Code", "✳ Claude Code",
+  /// "Terminal 2", "zsh") says nothing about the chat and falls through. With nothing trustworthy and the chat's start known,
+  /// the label says when it started (startedTitle). Never an id, a path or any of the chat's words.
+  static func title(custom: String, orca: String, cwd: String, agent: String, started: Date? = nil,
+                    tz: TimeZone = .current, locale: Locale = .current) -> String {
+    if let t = trusted(orca, agent: agent) { return t }
+    if let t = trusted(custom, agent: agent) { return t }
     if let f = folder(cwd) { return f + " chat" }
-    return (agent == "claude" ? "Claude" : agentName(agent)) + " chat"
+    let name = (agent == "claude" ? "Claude" : agentName(agent)) + " chat"
+    guard let started else { return name }
+    let f = DateFormatter(); f.locale = locale; f.timeZone = tz; f.dateStyle = .none; f.timeStyle = .short
+    return startedTitle(name, time: f.string(from: started))
+  }
+  /// The fallback's words (a draft for the developer's approval): "Claude chat, started 14:05".
+  static func startedTitle(_ name: String, time: String) -> String { "\(name), started \(time)" }
+  /// A name worth showing: usable (one line, never an id) and not generic.
+  static func trusted(_ s: String, agent: String) -> String? {
+    guard let t = AiDoneCore.usable(s), !generic(t, agent: agent) else { return nil }
+    return t
+  }
+  /// Only the tool's, Orca's or a shell's own name, a new or numbered terminal, or the orb's own bare label.
+  static func generic(_ s: String, agent: String) -> Bool {
+    let core = String(s.drop { !$0.isLetter && !$0.isNumber }).trimmingCharacters(in: .whitespaces).lowercased()
+    if core.isEmpty { return true }
+    var names: Set<String> = ["claude", "claude code", "codex", "orca", "terminal", "shell", "zsh", "bash", "fish", "sh", "chat", "agent",
+                              "new chat", "new session", "new terminal", "new tab", "untitled", "claude chat", "codex chat", "orca chat"]
+    names.insert(agent.lowercased()); names.insert(agentName(agent).lowercased()); names.insert(agentName(agent).lowercased() + " chat")
+    if names.contains(core) { return true }
+    let bare = core.replacingOccurrences(of: #"\s*\(?\d+\)?$"#, with: "", options: .regularExpression)
+    return bare != core && names.contains(bare)
   }
   static func source(agent: String) -> OrbSource { agent == "claude" ? .claude : agent == "codex" ? .codex : .orca }
   /// The app a chat opens in, as the orb says it ("Open in Orca", "in CLI"). The developer's rule (1.88 orbfix): every terminal
@@ -548,6 +574,7 @@ struct OrbBook {
     var paneOrca = ""              // an Orca ID joined only by a shared pane: no History or placement moves until a hook names it
     var paneMoves = Set<String>()  // the old ids whose placement moves only once that Orca ID is confirmed
     var customTitle = ""
+    var titleAt = Date.distantPast // PS 1.90: when the chat's own title was last set (an older event never undoes a newer name)
     var cwd = ""
     var state = OrbState.done
     var preNeed = OrbState.working
@@ -609,7 +636,7 @@ struct OrbBook {
   }
   func chat(_ r: Rec) -> OrbChat {
     OrbChat(id: r.id, source: OrbitFeedCore.source(agent: r.agent),
-            title: OrbitFeedCore.title(custom: r.customTitle, orca: r.orcaTitle, cwd: r.cwd, agent: r.agent), state: r.state,
+            title: OrbitFeedCore.title(custom: r.customTitle, orca: r.orcaTitle, cwd: r.cwd, agent: r.agent, started: r.firstSeen), state: r.state,
             since: r.since, updated: r.updated, folder: OrbitFeedCore.folder(r.cwd), active: r.id == activeId, typingAt: r.typingAt,
             draft: r.draftKeys >= OrbitFeedCore.draftKeys)
   }
@@ -632,7 +659,7 @@ struct OrbBook {
     if !r.paneOrca.isEmpty && hist.contains(where: { $0.id == r.id }) { return }
     let r = OrbBook.proven(r)
     hist.removeAll { $0.id == r.id }
-    let h = Hist(id: r.id, agent: r.agent, title: OrbitFeedCore.title(custom: r.customTitle, orca: r.orcaTitle, cwd: r.cwd, agent: r.agent),
+    let h = Hist(id: r.id, agent: r.agent, title: OrbitFeedCore.title(custom: r.customTitle, orca: r.orcaTitle, cwd: r.cwd, agent: r.agent, started: r.firstSeen),
                  state: r.state == .closed ? .done : r.state, folder: OrbitFeedCore.folder(r.cwd), cwd: r.cwd, sessionId: r.sessionId,
                  orcaId: r.orcaId, paneKey: r.paneKey, orcaKind: r.orcaKind, host: r.host, since: r.firstSeen, closedAt: at, alive: alive)
     hist.insert(h, at: 0)
@@ -690,7 +717,7 @@ struct OrbBook {
       if let live, !live.sessionId.isEmpty, row.agent == live.agent, row.sessionId == live.sessionId,
          row.orcaId.isEmpty || row.orcaId == live.orcaId {
         if !live.orcaId.isEmpty { row.orcaId = live.orcaId }
-        if !live.orcaTitle.isEmpty { row.title = live.orcaTitle }
+        if let t = OrbitFeedCore.trusted(live.orcaTitle, agent: live.agent) { row.title = t }   // PS 1.90: never a generic Orca title over a real name
         if row.paneKey.isEmpty { row.paneKey = live.paneKey }
         if row.orcaKind.isEmpty { row.orcaKind = live.orcaKind }
       }
@@ -880,11 +907,15 @@ struct OrbBook {
       migrate("orca:\(oid)", to: id)
       if !pane.isEmpty { recs[i].paneOrca = pane }
     }
+    // PS 1.90 (the developer: a pill said only "Claude chat"): the chat's own title belongs to its provider session. Another session
+    // on the same record (a new Codex session in one Orca chat) starts with none; an event with no title (the hook sends one
+    // only when the provider gives it) never blanks a known name; an older event never undoes a newer one (a late drop).
+    if !recs[i].sessionId.isEmpty && recs[i].sessionId != d.id { recs[i].customTitle = ""; recs[i].titleAt = .distantPast }
     recs[i].sessionId = d.id
     recs[i].agent = d.tool
     recs[i].hooked = true
     if !d.cwd.isEmpty && recs[i].cwd.isEmpty { recs[i].cwd = d.cwd }
-    if !d.title.isEmpty || d.event == "SessionStart" || d.event == "UserPromptSubmit" || d.event == "Stop" { recs[i].customTitle = d.title }
+    if !d.title.isEmpty && d.at >= recs[i].titleAt { recs[i].customTitle = d.title; recs[i].titleAt = d.at }
     if !d.tty.isEmpty { recs[i].tty = d.tty }
     if d.pid > 1 { recs[i].pid = d.pid }
     if !d.host.isEmpty { recs[i].host = d.host }
@@ -984,7 +1015,7 @@ struct OrbBook {
       if !a.paneKey.isEmpty { recs[i].paneKey = a.paneKey }
       if !a.title.isEmpty {
         recs[i].orcaTitle = a.title
-        if recs[i].paneOrca != oid, let h = hist.firstIndex(where: { $0.id == id }) { hist[h].title = a.title }
+        if recs[i].paneOrca != oid, let t = OrbitFeedCore.trusted(a.title, agent: recs[i].agent), let h = hist.firstIndex(where: { $0.id == id }) { hist[h].title = t }
       }
       if !recs[i].hooked { recs[i].agent = a.agent }
       if found == nil || (peer != nil && peer != direct) {

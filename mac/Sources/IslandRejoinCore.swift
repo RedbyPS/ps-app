@@ -23,7 +23,11 @@ import Foundation
 //  - Nothing at all while it is not meant to show (switched off, away for a time, hidden by its grab line, over
 //    1Password or Signal in the developer's own build: Island.place decides that and orders it out), while it is dragged, under
 //    Sleep mode or Sentry mode, or while the Mac is locked.
+//  - PS 1.90 (OrbScreenCore.swift): the Dynamic Orb's panel uses the same watchdog, with its own name in the lines.
 struct IslandRejoinCore: Equatable {
+  /// The first words of every line it writes ("PS island", or "PS orb" for the Dynamic Orb).
+  let who: String
+  init(who: String = "PS island") { self.who = who }
   /// How long macOS gets after the window is ordered in, put back or replaced before it is judged again.
   static let settle = 0.6
   /// Put backs on one window before it is replaced (reordering a window macOS has given up on never helps).
@@ -74,7 +78,7 @@ struct IslandRejoinCore: Equatable {
       guard let since = missingSince else { return Decision(action: .none, recheckIn: nil) }
       let secs = Int((i.now - since).rounded())
       let made = rebuildsThisTime == 0 ? "" : rebuildsThisTime == 1 ? ", on a new window" : ", on a new window (\(rebuildsThisTime) made)"
-      return Decision(action: .none, logs: ["PS island: back on this desktop after \(checks) checks in \(secs) s\(made)"], recheckIn: nil)
+      return Decision(action: .none, logs: ["\(who): back on this desktop after \(checks) checks in \(secs) s\(made)"], recheckIn: nil)
     }
     // Missing. Just ordered in, put back or replaced: macOS has not had its moment yet.
     let since = max(shownAt, lastFix)
@@ -86,7 +90,7 @@ struct IslandRejoinCore: Equatable {
     var first: String?
     if missingSince == nil {
       missingSince = i.now
-      first = "PS island: missing from this desktop (\(why)), putting it back"
+      first = "\(who): missing from this desktop (\(why)), putting it back"
     }
     if rejoinsThisWindow < IslandRejoinCore.maxRejoins {
       rejoinsThisWindow += 1
@@ -100,7 +104,7 @@ struct IslandRejoinCore: Equatable {
       rebuildsThisTime += 1
       rejoinsThisWindow = 0
       lastFix = i.now
-      let line = "PS island: still missing after putting it back (\(checks) checks), making it a new window (\(rebuilds.count) this hour)"
+      let line = "\(who): still missing after putting it back (\(checks) checks), making it a new window (\(rebuilds.count) this hour)"
       return Decision(action: .rebuild, logs: (first.map { [$0] } ?? []) + [line], recheckIn: IslandRejoinCore.settle + 0.05)
     }
     // No new window allowed yet: wait for the next one, saying so at most once every summaryGap.
@@ -108,7 +112,7 @@ struct IslandRejoinCore: Equatable {
     var line = first
     if line == nil, i.now - lastSummary >= IslandRejoinCore.summaryGap, let s = missingSince {
       lastSummary = i.now
-      line = "PS island: still missing from this desktop, \(checks) checks in \(Int((i.now - s) / 60)) min, \(rebuilds.count) new windows this hour, trying again in \(Int(wait.rounded())) s"
+      line = "\(who): still missing from this desktop, \(checks) checks in \(Int((i.now - s) / 60)) min, \(rebuilds.count) new windows this hour, trying again in \(Int(wait.rounded())) s"
     } else if first != nil { lastSummary = i.now }
     return Decision(action: .wait, logs: line.map { [$0] } ?? [], recheckIn: wait)
   }

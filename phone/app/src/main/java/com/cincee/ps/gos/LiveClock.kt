@@ -22,13 +22,38 @@ import java.util.Base64
  * else travels: the payload is empty, the data comes through the normal sync.
  */
 object LiveClock {
-    const val HEARTBEAT_MS = 30_000L          // Phoenix heartbeat (supabase-js uses 25 s; the server drops a quiet socket after about a minute)
-    const val READ_TIMEOUT_MS = 75_000         // no frame at all for this long (two heartbeats missed): the socket is dead
+    const val HEARTBEAT_MS = 25_000L          // screen on: Supabase asks for a heartbeat "at least every 25 seconds" (PS 1.89; 30 s before)
+    const val READ_TIMEOUT_MS = 75_000         // no frame at all for this long: the socket is dead (counts awake time only, so not the only guard)
     const val SIGNAL_DEBOUNCE_MS = 300L        // a burst of signals is one wake
     const val MIN_GAP_MS = 4_000L              // at most one page wake every few seconds; a signal meanwhile runs once after
-    const val TOKEN_EARLY_MS = 180_000L        // ask for a fresh token this long before the old one ends
+    /** PS 1.89: ask for a fresh token this long before the old one ends. It must be inside the page's own window: its
+     *  Supabase client renews a token only in its last 90 seconds, so an earlier wake of the page brings nothing (180 s
+     *  before 1.89, which is why the link lost its token every hour). */
+    const val TOKEN_EARLY_MS = 75_000L
     /** The background check alone (before V1.59): WorkManager's shortest period and its flex. */
     const val OLD_PERIOD_MS = 15 * 60_000L
+
+    // ---------- PS 1.89 (gospush): the link while the phone sleeps. Why each number: v189/gospush/RESEARCH.md ----------
+    /** Screen off: the heartbeat comes from an exact wake alarm (a Handler's clock stops while the phone sleeps). Under
+     *  the 60 s after which the server closes a socket it heard nothing from; LiveCore goes back to HEARTBEAT_MS by
+     *  itself if the server closes it anyway. */
+    const val HEARTBEAT_ASLEEP_MS = 45_000L
+    /** Phoenix closes a websocket it received nothing on for this long (Supabase keeps the default). */
+    const val SERVER_QUIET_MS = 60_000L
+    const val REPLY_WAIT_MS = 8_000L           // no answer to a heartbeat for this long: the socket is dead, connect again
+    const val REPLY_WAIT_CHECK_MS = 4_000L     // the same for a check right after a change (network, Doze, screen): sooner
+    const val OPEN_WAIT_MS = 20_000L           // a new socket must have joined by then
+    /** Not excluded from battery optimisation, screen off: one look this often (reconnect and catch up). 6 alarms an
+     *  hour, so the meeting, gym and reminder alarms keep their share of the 72 an hour GrapheneOS allows in deep Doze. */
+    const val LOOK_MS = 10 * 60_000L
+    const val LOOK_QUIET_MS = 30 * 60_000L     // a Lullaby sleep is open: PS shows no card anyway
+    /** A wake alarm is always set at most this far ahead while the link runs. An exact alarm may start a foreground
+     *  service from the background, so this is also what brings the service back after the process died. */
+    const val GUARD_MS = 15 * 60_000L
+    const val SHORT_MS = 10_000L               // a wait this short is held with the wake lock; a longer one is an alarm
+
+    /** How long to wait before asking the page for a token again (ask n, 0 based): 1, 2, 5 and then every 10 minutes. */
+    fun tokenRetry(n: Int): Long = when { n <= 0 -> 60_000L; n == 1 -> 120_000L; n == 2 -> 300_000L; else -> 600_000L }
 
     /** Wait before reconnect attempt n (0 based): quick at first, then slower, never more than 5 minutes. */
     fun backoff(n: Int): Long = when {
@@ -68,7 +93,7 @@ object LiveClock {
     fun accessToken(topic: String, token: String, ref: Int): String =
         JSONObject().put("topic", topic).put("event", "access_token").put("payload", JSONObject().put("access_token", token)).put("ref", ref.toString()).toString()
 
-    enum class Heard { NOTHING, SIGNAL, JOINED, REFUSED, CLOSED }
+    enum class Heard { NOTHING, SIGNAL, JOINED, REFUSED, CLOSED, BEAT }
 
     /** What a frame from the server means. SIGNAL: something new for this phone (wake the page once). */
     fun heard(text: String): Heard {
@@ -84,7 +109,8 @@ object LiveClock {
                     else -> Heard.NOTHING
                 }
             }
-            "phx_reply" -> if (topic == "phoenix") Heard.NOTHING else if (payload?.optString("status") == "ok") Heard.JOINED else Heard.REFUSED
+            // PS 1.89: the answer to a heartbeat (topic "phoenix") proves the socket is alive.
+            "phx_reply" -> if (topic == "phoenix") Heard.BEAT else if (payload?.optString("status") == "ok") Heard.JOINED else Heard.REFUSED
             "phx_close", "phx_error" -> if (topic.startsWith("realtime:inbox:")) Heard.REFUSED else Heard.CLOSED
             // The server says the token ran out ("system" with status error): treat as closed, a fresh token joins again.
             "system" -> if (payload?.optString("status") == "error") Heard.CLOSED else Heard.NOTHING
@@ -101,6 +127,47 @@ object LiveClock {
 
     /** When the next page wake may start, given the last one started at [lastAt]. */
     fun wakeAt(signalAt: Long, lastAt: Long) = maxOf(signalAt + SIGNAL_DEBOUNCE_MS, lastAt + MIN_GAP_MS)
+}
+
+/**
+ * PS 1.89 (gospush): how hard the link works, from what the phone is doing. Pure, so LiveClockTest checks the table.
+ *  - screen on: hold the socket, a heartbeat every 25 s from the link's own timer (the processor is awake anyway).
+ *  - screen off and excluded from battery optimisation, or charging: hold it, a heartbeat every 45 s from the wake alarm.
+ *  - screen off and not excluded: no hold. One look every 10 minutes from the wake alarm; in between the socket lives
+ *    for as long as the phone happens to be awake (as in 1.88).
+ *  - a Lullaby sleep is open: PS shows no card (Lullaby.kt), so one look every 30 minutes is enough.
+ */
+object LivePace {
+    /** What the phone is doing. idle: deep Doze. exempt: excluded from battery optimisation. quiet: a Lullaby sleep is open. */
+    data class Phone(val screenOn: Boolean, val charging: Boolean, val idle: Boolean, val exempt: Boolean, val quiet: Boolean)
+    /** hold: keep the socket alive whatever the phone does. beatMs: a heartbeat this often. byAlarm: the heartbeat comes
+     *  from the wake alarm (the phone may sleep). lookMs: without hold, one look this often (0 with hold). */
+    data class Pace(val hold: Boolean, val beatMs: Long, val byAlarm: Boolean, val lookMs: Long) {
+        fun words(): String = when {
+            hold && !byAlarm -> "holding, heartbeat every ${beatMs / 1000} s"
+            hold -> "holding while the phone sleeps, heartbeat every ${beatMs / 1000} s"
+            else -> "one look every ${lookMs / 60_000} min while the phone sleeps"
+        }
+    }
+
+    fun of(p: Phone, asleepBeatMs: Long = LiveClock.HEARTBEAT_ASLEEP_MS): Pace = when {
+        p.screenOn -> Pace(true, LiveClock.HEARTBEAT_MS, false, 0)
+        p.quiet -> Pace(false, LiveClock.HEARTBEAT_MS, false, LiveClock.LOOK_QUIET_MS)
+        p.exempt || p.charging -> Pace(true, asleepBeatMs, true, 0)
+        else -> Pace(false, LiveClock.HEARTBEAT_MS, false, LiveClock.LOOK_MS)
+    }
+}
+
+/**
+ * PS 1.89: the native link's state for the page, exactly as the 1.89 contract says (the link stream reads it):
+ * {type:"live:state", up, since, lastEventAt, mode}. since and lastEventAt are epoch ms (lastEventAt 0 = none yet).
+ * mode: "service" the live service holds the socket now, "pulse" only looks and background checks, "off" Background
+ * checks are off.
+ */
+object LiveState {
+    fun mode(background: Boolean, service: Boolean, holding: Boolean): String = if (!background) "off" else if (service && holding) "service" else "pulse"
+    fun json(up: Boolean, since: Long, lastEventAt: Long, mode: String): JSONObject =
+        JSONObject().put("type", "live:state").put("up", up).put("since", since).put("lastEventAt", lastEventAt).put("mode", mode)
 }
 
 /** RFC 6455 frames for the live link's small client (LiveLink.kt). Pure, so LiveClockTest checks it. */

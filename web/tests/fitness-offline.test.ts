@@ -125,6 +125,24 @@ function fakeServer(net: { onLine: boolean }) {
             },
           };
         },
+        // PS 1.89 review 2 High 1 (core/vault.ts flush): a record the server has is replaced by a conditional update, only
+        // while it still holds the copy the change was made on. The same write log, pauses and failures as the upsert.
+        update(patch: { ct: string; deleted: boolean }) {
+          const f: Record<string, string> = {};
+          const q = { eq(k: string, v: string) { f[k] = v; return q; }, async select() {
+            call("records upsert");
+            if (failSend) { failSend = false; return { data: null, error: new Error("Failed to fetch") }; }
+            const old = accountRows.get(f.id);
+            if (!old || old.updated_at !== f.updated_at) return ok([]);
+            const sent = [{ ...old, ...patch, updated_at: new Date(Math.max(Date.now(), Date.parse(old.updated_at ?? at) + 1)).toISOString() }];
+            writes.push(sent);
+            await write;
+            for (const r of sent) accountRows.set(r.id, r);
+            if (loseAck) { loseAck = false; net.onLine = false; return { data: null, error: new Error("Failed to fetch") }; }
+            return ok(sent);
+          } };
+          return q;
+        },
         upsert(body: Row[], opts: { onConflict: string }) {
           assert.equal(opts.onConflict, "id");
           return { async select() {
@@ -371,7 +389,10 @@ for (const mode of ["gos", "production"] as const) {
   await page.vault.sync();
   assert.equal(server.writes.length, writesBeforeWake + 1);
   const landed = await C.decryptJson<{ data: unknown }>(vk, server.rows.get(todoId)!.ct, C.aad.record(todoId, null));
-  assert.deepEqual(landed.data, { ...task, title: "Edited on wake", p1: true });
+  // PS 1.89 syncmerge (core/fieldtimes.ts): a stored task also carries when its fields changed, its device and a check value.
+  const { _t, _d, _h, ...fields } = landed.data as Record<string, unknown>;
+  assert.deepEqual(fields, { ...task, title: "Edited on wake", p1: true });
+  assert.deepEqual([Object.keys(_t as object), typeof _d, typeof _h], [["title"], "string", "string"]);
 
   // Reconciliation is also a prerequisite for replaying a write whose reply is missing.
   await page.vault.put("todo", { ...task, title: "ACK lost", p1: true }, { id: todoId, ws: null });
@@ -451,8 +472,9 @@ for (const mode of ["gos", "production"] as const) {
   assert.equal(afterReset.data.p1, true);
   assert.ok(page.tabListsNow().p1.some((doc: { id: string }) => doc.id === p1Id), "the task stays visible in Priority 1");
 
-  const serverTask = async (id: string) => (await C.decryptJson<{ data: { done: boolean; p1: boolean; clearedAt?: string | null; notes?: string } }>(
-    vk, server.rows.get(id)!.ct, C.aad.record(id, null))).data;
+  // PS 1.89 syncmerge (core/fieldtimes.ts): the task's own fields, without the change times a stored task also carries.
+  const serverTask = async (id: string) => { const { _t, _d, _h, ...fields } = (await C.decryptJson<{ data: { done: boolean; p1: boolean; clearedAt?: string | null; notes?: string; _t?: unknown; _d?: unknown; _h?: unknown } }>(
+    vk, server.rows.get(id)!.ct, C.aad.record(id, null))).data; return fields; };
   const doneP1 = { ...openP1, done: true, doneAt: at };
   server.remote(await remoteTask(doneP1, 230, p1Id));
   await page.vault.sync();

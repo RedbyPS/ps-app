@@ -21,7 +21,9 @@ import java.util.concurrent.Executors
  *  - 15 more mins here puts the notification away for 15 minutes at once, then it comes back (the page saves the same snooze).
  *    Swiping it away counts as 15 more mins too, like Esc on the Mac.
  *  - An answer goes to the page as {type:"dayAct"} and is saved in the vault, so the Mac's card goes too. While the page is not
- *    running it waits in prefs (Receivers.flushPending sends it) and a background check carries it, exactly like the gym's Yes.
+ *    running it waits on disk (Taps.kt, PS 1.89 taps189: for the account whose plan made the notification, never another)
+ *    and a background check carries it, exactly like the gym's Yes. Answered days and snoozes here are that account's own;
+ *    a plan from another account takes the old one's notifications away.
  * Everything runs on its own thread, never the main one.
  */
 object DayEnd {
@@ -43,7 +45,13 @@ object DayEnd {
     // ---------- from the page ----------
     fun setPlan(c: Context, j: JSONObject) = work {
         val p = DayPlan.from(j)
-        sp(c).edit().putString("plan", DayPlan.toJson(p).toString()).apply()
+        // PS 1.89 taps189: whose plan. Another account's takes the earlier one's notifications away. fix2 (Astra M7): what
+        // this phone kept before 1.89 (no owner) is never given to an account; it counts for no one once one is known.
+        val was = planOwner(c)
+        val owner = TapOwner.of(if (j.isNull("account")) null else j.optString("account")) ?: was
+        val e = sp(c).edit()
+        if (was != null && owner != was) { Plog.i("day: the plan is another account's now, the earlier one's notifications go"); cancel(c, END_ID, "upEnd"); cancel(c, REM_ID, "upRem") }
+        e.putString("plan", DayPlan.toJson(p).toString()).putString("owner", owner).apply()
         settle(c, "plan")
     }
     fun restore(c: Context, done: (() -> Unit)? = null) = work(done) { settle(c, "system") }
@@ -52,8 +60,15 @@ object DayEnd {
     fun pageHidden(c: Context) = work { settle(c, "hidden") }
 
     private fun plan(c: Context): DayPlan = DayPlan.parse(sp(c).getString("plan", null))
-    private fun answered(c: Context): Set<String> = sp(c).getStringSet("answered", emptySet())!!.toSet()
-    private fun snoozedUntil(c: Context, key: String): Long = sp(c).getLong("snooze:$key", 0)
+    /** PS 1.89 taps189: the account whose vault sent the plan (null: none known yet). */
+    private fun planOwner(c: Context): String? = TapOwner.of(sp(c).getString("owner", null))
+    /** Ends answered here: the plan's own owner's only ("<owner>|<key>" on disk). */
+    private fun answered(c: Context): Set<String> {
+        val all = sp(c).getStringSet("answered", emptySet())!!.toSet()
+        val o = planOwner(c)
+        return if (o == null) all.filterNot { '|' in it }.toSet() else TapOwner.keysOf(all, o)
+    }
+    private fun snoozedUntil(c: Context, key: String): Long = sp(c).getLong("snooze:${TapOwner.scoped(planOwner(c), key)}", 0)
 
     /** Up what is due, away what was answered (here, on the Mac or in the page), the next alarm armed. */
     private fun settle(c: Context, from: String) {
@@ -82,9 +97,14 @@ object DayEnd {
             if (now >= r.at) { if (!pageShows && sp(c).getString("upRem", null) != r.key) postRem(c, p, r, from) }
             else wakes += r.at
         }
-        // Keys the page no longer asks about are not needed here any more.
-        val keep = done.filter { it == a?.key || it == r?.key }.toSet()
-        if (keep.size != done.size) sp(c).edit().putStringSet("answered", keep).apply()
+        // Keys the page no longer asks about are not needed here any more (this owner's; another owner's go after a day).
+        val o = planOwner(c)
+        val all = sp(c).getStringSet("answered", emptySet())!!.toSet()
+        val keep = all.filter { e ->
+            val eo = e.substringBefore('|', ""); val k = e.substringAfter('|')
+            if (eo == (o ?: "")) k == a?.key || k == r?.key else (runCatching { java.time.Instant.parse(k).toEpochMilli() }.getOrDefault(0L) > now - 86_400_000L)
+        }.toSet()
+        if (keep.size != all.size) sp(c).edit().putStringSet("answered", keep).apply()
         val next = wakes.minOrNull()
         if (next == null) disarm(c) else arm(c, next)
     }
@@ -98,9 +118,9 @@ object DayEnd {
             .setCategory(Notification.CATEGORY_REMINDER)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(Notifier.openIntent(c, "list", 7103))
-            .setDeleteIntent(action(c, "snooze", key, 7104))
-            .addAction(Notification.Action.Builder(null, p.words.yes, action(c, "yes", key, 7105)).build())
-            .addAction(Notification.Action.Builder(null, p.words.snooze, action(c, "snooze", key, 7106)).build())
+            .setDeleteIntent(action(c, "snooze", key, 7104, planOwner(c)))
+            .addAction(Notification.Action.Builder(null, p.words.yes, action(c, "yes", key, 7105, planOwner(c))).build())
+            .addAction(Notification.Action.Builder(null, p.words.snooze, action(c, "snooze", key, 7106, planOwner(c))).build())
             .build()
         nm(c).notify(END_ID, n)
         sp(c).edit().putString("upEnd", key).apply()
@@ -116,36 +136,42 @@ object DayEnd {
             .setCategory(Notification.CATEGORY_REMINDER)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(Notifier.openIntent(c, "list", 7107))
-            .setDeleteIntent(action(c, "ack", r.key, 7108))
-            .addAction(Notification.Action.Builder(null, p.words.ack, action(c, "ack", r.key, 7109)).build())
+            .setDeleteIntent(action(c, "ack", r.key, 7108, planOwner(c)))
+            .addAction(Notification.Action.Builder(null, p.words.ack, action(c, "ack", r.key, 7109, planOwner(c))).build())
             .build()
         nm(c).notify(REM_ID, n)
         sp(c).edit().putString("upRem", r.key).apply()
         Plog.i("day: reminder up ($from)")
     }
     private fun cancel(c: Context, id: Int, k: String) { nm(c).cancel(id); sp(c).edit().remove(k).apply() }
-    private fun action(c: Context, act: String, key: String, req: Int) = PendingIntent.getBroadcast(c, req,
-        Intent(c, DayAction::class.java).putExtra("act", act).putExtra("key", key), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    /** taps189: the plan's owner when the notification is made, in the action's identity and extras. */
+    private fun action(c: Context, act: String, key: String, req: Int, owner: String?) = PendingIntent.getBroadcast(c, req,
+        Intent(c, DayAction::class.java).setData(android.net.Uri.parse(TapOwner.uri(owner, "day:$act:$key")))
+            .putExtra("act", act).putExtra("key", key).putExtra("owner", owner), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     // ---------- an answer on this phone ----------
-    fun answer(c: Context, act: String, key: String, from: String) = work {
+    /** `owner`: the account the notification was made for (taps189). The answer is kept on disk for it first; this phone's
+     *  own record of it (answered, the snooze) is that account's too, so it never quiets another account's day. */
+    fun answer(c: Context, act: String, key: String, from: String, owner: String?, done: (() -> Unit)? = null) = work(done) {
         if (act !in setOf("yes", "snooze", "ack") || !DayPlan.isKey(key)) return@work
+        val o = JSONObject().put("type", "dayAct").put("act", act).put("key", key)
+        // fix2 (Astra High 5): kept on disk first; not kept, nothing here changes and the notification comes back up (a
+        // swipe already took it away), to be answered again.
+        if (!Taps.keep(c, owner, o)) {
+            Plog.i("day: an answer was not kept, it stays up ($from)")
+            sp(c).edit().remove(if (act == "ack") "upRem" else "upEnd").apply()
+            settle(c, "answer")
+            return@work
+        }
         val e = sp(c).edit()
         when (act) {
-            "yes", "ack" -> e.putStringSet("answered", answered(c) + key)
-            "snooze" -> e.putLong("snooze:$key", System.currentTimeMillis() + SNOOZE_MS)
+            "yes", "ack" -> e.putStringSet("answered", sp(c).getStringSet("answered", emptySet())!! + TapOwner.scoped(owner, key))
+            "snooze" -> e.putLong("snooze:${TapOwner.scoped(owner, key)}", System.currentTimeMillis() + SNOOZE_MS)
         }
         e.apply()
-        if (act == "ack") cancel(c, REM_ID, "upRem") else cancel(c, END_ID, "upEnd")
+        if (owner == planOwner(c)) { if (act == "ack") cancel(c, REM_ID, "upRem") else cancel(c, END_ID, "upEnd") }
         Plog.i("day: $act ($from)")
-        val o = JSONObject().put("type", "dayAct").put("act", act).put("key", key)
-        if (WebHost.unlocked) WebHost.post(o)
-        else {
-            val p = c.getSharedPreferences("pending", Context.MODE_PRIVATE)
-            val kept = p.getStringSet("day", emptySet())!!.filterNot { s -> runCatching { JSONObject(s).optString("key") == key }.getOrDefault(true) }
-            p.edit().putStringSet("day", (kept + o.toString()).toSet()).apply()
-            Reminds.saveSoon(c)   // a background check soon carries it to the vault, so the Mac's card goes too
-        }
+        if (owner != WebHost.ownerAccount) Reminds.saveSoon(c)   // a background check soon carries it to the vault, so the Mac's card goes too
         settle(c, "answer")
     }
 
@@ -168,6 +194,9 @@ class DayAlarm : BroadcastReceiver() {
 /** Yes, 15 more mins or Acknowledged on a notification (swiping one away counts as 15 more mins, or Acknowledged). */
 class DayAction : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        DayEnd.answer(c.applicationContext, i.getStringExtra("act") ?: return, i.getStringExtra("key") ?: return, "notification")
+        val act = i.getStringExtra("act") ?: return
+        val key = i.getStringExtra("key") ?: return
+        val p = goAsync()   // taps189: the process stays until the answer is on disk
+        DayEnd.answer(c.applicationContext, act, key, "notification", TapOwner.of(i.getStringExtra("owner"))) { p.finish() }
     }
 }

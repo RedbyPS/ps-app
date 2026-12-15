@@ -342,10 +342,10 @@ ok("Esc on the open Scheduled row uses the key, so the list under it stays", () 
   const sc = readFileSync(new URL("../src/views/Scheduled.tsx", import.meta.url), "utf8");
   assert.match(sc, /e\.key === "Escape" && !editingHere\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); setOpen\(false\);/);
 });
-ok("Off is 1.74 on the phone widget count: nothing is left out unless the switch is on", () => {
+ok("Off is 1.74 on the phone widget count: nothing is left out unless the switch is on (PS 1.90: or Send to marked that task)", () => {
   const br = readFileSync(new URL("../src/gos/bridge.ts", import.meta.url), "utf8");
-  assert.match(br, /const day = scheduledOn\(\) \? landDayNow\(s\) : null;/);
-  assert.match(br, /!\(day && waitsToLand\(d\.data, day\)\)/);
+  assert.match(br, /const on = scheduledOn\(\), day = landDayNow\(s\);/);
+  assert.match(br, /!\(mayWait\(d\.data, on\) && waitsToLand\(d\.data, day\)\)/);
 });
 
 console.log(`${n} passed`);

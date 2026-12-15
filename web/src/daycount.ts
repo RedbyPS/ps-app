@@ -11,7 +11,8 @@
 // Nothing here reads or sends anything about 1Password or Signal.
 import { vaultStore, type Snapshot } from "./core/vault";
 import { settingsData } from "./core/select";
-import { saveSettings } from "./core/actions";
+import { saveSettings, saveSettingsTap } from "./core/actions";
+import type { TapResult } from "./core/phonetaps";
 import { countdownYes, dropGate, eodGate, EOD_WORDS, type EodResult } from "./endday";
 import { feature } from "./core/features";
 import { isRedAccount } from "./core/account";
@@ -162,6 +163,45 @@ export function dayIslandAction(action: string, id: unknown) {
     if (act === "yes" || act === "snooze") dayAnswer(act, key || null);
   } else if (action === "dayRem") dayRemAck(v || null);
 }
+/** PS 1.89 taps189: a phone notification's answer, kept on its disk until this says "saved" (src/phonetaps.ts). Only in
+ *  `account`'s open vault; each answer is a change made when it was tapped (`tapAt`). An end of day that is no longer
+ *  asked about has nothing left to answer; a Yes waiting for the rule check stays kept (tried again; once the day is
+ *  closed it has nothing left). Already saved (a replay): the settings shown are made sure of instead. */
+export async function dayTap(m: Record<string, unknown>, account: string, tapAt: number): Promise<TapResult> {
+  const s = vaultStore.get();
+  if (s.status !== "unlocked" || s.userId !== account) return "retry";
+  if (!dayOn(s)) return "saved";
+  const key = typeof m.key === "string" ? m.key.slice(0, 40) : null;
+  try {
+    if (m.act === "ack") {
+      const at = key ? Date.parse(key) : dayView(s, Date.now()).rem ?? NaN;
+      if (!Number.isFinite(at)) return "saved";
+      await saveSettingsTap((cur) => { const ans = cleanAns(cur?.cdAns); return ans.rem && Date.parse(ans.rem) >= at ? null : { cdAns: remAck({ ...cur?.cdAns, ...ans }, at) }; }, account);
+      wake();
+      return "saved";
+    }
+    if (m.act !== "yes" && m.act !== "snooze") return "saved";
+    const st = dayView(s, Date.now()).st, end = st.endKey;
+    if (!end || (key && key !== end)) return "saved";
+    if (m.act === "snooze") {
+      closeFeedback = null;
+      dropGate(end);
+      await saveSettingsTap((cur) => {
+        const ans = cleanAns(cur?.cdAns);
+        const mine = answer(ans, end, "snooze", tapAt);
+        // Already saved (a replay), or a later snooze for the same end is: nothing more to write.
+        if ((ans.end && ans.end > end) || answeredYes(ans, end) || (ans.end === end && !!ans.snooze && !!mine.snooze && ans.snooze >= mine.snooze)) return null;
+        return { cdAns: { ...cur?.cdAns, ...mine, yes: undefined }, bedLog: bedSnooze(cur?.bedLog, end) };
+      }, account);
+      wake();
+      return "saved";
+    }
+    const r = dayAnswer("yes", key);
+    if (!r) return "retry";   // the rule check is due first (eodGate): the Yes waits, kept
+    const res = await r as EodResult;
+    return res && res.ok === true ? "saved" : "retry";
+  } catch { return "retry"; }
+}
 /** Answers from the phone's notifications that came while the vault was still locked: saved once it opens (like the gym's Yes). */
 let waitingActs: { act?: unknown; key?: unknown }[] = [];
 /** From the phone's shell: {type:"dayAct", act:"yes"|"snooze"|"ack", key}. */
@@ -255,7 +295,8 @@ export function startDayCount(post: Post | null, where: Where) {
     }
     if (where === "mac" && post) bedTick(s, v, post);   // PS 1.87 the bedtime check-in (src/bedcheck.ts)
     if (where === "phone" && post) {
-      const plan = planOf(v, now);
+      // PS 1.89 taps189: the account whose vault made the plan (none while locked); an answer is kept for it only (ps-gos DayEnd.kt).
+      const plan = { ...planOf(v, now), account: s.status === "unlocked" && s.role === "owner" ? s.userId : null };
       const pj = JSON.stringify(plan);
       if (pj !== lastPlan) { lastPlan = pj; post({ type: "dayPlan", plan }); }
     }

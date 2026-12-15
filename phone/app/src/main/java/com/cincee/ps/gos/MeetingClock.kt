@@ -107,6 +107,42 @@ internal object MeetingClock {
     fun matchesDismissal(plan: Plan?, dismissal: Dismissal) = plan?.account == dismissal.account &&
         plan.events.any { it.id == dismissal.id && it.start == dismissal.start }
 
+    /** PS 1.90: a deliberate Dismiss (the button, never a swipe, Clear all, a timeout, a tap, Join or Copy link) on the Mac's
+     *  linked alarm or on this phone's two minute heads-up is a dismissal of that occurrence on every device. It is not tied
+     *  to "Ring on linked phones", the same as the iPhone and browser card's X (coordinator decision D1). */
+    fun syncsDismissal(step: Step) = step == Step.RING || step == Step.HEADS_UP
+
+    /** PS 1.90 Gate 2 (finding 8): a deliberate Dismiss, in this order. One that syncs is written to the sealed queue first
+     *  (persist); only once it is there are the alerts silenced and the occurrence marked dismissed in the ledger. If it
+     *  cannot be written nothing else happens: the heads-up stays up with its Dismiss button to try again, and the ledger
+     *  never says dismissed for a dismissal the Mac would not get. True: done. */
+    fun dismissInOrder(syncs: Boolean, persist: () -> Boolean, silence: () -> Unit, mark: () -> Unit): Boolean {
+        if (syncs && !persist()) return false
+        silence()
+        mark()
+        return true
+    }
+
+    /** PS 1.90 Gate 2 (finding 8): the stored dismissal queue. read gives the file's text, null when there is no file (an
+     *  empty queue), and throws when a file is there but cannot be read or opened now. Such a file, or one that does not
+     *  parse, is unreadable: null here, never taken for an empty queue, so nothing rewrites or deletes it. */
+    fun storedDismissals(read: () -> String?, now: Long): List<Dismissal>? {
+        val text = runCatching { read() }.getOrElse { return null } ?: return emptyList()
+        val rows = runCatching { JSONArray(text) }.getOrElse { return null }
+        return (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.let { row -> parseDismissal(row, now) } }
+    }
+
+    /** The heads-up's Dismiss button goes to the existing private alarm receiver (Receivers.Alarm, `meetingStep`), so it
+     *  needs no unlock and opens nothing. A plain step name stays a scheduled check; only this prefix is a dismissal. */
+    private const val DISMISS_PREFIX = "dismiss:"
+    fun dismissExtra(step: Step, key: String) = "$DISMISS_PREFIX${step.name}:$key"
+    fun parseDismissExtra(value: String?): Pair<Step, String>? {
+        val payload = value?.takeIf { it.startsWith(DISMISS_PREFIX) }?.removePrefix(DISMISS_PREFIX) ?: return null
+        val step = listOf(Step.RING, Step.HEADS_UP).firstOrNull { it.name == payload.substringBefore(':') } ?: return null
+        val key = payload.substringAfter(':', "")
+        return (step to key).takeIf { key.length == 32 && key.all { it in '0'..'9' || it in 'a'..'f' } }
+    }
+
     fun match(plan: Plan?, fire: Fire, now: Long): Due? {
         if (plan == null || !plan.enabled || !plan.linked || plan.alertsOff(now) || plan.quietEdge(now) > 0 || plan.privateMode || fire.account != plan.account) return null
         val event = plan.events.firstOrNull { it.id == fire.id && it.start == fire.start } ?: return null

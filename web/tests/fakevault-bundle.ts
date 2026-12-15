@@ -21,9 +21,10 @@ export async function bundle(lines: string[], o: { define?: Record<string, strin
   const vaultShim = join(dir, "vault.ts"), entry = join(dir, "entry.ts"), out = join(dir, "out.mjs");
   const vaultSrc = readFileSync(join(root, "src/core/vault.ts"), "utf8");
   const names = [...vaultSrc.matchAll(/^export (?:async )?(?:function|const|let|class) ([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
-  const mine = new Set(["vaultStore", "doc", "docs", "put", "remove", "settled", "freshCopy", "NEEDS_SYNC", "sb", "PROJECT", "PROJECT_HANDLE", "BASE"]);
+  const mine = new Set(["vaultStore", "doc", "docs", "put", "remove", "removeByHand", "settled", "freshCopy", "serverTime", "NEEDS_SYNC", "sb", "PROJECT", "PROJECT_HANDLE", "BASE", "setMerger"]);
   writeFileSync(vaultShim, `
-export const F = { snap: null, subs: new Set(), puts: 0, failPuts: false, failKind: null, beforePut: null, freshCopy: null };
+export const F = { snap: null, subs: new Set(), puts: 0, failPuts: false, failKind: null, beforePut: null, freshCopy: null, hold: null, opts: [], mergers: new Map() };
+export function setMerger(kind, fn) { F.mergers.set(kind, fn); }   // the real mergers the app registers (tests/twprivate.test.ts calls the settings one)
 let n = 0;
 const set = (docs) => { F.snap = { ...F.snap, docs }; F.subs.forEach((f) => f()); };
 export function load(list, extra = {}) {
@@ -36,6 +37,8 @@ export function docs(kind) { return [...F.snap.docs.values()].filter((d) => d.ki
 export async function put(kind, data, o = {}) {
   await new Promise((r) => setTimeout(r, 1));   // encrypting takes a moment
   F.beforePut?.(kind, data);
+  if (F.hold) await F.hold(kind, data);   // PS 1.89 taps189: a save held on its way (tests/phonetaps.test.ts)
+  F.opts.push({ kind, id: o.id ?? null, expectedAccount: o.expectedAccount ?? null, madeAt: o.madeAt ?? null });
   if (o.expectedAccount != null && (F.snap.status !== "unlocked" || F.snap.userId !== o.expectedAccount)) throw new Error("Vault changed.");
   if (F.failPuts && (!F.failKind || F.failKind === kind)) throw new Error("Saving failed: the fixture refused it.");
   F.puts++;
@@ -49,7 +52,9 @@ export async function remove(id, expectedAccount) {
   if (F.failPuts && (!F.failKind || F.failKind === "remove")) throw new Error("Removing failed: the fixture refused it.");
   const m = new Map(F.snap.docs); m.delete(id); set(m);
 }
+export const removeByHand = remove;   // PS 1.89 syncmerge: a task deleted by hand (core/actions.ts deleteTodo); here it is the same removal
 export async function settled() {}
+export function serverTime(ms) { return ms + (F.skew || 0); }   // taps189 fix2: the server's clock is the device's plus F.skew
 export async function freshCopy() { return (await F.freshCopy?.()) ?? true; }
 export const NEEDS_SYNC = "This needs sync.";
 export const sb = new Proxy({}, { get: () => () => ({}) });

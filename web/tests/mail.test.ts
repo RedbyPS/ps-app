@@ -11,8 +11,8 @@ const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn(
 
 // ---------- sender parsing ----------
 await ok("parseAddress", () => {
-  assert.deepEqual(M.parseAddress('"Morgan, Alex" <pmorgan@client5.example>'), { name: "Morgan, Alex", email: "pmorgan@client5.example" });
-  assert.deepEqual(M.parseAddress("Alex morgan <pmorgan@client5.example>"), { name: "Alex morgan", email: "pmorgan@client5.example" });
+  assert.deepEqual(M.parseAddress('"Morgan, Alex" <pmorgan@client6.example>'), { name: "Morgan, Alex", email: "pmorgan@client6.example" });
+  assert.deepEqual(M.parseAddress("Alex morgan <pmorgan@client6.example>"), { name: "Alex morgan", email: "pmorgan@client6.example" });
   assert.deepEqual(M.parseAddress("<person1@b.co>"), { name: null, email: "person1@b.co" });
   assert.deepEqual(M.parseAddress("person1@b.co"), { name: null, email: "person1@b.co" });
   assert.deepEqual(M.parseAddress(null), { name: null, email: null });
@@ -22,7 +22,7 @@ await ok("parseAddress", () => {
 });
 
 await ok("match entries", () => {
-  assert.deepEqual(M.parseMatchEntry(" Mailto:sam@client1.example "), { type: "addr", v: "sam@client1.example" });
+  assert.deepEqual(M.parseMatchEntry(" Mailto:sam@client2.example "), { type: "addr", v: "sam@client2.example" });
   assert.deepEqual(M.parseMatchEntry("@acme.com"), { type: "domain", v: "acme.com" });
   assert.deepEqual(M.parseMatchEntry("https://www.acme.co.uk/about"), { type: "domain", v: "acme.co.uk" });
   assert.equal(M.parseMatchEntry("not an address"), null);
@@ -39,8 +39,8 @@ const clients = [
   { id: "free", data: { name: "Free Domain Try", matchAddrs: ["gmail.com"] } },
 ];
 const match = M.buildMatcher(clients as never);
-await ok("exact main email", () => assert.equal(match("pmorgan@client5.example"), "tp"));
-await ok("company domain of main email", () => assert.equal(match("assistant@client5.example"), "tp"));
+await ok("exact main email", () => assert.equal(match("pmorgan@client6.example"), "tp"));
+await ok("company domain of main email", () => assert.equal(match("assistant@client6.example"), "tp"));
 await ok("free provider main email matches exactly only", () => {
   assert.equal(match("person3@aliasmail.example"), "dom");
   assert.equal(match("person6@aliasmail.example"), null, "a free mail domain must never match a whole client");
@@ -66,7 +66,7 @@ const msg = (id: string, date: string, extra: Partial<M.GmailInbound> = {}): M.G
 await ok("new reply", () => {
   const r = M.applyInbound(undefined, msg("m1", "2026-10-14T22:27:00.000Z"), "tp")!;
   assert.equal(r.clientId, "tp");
-  assert.equal(r.from, "pmorgan@client5.example");
+  assert.equal(r.from, "pmorgan@client6.example");
   assert.equal(r.fromName, "Alex morgan");
   assert.equal(r.count, 1);
   assert.equal(r.handled, false);
@@ -207,7 +207,7 @@ await ok("seal from the function, open in the vault", async () => {
   const priv = await C.importInboxPrivate(kp.privatePkcs8);
   const payload = L.inboundPayload("owner1@aliasmail.example", {
     id: "m1", threadId: "t1", internalDate: "1792016820000", snippet: "Hello",
-    payload: { headers: [{ name: "From", value: "Alex morgan <pmorgan@client5.example>" }, { name: "Subject", value: "Re: draft" }] },
+    payload: { headers: [{ name: "From", value: "Alex morgan <pmorgan@client6.example>" }, { name: "Subject", value: "Re: draft" }] },
   });
   const sealed = await L.seal(kp.publicKey, payload);
   assert.ok(!sealed.includes("Alex") && !sealed.includes("sampleorganics"), "no plaintext in the sealed blob");

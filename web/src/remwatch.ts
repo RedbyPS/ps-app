@@ -18,7 +18,9 @@
 //    answers are saved in the record's `auto`; Done on a nag ticks its task.
 import { vaultStore } from "./core/vault";
 import { allTodos, remindDoc, remindRec } from "./core/select";
-import { saveRemind, setTodoDone } from "./core/actions";
+import { saveRemind, savedCopy, setTodoDone } from "./core/actions";
+import { tapMayTick, type TapResult } from "./core/phonetaps";
+import type { Todo } from "./core/model";
 import { tickLive } from "./core/ticksound";
 import { playTaskTick } from "./ui/ticksfx";
 import { applyAct, okTaskId, remPlan, removeReminders, staleTaskReminders, taskInfos, type Reminder, type RemAct } from "./core/remind";
@@ -78,7 +80,9 @@ function run() {
   // Alarms (V1.57): the Mac shows their card from this plan; the phone RINGS them with the gym ring instead (gymwatch.ts
   // hands them over with the gym plan), so they are left out of the phone's reminder notifications.
   const alarms = new Set((rec?.list ?? []).filter((r) => r.alarm).map((r) => r.id));
-  const plan = PHONE && alarms.size ? { ...full, items: full.items.filter((i) => !alarms.has(i.id)) } : full;
+  const shown = PHONE && alarms.size ? { ...full, items: full.items.filter((i) => !alarms.has(i.id)) } : full;
+  // PS 1.89 taps189: the phone's plan names the account whose vault made it; an answer on it is kept for that account only (ps-gos Remind.kt).
+  const plan = PHONE ? { ...shown, account: s.userId } : shown;
   const json = JSON.stringify(plan);
   if (json !== lastPlan) { lastPlan = json; post(PHONE ? { type: "remPlan", plan } : { type: "rem:plan", plan }); }
 }
@@ -102,6 +106,41 @@ export function remAnswer(a: RemAct) {
       return setTodoDone(task, true).catch(() => post({ type: "log", text: "reminders: the task could not be ticked yet" }));
     }
   }).catch(() => { waiting.push(a); });
+}
+/** PS 1.89 taps189: a phone's answer, kept on its disk until this says "saved" (src/phonetaps.ts): only in `account`'s
+ *  vault. Done is two parts, the answer in the reminders' record AND the task's tick, and "saved" comes only once both are
+ *  saved. A replay (the page or the phone died between them) finds the answer already there and does the tick that is
+ *  missing; a task ticked, unticked or changed after the tap is left as it is (the newer change wins). */
+export async function remTap(m: Record<string, unknown>, account: string, tapAt: number): Promise<TapResult> {
+  if (typeof m.id !== "string" || (m.act !== "done" && m.act !== "snooze") || typeof m.at !== "number") return "saved";   // not an answer: nothing to save
+  // fix2 (Astra M6): the answer's time is the tap's, on the vault's clock (src/phonetaps.ts), like every other part of it.
+  const a: RemAct = { id: m.id, act: m.act, at: tapAt, by: m.by === "mac" || m.by === "phone" ? m.by : undefined,
+    ...(typeof m.day === "string" ? { day: m.day } : {}), ...(typeof m.until === "number" ? { until: m.until } : {}) };
+  let task: string | undefined, clearRem: Reminder | null = null, fresh = false;
+  try {
+    await saveRemind((cur) => {
+      const next = cur ? applyAct(cur, a) : null;
+      fresh = !!next;
+      if (cur && a.act === "done") { const r0 = cur.list.find((r) => r.id === a.id); task = r0?.task ?? dueTaskOf(a.id) ?? undefined; clearRem = r0 ?? (dueItemOf(a.id) as unknown as Reminder | null); }
+      return next;
+    }, undefined, account);
+    if (!fresh) await savedCopy(remindDoc(vaultStore.get()).keep?.id, account);   // already there (a replay): made sure of
+  } catch { return "retry"; }
+  if (a.act !== "done") return "saved";
+  if (fresh && feature("remind-push")) void sb.rpc("push_clear", pushClearArgs(clearRem, a.at || Date.now(), DEVICE_TZ)).then(() => {}, () => {});
+  if (!okTaskId(task)) return "saved";
+  const d = vaultStore.get().docs.get(task);
+  if (!d || d.kind !== "todo") return "saved";   // the task is gone: nothing to tick
+  try {
+    if ((d.data as Todo).done) { await savedCopy(task, account); return "saved"; }
+    if (!tapMayTick(d, tapAt, fresh)) return "saved";
+    playTaskTick(task, { remote: !tickLive(m.at as number, Date.now()) });   // PS 1.87: Done pressed just now ticks with the sound (the phone's own clock)
+    await setTodoDone(task, true, { account, at: tapAt });
+    return "saved";
+  } catch {
+    post({ type: "log", text: "reminders: the task could not be ticked yet" });
+    return "retry";
+  }
 }
 /** A shell's message: {type:"remAct", id, act, day | until, at, by}. True when it was one. */
 export function remShellMessage(m: { type?: unknown }): boolean {

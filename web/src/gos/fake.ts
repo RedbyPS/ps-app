@@ -34,5 +34,18 @@ export function loadFake() {
     // &nomeet: the fictional meeting stays off the island, so the task shows there by itself.
     if (st && new URLSearchParams(location.search).has("nomeet")) st.data = { ...st.data, meetBubble: { on: false } } as typeof st.data;
   }
+  // ?corner=<states>: what the bottom corner shows (PS 1.89, gos/corner.ts; pictures only, v189/goscorner). nonew: no New
+  // tasks waiting; nosleep: the Sleep button switched off; asleep: asleep on another device (the wide Asleep pill);
+  // lists4: three more lists, so the dots row is wider; lists<N> (any N): N lists in all, so the row can be wider than
+  // the screen (review L9).
+  const corner = typeof location !== "undefined" ? (new URLSearchParams(location.search).get("corner") || "").split(",") : [];
+  if (st && corner.includes("nonew")) st.data = { ...st.data, suggestions: [] };
+  if (st && corner.includes("nosleep")) st.data = { ...st.data, sleepMode: { ...(st.data.sleepMode || {}), show: false } };
+  const lists = Number(corner.map((c) => /^lists(\d+)$/.exec(c)?.[1]).find(Boolean) || 0);
+  if (st && lists > 1) st.data = { ...st.data, tmPages: ["Clients", "Home", "Someday", "Errands", "Studio", "Reading", "Trips", "Ideas", "Later", "Gifts", "Garden"].slice(0, lists - 1).map((name, i) => ({ id: `pgfake${i}`, name, secs: [] })) };
+  if (corner.includes("asleep")) {
+    const fp = docs.find((d) => d.kind === "fit");
+    if (fp) fp.data = { ...(fp.data as object), sleepOpen: { at: ago(95), tz: "Asia/Dubai" } } as typeof fp.data;
+  }
   __devLoad(docs);
 }

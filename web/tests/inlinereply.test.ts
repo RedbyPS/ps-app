@@ -70,7 +70,7 @@ await ok("which accounts this Mac can send from: a connected Gmail account (any 
   assert.equal(I.canSendFrom(st, "gmail", "old@example.com"), false);
   assert.equal(I.canSendFrom(st, "gmail", "other@example.com"), false);
   assert.equal(I.canSendFrom(st, "instantly", "hello@outreach.example"), false);
-  assert.equal(I.canSendFrom({ ...st, instantly: { saved: true } }, "instantly", "x@client6.example"), true);
+  assert.equal(I.canSendFrom({ ...st, instantly: { saved: true } }, "instantly", "x@client7.example"), true);
   assert.equal(I.canSendFrom(null, "gmail", "studio@example.com"), false);
 });
 

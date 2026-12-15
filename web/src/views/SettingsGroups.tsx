@@ -78,6 +78,7 @@ import { AppNameSetting, IgnoredAppsSetting } from "./PsSettings";
 import { IslandSettingsPage } from "./IslandSettings";
 import { OpenShortcuts } from "./OpenShortcuts";
 import { MiddleClickSettings } from "./MiddleClickSettings";
+import { middleClickView } from "../core/middleclick";
 import { AfkSettings } from "./AfkSettings";
 import { useAfkOn } from "./AfkBadge";
 import { MediaGuardSettings } from "./MediaGuardSettings";
@@ -447,6 +448,15 @@ export const CONTROLS: Controls = {
     const v = useVault();
     return <SetRow e={e} right={<OnOff label={e.name} on={settingsData(v).replyInPanel !== false} ready={v.status === "unlocked"} set={(on) => save({ replyInPanel: on })} />} />;
   },
+  // PS 1.89 human or automated (core/mailkind.ts): both on unless switched off, saved with the other settings.
+  "mail-human": function MailHuman({ e }) {
+    const v = useVault();
+    return <SetRow e={e} right={<OnOff label={e.name} on={settingsData(v).mailKindOff !== true} ready={v.status === "unlocked"} set={(on) => save({ mailKindOff: !on })} />} />;
+  },
+  "mail-human-cloud": function MailHumanCloud({ e }) {
+    const v = useVault();
+    return <SetRow e={e} right={<OnOff label={e.name} on={settingsData(v).mailKindCloud !== false} ready={v.status === "unlocked"} set={(on) => save({ mailKindCloud: on })} />} />;
+  },
   "reply-from-ps": row(() => <button className="btn quiet sm" onClick={() => psPost({ type: "looks", patch: { replySetup: true } })}
     data-tip="Open the reply panel" data-tip-line="Quick replies, your signature, Send now or at a random time, and the accounts that can send.">Open</button>),
   "client-emails": block(() => <ClientEmailsSettings compact />),
@@ -494,7 +504,8 @@ export const CONTROLS: Controls = {
     return <SetRow e={e} right={<OnOff label={e.name} on={st?.tabBlocked !== false} ready={!!st} set={(on) => psPost({ type: "psSettings:tabBlocked", on })} />} />;
   },
   "middle-click": function Middle({ e }) {
-    const m = usePs()?.middleClick;
+    const st = usePs(), m = st?.middleClick;
+    if (middleClickView(m, !!st)?.kind === "hidden") return null;   // PS 1.90: same rule as the card (core/middleclick.ts)
     return <SetRow e={e} className="gs-has-switch" right={<OnOff label={e.name} on={!!m?.on} ready={!!m} set={(on) => psPost({ type: "middleClick", op: "set", on })} />} body={<MiddleClickSettings />} />;
   },
   "ignored-apps": block(() => <IgnoredAppsSetting />, false),

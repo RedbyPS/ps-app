@@ -12,6 +12,9 @@ final class PrivateHold {
   var on: Bool { s.on }
 
   func watch(_ f: @escaping () -> Void) { watchers.append(f) }
+  /// PS 1.89: told each time private mode goes off (the restart notice waits for this instead of a timer).
+  private var offWatchers: [() -> Void] = []
+  func watchOff(_ f: @escaping () -> Void) { offWatchers.append(f) }
 
   /// true: the pop up waits behind a pill and must not show its window now.
   func waits(_ key: String, show: @escaping () -> Void) -> Bool {
@@ -37,5 +40,6 @@ final class PrivateHold {
     if on { watchers.forEach { $0() }; return }
     for k in out { Toast.shared.hideCard(PrivateCore.cardId(k)); again.removeValue(forKey: k)?() }
     again = [:]
+    offWatchers.forEach { $0() }
   }
 }

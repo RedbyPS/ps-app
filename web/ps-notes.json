@@ -464,5 +464,18 @@
   "On Mac, the Dynamic Orb keeps one branch per chat and can jump straight to Orca CLI tabs.",
   "On Mac, the Dynamic Orb docks inside the Dynamic Island. Its settings fit the content, layout changes show immediately, and it only makes a sound as it goes into or comes out of the island.",
   "On Mac, Spotlight opens above the Tab overlay from its shortcut or the magnifying glass key."
+ ],
+ "1.90": [
+  "See when your Mac and phone last synced. PS automatically tries to reconnect when the link drops.",
+  "On updated devices, when you edit the same task field on two devices, the newer edit wins. A task can come back if it was edited after deletion.",
+  "Sign out and forget keeps unsynced changes encrypted on this device. Importing a backup adds records your account has never had.",
+  "PS groups likely automated emails in a quieter list. Choose This is a person to move an email back and remember the sender.",
+  "Use Send to tomorrow or pick a date from the next seven days in the task menu. Undo brings the task back. Priority 1 alarms can use each task's own 24 hour timer.",
+  "On Mac, drag a timeline onto your screen to keep its countdown in view, with an optional daily or weekly reminder from the Dynamic Island.",
+  "On Mac, Record Audio and Record Video sit beside Join on your meetings, and the recording shows inside the Dynamic Island.",
+  "Force Touch middle click runs inside PS on Mac. Hold Tab can recover in apps you have already approved, and the Dynamic Orb and End day card can recover after desktop or display switches.",
+  "On GrapheneOS, allow background activity for faster notifications while your phone sleeps. Dismiss on a meeting heads-up also clears the matching alert on your Mac.",
+  "On Mac, Priority 1 alarms that ring together share one card and one acknowledgment. The meeting alarm can ring when your Mac becomes idle in the minutes before a call.",
+  "Nebula uses the same snowy space animation each time PS starts on Mac."
  ]
 }

@@ -14,6 +14,7 @@ import { APPROVE_INTRO, APPROVE_PICKS } from "./autoapprove.ts";
 import { AM_WORDS } from "./activitymon.ts";
 import { ACTIVITY_FEATURE, featureAvailable } from "./features.ts";
 import { JOIN_ASK_ID, JOIN_ASK_WORDS } from "./gsquadjoin.ts";
+import { REC_ORB_INTRO } from "./recorbintro.ts";
 
 // The rules (all in nextIntro):
 //  - Not right after an update: only after about 1 minute of ACTIVE use of the to do list on this version (idle time does not
@@ -53,7 +54,7 @@ export interface IntroDef {
    *  ticked ones and "Turn off" turns every one off (views/FeatureIntro.tsx CHOICES gets the kept ids). Never take focus. */
   picks?: { id: string; label: string }[];
   /** What "Show me" opens (views/FeatureIntro.tsx GUIDES). Without one, `steps` are shown in a small generic guide. */
-  guide?: "wa-link";
+  guide?: "wa-link" | "rec-orb";
   /** A few plain steps for the generic guide (one short sentence each). */
   steps?: string[];
   /** A link to a demo or a page about it (opened from the generic guide). */
@@ -314,6 +315,22 @@ export const INTROS: IntroDef[] = [
     show: "Ok",
     mark: "spark",
     choice: true,
+  },
+  {
+    // PS 1.90 Nebula: the recording orb inside the island and the meeting card's Record Audio and Record Video (core/recorbintro.ts).
+    // Updaters only, only on a Mac where the recorder is in the build, never in private mode (views/FeatureIntro.tsx DONE_PROBES).
+    // "Show me" opens a demo drawn from a fixture clock (views/RecOrbGuide.tsx): it never records, asks for access or changes a setting.
+    // Words are a private draft waiting for approval.
+    id: REC_ORB_INTRO.id,
+    headline: REC_ORB_INTRO.headline,
+    ask: REC_ORB_INTRO.ask,
+    show: REC_ORB_INTRO.show,
+    later: REC_ORB_INTRO.later,
+    mark: "record",
+    guide: "rec-orb",
+    steps: [...REC_ORB_INTRO.steps],
+    settings: REC_ORB_INTRO.settings,
+    updatersOnly: true,
   },
 ];
 

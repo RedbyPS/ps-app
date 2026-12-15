@@ -25,7 +25,7 @@ import { wall, zonedToTs } from "./tz.ts";
 import { P1_WINDOW_MS, cleanStart } from "./squadp1.ts";
 import { repeatP1Start } from "./repeatp1.ts";
 import {
-  ALARM_LATER, ALL_DAYS, DUE_HOURS_DEF, DUE_LEAD_DEF, DUE_NAG_ID, DUE_NAG_PILL, DUE_P1_ID, DUE_P1_TEXT, DUE_P1_TITLE,
+  ALARM_LATER, ALL_DAYS, DUE_HOURS_DEF, DUE_LEAD_DEF, DUE_LEAD_MAX, DUE_LEAD_MIN, DUE_NAG_ID, DUE_NAG_PILL, DUE_P1_ID, DUE_P1_TEXT, DUE_P1_TITLE,
   DUE_P1_WORD, DUE_P1_YES, OPEN_WORDS, REM_ACCENT, REM_BG, REM_SNOOZE_DEF, REM_VOL_DEF, cleanReminder, inkFor, laterOf, oneLine, plainOf, wordOf, yesOf,
   type AlarmRing, type DueCfg, type PlanItem, type Reminder, type RemindRec, type RemState,
 } from "./remind.ts";
@@ -54,6 +54,45 @@ export interface DueCtx {
   dayEndAtOrBefore?: (t: number) => number | null;
   /** PS 1.83: the Tab list's zone (core/overdue.ts overdueZone), where a repeating Priority 1 task's day starts. Without it, `tz`. */
   listTz?: string;
+  /** PS 1.90 (p1TimingOf): "24h" = a Priority 1 task is due only when its own 24 hours run out; "dayend" or unset = as before
+   *  (its 24 hours, the next day end or its date, the soonest). */
+  p1Timing?: P1Timing;
+}
+
+// ---------- PS 1.90: when the Priority 1 alarm rings (the developer, 14 Dec 2026) ----------
+// The developer set four Priority 1 tasks before sleep and woke to four "due today" nags as well as their alarms. He expects one alert
+// per Priority 1 task, about 50 minutes before its own 24 hours run out. So:
+//  - "24h": a Priority 1 task is due only at the end of its own 24 hours (squad clock p1At, else its own p1Since; a repeating
+//    one from 00:00 on its day). Its date and the day end are not used: existing data cannot tell a date picked on purpose from
+//    one that came with an import or a scheduled day, so the 24 hours win (disclosed in the 1.90 notes). Once the 24 hours are
+//    over nothing comes back: no ring at the next day end, no new daily window.
+//  - "dayend": the 1.73 rule, unchanged (the soonest of its 24 hours, the next day end and its date; a missed one returns).
+// The developer's account starts on "24h", everyone else on "dayend" (their behaviour as before); a saved choice always wins. Both are
+// saved in the synced settings (Settings.dueP1Timing and dueP1Lead), which every build since 1.71 carries untouched
+// (core/keepunknown.ts), so an older device saving its settings never drops them. Older builds simply ignore them.
+export type P1Timing = "24h" | "dayend";
+/** The suggested lead of the 24 hour timing: 50 minutes before its 24 hours run out (the developer). Not the 15 minute snooze. */
+export const P1_LEAD_24H_DEF = 50;
+export const okP1Timing = (v: unknown): P1Timing | null => (v === "24h" || v === "dayend" ? v : null);
+/** What the synced settings say about the Priority 1 alarm's timing (core/model.ts Settings). */
+export interface P1TimingPrefs { dueP1Timing?: unknown; dueP1Lead?: unknown }
+/** The timing in use: the saved choice, else "24h" for the developer's account and "dayend" (as before) for everyone else. */
+export function p1TimingOf(st: P1TimingPrefs | null | undefined, red: boolean): P1Timing {
+  return okP1Timing(st?.dueP1Timing) ?? (red ? "24h" : "dayend");
+}
+const okLead = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) ? Math.round(Math.max(DUE_LEAD_MIN, Math.min(DUE_LEAD_MAX, v))) : null;
+/** Minutes before it is due that a Priority 1 alarm rings. "dayend": the 1.73 lead (DueCfg.lead), untouched. "24h": its own
+ *  saved lead (Settings.dueP1Lead); with none, the lead in a saved 1.73 due record, whatever it is, 60 included (manager,
+ *  14 Dec 2026: an existing lead choice carries over); 50 only when no lead is saved at all. Nothing saved is ever rewritten.
+ *  A 1.73 save copied the 60 minute default into the record, so an account that ever changed its due settings keeps 60 here
+ *  until 50 is picked. */
+export function p1LeadOf(st: P1TimingPrefs | null | undefined, rec: RemindRec | null, red: boolean): number {
+  if (p1TimingOf(st, red) === "dayend") return dueCfgOf(rec, red).lead;
+  const own = okLead(st?.dueP1Lead);
+  if (own !== null) return own;
+  const before = okLead(rec?.due?.lead);
+  return before ?? P1_LEAD_24H_DEF;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -86,10 +125,16 @@ export function dueTasks(todos: { id: string; data: DueTodo }[], ctx: DueCtx, ex
     const title = typeof t.title === "string" ? t.title : "";
     const dated = typeof t.due === "string" && DAY.test(t.due) ? dayEndOf(t.due, ctx) : null;
     if (isP1(t)) {
-      // The developer, 21 Nov 2026: every P1 not done is due by the end of the day too, whatever its 24 hours say ("a P1 added 4 hours before
-      // the day ends still rings that it's not done"). So the soonest of: its 24 hours, the next day end, the end of its date.
       const s = p1Start(t, ctx.now);
       const clock = s ? Date.parse(s) + P1_WINDOW_MS : null;
+      // PS 1.90 "24h": only its own 24 hours, and only while they last (a missed one, or one with no clock yet, has nothing due;
+      // the stamp gives it a clock at the next change, core/duealerts.ts p1OwnStamps).
+      if (ctx.p1Timing === "24h") {
+        if (clock !== null && clock > ctx.now) add({ id, title, kind: "p1", dueAt: clock, start: Date.parse(s!) });
+        continue;
+      }
+      // The developer, 21 Nov 2026: every P1 not done is due by the end of the day too, whatever its 24 hours say ("a P1 added 4 hours before
+      // the day ends still rings that it's not done"). So the soonest of: its 24 hours, the next day end, the end of its date.
       // Only moments still to come: a P1 whose 24 hours already ran out (Missed) still rings before each day end until it is done.
       const at = [clock, ctx.dayEndAfter(ctx.now), dated].filter((x): x is number => x !== null && x > ctx.now).reduce((a, b) => Math.min(a, b), Infinity);
       if (Number.isFinite(at)) add({ id, title, kind: "p1", dueAt: at, ...(s ? { start: Date.parse(s) } : {}) });
@@ -99,7 +144,9 @@ export function dueTasks(todos: { id: string; data: DueTodo }[], ctx: DueCtx, ex
     // 00:00 on its day (worked out, never saved). Before its day, or a client's repeat: nothing here, as before.
     if (t.type === "daily" && t.p1 === true) {
       const s = repeatP1Start(t as Parameters<typeof repeatP1Start>[0], ctx.listTz ?? ctx.tz, ctx.now);
-      if (s !== null) {
+      if (s !== null && ctx.p1Timing === "24h") {
+        if (s + P1_WINDOW_MS > ctx.now) add({ id, title, kind: "p1", dueAt: s + P1_WINDOW_MS, start: s });   // PS 1.90: as a one-off P1 above
+      } else if (s !== null) {
         const at = [s + P1_WINDOW_MS, ctx.dayEndAfter(ctx.now), dated].filter((x): x is number => x !== null && x > ctx.now).reduce((a, b) => Math.min(a, b), Infinity);
         if (Number.isFinite(at)) add({ id, title, kind: "p1", dueAt: at, start: s });
       }
@@ -175,6 +222,8 @@ export function patchDue(rec: RemindRec, red: boolean, change: { nag?: Partial<R
 export interface DueOpts {
   /** Tasks that already carry a reminder of their own (Settings, On your tasks): no second nag for them. */
   ownTaskReminders?: ReadonlySet<string>;
+  /** PS 1.90: the Priority 1 alarm's lead in minutes (p1LeadOf). Unset: the 1.73 lead (DueCfg.lead). */
+  lead?: number;
 }
 const stateOf = (rec: RemindRec | null, id: string): RemState | undefined => rec?.auto?.[id];
 
@@ -190,9 +239,14 @@ export function dueNagItems(tasks: DueTask[], rec: RemindRec | null, red: boolea
   // Today's first (soonest first), then the overdue ones (the most recent first), so old ones never crowd out today's.
   const order = [...tasks.filter((t) => !late(t)), ...tasks.filter(late).sort((a, b) => b.dueAt - a.dueAt)];
   const next = ctx.dayEndAfter(ctx.now);
+  // PS 1.90 (the developer, 14 Dec 2026): a Priority 1 task has one automatic alert, its Priority 1 alarm. While that alarm is on, no
+  // 3 hour window and no snooze repeats for it (in either timing). With the alarm switched off it keeps the nag as before, so
+  // it is never left with no alert at all. A reminder someone put on the task themselves (Settings, On your tasks) is untouched.
+  const p1Alarm = cfg.p1.on;
   for (const t of order) {
     if (out.length >= DUE_PLAN_MAX) break;
     if (o.ownTaskReminders?.has(t.id)) continue;
+    if (p1Alarm && t.kind === "p1") continue;
     let start: number, end: number, until: number, id: string, pill = r.label || DUE_NAG_PILL;
     if (late(t)) {
       if (next === null) continue;
@@ -224,14 +278,14 @@ export const p1RingAt = (dueAt: number, lead: number, start?: number) => Math.ma
 
 /** The P1 alarms: one ring per Priority 1 task, for the Mac's card (a plan item that rings) and the phone's ring (AlarmRing).
  *  Acknowledged ones and ones whose 24 hours are over are left out, so a phone ringing one stops. */
-export function dueP1Items(tasks: DueTask[], rec: RemindRec | null, red: boolean, ctx: Pick<DueCtx, "now" | "tz">): { items: PlanItem[]; rings: AlarmRing[] } {
-  const cfg = dueCfgOf(rec, red), r = cfg.p1;
+export function dueP1Items(tasks: DueTask[], rec: RemindRec | null, red: boolean, ctx: Pick<DueCtx, "now" | "tz">, o: Pick<DueOpts, "lead"> = {}): { items: PlanItem[]; rings: AlarmRing[] } {
+  const cfg = dueCfgOf(rec, red), r = cfg.p1, lead = o.lead ?? cfg.lead;
   const items: PlanItem[] = [], rings: AlarmRing[] = [];
   if (!r.on) return { items, rings };
   for (const t of tasks) {
     if (t.kind !== "p1" || items.length >= DUE_P1_MAX) continue;
     if (t.dueAt <= ctx.now) continue;   // its 24 hours are over: the row says Missed, nothing rings
-    const at = p1RingAt(t.dueAt, cfg.lead, t.start);
+    const at = p1RingAt(t.dueAt, lead, t.start);
     if (at >= t.dueAt) continue;
     if (at < ctx.now - 6 * H || at > ctx.now + DUE_LOOK_AHEAD_MS) continue;
     const id = autoId("p", t.id, t.dueAt), s = stateOf(rec, id), day = dayOf(at, ctx.tz);

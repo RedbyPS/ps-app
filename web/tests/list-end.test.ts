@@ -129,7 +129,8 @@ ok("Sleep: bottom right of the Tab list and website (an Edit mode slot), the pho
   assert.ok(m.indexOf('<Slot id="sleep">') > m.indexOf('<Slot id="overdue">'), "last in the right column, so it sits at the bottom");
   assert.match(m, /extra=\{GOS \? null : <SleepRow where="end" \/>\}/);
   assert.match(src("core/tabLayout.ts"), /\{ id: "sleep", label: "Sleep" \}/);
-  assert.match(src("gos/GosLayer.tsx"), /<SleepRow where="thumb" \/>\s*\{dnd\}/);
+  // PS 1.89: still in the thumb row before the moon, each now an item of the bottom corner (gos/corner.ts places them)
+  assert.match(src("gos/GosLayer.tsx"), /data-corner="sleep"><SleepRow where="thumb" \/><\/span>\}\s*<span className="gos-thumb-dnd" data-corner="dnd">\{dnd\}/);
   const css = src("views/sleepmode.css");
   assert.match(css, /\.slp-end \{ display: none; \}/);
   assert.match(css, /@media \(max-width: 760px\) \{ html:not\(\.gos\) \.tm-done-bar \.slp-end \{ display: block;/);

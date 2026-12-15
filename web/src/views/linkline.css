@@ -1,0 +1,55 @@
+/* PS 1.89 link (views/LinkLine.tsx): one quiet line under the day bar. Healthy it stays out of the way; it never
+   moves the list when the minutes tick, only when it opens to say something is wrong (and that opening is eased). */
+.lnk-wrap {
+  --lnk-c: var(--good, #1F8A5B);
+  display: grid; margin: 2px 0 10px; border-radius: calc(12px * var(--k-rd, 1));
+  border: 1px solid transparent; background: transparent;
+  transition: background-color 320ms ease, border-color 320ms ease, padding 320ms cubic-bezier(.2, .8, .2, 1);
+}
+.lnk-wrap.lnk-calm { --lnk-c: var(--warn, #B26A00); }
+.lnk-wrap.lnk-bad { --lnk-c: var(--bad, #C2352E); }
+.lnk-line {
+  margin: 0; display: flex; align-items: baseline; gap: calc(7px * var(--k-dn, 1)); min-width: 0;
+  font-size: calc(12px * var(--k-fs, 1)); line-height: 1.4;
+}
+.lnk-text { min-width: 0; opacity: 0.7; overflow-wrap: anywhere; animation: lnk-in 280ms cubic-bezier(.2, .8, .2, 1); transition: opacity 320ms ease; }
+.lnk-bad .lnk-text { opacity: 0.95; font-weight: 600; }
+.lnk-dot {
+  flex: none; width: calc(6px * var(--k-fs, 1)); height: calc(6px * var(--k-fs, 1)); border-radius: 50%;
+  background: var(--lnk-c); opacity: 0.75; transform: translateY(-1px);
+  transition: background-color 320ms ease, opacity 320ms ease, box-shadow 320ms ease;
+}
+.lnk-calm .lnk-dot { opacity: 0.9; }
+.lnk-bad .lnk-dot { opacity: 1; box-shadow: 0 0 0 3px color-mix(in srgb, var(--lnk-c) 22%, transparent); }
+/* The second sentence and the button: closed at no height, opened by easing the row (nothing jumps). */
+.lnk-more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 360ms cubic-bezier(.2, .8, .2, 1); }
+.lnk-bad .lnk-more { grid-template-rows: 1fr; }
+.lnk-more-in { overflow: hidden; min-height: 0; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 240ms ease, visibility 0s linear 360ms; }
+.lnk-bad .lnk-more-in { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 280ms ease 60ms, visibility 0s; }
+.lnk-detail { margin: calc(3px * var(--k-dn, 1)) 0 0; padding-left: calc(13px * var(--k-fs, 1)); font-size: calc(12px * var(--k-fs, 1)); line-height: 1.45; opacity: 0.72; }
+.lnk-row { display: flex; flex-wrap: wrap; align-items: center; gap: calc(10px * var(--k-dn, 1)); margin-top: calc(7px * var(--k-dn, 1)); padding-left: calc(13px * var(--k-fs, 1)); padding-bottom: 1px; }
+.lnk-go {
+  font: inherit; font-size: calc(12.5px * var(--k-fs, 1)); font-weight: 600; cursor: pointer; color: inherit;
+  padding: calc(6px * var(--k-dn, 1)) calc(12px * var(--k-dn, 1)); border-radius: calc(9px * var(--k-rd, 1));
+  border: 1px solid color-mix(in srgb, var(--lnk-c) 45%, transparent); background: color-mix(in srgb, var(--lnk-c) 14%, transparent);
+  transition: background-color 160ms ease, transform 160ms ease, opacity 160ms ease;
+}
+.lnk-go:hover { background: color-mix(in srgb, var(--lnk-c) 22%, transparent); }
+.lnk-go:active { transform: scale(0.985); }
+.lnk-bad .lnk-go:disabled { opacity: 0.6; cursor: default; }
+.lnk-go:focus-visible { outline: 2px solid color-mix(in srgb, var(--lnk-c) 70%, transparent); outline-offset: 2px; }
+/* After 10 minutes: the same words as a card. */
+.lnk-wrap.lnk-card {
+  padding: calc(11px * var(--k-dn, 1)) calc(13px * var(--k-dn, 1));
+  background: color-mix(in srgb, var(--lnk-c) 10%, transparent); border-color: color-mix(in srgb, var(--lnk-c) 32%, transparent);
+}
+.lnk-card .lnk-text { font-size: calc(13px * var(--k-fs, 1)); }
+@keyframes lnk-in { from { opacity: 0; transform: translateY(-3px); } }
+/* The phone: the button is a full thumb target. */
+html.gos .lnk-go, html.mweb .lnk-go { padding: calc(9px * var(--k-dn, 1)) calc(14px * var(--k-dn, 1)); font-size: calc(13.5px * var(--k-fs, 1)); }
+@media (prefers-reduced-motion: reduce) {
+  .lnk-wrap, .lnk-dot, .lnk-more, .lnk-more-in, .lnk-go, .lnk-text { transition: none; }
+  .lnk-text { animation: none; }
+}
+/* Review L9: the screen reader's copy of the line, told only when the state changes. Out of sight, takes no room. */
+.lnk-said { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

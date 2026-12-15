@@ -34,7 +34,7 @@ final class TabBlockedHost<C: View>: NSHostingView<C> {
 }
 
 final class TabBlockedModel: ObservableObject {
-  enum Phase: Equatable { case blocked, fixed }
+  enum Phase: Equatable { case blocked, fixed, restored }
   @Published var phase = Phase.blocked
   @Published var visible = false
   @Published var text = TabBlockedCore.text(.secureInput, holder: .unknown, appName: "PS", pane: "Accessibility")
@@ -48,6 +48,8 @@ final class TabBlockedModel: ObservableObject {
   @Published var glow = false
   var act: (String, SafePeekCore.FrontApp?) -> Void = { _, _ in }
   @Published var target: SafePeekCore.FrontApp?
+  /// PS 1.90: the restored card's words (phase .restored).
+  @Published var restored = TabBlockedCore.restoredText(app: "this app", appName: "PS")
 }
 
 private let tbPink = Color(red: 0.93, green: 0.31, blue: 0.53)
@@ -70,6 +72,7 @@ struct TabBlockedButton: View {
   let title: String
   let id: String
   var primary = false
+  var hint: String? = nil
   var body: some View {
     let hot = m.hover == id
     let target = m.target
@@ -93,6 +96,8 @@ struct TabBlockedButton: View {
     }
     .buttonStyle(.plain)
     .focusable(false)
+    .accessibilityLabel(Text(title))
+    .accessibilityHint(Text(hint ?? ""))
     .onHover { on in if on { m.hover = id } else if m.hover == id { m.hover = nil } }
   }
 }
@@ -106,6 +111,7 @@ struct TabBlockedView: View {
       switch m.phase {
       case .blocked: blocked
       case .fixed: fixed
+      case .restored: restored
       }
     }
     .padding(24)   // room for the shadow
@@ -143,6 +149,7 @@ struct TabBlockedView: View {
         .frame(width: 22, height: 22).background(Circle().fill(Color.white.opacity(m.hover == "close" ? 0.16 : 0.08)))
     }
     .buttonStyle(.plain).focusable(false).help(TabBlockedCore.closeHelp)
+    .accessibilityLabel(Text(TabBlockedCore.closeLabel))
     .onHover { on in if on { m.hover = "close" } else if m.hover == "close" { m.hover = nil } }
   }
 
@@ -228,6 +235,67 @@ struct TabBlockedView: View {
     }
   }
 
+  /// PS 1.90: Hold Tab restored by itself in an app approved before. Green, the app's icon with a check, two choices.
+  private var restored: some View {
+    card(TabBlockedView.width, tint: tbGreen) {
+      VStack(alignment: .leading, spacing: 14) {
+        HStack(alignment: .top, spacing: 12) {
+          ZStack(alignment: .bottomTrailing) {
+            ZStack {
+              Circle().fill(tbGreen.opacity(0.14)).frame(width: 52, height: 52)
+              Circle().stroke(tbGreen.opacity(0.6), lineWidth: 2).frame(width: 52, height: 52)
+              if let icon = m.icon {
+                Image(nsImage: icon).resizable().interpolation(.high).frame(width: 38, height: 38)
+              } else {
+                Image(systemName: "keyboard").font(.system(size: 22, weight: .semibold)).foregroundColor(tbGreen)
+              }
+            }
+            .frame(width: 52, height: 52)
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 16, weight: .bold)).foregroundColor(tbGreen)
+              .background(Circle().fill(Color.black.opacity(0.6)).frame(width: 14, height: 14))
+              .offset(x: 4, y: 4)
+          }
+          .frame(width: 62, height: 60, alignment: .topLeading)
+          .accessibilityHidden(true)
+          VStack(alignment: .leading, spacing: 4) {
+            Text(m.restored.title).font(.system(size: 18, weight: .bold)).foregroundColor(.white)
+              .fixedSize(horizontal: false, vertical: true)
+            Text(m.restored.line).font(.system(size: 13, weight: .medium)).foregroundColor(.white.opacity(0.78))
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(Text(m.restored.label))
+          .accessibilityAddTraits(.isHeader)
+          Spacer(minLength: 2)
+          closeButton
+        }
+        VStack(alignment: .leading, spacing: 8) {
+          ForEach(Array(m.restored.steps.enumerated()), id: \.offset) { i, s in
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+              Text("\(i + 1)").font(.system(size: 11.5, weight: .bold)).foregroundColor(.white)
+                .frame(width: 20, height: 20).background(Circle().fill(tbGreen.opacity(0.55)))
+                .accessibilityHidden(true)
+              Text(s).font(.system(size: 13, weight: .medium)).foregroundColor(.white.opacity(0.88))
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .opacity(i < m.stepsIn ? 1 : 0)
+            .offset(x: i < m.stepsIn ? 0 : -8)
+          }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.05)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
+        HStack(spacing: 10) {
+          TabBlockedButton(m: m, title: m.restored.keep, id: TabRestoredAction.keep.rawValue, primary: true, hint: m.restored.keepHint)
+          TabBlockedButton(m: m, title: m.restored.give, id: TabRestoredAction.give.rawValue, hint: m.restored.giveHint)
+          Spacer(minLength: 0)
+        }
+      }
+      .padding(18)
+    }
+  }
+
   private var fixed: some View {
     card(nil, tint: tbGreen) {
       HStack(spacing: 12) {
@@ -257,6 +325,8 @@ final class TabBlocked {
   private var upTarget: SafePeekCore.FrontApp?
   private var upFailure: SafePeekCore.FrontConsent?
   private var passiveAlert: (target: SafePeekCore.FrontApp, failure: SafePeekCore.FrontConsent)?
+  /// PS 1.90: the approved app the restored card is up for (nil: not up).
+  private var restoredUp: SafePeekCore.FrontApp?
   /// Every show and hide takes a new number: a late timer or cross fade from an older one does nothing.
   private var gen = 0
   private var pressTimer: Timer?
@@ -350,6 +420,17 @@ final class TabBlocked {
       return
     }
     if let bound = upTarget, bound != target || f.holderIsMe { hide(); return }
+    // PS 1.90: Hold Tab restored by itself in an app approved before. The card stays only while that same process is
+    // still the approved target with the hold armed; it comes once per episode and replaces this app's own card.
+    if let r = restoredUp {
+      if r != target || f.holderIsMe || !peek.restoredStillValid(r) { hide() }
+      return
+    }
+    if upCause == nil || upTarget != nil, !f.holderIsMe, let r = peek.restoreToTell() {
+      // Told only once it is really on screen; otherwise it stays due for this episode (the next second tries again).
+      if showRestored(r) { peek.restoreTold(r) }
+      return
+    }
     if let target, let failure, let cause, passiveAlert == nil {
       let h = currentHolder()
       // Without a working Carbon hotkey there is no safe way to see the hold while Secure Input is on.
@@ -382,7 +463,7 @@ final class TabBlocked {
 
   func protectedChanged() { evaluate() }
   /// The list opened: the card has nothing more to say.
-  func listShown() { if upCause != nil { hide() } }
+  func listShown() { if upCause != nil || restoredUp != nil { hide() } }
 
   private func currentHolder() -> (holder: TabBlockedHolder?, icon: NSImage?) {
     let me = ProcessInfo.processInfo.processIdentifier
@@ -484,6 +565,15 @@ final class TabBlocked {
       psLog("PS tab blocked: Open Settings")
       if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(u) }
       close()
+    case TabRestoredAction.give.rawValue:
+      // Rechecked first: a stale card only goes away, the give back needs the same approved process in front.
+      guard model.phase == .restored, let r = restoredUp, target == r else { return }
+      _ = SafePeek.shared.giveTab(r)
+      hide()
+    case TabRestoredAction.keep.rawValue:
+      guard model.phase == .restored, let r = restoredUp, target == r else { return }
+      psLog("PS tab blocked: Keep Tab with PS")
+      hide()
     case TabBlockedAction.useTab.rawValue:
       guard upCause == .secureInput, model.text.button == .useTab, let target, target == upTarget else { return }
       switch SafePeek.shared.allowFrontTab(target) {
@@ -576,6 +666,43 @@ final class TabBlocked {
     pressKey()
   }
 
+  /// PS 1.90: "PS restored Hold Tab in {app}". Never takes the keyboard or activates PS (the panel cannot become key).
+  @discardableResult
+  private func showRestored(_ r: SafePeekCore.FrontApp) -> Bool {
+    setUpPanel()
+    guard let panel else { return false }
+    gen += 1
+    let g = gen
+    let running = NSRunningApplication(processIdentifier: r.pid)
+    let name = Protected.matches(r.bundleID) ? "" : (running?.localizedName ?? "")
+    upCause = nil; upTarget = nil; upFailure = nil
+    restoredUp = r
+    pressTimer?.invalidate(); pressTimer = nil
+    var still = Transaction(); still.disablesAnimations = true
+    withTransaction(still) {
+      model.phase = .restored; model.visible = false; model.hover = nil; model.press = false
+      model.stepsIn = 0; model.glow = false
+    }
+    model.restored = TabBlockedCore.restoredText(app: name, appName: AppName.brief)
+    model.target = r
+    model.icon = Protected.matches(r.bundleID) ? nil : running?.icon
+    place()
+    Popup.shared.hide(giveBack: false)
+    panel.orderFrontRegardless()
+    guard panel.isVisible else { hide(); return false }
+    TabBlocked.markUp(true)
+    armEsc(true)
+    psLog("PS tab blocked: Hold Tab restored by itself in an app approved before, showing the card once")
+    withAnimation(.spring(response: 0.48, dampingFraction: 0.74)) { model.visible = true }
+    for i in 1...max(1, model.restored.steps.count) {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.18 + Double(i) * 0.08) { [weak self] in
+        guard let self, g == self.gen else { return }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { self.model.stepsIn = i }
+      }
+    }
+    return true
+  }
+
   /// The little Tab key cap goes down and comes back up.
   private func pressKey() {
     let g = gen
@@ -615,6 +742,7 @@ final class TabBlocked {
     upCause = nil
     upTarget = nil
     upFailure = nil
+    restoredUp = nil
     TabBlocked.markUp(false)
     armEsc(false)
     pressTimer?.invalidate(); pressTimer = nil

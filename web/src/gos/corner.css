@@ -1,0 +1,120 @@
+/* The phone's bottom corner (PS 1.89). The developer's screenshot: the New pill, the Sleep button, the Gym card, the add button
+   and the list dots overlapped each other and covered the last rows of the list, because each pinned itself to the
+   screen with its own offset. Now every item carries data-corner="<name>", one function decides where each goes
+   (gos/corner.ts) and the page side measures them and moves them there (gos/cornerdock.ts).
+
+   Everything here applies only while the dock runs (html[data-gos-corner], set by cornerdock.ts). Without it the rules
+   each item had before still hold, so a page where the dock could not start is never left with unseen buttons.
+   Only translate, scale and opacity move; the Mac and the website never set the attribute. */
+html.gos {
+  /* The tray's baseline: 10 px above the tab bar (which floats 8 px over the bottom inset). With the navbar at the top
+     --gos-dock-h is 0, so the tray sits 18 px above the home indicator, where the add button always was. */
+  --gos-corner-base: calc(var(--gos-dock-h) + var(--gos-bottom) + 18px);
+  --gos-corner-dur: .5s;
+  --gos-corner-fold: .34s;   /* a fold or an unfold (cornerdock.ts FOLD_MS waits a little longer than this) */
+  --gos-corner-fold-ease: cubic-bezier(.45, 0, .2, 1);   /* soft at both ends: a card that opens, not one that snaps */
+  --gos-corner-wait: .16s;   /* a newcomer shows once the others have made room for it */
+  --gos-corner-spring: cubic-bezier(.3, 1.28, .5, 1);
+}
+/* A real spring where the browser can draw one: about 4% past the place, then settled (no bounce back and forth). */
+@supports (transition-timing-function: linear(0, 1)) {
+  html.gos { --gos-corner-spring: linear(0, .05, .167, .316, .469, .611, .734, .833, .909, .964, 1.001, 1.023, 1.034, 1.038, 1.037, 1.033, 1.027, 1.022, 1.016, 1.011, 1.007, 1.004, 1.002, 1, .999, .999, .999, .999, 1); }
+}
+
+/* ---------- one rule pins them all: the tray's bottom left, then translate (set by cornerdock.ts) takes each to its place ---------- */
+html.gos[data-gos-corner] [data-corner] {
+  position: fixed !important; left: 0 !important; right: auto !important; top: auto !important; bottom: var(--gos-corner-base) !important;
+  margin: 0 !important; box-sizing: border-box; max-width: calc(100vw - 26px);
+}
+/* Packed from the right: hung on the right edge, so a fold or an unfold grows to the left and moves nothing else. */
+html.gos[data-gos-corner] [data-corner][data-corner-side="end"] { left: auto !important; right: 0 !important; }
+/* Not placed yet (one frame): there to be measured, not to be seen or touched. */
+html.gos[data-gos-corner] [data-corner]:not([data-corner-on]) { visibility: hidden !important; pointer-events: none !important; }
+/* Once placed, a new place is a glide. Each item keeps the transitions it had and gains this one. */
+html.gos[data-gos-corner] [data-corner][data-corner-on] { transition: translate var(--gos-corner-dur) var(--gos-corner-spring); }
+html.gos[data-gos-corner] .gos-fab[data-corner-on] { transition: transform .32s var(--gos-spring), opacity .22s ease, translate var(--gos-corner-dur) var(--gos-corner-spring); }
+html.gos[data-gos-corner] .gos-thumb > button[data-corner][data-corner-on] { transition: transform .2s var(--gos-spring), translate var(--gos-corner-dur) var(--gos-corner-spring); }
+html.gos[data-gos-corner] .fit-mini-gos[data-corner-on] { transition: transform var(--f-fast) var(--f-ease), translate var(--gos-corner-dur) var(--gos-corner-spring), max-width var(--gos-corner-fold) var(--gos-corner-fold-ease), padding var(--gos-corner-fold) var(--gos-corner-fold-ease); }
+html.gos[data-gos-corner] .nt-launch[data-corner-on] { transition: transform .2s var(--gos-spring), translate var(--gos-corner-dur) var(--gos-corner-spring); }
+
+/* ---------- the thumb row is no longer a row: its children are corner items of their own ---------- */
+/* It stays their parent, so everything that hides it (a sheet, a full screen panel, the keyboard) still hides them by
+   its opacity. It must never be moved itself: a moved parent would become the frame its fixed children sit in. */
+html.gos[data-gos-corner] .gos-thumb { left: 0; right: 0; bottom: 0; height: 0; display: block; transform: none !important; }
+.gos-thumb > [data-corner]:empty { display: none; }   /* Sleep switched off in its settings: no box at all, with or without the dock */
+/* In: a small spring out of its own middle, one after the other when several arrive together. Out: a quick fade, and
+   only then do the others close the gap (GosLayer keeps a leaving item for the length of this). */
+html.gos[data-gos-corner] .gos-thumb > [data-corner], html.gos[data-gos-corner] .gos-thumb .dnd-btn, html.gos[data-gos-corner] .gos-offline { animation: none; }
+html.gos[data-gos-corner] :is(.gos-thumb > [data-corner], .gos-offline)[data-corner-on] { animation: gos-corner-in .46s var(--gos-corner-spring) calc(var(--gos-corner-wait) + var(--gos-corner-i, 0) * 40ms) both; }
+html.gos[data-gos-corner] :is(.gos-thumb > [data-corner], .gos-offline)[data-corner-out] { animation: gos-corner-out .18s ease-in both; pointer-events: none !important; }
+@keyframes gos-corner-in { from { opacity: 0; scale: .72; } }
+@keyframes gos-corner-out { to { opacity: 0; scale: .84; } }
+/* Undo gives way: its title shrinks to the room the tools leave (cornerdock.ts sets the width it may take). */
+html.gos[data-gos-corner] .gos-thumb-undo { margin-right: 0; }
+/* Wider than the room (review L9): the dock caps the item at the room's width, like Undo, and what it draws stays in
+   that box (clipped at its edge) instead of running past the screen. Only while it is too wide; nothing else changes. */
+html.gos[data-gos-corner] [data-corner][data-corner-tight] { overflow: hidden; text-overflow: ellipsis; }
+/* The Offline note: centred by the layout now, and it wraps instead of running off a narrow screen. */
+html.gos[data-gos-corner] .gos-offline { transform: none; text-align: center; line-height: 1.3; white-space: normal; border-radius: calc(16px * var(--k-rd, 1)); }
+/* The list dots: the layout centres them. */
+html.gos[data-gos-corner] .tl-dots[data-corner] { transform: none; }
+
+/* ---------- Sleep in the tray ---------- */
+/* The round bed button as before. The wide states (Asleep until, On a break) are a pill with finger sized buttons; when
+   the row is tight the words fold away and the bed with its buttons stays; wider than the screen, it wraps. */
+html.gos[data-gos-corner] [data-corner="sleep"] .slp-row { max-width: 100%; }
+/* A floating button like the moon beside it: a solid ground (the list no longer shows through the bed) and the same lift. */
+html.gos[data-gos-corner] [data-corner="sleep"] :is(.slp-btn, .slp-away) {
+  background: color-mix(in srgb, var(--k-acc2, #8B7CF6) 20%, var(--k-surface, #1C121A)); box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .9);
+}
+html.gos[data-gos-corner] [data-corner="sleep"] .slp-away { max-width: 100%; box-sizing: border-box; flex-wrap: wrap; border-radius: calc(28px * var(--k-rd, 1)); }
+html.gos[data-gos-corner] [data-corner="sleep"] :is(.slp-wake-btn, .slp-away-up) { min-height: 44px; }
+html.gos[data-gos-corner] [data-corner="sleep"] .slp-away-t { min-height: 44px; }
+
+/* ---------- the Gym card in the tray (fitness/FitMini.tsx) ---------- */
+/* As tall as the add button whatever its style's border, so it always joins the tools row. Its words grow with the
+   text size up to a quarter and stop there: a card in a row of buttons, the full size text is one tap away.
+   Folded (data-corner-compact, set when the row is tight): only the ring, with the timer or the sets inside it in the
+   dumbbell's place. The fold glides: the card is hung on its right edge, its width closes from the left over the
+   words while they fade, and the ring arrives where the card ends. */
+html.gos[data-gos-corner] .fit-mini-gos {
+  height: 60px; overflow: hidden; max-width: min(calc(100vw - 26px), 340px);
+  padding: 0 calc(18px * var(--k-dn, 1)) 0 calc(5px - var(--f-line-w, 1px));
+}
+html.gos[data-gos-corner] .fit-mini-gos[data-corner-compact] { max-width: 60px; padding-right: calc(5px - var(--f-line-w, 1px)); }
+html.gos[data-gos-corner] .fit-mini-gos .fit-mini-t { gap: 2px; transition: opacity .18s ease; }
+html.gos[data-gos-corner] .fit-mini-gos[data-corner-compact] .fit-mini-t { flex: none; opacity: 0; }
+html.gos[data-gos-corner] .fit-mini-gos .fit-mini-t b { font-size: min(calc(26px * var(--k-fs, 1)), 30px); line-height: 1; }
+html.gos[data-gos-corner] .fit-mini-gos .fit-mini-t small { font-size: min(calc(12px * var(--k-fs, 1)), 15px); line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
+/* The dumbbell sits in the middle of the ring (the ring's own rule for its circles turned it on its side in a corner),
+   and the number takes its place when the card is folded during a workout: one fades into the other. */
+html.gos[data-gos-corner] .fit-mini-gos .fit-mini-ic svg { position: static; transform: none; }
+html.gos[data-gos-corner] .fit-mini-gos :is(.fit-mini-ic, .fit-mini-n) { grid-area: 1 / 1; transition: opacity .18s ease; }
+html.gos[data-gos-corner] .fit-mini-gos .fit-mini-n { display: block; opacity: 0; }
+html.gos[data-gos-corner] .fit-mini-gos[data-corner-compact] .fit-mini-n:not(:empty) { opacity: 1; }
+html.gos[data-gos-corner] .fit-mini-gos[data-corner-compact] .fit-mini-ring:has(.fit-mini-n:not(:empty)) .fit-mini-ic { opacity: 0; }
+/* It shows once the others have made room (not when the Fitness window shrinks into it: that has its own timing). */
+html.gos[data-gos-corner] .fit-mini-gos:not(.pre):not(.early) { animation-delay: var(--gos-corner-wait); }
+
+/* The folded Asleep pill's words: out of the way and unseen, still there to be measured (so the dock knows when they
+   fit again). */
+html.gos[data-gos-corner] [data-corner="sleep"][data-corner-compact] [data-corner-more] { position: absolute !important; left: 0; top: 0; visibility: hidden !important; pointer-events: none !important; }
+
+/* ---------- the list ends clear of the corner ---------- */
+/* --gos-corner-clear is the corner's measured height plus its lift over the tab bar (cornerdock.ts sets it on these
+   very boxes, never on the page root). The padding glides, so a list scrolled to its end settles instead of jumping
+   when the corner gets lower. Before the first measure the old paddings stand. */
+html.gos[data-gos-corner] .gos-home .tm-inner { padding-bottom: var(--gos-corner-clear, calc(40px * var(--k-dn, 1) + var(--gos-dots-h, 0px))); transition: padding-bottom .35s var(--gos-ease); }
+html.gos[data-gos-corner] .gos-home .tm-side.tm-side { padding-bottom: var(--gos-corner-clear, var(--gos-thumb-clear)); transition: padding-bottom .35s var(--gos-ease), transform .46s var(--gos-ease), opacity .3s ease; }
+html.gos[data-gos-corner] .pp-page { padding-bottom: var(--gos-corner-clear, 0px); box-sizing: border-box; }
+html.gos[data-gos-corner]:not(.gos-kb-up):not(:has(.gos-home)) #root { padding-bottom: calc(var(--gos-dock-h) + var(--gos-bottom) + 8px + var(--gos-corner-clear, 0px)); }
+
+/* ---------- Reduce motion: places change at once, nothing springs or fades ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html.gos { --gos-corner-dur: 0s; }
+  html.gos[data-gos-corner] [data-corner], html.gos[data-gos-corner] [data-corner][data-corner-on] { transition: none !important; }
+  html.gos[data-gos-corner] :is(.gos-thumb > [data-corner], .gos-offline):is([data-corner-on], [data-corner-out]) { animation: none; }
+  html.gos[data-gos-corner] .fit-mini-gos:not(.over) { animation: none; }   /* the Gym card is simply there (Rest over keeps its pulse) */
+  html.gos[data-gos-corner] .fit-mini-gos :is(.fit-mini-t, .fit-mini-ic, .fit-mini-n) { transition: none; }
+  html.gos[data-gos-corner] .gos-home .tm-inner, html.gos[data-gos-corner] .gos-home .tm-side.tm-side { transition: none; }
+}

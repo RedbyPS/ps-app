@@ -18,7 +18,9 @@ import { logInbound, mailRulesOf, mailVerdict, ownAccounts, staleSenders, type M
 import { DEFAULT_SETTINGS, uid } from "./model";
 import { OpenCache, mapPool, sameDoc } from "./opencache";
 import { SavedMark } from "./savedmark";
-import { IdLane, WriteWatch, askServerFirst, carrySent, checksFirst, copyStale, inDoubtBase, keepWritten, landedIn, markSent, mergeRecordEdit, sentAfterMerge, sentAfterOwn, settleSent, staleEditGone } from "./keepedits";
+import { IdLane, WriteWatch, askServerFirst, carrySent, checksFirst, copyStale, inDoubtBase, keepWritten, landedIn, markSent, mergeRecordEdit, notLanded, sentAfterMerge, sentAfterOwn, settleSent, staleEditGone } from "./keepedits";
+import { FLOOR_MS, SKEW_MS, SyncClock, deleteTime, editNewerThanDelete, joinTimes, keepTimes, landedTimes, mergeTimed, newDeviceId, setTimes, splitTimes, stampEdit, timedKind, timesOf, tombstone, type Copy, type Times } from "./fieldtimes.ts";   // PS 1.89 syncmerge
+import { newerInBackup } from "./backup";
 import { notify } from "./notify";
 import { ownerInviteLink, publicBase, type OwnerInviteRow } from "./ownerInvite";
 import { parseRole } from "./account";
@@ -34,6 +36,8 @@ import { checkDue, phoneVerdict, setStay, shouldKeep, stayOn } from "./phonestay
 import { calendarNewerFirst, feedOfAccount, isFeedSource, okFeedId } from "./calfeeds";
 import { lowPower } from "./lowpower.ts";
 import { heldLog, heldWords, isQuotaRefusal, nextTry, refusedAgain, sendable, type Held } from "./refused.ts";
+import { addKept, distinctCopies, joinedSends, mergeOut, olderBase, readKept, takeKept, type Kept } from "./keptout.ts";   // PS 1.89 keep189
+import { linkChannel, linkChannelMade, linkDeadLogin, linkHeard, linkKick, linkSaved, linkTick, startLink, stopLink, type LinkPort } from "./linkwatch.ts";   // PS 1.89 link
 
 // The Supabase project: the build's own (the developer's vault), or in the PS Mac app the one this Mac was linked to
 // in PS's "Connect your own Supabase" setup (core/project.ts; the shell sets window.__psProject first).
@@ -117,6 +121,7 @@ export const sb = createClient(SB_URL, SB_KEY, {
 
 const OWNER_KINDS = new Set<Kind>(["client", "pprivate", "todo", "meeting", "draft", "settings", "reply", "brief", "calendar", "iemail", "ithread", "agenda", "journal", "quote", "note", "daylog", "screentime", "stline", "cstats", "cpage", "fup", "irep", "msender", "fprog", "fwork", "fit", "psnote", "tzperson", "tzzones", "tablayout", "remind", "fsleep", "squad", "squadask", "squadjoin", "fact", "phonelayout", "phonedev", "rout", "wachat", "srec", "srkey", "rwd", "sqpast", "bgdev", "rcpt", "mhist", "ttime", "ptpl",
   "sdev", "spair", "sjob", "sjobst", "smsg", "sfile", "sack", "sstat", "scmd", "sidx", "sget", "sgot", "sbudget", "sojob", "sores", "meetfire", "meetdismiss"]);   // f*: Fitness (core/fitness.ts); s*: Second Computer (core/second.ts)
+OWNER_KINDS.add("linkdev");   // PS 1.89 link: the "last seen syncing" record of each Mac and phone (core/linkhealth.ts)
 // Offline merge (Fitness, 31 Oct 2026): records two devices may change at the same time (a workout logged
 // on the phone with no signal while the Mac fixes a weight in it) merge instead of the last write winning.
 // A kind with a merger: a remote copy that arrives while this device still has an unsent change of the
@@ -129,6 +134,8 @@ const mergeable = () => [...outbox.entries()].some(([id, r]) => {
   // PS 1.68: an edit of a task made on a copy from the server is checked against the server first (a tiny probe when
   // nothing moved), so a task deleted or moved away on another device is not brought back by it (pullRecords).
   // PS 1.74 (core/keepedits.ts): every kind does, so a newer copy there is merged into this one, never replaced by it.
+  // PS 1.89 syncmerge (core/fieldtimes.ts): a person's delete asks too, so it is never sent over a newer edit (deleteByTime).
+  if (r.deleted && r.updated_at !== null && personDeletes.has(r.ct)) return true;
   return !!k && (mergers.has(k) || (!r.deleted && r.updated_at !== null && checksFirst(k)));
 });
 
@@ -144,6 +151,13 @@ interface Row {
   /** Outbox only (break-it 1.74 round 2, core/keepedits.ts settleSent): sends no longer in doubt, only to know them. */
   past?: string[];
 }
+/** PS 1.89 import189: the `updated_at` of a backup's copy of a record (addFromBackup). It counts as the server's oldest
+ *  copy: older than anything the server holds. A change made on it carries it as the copy it was made on, so it goes up
+ *  only where the server has nothing for that id (flush, insert only) and otherwise is decided against the server's copy
+ *  (settleImport). Never sent, never shown (decryptRow). */
+const IMPORT_BASE = "1970-01-01T00:00:00.000Z";
+/** The copy an edit of a record never synced was made on: the backup's, while its import waits (import189). */
+const importBase = (id: string) => (outbox.get(id) ?? rows.get(id))?.updated_at === IMPORT_BASE ? IMPORT_BASE : null;
 interface KeysRow {
   user_id: string;
   kdf: unknown;
@@ -194,11 +208,13 @@ async function kvGet<T>(key: string): Promise<T | undefined> {
     q.onerror = () => rej(q.error);
   });
 }
-async function kvSet(key: string, val: unknown, current?: () => boolean): Promise<void> {
+async function kvSet(key: string, val: unknown, current?: () => boolean, fenced?: Fenced): Promise<void> {
   if (current?.() === false) return;
   if (meta?.local) return localKv.set(key, val);
   const db = await idb();
   if (current?.() === false) return;
+  if (fenced && key === kOut(fenced.login)) return saveOut(fenced, val as Record<string, Row>);   // review fix 2 (Astra High 3): entry by entry
+  if (fenced) return fencedSet(key, val, fenced);   // PS 1.89 keep189: only while the account was not forgotten
   return new Promise((res, rej) => {
     // PS 1.88 (offline1): the unsent changes are flushed to the disk before the write counts as done (Chromium, the phone's
     // WebView, otherwise answers before the OS has it, so a power cut or a phone crash right after could lose the last one).
@@ -277,6 +293,289 @@ const kRows = (login: string) => `${login}:rows`;
 const kOut = (login: string) => `${login}:outbox`;
 const kLastUser = "last-username";
 
+// ---------- PS 1.89 keep189: Sign out and forget keeps what is not on the server yet (core/keptout.ts) ----------
+// What could not go up when the person chose Sign out and forget stays on this device, sealed, under this account's own
+// key (another account never reads it), and goes up at this same account's next sign in, merged through the per field
+// change times. The offline copy goes in ONE transaction that first reads the latest stored outbox (another open page of
+// the same account may have saved a change this page never held) and keeps it. From then on every write of that account,
+// from any page, and a save that was still on its way, finds the fence (a new `gen`) and lands in the kept changes
+// instead of bringing the removed copy back.
+const kKept = (login: string, userId: string) => `${login}:${userId}:kept:outbox`;   // ends in ":outbox": the strict disk flush
+const kGen = (login: string) => `${login}:gen`;
+/** The fence an account has after Sign out and forget, until it is opened again on this device. */
+const FORGOT = "forgot-";
+type Fenced = { login: string; userId: string; gen: string; base?: Record<string, Row> };
+/** The fence each account was opened under on this page (login to it). Kept after a lock: a save still on its way is
+ *  judged by the fence it started under. */
+const fences = new Map<string, Fenced>();
+/** Unlocks whose account was forgotten (on this page or another): a save of theirs landing later goes to the kept changes. */
+const shut = new WeakSet<Meta>();
+let keepCh: BroadcastChannel | null | undefined;
+function keepChannel(): BroadcastChannel | null {
+  if (keepCh === undefined) {
+    try { keepCh = typeof BroadcastChannel === "function" ? new BroadcastChannel(`ps-keep:${localDbName(PROJECT)}`) : null; } catch { keepCh = null; }
+    if (keepCh) keepCh.onmessage = (e) => onKeepMessage(e.data);
+  }
+  return keepCh;
+}
+function post(m: { t: "forgot" | "kept"; login: string; userId: string }) { try { keepChannel()?.postMessage(m); } catch { /* closed */ } }
+/** The fence for writing `login`'s copy, bound now with the rows its changes were made on (persist binds it with the
+ *  account, before any wait). */
+function fenceOf(login: string, base?: Record<string, Row>): Fenced | undefined {
+  const f = fences.get(login);
+  return f && { ...f, base };
+}
+/** Opens `login`'s fence on this page: the stored generation, or a new one when there is none (one transaction, so two
+ *  pages opening at once agree). */
+async function openFence(login: string, userId: string): Promise<void> {
+  let gen = "";
+  await kvTx((s, ask) => ask<string>(kGen(login), (v) => { gen = typeof v === "string" && v && !v.startsWith(FORGOT) ? v : uid(); if (gen !== v) s.put(gen, kGen(login)); }));
+  if (gen) fences.set(login, { login, userId, gen });
+  keepChannel();
+}
+/** One transaction on the vault's store. `body` makes its requests; `ask` reads a key and runs `then` inside the
+ *  transaction (so a write made there is part of it). Done once it committed and every `then` ran; rejected, with
+ *  nothing written, if it fails or a `then` throws. */
+async function kvTx(body: (s: IDBObjectStore, ask: <T>(key: string, then: (v: T | undefined) => void) => void) => void, strict = false): Promise<void> {
+  const db = await idb();
+  return new Promise<void>((res, rej) => {
+    const t = db.transaction("kv", "readwrite", strict ? { durability: "strict" } : undefined);
+    const s = t.objectStore("kv");
+    let open = 0, complete = false, failed = false;
+    const fail = (e: unknown) => { if (failed) return; failed = true; try { t.abort(); } catch { /* already over */ } rej(e); };
+    const check = () => { if (complete && !open && !failed) res(); };
+    const ask = <T,>(key: string, then: (v: T | undefined) => void) => {
+      open++;
+      const q = s.get(key);
+      q.onsuccess = () => { try { if (!failed) then(q.result as T | undefined); } catch (e) { fail(e); } finally { open--; check(); } };
+    };
+    t.oncomplete = () => { complete = true; check(); };
+    t.onerror = () => fail(t.error);
+    t.onabort = () => fail(t.error ?? new Error("Vault changed."));   // the existing words: nothing of it was written
+    try { body(s, ask); } catch (e) { fail(e); }
+  });
+}
+/** kvSet of an account's copy: written only while `f` is still that account's fence (the check and the write are one
+ *  transaction, so they never straddle a Sign out and forget on another page). */
+async function fencedSet(key: string, val: unknown, f: Fenced): Promise<void> {
+  let kept = false;
+  await kvTx((s, ask) => fenceWrite(s, ask, f, key, val, () => { kept = true; }), key.endsWith(":outbox"));
+  if (kept) forgotHere(f);
+}
+type Ask = <T>(key: string, then: (v: T | undefined) => void) => void;
+/** Review fix 2 (Astra High 3): per account (login), the sealed copy of each record this page last saw in the stored
+ *  outbox, written or read by it. Only this page's own copies: a copy another page saved is never in it. */
+const outKnown = new Map<string, Map<string, string>>();
+const knowOut = (login: string, out: Map<string, Row> | Record<string, Row>) =>
+  outKnown.set(login, new Map((out instanceof Map ? [...out] : Object.entries(out)).map(([id, r]) => [id, r.ct])));
+/** The outbox's save (persist through kvSet), entry by entry against what the disk holds now, in one transaction with the
+ *  fence (core/keptout.ts mergeOut): this page's copies are written; a record it no longer holds is removed only where the
+ *  disk still has exactly the copy it knew; another page's copy stays, and one of a record this page changed too goes to
+ *  the kept changes (folded in through the change times at the next sign in, never overwritten unseen). Before, the
+ *  whole map was written, so a page wiped every change another page (closed since) had saved. Forgotten since this page
+ *  opened the account (fenceWrite): taken back and kept. */
+async function saveOut(f: Fenced, pending: Record<string, Row>): Promise<void> {
+  const key = kOut(f.login), known = outKnown.get(f.login) ?? new Map<string, string>();
+  let shut = false;
+  await kvTx((s, ask) => {
+    let before: Record<string, Row> | undefined;
+    ask<Record<string, Row>>(key, (v) => { before = v; });
+    s.put(pending, key);   // as before: the usual save (one page) asks for nothing more
+    ask<string>(kGen(f.login), (g) => {   // requests answer in order: `before` is here
+      if (g !== f.gen) {
+        if (typeof g !== "string" || g.startsWith(FORGOT) || before === undefined) s.delete(key); else s.put(before, key);
+        keepInto(s, ask, f.login, f.userId, pending, f.base);
+        shut = true;
+        return;
+      }
+      const m = mergeOut(before, pending, known);
+      if (!m.same) s.put(m.next, key);
+      if (Object.keys(m.theirs).length) keepInto(s, ask, f.login, f.userId, m.theirs, f.base);
+      knowOut(f.login, pending);
+    });
+  }, true);
+  if (shut) forgotHere(f);
+}
+/** Inside a write's transaction: the write stands only while `f` is still the account's fence (read in the same
+ *  transaction, after the write). Otherwise the account was forgotten since this page opened it: the write is taken back
+ *  (the copy stays removed, or another unlock's outbox stays as it was) and an outbox goes to the kept changes. The write
+ *  comes first and the check after, so the transaction asks for nothing more in the usual case. */
+function fenceWrite(s: IDBObjectStore, ask: Ask, f: Fenced, key: string, val: unknown, onShut: () => void) {
+  const out = key === kOut(f.login);
+  let before: unknown;
+  if (out) ask(key, (v) => { before = v; });   // the outbox only (it is small): to put back if this write must not stand
+  s.put(val, key);
+  ask<string>(kGen(f.login), (g) => {
+    if (g === f.gen) return;
+    if (typeof g !== "string" || g.startsWith(FORGOT)) s.delete(key);   // still forgotten
+    else if (out) { if (before === undefined) s.delete(key); else s.put(before, key); }   // opened again since: as it was
+    // (a page's meta or rows over a newer unlock's are only a cached copy: that unlock writes its own again)
+    if (!out) return;
+    keepInto(s, ask, f.login, f.userId, val as Record<string, Row>, f.base);
+    onShut();
+  });
+}
+/** Inside a transaction: adds unsent copies to the account's kept changes. */
+function keepInto(s: IDBObjectStore, ask: Ask, login: string, userId: string, out: Record<string, Row> | undefined, base: Record<string, Row> | undefined) {
+  if (!out || !Object.keys(out).length) return;
+  const k = kKept(login, userId);
+  ask(k, (prev) => { const next = addKept(prev, userId, out, base); if (next) s.put(next, k); });
+}
+/** An outbox write of `f`'s account found it forgotten, and what it held is kept: this page, while still on that unlock,
+ *  signs out too (the person chose Sign out and forget on another page); a page open again on that account takes the
+ *  kept changes in now. */
+function forgotHere(f: Fenced) {
+  post({ t: "kept", login: f.login, userId: f.userId });
+  const m = meta;
+  if (!m || m.local || m.login !== f.login) return;
+  if (fences.get(f.login)?.gen === f.gen) { shut.add(m); lock(); }
+  else if (m.userId === f.userId && !shut.has(m)) void adoptKept(m, true).catch(() => {});
+}
+function onKeepMessage(d: { t?: unknown; login?: unknown; userId?: unknown } | null) {
+  const m = meta;
+  if (!d || !m || m.local || d.login !== m.login || shut.has(m)) return;
+  // Another page of this account chose Sign out and forget: what this page holds unsent goes to the kept changes (its
+  // fence is the old one now), then this page signs out too.
+  if (d.t === "forgot") void persist(undefined, () => meta === m).catch(() => {}).finally(() => { if (meta === m) { shut.add(m); lock(); } });
+  else if (d.t === "kept" && d.userId === m.userId) void adoptKept(m, true).catch(() => {});
+}
+/** A save of `owner` that landed after its vault was locked or forgotten: kept for that account only (never put in the
+ *  vault open now), and it goes up at that account's next sign in. */
+async function keepLate(owner: Meta, out: Record<string, Row>, base: Record<string, Row>) {
+  if (owner.local) throw new Error("Vault changed.");
+  await kvTx((s, ask) => keepInto(s, ask, owner.login, owner.userId, out, base), true);
+  post({ t: "kept", login: owner.login, userId: owner.userId });
+  const m = meta;
+  // Review fix 2 (Astra Medium 1): its own vault too, when it is open again (a Forget whose transaction failed).
+  if (m && !m.local && m.login === owner.login && m.userId === owner.userId && !shut.has(m)) void adoptKept(m, true).catch(() => {});
+}
+/** Sign out and forget's one transaction: reads the latest stored outbox and this page's own (in that same moment),
+ *  keeps every unsent copy for this account, sets the fence and removes the offline copy. Nothing is removed if any of
+ *  it fails (it throws, and the person stays signed in). */
+async function forgetCopy(account: Meta): Promise<void> {
+  const { login, userId } = account;
+  try { await forgetTx(account); }
+  catch (e) {
+    // Review fix 2 (Astra Medium 1): the transaction failed, so nothing was removed and the vault stays open. Its closing
+    // state is undone, and an edit admitted meanwhile (kept by keepLate, as for a forgotten vault) comes back into it.
+    shut.delete(account);
+    if (meta === account) await adoptKept(account, true).catch(() => {});
+    throw e;
+  }
+  post({ t: "forgot", login, userId });
+}
+async function forgetTx(account: Meta): Promise<void> {
+  const { login, userId } = account;
+  await kvTx((s, ask) => {
+    let disk: Record<string, Row> = {}, diskRows: Record<string, Row> = {};
+    ask<Record<string, Row>>(kOut(login), (v) => { disk = v ?? {}; });
+    ask<Record<string, Row>>(kRows(login), (v) => { diskRows = v ?? {}; });
+    ask(kKept(login, userId), (prev) => {   // requests answer in order: the two above are here
+      // This page's own copy is read now too: a save of this unlock landing after this moment finds `shut` (putRecord) or
+      // the new fence (persist) and is kept as well.
+      const live = meta === account;
+      if (live) shut.add(account);
+      const mem: Record<string, Row> = live ? Object.fromEntries(outbox) : {};
+      const base: Record<string, Row> = {};
+      for (const id of new Set([...Object.keys(disk), ...Object.keys(mem)])) {
+        const b = olderBase<Row>(diskRows[id], live ? rows.get(id) : undefined);
+        if (b) base[id] = b;
+      }
+      const kept = addKept(addKept(prev, userId, disk, base), userId, mem, base);
+      if (kept) s.put(kept, kKept(login, userId));
+      s.put(FORGOT + uid(), kGen(login));
+      s.delete(kMeta(login)); s.delete(kRows(login)); s.delete(kOut(login)); s.delete(kLastUser);
+    });
+  }, true);
+}
+/** Takes `m`'s kept changes back into its outbox (at its sign in, or later while it is open): each record's copies fold
+ *  into one (foldKept) on the server's copy they were made on, so the next sync merges them with what other devices
+ *  changed meanwhile (mergeInto, deleteByTime) and sends them. Copies kept after this read stay for the next time. */
+async function adoptKept(m: Meta, live: boolean): Promise<void> {
+  if (m.local) return;
+  const k = kKept(m.login, m.userId);
+  const raw = await kvGet<unknown>(k);
+  const current = () => meta === m && !shut.has(m);
+  const kept = readKept<Row>(raw, m.userId);
+  if (!kept || !current()) return;
+  const used: Record<string, string[]> = {};
+  let behind = false;
+  for (const [id, list] of Object.entries(kept.out)) {
+    const take = async () => {
+      if (!current()) return;
+      const mine = outbox.get(id), base = kept.base[id];
+      const copies = distinctCopies<Row>([...(mine ? [mine] : []), ...list]);
+      const got = copies.length === 1 ? { row: copies[0], used: list.map((r) => r.ct) } : await foldKept(copies, base, current);
+      if (!got || !current() || outbox.get(id) !== mine) return;
+      outbox.set(id, got.row);
+      const have = rows.get(id);
+      if (base && (!have || have.ct !== base.ct)) { if (have) behind = true; rows.set(id, base); }
+      used[id] = list.map((r) => r.ct).filter((ct) => got.used.includes(ct));
+    };
+    if (live) await putLane.run(id, take); else await take();
+  }
+  if (!current() || !Object.keys(used).length) return;
+  // A newer server copy was already here: the next download lists every record again, so each one is merged with it.
+  if (behind) m.cursor = null;
+  recordsNeedRebuild = true;
+  await persist(undefined, current);
+  if (!current()) return;
+  await kvTx((s, ask) => ask(k, (v) => { const left = takeKept(v, m.userId, used); if (left) s.put(left, k); else s.delete(k); }), true);
+  if (live && current()) { await rebuildDocs(current); emit({ pendingCount: outbox.size }); scheduleFlush(); }
+}
+/** Several unsent copies of one record (two open pages, or a save that landed after the copy was taken), each made on
+ *  `base`: one copy with every change, merged as two devices' copies are (mergeInto): what both changed goes to the
+ *  newer change where both carry a time for it; a delete against an edit by time, the delete winning without times (as
+ *  pullRecords). A copy that cannot be opened now stays kept (it is not in `used`). */
+async function foldKept(copies: Row[], base: Row | undefined, current: () => boolean): Promise<{ row: Row; used: string[] } | null> {
+  await timesReady();
+  const edits: { r: Row; d: Doc }[] = [], dels: { r: Row; at: number | null }[] = [];
+  for (const r of copies) {
+    if (r.deleted) {
+      const key = r.workspace_id ? WKS.get(r.workspace_id) : VK;
+      if (!key) continue;
+      dels.push({ r, at: (await openDelete(r))?.at ?? null });
+    } else {
+      const d = await decryptRow(r, false, current);
+      if (d) edits.push({ r, d });
+    }
+    if (!current()) return null;
+  }
+  const used = [...edits, ...dels].map((x) => x.r.ct);
+  const sends = joinedSends(copies);
+  const at = (r: Row) => base?.updated_at ?? r.updated_at;
+  // 1.90 Gate 2 r1 finding 5: the order copies were kept in is not when they were made. The deletion that stands is one
+  // PS made by itself or one from an older build (no person's time: it always wins), else the person's latest by time.
+  const lastDel = dels.find((x) => x.at === null) ?? dels.reduce<(typeof dels)[number] | undefined>((a, x) => (!a || x.at! >= a.at! ? x : a), undefined);
+  if (!edits.length) return lastDel ? { row: { ...lastDel.r, ...sends, updated_at: at(lastDel.r) }, used } : null;
+  const kind = edits[0].d.kind, ws = edits[0].r.workspace_id;
+  const b = base && !base.deleted ? await decryptRow(base, false, current) : null;
+  if (!current()) return null;
+  const newest = edits[edits.length - 1].r;
+  if (edits.some((e) => e.d.kind !== kind || e.r.workspace_id !== ws) || (b && b.kind !== kind)) return { row: { ...newest, ...sends }, used: [newest.ct] };
+  const from: unknown = b ? b.data : {}, fromCopy: Copy = { data: from, times: timesOf(from) };
+  const timed = timedKind(kind, ws), fn = mergers.get(kind), floor = floorOf(base?.updated_at ?? null);
+  let data: unknown = edits[0].d.data, times: Times | null = timesOf(data);
+  for (const e of edits.slice(1)) {
+    if (fn) { data = fn(data, e.d.data, kind === "settings" ? b?.data : undefined); times = null; continue; }
+    const m = timed ? safely(() => mergeTimed(kind, fromCopy, { data, times, cap: fieldClock.cap() }, { data: e.d.data, times: timesOf(e.d.data), cap: fieldClock.cap() }, floor, ftDevice)) : null;
+    if (m) { data = m.data; times = m.times; } else { data = mergeRecordEdit(kind, from, data, e.d.data); times = null; }
+  }
+  if (lastDel) {
+    // The edit comes back only when it is newer than every deletion kept with it.
+    const editWins = timed && !!b && !!times && dels.every((x) => x.at !== null
+      && safely(() => editNewerThanDelete(fromCopy, { data, times, cap: fieldClock.cap() }, { at: x.at!, cap: fieldClock.cap() }, floor)) === true);
+    if (!editWins) return { row: { ...lastDel.r, ...sends, updated_at: at(lastDel.r) }, used };
+  }
+  const key = ws ? WKS.get(ws) : VK;
+  if (!key) return null;
+  if (kind === "todo") data = writeDailyPriority(data);
+  if (times) setTimes(data, times);
+  const ct = await C.encryptJson(key, { kind, data: times ? joinTimes(data, times, ftDevice) : data }, C.aad.record(newest.id, ws));
+  if (!current()) return null;
+  return { row: { id: newest.id, workspace_id: ws, author_id: newest.author_id, ct, deleted: false, updated_at: at(newest), ...sends }, used };
+}
+
 async function persist(expectedAccount?: string, current?: () => boolean) {
   if (current?.() === false) return;
   if (expectedAccount != null) {
@@ -286,16 +585,17 @@ async function persist(expectedAccount?: string, current?: () => boolean) {
     if (owner.local) { await localKv.setMany([[kMeta(owner.login), owner], [kRows(owner.login), records], [kOut(owner.login), pending]]); return; }
     const sr = saved.snap(rows), so = saved.snap(outbox);
     saved.forget();
-    await kvSet(kMeta(owner.login), owner, current);
-    await kvSet(kRows(owner.login), records, current);
-    await kvSet(kOut(owner.login), pending, current);
+    const f = fenceOf(owner.login, records);   // PS 1.89 keep189: bound with the account
+    await kvSet(kMeta(owner.login), owner, current, f);
+    await kvSet(kRows(owner.login), records, current, f);
+    await kvSet(kOut(owner.login), pending, current, f);
     if (current?.() !== false) saved.done(owner.login, sr, so);
     return;
   }
   if (!meta) return;
   // The local vault: meta, records and unsaved changes in ONE transaction (on this device it is the only copy).
   if (meta.local) { await localKv.setMany([[kMeta(meta.login), meta], [kRows(meta.login), Object.fromEntries(rows)], [kOut(meta.login), Object.fromEntries(outbox)]]); return; }
-  await kvSet(kMeta(meta.login), meta, current);
+  await kvSet(kMeta(meta.login), meta, current, fenceOf(meta.login));
   if (current?.() === false) return;
   // PS 1.80 (core/savedmark.ts): on the phone, a save with no record changed since the last save skips the records.
   if (ONE_PAGE && meta && saved.same(meta.login, rows, outbox)) return;
@@ -306,8 +606,9 @@ async function persist(expectedAccount?: string, current?: () => boolean) {
   const login = meta.login, records = Object.fromEntries(rows), pending = Object.fromEntries(outbox);
   const sr = saved.snap(rows), so = saved.snap(outbox);
   saved.forget();   // until both are on disk, nothing counts as saved
-  await kvSet(kRows(login), records, current);
-  await kvSet(kOut(login), pending, current);
+  const f = fenceOf(login, records);   // PS 1.89 keep189: bound with the account
+  await kvSet(kRows(login), records, current, f);
+  await kvSet(kOut(login), pending, current, f);
   if (current?.() !== false) saved.done(login, sr, so);
 }
 // The phone app is the only page on its vault copy (no second tab writing the same copy), so only there.
@@ -401,6 +702,8 @@ export async function signInProblem(): Promise<string | null> {
 }
 /** A change the server refused because this vault had no login: never dropped (flush). */
 class NoLogin extends Error {}
+/** PS 1.89 link: PostgREST's answer to a login that has ended (PGRST301 to 303, "JWT expired"). */
+const loginEnded = (e: unknown) => /^PGRST30[123]$/.test(String((e as { code?: unknown } | null)?.code ?? "")) || /jwt expired|invalid jwt/i.test(String((e as { message?: unknown } | null)?.message ?? ""));
 /** An owner only edge function, only with this vault's own login: never with the publishable key alone, which the
  *  function refuses with 401. A 401 signs in again once with the held login and asks once more. */
 async function invokeOwner(name: string, body: Record<string, unknown>): Promise<{ data: any; error: unknown }> {   // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -409,6 +712,81 @@ async function invokeOwner(name: string, body: Record<string, unknown>): Promise
   let r = await sb.functions.invoke(name, { body });
   if (fnStatus(r.error) === 401 && await ensureSession(true) === "ok") r = await sb.functions.invoke(name, { body });
   return r;
+}
+
+// ---------- PS 1.89 link (core/linkwatch.ts): what the link engine may ask of the session and the live channel ----------
+// The engine mends a link by itself and proves it works; it never reaches into the vault, it gets this port.
+let linkNoLogin = false;   // no login in hand and none held to sign in with (a session restored from storage that has ended)
+/** ensureSession for the engine. byHand: the person pressed Sign in again, so the 30 s gap does not hold it back. */
+async function linkSession(force: boolean, byHand = false): Promise<"ok" | "offline" | "signedout"> {
+  if (byHand && !signingIn) signInTriedAt = 0;
+  // Forcing a sign in needs the held login. Without one (a website session restored from storage), ask without force:
+  // the client then renews its own login if it still can.
+  const r = await ensureSession(force && !!authCreds);
+  linkNoLogin = r === "signedout" && !authCreds && !authRefused;
+  return r;
+}
+/** Fresh live channels on a fresh socket: every channel is dropped and the socket closed first, so a socket that
+ *  looks open and carries nothing (after a sleep, a network change) is replaced. The library gives a silent socket
+ *  about 1.5 s to close and then lets go of it; a join made before that would wait on the old one for ever. */
+let linkResubbing = false;
+/** PS 1.89 link (review open point): other live channels on this client (src/ps.ts, the "PS is open" presence) are
+ *  told when the socket was replaced. A socket that died silently is let go without a close, so its channels are never
+ *  marked broken and would stay "joined" on a socket the server no longer has: their owner joins them afresh. */
+const liveRenewed = new Set<() => void>();
+export function onLiveRenewed(f: () => void): () => void { liveRenewed.add(f); return () => { liveRenewed.delete(f); }; }
+async function linkResubscribe() {
+  const account = meta;
+  if (linkResubbing || !account || account.local || snap.status !== "unlocked") return;
+  linkResubbing = true;
+  try {
+    const hadSecond = !!secondCh, wasSecondary = secondary;
+    if (rtChannel) { void sb.removeChannel(rtChannel); rtChannel = null; }
+    if (secondCh) { if (fitCh === secondCh) fitCh = null; void sb.removeChannel(secondCh); secondCh = null; }
+    if (fitCh) { void sb.removeChannel(fitCh); fitCh = null; }
+    try { await sb.realtime?.disconnect?.(); } catch { /* already closed */ }
+    if (meta !== account || snap.status !== "unlocked") return;
+    startRealtime();
+    if (hadSecond) setSecondChannel(true, wasSecondary); else listenFitPoke();
+    liveRenewed.forEach((f) => { try { f(); } catch { /* one owner's trouble is not the link's */ } });
+    try { sb.realtime?.connect?.(); } catch { /* the first join opens it */ }   // a channel another caller made meanwhile could not open the socket while it was closing
+  } finally { linkResubbing = false; }
+}
+/** One "link" message on the owner's private topic. "ok" only once the server acknowledged it (the channels ask for
+ *  acknowledgements), so it doubles as the watchdog's proof that the channel really carries. Never by the REST fallback. */
+async function linkSend(payload: Record<string, unknown>, timeoutMs: number): Promise<"ok" | "error" | "timed out" | "closed"> {
+  const ch = fitCh ?? secondCh;
+  if (!ch || ch.state !== "joined") return "closed";
+  try { return await ch.send({ type: "broadcast", event: "link", payload }, { timeout: timeoutMs }) as "ok" | "error" | "timed out"; }
+  catch { return "error"; }
+}
+const LINK_AAD = (uid: string) => "ps-link-v1:" + uid;
+/** Review M11: which project and owner the link's "devices heard" belong to on this device (a short tag of the
+ *  project's address and the owner's id; kept in this device's own storage only, never sent). */
+function linkScope(): string {
+  if (!meta) return "";
+  let h = 2166136261;
+  for (const ch of PROJECT.url) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return `${h.toString(36)}:${meta.userId}`;
+}
+function linkPort(): LinkPort {
+  return {
+    role: import.meta.env.MODE === "ps" ? "mac" : import.meta.env.MODE === "gos" || MOBILE_PAGE ? "phone" : "web",
+    scope: linkScope(),
+    snap: () => snap,
+    subscribe: (f) => vaultStore.subscribe(f),
+    session: linkSession,
+    refused: () => authRefused || linkNoLogin,
+    refusedFinal: () => authRefused,   // review L8: no login in hand for now is not final (the client may still renew it)
+    resubscribe: () => { void linkResubscribe(); },
+    sync,
+    pullSoon: onRemoteChange,
+    send: linkSend,
+    // Sealed with the vault key, as the paired Macs' screen signals are: the server never reads a device's name.
+    seal: async (body) => (VK && meta ? C.encryptJson(VK, body, LINK_AAD(meta.userId)) : null),
+    open: async (cipher) => (VK && meta ? C.decryptJson(VK, cipher, LINK_AAD(meta.userId)) : null),
+    lock,
+  };
 }
 
 async function fetchKeys(userId: string): Promise<KeysRow | null> {
@@ -447,13 +825,14 @@ async function decryptRow(r: Row, cached = false, current?: () => boolean): Prom
     if (!p) {
       p = await C.decryptJson<{ kind: Kind; data: unknown }>(key, r.ct, C.aad.record(r.id, r.workspace_id));
       if (current?.() === false) return null;
+      p = openTimes(r, p);   // PS 1.89 syncmerge: the change times ride next to the data, never in it (core/fieldtimes.ts)
       // Only while that key is still the vault's (a lock meanwhile clears the keys: nothing is kept after it).
       if (cached && key === (r.workspace_id ? WKS.get(r.workspace_id) : VK)) opened.set(r.id, r.ct, r.workspace_id, key, p);
     }
     undecryptable.delete(r.id);
     if (r.deleted || (p.kind as string) === "_deleted") return null;
     if (!scopeOk(p.kind, r)) return null;
-    return { id: r.id, ws: r.workspace_id, kind: p.kind, data: p.kind === "todo" ? readDailyPriority(p.data) : p.data, author: r.author_id, updatedAt: r.updated_at };
+    return { id: r.id, ws: r.workspace_id, kind: p.kind, data: p.kind === "todo" ? keepTimes(p.data, readDailyPriority(p.data)) : p.data, author: r.author_id, updatedAt: r.updated_at === IMPORT_BASE ? null : r.updated_at };
   } catch {
     if (current?.() !== false) undecryptable.add(r.id);
     return null;
@@ -550,17 +929,25 @@ async function finishUnlock(login: string, username: string, userId: string, rol
     cursor: cached && cached.userId === userId ? cached.cursor : null,
     lastSync: cached?.lastSync ?? null,
   };
+  await openFence(login, userId).catch(() => {});   // PS 1.89 keep189: before this account's copy is read or written
   if (cached && cached.userId === userId) {
     rows = new Map(Object.entries((await kvGet<Record<string, Row>>(kRows(login))) || {}));
     outbox = new Map(Object.entries((await kvGet<Record<string, Row>>(kOut(login))) || {}));
+    knowOut(login, outbox);   // review fix 2: what this page holds of the stored outbox
   } else {
     rows = new Map(); outbox = new Map();
+    // Review fix 2: a stored outbox of another account under this login (never sent as this one) goes at the first save,
+    // as the whole map write always did.
+    knowOut(login, (await kvGet<Record<string, Row>>(kOut(login)).catch(() => undefined)) || {});
   }
   if (moved) for (const r of moved) rows.set(r.id, r);   // already read back and checked: nothing is downloaded twice
   if (role === "owner" && keys.wrapped_private_key) {
     try { inboxPriv = await C.importInboxPrivate(await C.decryptBytes(vk, keys.wrapped_private_key, C.aad.priv)); } catch { inboxPriv = null; }
   }
   await loadWsKeys(meta.wsKeys);
+  // PS 1.89 keep189: what this account left waiting at a Sign out and forget comes back into its outbox and goes up with
+  // this sync, merged with what other devices changed meanwhile. Another account never reads it (its own key and id).
+  await adoptKept(meta, false).catch((e) => console.warn(`vault: kept changes not taken back now (${String((e as Error)?.message || e).slice(0, 80)})`));
   await kvSet(kLastUser, username);
   await rebuildDocs();
   lastActivity = Date.now();
@@ -717,9 +1104,12 @@ export async function restoreSession(): Promise<boolean> {
     WKS.clear();
     for (const [ws, k] of s.wks) WKS.set(ws, k);
     meta = { ...cached, role: s.role, red: s.role === "owner" && (s.red ?? true) && onRedProject() };   // saved before multi-owner: the only owner was the developer
+    await openFence(s.login, s.userId).catch(() => {});   // PS 1.89 keep189
     rows = new Map(Object.entries((await kvGet<Record<string, Row>>(kRows(s.login))) || {}));
     outbox = new Map(Object.entries((await kvGet<Record<string, Row>>(kOut(s.login))) || {}));
+    knowOut(s.login, outbox);   // review fix 2: as finishUnlock
     await loadWsKeys(meta.wsKeys);
+    await adoptKept(meta, false).catch(() => {});   // PS 1.89 keep189: as finishUnlock
     await rebuildDocs();
     lastActivity = Date.now();
     emit({ status: "unlocked", role: s.role, red: !!meta.red, primary: !!meta.primary, userId: s.userId, username: s.username, lastSync: meta.lastSync, syncError: null });
@@ -1093,17 +1483,31 @@ export function lock() {
 
 export async function signOutAndForget() {
   if (meta?.local) { lock(); return; }   // the local vault is the only copy: signing out never deletes it
-  const login = meta?.login;
+  const account = meta;
+  // PS 1.89 keep189 (the developer): a change not on the server yet is never lost. What is waiting goes up first while it can (at
+  // most 10 s); what cannot (offline, refused, out of time, a save still on its way, another open page's) is kept on this
+  // device for this account only (forgetCopy) and goes up at its next sign in.
+  if (account) {
+    if (inflight.size) await settled(3000);   // a save still on its way reaches the outbox first (a later one is kept too)
+    const end = Date.now() + 10_000;
+    while (meta === account && outbox.size && navigator.onLine && Date.now() < end && sendable(outbox.values(), held, Date.now()).length) {
+      await flush();
+      if (meta !== account || !outbox.size) break;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    if (meta && meta !== account) throw new Error("Vault changed.");   // another sign in meanwhile: that one stays signed in
+  }
   // PS 1.71: on the phone web app, Change project also ends Stay signed in for the project it leaves (keys and list row).
   const phone = MOBILE_PAGE ? phoneDevice ?? (await readPhoneKeys(PROJECT.url))?.d ?? null : null;
+  if (meta && meta !== account) throw new Error("Vault changed.");
+  if (account) await forgetCopy(account);   // throws: nothing is removed and the person stays signed in
   lock();
   if (MOBILE_PAGE) {
     await forgetPhoneKeys(PROJECT.url);
     if (phone && navigator.onLine) await sb.from("ps_devices").delete().eq("id", phone).then(() => {}, () => {});
   }
   await sb.auth.signOut().catch(() => {});
-  if (login) { await kvDel(kMeta(login)); await kvDel(kRows(login)); await kvDel(kOut(login)); }
-  await kvDel(kLastUser);
+  if (!account) await kvDel(kLastUser);
 }
 
 // ---------- owner setup / recovery / passphrase change ----------
@@ -1458,12 +1862,21 @@ export async function settled(maxMs = 3000): Promise<boolean> {
   return true;
 }
 
-type PutOptions = { id?: string; ws?: string | null; expectedAccount?: string; current?: () => boolean };
+type PutOptions = { id?: string; ws?: string | null; expectedAccount?: string; current?: () => boolean;
+  /** PS 1.89 syncmerge (review L4): a Reset's change, which belongs to the day boundary at this moment (this device's clock,
+   *  ms), not to when the Reset ran (core/actions.ts resetTodos, core/fieldtimes.ts stampEdit). */
+  resetAt?: number;
+  /** PS 1.89 taps189: a change made earlier on this device: a phone notification tap saved when the page got it
+   *  (src/phonetaps.ts). Its time ON THE VAULT'S CLOCK (serverTime, fix2 Astra M6), never more than a day back, so a tap
+   *  made at T counts as an edit made at T (core/fieldtimes.ts). */
+  madeAt?: number };
 export function put<T>(kind: Kind, data: T, opts: PutOptions = {}): Promise<string> {
   return track(putRecord(kind, data, opts));
 }
 async function putRecord<T>(kind: Kind, data: T, opts: PutOptions): Promise<string> {
+  let owner: Meta | null = null;   // PS 1.89 keep189: the vault this edit is made in (set below)
   const checkAccount = () => {
+    if (owner && shut.has(owner)) return;   // PS 1.89 keep189: that vault was forgotten: the edit is kept (below), never refused
     if (opts.current?.() === false || (opts.expectedAccount != null && (snap.status !== "unlocked" || snap.userId !== opts.expectedAccount))) throw new Error("Vault changed.");
   };
   checkAccount();
@@ -1483,6 +1896,10 @@ async function putRecord<T>(kind: Kind, data: T, opts: PutOptions): Promise<stri
   }
   if (!meta || !VK) throw new Error("Vault is locked.");
   const id = opts.id ?? uid();
+  // PS 1.89 keep189: the vault this edit is made in.
+  owner = meta;
+  const baseRow = rows.get(id);
+  let late: Row | null = null;
   const existing = snap.docs.get(id);
   const privateProject = (kind === "project" && opts.ws === null && !!(data as { clientWs?: string }).clientWs)
     || (kind === "doc" && opts.ws === null);
@@ -1496,7 +1913,15 @@ async function putRecord<T>(kind: Kind, data: T, opts: PutOptions): Promise<stri
   // PS 1.74 (core/keepedits.ts): the new copy is in memory at once, so an edit started right after this one builds on
   // it (it used to land only after encrypting, and a second edit in that moment saved over the first). The encrypted
   // copies of one record reach the outbox in the order they were made.
-  const author = existing?.author ?? meta.userId, base = existing?.updatedAt ?? null;
+  const author = existing?.author ?? meta.userId, base = existing?.updatedAt ?? importBase(id);   // import189: a backup's copy
+  // PS 1.89 syncmerge: when this change was made (core/fieldtimes.ts). A Reset's counts from the day boundary it belongs
+  // to (review L4), held to the server's clock as every time is, and never more than a day back.
+  const madeAt = fieldClock.now();
+  const resetAt = opts.resetAt !== undefined && Number.isFinite(opts.resetAt) ? madeAt - Math.min(FLOOR_MS, Math.max(0, Date.now() - opts.resetAt)) : undefined;
+  // taps189 fix2 (Astra M6): madeAt is already on the vault's clock (serverTime, taken once when the tap arrived); here it is
+  // only kept between a day back and now.
+  const tapAt = opts.madeAt !== undefined && Number.isFinite(opts.madeAt) ? Math.min(madeAt, Math.max(madeAt - FLOOR_MS, opts.madeAt)) : undefined;   // taps189
+  const editAt = resetAt ?? tapAt ?? madeAt;
   const docsMap = new Map(snap.docs);
   const shown: Doc = { id, ws, kind, data, author, updatedAt: base, pending: true };
   docsMap.set(id, shown);
@@ -1505,7 +1930,13 @@ async function putRecord<T>(kind: Kind, data: T, opts: PutOptions): Promise<stri
   try {
     await putLane.run(id, async () => {
       checkAccount();
-      let out: unknown = data, made = base;
+      // PS 1.89 syncmerge (review 2 High 1): a record put back (Undo) is made on the copy this device holds of it (its
+      // deletion's, waiting or downloaded), so it replaces that copy on the server; with no base it would go up insert
+      // only and the server's row would stop it. A record new everywhere has none.
+      let out: unknown = data, made = existing ? base : ((outbox.get(id) ?? rows.get(id))?.updated_at ?? null);
+      // PS 1.89 syncmerge: every field this edit changed is timed (core/fieldtimes.ts stampEdit).
+      let times = timedKind(kind, ws) ? await timeEdit(existing, data, editAt, !existing && !!(outbox.get(id) ?? rows.get(id))?.deleted, resetAt !== undefined ? { made: madeAt } : undefined).catch(() => null) : null;
+      checkAccount();
       // This device already holds a newer copy than the one this edit was made on: the unsent copy was merged with the
       // server's (mergeInto), or a download landed before the screen caught up. Keep both, never only this edit's copy.
       const prev = outbox.get(id), row = rows.get(id);
@@ -1515,15 +1946,35 @@ async function putRecord<T>(kind: Kind, data: T, opts: PutOptions): Promise<stri
         const o = await decryptRow(other, false, opts.current);
         checkAccount();
         if (o && o.kind === kind) {
-          out = kind === "settings"
+          // PS 1.89 syncmerge: what both copies changed goes to the newer change (the unsent copy counts to now, the
+          // server's to its upload). Review L2: the other copy is already on this device, so all of it is older than the
+          // change being made now, whatever its times say (an unsent copy merged with the server's carries that copy's
+          // times, which may come from another device's wrong clock).
+          const mine = times, before = (c: number | undefined) => Math.min(madeAt - 1, c ?? Infinity);
+          const m = mine && safely(() => mergeTimed(kind, { data: existing.data, times: timesOf(existing.data) }, { data, times: mine, cap: fieldClock.cap() },
+            { data: o.data, times: timesOf(o.data), cap: before(other === prev ? fieldClock.cap() : uploadCap(other)) }, floorOf(base), ftDevice));
+          times = m ? m.times : null;
+          if (m) out = m.data;
+          else out = kind === "settings"
             ? mergeSettings(data as Settings, o.data as Settings, changedSettings(existing.data as Settings, data as Settings), existing.data as Record<string, unknown>)
             : mergeRecordEdit(kind, existing.data, data, o.data);
           made = other.updated_at;
         }
       }
       if (kind === "todo") out = writeDailyPriority(out);
-      const ct = await C.encryptJson(key, { kind, data: out }, C.aad.record(id, ws));
+      if (times) setTimes(out, times);   // PS 1.89 syncmerge: the next edit of this copy starts from these times
+      const ct = await C.encryptJson(key, { kind, data: times ? joinTimes(out, times, ftDevice) : out }, C.aad.record(id, ws));
+      // PS 1.89 keep189: that vault was forgotten (Sign out and forget) or is no longer the open one: the edit is kept for
+      // its own account and goes up at that account's next sign in (keepLate), never put in the vault open now.
+      const keep = (): Row => ({ id, workspace_id: ws, author_id: author, ct, deleted: false, updated_at: made });
+      if (shut.has(owner)) { late = keep(); return; }
       checkAccount(); // a delayed native write cannot land in another vault after encryption
+      if (meta !== owner) { late = keep(); return; }
+      // PS 1.89 syncmerge (review 2 High 1): a send of this record landed while this save was on its way: the save was
+      // made on that copy (a save builds on the copy in memory), so it goes up on the copy the server now holds.
+      const moved = landedDuring.get(id);
+      landedDuring.delete(id);
+      if (moved && made === moved.from) made = moved.to;
       // Sends of the copies before this one still in doubt stay known (core/keepedits.ts markSent, inDoubtBase).
       outbox.set(id, { id, workspace_id: ws, author_id: author, ct, deleted: false, updated_at: made, ...carrySent(outbox.get(id)) });
       if (out !== data && snap.docs.get(id) === shown) { const m = new Map(snap.docs); m.set(id, { ...shown, data: out, updatedAt: made }); emit({ docs: m }); }
@@ -1531,6 +1982,7 @@ async function putRecord<T>(kind: Kind, data: T, opts: PutOptions): Promise<stri
   } finally {
     writes.end(id);
   }
+  if (late) { await keepLate(owner!, { [id]: late }, baseRow ? { [id]: baseRow } : {}); return id; }   // PS 1.89 keep189
   checkAccount();
   if (snap.pendingCount !== outbox.size) emit({ pendingCount: outbox.size });
   await persist(opts.expectedAccount, opts.current);
@@ -1542,8 +1994,16 @@ async function putRecord<T>(kind: Kind, data: T, opts: PutOptions): Promise<stri
 export function remove(id: string, expectedAccount?: string, current?: () => boolean): Promise<void> {
   return track(removeRecord(id, expectedAccount, current));
 }
-async function removeRecord(id: string, expectedAccount?: string, current?: () => boolean) {
+/** PS 1.89 syncmerge (core/fieldtimes.ts): a delete someone made by hand. It carries its time, so a newer edit made on
+ *  another device before that device knew brings the record back. Every delete through `remove` is PS's own (a clean
+ *  up, a move, a folded duplicate) and always wins, as all deletes did in 1.88. */
+export function removeByHand(id: string, expectedAccount?: string): Promise<void> {
+  return track(removeRecord(id, expectedAccount, undefined, "person"));
+}
+async function removeRecord(id: string, expectedAccount?: string, current?: () => boolean, by?: "person") {
+  let owner: Meta | null = null;   // PS 1.89 keep189: as putRecord
   const checkAccount = () => {
+    if (owner && shut.has(owner)) return;   // PS 1.89 keep189: as putRecord
     if (current?.() === false || (expectedAccount != null && (snap.status !== "unlocked" || snap.userId !== expectedAccount))) throw new Error("Vault changed.");
   };
   checkAccount();
@@ -1564,23 +2024,34 @@ async function removeRecord(id: string, expectedAccount?: string, current?: () =
   if (!meta || !VK) throw new Error("Vault is locked.");
   const existing = snap.docs.get(id);
   if (!existing) return;
+  owner = meta;
+  const baseRow = rows.get(id);
+  let late: Row | null = null;
   const key = existing.ws ? WKS.get(existing.ws) : VK;
   if (!key) return;
   // PS 1.74: gone from memory at once, and after any copy of it still being encrypted (core/keepedits.ts).
   const docsMap = new Map(snap.docs);
   docsMap.delete(id);
+  const deletedAt = fieldClock.now();   // PS 1.89 syncmerge: when this delete was made (core/fieldtimes.ts)
   writes.begin(id);
   emit({ docs: docsMap });
   try {
     await putLane.run(id, async () => {
       checkAccount();
-      const ct = await C.encryptJson(key, { kind: "_deleted", data: null }, C.aad.record(id, existing.ws));
+      // PS 1.89 syncmerge: the deletion of a timed record says whether a person made it and when (core/fieldtimes.ts tombstone).
+      const timed = timedKind(existing.kind, existing.ws);
+      if (timed) { await timesReady(); checkAccount(); }
+      const ct = await C.encryptJson(key, timed ? tombstone(by === "person", deletedAt, ftDevice) : { kind: "_deleted", data: null }, C.aad.record(id, existing.ws));
+      if (shut.has(owner)) { late = { id, workspace_id: existing.ws, author_id: existing.author, ct, deleted: true, updated_at: existing.updatedAt ?? importBase(id) }; return; }   // PS 1.89 keep189
       checkAccount();
-      outbox.set(id, { id, workspace_id: existing.ws, author_id: existing.author, ct, deleted: true, updated_at: existing.updatedAt });
+      if (meta !== owner) { late = { id, workspace_id: existing.ws, author_id: existing.author, ct, deleted: true, updated_at: existing.updatedAt ?? importBase(id) }; return; }
+      if (timed && by === "person") personDeletes.add(ct);
+      outbox.set(id, { id, workspace_id: existing.ws, author_id: existing.author, ct, deleted: true, updated_at: existing.updatedAt ?? importBase(id) });   // import189
     });
   } finally {
     writes.end(id);
   }
+  if (late) { await keepLate(owner!, { [id]: late }, baseRow ? { [id]: baseRow } : {}); return; }   // PS 1.89 keep189
   checkAccount();
   if (snap.pendingCount !== outbox.size) emit({ pendingCount: outbox.size });
   await persist(expectedAccount, current);
@@ -1589,6 +2060,9 @@ async function removeRecord(id: string, expectedAccount?: string, current?: () =
 }
 
 // ---------- sync ----------
+/** PS 1.89 syncmerge (review 2 High 1): records whose send landed while a save of them was on its way, with the server
+ *  copy that send was made on and the one the server now holds (used once, by that save). */
+const landedDuring = new Map<string, { from: string | null; to: string }>();
 let flushTimer: number | null = null;
 function scheduleFlush() {
   if (flushTimer) clearTimeout(flushTimer);
@@ -1631,16 +2105,43 @@ async function flush() {
       return;
     }
     // The server's answer leaves out the ciphertext (egress): we already hold what we sent.
+    const declined = new Set<string>();   // PS 1.89 import189: a backup's records the server already holds
+    const stale = new Map<string, Row>();   // PS 1.89 syncmerge (review High 1): sent copies the server's newer copy stopped
     const send = async (list: Row[]) => {
       if (!current()) return [];
       const body = list.map((r) => ({ id: r.id, workspace_id: r.workspace_id, ct: r.ct, deleted: r.deleted }));
       for (const r of list) if (outbox.get(r.id) === r) markSent(r);   // in place, kept with the outbox
       await persist(undefined, current);   // stored before the request: a page closed mid request still knows what it sent
       if (!current()) return [];
-      const { data, error } = await sb.from("records").upsert(body, { onConflict: "id" }).select("id, workspace_id, author_id, deleted, updated_at");
-      if (error) throw error;
+      // PS 1.89 import189: a backup's record (IMPORT_BASE) goes up only where the server has nothing for its id, not even a
+      // deletion marker: ON CONFLICT DO NOTHING, decided by the server itself. Left out of the answer, it is declined and
+      // decided against the server's copy below (settleImport).
+      // PS 1.89 syncmerge (review High 1): every other row too. A new record goes up insert only, and a change of a record
+      // the server has replaces it only while the server still holds the very copy this change was merged with (a
+      // conditional update on its id and time, decided by the server itself: two devices sending at the same moment can
+      // never both replace the copy they started from). Left out of the answer, the server's copy is read and merged in
+      // the record's lane below (settleStale), and the merged change goes up on it. It used to be a plain upsert, so the
+      // last of two overlapping sends replaced the other's accepted change and both devices ended without it.
+      const fresh = new Set(list.filter((r) => r.updated_at === IMPORT_BASE).map((r) => r.id));
+      const cols = "id, workspace_id, author_id, deleted, updated_at";
+      const insertOnly = async (b: typeof body) => {
+        if (!b.length) return [];
+        const { data, error } = await sb.from("records").upsert(b, { onConflict: "id", ignoreDuplicates: true }).select(cols);
+        if (error) throw error;
+        return (data || []) as Omit<Row, "ct">[];
+      };
+      const replace = async (r: Row) => {
+        const { data, error } = await sb.from("records").update({ ct: r.ct, deleted: r.deleted }).eq("id", r.id).eq("updated_at", r.updated_at!).select(cols);
+        if (error) throw error;
+        return (data || []) as Omit<Row, "ct">[];
+      };
+      const made = list.filter((r) => r.updated_at !== null && !fresh.has(r.id));
+      const data = [...await insertOnly(body.filter((r) => fresh.has(r.id) || !made.some((m) => m.id === r.id)))];
+      for (let i = 0; i < made.length; i += 6) for (const got of await Promise.all(made.slice(i, i + 6).map(replace))) data.push(...got);
+      const got = new Set(data.map((r) => r.id));
+      for (const r of list) if (!got.has(r.id)) { if (fresh.has(r.id)) declined.add(r.id); else stale.set(r.id, r); }
       const sentCt = new Map(list.map((r) => [r.id, r.ct]));
-      return ((data || []) as Omit<Row, "ct">[]).map((r) => ({ ...r, ct: sentCt.get(r.id)! })) as Row[];
+      return data.map((r) => ({ ...r, ct: sentCt.get(r.id)! })) as Row[];
     };
     // PS 1.72 (core/refused.ts): a change the server refused for the account's storage limit waits before its next try,
     // so it never holds up the others; it stays in the outbox (never dropped, never cut down to fit).
@@ -1648,6 +2149,7 @@ async function flush() {
     const batch = sendable(outbox.values(), held, now0).slice(0, 200);
     if (!batch.length) { holdTimer(); emit({ pendingCount: outbox.size, syncError: heldWords(held) }); return; }
     const kinds = new Map(batch.map((r) => [r.id, String(snap.docs.get(r.id)?.kind ?? "")]));
+    const sentBase = new Map(batch.map((r) => [r.id, r.updated_at]));   // the server copy each send was made on
     let data: Row[] = [];
     try {
       data = await send(batch);
@@ -1656,6 +2158,10 @@ async function flush() {
       // PS 1.88 (endday): refused with no login (serverFetch could not sign in again yet): nothing was judged, so nothing is
       // dropped. Before, every new change in the batch was taken for a row the server would never accept (42501).
       if (!await ownLogin()) throw new NoLogin();
+      // PS 1.89 link: the server no longer takes the login in hand (expired or revoked, "JWT expired"): nothing was judged
+      // either. The queue stays as for no login, and the link engine signs in again now. Before, this went row by row and
+      // then round again every 400 ms until the login was renewed.
+      if (loginEnded(e)) { linkDeadLogin(); throw new NoLogin(); }
       // One bad row must not block the rest: retry one by one. PS 1.88 (offline1, the developer: a refused upload is never dropped):
       // a row the server refuses with a login (eg edits to a client that was destroyed on another device) waits like a
       // storage limit refusal (core/refused.ts), longer each time, and is tried again at once after the next sign in
@@ -1671,18 +2177,37 @@ async function flush() {
           if (code === "42501" && !await ownLogin()) throw new NoLogin();   // the login went meanwhile: keep the rest too
           if (!current()) throw e2;   // Gate 2 r5 (Astra 1): the unlock changed during the request or the login check
           const forGood = (row.workspace_id && !WKS.has(row.workspace_id)) || code === "42501" || code === "23503";
-          if (forGood || isQuotaRefusal(e2)) { const h = refusedAgain(held.get(row.id), e2, Date.now()); held.set(row.id, h); console.warn(heldLog(row.id, h, Date.now())); }
+          // PS 1.89 import189: a refusal waits only for the exact copy it answered; a newer one saved meanwhile goes up as it is.
+          if (forGood || isQuotaRefusal(e2)) { if (outbox.get(row.id) !== row) continue; const h = refusedAgain(held.get(row.id), e2, Date.now()); held.set(row.id, h); console.warn(heldLog(row.id, h, Date.now())); }
         }
       }
     }
     if (!current()) return;
+    // PS 1.89 import189: a backup's record the server already holds a copy or a deletion marker of: decided against it.
+    if (declined.size) await settleDeclined([...declined], current).catch(() => {});
+    if (!current()) return;
+    // PS 1.89 syncmerge (review 2 High 1): a change the server's newer copy stopped did not land (a definite answer, never
+    // a send in doubt), and is merged with that copy, then sent again.
+    for (const r of stale.values()) for (const row of new Set([r, outbox.get(r.id)])) if (row) notLanded(row, r.ct);
+    if (stale.size) await persist(undefined, current);
+    if (!current()) return;
+    if (stale.size && await settleStale([...stale.values()], current).catch(() => false)) await rebuildDocs(current);
+    if (!current()) return;
+    noteUpload(data);   // PS 1.89 syncmerge: the server's own time, for the change times (core/fieldtimes.ts SyncClock)
     for (const r of data) {
       held.delete(r.id);   // it went up: the account has room again
       const sent = outbox.get(r.id);
       if (sent && sent.ct === r.ct) outbox.delete(r.id);
+      // PS 1.89 syncmerge (review 2 High 1): a save of it on its way right now was made on this copy (see putRecord).
+      if (writes.busyWith(r.id)) landedDuring.set(r.id, { from: sentBase.get(r.id) ?? null, to: r.updated_at! });
       // Break-it 1.74 round 2: a newer unsent copy keeps the sends after this one in doubt; this one and the ones before it
       // are settled (left in doubt, a field another device set back to a value one of them held was undone).
       else if (sent) settleSent(sent, r.ct);
+      // PS 1.89 import189: a change saved while the backup's copy went up was made on that copy, which the server now holds.
+      // PS 1.89 syncmerge (review 2 High 1): any change saved while a copy went up, on the same server copy as it, was made
+      // on that copy (a save builds on the copy in memory). It now goes up on the server's answer, the copy the server
+      // holds; still named on the old one, its conditional update would never be taken.
+      if (sent && sent.ct !== r.ct && (sent.updated_at === IMPORT_BASE || sent.updated_at === sentBase.get(r.id))) sent.updated_at = r.updated_at;
       rows.set(r.id, r);
       const d = snap.docs.get(r.id);
       if (d) d.updatedAt = r.updated_at, d.pending = outbox.has(r.id), d.author = r.author_id;
@@ -1692,7 +2217,8 @@ async function flush() {
     for (const id of [...held.keys()]) if (!outbox.has(id)) held.delete(id);   // sent another way, or deleted
     emit({ pendingCount: outbox.size, syncError: heldWords(held) });
     if (data.length) pokeSaved(new Set(data.map((r) => kinds.get(r.id) ?? "")));
-    if (sendable(outbox.values(), held, Date.now()).length) scheduleFlush();
+    // import189: one not decided now (a write of it on its way, or not readable) is tried at the next sync, not at once.
+    if (sendable(outbox.values(), held, Date.now()).some((r) => !(declined.has(r.id) && r.updated_at === IMPORT_BASE))) scheduleFlush();
     else holdTimer();
   } catch (e) {
     const saved = "Offline. Changes are saved on this device and will sync.";
@@ -1881,9 +2407,16 @@ async function applyCalendar(p: CalendarSnap & { kind?: string }, expectedAccoun
 // copy on this device, and the inbox list when its hash moves. Nothing is re-downloaded when nothing changed.
 type Probe = { r: string | null; rfp: string | null; i: string | null; k: string | null };
 let seen: Partial<Probe> = {};       // the last probe values each part was brought up to date with
+/** PS 1.89 (gospush): a copy of those values, for the phone's shell (gos/bridge.ts pulse:done, gos/pulsedone.ts). */
+export function syncedProbe(): Partial<Probe> { return { ...seen }; }
 let lastResync = 0;                  // full id list check (rows committed out of order, hard deletes)
 let recordsNeedRebuild = false;      // a pull can update rows and then be replaced before publishing the documents
 let inboxRetry = false;              // a package failed or waits for its records: look again on the next pull
+/** PS 1.89 (gospush, review L5): this copy knows the inbox must be read again (a read or a package that failed), on an
+ *  account that reads the inbox at all. The phone's shell then wakes the page at its next check (gos/pulsedone.ts).
+ *  Review fixes 2 (High 7): also while the latest download is still reading the inbox. A read clears the flag when it
+ *  starts and an unfinished read is not done (a 503 is retried for seconds), so a check that ends meanwhile says retry. */
+export function syncRetry(): boolean { return (inboxRetry || !!accountPull()?.readingInbox) && !!meta && (!!meta.red || (!!meta.primary && mailOnSnap(snap))); }
 type Stamp = { id: string; updated_at: string | null; deleted: boolean };
 
 async function listStamps(since: string | null, current?: () => boolean): Promise<Stamp[]> {
@@ -1900,6 +2433,76 @@ async function listStamps(since: string | null, current?: () => boolean): Promis
   return out;
 }
 
+/** One server copy this device did not hold yet (a download, or the copy that stopped an upload: settleStale), settled
+ *  against what this device has of it. null: the run ended meanwhile. Otherwise whether what is shown changes. */
+async function takeServerRow(r: Row, current: () => boolean): Promise<boolean | null> {
+  let changed = false;
+  // PS 1.89 syncmerge (review 2 High 2): a deletion while a change of this record is on its way (put encrypting, not in the
+  // outbox yet) waits for it in the record's own lane, and is then judged against it below from the copy it was made on.
+  // It used to replace that copy at once: the change then queued on a copy that was gone, the deletion was never looked
+  // at again, and the change went up live over it.
+  if (r.deleted && !outbox.has(r.id) && !putLane.idle(r.id)) { await putLane.run(r.id, async () => {}); if (!current()) return null; }
+  const old = rows.get(r.id);
+  if (!old || old.ct !== r.ct || old.deleted !== r.deleted) changed = recordsNeedRebuild = true;
+  // PS 1.89 import189: a record a backup added on this device and not sent yet: the server's copy decides (settleImport).
+  if (outbox.get(r.id)?.updated_at === IMPORT_BASE) { await settleImport(r, current); if (!current()) return null; recordsNeedRebuild = true; return true; }
+  // PS 1.89 syncmerge (core/fieldtimes.ts): a person's delete against an edit goes by when each was made. Settled here
+  // only when the edit is the newer one (it stays, or comes back); anything else is the 1.88 path below.
+  if (outbox.has(r.id) && await deleteByTime(r, old, current)) { if (!current()) return null; recordsNeedRebuild = true; return true; }
+  if (!current()) return null;
+  // PS 1.68: a task another device deleted (or moved to Dimension X) after the copy this device's unsent edit was made
+  // on: the edit is dropped, or sending it would bring the task back and it would be in two places (core/dimxmove.ts).
+  // Break-it 1.74: for every kind a person edits, not only tasks (core/keepedits.ts staleEditGone).
+  const mine = outbox.get(r.id), kind = snap.docs.get(r.id)?.kind;
+  // The write may have arrived even if the phone lost its reply. Exact ciphertext identifies that queued copy.
+  if (mine && ((mine.ct === r.ct && mine.deleted === r.deleted) || staleEditGone(kind, !!kind && mergers.has(kind), { deleted: mine.deleted, base: mine.updated_at }, r))) {
+    outbox.delete(r.id); held.delete(r.id); changed = recordsNeedRebuild = true;
+  }
+  // A write of it still on its way (put encrypting) is merged too, once it is in the outbox (same lane).
+  if ((outbox.has(r.id) || !putLane.idle(r.id)) && !r.deleted && (!old || old.ct !== r.ct)) await mergeInto(r, old, current);
+  else rows.set(r.id, r);
+  if (!current()) return null;
+  // PS 1.89 syncmerge (review 2 High 1): this device's deletion, judged above against the server's copy and still standing
+  // (the 1.88 rule: a deletion wins unless a person's later edit brought the record back), now goes up over that copy.
+  const gone = outbox.get(r.id);
+  if (gone?.deleted && gone.updated_at !== r.updated_at && gone.updated_at !== IMPORT_BASE && rows.get(r.id) === r) {
+    await putLane.run(r.id, async () => { if (current() && outbox.get(r.id) === gone && rows.get(r.id) === r) outbox.set(r.id, { ...gone, updated_at: r.updated_at }); });
+    if (!current()) return null;
+  }
+  return changed;
+}
+
+/** PS 1.89 syncmerge (review High 1): sent copies whose conditional upload the server did not take. Its copy of each is
+ *  read and settled as a download would be (takeServerRow: merged in the record's lane, the change now made on that copy,
+ *  or dropped where a deletion stands), so the next upload goes up on it. Where the server still holds the very copy the
+ *  send was made on, it was not taken for another reason (its rules refused it, or the record is not there for this
+ *  login): that copy waits as a refused one does (core/refused.ts), never sent blind. A copy that a download merged
+ *  meanwhile is left as it is (it goes up next). True when what is shown changed. */
+async function settleStale(sent: Row[], current: () => boolean): Promise<boolean> {
+  let changed = false;
+  for (let i = 0; i < sent.length; i += 100) {
+    const part = sent.slice(i, i + 100);
+    const { data, error } = await sb.from("records").select("id, workspace_id, author_id, ct, deleted, updated_at").in("id", part.map((r) => r.id));
+    if (!current()) return changed;
+    if (error) throw error;
+    const server = new Map(((data || []) as Row[]).map((r) => [r.id, r]));
+    for (const s of part) {
+      const r = server.get(s.id), mine = outbox.get(s.id);
+      if (!r || r.updated_at === s.updated_at) { if (mine === s) refuseStale(s); continue; }
+      if (mine && mine.updated_at === r.updated_at) continue;   // already made on that copy (a download merged it)
+      const step = await takeServerRow(r, current);
+      if (step === null) return changed;
+      if (step) changed = true;
+    }
+  }
+  return changed;
+}
+function refuseStale(row: Row) {
+  const h = refusedAgain(held.get(row.id), { code: "42501", message: "Refused by the server" }, Date.now());
+  held.set(row.id, h);
+  console.warn(heldLog(row.id, h, Date.now()));
+}
+
 async function pullRecords(full: boolean, account: Meta, current: () => boolean): Promise<boolean> {
   let cursor = account.cursor;
   // One fixed window (5s overlap for rows committed out of order), totally ordered, ids and times only.
@@ -1912,23 +2515,13 @@ async function pullRecords(full: boolean, account: Meta, current: () => boolean)
     if (!current()) return false;
     if (error) throw error;
     for (const r of (data || []) as Row[]) {
-      const old = rows.get(r.id);
-      if (!old || old.ct !== r.ct || old.deleted !== r.deleted) changed = recordsNeedRebuild = true;
-      // PS 1.68: a task another device deleted (or moved to Dimension X) after the copy this device's unsent edit was made
-      // on: the edit is dropped, or sending it would bring the task back and it would be in two places (core/dimxmove.ts).
-      // Break-it 1.74: for every kind a person edits, not only tasks (core/keepedits.ts staleEditGone).
-      const mine = outbox.get(r.id), kind = snap.docs.get(r.id)?.kind;
-      // The write may have arrived even if the phone lost its reply. Exact ciphertext identifies that queued copy.
-      if (mine && ((mine.ct === r.ct && mine.deleted === r.deleted) || staleEditGone(kind, !!kind && mergers.has(kind), { deleted: mine.deleted, base: mine.updated_at }, r))) {
-        outbox.delete(r.id); held.delete(r.id); changed = recordsNeedRebuild = true;
-      }
-      // A write of it still on its way (put encrypting) is merged too, once it is in the outbox (same lane).
-      if ((outbox.has(r.id) || !putLane.idle(r.id)) && !r.deleted && (!old || old.ct !== r.ct)) await mergeInto(r, old, current);
-      else rows.set(r.id, r);
-      if (!current()) return false;
+      const step = await takeServerRow(r, current);
+      if (step === null) return false;
+      if (step) changed = true;
     }
   }
   for (const s of stamps) if (s.updated_at && (!cursor || s.updated_at > cursor)) cursor = s.updated_at;
+  if (cursor) fieldClock.seen(Date.parse(cursor));   // PS 1.89 syncmerge: the server's time is at least this
   if (full) {
     // Rows removed on the server (an owner hard delete) leave this device too.
     const live = new Set(stamps.map((s) => s.id));
@@ -1967,6 +2560,7 @@ async function mergeInto(remote: Row, base: Row | undefined, active: () => boole
       const b = await decryptRow(remote, false, current);
       if (!current() || !b || a.kind !== b.kind) return;
       let data: unknown;
+      let merged: Times | null = null;   // PS 1.89 syncmerge: the merged copy's change times
       const seen: string[] = [];   // sends the server's copy shows arrived (core/keepedits.ts landedIn)
       if (fn) {
         const old = a.kind === "settings" && base && !base.deleted ? await decryptRow(base, false, current) : undefined;
@@ -1984,12 +2578,35 @@ async function mergeInto(remote: Row, base: Row | undefined, active: () => boole
           if (!current()) return;
           if (x && x.kind === a.kind) { sent.push(x.data); if (landedIn(o.data, x.data, b.data)) seen.push(ct); }
         }
-        data = mergeRecordEdit(a.kind, sent.length ? inDoubtBase(o.data, sent, b.data) : o.data, a.data, b.data);
+        if (timedKind(a.kind, a.ws)) {
+          const start = sent.length ? inDoubtBase(o.data, sent, b.data) : o.data;
+          // PS 1.89 syncmerge (core/fieldtimes.ts): what both changed goes to the newer change, where both copies carry a
+          // time for it; anything else is the 1.88 merge. This device's times count to now, the server's to its upload.
+          await timesReady();
+          if (!current()) return;
+          // Where the start is the server's value because one of this device's own sends landed there (inDoubtBase), its
+          // time is the server's too: that value is this device's own earlier one, never another device's change.
+          const from: Copy = { data: o.data, times: timesOf(o.data) }, theirs: Copy = { data: b.data, times: timesOf(b.data), cap: uploadCap(remote) };
+          const m = safely(() => mergeTimed(a.kind, { data: start, times: sent.length ? landedTimes(from, start, theirs) : from.times }, { data: a.data, times: timesOf(a.data), cap: fieldClock.cap() },
+            theirs, floorOf(base.updated_at), ftDevice));
+          // Every change this device made lost to a newer one and no send is in doubt: the server's copy is the result,
+          // so nothing is sent (it used to go up again as it was).
+          if (m?.byTime && m.nothingMine && !mine.sent?.length) {
+            if (outbox.get(remote.id) !== mine) return;
+            outbox.delete(remote.id); held.delete(remote.id); recordsNeedRebuild = true;
+            const cur = writes.busyWith(a.id) ? undefined : snap.docs.get(a.id);
+            if (cur) { const docsMap = new Map(snap.docs); docsMap.set(a.id, { ...b, pending: false }); emit({ docs: docsMap, pendingCount: outbox.size }); }
+            return;
+          }
+          if (m) { data = m.data; merged = m.times; } else data = mergeRecordEdit(a.kind, start, a.data, b.data);
+        }
+        else data = mergeRecordEdit(a.kind, sent.length ? inDoubtBase(o.data, sent, b.data) : o.data, a.data, b.data);
       }
       const key = a.ws ? WKS.get(a.ws) : VK;
       if (!key) return;
       if (a.kind === "todo") data = writeDailyPriority(data);
-      const ct = await C.encryptJson(key, { kind: a.kind, data }, C.aad.record(a.id, a.ws));
+      if (merged) setTimes(data, merged);
+      const ct = await C.encryptJson(key, { kind: a.kind, data: merged ? joinTimes(data, merged, ftDevice) : data }, C.aad.record(a.id, a.ws));
       if (!current() || outbox.get(remote.id) !== mine) return;
       if (fn && a.kind !== "settings") { outbox.set(a.id, { ...mine, ct }); return; }
       // Now made on the server's copy: the next newer copy merges against this one. Break-it 1.74: the sends in doubt stay
@@ -2006,6 +2623,319 @@ async function mergeInto(remote: Row, base: Row | undefined, active: () => boole
       if (current()) rows.set(remote.id, remote);
     }
   });
+}
+
+// ---------- PS 1.89 syncmerge: the newest edit wins (core/fieldtimes.ts) ----------
+// Wired above in decryptRow (openTimes), put (timeEdit, mergeTimed), remove (tombstone), flush (noteUpload), pullRecords
+// (deleteByTime) and mergeInto (mergeTimed). Nothing here signs in, talks to Realtime or reports link health.
+const fieldClock = new SyncClock();
+/** PS 1.89 taps189 fix2 (Astra M6): a moment this device's own clock gave earlier (a phone notification tap), on the clock
+ *  every change time uses: held to the server's time by the same anchor, never more than a day back. Taken ONCE per tap
+ *  (src/phonetaps.ts), so the check that a later change wins and the write compare the same value. */
+export function serverTime(deviceMs: number): number {
+  return fieldClock.now() - Math.min(FLOOR_MS, Math.max(0, Date.now() - deviceMs));
+}
+let ftDevice = "";
+let ftReady: Promise<void> | null = null;
+let ftSavedAt = 0;
+const FT_KEY = "fieldtimes";
+/** The cts of the deletions a person made (this device's unsent ones and the ones downloaded), known once opened. */
+const personDeletes = new Set<string>();
+/** Review L3: the store has not answered yet (a slow first read): the id in use is for this run only and nothing is
+ *  written, so a stored id and clock are never replaced by a guess. */
+let ftWaiting = false;
+/** This device's id and what it knows of the server's time, kept on the device (not per account, never sent anywhere
+ *  but inside encrypted records). Read once; a store that does not answer in time gives an id for this run only, and
+ *  what it answers later is taken then (review L3: a slow read used to write a new id over the stored one, with no clock). */
+function timesReady(): Promise<void> {
+  return ftReady ??= (async () => {
+    type Saved = { dev?: unknown; clock?: unknown } | undefined;
+    const take = (got: Saved) => {
+      if (typeof got?.dev === "string" && /^[a-z0-9]{6,20}$/.test(got.dev)) ftDevice = got.dev;
+      if (got?.clock && fieldClock.dump() === null) fieldClock.load(got.clock);
+    };
+    const LATE = Symbol("late");
+    let read: Promise<Saved> | null = null;
+    try {
+      read = idb().then((db) => new Promise<Saved>((res, rej) => { const q = db.transaction("kv").objectStore("kv").get(FT_KEY); q.onsuccess = () => res(q.result as Saved); q.onerror = () => rej(q.error); }));
+      const got = await Promise.race([read, new Promise<typeof LATE>((res) => setTimeout(() => res(LATE), 1500))]);
+      if (got === LATE) {
+        ftDevice = newDeviceId();
+        ftWaiting = true;
+        void read.then((late) => { ftWaiting = false; const stored = typeof late?.dev === "string"; take(late); if (!stored) saveTimes(true); }, () => { ftWaiting = false; });
+        return;
+      }
+      take(got);
+    } catch { /* no store: an id for this run */ }
+    if (!ftDevice) { ftDevice = newDeviceId(); saveTimes(true); }
+  })();
+}
+function saveTimes(now = false) {
+  if (!ftDevice || ftWaiting || (!now && Date.now() - ftSavedAt < 60_000 && Date.now() >= ftSavedAt)) return;
+  ftSavedAt = Date.now();
+  const val = { dev: ftDevice, clock: fieldClock.dump() };
+  void idb().then((db) => { db.transaction("kv", "readwrite").objectStore("kv").put(val, FT_KEY); }).catch(() => {});
+}
+/** The answer to an upload carries the server's own time for it. */
+function noteUpload(list: { updated_at: string | null }[]) {
+  let newest = 0;
+  for (const r of list) { const t = r.updated_at ? Date.parse(r.updated_at) : NaN; if (t > newest) newest = t; }
+  if (!newest) return;
+  fieldClock.took(newest);
+  saveTimes();
+}
+/** No time in a copy the server holds counts as later than this (it was written before the server took it). */
+const uploadCap = (r: Row): number | undefined => { const t = r.updated_at ? Date.parse(r.updated_at) : NaN; return Number.isFinite(t) ? t + SKEW_MS : undefined; };
+/** No change made since the copy the server took at `at` counts as older than this. */
+const floorOf = (at: string | null): number | undefined => { const t = at ? Date.parse(at) : NaN; return Number.isFinite(t) ? t - FLOOR_MS : undefined; };
+/** The change times must never cost a record or an edit: if this code throws, the caller goes on as 1.88 would (the
+ *  record opens as it is stored, the edit is saved and merged without times). */
+function safely<T>(f: () => T): T | null {
+  try { return f(); } catch (e) { console.warn(`vault: change times skipped (${String((e as Error)?.message || e).slice(0, 120)})`); return null; }
+}
+/** decryptRow: a timed record's change times leave its data (the app never sees them); a person's delete is noted. */
+function openTimes<P extends { kind: Kind; data: unknown }>(r: Row, p: P): P {
+  void timesReady();
+  return safely(() => {
+    if ((p.kind as string) === "_deleted") { if (r.workspace_id === null && deleteTime(p)) personDeletes.add(r.ct); return p; }
+    if (!timedKind(p.kind, r.workspace_id)) return p;
+    const s = splitTimes(p.data);
+    if (!s.times) return p;
+    setTimes(s.data, s.times);
+    return { ...p, data: s.data };
+  }) ?? p;
+}
+/** put: the times of an edit made at `at` on the copy on screen (`existing`; none: new here, or `back` after a delete;
+ *  `reset`: a Reset's change, made at `reset.made` and belonging to `at`). */
+async function timeEdit(existing: Doc | undefined, data: unknown, at: number, back: boolean, reset?: { made: number }): Promise<Times> {
+  await timesReady();
+  const times = stampEdit(existing ? { data: existing.data, times: timesOf(existing.data) } : null, data, at, back, reset);
+  setTimes(data, times);
+  return times;
+}
+/** A person's delete in a deletion's sealed copy, or null (PS's own delete, an older build's, or not readable now). */
+async function openDelete(r: Row): Promise<{ at: number; d: string } | null> {
+  const key = r.workspace_id ? WKS.get(r.workspace_id) : VK;
+  if (!key || !r.deleted) return null;
+  try { return deleteTime(await C.decryptJson<unknown>(key, r.ct, C.aad.record(r.id, r.workspace_id))); } catch { return null; }
+}
+/**
+ * pullRecords: the server's copy `remote` of a record this device has an unsent change of, where one of the two is a
+ * deletion and the other an edit. `base`: the server's copy this device had (the one its change was made on). True when
+ * the edit is the newer one and this settled it: this device's unsent edit stays and will go up over the deletion (the
+ * record comes back everywhere with that edit), or this device's unsent delete is dropped and the server's edited copy
+ * is taken. False for everything else (the delete is newer or as new, a time is missing on either side, PS made the
+ * delete itself): the caller goes on exactly as 1.88 did, where the delete wins.
+ */
+async function deleteByTime(remote: Row, base: Row | undefined, active: () => boolean): Promise<boolean> {
+  const fits = (m: Row | undefined): m is Row => !!m && m.deleted !== remote.deleted && m.updated_at !== null && m.updated_at !== remote.updated_at
+    && !!base && !base.deleted && base.updated_at === m.updated_at && remote.workspace_id === null && (remote.deleted || personDeletes.has(m.ct));
+  if (!fits(outbox.get(remote.id))) return false;
+  await timesReady();
+  let settled = false;
+  // In the record's own lane, as a merge is: a put or a delete of it never overlaps this.
+  await putLane.run(remote.id, async () => {
+    const mine = outbox.get(remote.id);
+    const current = () => active() && rows.get(remote.id) === base && outbox.get(remote.id) === mine;
+    if (!fits(mine) || !base || !current()) return;
+    try {
+      const o = await decryptRow(base, false, current);
+      if (!current() || !o || !timedKind(o.kind, o.ws)) return;
+      const floor = floorOf(base.updated_at), from: Copy = { data: o.data, times: timesOf(o.data) };
+      if (remote.deleted) {
+        // Another device deleted it; this device edited it meanwhile.
+        const gone = await openDelete(remote);
+        if (!current() || !gone) return;
+        const a = await decryptRow(mine, false, current);
+        if (!current() || !a || a.kind !== o.kind) return;
+        if (!editNewerThanDelete(from, { data: a.data, times: timesOf(a.data), cap: fieldClock.cap() }, { at: gone.at, cap: uploadCap(remote) }, floor)) return;
+        outbox.set(remote.id, { ...mine, updated_at: remote.updated_at });   // now made on the deletion: it goes up over it
+      } else {
+        // This device deleted it; another device edited it meanwhile.
+        const gone = await openDelete(mine);
+        if (!current() || !gone) return;
+        const b = await decryptRow(remote, false, current);
+        if (!current() || !b || b.kind !== o.kind) return;
+        if (!editNewerThanDelete(from, { data: b.data, times: timesOf(b.data), cap: uploadCap(remote) }, { at: gone.at, cap: fieldClock.cap() }, floor)) return;
+        outbox.delete(remote.id); held.delete(remote.id); personDeletes.delete(mine.ct);
+      }
+      rows.set(remote.id, remote);
+      settled = true;
+    } catch { /* not judged: the 1.88 path decides */ }
+  });
+  return settled;
+}
+
+// ---------- PS 1.89 import189: a backup adds only what the server never had ----------
+// localfirst.ts importBackup asks importCheck which records it may add and adds each with addFromBackup. Such a record is
+// the backup's copy (IMPORT_BASE), so it goes up insert only (flush) and every conflict with the server is decided in
+// one place, settleImport, by the merge every change goes through (core/fieldtimes.ts). No flag rides on the outbox.
+
+/** Of a backup's records missing from this list, the ones it may add: no copy and no deletion of the id on this device (a
+ *  deletion waiting to go up included), and none on the server, asked now for ids only (100 a request). `known`: those
+ *  the server has (a live record or a deletion marker). Throws the existing words when it cannot be asked. */
+export async function importCheck(ids: string[], current: () => boolean): Promise<{ add: Set<string>; known: Set<string> }> {
+  const changed = () => { if (!current()) throw new Error("Vault changed."); };
+  changed();
+  const known = new Set(ids.filter((id) => rows.has(id)));
+  const ask = [...new Set(ids.filter((id) => !rows.has(id) && !outbox.has(id) && !snap.docs.has(id)))];
+  if (ask.length) {
+    if (!navigator.onLine) throw new Error("Offline");
+    const s = await ensureSession();
+    changed();
+    if (s !== "ok") throw new Error(s === "offline" ? "Offline" : SIGNED_OUT);
+    for (let i = 0; i < ask.length; i += 100) {
+      const { data, error } = await sb.from("records").select("id").in("id", ask.slice(i, i + 100));
+      changed();
+      if (error) throw isNetworkError(error) ? new Error("Offline") : error;
+      for (const r of (data || []) as { id: string }[]) known.add(r.id);
+    }
+  }
+  return { add: new Set(ask.filter((id) => !known.has(id))), known };
+}
+
+/** Adds a backup's record to this owner vault as the backup's copy (IMPORT_BASE): in the record's own lane, and only if
+ *  nothing of that id is on this device by then. False: nothing was written. */
+export async function addFromBackup(kind: Kind, data: unknown, id: string, current: () => boolean): Promise<boolean> {
+  const owner = meta;
+  const ok = () => current() && !!owner && meta === owner && !shut.has(owner) && snap.status === "unlocked" && !owner.local
+    && !snap.docs.has(id) && !rows.has(id) && !outbox.has(id) && !writes.busyWith(id);
+  if (!ok() || !VK) return false;
+  if (!OWNER_KINDS.has(kind) && !(kind === "doc" || (kind === "project" && !!(data as { clientWs?: string })?.clientWs))) return false;   // as put: no workspace
+  const added = await track(putLane.run(id, async () => {
+    if (!ok() || !VK) return false;
+    const out = kind === "todo" ? writeDailyPriority(data) : data;
+    // A new record carries no change time (core/fieldtimes.ts): every change made on it, here or elsewhere, is newer.
+    const times = timedKind(kind, null) ? await timeEdit(undefined, out, fieldClock.now(), false).catch(() => null) : null;
+    const ct = await C.encryptJson(VK, { kind, data: times ? joinTimes(out, times, ftDevice) : out }, C.aad.record(id, null));
+    if (!ok()) return false;
+    const row: Row = { id, workspace_id: null, author_id: owner!.userId, ct, deleted: false, updated_at: IMPORT_BASE };
+    rows.set(id, row);   // the copy a change of it is made on, until the server's copy replaces it
+    outbox.set(id, { ...row });
+    const docsMap = new Map(snap.docs);
+    docsMap.set(id, { id, ws: null, kind, data: out, author: row.author_id, updatedAt: null, pending: true });
+    emit({ docs: docsMap, pendingCount: outbox.size });
+    return true;
+  }));
+  if (!added || !current()) return added;
+  await persist(owner!.userId, current);
+  scheduleFlush();
+  return true;
+}
+
+/** PS 1.89 import189 (review 2, Medium 3): records of a backup that this account already has, with their sealed change
+ *  times (core/backup.ts newerInBackup). Each is compared with the live server record, asked now: where the backup's
+ *  times prove a field newer, that field goes up as an ordinary change made on the server's copy, carrying the backup's
+ *  time (so a later change on another device still wins over it). A deletion there stands; a record with a change still
+ *  waiting here, or none on the server, stays as it is. Returns the ids it changed. */
+export async function importNewer(list: { id: string; kind: string; data: unknown; times: Times | null }[], current: () => boolean): Promise<Set<string>> {
+  const done = new Set<string>(), owner = meta;
+  const want = new Map(list.filter((r) => timedKind(r.kind, null) && r.times?.ok && Object.keys(r.times.t).length && !outbox.has(r.id)).map((r) => [r.id, r]));
+  if (!want.size || !owner || owner.local) return done;
+  const ok = (id: string) => current() && meta === owner && !shut.has(owner) && !outbox.has(id) && !writes.busyWith(id);
+  if (await ensureSession() !== "ok" || !current()) return done;
+  await timesReady();
+  const ids = [...want.keys()];
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await sb.from("records").select("id, workspace_id, author_id, ct, deleted, updated_at").in("id", ids.slice(i, i + 100));
+    if (!current()) return done;
+    if (error) throw error;
+    for (const r of (data || []) as Row[]) {
+      const f = want.get(r.id);
+      if (!f || r.deleted || r.workspace_id !== null || !r.updated_at) continue;   // a deletion stands
+      await putLane.run(r.id, async () => {
+        if (!ok(r.id) || !VK) return;
+        const b = await decryptRow(r, false, current);
+        if (!b || b.kind !== f.kind || !ok(r.id)) return;
+        const m = newerInBackup(f, { data: b.data, times: timesOf(b.data), at: Date.parse(r.updated_at!) }, fieldClock.cap() ?? fieldClock.now() + SKEW_MS);
+        if (!m) return;
+        const out = f.kind === "todo" ? writeDailyPriority(m.data) : m.data;
+        setTimes(out, m.times);
+        const ct = await C.encryptJson(VK, { kind: f.kind, data: joinTimes(out, m.times, ftDevice) }, C.aad.record(r.id, null));
+        if (!ok(r.id)) return;
+        rows.set(r.id, r);   // the server's copy this change is made on (as a download of it would)
+        outbox.set(r.id, { id: r.id, workspace_id: null, author_id: r.author_id, ct, deleted: false, updated_at: r.updated_at });
+        const docsMap = new Map(snap.docs);
+        docsMap.set(r.id, { id: r.id, ws: null, kind: f.kind as Kind, data: out, author: r.author_id, updatedAt: r.updated_at, pending: true });
+        emit({ docs: docsMap, pendingCount: outbox.size });
+        done.add(r.id);
+      });
+    }
+  }
+  if (done.size && current()) { await persist(owner.userId, current); scheduleFlush(); }
+  return done;
+}
+
+/**
+ * The server holds `remote` (a copy or a deletion marker) of a record a backup added here that has not gone up (a
+ * download brought it, or the insert only upload was declined). The backup's copy is older than anything there, so the
+ * server's copy stands, a deletion included. What the person changed in the imported copy meanwhile is kept as any
+ * change is (editedImport). Decided in the record's own lane and applied in one step, only to the entry it looked at
+ * and only while no write of the record is on its way (a newer change is decided the next time, by itself).
+ */
+async function settleImport(remote: Row, active: () => boolean): Promise<void> {
+  const id = remote.id;
+  await putLane.run(id, async () => {
+    const mine = outbox.get(id), base = rows.get(id);
+    const current = () => active() && outbox.get(id) === mine && rows.get(id) === base && !writes.busyWith(id);
+    if (!mine || mine.updated_at !== IMPORT_BASE || !current()) return;
+    let keep: Row | null = null;   // what still goes up, made on the server's copy; null: the server's copy stands
+    try {
+      if (mine.ct === remote.ct) keep = null;   // its own upload landed (the answer was lost)
+      else if (mine.sent?.includes(remote.ct)) keep = { ...mine, updated_at: remote.updated_at, ...sentAfterOwn(mine, remote.ct) };   // an earlier copy of its own landed
+      else if (base?.updated_at === IMPORT_BASE && base.ct !== mine.ct) keep = await editedImport(mine, base, remote, current);
+    } catch { return; }   // not decided now: the next upload tries again
+    if (!current()) return;
+    const shown = await decryptRow(keep ?? remote, false, current);   // null for a deletion
+    if (!current()) return;
+    if (keep) outbox.set(id, keep); else { outbox.delete(id); held.delete(id); }
+    rows.set(id, remote);
+    recordsNeedRebuild = true;
+    const docsMap = new Map(snap.docs);
+    if (shown) docsMap.set(id, { ...shown, pending: !!keep }); else docsMap.delete(id);
+    emit({ docs: docsMap, pendingCount: outbox.size });
+  });
+}
+/** settleImport: the person changed the imported copy (`mine`, made on the backup's copy `base`) before the server's copy
+ *  `remote` was known here. Returns what goes up over it, made on it, or null when nothing of the person's is newer: both
+ *  copies are merged field by field from the backup's copy (as mergeInto), and a deletion against an edit goes by when
+ *  each was made, the deletion winning without a person's time on it (as deleteByTime). */
+async function editedImport(mine: Row, base: Row, remote: Row, current: () => boolean): Promise<Row | null> {
+  await timesReady();
+  const o = await decryptRow(base, false, current);
+  if (!current() || !o) throw new Error("not readable");
+  const from: Copy = { data: o.data, times: timesOf(o.data) };
+  const up = (ct: string): Row => ({ id: mine.id, workspace_id: mine.workspace_id, author_id: mine.author_id, ct, deleted: mine.deleted, updated_at: remote.updated_at });
+  if (mine.deleted && remote.deleted) return null;
+  const a = mine.deleted ? null : await decryptRow(mine, false, current), b = remote.deleted ? null : await decryptRow(remote, false, current);
+  if (!current() || (!mine.deleted && !a) || (!remote.deleted && !b) || (a ?? b)!.kind !== o.kind) throw new Error("not readable");
+  if (mine.deleted || remote.deleted) {
+    const gone = await openDelete(mine.deleted ? mine : remote);
+    if (!current()) throw new Error("not readable");
+    const edit = a ? { data: a.data, times: timesOf(a.data), cap: fieldClock.cap() } : { data: b!.data, times: timesOf(b!.data), cap: uploadCap(remote) };
+    const editWins = !!gone && safely(() => editNewerThanDelete(from, edit, { at: gone.at, cap: mine.deleted ? fieldClock.cap() : uploadCap(remote) }, undefined)) === true;
+    return mine.deleted === editWins ? null : up(mine.ct);   // the person's deletion over an older edit, or their newer edit over a deletion
+  }
+  const kind = o.kind, fn = mergers.get(kind);
+  let data: unknown, times: Times | null = null;
+  if (fn) data = fn(a!.data, b!.data, kind === "settings" ? o.data : undefined);
+  else {
+    const m = timedKind(kind, null) ? safely(() => mergeTimed(kind, from, { data: a!.data, times: timesOf(a!.data), cap: fieldClock.cap() }, { data: b!.data, times: timesOf(b!.data), cap: uploadCap(remote) }, undefined, ftDevice)) : null;
+    if (m?.byTime && m.nothingMine) return null;
+    if (m) { data = m.data; times = m.times; } else data = mergeRecordEdit(kind, o.data, a!.data, b!.data);
+  }
+  if (kind === "todo") data = writeDailyPriority(data);
+  if (times) setTimes(data, times);
+  return up(await C.encryptJson(VK!, { kind, data: times ? joinTimes(data, times, ftDevice) : data }, C.aad.record(mine.id, null)));
+}
+/** flush: the server declined these backup records (it holds those ids): its copies, each decided by settleImport. */
+async function settleDeclined(ids: string[], current: () => boolean): Promise<void> {
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await sb.from("records").select("id, workspace_id, author_id, ct, deleted, updated_at").in("id", ids.slice(i, i + 100));
+    if (!current()) return;
+    if (error) throw error;
+    for (const r of (data || []) as Row[]) { await settleImport(r, current); if (!current()) return; }
+  }
 }
 
 type PullRun = {
@@ -2127,11 +3057,18 @@ async function pullNow(run: PullRun, finishBeforeInbox: () => void) {
     if ((account.red || (account.primary && mailOnSnap(snap))) && (fresh(p.i, seen.i) || inboxRetry)) {
       inboxRetry = false;
       run.readingInbox = true;
-      const r = await pullInbox(current);
-      if (!current()) return;
-      run.readingInbox = false;
-      inboxChanged = r.changed;
-      if (r.ok) seen.i = p.i ?? undefined;
+      // Review High 7: an inbox read that was started is incomplete until it ends well. A failed list or package fetch
+      // (ok: false) or a throw marks it to be read again, so the phone's check says retry (gos/pulsedone.ts).
+      let complete = false;
+      try {
+        const r = await pullInbox(current);
+        if (!current()) return;
+        run.readingInbox = false;
+        inboxChanged = r.changed;
+        if (r.ok) { seen.i = p.i ?? undefined; complete = true; }
+      } finally {
+        if (!complete && current()) inboxRetry = true;
+      }
     }
     account.lastSync = new Date().toISOString();
     await persist(undefined, current);
@@ -2505,6 +3442,7 @@ function pace(): number {
 }
 /** A paced pull: does nothing until the next one is due (PS's own 20 s nudge lands here). */
 export function nudge() {
+  linkTick();   // PS 1.89 link: PS's own 20 s nudge still runs when a hidden page's timers are slowed
   const active = accountPull();
   if (snap.status !== "unlocked" || (active?.running && !pullStuck(active))) return;
   if (localOnly()) { if (outbox.size) void flush(); return; }
@@ -2517,6 +3455,10 @@ function onActivity() { lastActivity = Date.now(); }
 function onOnline() { invalidateRecordRead(); emit({ online: true }); void runSync(); }
 function onOffline() { emit({ online: false }); }
 function onVisible() { if (document.visibilityState === "visible") { checkAutoLock(); void sync(); void phoneCheck(); } }
+function onLinkVisible() { if (document.visibilityState === "visible") linkKick("visible"); }   // PS 1.89 link: the app came to the front
+function onLinkNet() { linkKick("net"); }   // PS 1.89 link: the network changed (Wi-Fi to mobile data, a VPN reconnect)
+type LinkConn = { addEventListener?: (e: string, f: () => void) => void; removeEventListener?: (e: string, f: () => void) => void };
+const linkConn = (): LinkConn | undefined => (navigator as Navigator & { connection?: LinkConn }).connection;
 
 export function autoLockMinutes(): number {
   const s = docs<{ autoLockMin?: number }>("settings")[0];
@@ -2555,6 +3497,7 @@ function startRealtime() {
 }
 /** PS after the Mac wakes (or a long freeze): a fresh Realtime connection and a sync now. */
 export function reconnect() {
+  linkKick("wake");   // PS 1.89 link: every account (the link engine proves the socket and mends it by itself)
   if (snap.status !== "unlocked") return;
   // PS 1.88 (offline1): every account catches up at once after a wake (the other devices' changes, then this one's
   // outbox), not only one with a Realtime channel; the rest used to wait for the next paced look.
@@ -2615,15 +3558,17 @@ export function setSecondChannel(on: boolean, isSecondary = false) {
   if (secondCh) return;
   // One channel per topic: the live poke listener (listenFitPoke) is replaced by this one, which pulls on every poke.
   if (fitCh) { void sb.removeChannel(fitCh); fitCh = null; }
-  const channel = sb.channel(`second:${meta.userId}`, { config: { private: true, broadcast: { self: false } } });
+  const channel = sb.channel(`second:${meta.userId}`, { config: { private: true, broadcast: { self: false, ack: true } } });   // PS 1.89 link: ack, so a send proves the channel carries
+  linkChannelMade(true);
   secondCh = channel
+    .on("broadcast", { event: "link" }, (m) => { if (secondCh === channel) linkHeard(m.payload); })   // PS 1.89 link
     .on("broadcast", { event: "screen-signal" }, (m) => { void hearScreenSignal(channel, m.payload).catch(() => {}); })
     .on("broadcast", { event: "poke" }, (m) => {
       onRemoteChange();
       const k = String((m.payload as { k?: unknown } | undefined)?.k ?? "");
       pokeListeners.forEach((f) => f(k));
     })
-    .subscribe();
+    .subscribe((status) => { if (secondCh === channel) linkChannel(status); });   // PS 1.89 link: only the current channel reports
 }
 export function onSecondPoke(f: (k: string) => void) { pokeListeners.add(f); return () => { pokeListeners.delete(f); }; }
 /** Save what is waiting, then tell the other Macs to look. */
@@ -2649,9 +3594,12 @@ let fitPokeTimer: number | null = null;
 /** Listen for the other devices' Fitness pokes (idempotent; kept until the vault locks, an idle channel costs nothing). */
 export function listenFitPoke() {
   if (fitCh || secondCh || !meta || meta.local || snap.status !== "unlocked") return;   // secondCh already pulls on every poke
-  fitCh = sb.channel(`second:${meta.userId}`, { config: { private: true, broadcast: { self: false } } })
+  const channel = sb.channel(`second:${meta.userId}`, { config: { private: true, broadcast: { self: false, ack: true } } });   // PS 1.89 link: ack, so a send proves the channel carries
+  linkChannelMade(true);
+  fitCh = channel
     .on("broadcast", { event: "poke" }, (m) => { if (LIVE_POKES.has(String((m.payload as { k?: unknown } | undefined)?.k ?? ""))) onRemoteChange(); })
-    .subscribe();
+    .on("broadcast", { event: "link" }, (m) => { if (fitCh === channel) linkHeard(m.payload); })   // PS 1.89 link
+    .subscribe((status) => { if (fitCh === channel) linkChannel(status); });   // PS 1.89 link: only the current channel reports
 }
 let pokeWhat = new Set<string>();
 // V1.59 (gos-island-159, the developer: "the notifications are laggy"): a card change made here (a finished chat or an AI message
@@ -2662,6 +3610,7 @@ let cardPokeWanted = false;
 /** Ask for a {k: "card"} poke after the next save reaches the server (see above). */
 export function pokeCardsAfterSave() { cardPokeWanted = true; }
 function pokeSaved(kinds: Set<string>) {
+  linkSaved(kinds);   // PS 1.89 link: one tiny "look now" to the owner's other devices, whatever was saved
   const list = [...kinds];
   const fit = list.some((k) => pokeKinds.has(k)), pl = list.some((k) => phonePokeKinds.has(k));
   const card = cardPokeWanted || kinds.has("meetfire") || kinds.has("meetdismiss");
@@ -2686,6 +3635,9 @@ const LISTEN_FROM_UNLOCK = import.meta.env.MODE === "ps" || import.meta.env.MODE
 function startLoops() {
   stopLoops();
   startRealtime();
+  // PS 1.89 link: every owner of a synced account, on every device (the website too), so a change lands within seconds
+  // and a broken link is seen. The engine starts first, so it hears the channel join.
+  if (snap.role === "owner" && meta && !meta.local) { startLink(linkPort()); listenFitPoke(); }
   if (LISTEN_FROM_UNLOCK && snap.role === "owner") listenFitPoke();   // V1.57: the phone layout pokes (see pokeSaved)
   timers.push(window.setInterval(nudge, 5_000));   // only checks whether a pull is due; no network unless it is
   timers.push(window.setInterval(checkAutoLock, 20_000));
@@ -2693,8 +3645,13 @@ function startLoops() {
   window.addEventListener("online", onOnline);
   window.addEventListener("offline", onOffline);
   document.addEventListener("visibilitychange", onVisible);
+  document.addEventListener("visibilitychange", onLinkVisible);   // PS 1.89 link
+  linkConn()?.addEventListener?.("change", onLinkNet);
 }
 function stopLoops() {
+  stopLink(); linkNoLogin = false;   // PS 1.89 link
+  document.removeEventListener("visibilitychange", onLinkVisible);
+  linkConn()?.removeEventListener?.("change", onLinkNet);
   if (rtChannel) stopRealtime();
   setSecondChannel(false);
   if (fitCh) { void sb.removeChannel(fitCh); fitCh = null; }
@@ -2889,6 +3846,18 @@ export function __mirrorLoad(unlocked: boolean, list: Doc[], lastSync: string | 
 
 // Owner can open a sealed Fireflies style payload pasted by hand (no server involved).
 export function isOwner() { return snap.role === "owner"; }
+
+/** PS 1.89 keep189 (Astra r5 7): this unlock's own id, new at every unlock (the same account opened again gets a new
+ *  one), null while locked. The 1.87 backup offer carries it from the main page's ask to the Mac and back (src/carry187.ts,
+ *  core/carry.ts), so only the unlock that asked can take that offer or have it counted as offered. */
+const unlockIds = new WeakMap<Meta, string>();
+export function unlockToken(): string | null {
+  const m = meta;
+  if (!m || snap.status !== "unlocked") return null;
+  let t = unlockIds.get(m);
+  if (!t) { t = uid(); unlockIds.set(m, t); }
+  return t;
+}
 
 // ---------- encrypted files (blobs) ----------
 // Bytes are encrypted with the project's key (workspace key, or the vault key for a hidden

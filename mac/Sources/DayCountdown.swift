@@ -191,6 +191,13 @@ final class DayCardWindow {
   private var answered: [String: Date] = [:]
   private let test = ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil
   var isOpen: Bool { m.open }
+  /// PS 1.90 (DayCardSpaceCore.swift): the island's every desktop watchdog for the card's window, the screen it was placed
+  /// on, and the island's Dock state last seen.
+  private var rejoin = IslandRejoinCore()
+  private var rejoinCheck: DispatchWorkItem?
+  private var placedOn: CGRect?
+  private var seenPresence: IslandPlace.Presence?
+  private var watching = false
 
   /// From the page ({type:"dayCard", card}). The page sends it again each minute; the same card changes nothing.
   func fromPage(_ v: Any?) {
@@ -228,7 +235,9 @@ final class DayCardWindow {
   private func screenFrame() -> CGRect { (NSScreen.main ?? NSScreen.screens.first)?.frame ?? CGRect(x: 0, y: 0, width: 1440, height: 900) }
 
   /// Where the window goes: hanging below the island (or above it when it sits low), or from the stand-in at the top of the screen.
-  private func frame(standIn: Bool) -> NSRect {
+  private func frame(standIn: Bool) -> NSRect { placement(standIn: standIn).frame }
+  /// The frame and the screen it is worked out on (kept as placedOn, so a screen change can tell that screen went or moved).
+  private func placement(standIn: Bool) -> (frame: NSRect, screen: CGRect) {
     let extra = standIn ? CGFloat(DayCore.standInH) + DayCardView.gap : 0
     let noteHeight: CGFloat = m.card?.note == nil ? 0 : 46
     let W = DayCardView.w + 2 * DayCardView.pad, H = DayCardView.h + noteHeight + extra + 2 * DayCardView.pad
@@ -237,10 +246,25 @@ final class DayCardWindow {
       x = max(a.screen.minX, min(x, a.screen.maxX - W))
       var y = a.shape.minY - 8 + DayCardView.pad - H
       if y < a.screen.minY { y = a.shape.maxY + 8 - DayCardView.pad }
-      return NSRect(x: x, y: y, width: W, height: H).integral
+      return (NSRect(x: x, y: y, width: W, height: H).integral, a.screen)
     }
     let s = screenFrame()
-    return NSRect(x: s.midX - W / 2, y: s.maxY - 3 + DayCardView.pad - H, width: W, height: H).integral   // the stand-in's top 3 pt below the top of the screen
+    return (NSRect(x: s.midX - W / 2, y: s.maxY - 3 + DayCardView.pad - H, width: W, height: H).integral, s)   // the stand-in's top 3 pt below the top of the screen
+  }
+
+  /// The card's window: also made again when macOS no longer keeps the old one on every desktop (rebuildPanel).
+  private func makePanel() -> IslandPanel {
+    let p = IslandPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    p.isOpaque = false
+    p.backgroundColor = .clear
+    p.hasShadow = false
+    p.hidesOnDeactivate = false
+    p.isReleasedWhenClosed = false
+    p.collectionBehavior = IslandPlace.spaces
+    p.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 2)
+    p.contentView = IslandHost(rootView: DayCardView(m: m, answer: { [weak self] in self?.answer($0) }))
+    if test { p.alphaValue = 0 }
+    return p
   }
 
   private func show(_ c: DayCard) {
@@ -248,19 +272,8 @@ final class DayCardWindow {
     standInAway?.cancel(); standInAway = nil
     let real = Island.shared.timerAnchor() != nil
     let standIn = DayCore.needsStandIn(islandOnScreen: real)
-    if win == nil {
-      let p = IslandPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-      p.isOpaque = false
-      p.backgroundColor = .clear
-      p.hasShadow = false
-      p.hidesOnDeactivate = false
-      p.isReleasedWhenClosed = false
-      p.collectionBehavior = IslandPlace.spaces
-      p.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 2)
-      p.contentView = IslandHost(rootView: DayCardView(m: m, answer: { [weak self] in self?.answer($0) }))
-      if test { p.alphaValue = 0 }
-      win = p
-    }
+    if win == nil { win = makePanel() }
+    watch()
     guard let w = win else { return }
     if let a = Island.shared.timerAnchor() { w.level = a.panel.level }
     let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -268,8 +281,14 @@ final class DayCardWindow {
     m.card = c
     m.standIn = standIn
     if !wasOpen { m.open = false; m.standInShown = false }
-    w.setFrame(frame(standIn: standIn), display: true)
+    let place = placement(standIn: standIn)
+    w.setFrame(place.frame, display: true)
+    placedOn = place.screen
+    // PS 1.90: ordered in fresh, it joins every desktop again first (the same window is kept for the life of PS).
+    if !w.isVisible { w.collectionBehavior = []; w.collectionBehavior = IslandPlace.spaces }
     w.orderFrontRegardless()
+    rejoin.shown(now: Date().timeIntervalSince1970)   // macOS gets its moment before the every desktop check judges it
+    seenPresence = Island.shared.presence
     psLog("PS day countdown: card \(c.kind.rawValue)\(standIn ? " (stand-in island)" : "")")
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
@@ -287,15 +306,106 @@ final class DayCardWindow {
         self.standInAway = away
         DispatchQueue.main.asyncAfter(deadline: .now() + DayCore.standInStays + (calm ? 0 : 0.22), execute: away)
       }
+      self.followSpace("shown")   // PS 1.90: open now; looked at again once macOS has had its moment
     }
     startEsc()
   }
 
   /// The island moved or changed size: the card stays just below it.
   func follow() {
+    // PS 1.90: the island stepped out of the Dock for a full screen app, or back in (it put its own window back then).
+    if m.open, seenPresence != nil, seenPresence != Island.shared.presence { followSpace("island moved over or off a full screen app") }
     guard m.open, !m.standIn, let w = win, Island.shared.timerAnchor() != nil else { return }
-    let f = frame(standIn: false)
-    if w.frame != f { w.setFrame(f, display: true) }
+    let p = placement(standIn: false)
+    if w.frame != p.frame { w.setFrame(p.frame, display: true) }
+    placedOn = p.screen
+  }
+
+  // ---------- every desktop and every screen (PS 1.90, DayCardSpaceCore.swift) ----------
+  /// Desktop, screen, wake and unlock notices. Only looked at while a card is open; registered once, with the first card.
+  private func watch() {
+    guard !watching else { return }
+    watching = true
+    let ws = NSWorkspace.shared.notificationCenter
+    ws.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.placeAgain(); self?.followSpace("desktop change")
+    }
+    NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.placeAgain(); self?.followSpace("screens changed")
+    }
+    ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.followSpaceSoon("screens woke") }
+    DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+      self?.followSpaceSoon("unlock")
+    }
+  }
+  /// The open card after a desktop or screen change: below the real island wherever it is now, or, when it hangs from the
+  /// stand-in's place (or the island went), the same place on the screen in use when its own screen went or moved.
+  private func placeAgain() {
+    guard let w = win else { return }
+    let p = placement(standIn: m.standIn)
+    guard let f = DayCardSpaceCore.placeAgain(open: m.open, closing: closing != nil, standIn: m.standIn, anchored: Island.shared.timerAnchor() != nil,
+                                              current: w.frame, target: p.frame, placedOn: placedOn, screens: NSScreen.screens.map(\.frame)) else { return }
+    w.setFrame(f, display: true)
+    placedOn = p.screen
+  }
+  /// Cheap check (IslandRejoinCore, the island's own): only when the open card shows but is missing from the desktop in
+  /// front is it put back, once; still missing a moment later, it gets a new window, a few an hour at most. It looks again
+  /// by itself until it is back. Nothing while the card is closed, held, closing, or under Sentry, Sleep mode or the lock
+  /// screen. Never answers, snoozes, closes or reopens a card, and never changes what it says.
+  private func followSpace(_ why: String) {
+    guard let w = win else { return }
+    let now = Date().timeIntervalSince1970
+    let held = DayCore.held(sentry: Sentry.shared.engaged, sleepScreen: SleepScreen.shared.isUp), locked = MacState.locked()
+    let presence = Island.shared.presence
+    let shown = DayCardSpaceCore.watched(open: m.open, windowVisible: w.isVisible, closing: closing != nil)
+    if DayCardSpaceCore.nudge(presenceChanged: seenPresence != nil && seenPresence != presence, watched: shown, onActiveSpace: w.isOnActiveSpace,
+                              paused: DayCardSpaceCore.paused(held: held, locked: locked)) {
+      joinAllSpaces(w)
+      rejoin.shown(now: now)
+    }
+    if shown { seenPresence = presence }
+    let d = rejoin.step(DayCardSpaceCore.input(open: m.open, windowVisible: w.isVisible, closing: closing != nil, onActiveSpace: w.isOnActiveSpace,
+                                               held: held, locked: locked, now: now), why: why)
+    DayCardSpaceCore.lines(d.logs).forEach { psLog($0) }
+    switch d.action {
+    case .none, .wait: break
+    case .rejoin: joinAllSpaces(w)
+    case .rebuild: rebuildPanel()
+    }
+    rejoinCheck?.cancel(); rejoinCheck = nil
+    guard let wait = d.recheckIn else { return }
+    let work = DispatchWorkItem { [weak self] in self?.rejoinCheck = nil; self?.followSpace("check") }
+    rejoinCheck = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
+  }
+  /// A moment after an unlock or the screens waking: macOS puts its desktops back first.
+  private func followSpaceSoon(_ why: String) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.followSpace(why) }
+  }
+  /// The island's put back (Island.joinAllSpaces): every desktop again (cleared and set, so AppKit really tells macOS),
+  /// then, if the open card shows but is not on the desktop in front, ordered out and straight back in there. Same window,
+  /// size, place and level; it never becomes key and PS never activates.
+  private func joinAllSpaces(_ w: IslandPanel) {
+    w.collectionBehavior = []
+    w.collectionBehavior = IslandPlace.spaces
+    guard m.open, closing == nil, IslandPlace.rejoin(visible: w.isVisible, onActiveSpace: w.isOnActiveSpace, dragging: false) else { return }
+    w.orderOut(nil)
+    w.orderFrontRegardless()
+  }
+  /// The island's new window (Island.rebuildPanel): macOS stopped keeping the old one on every desktop and putting it back
+  /// did not mend that. Same card, model, place, size and level; the old one out and closed. Never in a test copy.
+  private func rebuildPanel() {
+    guard let old = win, !test, m.open, closing == nil else { return }
+    let p = makePanel()
+    p.level = old.level
+    p.setFrame(old.frame, display: false)
+    p.alphaValue = old.alphaValue
+    old.orderOut(nil)
+    old.contentView = nil
+    old.close()
+    win = p
+    rejoin.shown(now: Date().timeIntervalSince1970)
+    p.orderFrontRegardless()
   }
 
   private func answer(_ act: String) {

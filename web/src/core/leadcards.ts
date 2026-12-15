@@ -14,6 +14,7 @@
 // reminded stay keyed by thread (one card per thread) and are also honoured under the email id.
 import type { LeadCardState } from "./model";
 import { firstSentences } from "./mail.ts";
+import { QUIET_DAYS, englishAuto, leadKind, rulesKind, type KindLookup, type MailKind, type MailKindBy, type MailKindState } from "./mailkind.ts";
 
 export interface IRep {
   id?: string; threadId?: string | null; lead?: string; from?: string; fromName?: string | null; account?: string;
@@ -21,47 +22,28 @@ export interface IRep {
 }
 export interface LeadCard { id: string; key: string; email: string; rev: string; title: string; sub: string; body: string; url: string; at: string; fresh: boolean;
   /** For the Tab list's email panel (core/overlaymail.ts): the first name, the company domain and the subject on their own. */
-  name?: string; company?: string; subject?: string }
+  name?: string; company?: string; subject?: string;
+  /** PS 1.89 human or automated (core/mailkind.ts): who wrote it and who decided; check: the Mac's check is still to come;
+   *  from and opening: what that check reads (the sender and the opening already in the vault); rules: the rules' own answer. */
+  kind?: MailKind; kindBy?: MailKindBy; kindAt?: number; check?: boolean; from?: string; opening?: string; rules?: MailKind;
+  /** Review Astra H6: both identities as the feed gave them, for the client test before any cloud check (core/mailkindscan.ts):
+   *  the actual sender and the campaign's lead. Empty when the feed had none: an unknown identity keeps the email on the Mac. */
+  sender?: string; lead?: string }
+/** PS 1.89: whose list to make. mk and on: settings.mailKind and the switch (core/mailkind.ts); want: the people (as always)
+ *  or the quieter list; local: the Mac's own answers of this run. */
+export interface LeadOpts { mk?: MailKindState; on?: boolean; want?: MailKind; local?: KindLookup }
+/** The options from the settings, for every reader: `leadCards(feed, st.leadCards, now, max, kindOpts(st))`. */
+export const kindOpts = (st: { mailKind?: MailKindState; mailKindOff?: boolean } | null | undefined, extra: Partial<LeadOpts> = {}): LeadOpts =>
+  ({ mk: st?.mailKind, on: st?.mailKindOff !== true, ...extra });
 
 /** The remind picker on a lead card: as client emails, 15 minutes, 5 per wheel step, 5 minutes to 4 hours. */
 export const LEAD_REMIND = { start: 15, step: 5, min: 5, max: 240 } as const;
 const UNIBOX = "https://app.instantly.ai/app/unibox";
 const FREE = /^(gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|icloud|me|mac|aol|proton|protonmail|pm|gmx|mail|yandex|zoho)\./i;
 
-// Auto replies. The subject is only read before any "Re:" (the part after it is the developer's own subject).
-const AUTO_SUBJECT = [
-  /\bauto(matic|mated)?[\s-]*(reply|response|answer)\b/i, /\bout of (the )?office\b/i, /\bOOO\b/, /\bundeliverable\b/i,
-  /\bdelivery (status notification|failure|has failed)\b/i, /\bmail delivery (failed|subsystem)\b/i, /\breturned mail\b/i,
-  /\bthank(s| you) for (your (e-?mail|message|inquiry|enquiry)|contacting|reaching out|getting in touch|writing)\b/i,
-  /\b(away|on (vacation|holiday|leave|annual leave|pto))\b/i, /\b(ticket|request|case) (#|no\.?|number)?\s*\w*\s*(has been )?(received|created|opened)\b/i,
-];
-const AUTO_BODY = [
-  /\bthis is an? (automated|automatic|auto-generated|auto)[\s-]*(response|reply|message|e-?mail|notification)?\b/i,
-  /\bauto(matic|mated)?[\s-]*(reply|response)\b/i,
-  /\bout of (the )?office\b/i,
-  /\bon (annual|maternity|paternity|parental|medical|sick) leave\b/i,
-  /\blimited (access to|availability (on|via)) (my )?e-?mail\b/i,
-  /\b(i('m| am| will be|'ll be) (currently )?(away|travel?ling|on (vacation|holiday|leave|pto))).{0,80}\b(until|return|back|limited)\b/is,
-  /\b(will|i'll|i will) (be )?(back|return(ing)?) (in the office |to the office )?(on|from|after)\b/i,
-  /\bno longer (with|at|employed|working (at|for|with))\b/i, /\bhas left (the company|the business|the team|us|[A-Z][\w&.-]*)\b/,
-  /\bthis (mailbox|inbox|e-?mail( address)?|account) is (no longer|not) (monitored|in use|active|checked)\b/i,
-  /\b(we('ve| have)|your (e-?mail|message|request) (has been|was)) received\b/i, /\bwe('ve| have) received your\b/i,
-  /\b(get back to you|respond to you|reply to you|be in touch|respond to your (e-?mail|message|inquiry))\b.{0,40}\b(as soon as (possible|we can)|within \d+|shortly|asap|in the order)\b/is,
-  /\b(do not|don't|please don't) reply to this (e-?mail|message)\b/i,
-  /\b(ticket|case|request) \(?(#|number|no\.?|id)\s*:?\s*[\w-]*\d/i, /\b(has been|was) received and (is|will be)\b/i,
-  /\bdelivery (to the following recipient|has failed)|\baddress (couldn't|could not) be found\b|\bmessage (wasn't|was not) delivered\b/i,
-];
-const AUTO_FROM = /^(mailer-daemon|postmaster|no-?reply|do-?not-?reply|donotreply|bounce[s]?|auto-?reply|notifications?)@/i;
-
+// Auto replies: the patterns live in core/mailkind.ts now (PS 1.89), with the other rules.
 /** An auto reply, not a person: out of office, automated acknowledgements, bounces, ticket systems. */
-export function isAutoReply(r: IRep): boolean {
-  if (r.type && /auto/i.test(r.type)) return true;   // the webhook's own "auto_reply_received"
-  if (AUTO_FROM.test((r.from || r.lead || "").trim())) return true;
-  const subject = (r.subject || "").split(/\b(re|aw|fwd?|sv|antw)\s*:/i)[0] || "";
-  if (subject && AUTO_SUBJECT.some((x) => x.test(subject))) return true;
-  const body = (r.opening || "").slice(0, 600);
-  return AUTO_BODY.some((x) => x.test(body));
-}
+export function isAutoReply(r: IRep): boolean { return englishAuto(r); }
 
 /** A real reply: to one of the developer's campaigns, or in a thread he wrote in by hand (not a promo to a sending inbox). */
 export function isLeadReply(r: IRep, handThreads: Set<string>): boolean {
@@ -103,14 +85,21 @@ function companyOf(r: IRep) {
 }
 
 /** Newest human reply per thread, after `since`, not dismissed or reminded for later. Newest first. */
-export function leadCards(feed: { replies?: IRep[]; sent?: IRep[] } | null | undefined, st: LeadCardState | undefined, now = Date.now(), max = 20): LeadCard[] {
+export function leadCards(feed: { replies?: IRep[]; sent?: IRep[] } | null | undefined, st: LeadCardState | undefined, now = Date.now(), max = 20, o: LeadOpts = {}): LeadCard[] {
   if (!feed || !st?.since) return [];
   const hand = new Set((feed.sent || []).map((s) => s.threadId).filter((t): t is string => !!t));
+  // PS 1.89 (core/mailkind.ts): people as always; the quieter list holds what a machine sent, for a week.
+  const want = o.want ?? "human", on = o.on !== false;
+  const oldest = want === "auto" ? new Date(now - QUIET_DAYS * 864e5).toISOString() : "";
+  const kinds = new Map<IRep, ReturnType<typeof leadKind>>();
   // One email can be in the feed twice (the webhook's copy without a thread, the feed's with one): keep one,
   // the one with the thread, so it never makes two cards with the same id.
   const byEmail = new Map<string, IRep>();
   for (const r of feed.replies || []) {
-    if (!isLeadReply(r, hand) || isAutoReply(r) || r.at! <= st.since) continue;
+    if (!isLeadReply(r, hand) || r.at! <= st.since || (oldest && r.at! < oldest)) continue;
+    const kind = leadKind(r, o.mk, on, o.local);
+    if (kind.kind !== want || (want === "auto" && !on)) continue;   // switched off: no quieter list, as before 1.89
+    kinds.set(r, kind);
     const e = emailKey(r), was = byEmail.get(e);
     if (!was || (!was.threadId && !!r.threadId) || (!was.threadId === !r.threadId && r.at! > was.at!)) byEmail.set(e, r);
   }
@@ -121,7 +110,8 @@ export function leadCards(feed: { replies?: IRep[]; sent?: IRep[] } | null | und
     if (k && (!was || r.at! > was.at!)) newest.set(k, r);
   }
   return [...newest.entries()]
-    .filter(([k, r]) => !dismissed(st, k, emailKey(r), r.at!) && !reminding(st, k, emailKey(r), r.at!, now))
+    // A quiet email is cleared by itself only (its email id): its thread's mark belongs to the person's own replies.
+    .filter(([k, r]) => (want === "auto" ? !st.seen?.[emailKey(r)] : !dismissed(st, k, emailKey(r), r.at!)) && !reminding(st, k, emailKey(r), r.at!, now))
     .sort((a, b) => b[1].at!.localeCompare(a[1].at!))
     .slice(0, max)
     .map(([k, r]) => {
@@ -137,21 +127,52 @@ export function leadCards(feed: { replies?: IRep[]; sent?: IRep[] } | null | und
         url: r.url && /^https:\/\/app\.instantly\.ai\//.test(r.url) ? r.url : UNIBOX, at: r.at!,
         fresh: now - shownAt < 180_000,
         name: nameOf(r), company: companyOf(r), subject: (r.subject || "").trim().slice(0, 200),
+        ...kindFields(r, kinds.get(r)),
       };
     });
 }
+/** The kind a card carries, and what the Mac's check of it reads. */
+function kindFields(r: IRep, k: ReturnType<typeof leadKind> | undefined): Partial<LeadCard> {
+  if (!k) return {};
+  return { kind: k.kind, kindBy: k.kindBy, kindAt: k.kindAt, check: !k.final, from: (r.from || r.lead || "").trim().toLowerCase().slice(0, 254),
+    opening: (r.opening || "").slice(0, 600), rules: rulesKind({ from: r.from || r.lead, subject: r.subject, opening: r.opening, type: r.type }).kind,
+    sender: (r.from || "").trim().toLowerCase().slice(0, 254), lead: (r.lead || "").trim().toLowerCase().slice(0, 254) };
+}
 
-/** Dismiss, or Remind me in N minutes, on one card. Returns the new state, or null when nothing changes. */
-export function leadAnswer(st: LeadCardState, cards: LeadCard[], id: string, action: "dismiss" | number, now = Date.now()): LeadCardState | null {
+/** The oldest reply the feed still carries (its time), or undefined with none: a Dismiss mark for a reply at or after it is
+ *  still needed (leadAnswer keepFrom). The feed is the newest 100 received emails with no age limit (instantly-replies). */
+/** At most this many Dismiss marks are kept beyond the ones the feed still needs (about two per dismissed reply). */
+export const SEEN_MAX = 1000;
+export function feedFloor(feed: { replies?: IRep[] } | null | undefined): string | undefined {
+  let floor: string | undefined;
+  for (const r of feed?.replies || []) if (r.at && !Number.isNaN(Date.parse(r.at)) && (!floor || Date.parse(r.at) < Date.parse(floor))) floor = r.at;
+  return floor;
+}
+
+/** Dismiss, or Remind me in N minutes, on one card. Returns the new state, or null when nothing changes.
+ *  keepFrom: the oldest reply in the feed (feedFloor). PS 1.90 (the developer: a dismissed Instantly reply kept coming back): a Dismiss
+ *  mark is only dropped once it is over 30 days old AND older than every reply the feed still carries (a day's margin). It
+ *  used to be dropped after 30 days by the reply's time alone, while the feed still held that reply: each Dismiss of any card
+ *  then brought back every dismissed card over 30 days old. Without keepFrom no Dismiss mark is dropped. Size: over SEEN_MAX
+ *  earlier marks, the oldest of those the feed no longer needs go first (then this Dismiss adds its own); a mark still
+ *  in use is never dropped. */
+export function leadAnswer(st: LeadCardState, cards: LeadCard[], id: string, action: "dismiss" | number, now = Date.now(), keepFrom?: string): LeadCardState | null {
   // Not in the list (the feed moved on since the card was drawn): a Dismiss still holds, under the email id the card carries.
   const c = cards.find((x) => x.id === id) || (action === "dismiss" && /^n:[\w-]+$/.test(id) ? { key: id.slice(2), email: id.slice(2), at: new Date(now).toISOString() } : null);
   if (!c) return null;
-  if (action === "dismiss" && dismissed(st, c.key, c.email, c.at)) return null;   // already gone: nothing to save (egress)
-  // Old marks go (the feed only holds the newest replies): dismissed over 30 days ago, reminds a day past due.
-  const seen = Object.fromEntries(Object.entries(st.seen || {}).filter(([, at]) => Date.parse(at) > now - 30 * 864e5));
+  if (action === "dismiss" && ((c as { kind?: MailKind }).kind === "auto" && c.email ? !!st.seen?.[c.email] : dismissed(st, c.key, c.email, c.at))) return null;   // already gone: nothing to save (egress)
+  // Old marks go: dismissed replies over 30 days old that the feed no longer carries (keepFrom), reminds a day past due.
+  const floor = keepFrom ? Date.parse(keepFrom) - 864e5 : NaN;
+  const left = (at: string) => !Number.isNaN(floor) && Date.parse(at) < floor;   // its reply has left the feed
+  const marks = Object.entries(st.seen || {}).filter(([, at]) => !(left(at) && Date.parse(at) <= now - 30 * 864e5));
+  const spare = marks.filter(([, at]) => left(at)).sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
+  const drop = new Set(spare.slice(0, Math.max(0, marks.length - SEEN_MAX)).map(([k]) => k));
+  const seen = Object.fromEntries(marks.filter(([k]) => !drop.has(k)));
   const remind = Object.fromEntries(Object.entries(st.remind || {}).filter(([, v]) => Date.parse(v.at) > now - 864e5));
   // Under the thread and under the email too: the webhook's and the feed's reply time can differ for the same email.
-  const keys = [c.key, ...(c.email && c.email !== c.key ? [c.email] : [])];
+  // PS 1.89: a quiet (automated) email is cleared under its own id only, so it never takes a person's reply in the thread with it.
+  const quiet = (c as { kind?: MailKind }).kind === "auto" && !!c.email;
+  const keys = quiet ? [c.email] : [c.key, ...(c.email && c.email !== c.key ? [c.email] : [])];
   if (action === "dismiss") for (const k of keys) { seen[k] = c.at; delete remind[k]; }
   else {
     const m = { at: new Date(now + Math.max(LEAD_REMIND.min, Math.min(LEAD_REMIND.max, Math.round(action))) * 60_000).toISOString(), for: c.at };

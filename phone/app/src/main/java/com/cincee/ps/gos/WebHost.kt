@@ -53,12 +53,15 @@ object WebHost {
     // Read from the bridge thread and workers too.
     @Volatile var activity: MainActivity? = null; private set
     @Volatile var unlocked = false; private set
+    /** PS 1.89 taps189: the account of the owner whose vault is open in the page now (its "status"), else null. Kept
+     *  notification taps (Taps.kt) go only to this account, and only it can take them off the disk. */
+    @Volatile var ownerAccount: String? = null; private set
     @Volatile private var meetingAccess = MeetingClock.DisplayAccess()
     internal val meetingAccount get() = meetingAccess.account
     internal val meetingLinksUnlocked get() = meetingAccess.linksUnlocked
     internal fun allowsMeetingDetails(account: String) = meetingAccess.allows(account)
     @Volatile private var meetingOwnerUnlocked = false
-    @Volatile private var pulseDone: CompletableDeferred<Boolean>? = null
+    @Volatile private var pulseDone: CompletableDeferred<PulseDone>? = null
     private lateinit var app: Context
 
     private val SQUAD_HUB = "https://zxhvchchfrkfqxuyorqo.supabase.co"
@@ -195,8 +198,8 @@ object WebHost {
         val a = activity
         meetingOwnerUnlocked = false; setMeetingAccess(null, false)
         view?.let { (it.parent as? android.view.ViewGroup)?.removeView(it); it.destroy() }
-        view = null; ready = false; proxy = null
-        if (a != null) a.mountWeb() else pulseDone?.complete(false)
+        view = null; ready = false; proxy = null; unlocked = false; ownerAccount = null   // taps189: a page that went away holds no open vault
+        if (a != null) a.mountWeb() else pulseDone?.complete(PulseDone(false, null))
     }
 
     // ---------- the screen borrows the WebView ----------
@@ -229,6 +232,8 @@ object WebHost {
         if (!on && ::app.isInitialized) DayEnd.pageHidden(app)
         post(JSONObject().put("type", "visible").put("on", on))
         if (on) { view?.onResume(); view?.resumeTimers(); sendPerms() } else { view?.onPause() }
+        // PS 1.89 taps189: PS on screen again: kept taps the open vault has not acknowledged yet are offered again.
+        if (on && ::app.isInitialized) { val c = app; Taps.work { Taps.send(c, ownerAccount) } }
     }
     fun detach(a: MainActivity) {
         if (activity !== a) return
@@ -255,6 +260,9 @@ object WebHost {
 
     // ---------- messages to the page (always answered from the main thread, never waited on) ----------
     fun post(o: JSONObject) { val s = o.toString(); main.post { if (ready && proxy != null) proxy?.postMessage(s) else queue.add(s) } }
+    /** PS 1.89 the native link's live:state (LiveLink.kt): only to a page that is there now. It is a state, so it is never
+     *  kept for a later page (that page asks with live:get), and a phone that runs for days with PS closed queues nothing. */
+    fun postLive(s: String) { main.post { if (ready && proxy != null) proxy?.postMessage(s) } }
     /** PS 1.80: a page is loaded or loading in this process (the screen then knows a fresh one will ask for the keys). */
     fun hasPage(): Boolean = view != null
     /** The page is up and takes messages now (main thread). V1.65 Just tomorrow keeps a choice for a later page only when not. */
@@ -283,7 +291,8 @@ object WebHost {
             proxy?.postMessage(update)
             proxy?.postMessage(saver)
         }
-        Receivers.flushPending(c)
+        LiveLink.sendState(c)   // PS 1.89: the native link's state for the page's link health (an older page ignores it)
+        Taps.send(c, ownerAccount)   // PS 1.89 taps189: kept on disk until that account's vault is open (none yet while it loads)
     }
 
     // ---------- messages from the page ----------
@@ -316,6 +325,10 @@ object WebHost {
             "session" -> Session.save(c, m.optString("access").takeIf { it.isNotEmpty() && it != "null" }, m.optLong("exp"))
             "status" -> {
                 unlocked = m.optBoolean("unlocked")
+                // PS 1.89 taps189: whose vault it is. Kept taps go over only to their own account, when it opens.
+                val was = ownerAccount
+                ownerAccount = if (unlocked && m.optBoolean("owner") && !m.isNull("account")) TapOwner.of(m.optString("account")) else null
+                if (ownerAccount != null && ownerAccount != was) Taps.send(c, ownerAccount)
                 val access = MeetingClock.vaultAccess(unlocked, m.optBoolean("owner"))
                 meetingOwnerUnlocked = access == MeetingClock.VaultAccess.OWNER
                 when (access) {
@@ -324,6 +337,7 @@ object WebHost {
                     MeetingClock.VaultAccess.OWNER -> Unit
                 }
                 if (!unlocked && !m.optBoolean("busy")) Quiet.locked(c)
+                if (unlocked) onMain { activity?.askBattery() }   // PS 1.89: the one time battery question, never over the sign in
             }
             "tasks" -> { Quiet.tasks(c, m); PsWidget.update(c, m) }
             "schedule" -> if (meetingOwnerUnlocked) Alarms.set(c, m.optJSONArray("meetings") ?: JSONArray())
@@ -337,7 +351,8 @@ object WebHost {
             "meetingReminderDismiss" -> MeetingReminders.receiveDismissal(c, m, meetingAccount)
             "meetingReminderLocked" -> if (m.optInt("version") == MeetingClock.VERSION) setMeetingAccess(null, false)
             "meetingReminderClear" -> if (m.optInt("version") == MeetingClock.VERSION) clearMeetingIdentity(c, activateNative = true)
-            "meetCard" -> m.optJSONObject("card")?.let { Notifier.card(c, it) }
+            "meetCard" -> m.optJSONObject("card")?.let { Notifier.card(c, it, if (m.has("account")) TapOwner.of(m.optString("account")) else ownerAccount) }   // taps189: the card's owner
+            "tap:ack" -> Taps.ack(c, m.optString("pid"), m.optString("account"))   // PS 1.89 taps189: every part of a kept tap is saved in that vault
             "dnd" -> Dnd.set(c, m.optJSONObject("state"))
             "features" -> Features.receive(c, m.optJSONObject("on"))   // V1.61: every feature's answer from the page (web src/featuresync.ts), kept for Remind.kt
             "cardHide" -> Notifier.cancelCard(c, m.optString("id"))
@@ -379,6 +394,7 @@ object WebHost {
             "rem:sound:remove" -> Remind.soundRemove(c, m.optString("id"))
             "aysMeeting" -> if (meetingOwnerUnlocked) Ays.inMeeting = m.optBoolean("on")
             // V1.59 the Dynamic island (Island.kt): the same state the Mac's island gets (web src/island.ts).
+            "live:get" -> LiveLink.sendState(c)   // PS 1.89: the native link's state for the page's link health (answers {type:"live:state"})
             "island" -> Island.fromPage(c, m.optJSONObject("state"))
             "islandRule" -> Island.setRed(c, m.optBoolean("red", true))
             // The Soundboard (Soundboard.kt, V1.47): handed to its own threads at once, never the main thread.
@@ -405,7 +421,9 @@ object WebHost {
                 disk.execute { val ids = runCatching { BgStore.keep(c, keep) }.getOrDefault(emptyList())
                     val partial = runCatching { BgStore.partial(c, keep) }.getOrDefault(JSONObject())
                     post(JSONObject().put("type", "bg:have").put("ids", JSONArray(ids)).put("partial", partial)) } }
-            "pulse:done" -> pulseDone?.complete(m.optBoolean("ok"))
+            // PS 1.89: with the vault probe the page's sync ran against, when the page names it (ProbeMark.kt).
+            // Review L5: and whether a part of the check failed, so the next check wakes the page again (PulseCore.keep).
+            "pulse:done" -> pulseDone?.complete(PulseDone.from(m))
             // The Fitness tab: rest timer and screen wake (Fitness.kt, contract in fitness/android-bridge.md).
             "fitness:start", "fitness:add", "fitness:skip", "fitness:cancel", "fitness:awake", "fitness:get" -> Fitness.onMessage(c, m)
             // Remote restart, shut down and lock of the developer's Macs (CmdKey.kt): the key, and a fingerprint per command.
@@ -438,7 +456,7 @@ object WebHost {
         }
         if (p.has("stay") && !Prefs.stay(c)) Remember.dropStay(c)
         if (p.has("notification") || p.has("bubble") || p.has("ays")) { Quiet.sync(c); WatchService.sync(c) }
-        if (p.has("island") || p.has("live") || p.has("background")) { LiveService.sync(c); Quiet.sync(c) }
+        if (p.has("island") || p.has("live") || p.has("background")) { LiveService.sync(c); Quiet.sync(c); LiveLink.sendState(c) }
         if (p.optBoolean("island") && !android.provider.Settings.canDrawOverlays(c)) onMain { activity?.askIsland(force = true) }
         if (p.optBoolean("tile")) onMain { activity?.offerTile() }
         if (p.optBoolean("widget")) onMain { activity?.offerWidget() }
@@ -466,22 +484,22 @@ object WebHost {
 
     // ---------- background check ----------
     /** Wakes the page (headless if the screen is closed), lets it sync once and report, then lets go. */
-    suspend fun pulse(c: Context, keys: JSONObject?): Boolean = withContext(Dispatchers.Main) {
+    suspend fun pulse(c: Context, keys: JSONObject?): PulseDone = withContext(Dispatchers.Main) {
         app = c.applicationContext
         val headless = view == null
         obtain(app)
         view?.resumeTimers()
-        val done = CompletableDeferred<Boolean>()
+        val done = CompletableDeferred<PulseDone>()
         pulseDone = done
         val msg = JSONObject().put("type", "pulse").put("keep", Prefs.stay(c) && !Prefs.handLocked(c))
         keys?.let { k -> for (n in listOf("username", "auth", "kek")) msg.put(n, k.optString(n)) }
         post(msg)
-        val ok = withTimeoutOrNull(90_000) { done.await() } ?: false
+        val ok = withTimeoutOrNull(90_000) { done.await() } ?: PulseDone(false, null)
         pulseDone = null
         if (activity == null) {
             if (headless) {
                 meetingOwnerUnlocked = false; setMeetingAccess(null, false)
-                view?.destroy(); view = null; ready = false; proxy = null; queue.clear()
+                view?.destroy(); view = null; ready = false; proxy = null; queue.clear(); unlocked = false; ownerAccount = null   // taps189: no page, no open vault
             }
             else view?.pauseTimers()
         }

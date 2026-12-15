@@ -10,7 +10,7 @@
 // the menu (GosMenu below, items in gos/menu.ts). They still render where they did, hidden (gos.css), and the menu taps
 // them, so each opens exactly as before. And "Redesign the settings menu on the GOS app ... like the macOS app": the gear
 // opens the same Settings as the Mac (a search bar and a list of groups, views/SettingsScreen.tsx, gos/PhoneRows.tsx).
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Overlay, openAddTask } from "../views/TaskMap";
 import { useVault } from "../ui/kit";
@@ -55,6 +55,11 @@ import type { MomentOpen } from "../core/phoneisland";
 import { navItems, type NavId, type NavItem, type Pt } from "./navitems";
 import "./launch.css";
 import { closeLaunched, launch } from "./launch";
+// PS 1.89 the bottom corner: every floating item there is placed by one layout function (gos/corner.ts), so none can overlap.
+import "./corner.css";
+import { startCornerDock } from "./cornerdock";
+import { cornerOfflineNote } from "./corner";
+import { linkStore } from "../core/linkwatch";   // PS 1.89 link: what its line under the day bar says now
 import { sleepPressed, lullNow } from "../sleepmode/lullaby";
 import { sleepModeOf } from "../core/sleepmode";
 import { openWhatsNew } from "../views/WhatsNew";
@@ -246,6 +251,16 @@ export function GosLayer() {
     return () => { delete r.dataset.gosFab; };
   }, [fabOn]);
 
+  // PS 1.89: the bottom corner lays itself out while the phone layer is up (gos/cornerdock.ts; it stops with the layer).
+  useEffect(() => startCornerDock(), []);
+  // PS 1.89 (the developer: only ONE offline sentence): while link's line at the top of the list says its Offline sentence, the
+  // corner has no Offline note (gos/corner.ts cornerOfflineNote). It is back on a pane without that line, and when there
+  // is no such line. The shell and the page hear "offline" a moment apart, so the note waits a moment before it comes.
+  const linkLine = useSyncExternalStore(linkStore.subscribe, linkLineNow, linkLineNow);
+  const listShown = view !== "vault" && (isPane(view) ? view === "list" : curPage?.kind !== "panels");
+  const noteDue = useHeld(s.status === "unlocked" && cornerOfflineNote(!g.online, linkLine, listShown), NOTE_WAIT_MS);
+  const [offline, offlineOut] = useLinger(noteDue ? true : null);   // the Offline note fades before it leaves
+
   const owner = s.status === "unlocked" && s.role === "owner";
   // The mobile web app has no fingerprint: its sign in screen offers Change project instead (src/mobile/).
   if (!owner) return s.status === "locked" ? (MWEB ? <MobileLockExtras /> : <FingerprintCard remembered={g.remembered} />) : null;
@@ -357,15 +372,15 @@ export function GosLayer() {
           <span>{MENU.find((m) => m.id === show)?.label}</span>
         </button>
       )}
-      {(view === "list" || view === "plan") && <ThumbRow dnd={dnd} />}
-      {view === "inbox" && <div className="gos-thumb">{dnd}</div>}
+      {/* PS 1.89: one row for List, Plan and Inbox (Inbox shows Do Not Disturb only), so the moon stays put on a pane change. */}
+      {isPane(view) && <ThumbRow dnd={dnd} all={view !== "inbox"} fab={fabOn} />}
       <PhoneIsland hidden={view === "vault" || settingsOpen || menu || !!book || (view === "plan" && !!show)} onOpen={openFrom} />
       {fabOn && (
-        <button type="button" className="gos-fab" onPointerDown={() => haptic("press")} onClick={addNow} aria-label="Add a task">
+        <button type="button" className="gos-fab" data-corner="add" onPointerDown={() => haptic("press")} onClick={addNow} aria-label="Add a task">
           <svg {...sv} width={28} height={28} strokeWidth={2.5}><path d="M12 5v14M5 12h14" /></svg>
         </button>
       )}
-      {!g.online && <div className="gos-offline" role="status">Offline. Your saved copy is open</div>}
+      {offline && <div className="gos-offline" data-corner="offline" data-corner-out={offlineOut ? "" : undefined} role="status">Offline. Your saved copy is open</div>}
       {red && <BgProblemCard />}
       {/* The navbar (V1.56: its buttons, their order, its edge and its place come from the phone layout). */}
       <nav ref={dockRef} className="gos-dock" aria-label="PS" data-edge={pl.nav.edge} data-align={pl.nav.align} style={{ ["--n" as string]: dockItems.length }}>
@@ -395,8 +410,38 @@ export function GosLayer() {
 // column, which is off screen here, so this row mirrors them and taps the real ones. Plus a big +.
 // The Undo copy leaves by itself after UNDO_SHOWN_MS and comes back with the next thing to undo;
 // the real one stays in the Inbox pane for 15 minutes as before.
+// PS 1.89: no longer a row. Each child is a corner item (data-corner) that gos/corner.ts places with the add button,
+// the Gym card and the list dots, so none of them can overlap. `all` is false on the Inbox pane (Do Not Disturb only);
+// `fab` says the round add button is on, so the row's own + is not drawn.
 const UNDO_SHOWN_MS = 6000;
-function ThumbRow({ dnd }: { dnd: ReactNode }) {
+/** How long a leaving corner item stays to fade (corner.css gos-corner-out); the others close the gap after it. */
+const LEAVE_MS = 190;
+/** The last value, kept for LEAVE_MS after it goes, and whether it is on its way out. Reduce motion: it leaves at once. */
+function useLinger<T>(v: T | null): [T | null, boolean] {
+  const [kept, setKept] = useState<T | null>(v);
+  useEffect(() => {
+    if (v !== null) { setKept(v); return; }
+    if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) { setKept(null); return; }
+    const t = window.setTimeout(() => setKept(null), LEAVE_MS);
+    return () => window.clearTimeout(t);
+  }, [v]);
+  return v !== null ? [v, false] : [kept, kept !== null];
+}
+/** What link's line shows now (core/linkhealth.ts LinkState; "hidden": no line). */
+const linkLineNow = () => linkStore.get().view.state;
+/** How long the Offline note waits before it comes, so link's line can say it first and the note never flashes. */
+const NOTE_WAIT_MS = 350;
+/** True once `want` has held for `ms`; false again at once. */
+function useHeld(want: boolean, ms: number): boolean {
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    if (!want) { setHeld(false); return; }
+    const t = window.setTimeout(() => setHeld(true), ms);
+    return () => window.clearTimeout(t);
+  }, [want, ms]);
+  return want && held;
+}
+function ThumbRow({ dnd, all, fab }: { dnd: ReactNode; all: boolean; fab: boolean }) {
   const [undo, setUndo] = useState<{ title: string; n: string } | null>(null);
   const [undoGone, setUndoGone] = useState(false);
   useEffect(() => {
@@ -423,24 +468,28 @@ function ThumbRow({ dnd }: { dnd: ReactNode }) {
     return () => { mo.disconnect(); cancelAnimationFrame(raf); };
   }, []);
   const tap = (sel: string) => { haptic("press"); document.querySelector<HTMLElement>(`.gos-home .tm-right ${sel}`)?.click(); };
+  const [undoNow, undoOut] = useLinger(all && undo && !undoGone ? undo : null);
+  const [ntNow, ntOut] = useLinger(all ? nt : null);
   return (
     <div className="gos-thumb">
-      {undo && !undoGone && (
-        <button type="button" className="gos-thumb-undo" key={undo.title} onClick={() => tap(".tm-undo")} aria-label={`Undo: ${undo.title}`}>
+      {undoNow && (
+        <button type="button" className="gos-thumb-undo" data-corner="undo" data-corner-out={undoOut ? "" : undefined} key={undoNow.title} onClick={() => tap(".tm-undo")} aria-label={`Undo: ${undoNow.title}`}>
           <svg {...sv} width={18} height={18}><path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
-          <span className="gos-thumb-l">Undo</span><span className="gos-thumb-t">{undo.title}</span>{undo.n && <span className="gos-thumb-n">{undo.n}</span>}
+          <span className="gos-thumb-l">Undo</span><span className="gos-thumb-t" data-corner-flex="">{undoNow.title}</span>{undoNow.n && <span className="gos-thumb-n">{undoNow.n}</span>}
         </button>
       )}
-      {nt !== null && (
-        <button type="button" className="gos-thumb-nt" onClick={() => tap(".nt-bubble")} aria-label="Open New tasks">
-          <span className="gos-thumb-nn">{nt}</span> New
+      {ntNow !== null && (
+        <button type="button" className="gos-thumb-nt" data-corner="new" data-corner-out={ntOut ? "" : undefined} onClick={() => tap(".nt-bubble")} aria-label="Open New tasks">
+          <span className="gos-thumb-nn">{ntNow}</span> New
         </button>
       )}
-      <SleepRow where="thumb" />
-      {dnd}
-      <button type="button" className="gos-thumb-add" onPointerDown={() => haptic("press")} onClick={() => { primeSfx(); openAddTask("tab"); }} aria-label="Add a task">
-        <svg {...sv} width={26} height={26} strokeWidth={2.4}><path d="M12 5v14M5 12h14" /></svg>
-      </button>
+      {all && <span className="gos-thumb-slp" data-corner="sleep"><SleepRow where="thumb" /></span>}
+      <span className="gos-thumb-dnd" data-corner="dnd">{dnd}</span>
+      {all && !fab && (
+        <button type="button" className="gos-thumb-add" data-corner="add" onPointerDown={() => haptic("press")} onClick={() => { primeSfx(); openAddTask("tab"); }} aria-label="Add a task">
+          <svg {...sv} width={26} height={26} strokeWidth={2.4}><path d="M12 5v14M5 12h14" /></svg>
+        </button>
+      )}
     </div>
   );
 }

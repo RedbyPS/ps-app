@@ -57,6 +57,23 @@ enum TabBlockedAction: String, Equatable {
   case useTab = "Use Tab with PS"
 }
 
+/// PS 1.90 (the developer, 13 Dec 2026): the card after PS restored Hold Tab by itself in an app approved before, which turned
+/// Secure Input on again. Once per episode (SafePeekCore.FrontConsents). Two choices, plus its x and Esc (Keep).
+struct TabRestoredText: Equatable {
+  var title: String
+  var line: String
+  var steps: [String]
+  var give: String        // "Give Tab to {app}": PS leaves Tab to that app
+  var keep: String        // "Keep Tab with PS": the card goes, Hold Tab keeps working
+  var giveHint: String    // VoiceOver hints
+  var keepHint: String
+  var label: String       // VoiceOver: the card as a whole
+}
+
+enum TabRestoredAction: String, Equatable {
+  case give, keep
+}
+
 /// Who holds Secure Input, as the card says it.
 enum TabBlockedHolder: Equatable {
   case app(String)            // a name PS may say
@@ -183,6 +200,23 @@ enum TabBlockedCore {
   static let ok = "OK"
   static let fixed = "Tab works again"
   static let closeHelp = "Close (Esc)"
+  static let closeLabel = "Close"
+
+  /// PS 1.90: the restored card's words. `app` is the approved app's own name (never 1Password or Signal: they are
+  /// never approved), `appName` PS's short name. A long app name reads "this app" on the buttons so they fit.
+  static func restoredText(app: String, appName: String) -> TabRestoredText {
+    let name = app.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "this app" : String(app.prefix(40))
+    let short = name.count <= 18 ? name : "this app"
+    let title = "\(appName) restored Hold Tab in \(name)"
+    // True on both ways back: Secure Input off and on again, or the shortcut refused by macOS and registered again.
+    let line = "Secure Input is on in \(name). \(appName) restored the Hold Tab shortcut automatically."
+    return TabRestoredText(title: title, line: line,
+                           steps: ["Hold Tab to open \(appName) here.", "Quick taps go to \(name) when macOS allows it."],
+                           give: "Give Tab to \(short)", keep: "Keep Tab with \(appName)",
+                           giveHint: "\(appName) stops listening for Tab in \(name) until it quits or you switch the Tab overlay off and on.",
+                           keepHint: "Closes this card. Hold Tab keeps working in \(name).",
+                           label: "\(title). \(line)")
+  }
 
   /// Log lines. The holder part is the card's own wording, so 1Password and Signal are never in the log.
   static func logShow(_ cause: TabBlockedCause, holder: TabBlockedHolder?, signal: String) -> String {

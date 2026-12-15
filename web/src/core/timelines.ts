@@ -175,27 +175,112 @@ export function sortLines(lines: Line[], now: number, order?: string[] | null): 
 /** The next one still to come (or today's): the small Timelines pill shows it. */
 export const nextLine = (lines: Line[], now: number) => sortLines(lines, now).find((l) => phaseOf(l.at, now) !== "past") ?? null;
 
+// ---------- time left: ONE rule for the panel, the pill, the map cards and the island reminder (PS 1.90) ----------
+// Full units of local calendar time from now to the moment: the most days d with now + d days (the same wall clock time, so
+// a 23 or 25 hour day around a clock change is one day) not past it; the same for months (the same day, or that month's last
+// day); weeks = days / 7, years = months / 12. Each unit is the TOTAL left in it ("4 months", "121 days" and "17 weeks" all at
+// once), never a leftover. This is the number the panel always showed (whole 24 hour days) on every day except when a clock
+// change falls in between, where 24 hour days came out one short (tests/timelinewidgets.test.ts pins it in Europe/London).
+export type TwUnit = "days" | "weeks" | "months" | "years";
+export const TW_UNITS: readonly TwUnit[] = ["days", "weeks", "months", "years"];
+const wall = (d: Date, y: number, m: number, day: number) => new Date(y, m, day, d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()).getTime();
+/** now plus k local days, at the same wall clock time. */
+export const addLocalDays = (t: number, k: number) => { const d = new Date(t); return wall(d, d.getFullYear(), d.getMonth(), d.getDate() + k); };
+/** now plus m local months, the same day (or that month's last day), at the same wall clock time. */
+export const addLocalMonths = (t: number, m: number) => {
+  const d = new Date(t), y = d.getFullYear(), mo = d.getMonth() + m;
+  return wall(d, y, mo, Math.min(d.getDate(), new Date(y, mo + 1, 0).getDate()));
+};
+/** Whole local days from now to at (0 when at is not after now). */
+export function fullDays(at: number, now: number): number {
+  if (!(at > now)) return 0;
+  let d = Math.floor((at - now) / DAY);
+  while (d > 0 && addLocalDays(now, d) > at) d--;
+  while (addLocalDays(now, d + 1) <= at) d++;
+  return d;
+}
+/** Whole local months from now to at. */
+export function fullMonths(at: number, now: number): number {
+  if (!(at > now)) return 0;
+  const a = new Date(at), b = new Date(now);
+  let m = Math.max(0, (a.getFullYear() - b.getFullYear()) * 12 + (a.getMonth() - b.getMonth()));
+  while (m > 0 && addLocalMonths(now, m) > at) m--;
+  while (addLocalMonths(now, m + 1) <= at) m++;
+  return m;
+}
+export type Remain = Record<TwUnit, number>;
+/** The time left in every unit, each a total. */
+export function remainOf(at: number, now: number): Remain {
+  const days = fullDays(at, now), months = fullMonths(at, now);
+  return { days, weeks: Math.floor(days / 7), months, years: Math.floor(months / 12) };
+}
+
 /** The countdown in words: big number and its unit ("18 days"), or hours and minutes on the last day. */
 export function countOf(at: number, now: number): { big: string; unit: string; hms: string } {
   const s = Math.max(0, Math.floor((at - now) / 1000));
-  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const d = fullDays(at, now), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   const p2 = (x: number) => String(x).padStart(2, "0");
   const hms = `${p2(h)}:${p2(m)}:${p2(sec)}`;
   if (d >= 1) return { big: String(d), unit: d === 1 ? "day" : "days", hms };
-  if (h >= 1) return { big: String(h), unit: h === 1 ? "hour" : "hours", hms };
+  const hrs = Math.floor(s / 3600);   // under one local day (on a 25 hour day that can be 24 hours)
+  if (hrs >= 1) return { big: String(hrs), unit: hrs === 1 ? "hour" : "hours", hms };
   return { big: String(Math.max(1, Math.ceil(s / 60))), unit: "min", hms };
 }
 /** The pill: "Mum turns 60 in 12d", "Halloween today". */
 export function pillText(l: Line, now: number): string {
   const ph = phaseOf(l.at, now);
   if (ph === "today") return `${l.title} today`;
-  const s = Math.max(0, l.at - now), d = Math.floor(s / DAY), h = Math.floor(s / 3600000);
+  const s = Math.max(0, l.at - now), d = fullDays(l.at, now), h = Math.floor(s / 3600000);
   return `${l.short} in ${d >= 1 ? `${d}d` : h >= 1 ? `${h}h` : `${Math.max(1, Math.ceil(s / 60000))}m`}`;
 }
 /** How far along: 0 to 100 from where the bar starts to the day, or null when there is no start. */
 export function progressOf(l: Pick<Line, "at" | "from">, now: number): number | null {
   if (l.from == null || l.at <= l.from) return null;
   return Math.min(100, Math.max(0, ((now - l.from) / (l.at - l.from)) * 100));
+}
+
+// ---------- the words of a map card and an island reminder (PS 1.90, words.md, Rule Zero) ----------
+const UNIT_WORD: Record<TwUnit, [string, string]> = { days: ["day", "days"], weeks: ["week", "weeks"], months: ["month", "months"], years: ["year", "years"] };
+export const unitWord = (u: TwUnit, n: number) => UNIT_WORD[u][n === 1 ? 0 : 1];
+/** Which units to show: main on top (the big number), more below it. */
+export type TwShow = { main: TwUnit; more?: readonly TwUnit[] };
+export type RemainWords = {
+  state: Phase;
+  /** The big number and its unit word ("4", "months"), "Today" on the day, or the days since a one off. */
+  big: string; unit: string;
+  /** Under it: "until Sam and Alex's wedding" (or the title on the day and after). */
+  line: string;
+  /** The extra units, each a total, joined: "121 days, 17 weeks" ("" for none). */
+  more: string;
+  /** The whole thing as one sentence (read aloud, the reminder's own words): "4 months until Sam and Alex's wedding". */
+  say: string;
+  /** The numbers behind it, the big one first: [["months", 4], ["days", 121], ["weeks", 17]]. */
+  values: [string, number][];
+};
+/** The words for a card or a reminder at `now`. A main unit at 0 (19 days counted in months) falls back to days; under one
+ *  day it is hours, then minutes, like the panel. On the day: "<title> today". After a one off: "N days ago". */
+export function remainWords(l: Pick<Line, "at" | "title" | "short">, show: TwShow, now: number): RemainWords {
+  const state = phaseOf(l.at, now);
+  if (state === "today") return { state, big: "Today", unit: "", line: l.title, more: "", say: `${l.title} today`, values: [] };
+  if (state === "past") {
+    const ago = Math.max(1, Math.round((dayStart(now) - dayStart(l.at)) / DAY));
+    const unit = ago === 1 ? "day ago" : "days ago";
+    return { state, big: String(ago), unit, line: l.title, more: "", say: `${l.title}, ${ago} ${unit}`, values: [] };
+  }
+  const r = remainOf(l.at, now);
+  const until = `until ${l.short}`;
+  if (r.days === 0) {
+    const c = countOf(l.at, now);
+    const unit = c.unit;
+    return { state, big: c.big, unit, line: until, more: "", say: `${c.big} ${unit} ${until}`, values: [[unit === "min" ? "minutes" : "hours", Number(c.big)]] };
+  }
+  const main: TwUnit = TW_UNITS.includes(show.main) && r[show.main] > 0 ? show.main : "days";
+  const extra = TW_UNITS.filter((u) => u !== main && (show.more ?? []).includes(u) && r[u] > 0);
+  const unit = unitWord(main, r[main]);
+  return {
+    state, big: String(r[main]), unit, line: until, more: extra.map((u) => `${r[u]} ${unitWord(u, r[u])}`).join(", "),
+    say: `${r[main]} ${unit} ${until}`, values: [[main, r[main]], ...extra.map((u): [string, number] => [u, r[u]])],
+  };
 }
 
 /** A list from another device or an older build, checked: bad rows dropped, known fields kept, at most 100. */

@@ -75,7 +75,9 @@ function project(accounts: Account[]) {
     log: [] as { path: string; method: string; user: string | null; status: number; ids?: string[] }[] };
   const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const b64u = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
-  const stamp = () => new Date(BASE + 3_600_000 + ++s.tick * 1000).toISOString();
+  // PS 1.89 syncmerge: the server's clock runs with the devices' (it was an hour ahead and a second a write, which the
+  // change times would read as every device's clock being wrong). One millisecond a write keeps the order.
+  const stamp = () => new Date(BASE + clock + ++s.tick).toISOString();
   function fetchFor(net: { onLine: boolean }) {
     return async (input: string | URL, init: RequestInit = {}): Promise<Response> => {
       if (!net.onLine) throw new TypeError("Load failed");
@@ -109,6 +111,18 @@ function project(accounts: Account[]) {
       if (table.startsWith("rpc/")) return done(json(200, null));
       if (table === "user_keys") { const k = accounts.find((a) => a.user === user)!.keys; return out(method === "GET" ? [k] : []); }
       if (table !== "records") return out([]);
+      // PostgREST: an update with filters (PS 1.89 review 2 High 1, core/vault.ts flush: a copy is replaced only while the
+      // server still holds the copy it was merged with). Only rows matching every filter change; the answer lists them.
+      if (method === "PATCH") {
+        const id = (url.searchParams.get("id") || "").replace(/^eq\./, ""), at = (url.searchParams.get("updated_at") || "").replace(/^eq\./, "");
+        const b = JSON.parse(String(init.body)) as { ct: string; deleted: boolean };
+        if (s.refuse.has(id)) return done(json(403, { code: "42501", details: null, hint: null, message: 'new row violates row-level security policy for table "records"' }), [id]);
+        const old = s.records.get(id);
+        if (!old || old.author_id !== user || (at && old.updated_at !== at)) return out([], [id]);
+        const row: Rec = { ...old, ct: b.ct, deleted: b.deleted, updated_at: stamp() };
+        s.records.set(id, row);
+        return out([row].map(({ ct: _ct, ...r }) => r), [id]);
+      }
       if (method === "POST") {
         const body = JSON.parse(String(init.body)) as { id: string; ct: string; deleted: boolean }[];
         const ignore = (h.get("Prefer") || "").includes("ignore-duplicates");
@@ -276,15 +290,20 @@ await check("a delete versus an older edit: the delete wins on both devices", as
   stop();
 });
 
-await check("a delete versus a newer edit: 1.88 keeps the delete on both devices, never two lists (newest wins is the 1.89 design)", async () => {
-  const { mac, phone, s1, s2, stop } = await pair();
-  mac.offline(); phone.offline();
-  await mac.page.deleteTodo(s1); step();
-  await phone.page.updateTodo(s1, { title: "Fictional edit made after the delete" }); step();
-  await phone.online(); await mac.online(); await settle(phone);
-  for (const d of [mac, phone]) { assert.equal(d.todos().has(s1), false, `${d.name}: the delete stands`); assert.ok(d.todos().has(s2), `${d.name}: the rest stays`); }
-  sameList(mac, phone);
-  stop();
+// PS 1.89 syncmerge (core/fieldtimes.ts): 1.88 kept the delete here. Now the newer edit wins and the task is back on both
+// devices with that edit, whichever device uploads first (tests/sync-merge.test.ts has the full set).
+await check("a delete versus a newer edit: the task comes back with the edit on both devices, never two lists", async () => {
+  for (const first of ["phone", "mac"] as const) {
+    const { mac, phone, s1, s2, stop } = await pair();
+    mac.offline(); phone.offline();
+    await mac.page.deleteTodo(s1); step();
+    await phone.page.updateTodo(s1, { title: "Fictional edit made after the delete" }); step();
+    if (first === "phone") { await phone.online(); await mac.online(); await settle(phone); }
+    else { await mac.online(); await phone.online(); await settle(mac); await settle(phone); await settle(mac); }
+    for (const d of [mac, phone]) { assert.equal(titleOf(d, s1), "Fictional edit made after the delete", `${d.name}: back with the edit (${first} first)`); assert.ok(d.todos().has(s2), `${d.name}: the rest stays`); }
+    sameList(mac, phone);
+    stop();
+  }
 });
 
 await check("a refused upload is never dropped: it stays on disk, survives a restart and goes up after the next sign in", async () => {

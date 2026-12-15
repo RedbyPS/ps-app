@@ -10,12 +10,14 @@ import { DEFAULT_SETTINGS, type Settings } from "./core/model";
 import { localKv, keepStorage } from "./core/localidb";
 import { deviceHolder, localKeyMessage, shellHolder } from "./core/localholders";
 import { createLocalVault, discardLocalBackup, loadLocalRows, nudgeDue, openLocalVault, readHead, updateHead, type KeyHolder, type LocalHead } from "./core/localstore";
-import { type MoveProgress, type Payload } from "./core/move";
+import { stableJson, type MoveProgress, type Payload } from "./core/move";
 import { moveIntoAccount, type GateChoice } from "./core/movegate";
 import { backupFileName, makeBackup, NOT_IN_BACKUP, openBackup, planImport } from "./core/backup";
+import { joinTimes, splitTimes, timedKind, timesOf } from "./core/fieldtimes";
+import { CARRY_DONE, CARRY_OPENED, okHash, okSid, sameAccount } from "./core/carry";
 import * as C from "./core/crypto";
 import { saveSettings } from "./core/actions";
-import { PROJECT, docs, lastUsername, lock, put, seedNewOwner, setMoveGate, sync, unlockLocal, vaultStore } from "./core/vault";
+import { PROJECT, addFromBackup, docs, importCheck, importNewer, lastUsername, lock, put, seedNewOwner, setMoveGate, sync, unlockLocal, unlockToken, vaultStore } from "./core/vault";
 
 type W = Window & { webkit?: { messageHandlers?: { ps?: { postMessage(m: string): void } } }; gosNative?: { postMessage(m: string): void }; __psMobile?: unknown };
 const MODE = import.meta.env.MODE;
@@ -236,13 +238,19 @@ export async function reopenLocalBackup(): Promise<void> {
 
 // ---------- the backup file ----------
 function allRecords() {
-  return [...vaultStore.get().docs.values()].filter((d) => !d.ws && !NOT_IN_BACKUP.has(d.kind)).map((d) => ({ id: d.id, kind: d.kind as string, data: d.data }));
+  return [...vaultStore.get().docs.values()].filter((d) => !d.ws && !NOT_IN_BACKUP.has(d.kind)).map((d) => ({ id: d.id, kind: d.kind as string, data: withTimes(d) }));
+}
+/** PS 1.89 import189 (review 2, Medium 3): a record carries its change times into the file, sealed as in the vault (`_t`,
+ *  `_d`, `_h`), only where they can be trusted, so an import can tell a newer field from an older one (importNewer). */
+function withTimes(d: { kind: string; ws: string | null; data: unknown }): unknown {
+  const t = timesOf(d.data);
+  return t?.ok && timedKind(d.kind, d.ws) ? joinTimes(d.data, t, t.d ?? "") : d.data;
 }
 /** Export my data: the encrypted file's text and a name for it. */
 export async function exportBackup(pass: string): Promise<{ text: string; name: string; count: number }> {
   if (vaultStore.get().status !== "unlocked") throw new Error("Open PS first.");
   const recs = allRecords();
-  const text = await makeBackup(recs, pass, { name: view.head?.name ?? "" });
+  const text = await makeBackup(recs, pass, { name: view.head?.name ?? "", made: typeof __PS_VERSION__ === "object" ? __PS_VERSION__.name : undefined });   // review fix 2: which PS wrote it
   if (vaultStore.get().local) await updateHead(localKv, (x) => ({ ...x, exportedAt: new Date().toISOString() })).catch(() => {});
   await refreshHead();
   return { text, name: backupFileName(), count: recs.length };
@@ -256,21 +264,65 @@ export function saveTextFile(text: string, name: string) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
-/** Import a backup: adds what this device does not have, folds the settings in, deletes nothing. */
-export async function importBackup(text: string, pass: string): Promise<{ added: number; same: number; kept: number; skipped: number }> {
+/** Import a backup. A signed in owner vault (PS 1.89 import189): only a backup of this same account (its settings record
+ *  is this vault's, core/carry.ts sameAccount), and only the records the server never had: no copy and no deletion
+ *  marker there or here, asked of the server now (vault.ts importCheck). Each goes up only where the server still has
+ *  nothing for its id, and a copy the server got meanwhile wins over it, a deletion included (vault.ts addFromBackup,
+ *  settleImport). Nothing here is ever overwritten, deleted or folded in, settings included. A local vault or a client:
+ *  1.87's import (adds what this device does not have, folds the settings in, deletes nothing).
+ *  The import stays in the unlock it started in: a lock, another unlock or another account stops it ("Vault changed.").
+ *  PS 1.89 keep189 (carry187, core/carry.ts): `carry`, the hash of a 1.87 file PS found in Downloads and the import screen
+ *  opened with, and `carrySid`, the unlock it was offered to (Astra r5 7). That file is imported only in that unlock and
+ *  only into its own account, and PS is told it may put the file in the Trash only once every record of it is on this
+ *  device and went up, or is one the server has. */
+export async function importBackup(text: string, pass: string, carry?: string, carrySid?: string): Promise<{ added: number; same: number; kept: number; skipped: number }> {
   if (vaultStore.get().status !== "unlocked") throw new Error("Open PS first.");
-  const file = await openBackup(text, pass);
+  // keep189 (Astra r5 7): a found file offered to another unlock: nothing is done here.
+  if (carry !== undefined && (!carrySid || carrySid !== unlockToken())) return { added: 0, same: 0, kept: 0, skipped: 0 };
+  const sid = unlockToken(), opened = vaultStore.get();
+  const current = () => vaultStore.get().status === "unlocked" && unlockToken() === sid;
+  const live = () => { if (!current()) throw new Error("Vault changed."); };
+  const raw = await openBackup(text, pass);
+  live();
+  // review 2 M3: a newer file's records carry their sealed times; the app's data never does.
+  const timed = new Map<string, ReturnType<typeof splitTimes>["times"]>();
+  const file = { ...raw, records: raw.records.map((r) => { const x = splitTimes(r.data); if (x.times) timed.set(r.id, x.times); return { ...r, data: x.data }; }) };
+  const safe = !opened.local && opened.role === "owner";
+  if ((safe || carry !== undefined) && !sameAccount(file.records, docs<Settings>("settings", null).map((d) => d.id))) {
+    const n = file.records.filter((r) => r.kind !== "settings").length;
+    set({ note: `Backup imported: 0 added, 0 already here${n ? `, ${n} skipped` : ""}.` });
+    return { added: 0, same: 0, kept: 0, skipped: n };
+  }
   const snap = vaultStore.get();
   const have = new Map([...snap.docs.values()].filter((d) => !d.ws).map((d) => [d.id, { kind: d.kind as string, data: d.data }]));
   const cur = docs<Settings>("settings", null).sort((a, b) => (a.id < b.id ? -1 : 1))[0];
-  const plan = planImport(file.records, have, cur ? { id: cur.id, data: cur.data as unknown as Record<string, unknown> } : null);
+  const plan = planImport(file.records, have, safe || !cur ? null : { id: cur.id, data: cur.data as unknown as Record<string, unknown> });
   let added = 0, skipped = 0;
+  const check = safe ? await importCheck(plan.add.map((r) => r.id), current) : null;
   for (const r of plan.add) {
-    try { await put(r.kind as Parameters<typeof put>[0], r.data, { id: r.id, ws: null }); added++; } catch { skipped++; }
+    live();
+    if (check && !check.add.has(r.id)) { skipped++; continue; }   // the server has it, or it was deleted here
+    try {
+      if (check ? await addFromBackup(r.kind as Parameters<typeof put>[0], r.data, r.id, current) : await put(r.kind as Parameters<typeof put>[0], r.data, { id: r.id, ws: null, current }).then(() => true)) added++;
+      else skipped++;
+    } catch { live(); skipped++; }
   }
-  if (plan.settings) await put<Settings>("settings", { ...DEFAULT_SETTINGS, ...(plan.settings.data as Partial<Settings>) }, { id: plan.settings.id || undefined, ws: null });
+  live();
+  // review 2 M3: a record this account already has: a field the file's times prove newer than the server's goes up.
+  if (check && timed.size) {
+    const there = file.records.filter((r) => timed.has(r.id) && r.kind !== "settings" && !NOT_IN_BACKUP.has(r.kind) && !check.add.has(r.id) && (have.has(r.id) ? stableJson({ kind: have.get(r.id)!.kind, data: have.get(r.id)!.data }) !== stableJson({ kind: r.kind, data: r.data }) : check.known.has(r.id)));
+    const newer = await importNewer(there.map((r) => ({ ...r, times: timed.get(r.id)! })), current);
+    live();
+    for (const id of newer) { added++; if (have.has(id)) plan.kept--; else skipped--; }
+  }
+  if (plan.settings && !safe) await put<Settings>("settings", { ...DEFAULT_SETTINGS, ...(plan.settings.data as Partial<Settings>) }, { id: plan.settings.id || undefined, ws: null, current });
   await sync();
+  live();
   set({ note: `Backup imported: ${added} added, ${plan.same} already here${plan.kept ? `, ${plan.kept} kept as they are on this device` : ""}${skipped ? `, ${skipped} skipped` : ""}.` });
+  // keep189 carry187: the file has done its job only when every record of it is on this device and none still waits to go
+  // up, or is one the server has (Gate 2 r4, Astra 7: records here from an earlier import that still wait keep it too).
+  const now = vaultStore.get().docs;
+  if (carry !== undefined && file.records.every((r) => NOT_IN_BACKUP.has(r.kind) || (now.has(r.id) ? !now.get(r.id)!.pending : !!check?.known.has(r.id)))) psPost({ type: CARRY_DONE, hash: carry, sid: carrySid });
   return { added, same: plan.same, kept: plan.kept, skipped };
 }
 export function setLocalNote(s: string | null) { set({ note: s }); }
@@ -290,6 +342,9 @@ export function syncNudgeDue(local: { since: string } | null, dismissedAt: strin
 // ---------- PS's Tab list asks the main page (ps.ts "looks" patch localOp) ----------
 let lastOp = 0;
 export async function localOp(o: Record<string, unknown>): Promise<void> {
+  // PS 1.89 keep189 (core/carry.ts, Astra r5 7): the Tab list opened the import screen with a found 1.87 file. The Mac
+  // counts that file as offered only on this word, and only while this page is still in the unlock the offer was for.
+  if (o.op === "carryOpened") { if (mainPage() && okHash(o.hash) && okSid(o.sid) && o.sid === unlockToken()) psPost({ type: CARRY_OPENED, hash: o.hash, sid: o.sid }); return; }
   if (!mainPage() || Date.now() - lastOp < 300) return;
   lastOp = Date.now();
   const op = o.op;
@@ -300,7 +355,7 @@ export async function localOp(o: Record<string, unknown>): Promise<void> {
       saveTextFile(r.text, r.name);
       set({ note: LOCAL_PLATFORM === "phone" ? `Saving the backup (${r.count} records) to your Downloads...` : `Backup ready with ${r.count} records. Choose where to keep it.` });
     }
-    else if (op === "import" && typeof o.text === "string" && typeof o.pass === "string" && o.text.length < 200_000_000) await importBackup(o.text, o.pass);
+    else if (op === "import" && typeof o.text === "string" && typeof o.pass === "string" && o.text.length < 200_000_000) await importBackup(o.text, o.pass, okHash(o.carry) ? o.carry : undefined, okSid(o.sid) ? o.sid : undefined);
     else if (op === "removeBackup" && o.confirm === true) { await removeLocalBackup(true); set({ note: "The copy on this Mac was removed. Your data is in your synced account." }); }
     else if (op === "noteSeen") set({ note: null });
     else if (op === "nudgeOff") await saveSettings({ syncNudgeAt: new Date().toISOString() });

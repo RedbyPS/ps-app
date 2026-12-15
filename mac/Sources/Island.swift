@@ -383,6 +383,8 @@ final class IslandModel: ObservableObject {
   /// row at the foot of the open island (the bubble steps aside while it is open), which grows by meetRowH for it.
   var hoverMeet: (mode: String, mt: TMeet)? { if meetOpen == nil, case .meet(let mode, let mt) = tshow.right { return (mode, mt) }; return nil }
   static let meetRowH: CGFloat = 38
+  /// PS 1.90: 68 while Record Audio and Record Video show on a second line (ScreenRecMeeting.swift), else today's 38.
+  static func meetRowH(record: Bool) -> CGFloat { SRMeetingLayout.rowH(record: record) }
   /// Dim over a full screen app, unless something just arrived or the pointer is on it.
   var opacity: Double { fullScreen && fs == .off && popping == nil && !hovering && !glowing ? 0.35 : 1 }
 
@@ -484,7 +486,7 @@ final class IslandModel: ObservableObject {
   func expandedH() -> CGFloat {
     if popping != nil { return 78 }
     if faceID { return pill ? IslandTimerLayout.faceH : IslandTimerLayout.faceBody }   // V1.59: the stand-up's Face ID look
-    if bigTimer { return IslandTimerLayout.bigBody }   // V1.58: a meeting opened from its bubble
+    if bigTimer { return IslandTimerLayout.bigBody(record: meetOpen.map { ScreenRecIsland.shared.meetingButtonsShown($0) } ?? false) }   // V1.58: a meeting opened from its bubble (PS 1.90: taller with the record buttons)
     if lpOpen, st.lp != nil { return 18 + 28 + 36 + 34 }   // PS 1.65: the leaf's card (title, two lines, the button)
     if orbList { return OrbitIslandHub.shared.listHeight }   // the Dynamic Orb's chats, as a list
     // PS 1.88 islandfit: what the list shows, up to the room on this screen (IslandFitCore.swift). Until 1.87 this added
@@ -503,7 +505,7 @@ final class IslandModel: ObservableObject {
     if st.priv && !rows.isEmpty { r.append(IslandModel.privH) }                         // the private mode line on top
     if rows.isEmpty && ticked == nil { r.append(IslandModel.rowH) }                     // "Nothing marked as working"
     r += rows.map { _ in IslandModel.rowH }
-    if hoverMeet != nil { r.append(IslandModel.meetRowH) }                              // PS 1.66: the meeting stays in the open island
+    if let hm = hoverMeet { r.append(IslandModel.meetRowH(record: ScreenRecIsland.shared.meetingButtonsShown(hm.mt))) }   // PS 1.66: the meeting stays in the open island
     if undoable && ticked != nil { r.append(IslandModel.undoH) }
     if IslandTimerDock.shared.hoverRow(self) { r.append(IslandTimerDock.hoverRowH - 8) }  // PS 1.80 (IslandTimerDock.swift)
     if OrbitIslandHub.shared.rowExtra > 0 { r.append(OrbitIslandHub.shared.rowExtra) }   // the Dynamic Orb's chats row
@@ -632,6 +634,7 @@ struct NotchBlack: View {
 
 struct IslandView: View {
   @ObservedObject var m: IslandModel
+  @ObservedObject var rec = ScreenRecIsland.shared.part   // PS 1.90: the recording orb (ScreenRecIsland.swift SROrbSlot)
 
   // The colours of the look in use (every one worked out by the page so the words read at WCAG AA).
   private var pt: PillTones { m.st.pillLook }
@@ -651,6 +654,7 @@ struct IslandView: View {
   var body: some View {
     let r = m.shapeRect()
     let orb = m.orbDocked && !Protected.front ? m.orbitPlacement(in: r) : nil
+    let recP = rec.face != nil ? m.recOrbPlace(in: r, textW: rec.textW) : nil   // PS 1.90: the recording orb, the row's trailing end
     let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     ZStack(alignment: .topLeading) {
       Color.clear
@@ -670,9 +674,10 @@ struct IslandView: View {
               IslandFxLayer(fx: m.st.fx, run: m.fxRun, ink: fg, at: m.fxAt).frame(width: r.width, height: r.height).clipShape(shape)   // PS 1.87
               shape.stroke(edgeC.opacity(m.glowing ? 0.75 : 0), lineWidth: 1.4)
                 .shadow(color: edgeC.opacity(m.glowing ? 0.65 : 0), radius: 9)
-              content(r).padding(.leading, orb?.leadingSpace ?? 0).frame(width: r.width, height: r.height, alignment: .top)
+              content(r).padding(.leading, orb?.leadingSpace ?? 0).padding(.trailing, recP?.trailingSpace ?? 0).frame(width: r.width, height: r.height, alignment: .top)
                 .overlay(alignment: .bottom) { IslandClockEdge(m: m, color: accent) }   // PS 1.80 the Island bar timer design
                 .overlay(alignment: .topLeading) { dockedOrb(orb, in: r) }
+                .overlay(alignment: .topLeading) { SROrbSlot.at(recP, in: r, m: rec, ink: fg) }   // PS 1.90: the recording orb
                 .clipShape(shape).opacity(m.hatchRow)
             }
           } else {
@@ -682,9 +687,10 @@ struct IslandView: View {
               IslandFxLayer(fx: m.st.fx, run: m.fxRun, ink: fg, at: m.fxAt).frame(width: r.width, height: r.height).clipShape(shape)   // PS 1.87
               shape.stroke(Color.white.opacity(m.glowing ? 0.75 : 0), lineWidth: 1.4)
                 .shadow(color: .white.opacity(m.glowing ? 0.65 : 0), radius: 9)
-              content(r).padding(.leading, orb?.leadingSpace ?? 0).frame(width: r.width, height: r.height, alignment: .top)
+              content(r).padding(.leading, orb?.leadingSpace ?? 0).padding(.trailing, recP?.trailingSpace ?? 0).frame(width: r.width, height: r.height, alignment: .top)
                 .overlay(alignment: .bottom) { IslandClockEdge(m: m, color: accent) }   // PS 1.80 the Island bar timer design
                 .overlay(alignment: .topLeading) { dockedOrb(orb, in: r) }
+                .overlay(alignment: .topLeading) { SROrbSlot.at(recP, in: r, m: rec, ink: fg) }   // PS 1.90: the recording orb
                 .clipShape(shape).opacity(m.hatchRow)
             }
           }
@@ -1163,10 +1169,12 @@ struct IslandView: View {
   }
 
   /// PS 1.66: the meeting kept in the open island: the camera, its name, "in 12m" (or "12m left"), Join when it has a link.
-  /// Right click: Hide this meeting.
+  /// Right click: Hide this meeting. PS 1.90: Record Audio and Record Video on a second line under the title (ScreenRecMeeting.swift),
+  /// hidden while a take counts in or runs, in private mode and over 1Password or Signal; then the row is today's row.
   func meetRow(_ mode: String, _ mt: TMeet) -> some View {
     let blue = Color(red: 0.38, green: 0.65, blue: 0.98)
-    return HStack(spacing: 11) {
+    let record = ScreenRecIsland.shared.meetingButtonsShown(mt)
+    let top = HStack(spacing: 11) {
       Button { IslandTimers.shared.copyMeetingLink(mt.link) } label: {
         ZStack { Circle().fill(blue.opacity(0.22)); Image(systemName: "video.fill").font(.system(size: 10.5, weight: .bold)).foregroundColor(blue) }
           .frame(width: 26, height: 26)
@@ -1192,7 +1200,19 @@ struct IslandView: View {
         }.buttonStyle(.plain)
       }
     }
-    .frame(height: IslandModel.meetRowH)
+    return VStack(alignment: .leading, spacing: 2) {
+      top.frame(height: IslandModel.meetRowH)
+      if record {
+        HStack(spacing: 0) {
+          Color.clear.frame(width: SRMeetingLayout.rowIndent, height: 1)
+          SRMeetingRecordButtons(fg: fg, big: false) { kind in ScreenRecIsland.shared.recordMeeting(kind, meeting: mt) }
+        }
+        .transition(.opacity)
+      }
+    }
+    .frame(height: IslandModel.meetRowH(record: record), alignment: .top)
+    .onAppear { SRMeetingButtons.shared.appeared() }
+    .onDisappear { SRMeetingButtons.shared.disappeared() }
     .overlay(alignment: .top) { Rectangle().fill(fg.opacity(0.1)).frame(height: 1).offset(y: -4) }
     .contentShape(Rectangle())
     .contextMenu { Button(BubbleFit.wHide) { IslandTimers.shared.hideMeeting(mt) } }
@@ -1378,7 +1398,9 @@ final class Island {
     // that drops out of it (now or just before) means it only glows; no card (muted, or switched off) and it opens as
     // it always did.
     var waitPop: IslandEvent?
-    if let p = pop, s.cards, s.mode != "off" { waitPop = p; pop = nil }
+    // PS 1.90 (DoneOnceCore.swift): a finished chat is the island's news. Its done card held or taken back by id.
+    let tookBack = pop.map { $0.kind == "chat" && s.mode != "off" && Toast.shared.islandEvent($0.id) } ?? false
+    if let p = pop, s.cards, s.mode != "off", !tookBack { waitPop = p; pop = nil }
     if s != model.st || pop != nil {
       withAnimation(anim) {
         model.st = s
@@ -1386,10 +1408,12 @@ final class Island {
         if let pop { model.popping = pop }
       }
     }
+    if let p = pop, p.kind == "chat" { Toast.shared.islandOpened(p.id) }
     // News brings a hidden island back at once (V1.40), but never one sent away from its right click menu (V1.58): that
     // stays away until its time or its meeting ends.
     if pop != nil || waitPop != nil, hiddenUntil != nil, away == nil { comeBack() }
     if s.mode != "off" { pageSpoke = true }
+    ScreenRecEndCheck.shared.planSeen(s.meets)   // PS 1.90: the meeting end check reads the calendar plan (ScreenRecEndCheck.swift)
     checkAway(nil)
     if let w = waitPop { popOrGlow(w, s) }
     if s.cards != cardsWas || s.cardsTop != topWas { DispatchQueue.main.async { Toast.shared.islandChanged() } }
@@ -1413,11 +1437,13 @@ final class Island {
   /// (the island only glows). Otherwise it opens for its 10 seconds exactly as before.
   private func popOrGlow(_ e: IslandEvent, _ s: IslandState) {
     popWait?.cancel()
-    if Date().timeIntervalSince(bornAt) < 2 { glow(); return }
+    let chat = e.kind == "chat"
+    if Date().timeIntervalSince(bornAt) < 2 { glow(); if chat { Toast.shared.islandGlowed(e.id) }; return }
     let w = DispatchWorkItem { [weak self] in
       guard let self else { return }
-      if Date().timeIntervalSince(self.bornAt) < 2.7 { self.glow(); return }
+      if Date().timeIntervalSince(self.bornAt) < 2.7 { self.glow(); if chat { Toast.shared.islandGlowed(e.id) }; return }
       withAnimation(self.anim) { self.model.popping = e }
+      if chat { Toast.shared.islandOpened(e.id) }
       self.popTimer?.invalidate()
       self.popTimer = Timer.scheduledTimer(withTimeInterval: self.popSeconds, repeats: false) { [weak self] _ in
         guard let self else { return }
@@ -2156,6 +2182,7 @@ final class Island {
       t.actions[it] = rec.run
       menu.addItem(it)
     }
+    AudioEditHub.shared.addMenuItem(menu, t)   // PS 1.90: "Edit last recording" (AudioEditorPanel.swift)
     let time = NSMenuItem()
     let v = IslandMinutesView(minutes: awayMinutes) { [weak self] minutes in
       guard let self, t.chose != "settings" else { return }   // t held here: it runs after the menu has closed
@@ -2216,7 +2243,7 @@ final class Island {
       // Around the notch opens only when the pointer rests on it a moment, so sweeping along the menu bar
       // to a menu or a status icon never throws the island open in its way. The pill opens at once, as before.
       // Just back from hiding under the pointer: it waits for the pointer to leave first.
-      if target == .orb || orb.trackingPress { enterAt = nil }
+      if target == .orb || orb.trackingPress || ScreenRecIsland.shared.orbHit(at) { enterAt = nil }   // PS 1.90: nor on the recording orb
       else if !model.hovering && !waitLeave {
         let t = enterAt ?? Date(); enterAt = t
         if model.pill || Date().timeIntervalSince(t) >= IslandModel.hoverIntent { enterAt = nil; withAnimation(anim) { model.hovering = true } }
@@ -3102,9 +3129,10 @@ extension Island {
     redCase()
     p.contentView?.layoutSubtreeIfNeeded()
     let rows = model.listRows(), f = model.listFit(), room = model.listRoom(), sr = model.shapeRect()
-    let meetShown = rows.contains(IslandModel.meetRowH)
+    let meetHs = [IslandModel.meetRowH(record: false), IslandModel.meetRowH(record: true)]   // PS 1.90: 68 while the record buttons show
+    let meetShown = rows.contains { meetHs.contains($0) }
     // badge, four tasks, the meeting (the day line too when the day countdown is on for this account)
-    r.append(("fit-red-case-meeting-row-shown", meetShown && rows.count >= 6 && rows.last == IslandModel.meetRowH))
+    r.append(("fit-red-case-meeting-row-shown", meetShown && rows.count >= 6 && rows.last.map { meetHs.contains($0) } == true))
     r.append(("fit-red-case-in-the-window", sr.maxY <= IslandModel.panelH + 0.5 && f.height <= room + 0.5))
     // A screen with room for it all (the developer's): every row whole, no scroll. One without: whole rows at rest, the rest scrolls.
     r.append(("fit-red-case-nothing-cut", f.scroll ? f.height <= f.content : abs(f.height - f.content) < 0.5))

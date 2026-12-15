@@ -10,7 +10,9 @@ System Settings, Privacy and Security. Saying no never breaks the rest of PS: on
   only acts on Tab and its own shortcuts and passes every other key straight through. It does not record or store
   what you type.
 - **Also used by**: "Are you sure" (reads the title of the front browser window to spot sites you asked it to
-  watch, `mac/Sources/AreYouSure.swift`) and the Force Touch middle click (a separate small helper with its own entry).
+  watch, `mac/Sources/AreYouSure.swift`) and the Force Touch middle click (`mac/Sources/MiddleClick*.swift`, a mouse
+  and trackpad tap inside PS itself that never sees the keyboard). Middle click has no entry of its own: older middle
+  click entries in this list are not needed for it.
 - **When it asks**: on the install screen, and at launch until you allow it.
 - **If you say no**: Tab does nothing. The rest of PS works from the menu bar icon and the website.
 - **Turn it off**: menu bar icon, "Tab Overlay: On" (click to turn off). Are you sure: Settings, Privacy and
@@ -95,13 +97,6 @@ notice there, where Turn off switches them off on every one of your Macs. A choi
   `mac/tools/helper-pin.sh --check` confirms the sources still match it. A rebuild on another Mac gives different
   bytes (the compiler version is written into the binary), so if you would rather not trust the prebuilt copy,
   build the helper from source and use that.
-
-## Login Items: PS Middle Click
-
-- **What it is**: a small separate helper that turns a Force Touch click into a middle click.
-- **When it asks**: only when you click "Open Privacy & Security" under "Force Touch middle click". Until then it
-  waits quietly. It needs its own Device Control and Data Access entry.
-- **Turn it off**: Settings, Keyboard and Tab, "Force Touch middle click" (on by default).
 
 ## Microphone and Speech Recognition (Speak your tasks)
 

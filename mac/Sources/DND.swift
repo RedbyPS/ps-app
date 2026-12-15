@@ -75,7 +75,8 @@ final class DND {
 
   /// The card sounds Do Not Disturb mutes (never the Tab list's own hover and click sounds).
   /// The note- ones are the notification sounds the developer can pick per kind (V1.36, Sfx.swift, src/core/notelook.ts).
-  static let cardSounds: Set<String> = ["chime", "meet-booked", "meet-alert", "meet-soon", "note-harp", "note-ding", "note-marimba", "note-drop", "note-twinkle"]
+  /// PS 1.90: tlw-chime, the Timeline widgets island reminder (TimelineReminder.swift).
+  static let cardSounds: Set<String> = ["chime", "meet-booked", "meet-alert", "meet-soon", "note-harp", "note-ding", "note-marimba", "note-drop", "note-twinkle", "tlw-chime"]
 
   /// From the main window page (main thread).
   func fromPage(_ d: [String: Any]) { apply(d, save: !test) }

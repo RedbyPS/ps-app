@@ -16,7 +16,8 @@ import { saveSettings, toggleTodo } from "./core/actions";
 import { clockStart } from "./core/timesave";
 import { workingIdsOf, type Doc, type Reply, type Settings, type Todo } from "./core/model";
 import { mailCards } from "./core/mailcards";
-import { leadCards } from "./core/leadcards";
+import { kindOpts, leadCards } from "./core/leadcards";
+import { splitReplies } from "./core/overlaymail";
 import { AI_MSG_PRIVATE, aiCardsNow } from "./core/aimessage";
 import { irepFeed } from "./mailcards";
 import { ISLAND_EVENT_MS, ISLAND_FRESH_MS, TASK_ONLY_FEATURE, canPrivateOff, canTick, canUndo, islandPrefs, islandState, pickEvent, type IslandCard, type IslandEvent, type IslandState, type IslandTick } from "./core/island";
@@ -40,6 +41,7 @@ import { asleepNames, lowPower } from "./core/lowpower.ts";
 import { dayIsland, dayIslandAction } from "./daycount";
 import { landDayNow } from "./clients/clientsday";
 import { bedIslandAction } from "./bedcheck";
+import { tlwIslandAction } from "./tlwatch";
 import { lullIslandAction, lullWokeAction } from "./sleepmode/lullaby";
 import { TE_FEATURE, TE_KIND, allDone, foldTime } from "./core/timeest";
 import { taskTimes, type TaskTimes } from "./core/checkin";
@@ -77,7 +79,7 @@ function cardsNow(s: Snapshot, now: number): { mail: number; leads: number; card
   // as the pop up cards. The developer saw a "1" on the island with no email panel to open (1.60 counted them regardless).
   const mailOn = mailOnSnap(s);
   const mail = mailOn ? mailCards(s.docs.values(), st.mailCardsSince, 20, now) : [];
-  const leads = mailOn ? leadCards(irepFeed(s), st.leadCards, now) : [];
+  const leads = mailOn ? leadCards(irepFeed(s), st.leadCards, now, 20, kindOpts(st)) : [];   // PS 1.89: people only (core/mailkind.ts)
   const ai = aiCardsNow(st, now);   // V1.58: a chat that sent a message has no plain card; Settings may show neither
   const chats = ai.chats;
   const cards: IslandCard[] = [];
@@ -95,7 +97,8 @@ function cardsNow(s: Snapshot, now: number): { mail: number; leads: number; card
   const counts = islandMailOk(mailOn, tabLayout(s));
   // PS 1.68: the envelope counts what the email panel lists (core/mailopen.ts isOpenReply), every one, not the pop-up cards (which
   // also held emails already dealt with and stopped at 20). The cards above still decide what pops the island open.
-  return { mail: counts && mailOn ? openReplies(s).length : 0, leads: counts ? leads.length : 0, cards };
+  // PS 1.89 human or automated (core/mailkind.ts): the envelope counts the emails people wrote; the quieter list is not counted.
+  return { mail: counts && mailOn ? splitReplies(openReplies(s), st.mailKind, st.mailKindOff !== true, now).people.length : 0, leads: counts ? leads.length : 0, cards };
 }
 function tabLayout(s: Snapshot) { const d = tabLayoutDoc(s); return d ? cleanLayout(d.data) : null; }
 
@@ -263,6 +266,8 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
   if (m.action === "dayEnd" || m.action === "dayRem") { dayIslandAction(m.action, m.id); return true; }
   // PS 1.87 the bedtime check-in out of the island (ps-mac BedCheck.swift): shown (marked once), or closed by a button (nothing changes).
   if (m.action === "bedCheck") { bedIslandAction(m.id); return true; }
+  // PS 1.90 a timeline reminder out of the island: shown (marked once, synced), closed or dropped (nothing), deskOff (src/tlwatch.ts).
+  if (m.action === "tlw") { tlwIslandAction(m.id); return true; }
   // PS 1.88 Lullaby: the island's chooser (go|<json>, cancel, setup) and its wake card (shown|id, closed|id).
   if (m.action === "lull") { lullIslandAction(m.id); return true; }
   if (m.action === "lullWoke") { lullWokeAction(m.id); return true; }
