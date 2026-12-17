@@ -267,7 +267,7 @@ export function checkFile(name: string, size: number, head: Uint8Array): { ok: t
   if (!EXTS.includes(ext)) return { ok: false, why: `${trackName(name)}: pick an mp3, m4a, wav, aac, flac or ogg file.` };
   if (!(size > 0)) return { ok: false, why: `${trackName(name)} is empty.` };
   if (size > MAX_MB * 1024 * 1024) return { ok: false, why: `${trackName(name)} is over ${MAX_MB} MB.` };
-  if (!sniff(head)) return { ok: false, why: `${trackName(name)} does not look like a sound file PS app can play.` };
+  if (!sniff(head)) return { ok: false, why: `${trackName(name)} does not look like a sound file Vogel can play.` };
   return { ok: true, ext };
 }
 const ascii = (b: Uint8Array, at: number, len: number) => String.fromCharCode(...b.subarray(at, at + len));

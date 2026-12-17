@@ -87,7 +87,7 @@ export function InstallGuide({ onContinue, installed }: { onContinue: () => void
           <h2>Open this on your phone</h2>
           <p>Type this address into your phone's browser (Safari on iPhone):</p>
           <p className="psm-addr">{here}</p>
-          <p className="psm-dim">On a computer, PS app on your Mac is the better fit.</p>
+          <p className="psm-dim">On a computer, Vogel on your Mac is the better fit.</p>
         </section>
       ) : (
         <section className="psm-card psm-in" style={{ ["--d" as string]: "120ms" }}>
@@ -101,7 +101,7 @@ export function InstallGuide({ onContinue, installed }: { onContinue: () => void
       {/* Opened from the Mac's code with the Camera: linked in this browser. A Home Screen app keeps its own storage. */}
       {fragmentLink?.state === "saved" && !standalone && (
         <section className="psm-card psm-linked psm-in" style={{ ["--d" as string]: "260ms" }} role="status">
-          <h2>Linked to your PS project</h2>
+          <h2>Linked to your Vogel project</h2>
           <p>{p === "ios-safari" || p === "ios-other" ? <>This is saved in the browser only. After you add {MOBILE_APP_NAME} to your Home Screen, open it and tap <b>Scan the code on your Mac</b> once, with the same code.</> : <>Tap <b>Not now</b> below to sign in.</>}</p>
         </section>
       )}

@@ -64,7 +64,7 @@ ok("the sheet's reason: Undo has its own, never empty, at most 80") {
   guard let p = SleepOnce.parse(full) else { return false }
   var bare = p.words; bare.reason = ""; bare.undoReason = ""
   return SleepOnce.reason(for: .skip, words: p.words) == "change tomorrow's alarm" && SleepOnce.reason(for: .undo, words: p.words) == "undo the change"
-    && SleepOnce.reason(for: .skip, words: bare) == "PS" && SleepOnce.cleanReason(String(repeating: "x", count: 200)).count == 80
+    && SleepOnce.reason(for: .skip, words: bare) == "Vogel" && SleepOnce.cleanReason(String(repeating: "x", count: 200)).count == 80
 }
 ok("auth id: 1 to 24 letters, digits, underscore, hyphen") {
   SleepOnce.okAuthId("a") == "a" && SleepOnce.okAuthId("Ab_9-z") == "Ab_9-z" && SleepOnce.okAuthId(String(repeating: "a", count: 24)) != nil

@@ -174,17 +174,18 @@ ok("the service worker never touches other sites (Supabase) and keeps only this 
   assert.ok(!/supabase/i.test(sw.replace(/\/\/.*$/gm, "")), "no API traffic in the cache");
 });
 
-ok("manifest and icons: PS app, standalone, scoped to /todolist-mobile/, real PNGs of the right sizes", () => {
+ok("manifest and icons: Vogel, standalone, scoped to /todolist-mobile/, real PNGs of the right sizes", () => {
   const m = JSON.parse(read("todolist-mobile/static/manifest.webmanifest"));
-  assert.equal(m.name, "PS app"); assert.equal(m.short_name, "PS app"); assert.equal(m.display, "standalone");
+  assert.equal(m.name, "Vogel"); assert.equal(m.short_name, "Vogel"); assert.equal(m.display, "standalone");
   assert.equal(m.start_url, "/todolist-mobile/"); assert.equal(m.scope, "/todolist-mobile/"); assert.equal(m.id, "/todolist-mobile/");
   assert.ok(m.icons.some((i: { purpose: string }) => i.purpose === "maskable"));
   const size = (f: string) => { const b = readFileSync(new URL(`../todolist-mobile/static/${f}`, import.meta.url)); assert.equal(b.toString("latin1", 1, 4), "PNG", f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
   for (const i of m.icons as { src: string; sizes: string }[]) assert.deepEqual(size(i.src.replace("/todolist-mobile/", "")).join("x"), i.sizes);
-  assert.deepEqual(size("icon-cake-180.png"), [180, 180]);
+  assert.deepEqual(size("icon-vogel-180.png"), [180, 180]);
+  assert.deepEqual(size("icon-cake-180.png"), [180, 180]);   // 1.91: the Cake files are kept
   // PS 1.72: the Cake icon under new names (no cache keeps the old picture), the old files gone
   for (const old of ["apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]) assert.ok(!existsSync(new URL(`../todolist-mobile/static/${old}`, import.meta.url)), old);
-  assert.match(read("src/core/appname.ts"), /export const MOBILE_APP_NAME = "PS app";/);
+  assert.match(read("src/core/appname.ts"), /export const MOBILE_APP_NAME = "Vogel";/);
 });
 
 ok("the phone home is PS GOS's, with the same Settings and no fingerprint", () => {
@@ -197,7 +198,7 @@ ok("the phone home is PS GOS's, with the same Settings and no fingerprint", () =
   assert.match(b, /if \(!MWEB\) \{ gosPost\(\{ type: "haptic", kind \}\); return; \}/, "PS GOS haptics unchanged");
 });
 
-ok("the Vault tab's header says PS app for everyone but the developer (his account keeps the website's)", () => {
+ok("the Vault tab's header says Vogel for everyone but the developer (his account keeps the website's)", () => {
   const app = read("src/App.tsx");
   assert.match(app, /\{MWEB && !red\s*\? <a className="brand psm-brand" href="#\/today"><AppMark size=\{28\} \/> \{MOBILE_APP_NAME\}<\/a>\s*: <a className="brand" href="#\/today"><Logo \/> Cincee <small>VAULT<\/small><\/a>\}/);
   assert.match(app, /const red = isRedAccount\(s\);/);

@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 // PS 1.90 Force Touch middle click in process, part 2: everything new around the ported engine. Deterministic and
 // offline: no event tap, no permission, no real app is touched. A mock host plays macOS (running apps, quits, the
@@ -303,6 +304,8 @@ func runLifecycleTests() {
     }
     check(Core.settings(on: true, trusted: true, conflict: nil, retiring: false, tap: .installed, macOS27: false)["pane"] as? String == "Accessibility", "older macOS: Accessibility")
     check(Core.settings(on: true, trusted: true, conflict: nil, retiring: false, tap: .installed, macOS27: true)["pane"] as? String == "Device Control and Data Access", "macOS 27 name")
+    check(Core.settings(on: true, trusted: true, conflict: nil, retiring: false, tap: .installed, macOS27: true, pane: "System & App Protection Override")["pane"] as? String
+          == "System & App Protection Override", "macOS 27.3: the pane passed in (TabBlockedCore.paneName) wins over the 27.0 rule")
   }
 
   // MARK: Event masks
@@ -915,7 +918,7 @@ func runLifecycleTests() {
     let md = section(tap, "func mayDeliver(_ p: MiddleClickPress?) -> Bool {", "private func sameBrowser(")
     check(md.contains("MiddleClickCore.mayDeliver(p, protectedFront: prot, front: front, browserOwner: owner), let p else { return false }")
           && md.contains("return sameBrowser(p)"), "the decision includes the browser's identity (pid, bundle id, launch time)")
-    check(tap.contains("send: { [unowned self] ev, p in ev.postToPid(pid_t(p.owner)); self.delivered() },") && !tap.contains(".post(tap:"),
+    check(tap.contains("send: { [unowned self] ev, p in ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(ev, p) },") && !tap.contains(".post(tap:"),
           "round 4 (finding 1): replays go only to the press's verified browser pid, never to the session")
     let core = src("Sources/MiddleClickCore.swift")
     let dl = section(core, "private func deliver(_ e: E, _ press: MiddleClickPress?) -> Bool {", "\n  }\n")
@@ -985,7 +988,7 @@ func runLifecycleTests() {
       tap.setFront(pid: 300, protected: false)
     }
     let tapSrc = src("Sources/MiddleClickTap.swift"), core = src("Sources/MiddleClickCore.swift")
-    check(tapSrc.contains("send: { [unowned self] ev, p in ev.postToPid(pid_t(p.owner)); self.delivered() },") && !tapSrc.contains(".post(tap:")
+    check(tapSrc.contains("send: { [unowned self] ev, p in ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(ev, p) },") && !tapSrc.contains(".post(tap:")
           && tapSrc.components(separatedBy: "postToPid(").count == 3, "the tap posts only to the press's browser pid (send and release), never to the session")
     let dl = section(core, "private func deliver(_ e: E, _ press: MiddleClickPress?) -> Bool {", "\n  }\n")
     check(dl.contains("guard let p = press, !self.cancelled(press), self.allowed(press) else { return false }") && dl.contains("self.send(e, p)"),
@@ -1312,6 +1315,47 @@ func runLifecycleTests() {
           "the cache carries its generation; both reads check it")
   }
 
+  // MARK: Pid delivery carries the window (PS 1.90 follow-up, the developer 16 Dec: Firefox and Brave, stage 2, no tab closed)
+  // Events are built in memory only: none is posted, no tap, no input.
+
+  test("pid delivery: a made middle down or up carries the press's window, as a real one would") {
+    let at = CGPoint(x: 140, y: 90)
+    // the cause, shown: a middle event made from a point alone has no window (the old .middleDown)
+    let bare = CGEvent(mouseEventSource: nil, mouseType: .otherMouseDown, mouseCursorPosition: at, mouseButton: .center)!
+    check(bare.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent) == 0
+          && bare.getIntegerValueField(.mouseEventWindowUnderMousePointer) == 0, "a middle down made from a point has no window: posted to a pid, nothing fills it in")
+    // the real left down of a press in a browser window 4242
+    let left = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: at, mouseButton: .left)!
+    left.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: 4242)
+    left.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: 4242)
+    let press = MiddleClickPress(id: 1, window: 4242, owner: 200, front: 200, ownerID: nil, x: Double(at.x), y: Double(at.y))
+    check(MiddleClickTap.windowOf(left, press: press) == 4242, "the window comes from the real event first")
+    for down in [true, false] {
+      let ev = MiddleClickTap.synthMiddle(down: down, at: at, window: MiddleClickTap.windowOf(left, press: press))!
+      check(ev.type == (down ? .otherMouseDown : .otherMouseUp) && ev.getIntegerValueField(.mouseEventButtonNumber) == 2
+            && ev.getIntegerValueField(.mouseEventClickState) == 1 && ev.location == at, "made middle \(down ? "down" : "up"): middle button, one click, at the press")
+      check(ev.getIntegerValueField(.mouseEventWindowUnderMousePointer) == 4242
+            && ev.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent) == 4242, "made middle \(down ? "down" : "up"): the press's window, both fields")
+    }
+    // no real event: the press's recorded window; nothing known: no window is invented
+    check(MiddleClickTap.windowOf(nil, press: press) == 4242, "without the real event, the press's recorded window")
+    let none = MiddleClickTap.synthMiddle(down: true, at: at, window: MiddleClickTap.windowOf(nil, press: nil))!
+    check(none.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent) == 0, "no window known: none is made up")
+    // the middle up copied from the real left up keeps its window (unchanged path)
+    let up = left.copy()!; up.type = .otherMouseUp; up.setIntegerValueField(.mouseEventButtonNumber, value: 2)
+    check(up.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent) == 4242, "a copied real event keeps its window")
+  }
+
+  test("pid delivery wiring: both made middle events and the dropped-press release carry the window; a real post is logged") {
+    let tap = src("Sources/MiddleClickTap.swift")
+    check(tap.contains("MiddleClickTap.synthMiddle(down: true, at: at, window: MiddleClickTap.windowOf(held ?? current, press: p))")
+          && tap.contains("MiddleClickTap.synthMiddle(down: false, at: at, window: MiddleClickTap.windowOf(held ?? current, press: p))"), "make() builds both made middle events with the window")
+    check(!tap.contains("CGEvent(mouseEventSource: nil, mouseType: .otherMouseDown, mouseCursorPosition: at, mouseButton: .center) else { return nil }\n      if let held"), "the windowless middle down is gone")
+    check(tap.contains("MiddleClickTap.stampWindow(ev, window: p.window)   // straight to the pid"), "a dropped press's release carries its window")
+    check(tap.contains("ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(ev, p)"), "the post line logs a real post right after it")
+    check(tap.contains("guard ev.type == .otherMouseDown || ev.type == .otherMouseUp, !quietFor(p) else { return }"), "the post line is silent while 1Password or Signal is in front, and only for middle events")
+  }
+
   // MARK: Source audits (what cannot run offline)
 
   test("tap audit: the golden rule gate is the first thing each callback does") {
@@ -1325,7 +1369,7 @@ func runLifecycleTests() {
     let pr = section(tap, "private func pressure(_ type: CGEventType, _ e: CGEvent) {", "private func holdTimer(")
     check(before(pr, "!shut", "input(type, e)") && pr.contains("guard !shut, m.wantsPressure"), "pressure(): gate before converting, again before any change")
     check(section(tap, "private func holdTimer(", "private var lastSystemLog").contains("guard gen == holdGen, !shut"), "hold timer: gate")
-    check(tap.contains("send: { [unowned self] ev, p in ev.postToPid(pid_t(p.owner)); self.delivered() },") && !tap.contains(".post(tap:"),
+    check(tap.contains("send: { [unowned self] ev, p in ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(ev, p) },") && !tap.contains(".post(tap:"),
           "round 4: nothing reaches the session; every posted event goes to the verified browser's pid through the checked post queue")
     let rel = section(tap, "private func release(", "private func voided(")
     check(rel.contains("ev.postToPid(pid_t(p.owner))") && !rel.contains("post(tap:") && rel.contains("guard sameBrowser(p) else {")

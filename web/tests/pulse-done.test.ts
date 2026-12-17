@@ -114,7 +114,7 @@ ok("L5: the vault says retry only for an account that reads the inbox", () => {
 
 ok("the phone settings row says what the permission does now", () => {
   const p = read("src/gos/PhoneRows.tsx");
-  assert.match(p, /which="battery" title="Run while the phone sleeps" desc="Notifications within seconds while the phone sleeps\. Without it PS app looks every 10 minutes\." \/>/);
+  assert.match(p, /which="battery" title="Run while the phone sleeps" desc="Notifications within seconds while the phone sleeps\. Without it Vogel looks every 10 minutes\." \/>/);
   assert.equal(p.includes("just later when the phone is idle"), false);
 });
 

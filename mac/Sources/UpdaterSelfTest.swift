@@ -192,7 +192,7 @@ enum UpdaterSelfTest {
                     u.call("progress", ["title": "Checking the signature", "sub": "Signed by you, every file matches", "phase": "busy", "frac": 1, "detail": ""])
                     later(0.5) {
                       frames(u.web, "card-checking", anim: [".ic"], count: 8, every: 0.08) {
-                        u.call("done", ["title": "PS updated", "sub": "Now on V1.08 · Abundance. You are still signed in.", "ok": false])
+                        u.call("done", ["title": "Vogel updated", "sub": "Now on V1.08 · Abundance. You are still signed in.", "ok": false])
                         frames(u.web, "card-done", anim: [".ic", ".tx", ".row"], count: 6, every: 0.07) {
                           later(0.3) {
                             frames(u.web, "card-done-still", anim: [], count: 4, every: 0.12, expectMotion: false) {

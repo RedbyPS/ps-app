@@ -136,7 +136,7 @@ export function Torch() {
         </label>
       )}
       {prefs.pick === "red" && <div className="mct-note">Red keeps your brightness as it is, easy on your eyes in the dark.</div>}
-      {PS && prefs.bright && !st.canBright && <div className="mct-note">This screen's brightness cannot be changed by PS app.</div>}
+      {PS && prefs.bright && !st.canBright && <div className="mct-note">This screen's brightness cannot be changed by Vogel.</div>}
       {tried && st.refused === "protected" && <div className="mct-note warn">Not over 1Password or Signal. Switch to another app first.</div>}
     </div>
   );

@@ -492,5 +492,5 @@ export const KIND_WORDS = {
   settingLine: "Auto replies, newsletters and notifications go to a quieter list, with no notification.",
   cloud: "Let Claude or Codex check emails",
   cloudLine: "Only for emails that are not from a client. Client emails are always checked on this Mac.",
-  by: (by: MailKindBy): string => by === "apple" ? "Checked by Apple Intelligence on your Mac" : by === "claude" ? "Checked by Claude" : by === "codex" ? "Checked by Codex" : "Sorted by PS's own rules",
+  by: (by: MailKindBy): string => by === "apple" ? "Checked by Apple Intelligence on your Mac" : by === "claude" ? "Checked by Claude" : by === "codex" ? "Checked by Codex" : "Sorted by Vogel's own rules",
 } as const;

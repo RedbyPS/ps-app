@@ -20,9 +20,9 @@ const MARK = "link=1";
 
 /** The text for the QR code, from the project this Mac uses. Either the link, or what is wrong in plain words. */
 export function phoneLinkUrl(url: string, key: string, schema: DbSchema = "public", base: string = PHONE_LINK_BASE, account: string | null = null, project: ProjectLike | null = null): { ok: string } | { error: string } {
-  if (isSecretKey(key)) return { error: "PS will not make a code from a secret key. Only the publishable key can go on a phone." };
+  if (isSecretKey(key)) return { error: "Vogel will not make a code from a secret key. Only the publishable key can go on a phone." };
   const c = parseConnect(url, key, schema);
-  if ("error" in c) return { error: "PS could not make a code from this project's address and key." };
+  if ("error" in c) return { error: "Vogel could not make a code from this project's address and key." };
   const ref = projectRef(c.ok.url);
   if (!ref) return { error: "A phone can only link a Supabase project on supabase.co." };
   const at = base.endsWith("/") ? base : `${base}/`;
@@ -65,9 +65,9 @@ export function readLinkText(text: string): { ok: Linked; account: AccountHint; 
   const q = new URLSearchParams(fragmentOf(raw) ?? "");
   const u = q.get("u") ?? "", k = q.get("k") ?? "";
   if (!u || !k) return { error: "That code is cut short. Show it again on your Mac and scan it once more." };
-  if (isSecretKey(k)) return { error: "That code holds a secret key. Never use it. Show a new code from PS on your Mac." };
+  if (isSecretKey(k)) return { error: "That code holds a secret key. Never use it. Show a new code from Vogel on your Mac." };
   const r = parseConnect(u, k, q.get("s") === "ps" ? "ps" : "public");
-  if ("error" in r) return { error: "That is not a PS code. Show the code from PS on your Mac and scan that one." };
+  if ("error" in r) return { error: "That is not a Vogel code. Show the code from Vogel on your Mac and scan that one." };
   // The account kind. A username that is not usable is ignored (the phone then asks), never an error.
   const name = cleanName(q.get("n") ?? "");
   const account: AccountHint = name ? { kind: "name", name } : q.get("a") === "p" ? { kind: "project" } : null;

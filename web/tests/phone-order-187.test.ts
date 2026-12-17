@@ -147,7 +147,7 @@ async function start(p: P, how: Start, now: number, mins = 480): Promise<number>
 }
 /** Last night's sleep, woken an hour ago and never answered: "went to sleep" saves it into the Sleep log first. */
 const lastNight = { at: iso(now0 - 4 * H), tz: "UTC", woke: iso(now0 - H) };
-const ALARM_NOTE = "Allow Alarms and reminders for PS app so alarms ring on time.";
+const ALARM_NOTE = "Allow Alarms and reminders for Vogel so alarms ring on time.";
 // The Astra round 7, 8 and 9 phone sequences (verdict-astra-r7.md 2, 3; r8 1, 2 and its follow up; r9 1 to 4).
 const scenarios: { name: string; afterLock?: boolean; keepsRing187?: boolean; run: (p: P, how: Start) => Promise<void> }[] = [
   // Astra r10 1 and 2 (verdict-astra-r10.md): last night's unanswered sleep is still being saved when the phone's screen is up.
@@ -271,6 +271,8 @@ const scenarios: { name: string; afterLock?: boolean; keepsRing187?: boolean; ru
 
 /** What a run did: every Fitness write (its open sleep), what went to the phone, and the page's state at the end. The open
  *  sleep's Lull is set aside (`lull`), and a timer is compared by its minutes (Night light's wake time is the chooser's). */
+/** 1.91 (Vogel): the app's name in a note ("PS app" in 1.87, "Vogel" since 1.91) is not a difference in behaviour. */
+const sameName = (t: unknown) => typeof t === "string" ? t.replace(/\bPS app\b|\bVogel\b/g, "{app}") : t;
 function trace(p: P) {
   const open = (o: any) => (o ? { ...o, lull: undefined, timer: o.timer ? { mins: o.timer.mins } : o.timer } : o);
   const s = p.m.engine.sleepState();
@@ -279,7 +281,7 @@ function trace(p: P) {
     // Gate 2 r10 (Astra 1): every plan to the phone (sleep:plan too), with its timer and the timer's ring.
     phone: p.t.posts.filter((x: any) => /^sleep:(start|stop|break|plan)$/.test(x.type)).map((x: any) => ({ type: x.type, since: x.plan?.since ?? null,
       timer: x.plan?.timer?.mins ?? null, ring: (x.plan?.rings ?? []).filter((r: any) => r.id === "timer").map((r: any) => Math.round((r.at - (x.plan?.since ?? 0)) / MIN)) })),
-    state: { here: s.here, since: s.since, note: s.note, asking: s.asking },
+    state: { here: s.here, since: s.since, note: sameName(s.note), asking: s.asking },
     A: open(p.open("A")), B: open(p.open("B")),
   };
 }
@@ -308,7 +310,8 @@ if (!old) console.log(`# 1.87 tree not found at ${root187}: the 1.87 comparison 
 
 await check("the phone's sleep:state handler is 1.87's, line for line", async () => {
   if (!has187) return;
-  const fn = (src: string) => src.slice(src.indexOf("function fromPhone("), src.indexOf("\n}\n", src.indexOf("function fromPhone(")) + 2);
+  // 1.91 (Vogel): the handler's words name the app (1.87: "PS app", 1.91: "Vogel"); the code is compared line for line.
+  const fn = (src: string) => sameName(src.slice(src.indexOf("function fromPhone("), src.indexOf("\n}\n", src.indexOf("function fromPhone(")) + 2));
   assert.equal(fn(readFileSync(here + "src/sleepmode/engine.ts", "utf8")), fn(readFileSync(root187 + "src/sleepmode/engine.ts", "utf8")));
 });
 for (const sc of scenarios) {
@@ -511,7 +514,7 @@ async function askTimesOut(p: P, how: Start) {
   const a = await start(p, how, now0);
   p.at(now0 + 3000); p.askTimeout(); await p.settle();
   assert.equal(p.m.engine.sleepState().asking, false, "the timeout recovery: Sleep can be pressed again");
-  assert.equal(p.m.engine.sleepState().note, "Update PS app to use Sleep mode on this device.");
+  assert.equal(p.m.engine.sleepState().note, "Update Vogel to use Sleep mode on this device.");
   return a;
 }
 for (const held of [false, true]) {

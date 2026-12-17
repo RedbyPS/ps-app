@@ -655,5 +655,23 @@
   ],
   "by": "red",
   "shared": true
+ },
+ "1.91": {
+  "code": "8dc7fb1f83b2",
+  "at": "2026-12-17T15:31:22.850Z",
+  "keyword": "Dr. Vogel",
+  "notes": [
+   "PS is now Vogel, with a new bird icon on the Mac, the phone and the website. A name you chose yourself stays.",
+   "A new start animation: the Vogel bird flies off, then sweeps across as Vogel opens.",
+   "Next task suggestions, on by default when Time spent is on: Vogel measures your timed tasks and Pomodoro breaks from now on, encrypted in your vault, and suggests an order only when your own repeated timings support it.",
+   "Show me how you know: see the sessions and timings behind a suggestion. Turn suggestions off in Settings, Your list.",
+   "Claude widget connector, off until you switch it on: Claude on this Mac can read the lists you choose. A phone widget needs your own relay.",
+   "End day card: scroll the snooze time, from 5 minutes up to 4 hours.",
+   "Ready for macOS 27.3: setup and the Tab card name the new System & App Protection Override pane.",
+   "The Dynamic Orb now hides with the island when you hide it or send it away.",
+   "Middle click: clicks now target the browser window you pressed in."
+  ],
+  "by": "red",
+  "shared": true
  }
 }

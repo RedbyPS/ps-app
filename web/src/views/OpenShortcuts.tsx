@@ -63,7 +63,7 @@ export function OpenShortcuts({ permission = true }: { permission?: boolean }) {
       ev.preventDefault();
       ev.stopImmediatePropagation();
       const code = macKeyCode(ev.code);
-      if (code === undefined) { if (ev.type === "keydown") setNote("PS app cannot use that key. Try another."); return; }
+      if (code === undefined) { if (ev.type === "keydown") setNote("Vogel cannot use that key. Try another."); return; }
       const step = recStep(cur.st, {
         type: ev.type === "keydown" ? "down" : "up", code, repeat: ev.repeat,
         mods: { cmd: ev.metaKey, ctrl: ev.ctrlKey, opt: ev.altKey, shift: ev.shiftKey },

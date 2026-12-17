@@ -108,7 +108,7 @@ enum SentryRules {
   /// (mini LED zones switch off). The button's area stays live while invisible.
   static let dimContent: Float = 0
   /// The Sentry screen's words. The headline is always exactly "Protected by PS": never the app's name or a rename.
-  static let title = "Protected by PS"
+  static let title = "Protected by Vogel"
   static let dimButton = "Dim Screen"
   static let dimLine = "Battery saver, dims screen to save on battery life"
 

@@ -169,13 +169,13 @@ function JoinScreen({ v }: { v: SquadView }) {
       {stage === "joining" && (
         <div className="gs-card gs-looking" role="status">
           <i className="gs-spin" aria-hidden="true" />
-          <span className="gs-tt">Getting you into {THE_SQUAD}<em>Someone already in hands your PS app the squad key: it takes a moment, or a few minutes if nobody else has PS app open.</em></span>
+          <span className="gs-tt">Getting you into {THE_SQUAD}<em>Someone already in hands your Vogel the squad key: it takes a moment, or a few minutes if nobody else has Vogel open.</em></span>
         </div>
       )}
       {stage === "asked" && (
         <div className="gs-ask" role="status">
           <span className="gs-ask-t">You asked to join {THE_SQUAD}</span>
-          <p className="gs-lead">{THE_SQUAD} is invite only. The admin lets you in, even if PS app is closed for a while. To get in at once, scan the Add friend code of a friend who is in it.</p>
+          <p className="gs-lead">{THE_SQUAD} is invite only. The admin lets you in, even if Vogel is closed for a while. To get in at once, scan the Add friend code of a friend who is in it.</p>
           {v.auto?.code && <p className="gs-code">Check code <b className="num">{v.auto.code}</b><em>The admin sees the same code on your request.</em></p>}
         </div>
       )}
@@ -346,7 +346,7 @@ function MembersTab({ view, op }: SquadTabProps) {
           </li>
         ))}
       </ul>
-      <p className="gs-note">Everyone with PS is in {view.name || THE_SQUAD} by themselves. Nobody needs an invite.</p>
+      <p className="gs-note">Everyone with Vogel is in {view.name || THE_SQUAD} by themselves. Nobody needs an invite.</p>
     </div>
   );
 }

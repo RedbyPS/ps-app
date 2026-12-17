@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.91 Vogel: the developer's logo as the launcher icon. Background: the Cake icon's own layer colour (ic_cake_back) until the developer
+     picks one. No monochrome layer yet: a themed icon needs a silhouette of the bird, which only the developer can supply, so
+     themed launchers show the normal icon. New names with each new icon (ic_vogel), so no launcher cache keeps the old
+     picture. The Cake files (ic_cake*) stay. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_cake_back" />
+    <foreground android:drawable="@drawable/ic_vogel_front" />
+</adaptive-icon>

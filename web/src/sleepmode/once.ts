@@ -119,7 +119,7 @@ export async function writeMacOnce(m: { id?: unknown; account?: unknown; once?: 
   let result = writes.get(id);
   if (!result) {
     result = (async () => {
-      if (!await awaitWriterVault(Math.max(0, Math.min(20_000, at + 40_000 - Date.now()))) || !onceOn() || !sameSleepAccount(account, vaultStore.get().userId)) return { note: "Unlock PS to change your alarm.", expected: null };
+      if (!await awaitWriterVault(Math.max(0, Math.min(20_000, at + 40_000 - Date.now()))) || !onceOn() || !sameSleepAccount(account, vaultStore.get().userId)) return { note: "Unlock Vogel to change your alarm.", expected: null };
       return persistMacOnce(c, at, localTz(), change => saveSettings(change, account), () => vaultStore.get().status === "unlocked" && sameSleepAccount(account, vaultStore.get().userId));
     })();
     writes.set(id, result);

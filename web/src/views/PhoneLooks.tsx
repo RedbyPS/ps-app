@@ -196,7 +196,7 @@ export function PhoneLooks({ layout, red, apply, sound, variant, onOpen }: Looks
       <div className="lk-ask-dim" onClick={() => setAsking(false)} aria-hidden="true" />
       <div className="lk-ask" role="alertdialog" aria-label="Reset to default">
         <b>Are you sure?</b>
-        <p>Every page, panel and the navbar go back to how PS starts. This setup is kept as Before reset, so you can come back to it.</p>
+        <p>Every page, panel and the navbar go back to how Vogel starts. This setup is kept as Before reset, so you can come back to it.</p>
         <div>
           <button type="button" className="lk-cancel" onClick={() => setAsking(false)}>Cancel</button>
           <button type="button" className="lk-go warn" onClick={reset} autoFocus>Reset</button>

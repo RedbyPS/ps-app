@@ -17,7 +17,8 @@ type Post = (m: object) => void;
 let last = "";
 /** PS 1.88: this unlock of this owner (core/bedcheck.ts bedSessionFor); the Mac drops a card from any other. */
 let session: BedSession | null = null;
-const mint = () => { const b = new Uint8Array(9); crypto.getRandomValues(b); return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join(""); };
+/** A new session id (PS 1.91: the End day card's session too, src/daycount.ts). */
+export const mint = () => { const b = new Uint8Array(9); crypto.getRandomValues(b); return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join(""); };
 const ownerNow = (s: Snapshot) => (s.status === "unlocked" && s.role === "owner" && s.userId ? s.userId : null);
 
 /** The card due now for this vault and countdown view, or null. The cheap checks first: the day log is read only on the evening

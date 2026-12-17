@@ -170,7 +170,7 @@ final class SecondOutsourceRunner {
 
   func stopAll() {
     lock.lock(); let w = waiting; waiting.removeAll(); let r = running.values.compactMap { $0.proc }; for k in running.keys { running[k]?.cancelled = true }; lock.unlock()
-    for x in w { onStatus(Status(job: x.1, title: x.0.title, state: "cancelled", reason: "PS app stopped", endedAt: Date(), suite: x.3, from: x.2)) }
+    for x in w { onStatus(Status(job: x.1, title: x.0.title, state: "cancelled", reason: "Vogel stopped", endedAt: Date(), suite: x.3, from: x.2)) }
     r.forEach(stop)
   }
 

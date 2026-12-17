@@ -216,7 +216,7 @@ check("instantly-bearer", fakeI.asked.first?.value(forHTTPHeaderField: "Authoriz
 let fakeI2 = FakeHTTP()
 var gotI2: SendResult?
 InstantlySender(http: fakeI2) { nil }.send(lead) { gotI2 = $0 }
-check("instantly-no-key-no-request", fakeI2.asked.isEmpty && gotI2 == .failed("Add your Instantly API key in Settings, Reply from PS app.", retry: false))
+check("instantly-no-key-no-request", fakeI2.asked.isEmpty && gotI2 == .failed("Add your Instantly API key in Settings, Reply from Vogel.", retry: false))
 let fakeI3 = FakeHTTP(); fakeI3.answers = [(401, nil, nil)]
 var gotI3: SendResult?
 InstantlySender(http: fakeI3) { "k" }.send(lead) { gotI3 = $0 }

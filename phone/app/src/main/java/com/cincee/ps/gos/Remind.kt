@@ -394,7 +394,7 @@ object Remind {
             tmp.writeBytes(bytes)
             check(tmp.renameTo(ownFile(c, id)))
         }.isSuccess
-        if (!ok) { postSound(c, "PS app could not keep that sound on this phone."); return@work }
+        if (!ok) { postSound(c, "Vogel could not keep that sound on this phone."); return@work }
         val n = names(c).put(id, JSONObject().put("name", SleepClock.ownName(name) ?: "Your sound").put("secs", secs.coerceIn(0.0, 60.0)))
         sp(c).edit().putString("own", n.toString()).apply()
         Plog.i("rem: own sound kept for $id (${bytes.size / 1024} KB)")

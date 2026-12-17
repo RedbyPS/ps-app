@@ -10,7 +10,7 @@ import type { ScreenRecState } from "./screenrec.ts";
 export const REC_ORB_INTRO = {
   id: "rec-orb-190",
   headline: "Recording now lives in the island",
-  ask: "While PS records, a red dot sits inside the island. Tap it to pause or stop.",
+  ask: "While Vogel records, a red dot sits inside the island. Tap it to pause or stop.",
   show: "Show me",
   later: "Later",
   steps: [

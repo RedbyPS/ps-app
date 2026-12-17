@@ -192,7 +192,7 @@ final class MediaGuard {
         let player = MediaGuard.players.first { musicRunning().contains($0.id) }?.name ?? "Spotify"
         reconfigure(auto: true) { [self] _, ok in
           if ok {
-            present(["id": id, "title": "Your AirPods button went to \(b.name), so PS app gave it back to \(player)"])
+            present(["id": id, "title": "Your AirPods button went to \(b.name), so Vogel gave it back to \(player)"])
             return
           }
           q.async { [self] in showing.insert(id) }
@@ -237,11 +237,11 @@ final class MediaGuard {
       busy = true
       defer { busy = false }
       guard let state = tell(p.id, "get player state") else {
-        answer("PS app could not reach \(p.name). If macOS asked, allow PS app to control \(p.name) in System Settings, Privacy and Security, Automation.", false); return
+        answer("Vogel could not reach \(p.name). If macOS asked, allow Vogel to control \(p.name) in System Settings, Privacy and Security, Automation.", false); return
       }
       if state.contains("playing") { answer(toldTo(p.name), true); return }   // playing: it already holds Now Playing, left as it is
       guard let vs = tell(p.id, "get sound volume"), let vol = Int(vs.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-        answer("PS app could not read \(p.name)'s volume, nothing was changed", false); return
+        answer("Vogel could not read \(p.name)'s volume, nothing was changed", false); return
       }
       // Silent the whole time: its own volume to 0, play, pause, volume back (the volume always comes back).
       var ok = tell(p.id, "set sound volume to 0") != nil
@@ -352,7 +352,7 @@ extension SelfTest {
                 later(1.2) {
                   // A browser timed out: PS gave the button back by itself (silently) and says so, no button on the card.
                   let first = cards.last
-                  r.append(("timeout-gives-it-back-by-itself", cards.count == 1 && (first?["title"] as? String) == "Your AirPods button went to Brave, so PS app gave it back to Spotify"
+                  r.append(("timeout-gives-it-back-by-itself", cards.count == 1 && (first?["title"] as? String) == "Your AirPods button went to Brave, so Vogel gave it back to Spotify"
                             && first?["actions"] == nil && fake.log.contains("play") && fake.state == "paused" && fake.volume == 70 && fake.minVolume == 0))
                   snap(Toast.shared.web, "\(dir)/media-card.png") {
                     clock = clock.addingTimeInterval(300); g.feed(braveFail)

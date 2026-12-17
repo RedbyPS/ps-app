@@ -38,7 +38,7 @@ const EXTRA: Record<"sleep" | "dnd" | "gym" | "sounds" | "clients" | "whatsnew" 
   // PS 1.73 the Clients workspace (clients/ClientsButton.tsx).
   clients: { label: "Clients", line: "Your clients, their projects and tasks.",
     icon: "M6 7h12a2.5 2.5 0 0 1 2.5 2.5V17a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 17V9.5A2.5 2.5 0 0 1 6 7zM9 7V5.6A1.6 1.6 0 0 1 10.6 4h2.8A1.6 1.6 0 0 1 15 5.6V7M3.5 12.5h17M10.5 12.5v1.6h3v-1.6" },
-  whatsnew: { label: "What's new", line: "What changed in this version of PS.",
+  whatsnew: { label: "What's new", line: "What changed in this version of Vogel.",
     icon: "M12 3l1.8 4.6L18.5 9.5l-4.7 1.9L12 16l-1.8-4.6L5.5 9.5l4.7-1.9zM18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" },
   plan: { label: "Meetings", line: "Your calls coming up, on the Plan page.",
     icon: "M4 6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 9.5h16M8.5 3v3M15.5 3v3" },

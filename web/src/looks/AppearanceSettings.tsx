@@ -20,7 +20,7 @@ import { sampleVars } from "../core/looksample";
 import "./settings.css";
 
 const GROUPS: { id: LookGroup; label: string; note: string }[] = [
-  { id: "classic", label: "PS", note: "The looks PS app has always had" },
+  { id: "classic", label: "Vogel", note: "The looks Vogel has always had" },
   { id: "notebook", label: "Notebook", note: "Paper, drawn by hand" },
   { id: "productivity", label: "Productivity", note: "From the research: palettes, type and density for how you work" },
 ].filter((g) => NOTEBOOK_ON || g.id !== "notebook") as { id: LookGroup; label: string; note: string }[];   // Notebook: core/features.ts

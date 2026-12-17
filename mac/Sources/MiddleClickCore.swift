@@ -112,13 +112,15 @@ enum MiddleClickCore {
 
   /// psSettings.middleClick (interface.md). present is always false: there is no legacy helper inside, so an
   /// older web UI hides its card instead of showing its old helper words; engine says this is the in process one.
-  static func settings(on: Bool, trusted: Bool, conflict: Conflict?, retiring: Bool, tap: TapState, macOS27: Bool) -> [String: Any] {
+  /// `pane`: the System Settings name for this macOS (TabBlockedCore.paneName, PS 1.90 follow-up for 27.3); nil keeps
+  /// the 27.0 rule below.
+  static func settings(on: Bool, trusted: Bool, conflict: Conflict?, retiring: Bool, tap: TapState, macOS27: Bool, pane: String? = nil) -> [String: Any] {
     let st = status(on: on, trusted: trusted, conflict: conflict, retiring: retiring, tap: tap)
     return [
       "engine": "inProcess", "v": 2, "present": false,
       "on": on, "status": st, "trusted": trusted,
       "conflict": st == "conflict" ? (conflict?.rawValue ?? NSNull()) as Any : NSNull(),
-      "pane": macOS27 ? "Device Control and Data Access" : "Accessibility",
+      "pane": pane ?? (macOS27 ? "Device Control and Data Access" : "Accessibility"),
     ]
   }
 }

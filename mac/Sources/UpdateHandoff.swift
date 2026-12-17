@@ -191,6 +191,7 @@ enum UpdateHandoff {
       tgSaved = TelegramBot.handoffSave(tgbot)
       ProtonBridge.handoffSave(proton)
       if TaskApi.handoffSave(taskapi) { psLog("PS update: AI task API key handed over") }
+      if WidgetConn.handoffSave(o["widgetrelay"] as? String) { psLog("PS update: Claude widget relay key handed over") }
       AssistService.handoffSave(assist)
       if let c = o["srcloud"] as? [String: String] { ScreenRecCloud.handoffSave(c) }   // screen recorder cloud: logins and the sealing key (PS 1.60)
     }
@@ -242,6 +243,7 @@ enum UpdateHandoff {
       if let t = TelegramBot.handoffCollect() { o["tgbot"] = t }   // Add Telegram Bot: the bot key, so it keeps reading after the update
       if let p = ProtonBridge.handoffCollect() { o["proton"] = p }   // Proton Mail through Bridge: the link, so it keeps reading after the update
       if let k = TaskApi.handoffCollect() { o["taskapi"] = k }   // AI task API: the key, so AI tools keep working after the update
+      if let k = WidgetConn.handoffCollect() { o["widgetrelay"] = k }   // Claude widget connector: the relay key, so the widget keeps working after the update
       if let a = AssistService.handoffCollect() { o["assist"] = a }   // Settings assistant: the API keys, so they survive the update
       let src = ScreenRecCloud.handoffCollect()   // screen recorder cloud: logins and the sealing key, so sealed recordings still open after the update
       if !src.isEmpty { o["srcloud"] = src }

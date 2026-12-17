@@ -40,7 +40,7 @@ export function macNoteShown(dismissedAt: number | null, now: number): boolean {
 
 /** Coming up on the web for anyone but the developer: their meetings come from the Calendar app on their Mac (PS reads it there
  *  and keeps a copy in the vault). No Mac yet: one plain line, never a button that cannot work in a browser. */
-export const WEB_CAL_NONE = "Your meetings show here once PS app runs on your Mac";
+export const WEB_CAL_NONE = "Your meetings show here once Vogel runs on your Mac";
 export function webCalLine(copyAt: string | null, now: number): { text: string; tone: "ok"; settings: false; turnOn?: boolean } {
   const at = copyAt ? Date.parse(copyAt) : NaN;
   if (!Number.isFinite(at)) return { text: WEB_CAL_NONE, tone: "ok", settings: false };

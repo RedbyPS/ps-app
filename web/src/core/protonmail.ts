@@ -75,13 +75,13 @@ export function cleanProtonStatus(v: unknown): ProtonStatus {
 
 /** The words for a problem code. `certChanged` is the only one that asks the person to decide. */
 export const PROTON_PROBLEMS: Record<string, string> = {
-  bridgeDown: "Proton Mail Bridge is not running. Open the Bridge app on this Mac, then PS tries again by itself.",
+  bridgeDown: "Proton Mail Bridge is not running. Open the Bridge app on this Mac, then Vogel tries again by itself.",
   badPassword: "Bridge did not accept the password. Copy the password shown in the Bridge app, not your Proton login password.",
-  certChanged: "Bridge's security certificate is not the one PS saw when you linked it. This happens after reinstalling Bridge. If you did that, choose Trust the new one. If not, do not.",
+  certChanged: "Bridge's security certificate is not the one Vogel saw when you linked it. This happens after reinstalling Bridge. If you did that, choose Trust the new one. If not, do not.",
   notLoopback: "That address is not this Mac. Proton Bridge always runs on 127.0.0.1.",
   badInput: "Check the address, the port and the username, then try again.",
-  timeout: "Bridge did not answer in time. PS tries again by itself.",
-  protocol: "Bridge answered something PS did not expect. PS tries again by itself.",
+  timeout: "Bridge did not answer in time. Vogel tries again by itself.",
+  protocol: "Bridge answered something Vogel did not expect. Vogel tries again by itself.",
   keychain: "The Mac would not keep the password in the Keychain. Try again.",
   noLink: "Proton Mail is not linked.",
   maybeSent: "Bridge took the reply but its answer never came. It may have gone. Check the Sent folder in Proton before you send it again.",
@@ -97,7 +97,7 @@ export const PROTON_WORDS = {
   steps: [
     "Install Proton Mail Bridge on this Mac, open it and sign in to your Proton account.",
     "In the Bridge app, open your account. It shows an address, a port, a username and a password for your mail app.",
-    "Type the address, the port and the username here. The password goes into a small PS window and then into this Mac's Keychain.",
+    "Type the address, the port and the username here. The password goes into a small Vogel window and then into this Mac's Keychain.",
   ],
   download: "Get Proton Mail Bridge",
   address: "Bridge address", port: "Bridge port", user: "Username",
@@ -105,12 +105,12 @@ export const PROTON_WORDS = {
   button: "Link", linking: "Linking",
   linked: "Linked", problem: "Problem", unlink: "Unlink", unlinkSure: "Unlink and forget the password?", refresh: "Check now",
   trust: "Trust the new one",
-  keychain: "The password is kept only in this Mac's Keychain. PS only ever talks to 127.0.0.1, the Bridge app on this Mac.",
-  macOnly: "Proton Mail is read by PS on your Mac.",
-  working: "Reading your Proton inbox", never: "PS only reads. It never marks anything as read.",
+  keychain: "The password is kept only in this Mac's Keychain. Vogel only ever talks to 127.0.0.1, the Bridge app on this Mac.",
+  macOnly: "Proton Mail is read by Vogel on your Mac.",
+  working: "Reading your Proton inbox", never: "Vogel only reads. It never marks anything as read.",
   badge: "Proton",
   sentOk: "Sent through Proton", sendFail: "Not sent",
-  intro: { headline: "New: read your Proton Mail here", ask: "Did you know PS can show your clients' Proton Mail, through Proton Mail Bridge?", show: "Show me", later: "Later", settings: "Settings, Client emails, Link Proton Mail" },
+  intro: { headline: "New: read your Proton Mail here", ask: "Did you know Vogel can show your clients' Proton Mail, through Proton Mail Bridge?", show: "Show me", later: "Later", settings: "Settings, Client emails, Link Proton Mail" },
   introSteps: [
     "Install Proton Mail Bridge on your Mac and sign in.",
     "Open Settings, Client emails, Link Proton Mail.",

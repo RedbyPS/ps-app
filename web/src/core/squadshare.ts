@@ -22,7 +22,7 @@ export type ShareOpts = Partial<Record<SharePiece, boolean>>;
 export const SHARE_PIECES: { id: SharePiece; label: string; line: string; ready: boolean }[] = [
   { id: "tasks", label: "Tasks", line: "Only the tasks you mark Share with G Squad: title, priority, date and done.", ready: true },
   { id: "p1", label: "Priority 1 tasks", line: "Your Priority 1 tasks: title, date, done and the 24 hour clock. Hide any one from the squad.", ready: true },
-  { id: "working", label: "Working status", line: "Whether PS app is running on your Mac or phone right now.", ready: true },
+  { id: "working", label: "Working status", line: "Whether Vogel is running on your Mac or phone right now.", ready: true },
   { id: "money", label: "Money", line: "What you made each month, for the leaderboard.", ready: true },
   { id: "screen", label: "Screen time", line: "Your daily total only, never which apps.", ready: true },
   { id: "fitness", label: "Fitness", line: "Gym days, personal bests, challenges, and your best and recent sets per exercise.", ready: true },

@@ -110,8 +110,8 @@ export type PowerView =
 
 /** What the big panel says right now. */
 export function powerView(s: PowerState, now: number, ps = true): PowerView {
-  if (!ps) return { mode: "waiting", title: "Only in PS app on the Mac" };
-  if (!s.known) return { mode: "waiting", title: "Waiting for PS app..." };
+  if (!ps) return { mode: "waiting", title: "Only in Vogel on the Mac" };
+  if (!s.known) return { mode: "waiting", title: "Waiting for Vogel..." };
   if (s.onBattery && s.since !== null) {
     const parts = [`Since ${hm(s.since)}`];
     if (s.batteryPct !== null) parts.push(`battery ${s.batteryPct}%`);

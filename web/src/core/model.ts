@@ -249,6 +249,9 @@ export interface Todo {
   bestStreak?: number;
   done: boolean;
   doneAt?: string | null;
+  /** PS 1.91 r3 (core/timeest.ts Untick): the untick's journal, written with the untick itself: [the completion taken back (its
+   *  doneAt, ms), the untick's own event time (ms)], at most 8, each within 12 hours; Time spent applies it (core/timesave.ts). */
+  tu?: [number, number][];
   due?: string | null;
   clientId?: string | null;
   projectId?: string | null;
@@ -272,6 +275,7 @@ export interface Todo {
   p1Since?: string | null;       // PS 1.73: your own Priority 1 clock (ISO), set whether or not P1 is shared with a squad (core/duealerts.ts p1OwnStamps); never leaves this vault. The P1 alarm and the P1 timer use p1At first, then this
   sqAnon?: boolean | null;       // G Squad: true = the squad sees "Client task", false = the real title; unset = not asked yet (core/squadanon.ts)
   ai?: boolean;                  // Task API: an AI on this Mac added it (the small AI marker, kept wherever it goes), core/aiinbox.ts
+  widgetReq?: string;            // PS 1.91: the Claude widget's "Add to AI Inbox" request id and title stamp ("<id>:<16 hex>"), saved with the task in the same write, so a retry never adds it twice (core/widgetconn.ts)
   aiInbox?: boolean;             // Task API: still in the AI Inbox (Dimension X), on no list yet; moving it anywhere clears it
   est?: number | null;           // Time estimate (PS 1.65, core/timeest.ts): minutes, 1 to 1440; none = no estimate
   estBy?: "past" | "off" | null; // past: the estimate came from the past times of tasks with this name ("Usually takes about"), not typed or picked; off (PS 1.77): No time set picked, so PS never learns one for it
@@ -451,6 +455,7 @@ export interface Settings {
   tipsShow?: boolean;              // Settings, About and updates, "Show first use tips": false = no tip cards (views/Tips.tsx; missing = on)
   replyInPanel?: boolean;          // Settings, Notifications, "Reply in the email panel" (V1.59, core/inlinereply.ts; missing = on)
   assistant?: { on?: boolean; pop?: boolean };   // Settings, Settings assistant (PS 1.65, core/assist.ts): the bot on (missing = on) and pop out when Settings opens (missing = on)
+  intel?: { on?: boolean };      // PS 1.91 Vogel Intelligence (core/intelrec.ts, core/intel.ts): Settings, Your list, Next task suggestions. Missing = on (the developer, 17 Dec 2026); only { on: false } is off
   timeEst?: Partial<import("./timeest").TePrefs>;   // Settings, Your list (PS 1.65, core/timeest.ts): Time estimates, Time spent, Too much planned (each missing = on) and the working hours (missing = 09:00 to 17:00)
   estWarnDay?: string | null;      // the day ("YYYY-MM-DD") the "You've planned 9 h with 5 h free" line was closed, used or went by itself, so it never comes twice that day
   chkRemind?: { on: boolean; every: number; sound: boolean };   // Settings, Checklist Reminder (PS 1.65, core/chkremind.ts): on (missing = on), minutes between pop-ups (30 to 720, missing = 120), a soft chime (missing = on)
@@ -494,6 +499,8 @@ export interface Settings {
   chatFade?: number;               // V1.55: seconds an AI chat card stays before it goes by itself (core/chatdone.ts chatFade: 10 unless set, 0 = it stays)
   chatDone?: ChatDone[];           // Claude Code chats that just finished a turn (core/chatdone.ts): a card each until dismissed
   aiMsgs?: AiMsg[];                // V1.58: messages AIs sent to the island (core/aimessage.ts): a card each until dismissed
+  widgetConn?: unknown;            // PS 1.91: the Claude widget connector's settings (core/widgetconn.ts cleanWidgetConf): off, nothing chosen, unless set
+  widgetLedger?: unknown;          // PS 1.91: request ids the widget's "Add to AI Inbox" already used (core/widgetconn.ts), 7 days
   aiNotes?: AiNotes;               // V1.58: AI messages (default), plain finished cards only, or neither (core/aimessage.ts)
   meetAlerts?: { booked: boolean; msg: boolean; soon: boolean; privacy: boolean; sBooked: boolean; sMsg: boolean; sSoon: boolean;
     notes?: boolean; notesAfter?: number; notesSnooze?: number[]; notesBlur?: boolean };  // PS meeting alert cards (gear menu)

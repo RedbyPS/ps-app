@@ -30,6 +30,11 @@ enum OrbitIsland {
   // ---------- the contract ----------
   /// The island's frame on screen (bottom left origin), or nil when there is no island to dock into right now.
   static func dockRect() -> CGRect? { OrbitIslandHub.shared.dockRect() }
+  /// PS 1.90 follow-up: the user hid the island on purpose (its grab line, Disappear for a time or for this meeting).
+  /// Told by the island itself, never guessed from dockRect(), which is also nil for a moment between layouts.
+  static func hiddenByUser() -> Bool { Island.shared.hiddenByUser }
+  /// Called on the main thread when hiddenByUser() changes (Island.hiddenUntil).
+  static var onHiddenChange: (() -> Void)?
   /// 0...1 as the orb nears the island: it opens up and shows its ring.
   static func dockHover(_ p: CGFloat) { OrbitIslandHub.shared.hover(p, from: nil) }
   /// The orb (at `from`, screen points) melts into the blob on the island. Hide the real orb when calling; `done` when it is in.

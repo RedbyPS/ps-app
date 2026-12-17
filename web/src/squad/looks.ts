@@ -12,7 +12,7 @@ export interface GsLooks { look: GsLook; theme: GsTheme; accent: string; bubbles
 
 /** "ps" follows the PS look's own accent; the rest are fixed colours with readable text on them. */
 export const ACCENTS: { id: string; label: string; c: string; c2: string; on: string }[] = [
-  { id: "ps", label: "Follow PS app", c: "", c2: "", on: "" },
+  { id: "ps", label: "Follow Vogel", c: "", c2: "", on: "" },
   { id: "rose", label: "Rose", c: "#E8457F", c2: "#9B5CF6", on: "#FFFFFF" },
   { id: "violet", label: "Violet", c: "#8B5CF6", c2: "#4F7CFF", on: "#FFFFFF" },
   { id: "blue", label: "Blue", c: "#3B82F6", c2: "#22B8CF", on: "#FFFFFF" },
@@ -24,7 +24,7 @@ export const ACCENTS: { id: string; label: string; c: string; c2: string; on: st
 /** PR 11: "New" is the quiet messenger layout (flat round pictures, calm rows, flat bubbles); "Classic" is the look before it. */
 export const LOOK_STYLES: { id: GsLook; label: string }[] = [{ id: "new", label: "New" }, { id: "classic", label: "Classic" }];
 export const THEMES: { id: GsTheme; label: string }[] = [
-  { id: "ps", label: "Follow PS app" }, { id: "light", label: "Light" }, { id: "dark", label: "Dark" },
+  { id: "ps", label: "Follow Vogel" }, { id: "light", label: "Light" }, { id: "dark", label: "Dark" },
 ];
 export const BUBBLES: { id: GsBubbles; label: string }[] = [
   { id: "round", label: "Round" }, { id: "soft", label: "Soft" }, { id: "square", label: "Square" },

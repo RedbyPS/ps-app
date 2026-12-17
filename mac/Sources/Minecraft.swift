@@ -411,7 +411,7 @@ final class MCEngine {
 
   private func launch() {
     guard let exe = MinecraftMode.shared.helperPath, FileManager.default.isExecutableFile(atPath: exe) else {
-      for r in queue { reply(r.id, ok: false, text: "This PS app build has no translator inside.", ms: 0) }
+      for r in queue { reply(r.id, ok: false, text: "This Vogel build has no translator inside.", ms: 0) }
       queue.removeAll(); return
     }
     let p = Process()

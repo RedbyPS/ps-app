@@ -108,9 +108,9 @@ export function groupCals(cals: CalInfo[], choices: unknown): { acct: string; ca
 /** Words on screen. */
 export const CAL_PICK_WORDS = {
   title: "Calendars",
-  line: "Choose which calendars PS works with.",
+  line: "Choose which calendars Vogel works with.",
   button: "Choose calendars",
   meeting: "Meetings", show: "Show only", off: "Off",
   hint: { meeting: "Shown, and counts as a meeting", show: "Shown, never a meeting", off: "Not shown, not used" },
-  none: "Your calendars show here once PS has read your Calendar.",
+  none: "Your calendars show here once Vogel has read your Calendar.",
 } as const;

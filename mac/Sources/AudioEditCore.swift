@@ -334,13 +334,13 @@ enum AEWords {
   static let reading = "Reading the recording", saving = "Saving"
   static func savedAs(_ name: String) -> String { "Saved as \(name)" }
   static let showInFinder = "Show in Finder"
-  static let failSpace = "PS could not save the file: there is not enough space on that disk. Your edits are still here."
-  static let failAccess = "PS could not save the file: it cannot write to that folder. Pick another folder. Your edits are still here."
+  static let failSpace = "Vogel could not save the file: there is not enough space on that disk. Your edits are still here."
+  static let failAccess = "Vogel could not save the file: it cannot write to that folder. Pick another folder. Your edits are still here."
   static let failOriginal = "Pick a new name. Saving over the original recording is not allowed."
-  static let failOther = "PS could not save the file. Your edits are still here."
+  static let failOther = "Vogel could not save the file. Your edits are still here."
   /// NEW in Gate 2 round 3 (private draft, pending the developer's approval with the editor's other words): the chosen name is already taken.
-  static let failExists = "Pick a new name. PS saves edits as a new file and never replaces one that is already there. Your edits are still here."
-  static let unreadable = "PS could not read this recording. The file is still in its folder."
+  static let failExists = "Pick a new name. Vogel saves edits as a new file and never replaces one that is already there. Your edits are still here."
+  static let unreadable = "Vogel could not read this recording. The file is still in its folder."
   static let closeAsk = "Close without saving?", closeBody = "Your edits will be lost. The original recording stays as it is."
   static let closeYes = "Close", closeNo = "Keep editing"
   static let edit = "Edit", menuEdit = "Edit last recording"

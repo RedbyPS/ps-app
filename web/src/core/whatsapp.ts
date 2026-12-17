@@ -309,7 +309,7 @@ export const firstOf = (name: string | null | undefined) => (name || "").trim().
 // ---------- sending ----------
 export const SEND_ERR = {
   closed: "The 24 hour window is closed. Send a template instead.",
-  noNumber: "This person hides their number, so PS cannot answer. Reply in WhatsApp.",
+  noNumber: "This person hides their number, so Vogel cannot answer. Reply in WhatsApp.",
   notLinked: "WhatsApp is not linked. Link it in Settings, WhatsApp settings.",
   failed: "Not sent. Try again.",
 } as const;

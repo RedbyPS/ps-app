@@ -345,7 +345,7 @@ class MainActivity : FragmentActivity() {
                     Plog.i("remember: saved")
                 }
             }
-        }).authenticate(prompt("Open PS app with your fingerprint", "Your keys stay in this phone's Keystore", true), BiometricPrompt.CryptoObject(cipher))
+        }).authenticate(prompt("Open Vogel with your fingerprint", "Your keys stay in this phone's Keystore", true), BiometricPrompt.CryptoObject(cipher))
     }
 
     fun rememberUnlock() {
@@ -380,7 +380,7 @@ class MainActivity : FragmentActivity() {
                     WebHost.post(JSONObject().put("type", "remember").put("username", keys.optString("username")).put("auth", keys.optString("auth")).put("kek", keys.optString("kek")))
                 }
             }
-        }).authenticate(prompt("Open PS app", "Your fingerprint opens your vault on this phone", false), BiometricPrompt.CryptoObject(cipher))
+        }).authenticate(prompt("Open Vogel", "Your fingerprint opens your vault on this phone", false), BiometricPrompt.CryptoObject(cipher))
     }
 
     // ---------- remote restart, shut down and lock: one fingerprint per command (CmdKey.kt) ----------
@@ -394,7 +394,7 @@ class MainActivity : FragmentActivity() {
             val (sig, why) = CmdKey.prepare(app, body)
             if (sig == null) { answer(JSONObject().put("error", why ?: "Refused")); return@bg }
             runOnUiThread {
-                if (!alive()) { answer(JSONObject().put("error", "Open PS app first")); return@runOnUiThread }
+                if (!alive()) { answer(JSONObject().put("error", "Open Vogel first")); return@runOnUiThread }
                 BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {
                         val s = r.cryptoObject?.signature ?: return answer(JSONObject().put("error", "No signature"))
@@ -432,7 +432,7 @@ class MainActivity : FragmentActivity() {
     }
 
     fun offerTile() {
-        getSystemService(StatusBarManager::class.java).requestAddTileService(ComponentName(this, PsTileService::class.java), "PS list",
+        getSystemService(StatusBarManager::class.java).requestAddTileService(ComponentName(this, PsTileService::class.java), "Vogel list",
             Icon.createWithResource(this, R.drawable.ic_ps_tile), mainExecutor) { }
     }
     fun offerWidget() {

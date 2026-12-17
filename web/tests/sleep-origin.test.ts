@@ -730,7 +730,7 @@ await check("Astra r6 4: a phone refusal naming no start never clears a sleep", 
 // the service and the screen, then reports exactAlarm with running=true and the plan's since). WebHost.post queues it while
 // no page is ready, so it can reach a later unlock. The real chooser flow (lullaby.ts sleepPressed, then lullGo, which on the
 // phone goes to goToSleep with the Night light waiting for the reply; Gate 2 r9) in the phone build.
-const ALARM_NOTE = "Allow Alarms and reminders for PS app so alarms ring on time.";
+const ALARM_NOTE = "Allow Alarms and reminders for Vogel so alarms ring on time.";
 async function phonePage(now: number) {
   const p = page(false, now, phoneCode); p.seed("A", {}); p.seed("B", {});
   p.m.engine.startSleepEngine(); p.m.lullaby.startLullaby(null); await p.settle();

@@ -44,16 +44,16 @@ export function LinkIphoneRow({ e, red = false }: { e: SetEntry; red?: boolean }
       body={open ? (
         <div className="li" role="status">
           {"ok" in made ? (<>
-            {pair.phase.k !== "confirm" && pair.phase.k !== "sending" && pair.phase.k !== "sent" && <div className="af-qr li-qr"><QrCode text={text} label={red ? "QR code: sign in your phone" : "QR code: link your iPhone to your PS project"} /></div>}
+            {pair.phase.k !== "confirm" && pair.phase.k !== "sending" && pair.phase.k !== "sent" && <div className="af-qr li-qr"><QrCode text={text} label={red ? "QR code: sign in your phone" : "QR code: link your iPhone to your Vogel project"} /></div>}
             <PairPanel p={pair} />
             {pair.part ? (pair.phase.k === "ready" && <>
-              <div className="af-say"><b>Scan this in PS on your phone</b><span>Open PS app on your phone and tap <i>Scan the code on your Mac</i>. Both screens then show the same six numbers: press Allow here and your phone is signed in, with no typing.</span></div>
+              <div className="af-say"><b>Scan this in Vogel on your phone</b><span>Open Vogel on your phone and tap <i>Scan the code on your Mac</i>. Both screens then show the same six numbers: press Allow here and your phone is signed in, with no typing.</span></div>
               <p className="af-small">{red ? "The code works once, for one minute, and only after you press Allow." : "Or open the Camera on your iPhone and point it here to link it, then type your passphrase."} The code changes every minute. It never holds your passphrase or a secret key.</p>
             </>) : red ? (
-              <p className="af-small">Signing a phone in from here needs this Mac signed in with your passphrase or Remember me, and the latest PS on your project.</p>
+              <p className="af-small">Signing a phone in from here needs this Mac signed in with your passphrase or Remember me, and the latest Vogel on your project.</p>
             ) : (<>
               <div className="af-say"><b>Scan this with your iPhone</b><span>Open the Camera on your iPhone and point it here, then tap the link that pops up. Then type your passphrase. Nothing to copy or paste.</span></div>
-              <p className="af-small">Already added PS to your Home Screen? Open it and tap <i>Scan the code on your Mac</i> on its first screen instead. The code holds your project's address and its public key only, never a secret.</p>
+              <p className="af-small">Already added Vogel to your Home Screen? Open it and tap <i>Scan the code on your Mac</i> on its first screen instead. The code holds your project's address and its public key only, never a secret.</p>
             </>)}
             {pair.phase.k !== "done" && <p className="af-small">{LINK_WAIT_NOTE}</p>}
             <LinkedPhones refresh={doneAt} />

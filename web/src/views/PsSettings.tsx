@@ -83,7 +83,7 @@ export function PsSettingsView({ onBack, overlay }: { onBack?: () => void; overl
         </section>
       )}
       {overlay
-        ? red && <p className="mac-note">Invite people to PS app: cincee.com/client, Settings, Invite owners.</p>
+        ? red && <p className="mac-note">Invite people to Vogel: cincee.com/client, Settings, Invite owners.</p>
         : <InviteOwners />}
 
       <PsProjectSetting />{/* the Supabase project this Mac uses (views/PsCreate.tsx, 5 Nov 2026) */}
@@ -184,7 +184,7 @@ export function AppNameSetting() {
       <small className="hint">
         {a && !a.canRename ? "Only the copy in your Applications folder can be renamed. " : ""}
         What it is called in Applications, Finder, Launchpad and Spotlight. Renaming opens it again once. The bold name in
-        the menu bar stays PS: macOS reads that from inside the app.
+        the menu bar stays Vogel: macOS reads that from inside the app.
       </small>
     </section>
   );

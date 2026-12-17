@@ -216,7 +216,7 @@ export function ExportBody({ v }: { v: FitView }) {
         <button type="button" className="fp-btn" onClick={download}>Download CSV</button>
       </div>
       {msg && <p className="fp-ok" role="status">{msg}</p>}
-      <p className="fp-note">Paste it into your own sheet and send it yourself. PS app never sends anything.</p>
+      <p className="fp-note">Paste it into your own sheet and send it yourself. Vogel never sends anything.</p>
     </div>
   );
 }

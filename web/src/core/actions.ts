@@ -12,7 +12,7 @@ import { cleanGroups, cleanSecOrder, groupKey, planMove, planUngroup, tabLists, 
 import { clientBridgeOps } from "./clientsop";
 import { addPage, cleanPages, moveSec } from "./lists";
 import { moveLeftovers, taskToIdea } from "./dimxmove";
-import { createWorkspace, deleteBlob, doc, docs, freshCopy, put, putBlob, rematchMail, remove, removeByHand, roleConfirmed, setMerger, signInProblem, syncStale, vaultStore } from "./vault";
+import { createWorkspace, deleteBlob, doc, docs, freshCopy, put, putBlob, rematchMail, remove, removeByHand, roleConfirmed, setMerger, signInProblem, syncStale, unlockToken, vaultStore } from "./vault";
 import { parseMatchEntry } from "./mail";
 import { agendas, allTodos, dayLogs, extraSettingsIds, tzZonesDoc, journal, notes, projectViews, quotes, rawScreenTimeDays, settings, todos } from "./select";
 import { addDays, todayISO } from "../ui/kit";
@@ -45,11 +45,15 @@ import { carryUnknownPhone, cleanPhoneLayout, isDefaultPhone, pickPhoneLayout, s
 import { cleanPhoneDev, shouldBeat, type PhoneDev } from "./phonedevices";
 import * as Dev from "./devicebg";
 import { cleanMonth, mergeMonth } from "./monthhist";
-import { cleanLive, cleanTMonth, mergeLive, mergeTMonth } from "./timeest";
-import { clockFinish, clockStart, clockStop, clockStopAll, clockUntick, learnedEst } from "./timesave";
+import { mergeTtime } from "./intelsave";
+import { humanTick, humanWork } from "./intelhook";
+import { swapWorking } from "./intelflow";
+import { clockFinish, clockStart, clockStop, clockStopAll, clockUntick, learnedEst, untickSettledFor } from "./timesave";
+import { addUntick } from "./timeest";
 import { cleanRemind, mergeRemind, pickRemind, sameRemind, type RemindRec } from "./remind";
 import { buildExamples, examplesLeft, withoutExamples, type ExampleState } from "./examples";
 import { tidySent } from "./scheduled";
+import { revocationsCovered } from "./widgetconn";
 
 const now = () => new Date().toISOString();
 
@@ -61,7 +65,7 @@ setMerger("settings", (a, b, original) => {
   const changed = known?.size ? known : old ? changedSettings(old, local) : known;
   // Use the vault's decrypted original for routine contents and the timeline widgets. The legacy browser
   // settings base holds only the other merge fields.
-  const out = mergeSettings(local, remote, changed, { ...(old as unknown as Record<string, unknown>), ...settingsBase() });
+  const out = mergeSettings(local, remote, changed, { ...(old as unknown as Record<string, unknown>), ...settingsBase() }, !!old);
   rebase(remote);
   return out;
 });
@@ -71,11 +75,8 @@ setMerger("daylog", (a, b) => mergeDayLog(a as DayLog, b as DayLog));
 setMerger("mhist", (a, b) => { const x = cleanMonth(a), y = cleanMonth(b); return x && y ? mergeMonth(x, y) : (x || y || a); });
 setMerger("remind", (a, b) => mergeRemind(cleanRemind(a), cleanRemind(b)));
 // Time spent (PS 1.65, core/timeest.ts): the live clocks and each month's finishes merge, so two devices never undo each other.
-setMerger("ttime", (a, b) => {
-  if ((a as { t?: unknown })?.t === "live" && (b as { t?: unknown })?.t === "live") return mergeLive(cleanLive(a), cleanLive(b));
-  const x = cleanTMonth(a), y = cleanTMonth(b);
-  return x && y && x.mo === y.mo ? mergeTMonth(x, y) : (x || y || a);
-});
+// PS 1.91 Vogel Intelligence: a month of recorded runs and breaks merges run by run too (core/intelsave.ts mergeTtime, tested there).
+setMerger("ttime", mergeTtime);
 
 // ---------- settings ----------
 // One settings save at a time: put() encrypts before the new copy lands in memory, so two saves
@@ -178,7 +179,17 @@ function rebase(remote: Settings) {
 }
 
 export function saveSettings(change: Partial<Settings> | ((current: Settings | undefined) => Partial<Settings> | null), expectedAccount?: string): Promise<void> {
-  const run = async () => {
+  const run = () => saveSettingsNow(change, expectedAccount);
+  const p = settingsLane.then(run, run);
+  settingsLane = p.catch(() => {});
+  return p;
+}
+/** PS 1.91 round 3: an extra settings record left in place (changed on another device since it was checked) is folded again
+ *  once, in the same turn of the settings lane. */
+let refolding = false;
+async function saveSettingsNow(change: Partial<Settings> | ((current: Settings | undefined) => Partial<Settings> | null), expectedAccount?: string): Promise<void> {
+  let refold = false;
+  {
     // No settings yet and nothing downloaded yet: wait for the first download instead of starting a
     // second settings record (that is how the phone got its own and lost the developer's rules).
     if (!settings(vaultStore.get())) await firstDownload();
@@ -199,16 +210,26 @@ export function saveSettings(change: Partial<Settings> | ((current: Settings | u
     // reach encrypted storage even if a failed earlier attempt already made the choice visible in memory.
     if (s && !w.changed.length && !extraSettingsIds(snap).length && expectedAccount == null) return;
     // What was sent before is on the server: the list starts again with this change (a record not sent yet keeps adding).
-    noteDirty(w.changed, !s?.pending, s?.data);
+    // PS 1.91 round 2 (9): folding another settings record in changes the widget connector's settings too (the revocations
+    // of both, core/select.ts settings), so they go up as this device's change and are merged, never left behind.
+    const folds = extraSettingsIds(snap).length > 0 && w.data.widgetConn !== undefined && !w.changed.includes("widgetConn");
+    noteDirty(folds ? [...w.changed, "widgetConn"] : w.changed, !s?.pending, s?.data);
     await put<Settings>("settings", w.data, { id: s?.id, ws: null, expectedAccount });
     for (const id of extraSettingsIds(vaultStore.get())) {
       if (expectedAccount != null && vaultStore.get().userId !== expectedAccount) throw new Error("Vault changed.");
-      await remove(id, expectedAccount);
+      // PS 1.91 round 2 (9): a record whose revoked widget keys the kept one does not carry yet is never removed (the next
+      // save folds it again): removing it first would bring those keys back.
+      const kept = settings(vaultStore.get())?.id, keptConf = vaultStore.get().docs.get(kept ?? "")?.data as Settings | undefined;
+      const extra = vaultStore.get().docs.get(id)?.data as Settings | undefined;
+      if (!revocationsCovered(extra?.widgetConn, keptConf?.widgetConn)) { refold = true; continue; }
+      // PS 1.91 round 3: removed only as the version just checked, here and on the server (core/vault.ts remove `seen`, the
+      // one version conditional removal the recorder uses too): a copy another device changed meanwhile (a revocation, a
+      // raised floor) stays, and is folded again below.
+      try { await remove(id, expectedAccount, undefined, false, extra); }
+      catch (e) { if ((e as Error)?.message !== "Record changed.") throw e; refold = true; }
     }   // folded into the one kept
-  };
-  const p = settingsLane.then(run, run);
-  settingsLane = p.catch(() => {});
-  return p;
+    if (refold && !refolding) { refolding = true; try { await saveSettingsNow(() => ({}), expectedAccount); } finally { refolding = false; } }
+  }
 }
 
 // ---------- the Annoying 15 min reminders (core/remind.ts) ----------
@@ -622,14 +643,18 @@ export async function approveStage(projectId: string, ws: string, stageKey: stri
 // ---------- to-do list ----------
 /** id (PS 1.68): an idea card that becomes a task gives the task its own id (core/dimxmove.ts). */
 let todoAddLane: Promise<unknown> = Promise.resolve();
-export function addTodo(t: Partial<Todo> & { title: string }, opts: { id?: string; expectedAccount?: string } = {}) {
+/** `guard` (PS 1.91, the Claude widget connector, core/widgetconn.ts): checked here in the add lane, when the queued add
+ *  really runs and again right before the encrypted write; a reason back means nothing is written (it throws that reason). */
+export function addTodo(t: Partial<Todo> & { title: string }, opts: { id?: string; expectedAccount?: string; guard?: () => string | null } = {}) {
   const run = todoAddLane.then(() => addTodoNow(t, opts));
   todoAddLane = run.catch(() => {});
   return run;
 }
-async function addTodoNow(t: Partial<Todo> & { title: string }, opts: { id?: string; expectedAccount?: string }) {
+async function addTodoNow(t: Partial<Todo> & { title: string }, opts: { id?: string; expectedAccount?: string; guard?: () => string | null }) {
   const snap = vaultStore.get();
   if (opts.expectedAccount && (snap.status !== "unlocked" || snap.userId !== opts.expectedAccount)) throw new Error("Vault changed.");
+  const refused = () => { const why = opts.guard?.(); if (why) throw new Error(why); };
+  refused();
   if (opts.id && snap.docs.has(opts.id)) return opts.id;
   const list = todos(snap);
   const rank = newTaskRank(t, tabListsNow(snap).ranked.map((row) => ({ id: row.id, ...row.data })));
@@ -638,6 +663,7 @@ async function addTodoNow(t: Partial<Todo> & { title: string }, opts: { id?: str
   if (rank?.prioGroup) t = { ...t, prioGroup: rank.prioGroup };
   // Time estimates (PS 1.65, core/timeest.ts): a name used before gets the usual time, marked as learned ("Usually takes about").
   const usual = !t.example && t.est == null ? learnedEst(t.title) : null;
+  refused();   // no await between this and the write below
   const id = await put<Todo>("todo", {
     type: "once", done: false, source: "manual", ...t, ...(usual ? { est: usual, estBy: "past" as const } : {}), order, createdAt: now(),
   } as Todo, { ws: null, expectedAccount: opts.expectedAccount, ...(opts.id ? { id: opts.id } : {}) });
@@ -764,11 +790,17 @@ function afterTaskCompletion(run: () => Promise<void>) {
   taskCompletion = next.catch(() => {});
   return next;
 }
-export const toggleTodo = (id: string) => afterTaskCompletion(() => tickTodoNow(id));
+/** tap (PS 1.91, core/intelrec.ts): a click in PS made this tick (the Tab list, the island, the task map), not the Task API, a
+ *  widget, a reminder or a sync. Only such ticks can count for Next task suggestions. */
+export const toggleTodo = (id: string, tap = false) => afterTaskCompletion(() => tickTodoNow(id, undefined, tap ? { tap } : undefined));
 /** PS 1.89 taps189 (`o`): a phone tap's tick, saved only in `account`'s vault and timed when it was tapped (`at`, ms). */
-async function tickTodoNow(id: string, done?: boolean, o?: { account?: string; at?: number }) {
+async function tickTodoNow(id: string, done?: boolean, o?: { account?: string; at?: number; guard?: () => string | null; tap?: boolean }) {
   const d = doc<Todo>(id);
   if (o?.account != null && (vaultStore.get().status !== "unlocked" || vaultStore.get().userId !== o.account)) throw new Error("Vault changed.");
+  // PS 1.91 (the Claude widget connector, core/widgetconn.ts): checked here, in the task lane, when the queued tick really runs,
+  // with no await before the write below; a reason back means nothing is written.
+  const why = o?.guard?.();
+  if (why) throw new Error(why);
   if (!d || d.kind !== "todo" || (done !== undefined && !!d.data.done === done)) return;
   // fix2 (Astra M6): a phone tap's tick, judged here in the task lane against the same time it is written with: a change
   // to done made after the tap (on the vault's clock) stays.
@@ -777,11 +809,19 @@ async function tickTodoNow(id: string, done?: boolean, o?: { account?: string; a
   // are done with it; unticking it unticks the ones it ticked.
   if (d) {
     const when = o?.at !== undefined && Number.isFinite(o.at) ? new Date(o.at).toISOString() : now();
-    const p = tickPatch(d.data, when);
+    // PS 1.91 r2 (review 3): the completion an untick takes back, by its own doneAt, read before the untick clears it.
+    const undone = d.data.done ? d.data.doneAt ?? null : null;
+    const p: Partial<Todo> = tickPatch(d.data, when);
+    // PS 1.91 r3 (review 1, 2): the untick's journal goes in this same todo write (the completion taken back and the untick's own
+    // event time), so a close, a lock or a busy timing lane never loses it; Time spent applies it (core/timesave.ts clockUntick).
+    const prev = undone ? Date.parse(undone) : Number.NaN, at = Date.parse(when);
+    // Closeout (review 1): only entries Time spent has fully settled leave the journal here, never a pending one.
+    if (!p.done && Number.isFinite(prev) && prev > 0 && Number.isFinite(at)) p.tu = addUntick(d.data.tu, prev, at, untickSettledFor(id));
     const subs = tickParentSubs(d.data.subtasks, !!p.done, when, d.data.type === "daily");   // PS 1.68: each mini task's streak too
     await updateTodo(id, subs ? { ...p, subtasks: subs } : p, undefined, o?.account, o?.at);
     // Time spent (core/timesave.ts): a tick ends the task's clock and keeps what it took; an untick takes that back. Never awaited.
-    if (p.done) void clockFinish(id); else void clockUntick(id);
+    if (p.done) void clockFinish(id, undefined, !!o?.tap); else void clockUntick(id);
+    if (p.done && o?.tap) humanTick(id);   // PS 1.91 Vogel Intelligence (core/intelhook.ts): only a tick made by a click here
   }
   // Finishing a task you were working on clears its white highlight (the others stay).
   const ids = workingIdsOf(settings(vaultStore.get())?.data || {});
@@ -789,7 +829,7 @@ async function tickTodoNow(id: string, done?: boolean, o?: { account?: string; a
 }
 /** A tick that says which way (V1.34): ticking a task already done (or unticking one already open) changes nothing,
  *  so a press sent twice, or a slow round trip from PS's Tab list, can never undo itself. */
-export const setTodoDone = (id: string, done: boolean, o?: { account?: string; at?: number }) => afterTaskCompletion(() => tickTodoNow(id, done, o));
+export const setTodoDone = (id: string, done: boolean, o?: { account?: string; at?: number; guard?: () => string | null; tap?: boolean }) => afterTaskCompletion(() => tickTodoNow(id, done, o));
 /** Several tasks tick or untick as one list action. */
 export function setTodosDone(ids: string[], done: boolean) {
   return afterTaskCompletion(async () => { for (const id of ids) await tickTodoNow(id, done); });
@@ -1455,7 +1495,9 @@ export function liveNotes() { return notes(vaultStore.get()).live; }
 
 // ---------- the task the developer is working on right now ----------
 /** Toggle Working on, explicitly Start or Stop one task, or clear them all. */
-export async function setWorkingOn(id: string | null, active?: boolean, guard?: TaskWriteGuard) {
+/** by (PS 1.91, core/intelrec.ts): who chose it, "t" a click in PS (the default: the Tab list, the island, the task map, Start),
+ *  "r" a routine; kept with the clock's span only while Next task suggestions is on. */
+export async function setWorkingOn(id: string | null, active?: boolean, guard?: TaskWriteGuard, by: "t" | "r" = "t", quiet = false) {
   const account = vaultStore.get().userId;
   if (!account) return;
   let start: boolean | undefined;
@@ -1476,8 +1518,44 @@ export async function setWorkingOn(id: string | null, active?: boolean, guard?: 
   }, guard?.account);
   if (vaultStore.get().userId !== account) return;
   if (id === null) await clockStopAll(account);
-  else if (start === true) await clockStart(id, undefined, account, guard?.check);
+  else if (start === true) {
+    await clockStart(id, undefined, account, guard?.check, by);
+    if (by === "t" && !quiet) humanWork(id);   // PS 1.91 (core/intelhook.ts): Working on chosen by a click here (not a routine; quiet: a suggestion's own Yes)
+  }
   else if (start === false) await clockStop(id, account);
+}
+
+/** PS 1.91 Vogel Intelligence, a Yes on a suggestion (src/intel.ts): ONE write of the working set, `off` taken off (if it is being
+ *  worked on) and `on` put first, with `check` run inside the write (core/intelpage.ts: the same vault generation, the gates and
+ *  the same suggestion). A failed check writes nothing, so the focus stays as it was; never a moment with neither task in focus
+ *  because of a stale second step. The clocks follow the one write, as Working on's do. Resolves true when written. */
+export async function swapWorkingOn(off: string | null, on: string, check: () => void, account: string): Promise<boolean> {
+  let stopped = false, wrote = false;
+  const tok = unlockToken();   // PS 1.91 r1 (review 3): the vault session the Yes was made in
+  await saveSettings((current) => {
+    check();
+    const snapshot = vaultStore.get();
+    if (snapshot.status !== "unlocked" || snapshot.userId !== account) throw new Error("Vault changed.");
+    const task = snapshot.docs.get(on);
+    if (task?.kind !== "todo" || (task.data as Todo).done || (task.data as Todo).clearedAt) throw new Error("Task changed.");
+    const ids = workingIdsOf(current ?? {});
+    const next = swapWorking(ids, off, on);
+    stopped = !!off && ids.includes(off);
+    wrote = true;
+    return { workingIds: next, workingOn: next[0] ?? null };
+  }, account);
+  if (!wrote || vaultStore.get().userId !== account) return false;
+  // PS 1.91 r1 (review 3): the suggestion was checked inside the focus write above. The clock then follows the focus that was
+  // written, guarded by the same vault session and that task still being worked on; never by the suggestion's check again (it
+  // leaves out every task being worked on, so it now refuses the very task just accepted).
+  const committed = () => {
+    const s = vaultStore.get();
+    if (s.status !== "unlocked" || s.userId !== account || unlockToken() !== tok) throw new Error("Vault changed.");
+    if (!workingIdsOf(settings(s)?.data ?? {}).includes(on)) throw new Error("Vault changed.");
+  };
+  if (stopped && off) await clockStop(off, account);
+  await clockStart(on, undefined, account, committed, "t");
+  return true;
 }
 
 // ---------- example tasks (core/examples.ts, G Squad) ----------

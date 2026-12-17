@@ -66,23 +66,23 @@ enum GuideCore {
          text: "It is the green button at the top right of the Access Tokens page. A panel slides in from the right.",
          url: tokensURL),
     Step(stage: .legacy, title: "Click Create legacy token",
-         text: "It is a small link under Resource access, after Need a token with full access to your account? It makes the same kind of token PS app has always used.",
+         text: "It is a small link under Resource access, after Need a token with full access to your account? It makes the same kind of token Vogel has always used.",
          url: nil),
-    Step(stage: .name, title: "Name it PS app",
-         text: "Type PS app in the Name box. Set Expires in to Never, so PS app can keep your project up to date.",
+    Step(stage: .name, title: "Name it Vogel",
+         text: "Type Vogel in the Name box. Set Expires in to Never, so Vogel can keep your project up to date.",
          url: nil),
     Step(stage: .create, title: "Click Generate token",
          text: "It is the green button at the bottom right of the panel.",
          url: nil),
     Step(stage: .copy, title: "Click the copy button",
-         text: "It is at the right end of the box that shows your new token. PS app comes back with it by itself.",
+         text: "It is at the right end of the box that shows your new token. Vogel comes back with it by itself.",
          url: nil),
   ]
 
   /// The note on the Copy step, so nobody wonders why PS app noticed the token.
-  static let watchNote = "PS app is watching the clipboard on this step only, for a Supabase token and nothing else. It never looks while 1Password or Signal is in front."
+  static let watchNote = "Vogel is watching the clipboard on this step only, for a Supabase token and nothing else. It never looks while 1Password or Signal is in front."
   static let caughtTitle = "Got your token"
-  static let caughtText = "Taking you back to PS app."
+  static let caughtText = "Taking you back to Vogel."
 
   /// The steps of one run: from the account step (no Supabase account yet) or straight from the token steps.
   static func steps(from start: Stage) -> [Step] {

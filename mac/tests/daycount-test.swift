@@ -43,5 +43,89 @@ ok("held under Sentry mode or the Sleep mode screen", DayCore.held(sentry: true,
 ok("island off: a stand-in island", DayCore.needsStandIn(islandOnScreen: false) && !DayCore.needsStandIn(islandOnScreen: true))
 ok("no dashes in the words", ![DayCore.wEnd, DayCore.wYes, DayCore.wSnooze, DayCore.wAck, DayCore.wMissed].contains { $0.contains("\u{2013}") || $0.contains("\u{2014}") })
 
+// PS 1.91: how long the snooze is (DaySnoozeCore)
+let pickMsg: [String: Any] = ["min": 5, "max": 240, "step": 5]
+let pc = DayCard.from(["kind": "end", "key": key, "title": "End day now?", "snooze": "Give me 15 more mins", "pick": pickMsg, "sid": "abc123"])!
+let pk = pc.pick!
+ok("pick: a 1.91 page's card has its range and session", pk == DaySnoozePick(min: 5, max: 240) && pc.sid == "abc123")
+ok("pick: no session or no range is an older card (fixed 15)",
+   DayCard.from(["kind": "end", "key": key, "pick": pickMsg])?.pick == nil && DayCard.from(["kind": "end", "key": key, "sid": "abc"])?.pick == nil)
+ok("pick: a range off the 5 minute steps, past 4 hours, or without 15 is refused",
+   DaySnoozePick.from(["min": 5, "max": 240, "step": 1]) == nil && DaySnoozePick.from(["min": 5, "max": 245, "step": 5]) == nil
+   && DaySnoozePick.from(["min": 20, "max": 120, "step": 5]) == nil && DaySnoozePick.from(["min": 7, "max": 120, "step": 5]) == nil
+   && DaySnoozePick.from(["min": 5.5, "max": 120, "step": 5]) == nil && DaySnoozePick.from(["min": 0, "max": 120, "step": 5]) == nil)
+ok("pick: the page's card id (session and showing) is taken as it is", DayCard.from(["kind": "end", "key": key, "pick": pickMsg, "sid": "0a1b2c3d4e5f607182-12"])?.sid == "0a1b2c3d4e5f607182-12")
+ok("pick: a reminder never has one", DayCard.from(["kind": "rem", "key": key, "title": "x", "end": end, "pick": pickMsg, "sid": "abc"])?.pick == nil)
+ok("pick: a bad session id is no pick", DayCard.from(["kind": "end", "key": key, "pick": pickMsg, "sid": "a|b"])?.pick == nil
+   && DayCard.from(["kind": "end", "key": key, "pick": pickMsg, "sid": String(repeating: "a", count: 65)])?.pick == nil)
+
+var st = DaySnoozeCore.forCard(DaySnoozeState(), card: pc, refresh: false)
+ok("snooze: starts at 15", st.mins == 15)
+ok("snooze: click at the start sends 15", DaySnoozeCore.step(&st, .click, pick: pk) == 15 && DayCore.answer(pc, "snooze", mins: 15)! == ("dayEnd", "snooze|\(key)|15|abc123"))
+for _ in 0..<21 { _ = DaySnoozeCore.step(&st, .scroll(dy: 1, precise: false, momentum: false), pick: pk) }
+ok("snooze: 21 wheel notches up is 120", st.mins == 120)
+ok("snooze: click at 120 sends 120", DaySnoozeCore.step(&st, .click, pick: pk) == 120 && DayCore.answer(pc, "snooze", mins: 120)! == ("dayEnd", "snooze|\(key)|120|abc123"))
+for _ in 0..<200 { _ = DaySnoozeCore.step(&st, .scroll(dy: 9, precise: false, momentum: false), pick: pk) }
+ok("snooze: clamps at 4 hours", st.mins == 240)
+ok("snooze: one notch back from the top is 235 at once (nothing stored past the end)",
+   DaySnoozeCore.step(&st, .scroll(dy: -1, precise: false, momentum: false), pick: pk) == nil && st.mins == 235)
+for _ in 0..<200 { _ = DaySnoozeCore.step(&st, .arrow(up: false), pick: pk) }
+ok("snooze: clamps at 5 minutes", st.mins == 5)
+_ = DaySnoozeCore.step(&st, .arrow(up: true), pick: pk)
+ok("snooze: an arrow up from 5 is 10", st.mins == 10)
+ok("snooze: the answer never leaves the range", DayCore.answer(pc, "snooze", mins: 999)! == ("dayEnd", "snooze|\(key)|240|abc123")
+   && DayCore.answer(pc, "snooze", mins: 1)! == ("dayEnd", "snooze|\(key)|5|abc123") && DayCore.answer(pc, "snooze", mins: 22)! == ("dayEnd", "snooze|\(key)|20|abc123"))
+
+// precise scrolling: small moves add up to one step; a big move is one step, never a jump; the glide after is ignored
+var tp = DaySnoozeCore.forCard(DaySnoozeState(), card: pc, refresh: false)
+var stepsSeen: [Int] = []
+for _ in 0..<5 { _ = DaySnoozeCore.step(&tp, .scroll(dy: 3, precise: true, momentum: false), pick: pk); stepsSeen.append(tp.mins) }
+ok("precise: five 3 point moves (15) are not yet a step", stepsSeen.allSatisfy { $0 == 15 })
+_ = DaySnoozeCore.step(&tp, .scroll(dy: 3, precise: true, momentum: false), pick: pk)
+ok("precise: the sixth (18 points) is one step, to 20", tp.mins == 20 && tp.sum == 0)
+_ = DaySnoozeCore.step(&tp, .scroll(dy: 400, precise: true, momentum: false), pick: pk)
+ok("precise: a 400 point flick is one step, not a jump", tp.mins == 25)
+for _ in 0..<50 { _ = DaySnoozeCore.step(&tp, .scroll(dy: 40, precise: true, momentum: true), pick: pk) }
+ok("precise: the glide after the fingers lift changes nothing", tp.mins == 25)
+_ = DaySnoozeCore.step(&tp, .scroll(dy: 10, precise: true, momentum: false), pick: pk)
+_ = DaySnoozeCore.step(&tp, .scroll(dy: -10, precise: true, momentum: false), pick: pk)
+ok("precise: turning round starts again (10 up then 10 down is no step)", tp.mins == 25 && tp.sum == -10)
+_ = DaySnoozeCore.step(&tp, .scroll(dy: .nan, precise: true, momentum: false), pick: pk)
+ok("precise: a broken delta is ignored", tp.mins == 25)
+
+// scrolling never snoozes
+var nc = DaySnoozeCore.forCard(DaySnoozeState(), card: pc, refresh: false)
+var commits = 0
+for i in 0..<300 {
+  let inputs: [DaySnoozeInput] = [.scroll(dy: Double(i % 7) - 3, precise: i % 2 == 0, momentum: i % 5 == 0), .arrow(up: i % 3 == 0)]
+  for x in inputs where DaySnoozeCore.step(&nc, x, pick: pk) != nil { commits += 1 }
+}
+ok("no accidental commit: 600 scrolls and VoiceOver adjusts answer nothing", commits == 0)
+ok("Escape is still 15, whatever is shown", DaySnoozeCore.step(&nc, .esc, pick: pk) == 15 && DayCore.answer(pc, "esc", mins: 200)! == ("dayEnd", "snooze|\(key)|15|abc123"))
+
+// keeping the choice
+var kc = DaySnoozeCore.forCard(DaySnoozeState(), card: pc, refresh: false)
+for _ in 0..<3 { _ = DaySnoozeCore.step(&kc, .arrow(up: true), pick: pk) }
+ok("keep: the same card refreshed keeps 30", DaySnoozeCore.forCard(kc, card: pc, refresh: true).mins == 30)
+var nextKey = pc; nextKey.key = "2026-11-20T08:00:00.000Z"
+ok("keep: a new end of day starts at 15", DaySnoozeCore.forCard(kc, card: nextKey, refresh: true).mins == 15)
+var otherSid = pc; otherSid.sid = "zzz999"
+ok("keep: another unlock or account starts at 15", DaySnoozeCore.forCard(kc, card: otherSid, refresh: true).mins == 15)
+ok("keep: the same card shown afresh starts at 15", DaySnoozeCore.forCard(kc, card: pc, refresh: false).mins == 15)
+var narrow = pc; narrow.pick = DaySnoozePick(min: 5, max: 20)
+ok("keep: a narrower range from the page keeps it inside", DaySnoozeCore.forCard(kc, card: narrow, refresh: true).mins == 20)
+
+// old page: the fixed 15, the old answer
+ok("old page: snooze and Esc send the old 15 answer", DayCore.answer(e!, "snooze", mins: 120)! == ("dayEnd", "snooze|\(key)") && DayCore.answer(e!, "esc")! == ("dayEnd", "snooze|\(key)"))
+
+// words
+ok("words: 15 is the card's own", DaySnoozeCore.words(15) == "Give me 15 more mins")
+ok("words: 5, 45, 60, 90, 120, 240", DaySnoozeCore.words(5) == "Give me 5 more mins" && DaySnoozeCore.words(45) == "Give me 45 more mins"
+   && DaySnoozeCore.words(60) == "Give me 1h more" && DaySnoozeCore.words(90) == "Give me 1h 30m more" && DaySnoozeCore.words(120) == "Give me 2h more" && DaySnoozeCore.words(240) == "Give me 4h more")
+ok("VoiceOver: minutes and hours", DaySnoozeCore.spoken(15) == "15 minutes" && DaySnoozeCore.spoken(60) == "1 hour" && DaySnoozeCore.spoken(90) == "1 hour 30 minutes"
+   && DaySnoozeCore.spoken(125) == "2 hours 5 minutes" && DaySnoozeCore.label == "Snooze for")
+let allWords = (stride(from: 5, through: 240, by: 5).flatMap { [DaySnoozeCore.words($0), DaySnoozeCore.spoken($0)] }) + [DaySnoozeCore.label]
+ok("no dashes in the 1.91 words", !allWords.contains { $0.contains("\u{2013}") || $0.contains("\u{2014}") })
+
 print("daycount: \(pass) passed, \(fail) failed")
 exit(fail == 0 ? 0 : 1)

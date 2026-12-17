@@ -309,6 +309,123 @@ ok("no em or en dashes in the new files", () => {
   }
 });
 
+// ---------- PS 1.91: the Mac card's snooze length ----------
+const KEY = new Date(END).toISOString();
+const ses = (keys: string[] = [KEY], card = KEY): D.DaySession => ({ who: "acct-a", sid: "sid-a", keys: [...keys], n: 1, cards: { [card]: "sid-a-1" } });
+ok("1.91: 15 and 120 from a 1.91 Mac snooze that long", () => {
+  for (const m of [15, 120]) {
+    const a = D.dayEndAction(`snooze|${KEY}|${m}|sid-a-1`, ses());
+    assert.deepEqual(a, { act: "snooze", key: KEY, mins: m, card: "sid-a-1" });
+    const ans = D.answer({}, KEY, "snooze", END + 2 * M, a!.mins);
+    assert.equal(ans.snooze, new Date(END + 2 * M + m * M).toISOString());
+    assert.equal(D.cdNow(P(), ans, TB, END + 2 * M + m * M - 1000, LONG_AGO).snoozed, true);
+    assert.equal(D.cdNow(P(), ans, TB, END + 2 * M + m * M, LONG_AGO).asking, true);
+  }
+});
+ok("1.91: the ends, 5 minutes and 4 hours, are allowed; past them is refused", () => {
+  assert.equal(D.dayEndAction(`snooze|${KEY}|5|sid-a-1`, ses())?.mins, 5);
+  assert.equal(D.dayEndAction(`snooze|${KEY}|240|sid-a-1`, ses())?.mins, 240);
+  for (const bad of ["0", "245", "300", "999", "-5", "1000"]) assert.equal(D.dayEndAction(`snooze|${KEY}|${bad}|sid-a-1`, ses()), null, bad);
+  assert.deepEqual(D.SNOOZE_PICK, { min: 5, max: 240, step: 5, start: 15 });
+});
+ok("1.91: only 5 minute steps, whole numbers, plain digits", () => {
+  for (const bad of ["7", "12", "121", "15.0", "1e2", " 15", "15 ", "0x0f", "", "abc", "Infinity", "NaN"]) {
+    assert.equal(D.dayEndAction(`snooze|${KEY}|${bad}|sid-a-1`, ses()), null, JSON.stringify(bad));
+  }
+  assert.equal(D.snoozeMinsOk(15), true); assert.equal(D.snoozeMinsOk(15.5), false); assert.equal(D.snoozeMinsOk("15"), false);
+  assert.equal(D.snoozeMinsOk(NaN), false); assert.equal(D.snoozeMinsOk(2), false); assert.equal(D.snoozeMinsOk(245), false);
+});
+ok("1.91: anything else in the id is refused", () => {
+  for (const bad of [`snooze|${KEY}|15`, `snooze|${KEY}|15|sid-a-1|x`, `snooze||15|sid-a-1`, `nap|${KEY}|15|sid-a-1`, 42, null, { act: "snooze" }]) {
+    assert.equal(D.dayEndAction(bad, ses()), null, JSON.stringify(bad));
+  }
+});
+ok("1.91: another account's or another unlock's card is refused", () => {
+  assert.equal(D.dayEndAction(`snooze|${KEY}|60|sid-b`, ses()), null);   // a card sent in another session (another owner, a relock)
+  assert.equal(D.dayEndAction(`snooze|${KEY}|60|sid-a-1`, null), null);    // no owner in the vault now
+  assert.equal(D.dayEndAction(`snooze|${KEY}|60|`, ses()), null);
+});
+ok("1.91: a stale past day's card is refused", () => {
+  const yesterday = new Date(END - 24 * H).toISOString();
+  // never sent in this session: refused at once
+  assert.equal(D.dayEndAction(`snooze|${yesterday}|60|sid-a-1`, ses()), null);
+  // sent in this session yesterday: it passes the id check, and dayAnswer refuses it, as it always did, because it is not the
+  // end asked about now (cdNow's endKey)
+  const a = D.dayEndAction(`snooze|${yesterday}|60|sid-a-1`, ses([yesterday, KEY], yesterday));
+  assert.equal(a?.key, yesterday);
+  assert.notEqual(D.cdNow(P(), {}, TB, END + M, LONG_AGO).endKey, yesterday);
+  const eng = read("src/daycount.ts");
+  assert.match(eng, /export function dayAnswer[\s\S]*?if \(!end \|\| \(key && key !== end\)\) \{ wake\(\); return null; \}/);
+  assert.match(eng, /const a = dayEndAction\(id, ses\);\s*if \(!a\) return;\s*if \(!a\.card \|\| !a\.key \|\| !ses\) \{ dayAnswer\(a\.act, a\.key, false, a\.mins\); return; \}/);
+});
+ok("1.91: an older Mac (no length) still gets 15", () => {
+  assert.deepEqual(D.dayEndAction(`snooze|${KEY}`, ses()), { act: "snooze", key: KEY, mins: 15 });
+  assert.deepEqual(D.dayEndAction(`snooze|${KEY}`, null), { act: "snooze", key: KEY, mins: 15 });   // as before: no session needed
+  assert.deepEqual(D.dayEndAction("snooze", null), { act: "snooze", key: null, mins: 15 });
+  assert.equal(D.answer({}, KEY, "snooze", END).snooze, new Date(END + 15 * M).toISOString());   // the default length
+  assert.equal(D.answer({}, KEY, "snooze", END, 7).snooze, new Date(END + 15 * M).toISOString()); // never off the steps
+  assert.deepEqual(D.dayEndAction(`yes|${KEY}`, null), { act: "yes", key: KEY, mins: 15 });       // Yes unchanged
+});
+ok("1.91: an older page sends no range or session, so a 1.91 Mac keeps its 15", () => {
+  const card = { kind: "end" as const, key: KEY, title: D.WORDS.endAsk, yes: D.WORDS.yes, snooze: D.WORDS.snooze };
+  assert.deepEqual(D.macDayCard(card, null), card);   // no owner session: the card exactly as before
+  const s: D.DaySession = { who: "acct-a", sid: "sid-a", keys: [] };
+  const out = D.macDayCard(card, s);
+  assert.deepEqual(out, { ...card, pick: { min: 5, max: 240, step: 5 }, sid: "sid-a-1" });
+  assert.deepEqual(s.keys, [KEY]);
+  assert.equal(out.snooze, "Give me 15 more mins");   // an older Mac still shows and sends the 15 it always did
+  const rem = { kind: "rem" as const, key: KEY, end: END, title: "x", ack: "Acknowledged" };
+  assert.deepEqual(D.macDayCard(rem, s), rem);         // reminders unchanged
+  assert.equal(D.macDayCard(null, s), null);
+  for (let i = 0; i < 12; i++) D.macDayCard({ ...card, key: new Date(END + i * 24 * H).toISOString() }, s);
+  assert.equal(s.keys.length, 8);
+});
+ok("1.91: each card id answers once, and a later showing of the card gets a new one", () => {
+  const card = { kind: "end" as const, key: KEY, title: D.WORDS.endAsk, yes: D.WORDS.yes, snooze: D.WORDS.snooze };
+  const s: D.DaySession = { who: "acct-a", sid: "sid-a", keys: [] };
+  const first = D.macDayCard(card, s).sid;
+  assert.equal(D.macDayCard({ ...card, closing: true }, s).sid, first);   // the same card re-sent or closing: the same id
+  const a = D.dayEndAction(`snooze|${KEY}|30|${first}`, s);
+  assert.deepEqual(a, { act: "snooze", key: KEY, mins: 30, card: first });
+  assert.equal(D.dayCardUsed(s, KEY, first), true);
+  assert.equal(D.dayCardUsed(s, KEY, first), false);                     // once only
+  assert.equal(D.dayEndAction(`snooze|${KEY}|30|${first}`, s), null);   // the same answer again: refused
+  assert.equal(D.macDayCard(card, s).sid, first);                        // round 1: a refresh while its save waits mints nothing
+  assert.equal(D.dayCardLive(s, KEY, first), true);
+  D.dayCardDone(s, KEY, first);                                          // the save settled
+  assert.equal(D.dayCardLive(s, KEY, first), false);
+  const second = D.macDayCard(card, s).sid;                              // asked again: a new id
+  assert.notEqual(second, first);
+  assert.equal(D.dayEndAction(`snooze|${KEY}|30|${first}`, s), null);   // the first card's answer never answers the second
+  assert.equal(D.dayEndAction(`snooze|${KEY}|45|${second}`, s)?.mins, 45);
+  D.macDayCard(null, s);                                                 // the card went down (answered elsewhere)
+  assert.equal(D.dayEndAction(`snooze|${KEY}|45|${second}`, s), null);
+  const third = D.macDayCard(card, s).sid;
+  assert.ok(third !== first && third !== second);
+  assert.equal(D.dayCardUsed(s, KEY, "sid-a-99"), false);               // another id leaves the card's own alone
+  assert.equal(D.dayEndAction(`snooze|${KEY}|45|${third}`, s)?.card, third);
+  D.dayCardUsed(s, KEY, third);
+  D.macDayCard(null, s);                                                 // round 1: a genuine replacement while its save waits
+  assert.equal(D.dayCardLive(s, KEY, third), false);                     // the waiting save no longer answers anything
+  const fourth = D.macDayCard(card, s).sid;
+  assert.ok(fourth !== third);
+  assert.equal(D.dayEndAction(`snooze|${KEY}|60|${fourth}`, s)?.mins, 60);
+  D.dayCardDone(s, KEY, third);                                          // the old save settling leaves the new card alone
+  assert.equal(D.macDayCard(card, s).sid, fourth);
+});
+ok("1.91: the engine sends the range only to the Mac, and the phone and the web card are unchanged", () => {
+  const eng = read("src/daycount.ts");
+  assert.match(eng, /const out = where === "mac" \? macDayCard\(card, daySessionNow\(s\)\) : card;/);
+  assert.match(eng, /if \(where !== "mac"\) \{ cardNow = card;/);
+  assert.match(eng, /post\(\{ type: "dayCard", card: macDayCard\(currentCard\(s, v, now\), daySessionNow\(s\)\) \}\)/);
+  assert.match(eng, /daySession = bedSessionFor\(daySession, who, mint\);/);
+  // the phone's notification answers and the shell's answers keep the fixed 15
+  assert.match(eng, /const mine = answer\(ans, end, "snooze", tapAt\);/);
+  assert.match(eng, /if \(m\.act === "yes" \|\| m\.act === "snooze"\) dayAnswer\(m\.act, key\);/);
+  // the reminder's Acknowledged is unchanged
+  assert.match(eng, /\} else if \(action === "dayRem"\) dayRemAck\(v \|\| null\);/);
+});
+
 let pass = 0;
 for (const [name, fn] of tests) {
   try { fn(); pass++; } catch (e) { console.error(`FAIL ${name}\n`, e); }

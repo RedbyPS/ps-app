@@ -196,7 +196,7 @@ await ok("wiring: the card asks the main window from the Tab list, ps.ts runs an
   const card = read("src/views/PhoneLink.tsx");
   assert.match(card, /usePhonePairing\(can\)/, "the offer is made as the card opens, on either tab");
   assert.match(card, /useState<"install" \| "link">\("link"\)/, "GrapheneOS opens on the code, not on Install");
-  assert.match(card, /Already signed in on the phone\? Just open PS there/);
+  assert.match(card, /Already signed in on the phone\? Just open Vogel there/);
 });
 
 await ok("live: the phone layout and phone records poke, phones and the Mac's main window listen from unlock", () => {

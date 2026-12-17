@@ -39,8 +39,8 @@
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/no_backup"
-        android:icon="@mipmap/ic_cake"
-        android:roundIcon="@mipmap/ic_cake"
+        android:icon="@mipmap/ic_vogel"
+        android:roundIcon="@mipmap/ic_vogel"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.PS"
@@ -108,7 +108,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Shows the PS Dynamic island over other apps and keeps one quiet connection that brings client emails and AI messages within seconds, without Google push." />
+                android:value="Shows the Vogel Dynamic island over other apps and keeps one quiet connection that brings client emails and AI messages within seconds, without Google push." />
         </service>
 
         <!-- PS 1.89 (gospush): the live link's wake alarm. A Handler's clock stops while the phone sleeps, so the heartbeat

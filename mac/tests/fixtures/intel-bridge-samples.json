@@ -1,0 +1,621 @@
+{
+  "intelCard_next": {
+    "type": "intelCard",
+    "v": 1,
+    "card": {
+      "pid": "114whw132pzk9",
+      "acct": "1x9k2ab",
+      "page": "main",
+      "kind": "next",
+      "target": {
+        "id": "p8r2t5w1c4",
+        "title": "Outreach"
+      },
+      "other": {
+        "id": "k3m9q2x7a1",
+        "title": "Emails"
+      },
+      "len": null,
+      "title": "Next: Outreach?",
+      "line": "Right after Emails, Outreach took 24 min (median of 5) against 45 min otherwise (5).",
+      "note": null,
+      "buttons": {
+        "yes": "Yes",
+        "no": "No",
+        "how": "Show me how you know"
+      },
+      "stats": {
+        "withN": 5,
+        "withoutN": 5,
+        "withMedian": 24,
+        "withoutMedian": 45,
+        "gapMin": 21,
+        "pct": 0.4666666666666667,
+        "agree": 1,
+        "weekday": null
+      },
+      "evidence": {
+        "title": "How Vogel knows",
+        "groups": [
+          {
+            "head": "Right after Emails: 5 sessions of Outreach, median 24 min for Outreach alone",
+            "rows": [
+              {
+                "day": "Tue 10 Nov",
+                "order": "after Emails",
+                "min": "21 min"
+              },
+              {
+                "day": "Sun 8 Nov",
+                "order": "after Emails",
+                "min": "25 min"
+              },
+              {
+                "day": "Fri 6 Nov",
+                "order": "after Emails",
+                "min": "27 min"
+              },
+              {
+                "day": "Wed 4 Nov",
+                "order": "after Emails",
+                "min": "22 min"
+              },
+              {
+                "day": "Mon 2 Nov",
+                "order": "after Emails",
+                "min": "24 min"
+              }
+            ],
+            "more": null
+          },
+          {
+            "head": "Otherwise: 5 sessions of Outreach, median 45 min for Outreach alone",
+            "rows": [
+              {
+                "day": "Wed 11 Nov",
+                "order": "nothing timed just before",
+                "min": "50 min"
+              },
+              {
+                "day": "Mon 9 Nov",
+                "order": "nothing timed just before",
+                "min": "45 min"
+              },
+              {
+                "day": "Sat 7 Nov",
+                "order": "nothing timed just before",
+                "min": "41 min"
+              },
+              {
+                "day": "Thu 5 Nov",
+                "order": "nothing timed just before",
+                "min": "47 min"
+              },
+              {
+                "day": "Tue 3 Nov",
+                "order": "nothing timed just before",
+                "min": "44 min"
+              }
+            ],
+            "more": null
+          }
+        ],
+        "gap": "Difference: Outreach took 21 min less (47 percent) between the medians.",
+        "agree": "100 percent of pairs went the same way.",
+        "provenance": "From your own timed runs in this vault, recorded by Vogel from version 1.91 on, last 120 days. Only runs you started and ticked yourself, with no other task timed at the same time, no schedule, and not unticked.",
+        "qualifier": "This is what happened before, not a promise. Something else may explain the difference.",
+        "close": "Close"
+      }
+    }
+  },
+  "intelCard_before": {
+    "type": "intelCard",
+    "v": 1,
+    "card": {
+      "pid": "aji9trd64vl3",
+      "acct": "1x9k2ab",
+      "page": "main",
+      "kind": "before",
+      "target": {
+        "id": "k3m9q2x7a1",
+        "title": "Emails"
+      },
+      "other": {
+        "id": "p8r2t5w1c4",
+        "title": "Outreach"
+      },
+      "len": null,
+      "title": "Emails before Outreach?",
+      "line": "When Emails came right before it, Outreach took 24 min (median of 5) against 45 min otherwise (5).",
+      "note": null,
+      "buttons": {
+        "yes": "Yes",
+        "no": "No",
+        "how": "Show me how you know"
+      },
+      "stats": {
+        "withN": 5,
+        "withoutN": 5,
+        "withMedian": 24,
+        "withoutMedian": 45,
+        "gapMin": 21,
+        "pct": 0.4666666666666667,
+        "agree": 1,
+        "weekday": null
+      },
+      "evidence": {
+        "title": "How Vogel knows",
+        "groups": [
+          {
+            "head": "Right after Emails: 5 sessions of Outreach, median 24 min for Outreach alone",
+            "rows": [
+              {
+                "day": "Tue 10 Nov",
+                "order": "after Emails",
+                "min": "21 min"
+              },
+              {
+                "day": "Sun 8 Nov",
+                "order": "after Emails",
+                "min": "25 min"
+              },
+              {
+                "day": "Fri 6 Nov",
+                "order": "after Emails",
+                "min": "27 min"
+              },
+              {
+                "day": "Wed 4 Nov",
+                "order": "after Emails",
+                "min": "22 min"
+              },
+              {
+                "day": "Mon 2 Nov",
+                "order": "after Emails",
+                "min": "24 min"
+              }
+            ],
+            "more": null
+          },
+          {
+            "head": "Otherwise: 5 sessions of Outreach, median 45 min for Outreach alone",
+            "rows": [
+              {
+                "day": "Wed 11 Nov",
+                "order": "nothing timed just before",
+                "min": "50 min"
+              },
+              {
+                "day": "Mon 9 Nov",
+                "order": "nothing timed just before",
+                "min": "45 min"
+              },
+              {
+                "day": "Sat 7 Nov",
+                "order": "nothing timed just before",
+                "min": "41 min"
+              },
+              {
+                "day": "Thu 5 Nov",
+                "order": "nothing timed just before",
+                "min": "47 min"
+              },
+              {
+                "day": "Tue 3 Nov",
+                "order": "nothing timed just before",
+                "min": "44 min"
+              }
+            ],
+            "more": null
+          }
+        ],
+        "gap": "Difference: Outreach took 21 min less (47 percent) between the medians.",
+        "agree": "100 percent of pairs went the same way.",
+        "provenance": "From your own timed runs in this vault, recorded by Vogel from version 1.91 on, last 120 days. Only runs you started and ticked yourself, with no other task timed at the same time, no schedule, and not unticked.",
+        "qualifier": "This is what happened before, not a promise. Something else may explain the difference.",
+        "close": "Close"
+      }
+    }
+  },
+  "intelCard_gym": {
+    "type": "intelCard",
+    "v": 1,
+    "card": {
+      "pid": "pd748zhzpo81",
+      "acct": "1x9k2ab",
+      "page": "main",
+      "kind": "gym",
+      "target": {
+        "id": "p8r2t5w1c4",
+        "title": "Outreach"
+      },
+      "other": null,
+      "len": null,
+      "title": "Gym before Outreach?",
+      "line": "Outreach took 24 min within 6 hours after a finished workout (median of 5) against 45 min with no logged workout in the 24 hours before (5).",
+      "note": "Yes opens Gym. Nothing is logged.",
+      "buttons": {
+        "yes": "Yes",
+        "no": "No",
+        "how": "Show me how you know"
+      },
+      "stats": {
+        "withN": 5,
+        "withoutN": 5,
+        "withMedian": 24,
+        "withoutMedian": 45,
+        "gapMin": 21,
+        "pct": 0.4666666666666667,
+        "agree": 1,
+        "weekday": null
+      },
+      "evidence": {
+        "title": "How Vogel knows",
+        "groups": [
+          {
+            "head": "After a finished workout: 5 sessions of Outreach, median 24 min for Outreach alone",
+            "rows": [
+              {
+                "day": "Tue 10 Nov",
+                "order": "workout ended 2 h before",
+                "min": "21 min"
+              },
+              {
+                "day": "Sun 8 Nov",
+                "order": "workout ended 2 h before",
+                "min": "25 min"
+              },
+              {
+                "day": "Fri 6 Nov",
+                "order": "workout ended 2 h before",
+                "min": "27 min"
+              },
+              {
+                "day": "Wed 4 Nov",
+                "order": "workout ended 2 h before",
+                "min": "22 min"
+              },
+              {
+                "day": "Mon 2 Nov",
+                "order": "workout ended 2 h before",
+                "min": "24 min"
+              }
+            ],
+            "more": null
+          },
+          {
+            "head": "No logged workout in the 24 hours before: 5 sessions of Outreach, median 45 min for Outreach alone",
+            "rows": [
+              {
+                "day": "Wed 11 Nov",
+                "order": "no logged workout",
+                "min": "50 min"
+              },
+              {
+                "day": "Mon 9 Nov",
+                "order": "no logged workout",
+                "min": "45 min"
+              },
+              {
+                "day": "Sat 7 Nov",
+                "order": "no logged workout",
+                "min": "41 min"
+              },
+              {
+                "day": "Thu 5 Nov",
+                "order": "no logged workout",
+                "min": "47 min"
+              },
+              {
+                "day": "Tue 3 Nov",
+                "order": "no logged workout",
+                "min": "44 min"
+              }
+            ],
+            "more": null
+          }
+        ],
+        "gap": "Difference: Outreach took 21 min less (47 percent) between the medians.",
+        "agree": "100 percent of pairs went the same way.",
+        "provenance": "From your own timed runs in this vault, recorded by Vogel from version 1.91 on, last 120 days. Only runs you started and ticked yourself, with no other task timed at the same time, no schedule, and not unticked.",
+        "qualifier": "This is what happened before, not a promise. Something else may explain the difference.",
+        "close": "Close"
+      }
+    }
+  },
+  "intelCard_break_yes": {
+    "type": "intelCard",
+    "v": 1,
+    "card": {
+      "pid": "1m13ck2o1e66q",
+      "acct": "1x9k2ab",
+      "page": "main",
+      "kind": "break",
+      "target": {
+        "id": "p8r2t5w1c4",
+        "title": "Outreach"
+      },
+      "other": null,
+      "len": 20,
+      "title": "A 20 minute break before Outreach?",
+      "line": "After a 20 minute Pomodoro break, Outreach took 24 min (median of 5) against 45 min straight after other work (5).",
+      "note": "Yes starts your 20 minute Pomodoro break.",
+      "buttons": {
+        "yes": "Yes",
+        "no": "No",
+        "how": "Show me how you know"
+      },
+      "stats": {
+        "withN": 5,
+        "withoutN": 5,
+        "withMedian": 24,
+        "withoutMedian": 45,
+        "gapMin": 21,
+        "pct": 0.4666666666666667,
+        "agree": 1,
+        "weekday": null
+      },
+      "evidence": {
+        "title": "How Vogel knows",
+        "groups": [
+          {
+            "head": "After a 20 minute break: 5 sessions of Outreach, median 24 min for Outreach alone",
+            "rows": [
+              {
+                "day": "Tue 10 Nov",
+                "order": "after a 20 min break",
+                "min": "21 min"
+              },
+              {
+                "day": "Sun 8 Nov",
+                "order": "after a 20 min break",
+                "min": "25 min"
+              },
+              {
+                "day": "Fri 6 Nov",
+                "order": "after a 20 min break",
+                "min": "27 min"
+              },
+              {
+                "day": "Wed 4 Nov",
+                "order": "after a 20 min break",
+                "min": "22 min"
+              },
+              {
+                "day": "Mon 2 Nov",
+                "order": "after a 20 min break",
+                "min": "24 min"
+              }
+            ],
+            "more": null
+          },
+          {
+            "head": "Straight after other work: 5 sessions of Outreach, median 45 min for Outreach alone",
+            "rows": [
+              {
+                "day": "Wed 11 Nov",
+                "order": "after Emails",
+                "min": "50 min"
+              },
+              {
+                "day": "Mon 9 Nov",
+                "order": "after Emails",
+                "min": "45 min"
+              },
+              {
+                "day": "Sat 7 Nov",
+                "order": "after Emails",
+                "min": "41 min"
+              },
+              {
+                "day": "Thu 5 Nov",
+                "order": "after Emails",
+                "min": "47 min"
+              },
+              {
+                "day": "Tue 3 Nov",
+                "order": "after Emails",
+                "min": "44 min"
+              }
+            ],
+            "more": null
+          }
+        ],
+        "gap": "Difference: Outreach took 21 min less (47 percent) between the medians.",
+        "agree": "100 percent of pairs went the same way.",
+        "provenance": "From your own timed runs in this vault, recorded by Vogel from version 1.91 on, last 120 days. Only runs you started and ticked yourself, with no other task timed at the same time, no schedule, and not unticked.",
+        "qualifier": "This is what happened before, not a promise. Something else may explain the difference.",
+        "close": "Close"
+      }
+    }
+  },
+  "intelCard_break_adviceOnly": {
+    "type": "intelCard",
+    "v": 1,
+    "card": {
+      "pid": "1m13ck2o1e66q",
+      "acct": "1x9k2ab",
+      "page": "main",
+      "kind": "break",
+      "target": {
+        "id": "p8r2t5w1c4",
+        "title": "Outreach"
+      },
+      "other": null,
+      "len": 20,
+      "title": "A 20 minute break before Outreach?",
+      "line": "After a 20 minute Pomodoro break, Outreach took 24 min (median of 5) against 45 min straight after other work (5).",
+      "note": "Advice only: your Pomodoro break is not 20 minutes right now.",
+      "buttons": {
+        "yes": null,
+        "no": "No",
+        "how": "Show me how you know"
+      },
+      "stats": {
+        "withN": 5,
+        "withoutN": 5,
+        "withMedian": 24,
+        "withoutMedian": 45,
+        "gapMin": 21,
+        "pct": 0.4666666666666667,
+        "agree": 1,
+        "weekday": null
+      },
+      "evidence": {
+        "title": "How Vogel knows",
+        "groups": [
+          {
+            "head": "After a 20 minute break: 5 sessions of Outreach, median 24 min for Outreach alone",
+            "rows": [
+              {
+                "day": "Tue 10 Nov",
+                "order": "after a 20 min break",
+                "min": "21 min"
+              },
+              {
+                "day": "Sun 8 Nov",
+                "order": "after a 20 min break",
+                "min": "25 min"
+              },
+              {
+                "day": "Fri 6 Nov",
+                "order": "after a 20 min break",
+                "min": "27 min"
+              },
+              {
+                "day": "Wed 4 Nov",
+                "order": "after a 20 min break",
+                "min": "22 min"
+              },
+              {
+                "day": "Mon 2 Nov",
+                "order": "after a 20 min break",
+                "min": "24 min"
+              }
+            ],
+            "more": null
+          },
+          {
+            "head": "Straight after other work: 5 sessions of Outreach, median 45 min for Outreach alone",
+            "rows": [
+              {
+                "day": "Wed 11 Nov",
+                "order": "after Emails",
+                "min": "50 min"
+              },
+              {
+                "day": "Mon 9 Nov",
+                "order": "after Emails",
+                "min": "45 min"
+              },
+              {
+                "day": "Sat 7 Nov",
+                "order": "after Emails",
+                "min": "41 min"
+              },
+              {
+                "day": "Thu 5 Nov",
+                "order": "after Emails",
+                "min": "47 min"
+              },
+              {
+                "day": "Tue 3 Nov",
+                "order": "after Emails",
+                "min": "44 min"
+              }
+            ],
+            "more": null
+          }
+        ],
+        "gap": "Difference: Outreach took 21 min less (47 percent) between the medians.",
+        "agree": "100 percent of pairs went the same way.",
+        "provenance": "From your own timed runs in this vault, recorded by Vogel from version 1.91 on, last 120 days. Only runs you started and ticked yourself, with no other task timed at the same time, no schedule, and not unticked.",
+        "qualifier": "This is what happened before, not a promise. Something else may explain the difference.",
+        "close": "Close"
+      }
+    }
+  },
+  "intelCancel_all": {
+    "type": "intelCancel",
+    "v": 1,
+    "pid": null
+  },
+  "intelCancel_one": {
+    "type": "intelCancel",
+    "v": 1,
+    "pid": "114whw132pzk9"
+  },
+  "intelDone_ok": {
+    "type": "intelDone",
+    "v": 1,
+    "pid": "114whw132pzk9",
+    "ok": true
+  },
+  "intelDone_refused": {
+    "type": "intelDone",
+    "v": 1,
+    "pid": "114whw132pzk9",
+    "ok": false
+  },
+  "intelGym": {
+    "type": "intelGym",
+    "v": 1,
+    "pid": "pd748zhzpo81"
+  },
+  "intelAnswer_shown": {
+    "type": "intelAnswer",
+    "v": 1,
+    "pid": "114whw132pzk9",
+    "acct": "1x9k2ab",
+    "act": "shown"
+  },
+  "intelAnswer_dropped": {
+    "type": "intelAnswer",
+    "v": 1,
+    "pid": "114whw132pzk9",
+    "acct": "1x9k2ab",
+    "act": "dropped"
+  },
+  "intelAnswer_yes": {
+    "type": "intelAnswer",
+    "v": 1,
+    "pid": "114whw132pzk9",
+    "acct": "1x9k2ab",
+    "act": "yes"
+  },
+  "intelAnswer_no": {
+    "type": "intelAnswer",
+    "v": 1,
+    "pid": "114whw132pzk9",
+    "acct": "1x9k2ab",
+    "act": "no"
+  },
+  "intelAnswer_escape": {
+    "type": "intelAnswer",
+    "v": 1,
+    "pid": "114whw132pzk9",
+    "acct": "1x9k2ab",
+    "act": "escape"
+  },
+  "intelAnswer_timeout": {
+    "type": "intelAnswer",
+    "v": 1,
+    "pid": "114whw132pzk9",
+    "acct": "1x9k2ab",
+    "act": "timeout"
+  },
+  "intelAnswer_how": {
+    "type": "intelAnswer",
+    "v": 1,
+    "pid": "114whw132pzk9",
+    "acct": "1x9k2ab",
+    "act": "how"
+  },
+  "intelAnswer_evidenceClosed": {
+    "type": "intelAnswer",
+    "v": 1,
+    "pid": "114whw132pzk9",
+    "acct": "1x9k2ab",
+    "act": "evidenceClosed"
+  }
+}

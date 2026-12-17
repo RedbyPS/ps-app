@@ -214,5 +214,5 @@ export function joinerLine(v: VoteInfo | undefined, haveHistory: boolean): strin
   if (!v) return null;
   if (v.res === null) return `The squad is deciding whether you can see the ${messages(v.msgs)} sent before you joined.`;
   if (v.res === "no") return "The squad chose to keep the messages from before you joined to themselves. You see everything from when you joined.";
-  return haveHistory ? "The squad said Yes: you can read the messages from before you joined." : "The squad said Yes. The older messages arrive as soon as someone from before opens PS app.";
+  return haveHistory ? "The squad said Yes: you can read the messages from before you joined." : "The squad said Yes. The older messages arrive as soon as someone from before opens Vogel.";
 }

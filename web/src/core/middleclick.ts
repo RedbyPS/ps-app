@@ -65,9 +65,13 @@ export const MC_LEGACY_PILL: Record<McLegacyStatus, [string, Tone]> = {
 const STATUSES = new Set<string>(Object.keys(MC_PILL));
 const CONFLICTS = new Set<string>(Object.keys(MC_CONFLICT_PILL));
 
-/** What macOS calls the Privacy & Security row: the native's word when it is one of the two known, else the macOS 27 one. */
+/** The Privacy & Security names a PS Mac may send (TabBlockedCore.paneName): macOS 13 to 26, 27.0 to 27.2, and from
+ *  27.3 the system's own name for that pane (draft words, pending the developer). The 27.3 two-name draft stays accepted for a
+ *  Mac built from the 1.90 follow-up branch. */
+export const MAC_PANES = ["Accessibility", "Device Control and Data Access", "System & App Protection Override", "System & App Protection Override or Accessibility"] as const;
+/** What macOS calls the Privacy & Security row: the native's word when it is a known one, else the macOS 27 one. */
 export function mcPane(pane: unknown): string {
-  return pane === "Accessibility" || pane === "Device Control and Data Access" ? pane : "Device Control and Data Access";
+  return typeof pane === "string" && (MAC_PANES as readonly string[]).includes(pane) ? pane : "Device Control and Data Access";
 }
 
 /**

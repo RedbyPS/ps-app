@@ -118,8 +118,8 @@ final class MiddleClickController {
   }
 
   /// What PS Settings shows (interface.md).
-  func settings(macOS27: Bool) -> [String: Any] {
-    MiddleClickCore.settings(on: on, trusted: trusted, conflict: conflict, retiring: retiring, tap: host.tapState, macOS27: macOS27)
+  func settings(macOS27: Bool, pane: String? = nil) -> [String: Any] {
+    MiddleClickCore.settings(on: on, trusted: trusted, conflict: conflict, retiring: retiring, tap: host.tapState, macOS27: macOS27, pane: pane)
   }
   var status: String { MiddleClickCore.status(on: on, trusted: trusted, conflict: conflict, retiring: retiring, tap: host.tapState) }
 

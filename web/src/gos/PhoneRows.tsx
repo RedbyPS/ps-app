@@ -39,13 +39,13 @@ export const PHONE_CONTROLS: Controls = {
   "phone-checks": function Checks({ e }: RowProps) {
     const p = useGos().prefs;
     return <SetRow e={e} right={<Switch on={!!p?.background} onChange={(v) => setP({ background: v })} label={e.name} />}
-      body={<Note>Every 15 minutes or so (less while the phone sleeps) PS app asks the vault one tiny question: did anything change? Only then does it fetch the changes. No Google services, no push servers. Instant notifications make it seconds.</Note>} />;
+      body={<Note>Every 15 minutes or so (less while the phone sleeps) Vogel asks the vault one tiny question: did anything change? Only then does it fetch the changes. No Google services, no push servers. Instant notifications make it seconds.</Note>} />;
   },
   "phone-live": function Live({ e }: RowProps) {
     const g = useGos(), p = g.prefs, on = p?.live !== false;
     return <SetRow e={e} right={<Switch on={on} onChange={(v) => setP({ live: v })} label={e.name} />}
       body={<Note>{!p?.background ? "Needs Background checks on." : on
-        ? `PS app keeps one quiet connection to your vault and hears the moment something new arrives, so notifications come within seconds. Only an empty signal travels; the email itself comes through the normal sync.${g.perms?.live ? " Connected now." : ""}`
+        ? `Vogel keeps one quiet connection to your vault and hears the moment something new arrives, so notifications come within seconds. Only an empty signal travels; the email itself comes through the normal sync.${g.perms?.live ? " Connected now." : ""}`
         : "Off: notifications come with the background check, every 15 minutes or so."}</Note>} open />;
   },
   "phone-perms": function Perms({ e }: RowProps) {
@@ -54,7 +54,7 @@ export const PHONE_CONTROLS: Controls = {
       <PermRow perms={perms} which="notifications" title="Notifications" desc="So client emails and calls can reach you." />
       <PermRow perms={perms} which="exactAlarm" title="Calls on the minute" desc="The 10 minute call alert rings on time instead of up to 15 minutes late." />
       <PermRow perms={perms} which="fullScreen" title="Gym alarm on the lock screen" desc="The gym ring and your alarms show their big card over the lock screen. Without it, they still ring, as a notification." />
-      <PermRow perms={perms} which="battery" title="Run while the phone sleeps" desc="Notifications within seconds while the phone sleeps. Without it PS app looks every 10 minutes." />
+      <PermRow perms={perms} which="battery" title="Run while the phone sleeps" desc="Notifications within seconds while the phone sleeps. Without it Vogel looks every 10 minutes." />
     </Card>} />;
   },
   "mweb-alerts": ({ e }: RowProps) => <SetRow e={e} body={<Note>{`Meetings and new tasks show inside ${MOBILE_APP_NAME} while it is open. Alerts while it is closed come in a later version.`}</Note>} />,
@@ -93,14 +93,14 @@ export const PHONE_CONTROLS: Controls = {
     return <SetRow e={e} right={g.remembered
       ? <button type="button" className="gos-btn sm ghost" onClick={() => { haptic("reject"); gos.forget(); }}>Forget</button>
       : <span className="gos-ok gs-phone-off">Off</span>}
-      body={g.remembered ? undefined : <Note>Sign in with your passphrase once and PS app offers it.</Note>} open />;
+      body={g.remembered ? undefined : <Note>Sign in with your passphrase once and Vogel offers it.</Note>} open />;
   },
   "phone-stay": function Stay({ e }: RowProps) {
     const g = useGos();
     if (!g.remembered) return null;   // it keeps a copy of the fingerprint keys: nothing to keep without them
     const on = g.prefs?.stay !== false;
     return <SetRow e={e} right={<Switch on={on} onChange={(v) => setP({ stay: v })} label={e.name} />}
-      body={<Note>{on ? "Your keys stay sealed in this phone's Keystore. Lock still locks it: the next open then asks for your fingerprint once." : "Your fingerprint every time PS app opens, and it locks after a while unused."}</Note>} open />;
+      body={<Note>{on ? "Your keys stay sealed in this phone's Keystore. Lock still locks it: the next open then asks for your fingerprint once." : "Your fingerprint every time Vogel opens, and it locks after a while unused."}</Note>} open />;
   },
   // PS 1.71: the iPhone web app's own Stay signed in (core/phonestay.ts, vault.ts setPhoneStay). This phone's switch.
   "mweb-stay": function MwebStay({ e }: RowProps) {
@@ -108,7 +108,7 @@ export const PHONE_CONTROLS: Controls = {
     const [on, setOn] = useState(stayOn);
     if (local) return null;   // local first: no passphrase yet, nothing to keep
     return <SetRow e={e} right={<Switch on={on} onChange={(v) => { haptic("press"); setOn(v); void setPhoneStay(v); }} label={e.name} />}
-      body={<Note>{on ? "Your sign in stays on this phone. Lock, Remove on your Mac or a new passphrase ends it." : "Your passphrase every time PS app opens, and it locks after a while unused."}</Note>} open />;
+      body={<Note>{on ? "Your sign in stays on this phone. Lock, Remove on your Mac or a new passphrase ends it." : "Your passphrase every time Vogel opens, and it locks after a while unused."}</Note>} open />;
   },
   "phone-lock": function Lock({ e }: RowProps) {
     const local = !!useVault().local;
@@ -134,7 +134,7 @@ export const PHONE_CONTROLS: Controls = {
     const needUsage = on && perms && !needOverlay && perms.islandUsage && !perms.usage;
     return <SetRow e={e} right={<Switch on={on} onChange={(v) => setP({ island: v })} label={e.name} />}
       body={<div className="gs-phone-need">
-        <Note>Your next meeting, Pomodoro breaks, stand-ups, reminders and AI messages show around the camera, over every app. Tap it to open PS app, hold it to hide it for 30 minutes. Never on the lock screen; it steps aside while an app is full screen.</Note>
+        <Note>Your next meeting, Pomodoro breaks, stand-ups, reminders and AI messages show around the camera, over every app. Tap it to open Vogel, hold it to hide it for 30 minutes. Never on the lock screen; it steps aside while an app is full screen.</Note>
         {needOverlay && <><Note>It needs one permission, called Display over other apps.</Note><PermBtn which="overlay" text="Allow Display over other apps" /></>}
         {needUsage && <><Note>On your build it stays away from 1Password and Signal. To know when they are open it needs Usage access.</Note><PermBtn which="usage" text="Allow Usage access" /></>}
       </div>} open={on} />;
@@ -143,7 +143,7 @@ export const PHONE_CONTROLS: Controls = {
   "phone-inapp-island": function InAppIsland({ e }: RowProps) {
     const on = usePhonePref("island"), g = useGos();
     return <SetRow e={e} right={<Switch on={on} onChange={(v) => { haptic("press"); setPhonePref("island", v); }} label={e.name} />}
-      body={nativeIslandOn(g) ? <Note>The Dynamic island over every app is on, so that one shows inside PS too and this one waits.</Note> : undefined} open={on && nativeIslandOn(g)} />;
+      body={nativeIslandOn(g) ? <Note>The Dynamic island over every app is on, so that one shows inside Vogel too and this one waits.</Note> : undefined} open={on && nativeIslandOn(g)} />;
   },
   "phone-add-button": function AddButton({ e }: RowProps) {
     const on = usePhonePref("addButton");
@@ -164,14 +164,14 @@ export const PHONE_CONTROLS: Controls = {
     const on = secondOnSnap(useVault());   // PS 1.65: Second Computer's switch (core/secondswitch.ts); the index says so too (core/settingsindex.ts)
     return <SetRow e={e} body={<Bare>{on && <GosMacs />}</Bare>} open plain />;
   },
-  "phone-not-here": ({ e }: RowProps) => <SetRow e={e} body={<Note>Per app network rows are left out on purpose: they would need a VPN service, which would push your VPN aside. All PS app traffic goes through your VPN like every other app.</Note>} />,
+  "phone-not-here": ({ e }: RowProps) => <SetRow e={e} body={<Note>Per app network rows are left out on purpose: they would need a VPN service, which would push your VPN aside. All Vogel traffic goes through your VPN like every other app.</Note>} />,
 
   // About and updates
   "phone-updates": function Updates({ e }: RowProps) {
     const perms = useGos().perms;
     return <SetRow e={e} plain open body={<Bare>
       <GosUpdateCard />
-      {perms && !perms.install && <div className="gos-card"><PermRow perms={perms} which="install" title="Install updates" desc="Once only: lets PS install its own updates (you still confirm each one). GrapheneOS lists it as Install unknown apps." /></div>}
+      {perms && !perms.install && <div className="gos-card"><PermRow perms={perms} which="install" title="Install updates" desc="Once only: lets Vogel install its own updates (you still confirm each one). GrapheneOS lists it as Install unknown apps." /></div>}
     </Bare>} />;
   },
 };

@@ -85,9 +85,9 @@ final class SRCloudAuth {
     }
   }
   static let signedOutWords: [SRCloudProvider: String] = [
-    .googleDrive: "Google signed PS out of Drive. Sign in again. If your Google project is in Testing mode, Google does this every 7 days: publish the project to stop it.",
-    .dropbox: "Dropbox signed PS out. Sign in again.",
-    .oneDrive: "Microsoft signed PS out of OneDrive. Sign in again.",
+    .googleDrive: "Google signed Vogel out of Drive. Sign in again. If your Google project is in Testing mode, Google does this every 7 days: publish the project to stop it.",
+    .dropbox: "Dropbox signed Vogel out. Sign in again.",
+    .oneDrive: "Microsoft signed Vogel out of OneDrive. Sign in again.",
   ]
 
   /// A fresh access token (blocking). A refresh token that no longer works clears itself and asks for a new sign in.
@@ -114,7 +114,7 @@ final class SRCloudAuth {
       throw SRUpError.authLost(Self.signedOutWords[p] ?? "Sign in again.")
     }
     if resp.status >= 500 || resp.status == 429 { throw SRUpError.transient("\(p.label) said \(resp.status).") }
-    throw SRUpError.authLost("\(p.label) did not give PS a sign in (\(resp.status)).")
+    throw SRUpError.authLost("\(p.label) did not give Vogel a sign in (\(resp.status)).")
   }
 
   static func authURL(_ p: SRCloudProvider, clientId: String, redirect: String, challenge: String, state: String) -> URL? { SROAuth.authURL(p, clientId: clientId, redirect: redirect, challenge: challenge, state: state) }
@@ -128,9 +128,9 @@ final class SRCloudAuth {
     let state = MailMime.base64url(Data((0..<16).map { _ in UInt8.random(in: 0...255) }))
     let fixed = SROAuth.fixedPort(p)
     guard let srv = LoopbackOnce.start(state: state, account: p.label, port: fixed ?? 0) else {
-      done(fixed.map { "PS could not open port \($0) for the \(p.label) sign in. Another program may be using it. Close it and try again." } ?? "PS could not open its sign in listener."); return
+      done(fixed.map { "Vogel could not open port \($0) for the \(p.label) sign in. Another program may be using it. Close it and try again." } ?? "Vogel could not open its sign in listener."); return
     }
-    srv.doneText = "Connected: \(p.label). PS can upload your recordings there."
+    srv.doneText = "Connected: \(p.label). Vogel can upload your recordings there."
     srv.pageName = "\(p.label)'s"
     let redirect = SROAuth.redirect(p, port: srv.port)
     guard let url = Self.authURL(p, clientId: l.clientId, redirect: redirect, challenge: challenge, state: state) else { done("The sign in address could not be made."); return }
@@ -144,7 +144,7 @@ final class SRCloudAuth {
       let resp = self.http.send(SRReq(method: "POST", url: Self.tokenURL(p), headers: ["Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"], body: Self.form(f)))
       let j = resp.json
       guard resp.status == 200, let refresh = j?["refresh_token"] as? String else { done(resp.netError ?? "\(p.label) did not finish the sign in (\(resp.status)).\(p == .dropbox ? " Check that the redirect address is added in your Dropbox app." : "")"); return }
-      if p == .googleDrive, !((j?["scope"] as? String) ?? "").contains("drive.file") { done("Google did not give PS the Drive file permission. Tick it on Google's page."); return }
+      if p == .googleDrive, !((j?["scope"] as? String) ?? "").contains("drive.file") { done("Google did not give Vogel the Drive file permission. Tick it on Google's page."); return }
       l.refresh = refresh
       if let idt = j?["id_token"] as? String, let who = GmailOAuth.identity(idToken: idt) { l.label = who.email }
       self.save(p, l)
@@ -401,7 +401,7 @@ final class ScreenRecCloud {
     case .googleDrive, .dropbox, .oneDrive:
       guard auth.login(p)?.refresh != nil else { return nil }
       let a = SRAuthed(http: http, token: { [weak self] force in
-        guard let self else { throw SRUpError.fatal("PS is closing.") }
+        guard let self else { throw SRUpError.fatal("Vogel is closing.") }
         return try self.auth.token(p, force: force)
       })
       switch p {
@@ -572,7 +572,7 @@ final class ScreenRecCloud {
   private func pickGoogleFile() {
     let p = NSOpenPanel()
     p.title = "Google sign in for Drive"
-    p.message = "Pick the Google Cloud OAuth client file (a .json, Desktop app type). PS app keeps it in this Mac's Keychain."
+    p.message = "Pick the Google Cloud OAuth client file (a .json, Desktop app type). Vogel keeps it in this Mac's Keychain."
     p.allowedContentTypes = [.json]; p.allowsMultipleSelection = false; p.canChooseDirectories = false
     NSApp.activate(ignoringOtherApps: true)
     p.begin { [weak self] r in
@@ -922,7 +922,7 @@ final class SRPlayerHost: NSObject, NSWindowDelegate {
     DispatchQueue.global(qos: .userInitiated).async { [weak self, weak m] in
       var out: URL?, why: String?
       do { out = try SRSealedPlay.openToTemp(src, ring: ring, tempRoot: FileManager.default.temporaryDirectory, ext: ext) }
-      catch SRSealError.keyMissing { why = "This recording was sealed with a key this device does not have yet. Unlock your PS vault on a device that has it." }
+      catch SRSealError.keyMissing { why = "This recording was sealed with a key this device does not have yet. Unlock your Vogel vault on a device that has it." }
       catch SRSealError.damaged { why = "This recording is damaged and could not be opened." }
       catch { why = "This recording could not be opened with your recording key." }
       if removeSource { try? FileManager.default.removeItem(at: src) }

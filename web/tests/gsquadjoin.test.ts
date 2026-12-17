@@ -12,7 +12,7 @@ const probe = (o: Partial<Parameters<typeof J.joinAskProbe>[0]> = {}) => J.joinA
 
 ok("the words", () => {
   assert.equal(J.JOIN_ASK_WORDS.headline, "Join The G Squad?");
-  assert.equal(J.JOIN_ASK_WORDS.ask, "Share your progress with friends on PS. The admin lets you in.");
+  assert.equal(J.JOIN_ASK_WORDS.ask, "Share your progress with friends on Vogel. The admin lets you in.");
   assert.equal(J.JOIN_ASK_WORDS.join, "Join");
   assert.equal(J.JOIN_ASK_WORDS.notNow, "Not now");
   for (const w of Object.values(J.JOIN_ASK_WORDS)) assert.ok(!/[\u2013\u2014]/.test(w), "no em or en dashes");

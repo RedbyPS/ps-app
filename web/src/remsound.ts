@@ -73,12 +73,12 @@ export async function importOwn(id: string, file: File): Promise<void> {
     const buf = await new OfflineAudioContext(1, 1, OWN_RATE).decodeAudioData(await file.arrayBuffer());
     const chans = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
     const s = ownSound(chans, buf.sampleRate);
-    if (!s) { set({ busy: null, note: { id, text: "That file has no sound in it PS app can hear." } }); return; }
+    if (!s) { set({ busy: null, note: { id, text: "That file has no sound in it Vogel can hear." } }); return; }
     const own = { name: ownName(file.name), secs: s.secs };
     if (WHERE === "phone") gosPost({ type: "rem:sound:save", id, name: own.name, secs: own.secs, b64: b64(s.wav) });
     else { await webSave(id, own, s.wav); set({ own: { ...st.own, [id]: own }, busy: null }); }
   } catch {
-    set({ busy: null, note: { id, text: "PS app could not read that file. Try an mp3, m4a or wav." } });
+    set({ busy: null, note: { id, text: "Vogel could not read that file. Try an mp3, m4a or wav." } });
   }
 }
 export function removeOwn(id: string) {

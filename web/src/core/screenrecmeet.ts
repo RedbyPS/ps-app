@@ -41,8 +41,8 @@ export function introAudience(a: { mac: boolean; st: Pick<ScreenRecState, "enabl
 
 /** The island part and the Mac's cards, in the words the page also shows (the no-dash test reads this). */
 export const SR_INTRO = {
-  headline: "Screen recording now in PS",
-  ask: "Did you know PS can record your sales calls and client calls?",
+  headline: "Screen recording now in Vogel",
+  ask: "Did you know Vogel can record your sales calls and client calls?",
   steps: [
     "A Record button shows below your email panel once you switch it on.",
     "When a meeting starts, the island asks if you want to record it.",

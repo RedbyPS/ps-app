@@ -710,40 +710,40 @@ struct AiInstaller {
 
   /// On: the script, then one line in the tool's settings. Returns a line for Settings when there is one to say.
   func install(_ t: AiTool) -> Outcome {
-    if t == .claude && ownClaudeHook() { return .refused("On through your own hook. PS leaves it alone.") }
+    if t == .claude && ownClaudeHook() { return .refused("On through your own hook. Vogel leaves it alone.") }
     do {
       try ensureScript()
       switch t {
       case .claude, .gemini, .cursor:
         let url = t == .claude ? p.claudeSettings : t == .gemini ? p.geminiSettings : p.cursorHooks
         let text = read(url)
-        guard let o = AiDoneCore.parseObject(text) else { return .refused("PS could not read \(display(url)), so it left it alone.") }
+        guard let o = AiDoneCore.parseObject(text) else { return .refused("Vogel could not read \(display(url)), so it left it alone.") }
         let s = AiDoneCore.shape(t, paths: p)
         if !AiDoneCore.hasOurs(o, s) { try write(AiDoneCore.render(AiDoneCore.adding(o, s, cursorVersion: t == .cursor)), to: url, ifStill: text) }
         return .done(nil)
       case .codex:
         let was = read(p.codexConfig)
-        if was == nil && fm.fileExists(atPath: p.codexConfig.path) { return .refused("PS could not read \(display(p.codexConfig)), so it left it alone.") }
+        if was == nil && fm.fileExists(atPath: p.codexConfig.path) { return .refused("Vogel could not read \(display(p.codexConfig)), so it left it alone.") }
         let toml = was ?? ""
         switch AiDoneCore.codexNotify(toml) {
         case .ours: return .done(nil)
         case .none:
           // Gate 2: written only when the whole new file reads back as TOML with nothing else changed
           let out = AiDoneCore.addingNotify(toml, p)
-          guard Toml.sameBut(toml, out, notify: .arr(["/bin/sh", p.hook.path, "codex"].map { .str($0) })) else { return .refused("PS could not change Codex's settings. Nothing was changed.") }
+          guard Toml.sameBut(toml, out, notify: .arr(["/bin/sh", p.hook.path, "codex"].map { .str($0) })) else { return .refused("Vogel could not change Codex's settings. Nothing was changed.") }
           try write(out, to: p.codexConfig, ifStill: was)
           return .done(nil)
         case .theirs:
           // Their own notify program stays; Codex's hooks need the person to trust them once.
           let text = read(p.codexHooks)
-          guard let o = AiDoneCore.parseObject(text) else { return .refused("PS could not read \(display(p.codexHooks)), so it left it alone.") }
+          guard let o = AiDoneCore.parseObject(text) else { return .refused("Vogel could not read \(display(p.codexHooks)), so it left it alone.") }
           let s = AiDoneCore.shape(.codex, paths: p)
           if !AiDoneCore.hasOurs(o, s) { try write(AiDoneCore.render(AiDoneCore.adding(o, s)), to: p.codexHooks, ifStill: text) }
           return .done(AiDoneCore.codexTrustNote)
         }
       }
     } catch {
-      return .refused("PS could not change \(t.name)'s settings. Nothing was changed.")
+      return .refused("Vogel could not change \(t.name)'s settings. Nothing was changed.")
     }
   }
 
@@ -773,7 +773,7 @@ struct AiInstaller {
       strip(p.codexHooks)
     }
     tidy()
-    if let bad { return .refused("PS could not read \(display(bad)), so it left it alone.") }
+    if let bad { return .refused("Vogel could not read \(display(bad)), so it left it alone.") }
     return .done(nil)
   }
 
@@ -791,7 +791,7 @@ struct AiInstaller {
 }
 
 extension AiDoneCore {
-  static let codexTrustNote = "On. You already have a notify program in Codex, so PS used a Codex hook instead: type /hooks in Codex once and trust it."
+  static let codexTrustNote = "On. You already have a notify program in Codex, so Vogel used a Codex hook instead: type /hooks in Codex once and trust it."
 }
 
 // MARK: - TOML read whole (Gate 2: PS edits config.toml only when the whole new file reads back as TOML)

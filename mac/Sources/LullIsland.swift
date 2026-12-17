@@ -514,6 +514,8 @@ final class LullIsland {
   private(set) var card: LullIslandCore.Card?
   /// The chooser is out and answering (false from the moment it starts going back).
   private(set) var isOpen = false
+  /// PS 1.91: one number per chooser shown, so a lost stage only ever forgets the chooser it was shown for.
+  private var shownNo = 0
   private var waiting: DispatchWorkItem?
   /// The restart helper's answer for this chooser (nil: not in yet; Sleep now then waits for it, Gate 2 Astra 7).
   private(set) var canHold: Bool?
@@ -558,7 +560,15 @@ final class LullIsland {
   // ---------- the chooser ----------
   func fromPage(_ v: Any?) {
     guard let c = LullIslandCore.card(v) else { return }
-    if isOpen { return }   // one chooser at a time; a second press while it is out changes nothing
+    // One chooser at a time; a second press while it is out changes nothing, except that the stage is looked at again: one that
+    // never reached the screen is put back, or taken down so the next press opens a fresh chooser (PS 1.91, StageWatchCore).
+    // A chooser still counted as out with no chooser on the stage at all is stale: it is forgotten and this press opens one.
+    if isOpen {
+      let ci = IslandCheckIn.shared
+      if ci.isOpen && ci.kind == .lull { ci.lookAtStage("Sleep pressed again") }
+      else { cancelHold(); isOpen = false; card = nil; cardSession = nil; canHold = nil; factsFor = ""; psLog("PS lullaby: a chooser counted as out was not on the stage, forgotten") }
+      if isOpen { return }
+    }
     waiting?.cancel(); waiting = nil
     guard LullIslandCore.mayOpen(session: session) else { send("cancel"); psLog("PS lullaby: chooser not opened (no unlocked owner in the vault)"); return }
     tryOpen(c, tries: 14, sid: session)
@@ -593,7 +603,10 @@ final class LullIsland {
     cancelHold()
     let view = LullChooserView(m: m, card: c, accent: Self.accent, act: { [weak self] a in self?.act(a) })
     let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    shownNo &+= 1
+    let no = shownNo
     let ok = IslandCheckIn.shared.open(kind: .lull, card: LullIslandCore.chooserSize, calm: calm, standIn: true, content: AnyView(view),
+                                       lost: { [weak self] in self?.stageLost(no) },
                                        esc: { [weak self] in self?.act(.cancel) }, double: {})
     guard ok else { card = nil; send("cancel"); psLog("PS lullaby: chooser not opened (the island stage said no)"); return }
     isOpen = true
@@ -704,6 +717,17 @@ final class LullIsland {
     var tx = Transaction(); tx.disablesAnimations = true
     withTransaction(tx) { m.forward = forward }
     withAnimation(calm ? .easeOut(duration: 0.14) : .spring(response: 0.36, dampingFraction: 0.9)) { m.step = s }
+  }
+  /** PS 1.91: the stage never reached the screen and was taken down (IslandCheckIn, StageWatchCore). Counts as cancelled, as
+   *  when 1Password or Signal comes to the front: nothing changes, the page hears cancel, and a fresh Sleep press opens a new
+   *  chooser. The island is already back. */
+  private func stageLost(_ no: Int) {
+    guard isOpen, no == shownNo else { return }
+    waiting?.cancel(); waiting = nil
+    cancelHold()
+    isOpen = false; card = nil; cardSession = nil; canHold = nil; factsFor = ""
+    send("cancel")
+    psLog("PS lullaby: chooser taken down (the island stage was not on screen)")
   }
   private func closeChooser(sound: Bool) {
     guard isOpen else { return }

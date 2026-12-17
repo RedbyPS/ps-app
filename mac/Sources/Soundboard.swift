@@ -263,7 +263,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private func ensureRoot() -> String? {
     if rootExists() { return nil }
     if custom { return "The Soundboard folder is not there. Plug its drive in or choose another folder." }
-    do { try fm.createDirectory(at: root, withIntermediateDirectories: true) } catch { return "PS app could not make the Soundboard folder." }
+    do { try fm.createDirectory(at: root, withIntermediateDirectories: true) } catch { return "Vogel could not make the Soundboard folder." }
     indexFor = root.path; index = []; ignored = []
     return nil
   }
@@ -300,11 +300,11 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let p = NSOpenPanel()
     if folder {
       p.canChooseDirectories = true; p.canChooseFiles = false; p.allowsMultipleSelection = false
-      p.prompt = "Add folder"; p.message = "Pick a folder. PS app copies its audio and video files into your Soundboard."
+      p.prompt = "Add folder"; p.message = "Pick a folder. Vogel copies its audio and video files into your Soundboard."
     } else {
       p.canChooseDirectories = false; p.canChooseFiles = true; p.allowsMultipleSelection = true
       p.allowedContentTypes = Soundboard.pickTypes
-      p.prompt = "Add"; p.message = "Pick audio or video files. PS app copies them into your Soundboard."
+      p.prompt = "Add"; p.message = "Pick audio or video files. Vogel copies them into your Soundboard."
     }
     if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
     p.begin { [weak self] r in
@@ -467,7 +467,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       beforePanel()
       let p = NSOpenPanel()
       p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.allowsMultipleSelection = false
-      p.prompt = "Use this folder"; p.message = "Pick where your Soundboard files live. PS app moves them there."
+      p.prompt = "Use this folder"; p.message = "Pick where your Soundboard files live. Vogel moves them there."
       if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
       p.begin { [weak self] r in
         guard r == .OK, let u = p.url else { return }
@@ -494,8 +494,8 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       let dest = newRoot.resolvingSymlinksInPath().standardizedFileURL
       if dest.path == from { ioQ.sync { custom = !isDefault; saveFolder(dest, isDefault: isDefault) }; finish(nil); return }
       guard SbMath.moveOk(from: from, to: dest.path) else { finish("Pick a folder outside the Soundboard folder."); return }
-      do { try fm.createDirectory(at: dest, withIntermediateDirectories: true) } catch { finish("PS app could not use that folder. Pick another one."); return }
-      guard fm.isWritableFile(atPath: dest.path) else { finish("PS app cannot write in that folder. Pick another one."); return }
+      do { try fm.createDirectory(at: dest, withIntermediateDirectories: true) } catch { finish("Vogel could not use that folder. Pick another one."); return }
+      guard fm.isWritableFile(atPath: dest.path) else { finish("Vogel cannot write in that folder. Pick another one."); return }
       let there = Soundboard.readIndex(dest), theirs = there.items
       let existing = Set(Soundboard.scan(dest).map(\.path)).union(theirs.map(\.path)).union(there.ignored)
       let plan = oldExists ? SbMath.movePlan(items.map(\.path), existing: existing) : []
@@ -530,7 +530,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         for f in made { try? fm.removeItem(at: f) }
         for d in madeDirs.sorted(by: { $0.path.count > $1.path.count }) { if (try? fm.contentsOfDirectory(atPath: d.path))?.isEmpty == true { try? fm.removeItem(at: d) } }
         DispatchQueue.main.async { psLog("PS soundboard: move failed, the old folder is kept") }
-        finish("PS app could not move the Soundboard. \(failed) Nothing was changed.")
+        finish("Vogel could not move the Soundboard. \(failed) Nothing was changed.")
         return
       }
       send(["ev": "progress", "done": plan.count, "total": plan.count, "name": ""], to: page)

@@ -51,7 +51,7 @@ enum ListMath {
     if !exts.contains(ext) { return "\(shown): pick an mp3, m4a, wav, aac, flac or ogg file." }
     if size <= 0 { return "\(shown) is empty." }
     if size > maxBytes { return "\(shown) is over 100 MB." }
-    if !sniff(head) { return "\(shown) does not look like a sound file PS app can play." }
+    if !sniff(head) { return "\(shown) does not look like a sound file Vogel can play." }
     return nil
   }
   /// What the first bytes say (the page's rules): the own sound's kinds, plus flac, ogg and opus, caf.
@@ -181,20 +181,20 @@ final class AlarmListStore {
       send(error: why, extra: ["failed": id])
     }
     guard let data = Data(base64Encoded: b64), key == cur, ListMath.pieceOk(id: id, ext: ext, i: i, n: n, expect: expect, size: got, got: data.count) else {
-      fail("PS app could not keep that file on this Mac."); return
+      fail("Vogel could not keep that file on this Mac."); return
     }
     do {
       try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
       if i == 0 { try data.write(to: part) } else {
         let h = try FileHandle(forWritingTo: part); try h.seekToEnd(); try h.write(contentsOf: data); try h.close()
       }
-    } catch { fail("PS app could not keep that file on this Mac (is the disk full?)."); return }
+    } catch { fail("Vogel could not keep that file on this Mac (is the disk full?)."); return }
     expect += 1; got += data.count
     if i < n - 1 { return }
     guard ListMath.id(of: part) == id else { fail("That file did not arrive whole. Try adding it again."); return }
     let dest = dir.appendingPathComponent(key)
     try? FileManager.default.removeItem(at: dest)
-    guard (try? FileManager.default.moveItem(at: part, to: dest)) != nil else { fail("PS app could not keep that file on this Mac."); return }
+    guard (try? FileManager.default.moveItem(at: part, to: dest)) != nil else { fail("Vogel could not keep that file on this Mac."); return }
     cur = ""
     psLog("PS alarm list: a file kept (\(got / 1024) KB)")
     send(extra: ["saved": id])
@@ -268,7 +268,7 @@ final class AlarmListStore {
     // The Mac's own player must open it (and says how long it is), so a file that would not ring is refused now.
     guard let player = try? AVAudioPlayer(contentsOf: src), player.duration > 0 else { return .failure(Refused(why: "\(shown): this Mac cannot play that file.")) }
     let secs = player.duration.rounded()
-    guard let id = ListMath.id(of: src) else { return .failure(Refused(why: "\(shown): PS app could not read that file.")) }
+    guard let id = ListMath.id(of: src) else { return .failure(Refused(why: "\(shown): Vogel could not read that file.")) }
     let ext = src.pathExtension.lowercased()
     if listFile(id) == nil {
       do {
@@ -277,7 +277,7 @@ final class AlarmListStore {
         try? fm.removeItem(at: part)
         try fm.copyItem(at: src, to: part)   // an APFS clone where it can be: instant, no extra space
         try fm.moveItem(at: part, to: dest)
-      } catch { return .failure(Refused(why: "\(shown): PS app could not keep it on this Mac.")) }
+      } catch { return .failure(Refused(why: "\(shown): Vogel could not keep it on this Mac.")) }
     }
     return .success(["id": id, "name": shown, "secs": secs, "bytes": size, "ext": ext])
   }

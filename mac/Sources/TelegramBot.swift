@@ -166,7 +166,7 @@ final class TelegramKeyWindow: NSObject, NSWindowDelegate {
       let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 180), styleMask: [.titled, .closable], backing: .buffered, defer: false)
       w.title = "Telegram bot key"; w.isReleasedWhenClosed = false; w.delegate = self
       let v = NSView(frame: w.contentView!.bounds)
-      let label = NSTextField(wrappingLabelWithString: "Paste the key BotFather sent you (it looks like 123456789:AAH...). PS app keeps it in this Mac's Keychain and never shows it again.")
+      let label = NSTextField(wrappingLabelWithString: "Paste the key BotFather sent you (it looks like 123456789:AAH...). Vogel keeps it in this Mac's Keychain and never shows it again.")
       label.frame = NSRect(x: 20, y: 100, width: 420, height: 60)
       let f = NSSecureTextField(frame: NSRect(x: 20, y: 64, width: 420, height: 24))
       f.placeholderString = "Bot key"

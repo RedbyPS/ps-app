@@ -18,6 +18,7 @@ import { belongsTo, daysOf } from "./screentime";
 import { daysFromToday, todayISO } from "../ui/kit";
 import { journalByKey } from "./keepedits";
 import { mergeMailRules } from "./mailrules";
+import { mergeWidgetConf } from "./widgetconn";
 
 function byKind<T>(s: Snapshot, kind: string, ws?: string | null): Doc<T>[] {
   const out: Doc<T>[] = [];
@@ -61,6 +62,10 @@ export function settings(s: Snapshot): Doc<Settings> | undefined {
     // The same sender list may be present in two settings records made while offline.
     const rules = all.reduce((rules, d) => mergeMailRules(rules, d.data.mailRules), undefined as Settings["mailRules"]);
     if (rules) data.mailRules = rules;
+    // PS 1.91 round 2 (9): the Claude widget connector's settings of every record, joined (core/widgetconn.ts
+    // mergeWidgetConf with no base: the revocations and floors of all, the narrower choices), never the newest whole.
+    const conns = [...all].sort((a, b) => when(a) - when(b)).map((d) => d.data.widgetConn).filter((v) => v !== undefined);
+    if (conns.length > 1) data.widgetConn = conns.reduce((acc, v) => mergeWidgetConf(undefined, acc, v));
     out = { ...keep, data };
   }
   merged.set(s.docs, out);

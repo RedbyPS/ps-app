@@ -140,10 +140,10 @@ async function reconsider() {
     if (!view.bot) {
       const me = await api.call("getMe", {}).catch((e: Error) => (/no key/i.test(e.message) ? "nokey" : null));
       if (me === "nokey") { set({ saved: false, state: "noKey" }); return; }
-      if (!me) { set({ state: "offline", problem: "Telegram did not answer. PS app tries again soon." }); setTimeout(() => void reconsider(), 30_000); return; }
+      if (!me) { set({ state: "offline", problem: "Telegram did not answer. Vogel tries again soon." }); setTimeout(() => void reconsider(), 30_000); return; }
       if (!me.ok) {
         const bad = me.error_code === 401 || me.error_code === 404;
-        set({ state: bad ? "badToken" : "offline", problem: bad ? "Telegram did not accept this bot key. Paste it again from BotFather." : "Telegram did not answer. PS app tries again soon." });
+        set({ state: bad ? "badToken" : "offline", problem: bad ? "Telegram did not accept this bot key. Paste it again from BotFather." : "Telegram did not answer. Vogel tries again soon." });
         if (!bad) setTimeout(() => void reconsider(), 30_000);
         return;
       }

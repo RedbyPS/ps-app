@@ -135,7 +135,7 @@ final class SupabaseAPI {
   }
   func project(ref: String) throws -> SBProject {
     let (_, d) = try call("GET", "v1/projects/\(ref)")
-    guard let p = project(jsonObject(d)) else { throw SBError(status: 0, message: "Supabase sent an answer PS does not understand.") }
+    guard let p = project(jsonObject(d)) else { throw SBError(status: 0, message: "Supabase sent an answer Vogel does not understand.") }
     return p
   }
 
@@ -144,7 +144,7 @@ final class SupabaseAPI {
     let body: [String: Any] = ["name": name, "organization_slug": org, "db_pass": dbPass, "region_selection": ["type": "specific", "code": region]]
     do {
       let (_, d) = try call("POST", "v1/projects", json: body, timeout: 45, retry: false)
-      guard let p = project(jsonObject(d)) else { throw SBError(status: 0, message: "Supabase sent an answer PS does not understand.") }
+      guard let p = project(jsonObject(d)) else { throw SBError(status: 0, message: "Supabase sent an answer Vogel does not understand.") }
       return p
     } catch let e as SBError where e.status == 400 || e.status == 422 {
       // An older form of the same call (organization_id and region).

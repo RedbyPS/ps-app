@@ -48,6 +48,8 @@ cp "$HERE/Info.plist" "$APP/Contents/Info.plist"
 # menu bar and notifications read the app's name from here. Info.plist keeps "PS" (it matches the folder PS.app
 # older versions made, so macOS shows this name for it; a folder a person renamed keeps its own name, and a
 # fresh install is already "PS app.app"). The bundle id, the executable and the signature identity do not change.
+# 1.91 (Vogel): ui/InfoPlist.strings says Vogel. Info.plist still keeps "PS" so the PS.app folder shows Vogel; a
+# fresh install is "Vogel.app"; a "PS app.app" folder keeps showing its folder name in Finder (it is never moved).
 mkdir -p "$APP/Contents/Resources/en.lproj"
 cp "$HERE/ui/InfoPlist.strings" "$APP/Contents/Resources/en.lproj/InfoPlist.strings"
 # The build number the updater compares (UTC yymmddHHMM, so a later build is always a bigger number).
@@ -82,6 +84,12 @@ cp "$HERE/ui/cake.html" "$HERE/ui/cake-old.webp" "$HERE/ui/cake-new.webp" "$HERE
 cp "$HERE/ui/update-scenes.html" "$APP/Contents/Resources/"
 # PS 1.90 Nebula: the one start scene of 1.90 (Cake.swift, CakeCore.isNebula).
 cp "$HERE/ui/nebula.html" "$APP/Contents/Resources/"
+# PS 1.91 Dr. Vogel: the start scene of the release named Dr. Vogel (Cake.swift, CakeCore.isVogel), with the developer's logo as supplied.
+cp "$HERE/ui/vogel.html" "$HERE/ui/vogel-logo.png" "$APP/Contents/Resources/"
+# PS 1.91: the Claude widget connector's way in for Claude Desktop and Claude Code on this Mac, shipped unchanged inside the
+# signed app so every install has it at a stable path: <the app>/Contents/Resources/ps-widget-mcp.mjs, run with node. It
+# only passes lines to PS's private Unix socket (WidgetConn.swift); the connector stays off until it is switched on.
+cp "$HERE/tools/ps-widget-mcp.mjs" "$APP/Contents/Resources/"
 node "$WEB/scripts/ps-kit.mjs" "$APP/Contents/Resources/project-kit"
 
 # V1.58 layers (core tools/assemble.mjs): an assembled tree has ps-build.json at its top (flavour, commits, the
@@ -118,6 +126,9 @@ else
 fi
 
 # Icon: to swap the logo, replace icon/source.png and run icon/make-icons.py (it writes icon/icon-1024.png).
+# 1.91 (Vogel): icon/icon-1024.png is the developer's Vogel logo (icon/vogel-source.png, 1254 x 1254, kept unchanged) resized to
+# 1024 with sips, nothing else (make-icons.py is the Cake knight's generator: it needs Pillow and a round picture).
+# The Cake icon it made stays as icon/cake-icon-1024.png; icon/hatch-1024.png (the Hatch scenes) is unchanged.
 # PS 1.72 (the developer: a new icon must show at once after the update): the icns is named after its own content,
 # AppIcon-<first 10 of its SHA-256>, and Info.plist's CFBundleIconFile names it, so a new picture is a new file
 # that Finder, the Dock and Launch Services have never cached. The same picture gives the same name every build.

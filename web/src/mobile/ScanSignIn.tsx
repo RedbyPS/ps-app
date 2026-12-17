@@ -23,10 +23,10 @@ export function ScanSignIn({ className = "psm-link" }: { className?: string }) {
     setErr("");
     if (!same(l.url, PROJECT.url)) {
       // PS GOS always uses its own project. The web app takes the new project and starts again on it (Connect's way).
-      if (GOS) { setStep("off"); setErr("That code is for another PS project."); return; }
+      if (GOS) { setStep("off"); setErr("That code is for another Vogel project."); return; }
       if (!offer) { try { saveLinked(l); saveAccountHint(l.url, account); } catch { /* storage off */ } location.replace(appBase(location.pathname)); return; }
     }
-    if (!offer) { setStep("off"); setErr("That code only links your phone. On your Mac, update PS and show the code again to sign in from there."); return; }
+    if (!offer) { setStep("off"); setErr("That code only links your phone. On your Mac, update Vogel and show the code again to sign in from there."); return; }
     setStep({ l, account, offer });
   }
   async function paired(p: LinkPayload) {

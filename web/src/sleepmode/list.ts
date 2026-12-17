@@ -153,12 +153,12 @@ export async function importFiles(files: File[], o: { play?: boolean; names?: (s
       const t: Track = { id, name: shown, secs: Math.round(secs), bytes: f.size, ext: ok.ext };
       if (!st.have.has(id)) {
         const kept = WHERE === "web" ? await webSave(id, f) : await sendToShell(id, ok.ext, buf);
-        if (!kept) { bad.push(`${t.name}: PS app could not keep it on this device.`); continue; }
+        if (!kept) { bad.push(`${t.name}: Vogel could not keep it on this device.`); continue; }
         set({ have: new Set([...st.have, id]) });
       }
       added.push(t);
     } catch {
-      bad.push(`${shown}: PS app could not read that file.`);
+      bad.push(`${shown}: Vogel could not read that file.`);
     }
   }
   set({ busy: null, note: bad.length ? bad.slice(0, 4).join(" ") : null });
@@ -240,12 +240,12 @@ export async function addFromPack(p: Pack, which?: string[]) {
     } catch { /* that one is missing from this build */ }
   }
   set({ busy: null });
-  if (!files.length) { set({ note: `${p.name}: its files are not in this version of PS app.` }); return; }
+  if (!files.length) { set({ note: `${p.name}: its files are not in this version of Vogel.` }); return; }
   await importFiles(files, { names });
 }
 
 // ---------- the G Squad (through the Soundboard's share) ----------
-const SQUAD_OFF = "Sharing in the G Squad comes with the Soundboard, which is not in this version of PS app yet.";
+const SQUAD_OFF = "Sharing in the G Squad comes with the Soundboard, which is not in this version of Vogel yet.";
 /** Asks the Soundboard for the squad's shared sounds. Nobody answering: sharing is not here (yet). */
 export function loadSquad() {
   // The website never talks to the hub (the Soundboard answers there with an empty list): say where it works instead.
@@ -290,7 +290,7 @@ export async function shareToSquad(t: Track, pack: string) {
   set({ busy: `Reading ${t.name}...`, note: null });
   const file = await readFile(t);
   set({ busy: null });
-  if (!file) { set({ note: `${t.name}: PS app could not read it on this device.` }); return; }
+  if (!file) { set({ note: `${t.name}: Vogel could not read it on this device.` }); return; }
   const ev = new CustomEvent("ps-sound-share", { cancelable: true, detail: { file, name: t.name, pack: pack.trim().slice(0, 60),
     done: (text: unknown) => { if (typeof text === "string") set({ note: text.slice(0, 300) }); if (st.squad.can) loadSquad(); } } });
   if (window.dispatchEvent(ev)) set({ note: SQUAD_OFF });

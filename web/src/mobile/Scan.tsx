@@ -57,7 +57,7 @@ export function ScanScreen({ onFound, onCancel }: { onFound: (l: Linked, account
         const r = readLinkText(code.data);
         if (r && "ok" in r) { setHit(true); stop(); found.current(r.ok, r.account, r.offer); return; }
         // Some other code, or a bad one: say so (not on every look), keep looking.
-        if (t - noteAt > 2500) { noteAt = t; setNote(r ? r.error : "That is not the PS code. Scan the code PS shows on your Mac."); }
+        if (t - noteAt > 2500) { noteAt = t; setNote(r ? r.error : "That is not the Vogel code. Scan the code Vogel shows on your Mac."); }
       };
       raf = requestAnimationFrame(tick);
     }

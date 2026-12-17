@@ -79,11 +79,11 @@ export const WORDS = {
   gear: "Sentry mode settings",
   restartOff: "Off",
   setUpHelper: "Set up the helper",
-  helperNeeded: "Restarting needs the PS app helper. Set it up in Security.",
-  lidHelperNeeded: "Keeping awake with the lid closed needs the PS app helper. Set it up in Security.",
+  helperNeeded: "Restarting needs the Vogel helper. Set it up in Security.",
+  lidHelperNeeded: "Keeping awake with the lid closed needs the Vogel helper. Set it up in Security.",
   // The Sentry screen (the Mac draws these, SentryRules; the test checks they match). The headline is always exactly
   // "Protected by PS": a fixed literal, never the app's name or the person's rename.
-  coverTitle: "Protected by PS",
+  coverTitle: "Protected by Vogel",
   coverSub: "Sentry mode engaged",
   dimButton: "Dim Screen",
   dimLine: "Battery saver, dims screen to save on battery life",
@@ -187,7 +187,7 @@ export const RESTART_WARN = {
     needsOk: "The restart helper is switched off in System Settings.",
     notAnswering: "The restart helper is on, but it is not answering.",
     older: "The restart helper on this Mac is from an older PS app. It updates the next time this Mac restarts.",
-    missing: "This copy of PS app has no restart helper.",
+    missing: "This copy of Vogel has no restart helper.",
   } satisfies Record<HelperGap, string>,
   restartOff: "Restart if not unlocked is set to Off.",
   restartSleepOff: "Restart if not unlocked during Sleep mode is set to Off.",
@@ -291,14 +291,14 @@ export const SENTRY_SPOT_LINE = "On your Mac's sleep screen. Pressing it turns o
 /** Every sentence the sleep screen says about it (the Mac has the same as fallbacks; the test checks they match). */
 export const SLEEP_SENTRY_WORDS = {
   button: "AI Sentry mode",
-  on: "Protected by PS",
+  on: "Protected by Vogel",
   tip: "AI Sentry mode: keeps your Mac awake and protected while you sleep. Leaving opens your Mac's lock screen.",
   hint: "Wake up and Esc open your Mac's lock screen. Touch ID or your password there ends Sleep mode and Sentry mode.",
   batteryStop: "On battery. Sentry mode keeps your Mac awake and locks it at {pct}%.",
   batteryOn: "On battery. Sentry mode keeps your Mac awake.",
   refusedProtected: "Sentry mode did not start: a protected app is in front.",
   refusedBattery: "Sentry mode did not start: the battery is under your stop level. Plug in first.",
-  refusedNolock: "Sentry mode did not start: this macOS has no way for PS app to lock it.",
+  refusedNolock: "Sentry mode did not start: this macOS has no way for Vogel to lock it.",
   refusedOther: "Sentry mode did not start.",
   // V1.54: the lid row (LID_WARN; the Mac checks the lid itself when the button is pressed)
   lidTitle: LID_WARN.title,
@@ -359,8 +359,8 @@ export const sleepCheckLines = (c: SleepSentryCheck): string[] => [c.helper, c.r
 export function noteFor(m: { refused?: unknown; stopped?: unknown; lid?: unknown }): string | null {
   if (m.refused === "protected") return "Sentry mode did not start: a protected app is in front.";
   if (m.refused === "battery") return "Sentry mode did not start: the battery is under your stop level. Plug in first.";
-  if (m.refused === "screen") return "Sentry mode did not start: PS app could not find a screen to cover.";
-  if (m.refused === "nolock") return "Sentry mode did not start: this macOS has no way for PS app to lock it.";
+  if (m.refused === "screen") return "Sentry mode did not start: Vogel could not find a screen to cover.";
+  if (m.refused === "nolock") return "Sentry mode did not start: this macOS has no way for Vogel to lock it.";
   if (m.stopped === "battery") return "Sentry mode stopped at your battery level, and your Mac locked.";
   // V1.54: the Mac sends the lid code with the end of Sentry mode (never text on the Sentry screen), so this is read
   // after the unlock. lidNote has the words.

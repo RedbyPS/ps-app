@@ -157,7 +157,7 @@ enum LullIslandCore {
       "meetAsk": "Okay to miss it?", "meetYes": "Yes, silence it", "meetNo": "No", "meetMoved": "Wake at {time} instead",
       "meetSoon": "{title} is too soon to wake for", "aiTitle": "Is AI working in the background?", "aiYes": "Yes", "aiNo": "No",
       "aiLine": "Yes keeps your Mac awake if the charger goes.", "helperTitle": "Your restart timer cannot be moved",
-      "helperLine": "The PS app helper is not working, so your Mac may restart while you sleep.", "helperSetup": "Set up",
+      "helperLine": "The Vogel helper is not working, so your Mac may restart while you sleep.", "helperSetup": "Set up",
       "helperAnyway": "Sleep anyway", "hours": "{n} h", "mins": "{n} min",
     ]
   }

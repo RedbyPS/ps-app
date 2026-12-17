@@ -60,14 +60,14 @@ export function backoffMs(failures: number): number {
 export function classify(r: TgReply): { state: TgState; wait: number | null; problem: string } {
   const d = (r.description || "").toLowerCase();
   if (r.error_code === 409 && d.includes("webhook"))
-    return { state: "webhook", wait: null, problem: "This bot already sends its messages somewhere else (a webhook), so PS app cannot read them. Make a new bot for PS app with BotFather." };
+    return { state: "webhook", wait: null, problem: "This bot already sends its messages somewhere else (a webhook), so Vogel cannot read them. Make a new bot for Vogel with BotFather." };
   if (r.error_code === 409)
-    return { state: "conflict", wait: CONFLICT_MS, problem: "Another device or app is reading this bot right now. PS app tries again in a minute." };
+    return { state: "conflict", wait: CONFLICT_MS, problem: "Another device or app is reading this bot right now. Vogel tries again in a minute." };
   if (r.error_code === 401 || r.error_code === 404)
     return { state: "badToken", wait: null, problem: "Telegram did not accept this bot key. Paste it again from BotFather." };
   if (r.error_code === 429)
-    return { state: "running", wait: Math.max(1, Math.min(600, r.parameters?.retry_after ?? 5)) * 1000, problem: "Telegram asked PS app to slow down for a moment." };
-  return { state: "offline", wait: null, problem: "Telegram did not answer. PS app tries again soon." };
+    return { state: "running", wait: Math.max(1, Math.min(600, r.parameters?.retry_after ?? 5)) * 1000, problem: "Telegram asked Vogel to slow down for a moment." };
+  return { state: "offline", wait: null, problem: "Telegram did not answer. Vogel tries again soon." };
 }
 
 export class TgPoller {
@@ -106,7 +106,7 @@ export class TgPoller {
         const msg = e instanceof Error ? e.message : String(e);
         if (/no key/i.test(msg)) { this.say("noKey", null); this.log("no bot key on this device, stopped"); this.running = false; break; }
         this.log(`no answer (${msg.slice(0, 80)}), waiting ${backoffMs(this.failures) / 1000} s`);
-        this.say("offline", "Telegram did not answer. PS app tries again soon.");
+        this.say("offline", "Telegram did not answer. Vogel tries again soon.");
         await this.d.sleep(backoffMs(this.failures));
         continue;
       }

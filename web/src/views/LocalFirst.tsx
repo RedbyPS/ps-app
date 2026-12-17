@@ -43,11 +43,11 @@ export const SETUP_WORDS = {
   localTitle: (d: string) => `Keep everything on this ${d}`,
   localWhat: (d: string) => `No account and no Supabase. Your list is encrypted and stays on this ${d}. Everything that does not need a server works.`,
   syncTitleMac: "Sync with your own Supabase",
-  syncWhatMac: "Your list on your phone and your other Macs too. PS sets up a free Supabase project of your own in about two minutes.",
-  safe: "In a project that already holds your own app, PS stays in its own separate part and never touches your tables, functions or users.",
+  syncWhatMac: "Your list on your phone and your other Macs too. Vogel sets up a free Supabase project of your own in about two minutes.",
+  safe: "In a project that already holds your own app, Vogel stays in its own separate part and never touches your tables, functions or users.",
   syncTitlePhone: "Sync with your Mac",
-  syncWhatGos: "Sign in with the account you made in PS on your Mac. Your list then stays in step on both.",
-  syncWhatMweb: "Connect the Supabase project you set up in PS on your Mac, then sign in with the same account.",
+  syncWhatGos: "Sign in with the account you made in Vogel on your Mac. Your list then stays in step on both.",
+  syncWhatMweb: "Connect the Supabase project you set up in Vogel on your Mac, then sign in with the same account.",
   syncGoMac: "Set up sync",
   syncGoPhone: "Connect",
   haveAccount: "I already have an account",
@@ -143,8 +143,8 @@ export function LocalLockPanel({ look }: { look: "ps" | "mweb" | "gos" | "web" }
   if (lf.open === "denied") {
     return (
       <div className={`lf-card lf-${look}`}>
-        <h2 className="lf-h">Allow PS to open your data</h2>
-        <p className="lf-sub">Your data is safe on this {device()}. This version of PS needs your OK once to read its key from the Keychain. macOS may ask for your Mac password; choose Always Allow.</p>
+        <h2 className="lf-h">Allow Vogel to open your data</h2>
+        <p className="lf-sub">Your data is safe on this {device()}. This version of Vogel needs your OK once to read its key from the Keychain. macOS may ask for your Mac password; choose Always Allow.</p>
         <button className="lf-go" type="button" disabled={busy} onClick={run(allowAndOpen)}>Allow</button>
       </div>
     );
@@ -152,8 +152,8 @@ export function LocalLockPanel({ look }: { look: "ps" | "mweb" | "gos" | "web" }
   if (lf.open === "lost" || lf.open === "error") {
     return (
       <div className={`lf-card lf-${look}`}>
-        <h2 className="lf-h">PS cannot open your data on this {device()}</h2>
-        <p className="lf-sub">Nothing was deleted. The key that opens it could not be found{lf.error ? ` (${lf.error})` : ""}. Try again; if you saved a backup file you can also bring it back in once PS is open.</p>
+        <h2 className="lf-h">Vogel cannot open your data on this device</h2>
+        <p className="lf-sub">Nothing was deleted. The key that opens it could not be found{lf.error ? ` (${lf.error})` : ""}. Try again; if you saved a backup file you can also bring it back in once Vogel is open.</p>
         <button className="lf-go" type="button" disabled={busy} onClick={run(openLocal)}>Try again</button>
       </div>
     );
@@ -208,8 +208,8 @@ export function MoveScreen({ look }: { look: "ps" | "mweb" | "gos" | "web" }) {
     </>;
   } else if (move.phase === "key") {
     body = <>
-      <h2 className="lf-h">{move.denied ? "Allow PS to open your data" : "PS cannot open your data on this device"}</h2>
-      <p className="lf-sub">{move.denied ? "Your data is safe. PS needs your OK once to read its key from the Keychain, then the move starts." : "The key that opens it was not found. Nothing was deleted or moved."}</p>
+      <h2 className="lf-h">{move.denied ? "Allow Vogel to open your data" : "Vogel cannot open your data on this device"}</h2>
+      <p className="lf-sub">{move.denied ? "Your data is safe. Vogel needs your OK once to read its key from the Keychain, then the move starts." : "The key that opens it was not found. Nothing was deleted or moved."}</p>
       <button className="lf-go" type="button" onClick={() => moveChoice(move.denied ? "allow" : "retry")}>{move.denied ? "Allow" : "Try again"}</button>
       <button className="lf-link" type="button" onClick={() => moveChoice("back")}>Back</button>
     </>;
@@ -269,8 +269,8 @@ export function LocalDataSetting({ s }: { s: Snapshot }) {
       <div className="lf-set">
         <p>Your data is encrypted and lives only on this {device()}. If the {device()} is lost, so is the data, unless you turn on sync or keep a backup file.</p>
         <button type="button" className="btn sm" onClick={() => act({ op: "sync" })}>Turn on sync</button>
-        {LOCAL_PLATFORM === "mac" && <p className="lf-fine">You make a free Supabase project of your own and a passphrase. Every record then moves into it, encrypted with the new key, and is checked before PS switches over. The copy here is kept until you remove it.</p>}
-        {LOCAL_PLATFORM === "web" && <p className="lf-fine">You need a synced account made in PS on a Mac. Connect its project here and sign in; your data on this phone then moves into it, and is checked before anything switches over.</p>}
+        {LOCAL_PLATFORM === "mac" && <p className="lf-fine">You make a free Supabase project of your own and a passphrase. Every record then moves into it, encrypted with the new key, and is checked before Vogel switches over. The copy here is kept until you remove it.</p>}
+        {LOCAL_PLATFORM === "web" && <p className="lf-fine">You need a synced account made in Vogel on a Mac. Connect its project here and sign in; your data on this phone then moves into it, and is checked before anything switches over.</p>}
         {LOCAL_PLATFORM === "phone" && <p className="lf-fine">Turn on sync is not in the Android app yet. Export a backup to keep a copy somewhere safe.</p>}
       </div>
     );
@@ -355,7 +355,7 @@ export function LocalBackupSetting({ s }: { s: Snapshot }) {
             <button type="button" className="lf-link" onClick={() => { const p = suggestPassphrase(); setPass(p); setPass2(p); setShow(true); }}>Suggest one</button>
             <button type="submit" className="btn sm primary">Save the file</button>
           </div>
-          <p className="lf-fine">Nobody can open the file without this passphrase, not even PS. Write it down.</p>
+          <p className="lf-fine">Nobody can open the file without this passphrase, not even Vogel. Write it down.</p>
         </form>
       )}
       {mode === "import" && (

@@ -295,7 +295,7 @@ function BgPick({ look, change }: { look: SleepLook; change: (p: Partial<SleepLo
   return (
     <>
       <div className="tm-ed-seg slp-seg" role="radiogroup" aria-label="Background">
-        {([["black", "Near black"], ["dim", "Dim colour"], ["ps", "PS app background"]] as const).map(([v, name]) => (
+        {([["black", "Near black"], ["dim", "Dim colour"], ["ps", "Vogel background"]] as const).map(([v, name]) => (
           <button key={v} type="button" role="radio" aria-checked={look.bg === v} className={`dwell${look.bg === v ? " on" : ""}`} onClick={() => pickBg(v)}>{name}</button>
         ))}
       </div>

@@ -170,7 +170,7 @@ export async function sendInline(cardId: string, message: string, id: string, fr
   const s = mailOwner();
   if (!s) throw new Error("Client emails is off. Switch it on in Settings first.");
   const ctx = ctxForCard(cardId);
-  if (!ctx) throw new Error("PS app cannot answer this email from here. Use Open.");
+  if (!ctx) throw new Error("Vogel cannot answer this email from here. Use Open.");
   const job = inlineJob(ctx, message, settingsData(s).mailReply, id, Date.now());
   const out = newOut(job, ctx.toName || ctx.first || ctx.to, ctx.subject, from, Date.now());
   if (from === "mac" && canSendFrom(getStatus(), job.via, job.account)) { await handOver(id, out); return; }

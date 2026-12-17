@@ -30,15 +30,15 @@ extension LullIsland {
     let H = 3_600_000.0
     let words: [String: Any] = [
       "button": "Sleep", "wakeButton": "Wake up", "title": "Time to sleep", "sleepTitle": "Sleep",
-      "sleepBullets": ["Your screen stays as it is", "PS goes quiet on every device", "No alarm unless your own alarms ring"],
+      "sleepBullets": ["Your screen stays as it is", "Vogel goes quiet on every device", "No alarm unless your own alarms ring"],
       "nightTitle": "Sleep mode + Night light",
-      "nightBullets": ["Full screen clock in your own look", "Your alarm rings at the wake time", "PS goes quiet on every device"],
+      "nightBullets": ["Full screen clock in your own look", "Your alarm rings at the wake time", "Vogel goes quiet on every device"],
       "pick": "Choose", "next": "Next", "back": "Back", "cancel": "Cancel", "go": "Sleep now", "howLong": "How long?", "wakeAt": "Wake at",
       "forTab": "For", "untilTab": "Until", "wakeLine": "Wake at {time}", "meetTitle": "{n} meetings while you sleep",
       "meetTitleOne": "1 meeting while you sleep", "meetAsk": "Okay to miss it?", "meetYes": "Yes, silence it", "meetNo": "No",
       "meetMoved": "Wake at {time} instead", "meetSoon": "{title} is too soon to wake for", "aiTitle": "Is AI working in the background?",
       "aiYes": "Yes", "aiNo": "No", "aiLine": "Yes keeps your Mac awake if the charger goes.",
-      "helperTitle": "Your restart timer cannot be moved", "helperLine": "The PS app helper is not working, so your Mac may restart while you sleep.",
+      "helperTitle": "Your restart timer cannot be moved", "helperLine": "The Vogel helper is not working, so your Mac may restart while you sleep.",
       "helperSetup": "Set up", "helperAnyway": "Sleep anyway", "hours": "{n} h", "mins": "{n} min", "close": "Close",
     ]
     let lk: [String: Any] = look ?? ["size": 100, "font": "thin", "h12": false, "secs": true, "ink": "#e7a35e", "bright": 0.78, "bg": "#050302", "pos": "center",

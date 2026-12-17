@@ -316,7 +316,7 @@ export function listDir(entries: IdxEntry[], dir: string): IdxEntry[] {
 }
 
 export const JOB_LABEL: Record<JobType, string> = {
-  selftest: "PS app self test", build: "Build PS app", tests: "Run tests", claude: "Claude task", research: "Research", cancel: "Stop a job",
+  selftest: "Vogel self test", build: "Build Vogel", tests: "Run tests", claude: "Claude task", research: "Research", cancel: "Stop a job",
 };
 export const DONE_STATES: JobState[] = ["refused", "done", "failed", "cancelled", "timeout"];
 export const isDone = (s: JobState | undefined) => !!s && DONE_STATES.includes(s);
@@ -342,8 +342,8 @@ export function sendRefusal(size: number, o: { stream: boolean; pack: boolean; f
   if (size === 0) return "That file is empty.";
   const max = o.stream ? STREAM_MAX : FILE_MAX;
   if (size > max) return o.stream ? `Too big: ${fmtSize(size)}. The limit is ${fmtSize(STREAM_MAX)} a file or folder.`
-    : `Too big for ${o.peer} as it is: ${fmtSize(size)}. It takes ${fmtSize(FILE_MAX)} a file until PS app is updated there (then up to ${fmtSize(STREAM_MAX)}).`;
-  if (o.month + size > MONTH_MAX) return `That would pass this month's ${fmtSize(MONTH_MAX)} of Second Computer transfers (${fmtSize(o.month)} used). The free vault plan has about 5 GB of downloads a month for all of PS app.`;
+    : `Too big for ${o.peer} as it is: ${fmtSize(size)}. It takes ${fmtSize(FILE_MAX)} a file until Vogel is updated there (then up to ${fmtSize(STREAM_MAX)}).`;
+  if (o.month + size > MONTH_MAX) return `That would pass this month's ${fmtSize(MONTH_MAX)} of Second Computer transfers (${fmtSize(o.month)} used). The free vault plan has about 5 GB of downloads a month for all of Vogel.`;
   return null;
 }
 export type DropTarget = { kind: "files"; root?: string; dir?: string } | { kind: "msg" } | { kind: "alarm" };   // V1.47 alarm: audio files dropped on the alarm playlist (sleepmode/list.ts)

@@ -88,6 +88,17 @@ check("ps-itself-unknown", holder(SecureHolder(pid: me, bundleId: "com.cincee.ps
 let pane27 = T.paneName(macOSMajor: 27), pane26 = T.paneName(macOSMajor: 26)
 check("pane-macos-27", pane27 == "Device Control and Data Access")
 check("pane-older", pane26 == "Accessibility")
+// macOS 27.3 split Device Control and Data Access (Apple 192585326): both new panes named, neither claimed; 27.0 to 27.2 unchanged
+check("pane-27.0-27.2-unchanged", T.paneName(macOSMajor: 27, minor: 0) == "Device Control and Data Access" && T.paneName(macOSMajor: 27, minor: 2) == "Device Control and Data Access")
+check("pane-27.3-split", T.paneName(macOSMajor: 27, minor: 3) == "System & App Protection Override"
+      && T.paneName(macOSMajor: 27, minor: 4) == T.splitPanes && T.paneName(macOSMajor: 28) == T.splitPanes)
+check("pane-13-to-26-accessibility", (13...26).allSatisfy { T.paneName(macOSMajor: $0, minor: 9) == "Accessibility" })
+check("pane-from-version", T.paneName(OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0)) == T.splitPanes
+      && T.paneName(OperatingSystemVersion(majorVersion: 27, minorVersion: 2, patchVersion: 1)) == "Device Control and Data Access"
+      && T.paneName(OperatingSystemVersion(majorVersion: 13, minorVersion: 0, patchVersion: 0)) == "Accessibility")
+check("audio-pane-by-macos", T.audioPaneName(macOSMajor: 13) == "Screen Recording" && T.audioPaneName(macOSMajor: 14) == "Screen & System Audio Recording"
+      && T.audioPaneName(macOSMajor: 27) == "Screen & System Audio Recording")
+check("permission-words-27.3", { let w = T.text(.permission, holder: nil, appName: "PS", pane: T.splitPanes); return (w.line + w.steps.joined(separator: " ")).contains(T.splitPanes) }())
 let all: [TabBlockedText] = [
   T.text(.secureInput, holder: .app("DuckDuckGo"), appName: "PS", pane: pane27),
   T.text(.secureInput, holder: .passwordApp, appName: "PS", pane: pane27),
@@ -107,7 +118,7 @@ check("terminal-steps", all[7].steps == ["Switch to another app.", "Then hold Ta
 let prompt = T.text(.secureInput, holder: .app("Orca"), appName: "PS", pane: pane27, offer: true)
 let failed = T.text(.secureInput, holder: .app("Orca"), appName: "PS", pane: pane27, offer: true, unavailable: true)
 let denied = T.text(.permission, holder: .app("Orca"), appName: "PS", pane: pane27, offer: true)
-check("named-consent-card", prompt.title == "Orca is blocking Tab" && prompt.button?.rawValue == "Use Tab with PS" && prompt.steps.contains("Then hold Tab to open PS."))
+check("named-consent-card", prompt.title == "Orca is blocking Tab" && prompt.button?.rawValue == "Use Tab with Vogel" && prompt.steps.contains("Then hold Tab to open PS."))
 check("registration-failure-explains-and-allows-retry", failed.title == prompt.title && failed.steps.contains("PS couldn't register the Tab shortcut.") && failed.button == .useTab)
 check("permissions-card-keeps-the-name-and-settings-action", denied.title == prompt.title && denied.button == .settings)
 for holder in [TabBlockedHolder.passwordApp, .lockScreen, .unknown] {

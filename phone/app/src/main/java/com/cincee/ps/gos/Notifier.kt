@@ -37,8 +37,8 @@ object Notifier {
             NotificationChannel(MAIL, "Client emails", NotificationManager.IMPORTANCE_HIGH).apply { description = "A client wrote to you. Stays until you dismiss it."; lightColor = Color.parseColor("#EC4E86"); enableLights(true) },
             NotificationChannel(CALLS, "Calls and meetings", NotificationManager.IMPORTANCE_HIGH).apply { description = "Booked, declined, a lead messaged about a call, and 10 minutes before." },
             NotificationChannel(ROUTINES_QUIET, "Quiet routine updates", NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) },
-            NotificationChannel(QUIET, "PS list", NotificationManager.IMPORTANCE_MIN).apply { description = "The quiet line that opens your list."; setShowBadge(false) },
-            NotificationChannel(UPDATES, "Updates", NotificationManager.IMPORTANCE_LOW).apply { description = "A quiet note when a new PS app is out. It installs only when you tap Update now."; setShowBadge(true) },
+            NotificationChannel(QUIET, "Vogel list", NotificationManager.IMPORTANCE_MIN).apply { description = "The quiet line that opens your list."; setShowBadge(false) },
+            NotificationChannel(UPDATES, "Updates", NotificationManager.IMPORTANCE_LOW).apply { description = "A quiet note when a new Vogel is out. It installs only when you tap Update now."; setShowBadge(true) },
             NotificationChannel(SQUAD, "G Squad messages", NotificationManager.IMPORTANCE_HIGH).apply { description = "Someone wrote in G Squad. The lock screen only says there is a new message." },
             NotificationChannel(CHATS, "Claude chats", NotificationManager.IMPORTANCE_HIGH).apply { description = "A Claude Code chat on your Mac just finished. Its name only." },
             // The gym reminder (Gym.kt): 2 h, 1 h, 30 and 10 min before, and the ring (its sound comes from the ring service).
@@ -50,20 +50,20 @@ object Notifier {
             NotificationChannel(Fitness.REST, "Rest timer", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "The countdown between sets, on the lock screen, with +15 s and Skip."; setSound(null, null); enableVibration(false); setShowBadge(false) },
             NotificationChannel(Fitness.OVER, "Rest over", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Time for the next set. PS app buzzes (even on silent) and chimes (not on silent)."; setSound(null, null); enableVibration(false) },
+                description = "Time for the next set. Vogel buzzes (even on silent) and chimes (not on silent)."; setSound(null, null); enableVibration(false) },
             // Sleep mode (Sleep.kt): the quiet line for the night, the alarm (its sound comes from the service), and the
             // silent full screen notice that brings the clock back over the lock screen after the power button.
             NotificationChannel(Sleep.ON, "Sleep mode", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "A quiet line while Sleep mode is on. Tap it for the clock."; setSound(null, null); enableVibration(false); setShowBadge(false) },
             NotificationChannel(Sleep.RING, "Sleep mode alarm", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Your Sleep mode alarms. They ring up to 10 minutes, even with PS app Do Not Disturb on."; setSound(null, null); enableVibration(false) },
+                description = "Your Sleep mode alarms. They ring up to 10 minutes, even with Vogel Do Not Disturb on."; setSound(null, null); enableVibration(false) },
             NotificationChannel(Sleep.BRK, "Sleep mode break", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Asks \"Go back to sleep?\" when a short break in the night is up. A short buzz, no sound."; setSound(null, null); enableVibration(true); vibrationPattern = longArrayOf(0, 180) },
             NotificationChannel(Sleep.BACK, "Sleep mode clock", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Brings the clock back over the lock screen after you press the power button. Silent."; setSound(null, null); enableVibration(false); setShowBadge(false) },
             // The Annoying 15 min reminder (Remind.kt): PS plays each reminder's own sound itself, so the channel is silent.
             NotificationChannel(Remind.RING_CH, "Reminder ring", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "A reminder rings like an alarm for a minute and shows a full screen card. PS plays the sound itself."; setSound(null, null); enableVibration(false); setBypassDnd(false) },
+                description = "A reminder rings like an alarm for a minute and shows a full screen card. Vogel plays the sound itself."; setSound(null, null); enableVibration(false); setBypassDnd(false) },
             // PS 1.70 the day countdown while PS is closed (DayEnd.kt): End day now? and the time left reminders.
             NotificationChannel(DayEnd.CH, "Day countdown", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "End day now? when your day reaches zero, and how much of your day is left." },
@@ -123,7 +123,7 @@ object Notifier {
         val lead = id.startsWith("n:")
         val mail = id.startsWith("m:") || lead
         val routine = id.startsWith("rt:")
-        val discreet = card.optString("discreetText").ifEmpty { if (lead) "New lead reply" else if (mail) "New client email" else "PS app" }
+        val discreet = card.optString("discreetText").ifEmpty { if (lead) "New lead reply" else if (mail) "New client email" else "Vogel" }
         // During a call the phone shows only the plain line, like the Mac's discreet cards.
         val inCall = Ays.inMeeting
         val title = if (inCall) discreet else card.optString("title")
@@ -271,7 +271,7 @@ object Notifier {
         if (!can(c)) return
         c.getSystemService(NotificationManager::class.java).cancel("update", 7)
         val n = Notification.Builder(c, UPDATES).setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor("#EC4E86"))
-            .setContentTitle("PS app $version${if (BuildConfig.KEYWORD.isNotBlank()) " · ${BuildConfig.KEYWORD}" else ""} is installed").setContentText("Tap to open PS app.")
+            .setContentTitle("Vogel $version${if (BuildConfig.KEYWORD.isNotBlank()) " · ${BuildConfig.KEYWORD}" else ""} is installed").setContentText("Tap to open Vogel.")
             .setContentIntent(openIntent(c, "list", 8)).setAutoCancel(true).setTimeoutAfter(10 * 60_000).build()
         c.getSystemService(NotificationManager::class.java).notify("updated", 8, n)
     }
@@ -299,7 +299,7 @@ object Notifier {
     fun update(c: Context, version: String, keyword: String = "") {
         if (!can(c)) return
         val n = Notification.Builder(c, UPDATES).setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor("#EC4E86"))
-            .setContentTitle("Update available · PS app $version${if (keyword.isNotBlank()) " · $keyword" else ""}").setContentText("Open PS app and tap Update now when it suits you.")
+            .setContentTitle("Update available · Vogel $version${if (keyword.isNotBlank()) " · $keyword" else ""}").setContentText("Open Vogel and tap Update now when it suits you.")
             .setContentIntent(openIntent(c, "update", 7)).setAutoCancel(true).build()
         c.getSystemService(NotificationManager::class.java).notify("update", 7, n)
     }

@@ -277,7 +277,7 @@ test("the EventKit bridge rejects stale answers before resetting pending and sco
   const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
   const refresh = source("calrefresh.ts");
   assert.match(refresh, /const account = localCalReplyOwner\(session\);\s*if \(!account\) return null;\s*clearLocalTimeout\(\)/);
-  assert.match(refresh, /grantedSession = null;\s*calStatus\.set\(\{ connected: null, checkedAt: null, error: "Calendar did not respond\. Try Refresh or update PS\."/);
+  assert.match(refresh, /grantedSession = null;\s*calStatus\.set\(\{ connected: null, checkedAt: null, error: "Calendar did not respond\. Try Refresh or update Vogel\."/);
   const ps = source("ps.ts");
   assert.match(ps, /type: "localCal", op: "read", ask, session/);
   assert.match(ps, /const account = localCalReplyOwner\(m\.session\);\s*if \(!account\) return;[\s\S]*saveLocalCalendar\(cal, account\)/);

@@ -163,7 +163,7 @@ enum OpenKeysCore {
   static func refusal(_ s: Shortcut) -> String? {
     let k = s.key
     if k < 0 || k > 127 { return "That key cannot be used." }
-    if k == ESC || s.first == ESC { return "Esc always closes PS app, so it cannot open it." }
+    if k == ESC || s.first == ESC { return "Esc always closes Vogel, so it cannot open it." }
     if k == CAPS || s.first == CAPS { return "Caps Lock cannot be used." }
     switch s.kind {
     case .hold:
@@ -229,7 +229,7 @@ enum OpenKeysCore {
     if let sys = systemClash(s) { return sys }
     switch s.kind {
     case .hold where isTyping(s.key):
-      return "Holding a letter or other typing key slows typing a little: PS app waits a moment to see if you are holding it. Quick taps still type it. A modifier like Right Option, or a key you rarely use (F13 to F19), works better."
+      return "Holding a letter or other typing key slows typing a little: Vogel waits a moment to see if you are holding it. Quick taps still type it. A modifier like Right Option, or a key you rarely use (F13 to F19), works better."
     case .hold where isLeftModifier(s.key):
       return "You hold this key for other shortcuts, so the list may pop up when you only meant a shortcut. The right side keys are safer."
     case .chord where isTyping(s.first ?? -1):
@@ -252,7 +252,7 @@ enum OpenKeysCore {
     for (i, s) in list.enumerated() {
       if let r = refusal(s) { out.append(Problem(index: i, error: true, text: r)); continue }
       if let j = list.indices.first(where: { $0 < i && refusal(list[$0]) == nil && clash(list[$0], s) }) {
-        out.append(Problem(index: i, error: true, text: list[j] == s ? "This shortcut is already in the list." : "This clashes with shortcut \(j + 1): PS app could not tell which you meant."))
+        out.append(Problem(index: i, error: true, text: list[j] == s ? "This shortcut is already in the list." : "This clashes with shortcut \(j + 1): Vogel could not tell which you meant."))
         continue
       }
       if let w = warning(s) { out.append(Problem(index: i, error: false, text: w)) }

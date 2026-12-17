@@ -55,7 +55,7 @@ export const APPROVE_FEATURE = "auto-approve-defaults";
 export const APPROVE_INTRO = {
   id: "auto-approve-165",
   headline: "Auto approve now comes on with AI mode and Sleep mode",
-  ask: "While one is on, PS says Yes to your AI tools' permission prompts, so long jobs keep going. Questions still wait for you.",
+  ask: "While one is on, Vogel says Yes to your AI tools' permission prompts, so long jobs keep going. Questions still wait for you.",
   show: "Keep it on",
   later: "Turn off",
 } as const;
@@ -106,7 +106,7 @@ export const APPROVE_LINE = "Says Yes to AI permission prompts, so nothing stops
 export const APPROVE_ROWS: { key: ApproveKey; name: string; line: string }[] = [
   { key: "ai", name: "In AI mode", line: "While Sentry mode is on." },
   { key: "sleep", name: "In Sleep mode", line: "While Sleep mode is on (not for an alarm alone)." },
-  { key: "always", name: "Always auto approve", line: "All the time, while PS app is open." },
+  { key: "always", name: "Always auto approve", line: "All the time, while Vogel is open." },
 ];
 
 /** "Now: on (AI mode)" or "Now: off". */

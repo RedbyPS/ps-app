@@ -71,9 +71,9 @@ export function GosUpdateCard() {
   const shape = cardShape(u.state, u.notes, u.size, blocks.length);
   const sub = u.state === "available" ? (shape.size ? `Download size ${shape.size}` : "A new version is ready")
     : u.state === "downloading" ? `${Math.round(shown * 100)}% of ${mb(u.size)}`
-    : u.state === "verifying" ? "SHA-256 and PS app's own signing certificate"
+    : u.state === "verifying" ? "SHA-256 and Vogel's own signing certificate"
     : u.state === "ready" ? "GrapheneOS shows one confirm tap"
-    : u.state === "installing" ? "PS app closes for a moment and comes back updated"
+    : u.state === "installing" ? "Vogel closes for a moment and comes back updated"
     : u.state === "error" ? (u.error || "Something went wrong. Nothing was installed.")
     : tickOn && tk.phase === "spin" ? "Looking for updates"
     : tickOn && tk.phase === "fail" ? "Could not check"

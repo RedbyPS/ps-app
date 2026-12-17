@@ -467,8 +467,8 @@ function SheetHead({ title, onClose }: { title: string; onClose: () => void }) {
 }
 const deviceTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
 const WHERE_WORDS = WHERE === "mac" ? "Plays on this Mac at your alarm volume, even with the Soundboard closed. Stop or Esc ends it."
-  : WHERE === "phone" ? "Plays on this phone like an alarm, even with PS app closed. Stop on the notification ends it."
-  : "Plays while this page is open in the browser. PS app on the Mac or the phone can play it with PS app closed.";
+  : WHERE === "phone" ? "Plays on this phone like an alarm, even with Vogel closed. Stop on the notification ends it."
+  : "Plays while this page is open in the browser. Vogel on the Mac or the phone can play it with Vogel closed.";
 
 function TimeSheet({ item, onClose }: { item: MediaItem; onClose: () => void }) {
   const { prefs } = useSb();
@@ -545,7 +545,7 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
           {canChooseFolder() && <button type="button" className="sb-btn" disabled={!!busy} onClick={() => chooseLocation("choose")}>Choose another folder</button>}
           {lib.loc.custom && <button type="button" className="sb-btn" disabled={!!busy} onClick={() => chooseLocation("default")}>Back to the default</button>}
         </div>
-        <em>Moving copies every file to the new place, checks each one, and only then removes PS app's old copies. Files already in a folder you pick join the Soundboard, and PS app never deletes them.</em>
+        <em>Moving copies every file to the new place, checks each one, and only then removes Vogel's old copies. Files already in a folder you pick join the Soundboard, and Vogel never deletes them.</em>
       </div>
       <label className="sb-field sb-row"><span>Keep playing when the Soundboard is closed</span>
         <span className="sb-switch"><input type="checkbox" checked={prefs.keep} onChange={(e) => setPrefs({ keep: e.target.checked })} /><i /></span>

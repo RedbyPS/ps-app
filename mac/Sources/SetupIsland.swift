@@ -279,7 +279,7 @@ final class SetupIsland {
   /// Settings, Dynamic Island, "Island sounds" (the page's island state, "sounds"): the chime of the big moments.
   private var settingSounds = true
   private var panel: SetupIslandPanel?
-  private var app = "PS app"
+  private var app = AppName.defaultName
   private weak var anchor: NSWindow?
   private var queue: [SetupIslandGuide.Effect] = []
   /// A moment that owns the island for a while (birth, tick, nudge, finale): the queue waits for it.

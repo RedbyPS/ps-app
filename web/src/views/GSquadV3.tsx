@@ -113,7 +113,7 @@ export function PictureEdit({ v }: { v: SquadView }) {
       const url = await fitPicture(squareOut(crop.side), encodeOn(bmp, crop));
       if (!url) { setNote("That picture could not be made small enough. Try another one."); return; }
       sfx.drop(); v3Op({ op: "setAvatar", dataUrl: url }); setNote("Done. The squad sees your new picture in a moment.");
-    } catch { setNote("That file is not a picture PS can read."); }
+    } catch { setNote("That file is not a picture Vogel can read."); }
     if (file.current) file.current.value = "";
   };
   return (

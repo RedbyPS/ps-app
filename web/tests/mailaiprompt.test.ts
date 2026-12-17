@@ -66,7 +66,7 @@ ok("every file and script the prompt names exists in the repo", () => {
 ok("the words: two ways with one line each, a confirmation line, a small by hand link, no dashes", () => {
   assert.deepEqual(A.AI_COPY_WORDS, {
     button: "Copy for your AI",
-    line: "Copies everything your AI needs to connect your Gmail to PS. Paste it into Claude Code or Codex.",
+    line: "Copies everything your AI needs to connect your Gmail to Vogel. Paste it into Claude Code or Codex.",
     pick: "Copy for your AI. Pick how it helps:",
     guideButton: "AI guides, you click",
     guideLine: "Your AI opens each page and tells you exactly what to press.",
@@ -122,7 +122,7 @@ ok("the AI does the clicks: names screen control, every hand over point, the pro
   for (const p of [knownC, unknownC]) {
     assert.match(p, /screen or browser control/); assert.match(p, /Claude in Chrome/); assert.match(p, /Claude computer use/); assert.match(p, /Codex computer use/);
     assert.match(p, /ONLY for: signing in, any password \(including my Mac password when something installs\), Google's Allow and consent screens, and the Advanced, Go to app warning/);
-    assert.match(p, /project picker/); assert.match(p, /MY PS project/);
+    assert.match(p, /project picker/); assert.match(p, /MY Vogel project/);
     assert.match(p, /If you have no screen or browser control, or a page will not load/);
     assert.match(p, /tell me exactly what to press/);
   }

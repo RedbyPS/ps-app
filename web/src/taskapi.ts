@@ -46,6 +46,9 @@ const store: ApiStore = {
   setFocus: (ids) => setFocus(ids),
 };
 
+/** PS 1.91: the same store for the Claude widget connector (src/widgetconn.ts), which binds its writes to one account. */
+export const taskApiStore = store;
+
 /** PUT /v1/focus (PS 1.74): these tasks, in order, are the ones being worked on, as clicks on them in the Tab list would make
  *  them (the island shows the first, core/timesave.ts clocks start for new ones and stop for the ones taken off). core/taskapi.ts
  *  always keeps the working tasks outside the AI's reach in `ids`, so their clocks are never touched (no clockStopAll). */
@@ -53,7 +56,7 @@ async function setFocus(ids: string[]): Promise<void> {
   const was = workingIdsOf(settingsData(vaultStore.get()));
   if (was.length === ids.length && was.every((x, i) => x === ids[i])) return;   // already so: nothing to save
   for (const x of was) if (!ids.includes(x)) void clockStop(x);
-  for (const x of ids) if (!was.includes(x)) void clockStart(x);
+  for (const x of ids) if (!was.includes(x)) void clockStart(x, undefined, undefined, undefined, "a");   // PS 1.91: the Task API started it
   await saveSettings({ workingIds: ids, workingOn: ids[0] ?? null });
 }
 

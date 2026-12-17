@@ -17,9 +17,9 @@ object BatteryHelp {
     const val TITLE = "Notifications on time"
     const val OPEN = "Continue"
     const val LATER = "Not now"
-    const val MESSAGE = "GrapheneOS puts apps to sleep to save battery. That can make PS app tell you about a new client email or message late, sometimes hours late.\n\n" +
-        "Let PS app run in the background and they come within seconds, also while your phone sleeps. PS app keeps one small, quiet connection open for this. It uses a little more battery.\n\n" +
-        "Tap Continue, then Allow. You can change it later in Settings, Apps, PS app, App battery usage."
+    const val MESSAGE = "GrapheneOS puts apps to sleep to save battery. That can make Vogel tell you about a new client email or message late, sometimes hours late.\n\n" +
+        "Let Vogel run in the background and they come within seconds, also while your phone sleeps. Vogel keeps one small, quiet connection open for this. It uses a little more battery.\n\n" +
+        "Tap Continue, then Allow. You can change it later in Settings, Apps, Vogel, App battery usage."
 
     /**
      * Show the card now? liveOn and backgroundOn: the two switches the live link needs. exempt: PS app is already

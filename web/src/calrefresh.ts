@@ -105,7 +105,7 @@ export function calRefreshNow(pressed = false, ask = pressed): Promise<unknown> 
       if (!localCalReplyOwner(local.session)) return;
       localTimeout = null;
       grantedSession = null;
-      calStatus.set({ connected: null, checkedAt: null, error: "Calendar did not respond. Try Refresh or update PS.", busy: false, doneAt: Date.now() });
+      calStatus.set({ connected: null, checkedAt: null, error: "Calendar did not respond. Try Refresh or update Vogel.", busy: false, doneAt: Date.now() });
     }, 45_000);
     localReader!(calMayAsk(local.mode, ask), local.session);
     return Promise.resolve();

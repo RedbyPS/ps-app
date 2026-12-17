@@ -187,7 +187,7 @@ export async function goToSleep(opt?: { wakeIn?: number | null; night?: { lull: 
     if (WHERE === "mac") psPost({ type: "sleep:start", plan }); else gosPost({ type: "sleep:start", plan });
     // An older PS without Sleep mode never answers.
     // Gate 2 r11 (Astra 1): a Night light ask with no answer is over: its late success changes nothing (lateStart, below).
-    window.setTimeout(() => { if (st.asking) { sleepLog("no answer from the shell"); if (WHERE === "phone" && phoneAsk?.night) askOver("its Night light ask had no answer"); set({ asking: false, note: "Update PS app to use Sleep mode on this device." }); } }, 2500);
+    window.setTimeout(() => { if (st.asking) { sleepLog("no answer from the shell"); if (WHERE === "phone" && phoneAsk?.night) askOver("its Night light ask had no answer"); set({ asking: false, note: "Update Vogel to use Sleep mode on this device." }); } }, 2500);
   }
   lastPlan = JSON.stringify(plan);
   // The website records "went to sleep" now; the Mac and the phone only once their screen is really up (a refusal
@@ -566,7 +566,7 @@ function fromMac(m: MacState) {
     return;
   }
   // Older app's unacknowledged clock edits cannot be saved safely from the mirrored page.
-  if (m.once && typeof m.once === "object") { set({ note: "Update PS app to save alarm changes." }); return; }
+  if (m.once && typeof m.once === "object") { set({ note: "Update Vogel to save alarm changes." }); return; }
   if (typeof m.idleMs === "number") { const f = idleWait; idleWait = null; f?.(m.idleMs); return; }   // V1.43: the Mac's idle time
   // V1.43: "Wake me up in" set on the Mac's clock (from the Mac's own moment, so both ring at the same minute).
   // V1.47: the Mac rang an alarm with Sleep mode off (its own screen, Stop closes it): no sleep to record or end.
@@ -579,7 +579,7 @@ function fromMac(m: MacState) {
   const patch: Partial<SleepState> = { here: running, asking: false, since: running && Number.isFinite(since) ? since : null, onBattery: m.onBattery === true, pct };
   if (m.refused) void lullRefused();
   if (m.refused === "battery") patch.note = "Plug in your Mac first. Sleep mode needs mains power below 20% battery.";
-  else if (m.refused === "vault") patch.note = "Unlock PS before starting Sleep mode.";
+  else if (m.refused === "vault") patch.note = "Unlock Vogel before starting Sleep mode.";
   else if (m.refused === "protected") patch.note = "Sleep mode did not open: a protected app is in front.";
   else if (m.stopped === "battery") patch.note = "Sleep mode stopped at 20% battery so your Mac could sleep.";
   // V1.52: Sentry mode under Sleep mode reached its own battery stop: both ended and the Mac locked.
@@ -616,7 +616,7 @@ function fromPhone(m: Record<string, unknown>) {
     const started = running && !st.here && Number.isFinite(since);
     set({ here: running, asking: false, since: running && Number.isFinite(since) ? since : null });
     if (started) void recordAsleep(since);
-    if (m.refused === "exactAlarm") set({ note: "Allow Alarms and reminders for PS app so alarms ring on time." });
+    if (m.refused === "exactAlarm") set({ note: "Allow Alarms and reminders for Vogel so alarms ring on time." });
   } else if (m.type === "sleep:breakAnswer" && typeof m.answer === "string" && Number.isFinite(Number(m.at))) {
     // The break's notification on the phone (it may come before the vault is open): kept until it is.
     sleepLog(`shell break answer: ${String(m.answer).slice(0, 10)}`);
@@ -674,7 +674,7 @@ function flushMacWake() {
   const o = openSleep();
   // Native keeps the wake in memory across WebKit reconstruction until the MAIN writer has durably saved it.
   const answered = o && ((since != null && Date.parse(o.at) !== since) || !!o.woke || !!o.brk);
-  if (failed && !answered) set({ note: "Wake time is not saved yet. PS kept it to retry on the next refresh." });
+  if (failed && !answered) set({ note: "Wake time is not saved yet. Vogel kept it to retry on the next refresh." });
   if (!st.here && !answered && (!id || displayedWakeId !== id)) { displayedWakeId = id; void wokeUp(at, since, !id); }
   if (id && durable) psPost({ type: "sleep:wakeSeen", id });
 }

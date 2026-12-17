@@ -839,12 +839,12 @@ final class Sentry: NSObject {
   private func checkFront(again: Bool) {
     guard phase == .covered, !asking, !test, !sleepCoverage.pending else { return }
     if sys.isActive() { return }
-    if underSleep, SleepScreen.shared.dimmingDisplays { frontLost("PS app could not stay in front"); return }
+    if underSleep, SleepScreen.shared.dimmingDisplays { frontLost("Vogel could not stay in front"); return }
     if again {
       psLog("PS sentry: PS is not in front yet, asking once more")
       sys.kiosk(true)
       DispatchQueue.main.asyncAfter(deadline: .now() + SentryRules.settle) { [weak self] in self?.checkFront(again: false) }
-    } else { lockMac("PS app could not stay in front") }
+    } else { lockMac("Vogel could not stay in front") }
   }
 
   func armSleepCoverage() {
@@ -899,7 +899,7 @@ final class Sentry: NSObject {
       self.frontLost("another app came to the front")
     }, ws))
     observers.append((nc.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
-      self?.frontLost("PS app left the front")
+      self?.frontLost("Vogel left the front")
     }, nc))
     observers.append((nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
       guard let self, self.phase == .covered else { return }

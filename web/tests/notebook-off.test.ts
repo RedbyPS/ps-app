@@ -73,7 +73,7 @@ ok("a preview (?look= or the eye) of a switched off look shows nothing either", 
 });
 ok("the Look row's search words stop saying Notebook while off", () => {
   const s = src("core/settingsindex.ts");
-  assert.match(s, /NOTEBOOK_ON \? "The whole look of PS app: Dark, Light, Notebook and more\." : "The whole look of PS app: Dark, Light and more\."/);
+  assert.match(s, /NOTEBOOK_ON \? "The whole look of Vogel: Dark, Light, Notebook and more\." : "The whole look of Vogel: Dark, Light and more\."/);
 });
 ok("the switch file says how to bring it back, in one place", () => {
   const f = src("core/features.ts");

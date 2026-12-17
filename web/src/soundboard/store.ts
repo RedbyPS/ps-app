@@ -390,7 +390,7 @@ const web = {
   },
   async add(list: { file: File; path: string }[], into = "") {
     const root = await this.getRoot();
-    if (!root) { say("This browser cannot keep files. Use PS app on the Mac or the phone.", true); return; }
+    if (!root) { say("This browser cannot keep files. Use Vogel on the Mac or the phone.", true); return; }
     const top = into || (list.length && list[0].path.includes("/") ? list[0].path.split("/")[0] : "");
     const strip = !into && top ? `${top}/` : "";
     const plan = planImport(list.map((x) => ({ path: x.path.startsWith(strip) ? x.path.slice(strip.length) : x.path, size: x.file.size })), top, st.lib.items.length);

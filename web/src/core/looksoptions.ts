@@ -21,7 +21,7 @@ export type LooksOption = {
 
 export const LOOKS_OPTIONS: LooksOption[] = [
   { id: "look", title: "Look", part: "look", settings: ["look"], everyone: true,
-    changes: "Changes the colours and font of all of PS app at once: the list, every screen inside it, menus and pop ups." },
+    changes: "Changes the colours and font of all of Vogel at once: the list, every screen inside it, menus and pop ups." },
   { id: "accent", title: "Accent", part: "accent", settings: ["lookAccent"], everyone: true,
     changes: "Changes the one highlight colour of the chosen look: buttons, switches, ticks and whatever is selected." },
   { id: "working", title: "Working on", part: "work", settings: ["tmWorkStyle"], everyone: true,
@@ -29,9 +29,9 @@ export const LOOKS_OPTIONS: LooksOption[] = [
   { id: "density", title: "Density", part: "type", settings: ["lookDensity"], everyone: true,
     changes: "Changes the space inside and between rows, so more or fewer tasks fit on the screen." },
   { id: "textSize", title: "Text size", part: "type", settings: ["lookText"], everyone: true,
-    changes: "Changes the size of all the words in PS app. The layout grows or shrinks with them." },
+    changes: "Changes the size of all the words in Vogel. The layout grows or shrinks with them." },
   { id: "font", title: "Font", part: "type", settings: ["lookFont"], everyone: true,
-    changes: "Changes the typeface of all the words in PS app. Sizes and colours stay the same." },
+    changes: "Changes the typeface of all the words in Vogel. Sizes and colours stay the same." },
   { id: "outline", title: "Outline (Priority 1 group)", part: "outline", settings: ["tmP1Style"], everyone: true,
     changes: "Changes only the frame drawn round your Priority 1 group. It shows once a task is in Priority 1." },
   { id: "prioGroups", title: "Priority groups", part: "none", settings: ["tmLvLook"], everyone: true,
@@ -57,7 +57,7 @@ export const LOOKS_OPTIONS: LooksOption[] = [
   { id: "rainAmount", title: "How much rain", part: "rain", settings: ["tmRainAmount"], everyone: true, when: "rain is on",
     changes: "Changes how many drops fall, from a few to a downpour. The kind of rain stays the same." },
   { id: "network", title: "Network monitor", part: "none", settings: ["netMonitor"], everyone: true,
-    changes: "Shows or hides the Network button and the VPN leak alarm. Off, PS app does not look at the network at all." },
+    changes: "Shows or hides the Network button and the VPN leak alarm. Off, Vogel does not look at the network at all." },
 ];
 
 const BY_ID = new Map(LOOKS_OPTIONS.map((o) => [o.id, o]));
@@ -70,7 +70,7 @@ export function looksOption(id: string): LooksOption {
 
 /** What the preview chip says after the choice's name ("Ledger changes the whole of PS."), per part. */
 export const PART_SHOWN: Record<LooksPart, string> = {
-  look: "changes the whole of PS app",
+  look: "changes the whole of Vogel",
   accent: "changes the highlight colour",
   work: "changes only the task you are working on",
   type: "changes all the words and spacing",

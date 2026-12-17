@@ -166,14 +166,14 @@ ok("an existing target at save time: refused before anything is rendered or writ
    tOld.existed && fails { try AEExport.run(original: take, info: info!, plan: m.exportPlan, to: tOld, cancel: AECancel(), progress: { _ in renderedOld = true }) } == .failed(.exists)
    && !renderedOld && (try? Data(contentsOf: old)) == oldBytes && leftovers().isEmpty)
 ok("a taken name shows the round 3 draft words, exactly",
-   AEWords.failure(.exists) == "Pick a new name. PS saves edits as a new file and never replaces one that is already there. Your edits are still here.")
+   AEWords.failure(.exists) == "Pick a new name. Vogel saves edits as a new file and never replaces one that is already there. Your edits are still here.")
 // a name PS cannot look at (lstat answers neither "there" nor "not there"): refused with the existing words, nothing written
 let closed = dir.appendingPathComponent("closed"); try! fm.createDirectory(at: closed, withIntermediateDirectories: true)
 try! fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: closed.path)
 let behind = closed.appendingPathComponent("x.m4a")
 ok("a name the existence check cannot look at: refused with failOther",
    AEDest.capture(behind).name == .unknown && fails { try AEExport.run(original: take, info: info!, plan: m.exportPlan, to: behind, cancel: AECancel()) } == .failed(.other("name"))
-   && AEWords.failure(.other("name")) == "PS could not save the file. Your edits are still here.")
+   && AEWords.failure(.other("name")) == "Vogel could not save the file. Your edits are still here.")
 try! fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: closed.path)
 ok("the original's own name is refused, the original untouched",
    fails { try AEExport.run(original: take, info: info!, plan: m.exportPlan, to: take, cancel: AECancel()) } == .failed(.original) && digest(take) == origBytes)
@@ -214,7 +214,7 @@ let rVol = fails { try AEExport.run(original: take, info: info!, plan: m.exportP
                                       let theirTmp = dir.appendingPathComponent("their.tmp"); try! sharedBytes.write(to: theirTmp)
                                       _ = rename(theirTmp.path, shared.path) } }) }   // the other writer renames over the name
 ok("a volume without the no-replace clone: refused with the existing words", rVol == .failed(.other("volume")) && renameAsked == 1
-   && AEWords.failure(.other("volume")) == "PS could not save the file. Your edits are still here.")
+   && AEWords.failure(.other("volume")) == "Vogel could not save the file. Your edits are still here.")
 ok("another writer renamed over the name during the export, then PS's save failed: their file survives", renamedOver && (try? Data(contentsOf: shared)) == sharedBytes && leftovers().isEmpty)
 var noExclEmpty = AEExportEnv(); noExclEmpty.publishNoReplace = { _, _, _ in EINVAL }
 let plain = dir.appendingPathComponent("plain.m4a")
@@ -354,7 +354,7 @@ takenEnv.beforeInstall = { try! takenBytes.write(to: takenDest) }
 ok("r4 recheck 2 (c): a name taken before the publish: failExists, their file untouched",
    fails { try AEExport.run(original: take, info: info!, plan: m.exportPlan, to: takenDest, cancel: AECancel(), env: takenEnv) } == .failed(.exists)
    && (try? Data(contentsOf: takenDest)) == takenBytes
-   && AEWords.failure(.exists) == "Pick a new name. PS saves edits as a new file and never replaces one that is already there. Your edits are still here.")
+   && AEWords.failure(.exists) == "Pick a new name. Vogel saves edits as a new file and never replaces one that is already there. Your edits are still here.")
 // (d) a volume without clones: failOther, nothing created at the destination, no fallback
 let noCloneDest = rcDir.appendingPathComponent("no clone.m4a")
 var noClone = AEExportEnv(); var noCloneRender: URL?
@@ -390,7 +390,7 @@ var noWs = AEExportEnv(); noWs.workspaceBase = { _ in throw NSError(domain: NSCo
 let noWsBefore = listing(rcDir)
 ok("r4 recheck: no workspace to be had: refused with failOther, and nothing is written in the chosen folder",
    fails { try AEExport.run(original: take, info: info!, plan: m.exportPlan, to: noWsDest, cancel: AECancel(), env: noWs) } == .failed(.other("workspace"))
-   && AEWords.failure(.other("workspace")) == "PS could not save the file. Your edits are still here." && listing(rcDir) == noWsBefore)
+   && AEWords.failure(.other("workspace")) == "Vogel could not save the file. Your edits are still here." && listing(rcDir) == noWsBefore)
 // (i) a workspace inside the chosen folder (a volume's own temporary folder when its root is chosen): refused the same way
 var inside = AEExportEnv(); inside.workspaceBase = { folder in let u = folder.appendingPathComponent(".ws"); try fm.createDirectory(at: u, withIntermediateDirectories: false); return u }
 ok("r4 recheck: a workspace inside the chosen folder is refused with failOther, and removed",
@@ -422,7 +422,7 @@ ok("r4 finding 5: an original that does not open fails before the writer, and th
    fails { try AEExport.run(original: notAudio, info: info!, plan: m.exportPlan, to: r4c.appendingPathComponent("cut.m4a"), cancel: AECancel()) } == .unreadable
    && fails { try AEExport.run(original: gone, info: info!, plan: m.exportPlan, to: r4c.appendingPathComponent("cut.m4a"), cancel: AECancel()) } == .unreadable
    && listing(r4c) == r4cBefore)
-ok("r4 finding 5: a failed open still shows the existing words (failOther)", AEWords.failure(.other("?")) == "PS could not save the file. Your edits are still here.")
+ok("r4 finding 5: a failed open still shows the existing words (failOther)", AEWords.failure(.other("?")) == "Vogel could not save the file. Your edits are still here.")
 
 // ---------- 4c. Gate 2 round 4 finding 6: playback goes silent at once and never waits on a stalled read ----------
 // The reviewer's case: the feed is inside a read of the take (a stalled recording volume) when the gate closes. Stopping used to

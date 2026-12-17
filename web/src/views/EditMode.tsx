@@ -793,7 +793,7 @@ function Overview({ red, saved, leaving, onDone, st, onSettings }: { red: boolea
           <button type="button" className={`ed-btn${pop === "save" ? " on" : ""}`} aria-expanded={pop === "save"} title="Save this whole setup as a look you can come back to"
             onClick={() => { sfx.click(); setGallery(false); setPop(pop === "save" ? null : "save"); }}>Save</button>
         </>)}
-        <button type="button" className={`ed-btn${sure === "reset" ? " ov-sure" : ""}`} title={canLooks ? "Back to PS's default layout (this setup is kept as Before reset)" : "Every panel back where it started, on the main page"}
+        <button type="button" className={`ed-btn${sure === "reset" ? " ov-sure" : ""}`} title={canLooks ? "Back to Vogel's default layout (this setup is kept as Before reset)" : "Every panel back where it started, on the main page"}
           onClick={() => {
             if (sure !== "reset") { sfx.click(); setSure("reset"); return; }
             setSure(null);

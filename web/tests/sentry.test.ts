@@ -51,7 +51,7 @@ ok("the lid (V1.49): on by default, kept off only when the person switched it of
   const off = cleanSentry({ ...SENTRY_DEFAULTS, lid: false, lidSet: true });
   assert.deepEqual(cleanSentry(JSON.parse(JSON.stringify(off))), off);
   assert.equal(planOf(SENTRY_DEFAULTS).lid, true);
-  assert.equal(WORDS.lidHelperNeeded, "Keeping awake with the lid closed needs the PS app helper. Set it up in Security.");
+  assert.equal(WORDS.lidHelperNeeded, "Keeping awake with the lid closed needs the Vogel helper. Set it up in Security.");
 });
 ok("the plan sent to the Mac holds only what it needs", () => {
   assert.deepEqual(Object.keys(planOf(SENTRY_DEFAULTS)).sort(), ["lid", "lowPct", "lowStop", "restartH"]);
@@ -80,7 +80,7 @@ ok("the words: plain, no em or en dashes", () => {
   assert.equal(WORDS.button, "AI");
 });
 ok("the Sentry screen's words: a fixed headline and the Dim Screen button", () => {
-  assert.equal(WORDS.coverTitle, "Protected by PS");
+  assert.equal(WORDS.coverTitle, "Protected by Vogel");
   assert.equal(WORDS.coverSub, "Sentry mode engaged");
   assert.equal(WORDS.dimButton, "Dim Screen");
   assert.equal(WORDS.dimLine, "Battery saver, dims screen to save on battery life");

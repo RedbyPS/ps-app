@@ -82,7 +82,7 @@ enum OrbitFeedCore {
     static let orcaReopen = "Orca is in front. Open this chat again from its history there."
     static let orcaSelect = "Select this chat in Orca."
     static let cannotReopen = "This chat cannot be opened again from here."
-    static let terminalBlocked = "PS may not control the CLI app. Allow it in System Settings, Privacy and Security, Automation."   // The developer: never "Terminal" (1.88 orbfix)
+    static let terminalBlocked = "Vogel may not control the CLI app. Allow it in System Settings, Privacy and Security, Automation."   // The developer: never "Terminal" (1.88 orbfix)
     static let all = [codexMissing, orcaReopen, orcaSelect, cannotReopen, terminalBlocked]
   }
 
@@ -1243,31 +1243,31 @@ struct OrbitInstaller {
   func installClaude(interrupt: Bool) -> Outcome {
     guard claudeFound else { return .nothing }
     let text = ai.read(p.claudeSettings)
-    if text == nil && fm.fileExists(atPath: p.claudeSettings.path) { return .refused("PS could not read \(ai.display(p.claudeSettings)), so it left it alone.") }
-    guard let o = AiDoneCore.parseObject(text) else { return .refused("PS could not read \(ai.display(p.claudeSettings)), so it left it alone.") }
+    if text == nil && fm.fileExists(atPath: p.claudeSettings.path) { return .refused("Vogel could not read \(ai.display(p.claudeSettings)), so it left it alone.") }
+    guard let o = AiDoneCore.parseObject(text) else { return .refused("Vogel could not read \(ai.display(p.claudeSettings)), so it left it alone.") }
     let events = OrbitFeedCore.claudeEvents + (interrupt ? [OrbitFeedCore.interruptEvent] : [])
     let m = made(p.claudeSettings).live(o)
     let out = OrbitInstaller.wanted(o, events: events, entry: entry(), made: m)
     if NSDictionary(dictionary: out).isEqual(to: o) || OrbitInstaller.exact(o, events: events, entry: entry()) { return .done }
-    guard let edit = OrbitInstaller.addingText(text ?? "", events: events, command: p.claudeCommand, want: out, made: m) else { return .refused("PS could not change Claude Code's settings. Nothing was changed.") }
+    guard let edit = OrbitInstaller.addingText(text ?? "", events: events, command: p.claudeCommand, want: out, made: m) else { return .refused("Vogel could not change Claude Code's settings. Nothing was changed.") }
     do { try ai.write(edit.text, to: p.claudeSettings, ifStill: text); setMade(p.claudeSettings, edit.made); return .done }
-    catch { return .refused("PS could not change Claude Code's settings. Nothing was changed.") }
+    catch { return .refused("Vogel could not change Claude Code's settings. Nothing was changed.") }
   }
   func uninstallClaude() -> Outcome {
     guard let text = ai.read(p.claudeSettings) else {
-      return fm.fileExists(atPath: p.claudeSettings.path) ? .refused("PS could not read \(ai.display(p.claudeSettings)), so it left it alone.") : .nothing
+      return fm.fileExists(atPath: p.claudeSettings.path) ? .refused("Vogel could not read \(ai.display(p.claudeSettings)), so it left it alone.") : .nothing
     }
-    guard let o = AiDoneCore.parseObject(text) else { return .refused("PS could not read \(ai.display(p.claudeSettings)), so it left it alone.") }
+    guard let o = AiDoneCore.parseObject(text) else { return .refused("Vogel could not read \(ai.display(p.claudeSettings)), so it left it alone.") }
     let m = made(p.claudeSettings).live(o)
     let out = AiDoneCore.removing(o, marker: OrbitFeedCore.marker, keepEmpty: { m.keep($0) })
     if NSDictionary(dictionary: out).isEqual(to: o) { setMade(p.claudeSettings, Made()); return .nothing }
     if ai.created(p.claudeSettings) && out.isEmpty && ai.realFile(p.claudeSettings) == p.claudeSettings {
-      guard ai.read(p.claudeSettings) == text else { return .refused("PS could not change Claude Code's settings. Nothing was changed.") }
+      guard ai.read(p.claudeSettings) == text else { return .refused("Vogel could not change Claude Code's settings. Nothing was changed.") }
       try? fm.removeItem(at: p.claudeSettings); ai.setCreated(p.claudeSettings, false); setMade(p.claudeSettings, Made()); ai.tidy(); return .done
     }
-    guard let edit = OrbitInstaller.removingText(text, want: out, made: m) else { return .refused("PS could not change Claude Code's settings. Nothing was changed.") }
+    guard let edit = OrbitInstaller.removingText(text, want: out, made: m) else { return .refused("Vogel could not change Claude Code's settings. Nothing was changed.") }
     do { try ai.write(edit, to: p.claudeSettings, ifStill: text); setMade(p.claudeSettings, Made()); return .done }
-    catch { return .refused("PS could not change Claude Code's settings. Nothing was changed.") }
+    catch { return .refused("Vogel could not change Claude Code's settings. Nothing was changed.") }
   }
 
   // Codex: the top level notify in config.toml, chained
@@ -1415,24 +1415,24 @@ struct OrbitInstaller {
   func installCodex() -> Outcome {
     guard codexFound else { return .nothing }
     let was = ai.read(p.codexConfig)
-    if was == nil && fm.fileExists(atPath: p.codexConfig.path) { return .refused("PS could not read the notify line in \(ai.display(p.codexConfig)), so it left it alone.") }
+    if was == nil && fm.fileExists(atPath: p.codexConfig.path) { return .refused("Vogel could not read the notify line in \(ai.display(p.codexConfig)), so it left it alone.") }
     let toml = was ?? ""
-    guard let out = codexAdding(toml) else { return OrbitInstaller.codexNotify(toml) == .ours ? .done : .refused("PS could not read the notify line in \(ai.display(p.codexConfig)), so it left it alone.") }
-    do { try ai.write(out, to: p.codexConfig, ifStill: was); return OrbitInstaller.codexNotify(out) == .ours ? .done : .refused("PS could not read the notify line in \(ai.display(p.codexConfig)), so it left it alone.") }
-    catch { return .refused("PS could not change Codex's settings. Nothing was changed.") }
+    guard let out = codexAdding(toml) else { return OrbitInstaller.codexNotify(toml) == .ours ? .done : .refused("Vogel could not read the notify line in \(ai.display(p.codexConfig)), so it left it alone.") }
+    do { try ai.write(out, to: p.codexConfig, ifStill: was); return OrbitInstaller.codexNotify(out) == .ours ? .done : .refused("Vogel could not read the notify line in \(ai.display(p.codexConfig)), so it left it alone.") }
+    catch { return .refused("Vogel could not change Codex's settings. Nothing was changed.") }
   }
   func uninstallCodex() -> Outcome {
     guard let toml = ai.read(p.codexConfig) else {
-      return fm.fileExists(atPath: p.codexConfig.path) ? .refused("PS could not change Codex's settings. Nothing was changed.") : .nothing
+      return fm.fileExists(atPath: p.codexConfig.path) ? .refused("Vogel could not change Codex's settings. Nothing was changed.") : .nothing
     }
-    guard let out = OrbitInstaller.codexRemoving(toml) else { return .refused("PS could not change Codex's settings. Nothing was changed.") }
+    guard let out = OrbitInstaller.codexRemoving(toml) else { return .refused("Vogel could not change Codex's settings. Nothing was changed.") }
     if out == toml { return .nothing }
     if ai.created(p.codexConfig) && out.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && ai.realFile(p.codexConfig) == p.codexConfig {
-      guard ai.read(p.codexConfig) == toml else { return .refused("PS could not change Codex's settings. Nothing was changed.") }
+      guard ai.read(p.codexConfig) == toml else { return .refused("Vogel could not change Codex's settings. Nothing was changed.") }
       try? fm.removeItem(at: p.codexConfig); ai.setCreated(p.codexConfig, false); ai.tidy(); return .done
     }
     do { try ai.write(out, to: p.codexConfig, ifStill: toml); return .done }
-    catch { return .refused("PS could not change Codex's settings. Nothing was changed.") }
+    catch { return .refused("Vogel could not change Codex's settings. Nothing was changed.") }
   }
 
   /// Off: the script, its inbox and its per chat files go. History stays (it is the person's list of closed chats).
@@ -1785,9 +1785,9 @@ enum OrbLaunch {
     /// The short plain reason on the card.
     var reason: String {
       switch self {
-      case .notFound: return "PS cannot find this chat any more."
-      case .noSession: return "PS has no session id for this chat, so it cannot start it again."
-      case .stillRunning: return "It is still running, so PS will not start it twice. Open it where it runs."
+      case .notFound: return "Vogel cannot find this chat any more."
+      case .noSession: return "Vogel has no session id for this chat, so it cannot start it again."
+      case .stillRunning: return "It is still running, so Vogel will not start it twice. Open it where it runs."
       case .cliMissing(let tool): return "\(tool) is not installed on this Mac."
       case .folderMissing: return "Its folder is not on this Mac any more."
       case .sessionMissing: return "Its session file is gone, so it cannot be resumed."

@@ -160,7 +160,7 @@ object Soundboard {
 
     private fun postLib(c: Context, l: Loaded? = null) {
         val cur = l ?: load(c)
-        if (!cur.ok) error(if (cur.root.custom) "PS app cannot reach your Soundboard folder any more. Pick it again, or go back to the default folder." else "PS app cannot open its Soundboard folder on this phone.")
+        if (!cur.ok) error(if (cur.root.custom) "Vogel cannot reach your Soundboard folder any more. Pick it again, or go back to the default folder." else "Vogel cannot open its Soundboard folder on this phone.")
         val items = JSONArray()
         for (e in cur.items) {
             val ext = SbClock.extOf(e.path)
@@ -171,7 +171,7 @@ object Soundboard {
     }
 
     // ---------- remove and rename ----------
-    private fun busyMoving(): Boolean { if (moving) error("PS app is still moving your Soundboard. Try again when it is done."); return moving }
+    private fun busyMoving(): Boolean { if (moving) error("Vogel is still moving your Soundboard. Try again when it is done."); return moving }
     private fun remove(c: Context, ids: JSONArray?) {
         if (busyMoving()) return
         val want = (0 until (ids?.length() ?: 0)).map { ids!!.optString(it).lowercase() }.filter { SbClock.okId(it) }.toSet()
@@ -202,7 +202,7 @@ object Soundboard {
 
     // ---------- importing (sb:add) ----------
     private fun pick(c: Context, what: String) {
-        val a = WebHost.activity ?: return error("Open PS app to add files.")
+        val a = WebHost.activity ?: return error("Open Vogel to add files.")
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             when (what) {
                 "files" -> a.sbPickFiles { uris -> if (uris.isEmpty()) quick("get") { postLib(c) } else slow("import") { importFiles(c, uris) } }
@@ -257,7 +257,7 @@ object Soundboard {
             Plog.i("sb: added $n files, skipped $skipped")
             postLib(c)
             send(JSONObject().put("ev", "added").put("n", n).put("skipped", skipped))
-            if (failed > 0) error("PS app could not copy $failed of them. The phone may be short of space.")
+            if (failed > 0) error("Vogel could not copy $failed of them. The phone may be short of space.")
         } finally { jobs.decrementAndGet() }
     }
     /** A whole folder (and its subfolders, at most 4 deep with its own name), copied in. The grant is for this once. */
@@ -288,7 +288,7 @@ object Soundboard {
             Plog.i("sb: folder added $n files, skipped $skipped")
             postLib(c)
             send(JSONObject().put("ev", "added").put("n", n).put("skipped", skipped))
-            if (failed > 0) error("PS app could not copy $failed of them. The phone may be short of space.")
+            if (failed > 0) error("Vogel could not copy $failed of them. The phone may be short of space.")
         } finally { jobs.decrementAndGet() }
     }
 
@@ -297,7 +297,7 @@ object Soundboard {
         when (act) {
             "default" -> slow("move") { moveTo(c, null) }
             "choose" -> {
-                val a = WebHost.activity ?: return error("Open PS app to pick a folder.")
+                val a = WebHost.activity ?: return error("Open Vogel to pick a folder.")
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                     a.sbPickTree { tree -> if (tree == null) quick("get") { postLib(c) } else slow("move") { moveTo(c, tree) } }
                 }
@@ -320,7 +320,7 @@ object Soundboard {
                     error("Pick a folder that is not inside the current one."); postLib(c, from); return
                 }
                 if (runCatching { cr.takePersistableUriPermission(tree, RW) }.isFailure) {
-                    error("PS app could not keep access to that folder. Try another one."); postLib(c, from); return
+                    error("Vogel could not keep access to that folder. Try another one."); postLib(c, from); return
                 }
             }
             val dest: SbRoot = if (tree == null) FileRoot(defaultDir(c)) else SafRoot(cr, tree)
@@ -328,7 +328,7 @@ object Soundboard {
                 if (tree != null) runCatching { cr.releasePersistableUriPermission(tree, RW) }
                 error(text); postLib(c, from)
             }
-            if (!dest.ok()) return giveUp("PS app cannot write to that folder. Try another one.")
+            if (!dest.ok()) return giveUp("Vogel cannot write to that folder. Try another one.")
             if (!from.ok && from.root.custom) Plog.i("sb: the old folder cannot be reached, moving what is listed")
             val destFiles = dest.list(SbClock.DEPTH_MAX)
             val destIx = SbClock.parseIndex(dest.readIndex(), ownDefault = !dest.custom)
@@ -364,7 +364,7 @@ object Soundboard {
             } catch (e: Throwable) {
                 Plog.i("sb: move failed (${e.javaClass.simpleName}), the old place stays")
                 for (p in made) runCatching { dest.delete(p); dest.prune(SbClock.folderOf(p)) }
-                return giveUp("PS app could not move your Soundboard, so everything stays where it was.")
+                return giveUp("Vogel could not move your Soundboard, so everything stays where it was.")
             }
             progress(total, total, "")
             postLib(c)
@@ -398,7 +398,7 @@ object Soundboard {
         if (bytes == null || !SbClock.putOk(tmp, ext, off, have, bytes.size)) {
             if (SbClock.okId(tmp)) f.delete()
             Plog.i("sb: a squad piece was refused")
-            return error("PS app could not receive that sound. Only audio of 10 MB or less can come from the squad.")
+            return error("Vogel could not receive that sound. Only audio of 10 MB or less can come from the squad.")
         }
         FileOutputStream(f, off != 0L).use { it.write(bytes) }
         if (!m.optBoolean("last")) return
@@ -408,7 +408,7 @@ object Soundboard {
     /** The last piece arrived: the sound lands in "From your squad" (after any move or import still running). */
     private fun land(c: Context, f: File, name: String, ext: String) {
         try {
-            if (!f.isFile || f.length() == 0L) return error("PS app could not receive that sound.")
+            if (!f.isFile || f.length() == 0L) return error("Vogel could not receive that sound.")
             jobs.incrementAndGet()
             try {
                 val names = root(c).names(SbClock.SQUAD).toMutableSet()
@@ -420,7 +420,7 @@ object Soundboard {
             postLib(c)
         } catch (e: Throwable) {
             Plog.i("sb: squad sound not kept (${e.javaClass.simpleName})")
-            error("PS app could not keep that sound on this phone.")
+            error("Vogel could not keep that sound on this phone.")
         } finally { f.delete() }
     }
 
@@ -696,7 +696,7 @@ interface SbRoot {
 class FileRoot(private val dir: File) : SbRoot {
     companion object { const val KEY = "default" }
     override val key = KEY
-    override val label = "PS app on this phone"
+    override val label = "Vogel on this phone"
     override val custom = false
     private val parts = ArrayList<File>()
     private fun f(rel: String) = File(dir, rel)

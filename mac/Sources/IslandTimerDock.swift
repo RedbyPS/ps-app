@@ -319,6 +319,8 @@ struct ClockMouse: NSViewRepresentable {
   var onRight: ((NSEvent, NSView) -> Void)? = nil
   var onPress: ((NSEvent) -> Void)? = nil
   var onHover: ((Bool) -> Void)? = nil
+  /// PS 1.91: the wheel or two fingers over it (the End day card's snooze length). Without it, scrolling passes on as before.
+  var onScroll: ((NSEvent) -> Void)? = nil
   final class V: NSView {
     var owner: ClockMouse?
     private var down: NSPoint?
@@ -341,6 +343,7 @@ struct ClockMouse: NSViewRepresentable {
       if hypot(m.x - d.x, m.y - d.y) < IslandClockCore.dragStart { owner?.onLeft?() }
     }
     override func rightMouseDown(with e: NSEvent) { if let r = owner?.onRight { r(e, self) } else { super.rightMouseDown(with: e) } }
+    override func scrollWheel(with e: NSEvent) { if let s = owner?.onScroll { s(e) } else { super.scrollWheel(with: e) } }
   }
   func makeNSView(context: Context) -> V { let v = V(); v.owner = self; return v }
   func updateNSView(_ v: V, context: Context) { v.owner = self }

@@ -176,7 +176,7 @@ export async function rewindAddMoney(list: unknown) {
 /** Delete my Rewind data: every Rewind record goes, and nothing from before now is collected again. */
 export async function deleteRewind(): Promise<number> {
   const s = vaultStore.get();
-  if (s.status !== "unlocked" || s.role !== "owner") throw new Error("Open PS first.");
+  if (s.status !== "unlocked" || s.role !== "owner") throw new Error("Open Vogel first.");
   deleting = true;
   deltas.clear();
   try {

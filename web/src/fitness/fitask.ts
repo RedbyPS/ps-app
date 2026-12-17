@@ -14,6 +14,9 @@ export function askFitness(tab: FitAskTab, o: { docked?: boolean; phone?: boolea
   if (o.phone) fitPop.open();
   else window.dispatchEvent(new CustomEvent("ps-fitness-open", { detail: { docked: !!o.docked } }));
 }
+/** PS 1.91 Vogel Intelligence: the Mac opens Gym in the Tab list after a Yes on a gym suggestion (ps-mac IntelCard.swift). Only
+ *  opens the screen; nothing is logged or started. */
+if (typeof window !== "undefined") (window as unknown as { __psOpenGym?: () => void }).__psOpenGym = () => askFitness("gym");
 /** The tab asked for, once (FitnessApp's first tab). */
 export function takeFitTab(): FitAskTab | null { const t = wanted; wanted = null; return t; }
 /** While Fitness is open: switch when asked again. */

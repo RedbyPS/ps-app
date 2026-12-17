@@ -21,6 +21,7 @@ import * as C from "../src/core/crypto.ts";
 import { RED_PROJECT_URL } from "../src/core/project.ts";
 import { addKept, distinctCopies, olderBase, readKept, takeKept } from "../src/core/keptout.ts";
 import { joinTimes, splitTimes, stampEdit } from "../src/core/fieldtimes.ts";
+import * as TE from "../src/core/timeest.ts";
 
 const here = new URL("..", import.meta.url).pathname;
 const root = process.env.KEEP_ROOT ? process.env.KEEP_ROOT.replace(/\/?$/, "/") : here;
@@ -31,6 +32,9 @@ async function bundle(tree: string, mode: "ps" | "gos") {
   const { outputFiles } = await build({ absWorkingDir: tree, nodePaths: [here + "node_modules"], stdin: { resolveDir: tree, contents: `
     export * as vault from "./src/core/vault";
     export { addTodo, updateTodo, setTodoDone, deleteTodo } from "./src/core/actions";
+    export { recoverTime, timeIdle } from "./src/core/timesave";
+    export { setFeatureContext } from "./src/core/features";
+    ${existsSync(tree + "src/core/widgetenv.ts") ? 'export * as widget from "./src/core/widgetenv";' : ""}
   ` }, bundle: true, format: "cjs", platform: "browser", write: false, logLevel: "silent", jsx: "automatic",
     loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
     define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ MODE: mode, DEV: false, BASE_URL: "/client/", VITE_SUPABASE_URL: RED_PROJECT_URL, VITE_SUPABASE_KEY: KEY }),
@@ -131,7 +135,13 @@ async function account(user: string): Promise<Account> {
 type Rec = { id: string; workspace_id: null; author_id: string; ct: string; deleted: boolean; updated_at: string };
 /** The fictional project: GoTrue sign in, records with the 001/025 rules (author only, server times), the probe. */
 function project(accounts: Account[]) {
-  const s = { records: new Map<string, Rec>(), tokens: new Map<string, string>(), tick: 0, refuse: new Set<string>(),
+  const s = { records: new Map<string, Rec>(), tokens: new Map<string, string>(), tick: 0, refuse: new Set<string>(), down: false,
+    /** PS 1.91 round 3: the role vault_role answers, the inbox's probe stamp, and how the inbox read fails (if it does). */
+    role: "owner", inboxTick: 0, inboxFault: null as null | "network" | "login" | "server", probeFault: false,
+    /** Closeout (6): sealed inbox items, a hook when the inbox list is read, uploads that fail on the network (a count), and a
+     *  record whose read by id fails on the network. */
+    inbox: [] as { id: string; source: string; sealed: string; created_at: string }[], onInbox: null as null | (() => void),
+    failWrite: 0, failRead: null as null | string, probeGate: null as null | Promise<void>,
     log: [] as { path: string; method: string; user: string | null; status: number; ids?: string[] }[] };
   const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const b64u = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -140,7 +150,7 @@ function project(accounts: Account[]) {
   const stamp = () => new Date(BASE + clock + ++s.tick).toISOString();
   function fetchFor(net: { onLine: boolean }) {
     return async (input: string | URL, init: RequestInit = {}): Promise<Response> => {
-      if (!net.onLine) throw new TypeError("Load failed");
+      if (!net.onLine || s.down) throw new TypeError("Load failed");   // s.down: the server cannot be reached though this device says online
       const url = new URL(String(input));
       const method = (init.method || "GET").toUpperCase();
       const h = new Headers(init.headers);
@@ -160,16 +170,29 @@ function project(accounts: Account[]) {
       if (path.startsWith("/auth/v1/")) return done(json(204, null));
       if (path.startsWith("/functions/v1/")) return done(json(200, { ok: true }));
       if (!path.startsWith("/rest/v1/")) return done(json(404, {}));
+      if (path === "/rest/v1/records" && (init.method || "GET").toUpperCase() !== "GET" && s.failWrite > 0) { s.failWrite--; throw new TypeError("Load failed"); }
+      if (path === "/rest/v1/records" && (init.method || "GET").toUpperCase() === "GET" && s.failRead && (url.searchParams.get("id") || "").includes(s.failRead)) { s.log.push({ path: url.pathname, method: "GET", user: null, status: -1 }); throw new TypeError("Load failed"); }
       const table = path.slice("/rest/v1/".length);
       if (!user) return done(json(401, { code: "42501", details: null, hint: null, message: `permission denied for table ${table}` }));
       const single = (h.get("Accept") || "").includes("vnd.pgrst.object");
       const out = (rows: unknown[], ids?: string[]) => done(single ? (rows.length ? json(200, rows[0]) : json(406, { code: "PGRST116", message: "no rows" })) : json(200, rows), ids);
       const inIds = () => (url.searchParams.get("id") || "").replace(/^in\.\(|\)$/g, "").split(",").map((x) => x.replace(/^"|"$/g, "")).filter(Boolean);
       const mine = () => [...s.records.values()].filter((r) => r.author_id === user).sort((a, b) => a.updated_at.localeCompare(b.updated_at) || a.id.localeCompare(b.id));
-      if (table === "rpc/vault_probe") { const l = mine(); const r = l.length ? l[l.length - 1].updated_at : null; return done(json(200, { r, rfp: `${l.length}:${l.map((x) => x.updated_at).join("").length}:${r}`, i: "0", k: "0" })); }
-      if (table === "rpc/vault_role") return done(json(200, "owner"));   // an owner who is not the developer: no Realtime channel
+      if (table === "rpc/vault_probe" && s.probeGate) await s.probeGate;   // closeout: the probe's answer held back
+      if (table === "rpc/vault_probe" && s.probeFault) return done(json(500, { code: "XX000", details: null, hint: null, message: "fixture: the probe failed" }));
+      if (table === "rpc/vault_probe") { const l = mine(); const r = l.length ? l[l.length - 1].updated_at : null; return done(json(200, { r, rfp: `${l.length}:${l.map((x) => x.updated_at).join("").length}:${r}`, i: String(s.inboxTick), k: "0" })); }
+      if (table === "rpc/vault_role") return done(json(200, s.role));   // "owner": not the developer, no Realtime channel (round 3: "red" reads the inbox)
+      if (table === "inbox" && s.inboxFault === "network") throw new TypeError("Load failed");   // the upstream goes during the inbox read
+      if (table === "inbox" && s.inboxFault === "login") return done(json(401, { code: "PGRST301", details: null, hint: null, message: "JWT expired" }));
+      if (table === "inbox" && s.inboxFault === "server") return done(json(500, { code: "XX000", details: null, hint: null, message: "fixture: the inbox could not be read" }));
       if (table.startsWith("rpc/")) return done(json(200, null));
       if (table === "user_keys") { const k = accounts.find((a) => a.user === user)!.keys; return out(method === "GET" ? [k] : []); }
+      if (table === "inbox") {
+        const idq = url.searchParams.get("id") || "";
+        if (method === "DELETE") { const ids = idq.startsWith("eq.") ? [idq.slice(3)] : inIds(); s.inbox = s.inbox.filter((x) => !ids.includes(x.id)); return done(json(204, null)); }
+        if (!idq) { s.onInbox?.(); return out(s.inbox.map(({ id, source, created_at }) => ({ id, source, created_at }))); }
+        const want = inIds(); return out(s.inbox.filter((x) => want.includes(x.id)));
+      }
       if (table !== "records") return out([]);
       // PostgREST: an update with filters (PS 1.89 review 2 High 1, core/vault.ts flush: a copy is replaced only while the
       // server still holds the copy it was merged with). Only rows matching every filter change; the answer lists them.
@@ -690,6 +713,409 @@ await check("Astra fix2 Medium 1: a Forget whose transaction fails leaves the va
     });
   }
 }
+
+// ---------- PS 1.91 Gate 2 r1 (review 4): a guarded background write (the suggestions' recorder, PutOptions.drop) ----------
+{
+  const runsRec = (key: string) => ({ t: "runs", v: 1, mo: "2026-03", at: BASE, r: { [key]: { id: "fixtask", n: "Fictional run " + key, s: BASE - 60_000, f: BASE, m: 1, sp: [[BASE - 60_000, BASE]], by: "t", tk: "t", d: "2026-03-02", wd: 1 } }, b: {} });
+  const shown = (d: Device, id: string) => d.v.vaultStore.get().docs.get(id)?.data as { r?: Record<string, unknown> } | undefined;
+  const until = async (f: () => boolean) => { for (let i = 0; i < 400 && !f(); i++) await held(wait(5)); };
+  /** The page's own Error (another realm: instanceof does not apply). */
+  const refused = (x: unknown) => !!x && typeof x === "object" && /Vault changed/.test(String((x as { message?: unknown }).message));
+
+  await check("1.91 r1 review 4: a guarded recorder write still sealing at Sign out and forget is cancelled: never kept, never sent at the next sign in", async () => {
+    const { p, mac, stop } = await pair();
+    mac.offline();
+    const id = crypto.randomUUID();
+    const gate = mac.sealGate();
+    const saving = held(mac.v.put("ttime", runsRec("late"), { id, ws: null, expectedAccount: A.user, current: () => true, drop: true }) as Promise<string>).catch((e: Error) => e);
+    await until(gate.caught);
+    assert.ok(gate.caught(), "the write is sealing");
+    const ticking = setInterval(() => { clock += 500; }, 20);
+    await held(mac.v.signOutAndForget()).finally(() => clearInterval(ticking));
+    gate.release();
+    const r = await saving;
+    assert.ok(refused(r), "the guarded write is refused");
+    await held(wait(50));
+    assert.equal(onDisk(mac, A, id), false, "nothing of it is kept for later");
+    mac.net.onLine = true;
+    await held(mac.open(A)); await settle(mac);
+    assert.equal(p.s.records.has(id), false, "never sent");
+    assert.equal(mac.v.vaultStore.get().docs.has(id), false);
+    stop();
+  });
+
+  await check("1.91 r1 review 4: a guarded write refused while sealing (the setting turned off) takes back the copy it showed; an ordinary write still goes", async () => {
+    const { p, mac, stop } = await pair();
+    mac.offline();
+    let on = true;
+    const guard = { expectedAccount: A.user, current: () => on, drop: true };
+    // A record already there, then a guarded change of it that is cancelled on its way: the record shows its earlier copy again.
+    const id = crypto.randomUUID();
+    await mac.v.put("ttime", runsRec("first"), { id, ws: null, ...guard });
+    const before = mac.v.vaultStore.get().docs.get(id);
+    const gate = mac.sealGate();
+    const saving = held(mac.v.put("ttime", runsRec("cancelled"), { id, ws: null, ...guard }) as Promise<string>).catch((e: Error) => e);
+    await until(gate.caught);
+    assert.ok(shown(mac, id)?.r?.cancelled, "shown at once (optimistic)");
+    on = false;
+    gate.release();
+    assert.ok(refused(await saving));
+    assert.equal(mac.v.vaultStore.get().docs.get(id), before, "the earlier copy is shown again");
+    // A record new here: it goes from the screen.
+    const id2 = crypto.randomUUID();
+    on = true;
+    const gate2 = mac.sealGate();
+    const saving2 = held(mac.v.put("ttime", runsRec("new"), { id: id2, ws: null, ...guard }) as Promise<string>).catch((e: Error) => e);
+    await until(gate2.caught);
+    on = false;
+    gate2.release();
+    assert.ok(refused(await saving2));
+    assert.equal(mac.v.vaultStore.get().docs.has(id2), false, "gone from the screen");
+    // The next guarded write (the setting on again) builds on what is shown: the cancelled run never comes back.
+    on = true;
+    await mac.v.put("ttime", { ...runsRec("first"), r: { ...(shown(mac, id)!.r ?? {}), ...runsRec("later").r } }, { id, ws: null, ...guard });
+    assert.equal(shown(mac, id)?.r?.cancelled, undefined);
+    // An ordinary edit made the same way is not cancelled by any of this.
+    const t = await mac.page.addTodo({ title: "Fictional ordinary edit", type: "once", due: null });
+    mac.net.onLine = true;
+    await settle(mac);
+    assert.ok(p.s.records.has(t), "the ordinary edit went up");
+    assert.equal(p.s.records.has(id2), false);
+    const sent = await C.decryptJson<{ data: { r: Record<string, unknown> } }>(A.vk, p.s.records.get(id)!.ct, C.aad.record(id, null));
+    assert.deepEqual(Object.keys(sent.data.r).sort(), ["first", "later"], "the cancelled run never went up");
+    stop();
+  });
+
+  await check("1.91 r1 review 4: the copy is put back only while the cancelled write still owns it (a later edit of the record stays)", async () => {
+    const { mac, stop } = await pair();
+    mac.offline();
+    let on = true;
+    const id = crypto.randomUUID();
+    const gate = mac.sealGate();
+    const saving = held(mac.v.put("ttime", runsRec("cancelled"), { id, ws: null, expectedAccount: A.user, current: () => on, drop: true }) as Promise<string>).catch((e: Error) => e);
+    await until(gate.caught);
+    const later = held(mac.v.put("ttime", runsRec("later"), { id, ws: null }) as Promise<string>);   // shown at once, waits its turn
+    assert.ok(shown(mac, id)?.r?.later);
+    on = false;
+    gate.release();
+    assert.ok(refused(await saving));
+    await later;
+    assert.ok(shown(mac, id)?.r?.later, "the later edit is what is shown");
+    stop();
+  });
+
+  await check("1.91 r1 review 4: a guarded removal refused while sealing puts the record back on the screen", async () => {
+    const { mac, stop } = await pair();
+    mac.offline();
+    let on = true;
+    const id = crypto.randomUUID();
+    await mac.v.put("ttime", runsRec("kept"), { id, ws: null, expectedAccount: A.user, current: () => on, drop: true });
+    const gate = mac.sealGate();
+    const removing = held(mac.v.remove(id, A.user, () => on, true) as Promise<void>).catch((e: Error) => e);
+    await until(gate.caught);
+    assert.equal(mac.v.vaultStore.get().docs.has(id), false, "gone at once (optimistic)");
+    on = false;
+    gate.release();
+    assert.ok(refused(await removing));
+    assert.ok(shown(mac, id)?.r?.kept, "back on the screen");
+    stop();
+  });
+}
+// ---------- PS 1.91 round 2 review (8): the widget connector follows the vault's own link, not the system's network flag ----------
+await check("1.91 r2 (8): a failed download or login closes the widget connector while the system still says online; only a confirming download opens it", async () => {
+  const p = project([A]);
+  const mac = await device("Mac", "ps", p);
+  await mac.open(A); await settle(mac);
+  const W = mac.page.widget;
+  await held(W.setWidgetConfNow({ on: true, relay: true, local: true }));
+  const open = () => W.connectorAccount(), doors = () => { const d = W.widgetDoorState(); return [d.relay, d.local]; };
+  assert.equal(open(), A.user, "synced: open");
+  assert.deepEqual(doors(), [true, true], "both ways in open");
+  // The upstream goes, the Wi-Fi stays: the system still says online.
+  p.s.down = true;
+  await held(mac.v.sync());
+  assert.equal(mac.net.onLine, true);
+  assert.equal(open(), null, "the download failed: closed");
+  assert.deepEqual(doors(), [false, false], "both ways in closed");
+  p.s.down = false;
+  assert.equal(open(), null, "the server is back but nothing confirmed the account yet: still closed");
+  await held(mac.v.sync());
+  assert.equal(open(), A.user, "a download that worked confirms it again");
+  // The server stops taking this login (signed out on the server): the next download fails and closes it.
+  p.s.tokens.clear();
+  await held(mac.v.sync());
+  assert.equal(open(), null, "the login failed: closed");
+  assert.deepEqual(doors(), [false, false]);
+  mac.kill();
+});
+await check("1.91 r2 (8): back online, the connector waits for a confirming download", async () => {
+  const p = project([A]);
+  const mac = await device("Mac", "ps", p);
+  await mac.open(A); await settle(mac);
+  const W = mac.page.widget;
+  assert.equal(W.connectorAccount(), A.user);
+  mac.offline();
+  assert.equal(W.connectorAccount(), null, "offline: closed");
+  mac.net.onLine = true;   // the system says online again, no download has run
+  assert.equal(W.connectorAccount(), null, "not confirmed yet");
+  await held(mac.v.sync());
+  assert.equal(W.connectorAccount(), A.user, "confirmed again");
+  mac.kill();
+});
+
+// ---------- PS 1.91 round 3 review (6): no part of a download that failed may confirm the account ----------
+await check("1.91 r3 (6): the account and records come down but the inbox read fails: the connector stays closed until a download with no failure", async () => {
+  const p = project([A]);
+  p.s.role = "red";   // the developer's account reads the sealed inbox on every download that sees it moved
+  const mac = await device("Mac", "ps", p);
+  await mac.open(A); await settle(mac);
+  assert.equal(mac.v.vaultStore.get().red, true, "the inbox is read on this account");
+  const W = mac.page.widget;
+  await held(W.setWidgetConfNow({ on: true, relay: true, local: true }));
+  p.s.inboxTick++; await held(mac.v.sync());
+  assert.equal(W.connectorAccount(), A.user, "a download with no failure: open");
+  for (const fault of ["network", "login", "server"] as const) {
+    p.s.inboxFault = fault; p.s.inboxTick++;
+    await held(mac.v.sync());
+    assert.equal(mac.net.onLine, true, "the system still says online");
+    assert.equal(W.connectorAccount(), null, `${fault}: closed`);
+    const d = W.widgetDoorState();
+    assert.deepEqual([d.relay, d.local], [false, false], `${fault}: both ways in closed`);
+    if (fault === "network") assert.equal(mac.v.vaultStore.get().syncError, "Offline. Showing your saved copy.", "the existing words");
+    p.s.inboxFault = null;
+    assert.equal(W.connectorAccount(), null, `${fault}: still closed before the next download`);
+    await held(mac.v.sync());   // the inbox is read again (marked for retry) and now works
+    assert.equal(W.connectorAccount(), A.user, `${fault}: a download with no failure opens it again`);
+  }
+  // The first step (the probe) fails for another reason: every step then runs and works, yet nothing is confirmed.
+  p.s.probeFault = true;
+  await held(mac.v.sync());
+  assert.equal(W.connectorAccount(), null, "probe failed: closed");
+  p.s.probeFault = false;
+  await held(mac.v.sync());
+  assert.equal(W.connectorAccount(), A.user);
+  mac.kill();
+});
+
+// ---------- PS 1.91 closeout (6): a read that fails inside an upload the pull awaits reaches that pull ----------
+await check("1.91 closeout (6): the conflict read of an upload inside the inbox step fails on the network: no confirmation, both ways in closed until a later clean pull", async () => {
+  const p = project([A]);
+  p.s.role = "red";   // the developer's account: the inbox (here a Fireflies item, whose step uploads) is read
+  const mac = await device("Mac", "ps", p), phone = await device("phone", "gos", p);
+  await mac.open(A); await settle(mac);
+  const W = mac.page.widget;
+  await held(W.setWidgetConfNow({ on: true, relay: true, local: true }));
+  const x = await mac.page.addTodo({ title: "Fictional shared task", type: "once", due: null }); step();
+  await settle(mac);
+  await phone.open(A); await settle(phone);
+  // The phone's edit of the task, held back on the server until the Mac's pull is inside its inbox step.
+  const v1 = structuredClone(p.s.records.get(x)!);
+  await held(phone.page.updateTodo(x, { title: "Fictional edit from the phone" })); step();
+  await settle(phone);
+  const v2 = structuredClone(p.s.records.get(x)!);
+  p.s.records.set(x, v1);
+  p.s.inboxTick++; await held(mac.v.sync());
+  assert.equal(W.connectorAccount(), A.user, "a clean pull: open");
+  // The next pull: the account and records come down cleanly. As the inbox is read, the phone's edit lands on the server and
+  // reading that record starts failing on the network, and the Mac edits the task (on the copy it holds). The inbox's Fireflies
+  // item then uploads (its meeting and the Mac's edit); the edit is stopped by the newer copy, and the read that settles it fails.
+  p.s.inbox = [{ id: "ff-inbox-1", source: "fireflies", sealed: await C.sealTo(A.keys.public_key as string, { id: "ff-fixture-1", title: "Fictional meeting", date: new Date(BASE).toISOString(), actionItems: "", participants: [] }), created_at: new Date(BASE).toISOString() }];
+  p.s.onInbox = () => { p.s.onInbox = null; p.s.records.set(x, v2); p.s.failRead = x; void mac.page.updateTodo(x, { title: "Fictional edit from the Mac" }); };
+  p.s.inboxTick++;
+  const from = p.s.log.length;
+  await held(mac.v.sync());
+  assert.ok(p.s.log.slice(from).some((l) => l.status === -1), "the conflict read failed during that pull");
+  assert.equal(p.s.inbox.length, 0, "the inbox step ran (its meeting was saved and the item cleared)");
+  assert.equal(mac.net.onLine, true, "the system still says online");
+  assert.equal(W.connectorAccount(), null, "the failed read reached the pull: not confirmed");
+  const d = W.widgetDoorState();
+  assert.deepEqual([d.relay, d.local], [false, false], "both ways in closed");
+  // The read works again: a later pull with no failure opens it.
+  p.s.failRead = null;
+  await held(mac.v.sync());
+  await held(mac.v.sync());
+  assert.equal(W.connectorAccount(), A.user, "a later pull with no failure: open");
+  mac.kill(); phone.kill();
+});
+
+await check("1.91 closeout (6): an upload fails on the network while the pull waits for its probe: that failure is not erased, the pull confirms nothing", async () => {
+  const p = project([A]);
+  const mac = await device("Mac", "ps", p);
+  await mac.open(A); await settle(mac);
+  const W = mac.page.widget;
+  await held(W.setWidgetConfNow({ on: true, relay: true, local: true }));
+  await held(mac.v.sync());
+  assert.equal(W.connectorAccount(), A.user, "a clean pull: open");
+  let release = () => {};
+  p.s.probeGate = new Promise<void>((r) => { release = r; });
+  const syncing = mac.v.sync();   // its probe waits
+  await held(wait(100));
+  p.s.failWrite = 1;   // an upload that overlaps the pull fails on the network
+  await held(mac.page.addTodo({ title: "Fictional task saved meanwhile", type: "once", due: null })); step();
+  await held(wait(700));   // past the send's debounce: the upload ran and failed
+  assert.equal(p.s.failWrite, 0, "the upload was tried and failed");
+  p.s.probeGate = null; release();
+  await held(syncing);
+  assert.equal(W.connectorAccount(), null, "the overlapping failure counts for that pull");
+  await held(mac.v.sync());
+  assert.equal(W.connectorAccount(), A.user, "a later pull with no failure: open");
+  mac.kill();
+});
+
+// ---------- PS 1.91 round 3 review (7): a folded duplicate settings record is removed only as the copy that was checked ----------
+await check("1.91 r3 (7): another device revokes a key on the duplicate settings record after it was checked: the removal is dropped, the revocation stays", async () => {
+  const p = project([A]);
+  const a = await device("Mac A", "ps", p), b = await device("Mac B", "ps", p);
+  await a.open(A); await settle(a);
+  const KEY_HASH = "ab".repeat(32), OTHER_HASH = "cd".repeat(32);
+  const cred = (hash: string, id: string) => ({ id, via: "local", hash, account: A.user, made: BASE, tail: "abcd" });
+  const conf = (x: Record<string, unknown> = {}) => ({ on: true, relay: false, local: true, lists: ["main"], fields: ["title"], addInbox: false, markDone: false, room: null, creds: [cred(KEY_HASH, "0000aaaa"), cred(OTHER_HASH, "0000bbbb")], ...x });
+  const KEPT = "00000000-0000-4000-8000-000000000001", EXTRA = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+  await held(a.v.put("settings", { widgetConn: conf() }, { id: KEPT, ws: null })); step();
+  await held(a.v.put("settings", { widgetConn: conf() }, { id: EXTRA, ws: null })); step();
+  await settle(a);
+  await b.open(A); await settle(b);
+  // A folds the two (offline: its removal waits to go up). Both copies allow the key, so the check passes.
+  a.offline();
+  await held(a.page.widget.setWidgetConfNow({ addInbox: true })); step();
+  assert.equal(a.v.vaultStore.get().docs.has(EXTRA), false, "A removed the duplicate here");
+  // B, still holding the duplicate, revokes the key on it, and that reaches the server first.
+  const extraB = b.v.vaultStore.get().docs.get(EXTRA).data;
+  await held(b.v.put("settings", { ...extraB, widgetConn: { ...extraB.widgetConn, creds: [cred(OTHER_HASH, "0000bbbb")], revoked: [{ hash: KEY_HASH, made: BASE }] } }, { id: EXTRA, ws: null })); step();
+  await settle(b);
+  // A comes back.
+  await a.online(); await settle(a);
+  const server = p.s.records.get(EXTRA);
+  assert.ok(server && !server.deleted, "the duplicate with the revocation is still on the server");
+  assert.ok(!a.page.widget.widgetConfNow().creds.some((c: { hash: string }) => c.hash === KEY_HASH), "A: the revoked key is not valid");
+  // The next save on A folds the revocation into the kept record, and only then removes the duplicate (as that copy).
+  await held(a.page.widget.setWidgetConfNow({ addInbox: false })); step();
+  await settle(a);
+  const kept = a.v.vaultStore.get().docs.get(KEPT).data.widgetConn;
+  assert.ok(kept.revoked.some((r: { hash: string }) => r.hash === KEY_HASH), "the kept record carries the revocation");
+  assert.ok(p.s.records.get(EXTRA)?.deleted, "now the duplicate is removed");
+  await settle(b);
+  assert.ok(!b.page.widget.widgetConfNow().creds.some((c: { hash: string }) => c.hash === KEY_HASH), "B: still revoked");
+  a.kill(); b.kill();
+});
+
+// ---------- PS 1.91 Gate 2 r2 (review 7): a removal of one version only (remove `seen`) ----------
+{
+  const month = (key: string, m: number) => ({ t: "month", v: 1, mo: "2026-03", at: BASE, r: { [key]: { n: "Fictional finish " + key, m, e: 0, at: BASE } } });
+  const until = async (f: () => boolean) => { for (let i = 0; i < 400 && !f(); i++) await held(wait(5)); };
+  const refused = (x: unknown) => !!x && typeof x === "object" && /changed/.test(String((x as { message?: unknown }).message));
+
+  await check("1.91 r2 review 7: a copy that another device changed while its removal was sealing is kept (here and on the server), and shows the new version", async () => {
+    const { p, mac, phone, stop } = await pair();
+    const id = crypto.randomUUID();
+    await mac.v.put("ttime", month("a", 30), { id, ws: null });
+    await settle(mac); await settle(phone);
+    assert.ok(phone.v.vaultStore.get().docs.has(id), "the phone has the copy")
+    const seen = mac.v.vaultStore.get().docs.get(id)!.data;
+    // The phone adds a finish to that copy; the Mac's download of it is on its way when the Mac's removal of the copy starts.
+    await phone.v.put("ttime", { ...month("a", 30), r: { ...month("a", 30).r, ...month("b", 12).r } }, { id, ws: null });
+    await settle(phone);
+    const gate = mac.sealGate();
+    const pulling = held(mac.v.sync());
+    const removing = held(mac.v.remove(id, A.user, () => true, false, seen) as Promise<void>).catch((e: Error) => e);
+    await until(gate.caught);
+    await held(wait(300));   // the download lands while the removal is sealing
+    gate.release();
+    await pulling;
+    await removing;   // refused at its seal, or admitted and then dropped against the server's version: either way the version stays
+    await settle(mac); await settle(phone);
+    assert.equal(p.s.records.get(id)?.deleted, false, "never deleted on the server");
+    const shown = mac.v.vaultStore.get().docs.get(id)?.data as { r: Record<string, unknown> } | undefined;
+    assert.deepEqual(Object.keys(shown?.r ?? {}).sort(), ["a", "b"], "the Mac shows the phone's version");
+    stop();
+  });
+
+  await check("1.91 r2 review 7: a removal of one version made offline, then another device's version on the server: the removal is dropped at the next sync, also after a restart", async () => {
+    const { p, mac, phone, stop } = await pair();
+    const id = crypto.randomUUID();
+    await mac.v.put("ttime", month("a", 30), { id, ws: null });
+    await settle(mac); await settle(phone);
+    mac.offline();
+    await mac.v.remove(id, A.user, () => true, false, mac.v.vaultStore.get().docs.get(id)!.data);
+    assert.equal(mac.v.vaultStore.get().docs.has(id), false, "removed here");
+    await held(wait(500));
+    await phone.v.put("ttime", { ...month("a", 30), r: { ...month("a", 30).r, ...month("b", 12).r } }, { id, ws: null });
+    await settle(phone);
+    // A restart of the Mac in between: the removal waits on its disk, its "one version" mark read again from its sealed copy.
+    mac.kill();
+    const again = await device("Mac again", "ps", p, mac.idb);
+    await held(again.open(A)); await settle(again);
+    assert.equal(p.s.records.get(id)?.deleted, false, "never deleted on the server");
+    assert.deepEqual(Object.keys((again.v.vaultStore.get().docs.get(id)?.data as { r: object } | undefined)?.r ?? {}).sort(), ["a", "b"]);
+    again.kill(); phone.kill(); void stop;
+  });
+
+  await check("1.91 r2 review 7: an unchanged copy is removed as before (and a version already changed here is never removed)", async () => {
+    const { p, mac, stop } = await pair();
+    const id = crypto.randomUUID(), id2 = crypto.randomUUID();
+    await mac.v.put("ttime", month("a", 30), { id, ws: null });
+    await mac.v.put("ttime", month("c", 5), { id: id2, ws: null });
+    await settle(mac);
+    await mac.v.remove(id, A.user, () => true, false, mac.v.vaultStore.get().docs.get(id)!.data);
+    const old = mac.v.vaultStore.get().docs.get(id2)!.data;
+    await mac.v.put("ttime", month("d", 9), { id: id2, ws: null });
+    assert.ok(refused(await mac.v.remove(id2, A.user, () => true, false, old).catch((e: Error) => e)));
+    await settle(mac);
+    assert.equal(p.s.records.get(id)?.deleted, true);
+    assert.equal(p.s.records.get(id2)?.deleted, false);
+    stop();
+  });
+}
+
+// ---------- PS 1.91 retest 2 (item 5): the correction mark's save never lets a stale live copy over a newer one ----------
+await check("1.91 retest2 item 5: while the correction mark is saved, another device's newer live record arrives through the real pull; the late span is taken in once and that record's interval survives (here, on the server, after a restart)", async () => {
+  const { p, mac, phone, stop } = await pair();
+  if (typeof mac.page.recoverTime !== "function") throw new Error("this build has no Time spent recovery");
+  // Time spent is switched on for this device only at the recovery below (until then nothing of it runs on either device).
+  const MIN = 60_000, t1 = BASE - 2 * 3_600_000, liveId = TE.teRecId(A.user, "live"), mo = "2026-03", key = TE.doneKey("aaaa1111-0000-4000-8000-00000000a001", t1);
+  const id = "aaaa1111-0000-4000-8000-00000000a001";
+  // A finish of 30 minutes that another device has already corrected (the month holds rc and the late span's start), and the late
+  // span itself still on this device's live record.
+  const own = TE.consumeFinish(TE.stopClock(TE.startClock(TE.emptyLive(), id, "Fictional report", t1 - 30 * MIN)!, id, t1)!, id, t1, []);
+  const late: [number, number] = [t1 - 25 * MIN, t1 - 15 * MIN];
+  const live = TE.mergeLive(own, { ...TE.emptyLive(t1), run: { [id]: { n: "Fictional report", sp: [late] } } });
+  assert.deepEqual(TE.lateSpans(live, id), [late]);
+  const fin = own.fin![id];
+  await mac.v.put("todo", { title: "Fictional report", type: "daily", done: true, doneAt: new Date(t1).toISOString(), order: 0 }, { id, ws: null });
+  await mac.v.put("ttime", TE.putDone(null, mo, key, { n: "Fictional report", m: 30, e: 0, at: t1, w: fin.w, c: 0, ss: [t1 - 30 * MIN, late[0]], rc: 1 }), { id: TE.teRecId(A.user, mo), ws: null });
+  await mac.v.put("ttime", live, { id: liveId, ws: null });
+  await settle(mac); await settle(phone);
+  // The other device's newer live record: another task's stopped interval, uploaded.
+  const b2: [number, number] = [BASE - 50 * MIN, BASE - 30 * MIN];
+  const onPhone = phone.v.vaultStore.get().docs.get(liveId)!.data;
+  await phone.v.put("ttime", TE.mergeLive(TE.cleanLive(onPhone), { ...TE.emptyLive(BASE), run: { b2: { n: "Fictional other", sp: [b2] } } }), { id: liveId, ws: null });
+  await settle(phone);
+  // This device's recovery: the correction mark's save is held while the pull downloads that record.
+  mac.page.setFeatureContext("red", { "time-estimates": true });
+  const gate = mac.sealGate();
+  const rec = held(mac.page.recoverTime() as Promise<void>);
+  for (let i = 0; i < 400 && !gate.caught(); i++) await held(wait(5));
+  assert.ok(gate.caught(), "the mark's save is sealing");
+  await held(Promise.race([mac.v.sync(), wait(3000)]));
+  assert.ok(TE.cleanLive(mac.v.vaultStore.get().docs.get(liveId)!.data).run.b2, "the pull published the newer record here");
+  gate.release();
+  await rec; await held(mac.page.timeIdle()); await settle(mac); await settle(phone);
+  // The app opened again on this device.
+  mac.kill();
+  const again = await device("Mac again", "ps", p, mac.idb);
+  again.page.setFeatureContext("red", { "time-estimates": true });
+  await held(again.open(A)); await settle(again);
+  const after = TE.cleanLive(again.v.vaultStore.get().docs.get(liveId)!.data);
+  assert.equal(JSON.stringify(after.run.b2?.sp), JSON.stringify([b2]), "the other device's interval survives");   // (the page's own arrays: compared as data)
+  assert.equal(TE.lateSpans(after, id).length, 0, "the late span is taken in");
+  assert.equal(after.run[id], undefined);
+  assert.ok(after.fin?.[id]?.sp.some(([s0]) => s0 === late[0]), "once, into that finish");
+  const fixDoc = [...again.v.vaultStore.get().docs.values()].find((d: any) => d.kind === "ttime" && d.data?.t === "fix") as any;
+  assert.ok(fixDoc && TE.cleanTFix(fixDoc.data)!.r[key], "the correction mark survives");
+  const sent = await C.decryptJson<{ data: unknown }>(A.vk, p.s.records.get(liveId)!.ct, C.aad.record(liveId, null));
+  assert.ok(TE.cleanLive(sent.data).run.b2, "and on the server");
+  again.kill(); phone.kill(); void stop;
+});
 
 console.log(`keep-forget: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

@@ -63,7 +63,7 @@ ok("the hit rate counts the last 30 days, or from when this PS started, and says
   assert.equal(B.rateTip({ me: false, name: "Kit Doe", stats: s }, NOW, "UTC"), "92%: Kit finished 23 of 25 Priority 1 tasks inside 24 hours, last 30 days.");
   const young: B.P1Log = { since: iso(NOW - 2 * D), e: { "a@x": { m: A, id: "a", s: iso(NOW - 5 * H), o: "hit", at: NOW - H } } };
   const y = B.p1Stats(young, A, NOW, "UTC");
-  assert.equal(B.rateTip({ me: true, name: "Me", stats: y }, NOW, "UTC"), "100%: You finished 1 of 1 Priority 1 task inside 24 hours, since 16 Nov (when this PS started counting).");
+  assert.equal(B.rateTip({ me: true, name: "Me", stats: y }, NOW, "UTC"), "100%: You finished 1 of 1 Priority 1 task inside 24 hours, since 16 Nov (when this Vogel started counting).");
   const none = B.p1Stats(young, Bm, NOW, "UTC");
   assert.equal(none.rate, null);
   assert.match(B.rateTip({ me: false, name: "Sam", stats: none }, NOW, "UTC"), /^No hit rate yet: Sam has no Priority 1 task/);

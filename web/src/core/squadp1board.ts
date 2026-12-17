@@ -188,7 +188,7 @@ export function shortDate(ts: number, tz: string): string { const w = wall(ts, v
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** The window in words: "last 30 days", or "since 18 Nov (when this PS started counting)". */
 export function windowWords(s: P1Stats, now: number, tz: string): string {
-  return now - s.from >= RATE_DAYS * DAY - 60_000 ? `last ${RATE_DAYS} days` : `since ${shortDate(s.from, tz)} (when this PS started counting)`;
+  return now - s.from >= RATE_DAYS * DAY - 60_000 ? `last ${RATE_DAYS} days` : `since ${shortDate(s.from, tz)} (when this Vogel started counting)`;
 }
 export function rateTip(p: Pick<P1Person, "me" | "name" | "stats">, now: number, tz: string): string {
   const s = p.stats, who = p.me ? "You" : firstName(p.name);
@@ -212,5 +212,5 @@ export function leadTip(l: Lead, now: number): string {
 }
 export function headTip(log: P1Log | null, now: number, tz: string): string {
   const since = log ? ms(log.since) : now;
-  return `Who finishes their Priority 1 tasks inside 24 hours. Ranked by hit rate, then streak. This PS counts since ${shortDate(since, tz)}.`;
+  return `Who finishes their Priority 1 tasks inside 24 hours. Ranked by hit rate, then streak. This Vogel counts since ${shortDate(since, tz)}.`;
 }

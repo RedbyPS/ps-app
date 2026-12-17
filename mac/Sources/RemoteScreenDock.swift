@@ -83,7 +83,7 @@ final class RSDockApp {
   /// how to keep it in the Dock. Main thread.
   func install() {
     guard let src = bundled, FileManager.default.fileExists(atPath: src.path) else {
-      Toast.shared.show(title: "This PS build has no Dock app", sub: nil, body: nil); return
+      Toast.shared.show(title: "This Vogel build has no Dock app", sub: nil, body: nil); return
     }
     let dst = installed
     q.async {
@@ -97,7 +97,7 @@ final class RSDockApp {
           try fm.copyItem(at: src, to: tmp)
           if fm.fileExists(atPath: dst.path) { _ = try fm.replaceItemAt(dst, withItemAt: tmp) } else { try fm.moveItem(at: tmp, to: dst) }
         } catch {
-          DispatchQueue.main.async { Toast.shared.show(title: "PS could not put Remote Screen in your Applications folder", sub: nil, body: nil) }
+          DispatchQueue.main.async { Toast.shared.show(title: "Vogel could not put Remote Screen in your Applications folder", sub: nil, body: nil) }
           return
         }
       }

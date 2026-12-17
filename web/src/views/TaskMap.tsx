@@ -368,7 +368,7 @@ export const taskMapActions: {
     return id;
   },
   sound: (patch) => saveSettings(patch),
-  tick: (id, done) => (typeof done === "boolean" ? setTodoDone(id, done) : toggleTodo(id)),
+  tick: (id, done) => (typeof done === "boolean" ? setTodoDone(id, done, { tap: true }) : toggleTodo(id, true)),
   tickMany: (ids, done) => setTodosDone(ids, done),
   clearDone: (ids, on) => clearTodos(ids, on),
   revive: (ids) => reviveTodos(ids),
@@ -1903,18 +1903,18 @@ function ScreenTimePop() {
             <div className="st-none">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
               <span>{dev === ST_HERE && !isMac
-                ? "No timeline yet. PS app GOS draws it from GrapheneOS's usage events once it may see app usage (Phone settings, Usage access)."
+                ? "No timeline yet. Vogel GOS draws it from GrapheneOS's usage events once it may see app usage (Phone settings, Usage access)."
                 : isMac
                   ? `No timeline from your Mac yet. It shows once ${appName()} on the Mac is V1.31 or newer, screen time is on, and it has sent its first count (every 10 minutes).`
-                  : "No timeline from your phone yet. It shows once PS app GOS V1.31 or newer is on the phone, may see app usage, and has been opened once."}</span>
+                  : "No timeline from your phone yet. It shows once Vogel GOS V1.31 or newer is on the phone, may see app usage, and has been opened once."}</span>
             </div>
           )}
           {apps.length > 0 ? <ScreenTimeBars apps={apps} limit={10} icons={isMac ? icons : {}} /> : off ? null : (
             <span className="tm-pop-note">{isMac
               ? macStEmptyText(PS && ST_HERE === "mac" ? psSet?.screenTime : undefined, appName())
-              : "Nothing counted on the phone yet today. PS app GOS adds your apps every few minutes once it may see app usage (phone settings)."}</span>
+              : "Nothing counted on the phone yet today. Vogel GOS adds your apps every few minutes once it may see app usage (phone settings)."}</span>
           )}
-          <span className="tm-pop-note">Counted by {isMac ? `${appName()} on your Mac` : "PS GOS on your phone, from GrapheneOS's usage events"}. App names and times only, encrypted in your vault.</span>
+          <span className="tm-pop-note">Counted by {isMac ? `${appName()} on your Mac` : "Vogel GOS on your phone, from GrapheneOS's usage events"}. App names and times only, encrypted in your vault.</span>
           </StSwap>
         </div>
       )}

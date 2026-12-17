@@ -16,7 +16,7 @@ from mac_alias import Alias  # noqa: E402
 
 mnt = sys.argv[1]
 bg = os.path.join(mnt, ".background", "background.tiff")
-for need in (bg, os.path.join(mnt, "PS app.app"), os.path.join(mnt, "Applications")):
+for need in (bg, os.path.join(mnt, "Vogel.app"), os.path.join(mnt, "Applications")):
     if not os.path.lexists(need):
         sys.exit("layout.py: missing " + need)
 
@@ -35,6 +35,6 @@ with DSStore.open(os.path.join(mnt, ".DS_Store"), "w+") as d:
     }
     d["."]["icvl"] = ("type", b"icnv")
     d["."]["vSrn"] = ("long", 1)
-    d["PS app.app"]["Iloc"] = (170, 190)
+    d["Vogel.app"]["Iloc"] = (170, 190)
     d["Applications"]["Iloc"] = (470, 190)
 print("layout.py: PS.dmg window laid out")

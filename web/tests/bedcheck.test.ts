@@ -192,7 +192,7 @@ ok("lateness words: whole minutes under an hour, 5 minutes from an hour", () => 
 // ---------- wired in ----------
 ok("each count rides on a save that already happens: the snooze's and the close's", () => {
   const dc = read("../src/daycount.ts");
-  assert.match(dc, /cdAns: \{ \.\.\.cur\?\.cdAns, \.\.\.answer\(ans, end, act, now\), yes: undefined \}, bedLog: bedSnooze\(cur\?\.bedLog, end\)/);
+  assert.match(dc, /cdAns: \{ \.\.\.cur\?\.cdAns, \.\.\.answer\(ans, end, act, now, mins\), yes: undefined \}, bedLog: bedSnooze\(cur\?\.bedLog, end\)/);
   const ac = read("../src/core/actions.ts");
   assert.match(ac, /return \{ lastResetAt: t, lastResetDay: resetDay, cdAns, \.\.\.\(endKey \? \{ bedLog: bedClose\(cur\?\.bedLog, endKey, closeAt\) \} : \{\}\) \};/);
   assert.match(read("../src/core/cardsync.ts"), /if \(k === "bedLog"\) \{ o\[k\] = mergeBedLog\(l\[k\], o\[k\]\); continue; \}/);

@@ -30,7 +30,7 @@ struct ProjectKit {
 
   /// Reads kit.json and checks every file against its SHA-256 (a changed file stops the setup).
   static func load(_ dir: URL = bundled) throws -> ProjectKit {
-    let bad = SBError(status: 0, message: "PS's setup files are missing or damaged. Download PS again.")
+    let bad = SBError(status: 0, message: "Vogel's setup files are missing or damaged. Download Vogel again.")
     guard let d = try? Data(contentsOf: dir.appendingPathComponent("kit.json")),
           let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], o["format"] as? Int == 1,
           let kit = o["kit"] as? String, let ms = o["migrations"] as? [[String: Any]], let fs = o["functions"] as? [[String: Any]] else { throw bad }
@@ -146,8 +146,8 @@ final class ProjectEngine {
   ]
 
   private func guardRef(_ ref: String) throws {
-    guard ref.range(of: #"^[a-z0-9]{20}$"#, options: .regularExpression) != nil else { throw SBError(status: 0, message: "That is not a Supabase project PS can use.") }
-    guard !ProjectEngine.isUntouchable(ref) else { throw SBError(status: 0, message: "That project is the PS default server. Pick or create a project of your own.") }
+    guard ref.range(of: #"^[a-z0-9]{20}$"#, options: .regularExpression) != nil else { throw SBError(status: 0, message: "That is not a Supabase project Vogel can use.") }
+    guard !ProjectEngine.isUntouchable(ref) else { throw SBError(status: 0, message: "That project is the Vogel default server. Pick or create a project of your own.") }
   }
   private func stopIfCancelled() throws { if cancelled() { throw SBError(status: 0, message: "Stopped. Nothing else was changed.") } }
 
@@ -193,7 +193,7 @@ final class ProjectEngine {
     let same = previous?.ref == ref && previous?.dbSchema == schema
     let deployed = try deploy(ref: ref, have: same ? previous?.functions ?? [:] : [:], schema: schema)
     try stopIfCancelled()
-    guard let key = try api.publicKey(ref: ref) else { throw SBError(status: 0, message: "Supabase did not give PS the project's public key. Try again in a minute.") }
+    guard let key = try api.publicKey(ref: ref) else { throw SBError(status: 0, message: "Supabase did not give Vogel the project's public key. Try again in a minute.") }
     let url = "https://\(ref).supabase.co"
     try check(url: url, key: key)
     report(.save, "now", nil, nil)
@@ -218,7 +218,7 @@ final class ProjectEngine {
       }
       if ["INACTIVE", "PAUSED"].contains(s) { throw SBError(status: 0, message: "This project is paused. Restore it on supabase.com, then try again.") }
       let t = clock().timeIntervalSince(start)
-      if t > readyLimit { throw SBError(status: 0, message: "Your project is taking longer than usual to start. Try again in a minute: PS carries on where it stopped.") }
+      if t > readyLimit { throw SBError(status: 0, message: "Your project is taking longer than usual to start. Try again in a minute: Vogel carries on where it stopped.") }
       report(.wait, "now", min(0.9, t / 120), "Starting your project. This usually takes one to two minutes.")
       pause(poll)
     }
@@ -254,18 +254,18 @@ final class ProjectEngine {
     func bool(_ k: String) -> Bool { (r[k] as? Bool) ?? ("\(r[k] ?? "")" == "true") }
     let tables = int("tables"), ps = bool("ps"), own = bool("own"), tracked = bool("tracked")
     if own {
-      if !tracked { throw SBError(status: 0, message: "This project already has a part called ps that PS did not set up. PS stops here so nothing of yours is touched.") }
+      if !tracked { throw SBError(status: 0, message: "This project already has a part called ps that Vogel did not set up. Vogel stops here so nothing of yours is touched.") }
       return "ps"
     }
     if ps {
-      if !tracked { throw SBError(status: 0, message: "This project already has PS tables that PS did not set up here. Pick another project or create a new one.") }
+      if !tracked { throw SBError(status: 0, message: "This project already has Vogel tables that Vogel did not set up here. Pick another project or create a new one.") }
       return "public"
     }
     if tables == 0 { return "public" }
     // The person's own app is in public: PS gets its own schema, which must not hold anything of theirs.
-    if int("pstables") > 0 || int("psfuncs") > 0 { throw SBError(status: 0, message: "This project already uses the name ps for something of its own, so PS cannot set itself up here without touching it. Nothing was changed.") }
+    if int("pstables") > 0 || int("psfuncs") > 0 { throw SBError(status: 0, message: "This project already uses the name ps for something of its own, so Vogel cannot set itself up here without touching it. Nothing was changed.") }
     if let fns = try? api.functionSlugs(ref: ref), fns.contains(where: { kit.functions.map(\.slug).contains($0) }) {
-      throw SBError(status: 0, message: "This project already has a function called vault-auth that PS did not make. PS stops here so nothing of yours is touched.")
+      throw SBError(status: 0, message: "This project already has a function called vault-auth that Vogel did not make. Vogel stops here so nothing of yours is touched.")
     }
     return "ps"
   }
@@ -290,7 +290,7 @@ final class ProjectEngine {
        "if exists (select 1 from pg_publication where pubname = 'supabase_realtime' and not puballtables) and not exists (select 1 from pg_publication_tables")
     let left = { (p: String) in t.range(of: p, options: [.regularExpression, .caseInsensitive]) != nil }
     if left(#"\bpublic\."#) || left(#"schema\s+public\b"#) || left(#"'public'"#) || left(#"create\s+trigger[^;]*\bon\s+auth\."#) || left(#"alter\s+table\s+auth\."#) {
-      throw SBError(status: 0, message: "PS's setup files do not fit a shared project. Nothing was changed. Update PS and try again.")
+      throw SBError(status: 0, message: "Vogel's setup files do not fit a shared project. Nothing was changed. Update Vogel and try again.")
     }
     return t
   }
@@ -301,7 +301,7 @@ final class ProjectEngine {
     let line = "const DB_SCHEMA: string = \"public\";"
     guard let src = String(data: data, encoding: .utf8) else { return data }
     if !src.contains("DB_SCHEMA") { return data }   // a file that does not read the database
-    guard src.components(separatedBy: line).count == 2 else { throw SBError(status: 0, message: "PS's setup files do not fit a shared project. Nothing was changed. Update PS and try again.") }
+    guard src.components(separatedBy: line).count == 2 else { throw SBError(status: 0, message: "Vogel's setup files do not fit a shared project. Nothing was changed. Update Vogel and try again.") }
     return Data(src.replacingOccurrences(of: line, with: "const DB_SCHEMA: string = \"ps\";").utf8)
   }
 
@@ -336,7 +336,7 @@ final class ProjectEngine {
     for (i, m) in todo.enumerated() {
       try stopIfCancelled()
       report(.database, "now", Double(i) / Double(max(1, todo.count)), "Setting up the database (\(i + 1) of \(todo.count))")
-      guard let raw = String(data: kit.data(m.file), encoding: .utf8) else { throw SBError(status: 0, message: "PS's setup files are damaged. Download PS again.") }
+      guard let raw = String(data: kit.data(m.file), encoding: .utf8) else { throw SBError(status: 0, message: "Vogel's setup files are damaged. Download Vogel again.") }
       let sql = try ProjectEngine.forSchema(raw, schema)
       // One request: if any statement fails, Postgres undoes the whole migration and nothing is recorded.
       // Never sent twice on its own (a lost answer may still be running): Retry reads the record again first.
@@ -359,7 +359,7 @@ final class ProjectEngine {
     for (i, f) in todo.enumerated() {
       try stopIfCancelled()
       try api.deployFunction(ref: ref, slug: f.slug, entry: f.entry, files: try f.files.map { ($0.path, try ProjectEngine.functionSource(kit.data($0.file), schema)) }, verifyJWT: f.verifyJWT)
-      if !f.secrets.isEmpty { throw SBError(status: 0, message: "This PS needs settings it cannot make by itself. Update PS and try again.") }
+      if !f.secrets.isEmpty { throw SBError(status: 0, message: "This Vogel needs settings it cannot make by itself. Update Vogel and try again.") }
       out[f.slug] = f.sha256
       report(.functions, "now", Double(i + 1) / Double(todo.count), nil)
     }
@@ -373,7 +373,7 @@ final class ProjectEngine {
     let start = clock()
     while !checkFunction(url, key) {
       try stopIfCancelled()
-      if clock().timeIntervalSince(start) > checkLimit { throw SBError(status: 0, message: "The sign in service is not answering yet. Try again in a minute: PS carries on where it stopped.") }
+      if clock().timeIntervalSince(start) > checkLimit { throw SBError(status: 0, message: "The sign in service is not answering yet. Try again in a minute: Vogel carries on where it stopped.") }
       pause(3)
     }
     report(.check, "done", 1, "Working")

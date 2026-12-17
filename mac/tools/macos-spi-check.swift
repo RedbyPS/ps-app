@@ -3,6 +3,7 @@
 // Safe while the developer uses the Mac. Run: bash tools/macos-spi-check.sh
 import Foundation
 import CoreGraphics
+import WebKit
 
 let checks: [(file: String, lib: String, sym: String, used: String)] = [
   ("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", "TCC", "TCCAccessPreflight", "mixer and installer: is sound recording allowed"),
@@ -29,5 +30,11 @@ for c in checks {
 let d = CGSessionCopyCurrentDictionary() as? [String: Any]
 print("\(d == nil ? "MISSING" : "ok     ") CGSessionCopyCurrentDictionary  (Secure Input: which app holds it; key kCGSSessionSecureInputPID \(d?["kCGSSessionSecureInputPID"] == nil ? "absent right now, normal when nothing holds it" : "present"))")
 if d == nil { bad += 1 }
+// PS 1.90 follow-up (macOS 27.3 updates WebKit): ten PS web views turn their background off with the WebKit key
+// drawsBackground (setValue(false, forKey:)). If WKWebView stopped answering it, those views would stop at launch.
+// Looks the setter up only; no web view is made.
+let draws = WKWebView.instancesRespond(to: NSSelectorFromString("_setDrawsBackground:"))   // what KVC calls (no public setter, checked on 27.2.1)
+print("\(draws ? "ok     " : "MISSING") WKWebView.drawsBackground  (clear backgrounds of the island, cards and setup web views)")
+if !draws { bad += 1 }
 print(bad == 0 ? "All private macOS pieces PS uses are still there." : "\(bad) missing: see macos-27.2.1-check.md for what each one breaks.")
 exit(bad == 0 ? 0 : 1)

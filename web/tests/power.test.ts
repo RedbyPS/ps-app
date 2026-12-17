@@ -97,8 +97,8 @@ ok("outage rows", () => {
 });
 
 ok("waiting, outside PS, and no battery", () => {
-  assert.equal(P.powerView(P.EMPTY_POWER, NOW).title, "Waiting for PS app...");
-  assert.equal(P.powerView(P.EMPTY_POWER, NOW, false).title, "Only in PS app on the Mac");
+  assert.equal(P.powerView(P.EMPTY_POWER, NOW).title, "Waiting for Vogel...");
+  assert.equal(P.powerView(P.EMPTY_POWER, NOW, false).title, "Only in Vogel on the Mac");
   const d = P.cleanPower({ type: "power:state", known: true, hasBattery: false, onBattery: false });
   assert.equal(P.powerView(d, NOW).mode, "nobattery");
 });

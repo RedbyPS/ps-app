@@ -221,7 +221,7 @@ export function onceLine(v: OnceView): string {
 export const ONCE_NOTES = {
   no: "Not changed. Touch ID did not pass.",
   none: "Change it on your Mac or phone. It needs Touch ID or the phone's unlock.",
-  old: "Not changed. Update PS app on this device to use this.",
+  old: "Not changed. Update Vogel on this device to use this.",
   past: "That time has already gone. Pick a later one.",
   far: "Pick a time within 12 hours of your usual alarm.",
   noAlarm: "No alarm is on, so there is nothing to change.",

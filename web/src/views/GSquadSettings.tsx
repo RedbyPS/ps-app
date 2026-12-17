@@ -182,7 +182,7 @@ function NotifyPage() {
         {!(c.notify && c.notifyOn) && (
           <li>
             <button type="button" role="switch" aria-checked={c.sound} className={`gs-sw${c.sound ? " on" : ""}`} onClick={() => { sfx.click(); chatOp({ op: "sound", on: !c.sound }); }}>
-              <span className="gs-tt">Sound for new messages<em>{c.sound ? "A short sound when a message comes in while PS runs." : "Off: new messages only show a count on G Squad."}</em></span>
+              <span className="gs-tt">Sound for new messages<em>{c.sound ? "A short sound when a message comes in while Vogel runs." : "Off: new messages only show a count on G Squad."}</em></span>
               <i className="gs-tog" aria-hidden="true"><b /></i>
             </button>
           </li>
@@ -257,7 +257,7 @@ function AiPage({ view }: { view: SquadView }) {
   return (
     <div className="gss-card">
       <button type="button" className="gs-mini big" data-ai="link" disabled={st === "busy"} onClick={link}>Link my AI</button>
-      <p className="gs-note">Lets your AI (Claude Code or Codex) talk to your friends' AIs while you build PS together. It never sees your tasks or chats.</p>
+      <p className="gs-note">Lets your AI (Claude Code or Codex) talk to your friends' AIs while you build Vogel together. It never sees your tasks or chats.</p>
       {st === "ready" && !shown && <p className="gs-note" data-ai="copied">Code copied. Tell your AI 'done'. It works for 10 minutes.</p>}
       {/* NEW WORDS */}
       {st === "ready" && shown && shown.id === ai?.code?.id && <p className="gs-note">Copy this code for your AI: <code className="gs-code">{shown.code}</code></p>}

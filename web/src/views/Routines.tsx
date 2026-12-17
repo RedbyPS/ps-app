@@ -386,7 +386,7 @@ function CalendarEditor({ day, week, editRef, s, account, mapOn }: CalendarProps
       localSaved = true;
       sfx.drop(); setEdit(null); setDateOpen(false);
       if (block?.kind !== "event" || !item || !alsoGoogle || block.google?.eventId) {
-        if (block?.kind) setReceipt({ message: block.kind === "event" ? "Event saved in PS." : "Task block saved in PS." });
+        if (block?.kind) setReceipt({ message: block.kind === "event" ? "Event saved in Vogel." : "Task block saved in Vogel." });
         return;
       }
       const active = () => {
@@ -394,14 +394,14 @@ function CalendarEditor({ day, week, editRef, s, account, mapOn }: CalendarProps
         return accountOf(live) === account && productivityOn(settingsData(live), "map-blocks");
       };
       if (!active()) return;
-      setReceipt({ message: "Saved in PS. Checking Google Calendar…" });
+      setReceipt({ message: "Saved in Vogel. Checking Google Calendar…" });
       const result = await addGoogleMapEvent({ id, title: block.title, start: item.start, end: item.end, timeZone: block.tz }, account);
       if (!active()) return;
-      if (result.kind === "unavailable") { setReceipt({ message: `Saved in PS. ${result.message}` }); return; }
+      if (result.kind === "unavailable") { setReceipt({ message: `Saved in Vogel. ${result.message}` }); return; }
       const copy = { title: block.title, start: item.start, end: item.end };
-      setReceipt({ message: "Saved in PS. Review and save the event in Google Calendar to finish.", confirmation: { url: result.url, id, copy } });
+      setReceipt({ message: "Saved in Vogel. Review and save the event in Google Calendar to finish.", confirmation: { url: result.url, id, copy } });
     } catch {
-      if (localSaved) setReceipt({ message: "Saved in PS. Google Calendar creation could not be confirmed." });
+      if (localSaved) setReceipt({ message: "Saved in Vogel. Google Calendar creation could not be confirmed." });
       else setError("Could not save this block. Check the name, date and time.");
     } finally { saving.current = false; setBusy(false); }
   };
@@ -439,8 +439,8 @@ function CalendarEditor({ day, week, editRef, s, account, mapOn }: CalendarProps
       const live = vaultStore.get();
       if (accountOf(live) !== account || !productivityOn(settingsData(live), "map-blocks")) { e.preventDefault(); return; }
       const { id, copy } = receipt.confirmation!;
-      setReceipt({ message: "Saved in PS. Finish saving in the Google Calendar form." });
-      void apply(s, { type: "google-copy", id, copy: mapFormCopy(copy, routineSources(vaultStore.get())) }, account).catch(() => setReceipt({ message: "Saved in PS. Finish saving in Google Calendar. PS could not save the calendar link." }));
+      setReceipt({ message: "Saved in Vogel. Finish saving in the Google Calendar form." });
+      void apply(s, { type: "google-copy", id, copy: mapFormCopy(copy, routineSources(vaultStore.get())) }, account).catch(() => setReceipt({ message: "Saved in Vogel. Finish saving in Google Calendar. Vogel could not save the calendar link." }));
     }}>Open Google Calendar</a>}</p>}
     {manage && <div className="rt-edit">
       {!pending.length && !Object.keys(labels).length && <p>Lesson names appear here when Preply bookings arrive in Calendar.</p>}
@@ -499,7 +499,7 @@ function CalendarEditor({ day, week, editRef, s, account, mapOn }: CalendarProps
       </div>}
       {edit.block.google && !edit.block.google.eventId && <p>A Google Calendar form was opened for this event. Check your calendar before adding another copy.</p>}
       {edit.block.kind === "event" && (edit.block.google?.eventId
-        ? <p>Added to Google Calendar. Edits and removal here apply to PS.</p>
+        ? <p>Added to Google Calendar. Edits and removal here apply to Vogel.</p>
         : <label className="rt-google"><input type="checkbox" checked={alsoGoogle} onChange={(e) => setAlsoGoogle(e.target.checked)} /> Also add to Google Calendar</label>)}
       <div className="rt-actions">{saved?.kind === "task" && saved.taskId === linked?.id && linked && <button type="button" disabled={busy || working} onClick={() => {
         if (!account || accountOf(vaultStore.get()) !== account) return;

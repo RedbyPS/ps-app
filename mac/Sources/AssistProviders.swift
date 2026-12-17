@@ -161,7 +161,7 @@ struct AssistIdArgs: Generable {
 struct AssistFindTool: Tool {
   typealias Arguments = AssistFindArgs
   let name = "findSettings"
-  let description = "Looks up PS settings that match some words. Returns up to six lines: id, where, name, what it does, allowed values."
+  let description = "Looks up Vogel settings that match some words. Returns up to six lines: id, where, name, what it does, allowed values."
   let request: AssistRequest
   func call(arguments: AssistFindArgs) async throws -> String { AssistApple.toolFind(arguments.query, request) }
 }

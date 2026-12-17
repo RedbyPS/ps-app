@@ -184,6 +184,13 @@ function view(d: Doc<Todo>, c: Ctx): ApiTask {
     ...(scheduledOn() ? { scheduled: !!c.land && !isISODay(t.doOn) && landsOn(t, c.land) !== null } : {}),
   };
 }
+/** PS 1.91 (the Claude widget connector, core/widgetconn.ts): one task as the API shows it, read now and synchronously, so a
+ *  check can run right before a queued write with no await in between. No switches: the caller decides what may be seen. */
+export function taskViewOf(store: ApiStore, id: string): ApiTask | null {
+  const c = makeCtx(store);
+  const d = c.all.find((x) => x.id === id);
+  return d ? view(d, c) : null;
+}
 /** PS 1.83: a repeating task with a longer rule waits out of sight until its day (core/repeat.ts isDueNow): that day, else null. */
 function repeatWaits(t: Todo, day: string): string | null {
   // Break-it 1.83: a repeating Priority 1 task is in Priority 1 from 00:00 on its own calendar date, even while the person's day has

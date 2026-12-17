@@ -47,7 +47,7 @@ export const CRM_ENDPOINTS = [
 type Body = Record<string, unknown>;
 type Field = (v: unknown, k: string) => unknown;
 type Fields = Record<string, Field>;
-const denied = (scope: ScopeId): ApiRes => error(403, "scope_off", `The "${scope}" switch is off in PS, Settings, AI task API.`, { scope });
+const denied = (scope: ScopeId): ApiRes => error(403, "scope_off", `The "${scope}" switch is off in Vogel, Settings, AI task API.`, { scope });
 const error = (status: number, code: string, message: string, extra: Body = {}): ApiRes => ({ status, body: { error: { code, message, ...extra } } });
 const ok = (body: unknown, status = 200): ApiRes => ({ status, body });
 const missing = () => error(404, "not_found", "No matching CRM record or endpoint.");
@@ -223,7 +223,7 @@ async function routeCrm(method: string, seg: string[], req: ApiReq, scopes: Scop
   if (!child) {
     if (method === "GET") return ok({ project: projectView(project, client.id) });
     if (!["PATCH", "DELETE"].includes(method)) return wrongMethod("GET", "PATCH", "DELETE");
-    if (project.ws !== null) return error(403, "shared_project", "Change private details here. Edit shared project fields in PS.");
+    if (project.ws !== null) return error(403, "shared_project", "Change private details here. Edit shared project fields in Vogel.");
     const patch = method === "DELETE" ? { archived: true } : parseProject(req.body, project.data);
     await crm.editProject(id, patch);
     return ok({ project: projectView({ ...project, data: { ...project.data, ...patch } }, client.id) });

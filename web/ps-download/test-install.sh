@@ -3,7 +3,7 @@
 #   bash ps-download/test-install.sh <empty folder>
 # Builds a local channel from the LIVE release (ps-update.json and the app zip it names on
 # cincee.com/client/ps/) plus this folder's ps-verify.js, then runs install.sh against copies of it:
-#   good         fresh install: "PS app.app" lands in the fake Applications, signed, the note's build
+#   good         fresh install: "Vogel.app" lands in the fake Applications, signed, the note's build
 #   named        PS_INSTALL_NAME="My List - test": installed under that name (V1.36)
 #   badname      PS_INSTALL_NAME="a/b"                            -> STOPPED, / or :
 #   same         the same build already there: left alone, opened
@@ -38,7 +38,7 @@ resign() {   # the note's payload (as it is now) signed with the test key
 
 run() {   # run <case> <channel> <expect> [VAR=value ...]; expect: installed | left:<text> | STOPPED text
   local name="$1" ch="$2" want="$3"; shift 3
-  local D="$ROOT/case-$name" A="${APPNAME:-PS app}.app" L="${LEFT:-PS.app}"
+  local D="$ROOT/case-$name" A="${APPNAME:-Vogel}.app" L="${LEFT:-PS.app}"
   env PS_INSTALL_TEST="$D" PS_INSTALL_TEST_BASE="file://$ch/" "$@" bash "$HERE/install.sh" > "$D/out.txt" 2>&1; local rc=$?
   chmod -R u+w "$D/Applications" 2>/dev/null
   local good=0 why=""

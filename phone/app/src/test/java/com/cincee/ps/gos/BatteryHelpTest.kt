@@ -30,6 +30,6 @@ class BatteryHelpTest {
         assertFalse("GrapheneOS, never Android", all.contains("Android"))
         // It names GrapheneOS's own button, so the person knows what to tap on the next screen.
         assertTrue(BatteryHelp.MESSAGE.contains("Tap Continue, then Allow."))
-        assertTrue(BatteryHelp.MESSAGE.contains("Settings, Apps, PS app, App battery usage"))
+        assertTrue(BatteryHelp.MESSAGE.contains("Settings, Apps, Vogel, App battery usage"))
     }
 }

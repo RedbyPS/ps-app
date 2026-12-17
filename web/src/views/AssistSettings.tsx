@@ -86,7 +86,7 @@ export function AssistAiRow({ e }: RowProps) {
       <input type="checkbox" checked={!!status.backup} onChange={(e) => setProviderOrder(status.pick, e.currentTarget.checked)} />
       Use {status.pick === "claude" ? "Codex" : "Claude"} if {PICK_NAME[status.pick]} can’t answer
     </label>}
-    <p className="as-note">If your selected AI can’t answer, PS can still search your settings locally. Custom models and effort levels depend on your provider.</p>
+    <p className="as-note">If your selected AI can’t answer, Vogel can still search your settings locally. Custom models and effort levels depend on your provider.</p>
   </div>} open plain />;
 }
 

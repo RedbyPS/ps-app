@@ -51,9 +51,9 @@ export async function loadOwnBg(): Promise<OwnBg | null> {
 
 /** Decode, shrink to OWN_BG_MAX, store. Throws a plain message the developer can read when the file is not an image. */
 export async function saveOwnBg(file: File | Blob, name = (file as File).name || "background"): Promise<OwnBg> {
-  if (!isImageFile({ type: file.type, name })) throw new Error("That file is not a picture PS app can show.");
+  if (!isImageFile({ type: file.type, name })) throw new Error("That file is not a picture Vogel can show.");
   let bmp: ImageBitmap;
-  try { bmp = await createImageBitmap(file); } catch { throw new Error("PS could not open that picture."); }
+  try { bmp = await createImageBitmap(file); } catch { throw new Error("Vogel could not open that picture."); }
   const s = Math.min(1, OWN_BG_MAX / Math.max(bmp.width, bmp.height));
   const w = Math.max(1, Math.round(bmp.width * s)), h = Math.max(1, Math.round(bmp.height * s));
   let blob: Blob = file;

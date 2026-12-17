@@ -390,7 +390,7 @@ enum SentryLidCore {
     switch why {
     case "battery": return .batteryLow
     case "hot": return .tooHot
-    case "lease": return .other("PS app did not renew in time, so the helper turned it off")
+    case "lease": return .other("Vogel did not renew in time, so the helper turned it off")
     case "failed": return .refused   // macOS did not take it (the helper's log has the IOReturn)
     case "notAllowed": return .other("Only the user signed in on this Mac's screen can turn it on")
     case "safeMode": return .other(safeModeText)

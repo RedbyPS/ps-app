@@ -609,9 +609,55 @@ enum OrbRules {
   }
   /// A chat counts as being typed in for this long after the last key (the feed gives the time of the last key only).
   static let typingFor = 1.6
-  /// The developer's Q2 (1.88 orbfix): the island away (switched off, sent away, hidden over a full screen app) for this long, a
-  /// tucked in orb comes out as a free orb; it goes back in when the island returns (OrbitEngine.islandAway).
+  /// The developer's Q2 (1.88 orbfix): the island away (switched off, hidden over a full screen app, a moment between layouts) for
+  /// this long, a tucked in orb comes out as a free orb; it goes back in when the island returns (OrbitEngine.islandAway).
+  /// PS 1.90 follow-up: an island hidden ON PURPOSE (its grab line, Disappear for a time or for this meeting) is not
+  /// waited for: its orb goes with it (OrbIslandHide).
   static let islandAwayWait = 3.0
+}
+
+// MARK: - the island hidden on purpose (PS 1.90 follow-up, the developer: the island went, its orb stayed over the tabs)
+
+/// Why there is no island to dock into, told by the island itself (Island.hiddenUntil: set only by its grab line and by
+/// Disappear for a time or for this meeting, also kept across a restart), never guessed from the island's frame: a
+/// layout, a desktop or display change, another card or the full screen rule also leave no dock rect for a moment.
+enum OrbIslandHide {
+  enum Gone: Equatable {
+    /// The island is there to dock into.
+    case here
+    /// Hidden on purpose by the user: the orb goes with it, docked or free, and comes back with it as it was.
+    case hiddenByUser
+    /// Not there for some other reason (switched off, a full screen app, a card, a layout or display change): as before.
+    case unavailable
+  }
+  /// What the user did wins over the geometry: a deliberate hide hides the orb even while a dock rect is still reported
+  /// (the island's fade takes a quarter of a second).
+  static func gone(dockPresent: Bool, hiddenByUser: Bool) -> Gone {
+    hiddenByUser ? .hiddenByUser : dockPresent ? .here : .unavailable
+  }
+  /// What the orb does about it (Orbit.islandCheck).
+  enum Step: Equatable {
+    /// The island is back: a parked orb goes back in (OrbitEngine.islandAway(false)).
+    case back
+    /// Hidden on purpose: no waiting, no free orb, nothing moved; the orb only steps aside (blocked) until it returns.
+    case stayHidden
+    /// Unavailable with the orb tucked in: wait OrbRules.islandAwayWait, then park it out as a free orb (unchanged).
+    case wait
+    /// Unavailable with the orb already free: nothing to do (unchanged).
+    case none
+  }
+  static func step(_ g: Gone, docked: Bool) -> Step {
+    switch g {
+    case .here: return .back
+    case .hiddenByUser: return .stayHidden
+    case .unavailable: return docked ? .wait : .none
+    }
+  }
+  /// The orb steps aside (panel ordered out, blob off, no sound, no frames, the every desktop watchdog quiet) for the
+  /// existing reasons (1Password or Signal, a cover, the screen saver, the lock screen) or an island hidden on purpose.
+  static func blocked(privacy: Bool, hiddenByUser: Bool) -> Bool { privacy || hiddenByUser }
+  /// History stays open when only the island was hidden: it is closed for the privacy reasons alone.
+  static func closesHistory(privacy: Bool) -> Bool { privacy }
 }
 
 // MARK: - the first time (contract O5): out of the island, branches, What's New, the dock tip
@@ -670,11 +716,11 @@ enum OrbWords {
   static func card(_ k: OrbCardKind) -> Card {
     switch k {
     case .new:
-      return Card(tag: "New in PS", title: "Meet Dynamic Orb", body: [
+      return Card(tag: "New in Vogel", title: "Meet Dynamic Orb", body: [
         "Dynamic Orb keeps every AI chat you have running in one small circle, with a branch for each chat.",
         "{work} Orange is working, {done} green is done and {need} red needs an answer from you.",
         "Press and hold the circle for 1 second to move it, click a chat to jump to it, and right click the circle for history and settings.",
-      ], button: "Got it", aria: "New in PS")
+      ], button: "Got it", aria: "New in Vogel")
     case .dock:
       return Card(tag: "Tip", title: "Tuck Dynamic Orb into the island", body: [
         "Hold the circle for 1 second, then drag it up into the Dynamic Island to tuck it away.",

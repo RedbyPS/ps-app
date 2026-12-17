@@ -204,7 +204,7 @@ final class Second {
           if let b = ident.blocked { self.keyBlocked(b, retried: allowUI); return }
           psLog("PS second: no device key (Keychain), Second Computer is off")
           self.offReason = "its Second Computer key could not be saved in the Keychain"
-          self.offHere = "PS app could not save its Second Computer key in the Keychain. Click Try again; if it keeps failing, quit PS app and open it again."
+          self.offHere = "Vogel could not save its Second Computer key in the Keychain. Click Try again; if it keeps failing, quit Vogel and open it again."
           self.offRetried = allowUI
           self.sendState()
           self.answerPending()
@@ -310,7 +310,7 @@ final class Second {
     case "second:role":
       guard let r = msg["role"] as? String, ["primary", "secondary", "none"].contains(r) else { return }
       if r == "secondary" && role != "secondary" {
-        confirm("Let your primary Mac run jobs here?", "Your primary Mac will be able to run the PS app self test, builds, project tests and Claude tasks on this Mac, only from its allowlist and only once you trust it. This Mac stays awake while it is plugged in.", "Allow") { [weak self] yes in
+        confirm("Let your primary Mac run jobs here?", "Your primary Mac will be able to run the Vogel self test, builds, project tests and Claude tasks on this Mac, only from its allowlist and only once you trust it. This Mac stays awake while it is plugged in.", "Allow") { [weak self] yes in
           if yes { self?.apply(role: r, chosen: true) } else { self?.post(["type": "second:cancelled", "req": "role"]) }
           self?.sendState()
         }
@@ -1120,7 +1120,7 @@ final class Second {
       DispatchQueue.main.async { [weak self] in
         guard let self else { return }
         if let bad { self.cliResult(rid, ["id": rid, "state": "failed", "status": ["reason": bad]]); return }
-        if !self.unlocked { self.cliResult(rid, ["id": rid, "state": "failed", "status": ["reason": "PS app is locked"]]); return }
+        if !self.unlocked { self.cliResult(rid, ["id": rid, "state": "failed", "status": ["reason": "Vogel is locked"]]); return }
         self.post(["type": "second:cli", "req": ["id": rid, "type": type, "args": r["args"] ?? [:]], "bundles": bundles])
       }
     }
@@ -1290,7 +1290,7 @@ extension Second {
   /// Finder wants a file of the other Mac where the developer dropped it: the page signs the request, PS lands it there.
   func fetchTo(_ item: [String: Any], dest: URL, done: @escaping (Error?) -> Void) {
     guard !off, id != nil, unlocked || test, SecondDragOut.itemOk(item), let device = item["device"] as? String, let root = item["root"] as? String, let path = item["path"] as? String else {
-      done(SecondDragOut.err("PS app is locked")); return
+      done(SecondDragOut.err("Vogel is locked")); return
     }
     let req = "fetch-" + UUID().uuidString.lowercased()
     let size = (item["size"] as? NSNumber)?.int64Value ?? 0
@@ -1366,9 +1366,9 @@ extension Second {
       if let rid { cliResultO(rid, ["state": "refused", "reason": why]) } else { post(["type": "second:dropProblems", "list": [why]]) }
     }
     guard let id, let okeys, role == "primary" else { no("this Mac is not the main Mac"); return }
-    guard unlocked else { no("PS app is locked"); return }
+    guard unlocked else { no("Vogel is locked"); return }
     guard let p = id.peers.first(where: { $0.role == "secondary" }) else { no("no second Mac is paired"); return }
-    guard let pk = okeys.peer(p.device) else { no("PS app on \(p.name) needs the update that takes sealed research"); return }
+    guard let pk = okeys.peer(p.device) else { no("Vogel on \(p.name) needs the update that takes sealed research"); return }
     var clean = plain.filter { !($0.value is NSNull) }
     if clean["kind"] as? String == "research", (clean["title"] as? String).map(SecondJobs.isTitle) != true { clean["title"] = SecondOJob.title(clean["prompt"] as? String ?? "") }
     let j: SecondOJob.Job
@@ -1390,7 +1390,7 @@ extension Second {
         // Never a silent hang: nobody opened it in 10 minutes (offline, asleep, PS closed there) and the chat is told.
         DispatchQueue.main.asyncAfter(deadline: .now() + 11 * 60) { [weak self] in
           guard let self, self.ojobs[job]?["state"] as? String == "sent" else { return }
-          self.oapply(job, ["state": "expired", "reason": "\(p.name) never opened it (offline, asleep or PS app closed there)"])
+          self.oapply(job, ["state": "expired", "reason": "\(p.name) never opened it (offline, asleep or Vogel closed there)"])
         }
       }
     }
@@ -1554,13 +1554,13 @@ extension Second {
   fileprivate func keyBlocked(_ st: OSStatus, retried: Bool) {
     let why = Second.keyWhy(st, retried: retried)
     psLog("PS second: the Second Computer key could not be read (\(st)); off until it is allowed, nothing changed")
-    offReason = "its Second Computer key needs your OK in PS app there"
+    offReason = "its Second Computer key needs your OK in Vogel there"
     // PS's own card comes FIRST (V1.44, the developer: the macOS screen alone "is confusing people"): it says what macOS is about
     // to show and what to click. macOS asks only after the click on Allow, once (one Keychain item since V1.44).
     let sub = retried ? "Not allowed yet: \(why). Click Allow, type your Mac login password, then click Always Allow."
       : "Click Allow. macOS then asks for your Mac login password: type it and click Always Allow, so it does not ask again. Your Macs stay paired."
     offHere = retried ? "Not allowed yet: \(why). Click Allow again. When macOS asks, type your Mac login password and click Always Allow (not Allow or Deny)."
-      : "After an update macOS wants your OK once before PS app can use its Second Computer key. Click Allow. macOS then asks for your Mac login password: type it and click Always Allow, so it does not ask again. Your Macs stay paired; nothing is lost."
+      : "After an update macOS wants your OK once before Vogel can use its Second Computer key. Click Allow. macOS then asks for your Mac login password: type it and click Always Allow, so it does not ask again. Your Macs stay paired; nothing is lost."
     offRetried = retried
     sendState()
     answerPending()
@@ -1616,7 +1616,7 @@ extension Second {
   func keyCard(_ sub: String?) {
     if test { keyCardShown = sub; return }
     if let sub {
-      Toast.shared.showCard(["id": "sk:allow", "sticky": true, "title": "PS app needs your Mac password once", "sub": sub,
+      Toast.shared.showCard(["id": "sk:allow", "sticky": true, "title": "Vogel needs your Mac password once", "sub": sub,
                              "actions": [["id": "allow", "label": "Allow"]]])
     } else { Toast.shared.hideCard("sk:allow") }
   }

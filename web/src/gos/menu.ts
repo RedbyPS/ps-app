@@ -63,7 +63,7 @@ export const MENU: MenuItem[] = [
   // V1.56 the phone's own Edit mode (gos/PhoneEditMode.tsx): its hidden button is drawn inside the phone's home.
   { id: "edit", section: "Tools", label: "Edit layout", line: "Move, add and remove panels, pages and the navbar.", sel: ".pm-edit-open", was: "new in V1.56 (holding the navbar opens it too)",
     icon: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" },
-  { id: "settings", section: "", label: "Settings", line: "Search, or pick a group. Same as the PS app button.", was: "top row gear and the dock (the dock keeps it)",
+  { id: "settings", section: "", label: "Settings", line: "Search, or pick a group. Same as the Vogel button.", was: "top row gear and the dock (the dock keeps it)",
     icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.8 1.1V21a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-2.8-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.1 14H3a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 3.1V3a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 2.8 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.8H21a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z" },
 ];
 

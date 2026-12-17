@@ -670,16 +670,16 @@ struct ApproveInstaller {
 
   /// On: the script, then one line in Claude Code's settings and (when Codex is on this Mac) Codex's hooks.
   func install() -> (claude: Outcome, codex: Outcome) {
-    do { try ensureScript() } catch { return (.refused("PS could not write its hook script."), .refused("PS could not write its hook script.")) }
+    do { try ensureScript() } catch { return (.refused("Vogel could not write its hook script."), .refused("Vogel could not write its hook script.")) }
     return (add(p.claudeSettings, tool: "claude", found: claudeFound()), add(p.codexHooks, tool: "codex", found: codexFound()))
   }
   private func add(_ url: URL, tool: String, found: Bool) -> Outcome {
     guard found else { return .missing }
-    guard let o = ApproveCore.parseObject(read(url)) else { return .refused("PS could not read \(display(url)), so it left it alone.") }
+    guard let o = ApproveCore.parseObject(read(url)) else { return .refused("Vogel could not read \(display(url)), so it left it alone.") }
     if ApproveCore.hasOurs(o) { return .done }
-    guard let text = ApproveCore.addedText(read(url), tool: tool, p) else { return .refused("PS could not read \(display(url)), so it left it alone.") }
+    guard let text = ApproveCore.addedText(read(url), tool: tool, p) else { return .refused("Vogel could not read \(display(url)), so it left it alone.") }
     do { try write(text, to: url); setMade(url, ApproveCore.made(o)); return .done }
-    catch { return .refused("PS could not change \(display(url)). Nothing was changed.") }
+    catch { return .refused("Vogel could not change \(display(url)). Nothing was changed.") }
   }
 
   /// Off: exactly the lines PS added, a file PS made that is empty again, the script, the lease and the inbox.
@@ -687,14 +687,14 @@ struct ApproveInstaller {
     var notes: [String] = []
     for url in [p.claudeSettings, p.codexHooks] {
       guard let text = read(url) else { continue }
-      guard let o = ApproveCore.parseObject(text) else { notes.append("PS could not read \(display(url)), so it left it alone."); continue }
+      guard let o = ApproveCore.parseObject(text) else { notes.append("Vogel could not read \(display(url)), so it left it alone."); continue }
       let out = ApproveCore.removing(o, upTo: made(url))
       guard !NSDictionary(dictionary: out).isEqual(to: o) else { continue }
       if created(url) && ApproveCore.removing(o).isEmpty { try? fm.removeItem(at: url); setCreated(url, false); setMade(url, nil) }
       else if let t = ApproveCore.removedText(text, upTo: made(url)) {
-        do { try write(t, to: url); setMade(url, nil) } catch { notes.append("PS could not change \(display(url)).") }
+        do { try write(t, to: url); setMade(url, nil) } catch { notes.append("Vogel could not change \(display(url)).") }
       }
-      else { notes.append("PS could not read \(display(url)), so it left it alone.") }
+      else { notes.append("Vogel could not read \(display(url)), so it left it alone.") }
     }
     try? fm.removeItem(at: p.lease)
     try? fm.removeItem(at: p.hook)

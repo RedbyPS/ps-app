@@ -1,3 +1,6 @@
-/* The app's name for everyone (V1.49). build.sh puts this in Contents/Resources/en.lproj. */
-"CFBundleName" = "PS app";
-"CFBundleDisplayName" = "PS app";
+/* The app's name for everyone (1.91: Vogel; V1.49 to 1.90: PS app). build.sh puts this in Contents/Resources/en.lproj.
+   Info.plist keeps CFBundleName and CFBundleDisplayName "PS": macOS shows this localized name for a folder whose name
+   matches Info.plist's CFBundleDisplayName (PS.app, the folder older versions made) and for Vogel.app; any other folder
+   ("PS app.app", a name a person picked) shows its own folder name in Finder. */
+"CFBundleName" = "Vogel";
+"CFBundleDisplayName" = "Vogel";

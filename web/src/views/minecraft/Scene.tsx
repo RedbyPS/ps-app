@@ -213,7 +213,7 @@ export function McScene({ active = true, theme = "auto", dnd, events, meeting, q
   const pick = async (f: File | undefined) => {
     setErr("");
     if (!f) return;
-    try { await saveOwnBg(f); } catch (e) { setErr(e instanceof Error ? e.message : "PS app could not use that picture."); }
+    try { await saveOwnBg(f); } catch (e) { setErr(e instanceof Error ? e.message : "Vogel could not use that picture."); }
   };
 
   const why = run.quietWhy;

@@ -28,7 +28,7 @@ export interface AiDoneState { tools: AiDoneTool[] }
 /** The line under a tool's name. */
 export function aiDoneLine(t: AiDoneTool): string {
   if (t.note) return t.note;
-  if (t.own) return "On through your own hook. PS leaves it alone.";
+  if (t.own) return "On through your own hook. Vogel leaves it alone.";
   if (!t.found) return `${t.name} is not on this Mac.`;
   // Open source build: every tool starts Off; nothing is written into its settings until On is clicked here.
   return t.on ? "On. A card shows when a chat finishes." : "Off. On adds one line to its settings and keeps a backup of the file.";

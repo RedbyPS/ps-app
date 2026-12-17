@@ -15,14 +15,20 @@ import Foundation
 //  7. Reduce Motion: a quiet fade. Ordinary startup uses the silent Cake scenes.
 //  8. PS 1.90 Nebula (13 Dec 2026: "just keep it at the one animation for the next release, the snowy space themed
 //     one"): every boot of 1.90 plays the Nebula scene (ui/nebula.html), brief at a start, fuller after an update. Silent.
+//  9. PS 1.91 Dr. Vogel (17 Dec 2026, the developer approved the preview and said "Release."): every boot of the release named
+//     Dr. Vogel plays the Vogel scene (ui/vogel.html, the preview's flight.js ported 1 to 1). The developer's logo flaps at the
+//     centre, flies down left off the screen, waits there for PS to be ready (the same rule, ending()), then sweeps close
+//     across the bottom from left to right as the app appears, and the app's name, the release name and the version show.
+//     Reduce Motion and Low Power: calm, no flight. Silent.
 
-/// Three ordinary startup scenes, five update scenes and the 1.90 Nebula scene.
+/// Three ordinary startup scenes, five update scenes, the 1.90 Nebula scene and the 1.91 Vogel scene.
 enum CakeScene: Int, CaseIterable {
   case nightDrive = 1, harborLights, citySwarm
   case hatch = 5, stardust, liquid, sandstorm, snowstorm
   case nebula = 10
-  var isUpdate: Bool { rawValue >= Self.hatch.rawValue && self != .nebula }
-  var name: String { ["", "Night drive", "Harbor lights", "City swarm", "", "Hatch", "Stardust", "Liquid", "Sandstorm", "Snowstorm", "Nebula"][rawValue] }
+  case vogel = 11
+  var isUpdate: Bool { rawValue >= Self.hatch.rawValue && self != .nebula && self != .vogel }
+  var name: String { ["", "Night drive", "Harbor lights", "City swarm", "", "Hatch", "Stardust", "Liquid", "Sandstorm", "Snowstorm", "Nebula", "Vogel"][rawValue] }
 }
 
 enum CakeKind: Equatable { case boot(CakeScene), reveal }
@@ -66,7 +72,7 @@ enum CakeCore {
   /// The release name from the running version's metadata, with a fallback for unnamed builds.
   static func headline(_ name: String) -> String {
     guard let title = name.components(separatedBy: " · ").dropFirst().first, title.count <= 20,
-          title.range(of: #"\A[A-Za-z]+(?: [A-Za-z]+)*\z"#, options: .regularExpression) != nil else { return "PS" }
+          title.range(of: #"\A[A-Za-z]+\.?(?: [A-Za-z]+\.?)*\z"#, options: .regularExpression) != nil else { return "PS" }   // PS 1.91: "Dr. Vogel"
     return title
   }
   /// The boot animation played last on this Mac (UserDefaults), so the next start picks another one.
@@ -79,6 +85,7 @@ enum CakeCore {
     case .harborLights, .citySwarm: return 5.4
     case .hatch, .stardust, .liquid, .sandstorm, .snowstorm: return 19
     case .nebula: return nebulaUpdateSeconds
+    case .vogel: return vogelOffscreenSeconds
     }
   }
   /// PS 1.90 Nebula, from the approved preview (v189q animation-preview): a start or relaunch is brief, a successful update
@@ -109,9 +116,9 @@ enum CakeCore {
     return releaseName.caseInsensitiveCompare("Nebula") == .orderedSame
   }
 
-  /// Nebula is not part of either rotation: it leaves the last played keys as they were, so a later release rotates on from
-  /// the scenes played before 1.90 and an older build reading the keys sees only values it knows.
-  static func remembers(_ s: CakeScene) -> Bool { s != .nebula }
+  /// Nebula and Vogel are not part of either rotation: they leave the last played keys as they were, so a later release
+  /// rotates on from the scenes played before 1.90 and an older build reading the keys sees only values it knows.
+  static func remembers(_ s: CakeScene) -> Bool { s != .nebula && s != .vogel }
   /// Nebula's quiet fade: Reduce Motion, the Mac's Low Power Mode, or PS's own Low Power (the same calm the Dynamic Orb keeps).
   static func quiet(reduceMotion: Bool, macLowPower: Bool, psLowPower: Bool) -> Bool { reduceMotion || macLowPower || psLowPower }
 
@@ -119,6 +126,8 @@ enum CakeCore {
   static func pick(last: Int?, roll: Double, afterUpdate: Bool = false, releaseName: String = "", version: String = "") -> CakeScene {
     // PS 1.90 Nebula: the one scene, whatever was played last, the roll, or a start versus an update.
     if isNebula(releaseName: releaseName, version: version) { return .nebula }
+    // PS 1.91: the release named Dr. Vogel, the one scene, whatever was played last, the roll, or a start versus an update.
+    if isVogel(releaseName: releaseName) { return .vogel }
     let launchThemes: [CakeScene] = [.liquid, .sandstorm, .snowstorm]
     if let scene = launchThemes.first(where: { $0.name.caseInsensitiveCompare(releaseName) == .orderedSame }) { return scene }
     if afterUpdate, let scene = CakeScene.allCases.first(where: { $0.isUpdate && $0.name.caseInsensitiveCompare(releaseName) == .orderedSame }) {
@@ -128,6 +137,47 @@ enum CakeCore {
     let all = rotation.filter { $0.rawValue != last }
     let r = roll.isFinite ? min(max(roll, 0), 0.999_999) : 0
     return all[Int(r * Double(all.count))]
+  }
+
+  /// PS 1.91 Dr. Vogel only, chosen by the release name (CakeCore.headline of PSVersion.name, any maker, any case).
+  static let vogelRelease = "Dr. Vogel"
+  static func isVogel(releaseName: String) -> Bool { releaseName.caseInsensitiveCompare(vogelRelease) == .orderedSame }
+
+  /// PS 1.91 Dr. Vogel, the approved preview's timing (v191/vogel-boot-preview/site/flight.js, milliseconds there).
+  /// The bird flaps at the centre until it turns (625 ms), and is off the screen down left at departureEnd (1530 ms): the
+  /// page asks then whether PS is ready ({type:"built"}). It waits off screen (the pink stays) until PS is ready, the
+  /// reveal: the pink lifts in 285 ms as the app appears, 120 ms later the bird sweeps across the bottom in 1400 ms.
+  static let vogelFlapSeconds = 0.625
+  static let vogelOffscreenSeconds = 1.53
+  static let vogelLiftSeconds = 0.285
+  static let vogelReturnDelay = 0.12
+  static let vogelSweepSeconds = 1.4
+  /// Reduce Motion or Low Power: the bird stays still at the centre, no flight; the pink and the bird fade in 240 ms.
+  static let vogelQuietLiftSeconds = 0.24
+  /// Then the app's name, the release name and the version: in 240 ms, held 1.2 s, then the page fades in 0.4 s.
+  static let vogelNameSeconds = 0.24 + 1.2 + 0.4
+  /// The reveal on the page's clock: never before the bird is off the screen, never before PS is ready (nil: not ready,
+  /// the bird keeps waiting off screen). Quiet: as soon as PS is ready.
+  static func vogelReveal(ready: Double?, quiet: Bool) -> Double? {
+    guard let ready, ready.isFinite else { return nil }
+    return quiet ? max(0, ready) : max(vogelOffscreenSeconds, ready)
+  }
+  /// From the reveal to the page's end.
+  static func vogelTail(quiet: Bool) -> Double {
+    (quiet ? vogelQuietLiftSeconds : vogelReturnDelay + vogelSweepSeconds) + vogelNameSeconds
+  }
+  /// The short fallback: what the Mac waits for at each step before it takes the scene away itself (cleanly: the window
+  /// goes, the island comes back, the Sign in window or the start pop-up follows). Nothing is ever on screen before the
+  /// page has drawn its first frame, so a page that cannot load or is slow never leaves a launch screen up.
+  enum VogelStep: Equatable { case loading, flying, landed }
+  static let vogelShowWait = 3.0
+  static let vogelSlack = 2.0
+  static func vogelWait(_ step: VogelStep, quiet: Bool) -> Double {
+    switch step {
+    case .loading: return vogelShowWait                                                      // the page, the logo, the first frame
+    case .flying: return (quiet ? 0 : vogelOffscreenSeconds) + vogelSlack                    // until the page asks if PS is ready
+    case .landed: return vogelTail(quiet: quiet) + vogelSlack                                // until the page is done
+    }
   }
 
   /// The same scene rules apply to regular starts and starts after updates.

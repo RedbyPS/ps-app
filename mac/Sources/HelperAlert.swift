@@ -26,7 +26,7 @@ final class HelperAlertModel: ObservableObject {
   enum Phase: Equatable { case problem, waiting, back }
   @Published var phase = Phase.problem
   @Published var visible = false
-  @Published var text = HelperAlertCore.text(.notSetUp, app: "PS", autoReboot: true, sentry: true)
+  @Published var text = HelperAlertCore.text(.notSetUp, app: "Vogel", autoReboot: true, sentry: true)
   @Published var backSub = ""
   @Published var error: String?
   @Published var busy = false

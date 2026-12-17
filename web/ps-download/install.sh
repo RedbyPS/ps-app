@@ -7,7 +7,7 @@
 #      ps-verify.js, TweetNaCl run by macOS's own JavaScript; its SHA-256 is pinned below);
 #   2. the app zip that note names must have exactly the size and SHA-256 written in it;
 #   3. PS.app inside must pass codesign against PS's own signing certificate.
-# A new install goes into /Applications with one rename, called "PS app" (V1.49; V1.36 called it "To Do List - by Cincee"), or what
+# A new install goes into /Applications with one rename, called "Vogel" (1.91; V1.49 to 1.90 "PS app", V1.36 "To Do List - by Cincee"), or what
 # PS_INSTALL_NAME says:   curl -fsSL https://cincee.com/client/ps/install.sh | PS_INSTALL_NAME="My list" bash
 # An existing PS (under any name) is never replaced here: it updates itself, which keeps you signed in.
 # No sudo. Nothing is touched but the new app's folder in /Applications and a temporary folder.
@@ -44,21 +44,21 @@ main() {
     return 0
   }
   # The name it goes in under, checked like PS checks a name (Sources/AppName.swift).
-  appname="$(printf '%s' "${PS_INSTALL_NAME:-PS app}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/\.app$//')"
+  appname="$(printf '%s' "${PS_INSTALL_NAME:-Vogel}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/\.app$//')"
   [ -n "$appname" ] || fail "the name is empty"
   [ "${#appname}" -le 60 ] || fail "the name is too long (60 characters at most)"
   case "$appname" in */*|*:*) fail "a name cannot have / or : in it" ;; .*) fail "a name cannot start with a dot" ;; esac
   [ "$(printf '%s' "$appname" | tr -d '[:cntrl:]')" = "$appname" ] || fail "a name cannot have tabs, line breaks or hidden characters in it"
   dest="$apps/$appname.app"
 
-  [ "$(uname -s)" = Darwin ] || fail "PS app is a Mac app"
-  [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 13 ] || fail "PS app needs macOS 13 or newer"
-  [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ] || fail "PS app needs a Mac with Apple silicon"
+  [ "$(uname -s)" = Darwin ] || fail "Vogel is a Mac app"
+  [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 13 ] || fail "Vogel needs macOS 13 or newer"
+  [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ] || fail "Vogel needs a Mac with Apple silicon"
 
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/ps-install.XXXXXX")"
   trap 'rm -rf "$tmp" "$apps/.PS-installing.app"' EXIT
 
-  say "PS app installer"
+  say "Vogel installer"
   say "1/4  Checking the signed release note"
   get ps-update.json "$tmp/note.json" && get ps-verify.js "$tmp/verify.js" || fail "could not reach cincee.com"
   [ "$(shasum -a 256 "$tmp/verify.js" | cut -d' ' -f1)" = "$verify_sha" ] || fail "the signature checker is not the expected one"
@@ -68,31 +68,31 @@ main() {
   done
   [ -n "$good" ] || fail "the release note's signature is wrong ($(sed 's/.*Error: //; s/ (-[0-9]*)$//' <<<"$out"))"
   { read -r build; read -r file; read -r size; read -r sha; read -r name; } <<<"$out"
-  say "     Signature good: ${name:-PS} (build $build)"
+  say "     Signature good: ${name:-Vogel} (build $build)"
 
   local there; there="$(installed_ps)"
   if [ -n "$there" ]; then
     local have; have="$(build_of "$there")"
-    if [ "$have" -ge "$build" ]; then say ""; say "PS app is already installed and up to date. Opening it."
-    else say ""; say "PS app is already installed (an older build). Opening it: click PS app > Check for Updates to update and stay signed in."; fi
+    if [ "$have" -ge "$build" ]; then say ""; say "Vogel is already installed and up to date. Opening it."
+    else say ""; say "Vogel is already installed (an older build). Opening it: click PS app > Check for Updates to update and stay signed in."; fi
     [ -n "$test" ] && say "OPEN=$there" || open "$there"
     exit 0
   fi
   [ -e "$dest" ] && fail "there is already something called \"$appname\" in Applications"
 
-  say "2/4  Downloading PS app ($(( size / 1000000 )) MB)"
+  say "2/4  Downloading Vogel ($(( size / 1000000 )) MB)"
   get "$file" "$tmp/PS.zip" || fail "the download did not finish"
   [ "$(stat -f %z "$tmp/PS.zip")" = "$size" ] || fail "the download is the wrong size"
   [ "$(shasum -a 256 "$tmp/PS.zip" | cut -d' ' -f1)" = "$sha" ] || fail "the download's SHA-256 does not match the signed note"
   say "     Size and SHA-256 match"
 
-  say "3/4  Checking PS app's code signature"
+  say "3/4  Checking Vogel's code signature"
   ditto -x -k "$tmp/PS.zip" "$tmp/x"
-  codesign --verify --strict --deep -R="$req" "$tmp/x/PS.app" 2>/dev/null || fail "PS app is not signed with its own certificate"
+  codesign --verify --strict --deep -R="$req" "$tmp/x/PS.app" 2>/dev/null || fail "Vogel is not signed with its own certificate"
   [ "$(build_of "$tmp/x/PS.app")" = "$build" ] || fail "the app is not the build the signed note names"
   say "     Signed and sealed"
 
-  say "4/4  Putting PS app in Applications"
+  say "4/4  Putting Vogel in Applications"
   [ -w "$apps" ] || fail "this Mac account cannot write to Applications (use an administrator account)"
   rm -rf "$apps/.PS-installing.app"
   ditto "$tmp/x/PS.app" "$apps/.PS-installing.app"

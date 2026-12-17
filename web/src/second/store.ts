@@ -54,7 +54,7 @@ function ask(msg: Record<string, unknown>, key: string, ms = 120_000): Promise<R
   return new Promise((resolve, reject) => {
     const old = waiters.get(key);
     if (old) { clearTimeout(old.t); old.reject(new Error("Replaced")); }
-    const t = window.setTimeout(() => { waiters.delete(key); reject(new Error("PS app did not answer")); }, ms);
+    const t = window.setTimeout(() => { waiters.delete(key); reject(new Error("Vogel did not answer")); }, ms);
     waiters.set(key, { resolve, reject, t });
     post(msg);
   });
@@ -73,7 +73,7 @@ async function sign(body: Record<string, unknown>): Promise<Env> {
   // 1 Nov 2026 it went as text, so no hello, note, file, job or command signed here ever reached the other Mac.
   const m = await ask({ type: "second:sign", req: r, body }, r, 20_000);
   const env = m.env as Env | undefined;
-  if (!env || typeof env.body !== "string") throw new Error("PS would not sign that");
+  if (!env || typeof env.body !== "string") throw new Error("Vogel would not sign that");
   return env;
 }
 const base = (t: string, to: string, id: string = crypto.randomUUID()) => ({ v: 1 as const, t, id, from: local.me!.device, to, at: Date.now() });
@@ -179,8 +179,8 @@ export function setRole(role: Role) {
     roleAsked = null;
     if (local.me?.role === role) return;
     note(local.off ? (local.off.here || `Second Computer is off on this Mac: ${local.off.why}.`)
-      : role === "secondary" ? "PS app has not set this Mac up yet. Answer its question if one is open, or click again."
-      : "PS app did not answer. Click again; if nothing changes, quit PS app and open it again.");
+      : role === "secondary" ? "Vogel has not set this Mac up yet. Answer its question if one is open, or click again."
+      : "Vogel did not answer. Click again; if nothing changes, quit Vogel and open it again.");
   }, 8_000) };
   note(null);
   post({ type: "second:role", role });
@@ -513,7 +513,7 @@ function handOutsource() {
 /** The window's Research form: PS seals and sends it (the same way as a chat's `second.ts outsource`). */
 export function outsource(o: { title: string; prompt: string; model?: "opus" | "sonnet"; minutes?: number }) {
   const v = currentView();
-  if (!v.peer?.outsource) { note(`${v.peer?.name ?? "The second Mac"} needs PS app updated before it can take sealed research.`); return; }
+  if (!v.peer?.outsource) { note(`${v.peer?.name ?? "The second Mac"} needs Vogel updated before it can take sealed research.`); return; }
   post({ type: "second:outsource", title: o.title, prompt: o.prompt, ...(o.model ? { model: o.model } : {}), ...(o.minutes ? { minutes: o.minutes } : {}) });
   note(v.online ? "Sealed and sent. It starts in a few seconds." : `${v.peer.name} is offline: a sealed task waits only 10 minutes.`);
 }

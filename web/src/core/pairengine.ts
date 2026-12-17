@@ -139,7 +139,7 @@ export class PairEngine {
     try {
       const sealed = await this.d.seal(m, p.phone);
       if (this.cur !== m) return;
-      if (!(await this.d.store(m.offer.id, sealed))) throw new Error("PS could not reach your project. Try again.");
+      if (!(await this.d.store(m.offer.id, sealed))) throw new Error("Vogel could not reach your project. Try again.");
       this.set({ k: "sent" });
     } catch (e) { if (this.cur === m) this.set({ k: "error", text: (e as Error).message || "That did not work. Try again." }); }
   }

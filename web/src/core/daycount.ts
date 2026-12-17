@@ -292,13 +292,81 @@ export function endKeyFor(st: CdNow): string | null {
 }
 /** PS 1.80: has this end of day had its Yes already? The same occurrence answered twice ends the day once. */
 export const answeredYes = (ans: CdAns, key: string) => ans.yes === true && ans.end === new Date(Date.parse(key)).toISOString();
-/** The answer to save for Yes or for "15 more mins" (Esc too). Keeps the reminder field. */
-export function answer(ans: CdAns, endKey: string, act: "yes" | "snooze", now: number): CdAns {
+/** The answer to save for Yes or for "15 more mins" (Esc too). Keeps the reminder field. PS 1.91: `mins`, the snooze length the
+ *  Mac's card picked (snoozeMinsOk; anything else is the 15 it always was). */
+export function answer(ans: CdAns, endKey: string, act: "yes" | "snooze", now: number, mins: number = SNOOZE_PICK.start): CdAns {
   const out: CdAns = { end: endKey };
   if (act === "yes") out.yes = true;
-  else out.snooze = iso(now + SNOOZE_MS);
+  else out.snooze = iso(now + (snoozeMinsOk(mins) ? mins * M : SNOOZE_MS));
   if (ans.rem) out.rem = ans.rem;
   return out;
+}
+
+// ---------- PS 1.91: how long the Mac's "Give me 15 more mins" snoozes (the developer, 17 Dec 2026) ----------
+// On the Mac's End day card the wheel or two fingers on the trackpad change the snooze length in 5 minute steps from 15
+// (ps-mac DayCountdownCore.swift DaySnoozeCore); a click sends it back as "snooze|<end of day>|<minutes>|<card>". The card
+// says the range it may pick from (`pick`) and its own id (`sid`): the page session (one unlock of one owner, the bedtime
+// card's own kind: core/bedcheck.ts bedSessionFor) and which showing of the End day card this is. Each id answers once.
+// An older Mac ignores both and sends "snooze|<end of day>": 15, as before. An older page sends neither, so a 1.91 Mac keeps
+// its fixed 15. The saved answer is the same cdAns.snooze time as always.
+/** The lengths the Mac may pick, in minutes: 5 minutes to 4 hours, in 5 minute steps, starting at 15. */
+export const SNOOZE_PICK = { min: 5, max: 240, step: 5, start: 15 } as const;
+/** A whole number of minutes on a 5 minute step, in range. */
+export function snoozeMinsOk(v: unknown): v is number {
+  return typeof v === "number" && Number.isInteger(v) && v >= SNOOZE_PICK.min && v <= SNOOZE_PICK.max && v % SNOOZE_PICK.step === 0;
+}
+/** The page session the Mac's End day card belongs to (core/bedcheck.ts BedSession, made by bedSessionFor), with the ids of
+ *  the End day cards it has up now (`cards`: end of day to card id, `n` counting them). Round 1 review: `used`, the card id
+ *  answered whose save has not settled yet (dayCardUsed to dayCardDone). */
+export interface DaySession { who: string; sid: string; keys: string[]; n?: number; cards?: Record<string, string>; used?: Record<string, string> }
+/** The End day card for the Mac, with its range and its card id; the end of day is kept as sent in this session (the newest
+ *  8). The id stays while the card stays up (the minute re-send, the closing note); once it is answered (dayCardUsed) or
+ *  goes down (any other card, or none), the next showing gets a new one. No session (locked, not the owner): the card as
+ *  it was, so the Mac keeps its fixed 15. Other cards are unchanged. */
+export function macDayCard<C extends { kind: string; key: string } | null>(card: C, ses: DaySession | null): C | (C & { pick: { min: number; max: number; step: number }; sid: string }) {
+  if (!card || card.kind !== "end" || !ses) { if (ses) { ses.cards = {}; ses.used = {}; } return card; }   // down: a later showing is a new card
+  if (!ses.keys.includes(card.key)) ses.keys = [...ses.keys, card.key].slice(-8);
+  const cards = ses.cards ?? (ses.cards = {});
+  // An answered card keeps its id until its save settles (dayCardDone): a refresh never makes a second card meanwhile.
+  if (!cards[card.key]) { ses.n = (ses.n ?? 0) + 1; ses.cards = { [card.key]: `${ses.sid}-${ses.n}` }; ses.used = {}; }
+  return { ...card, pick: { min: SNOOZE_PICK.min, max: SNOOZE_PICK.max, step: SNOOZE_PICK.step }, sid: ses.cards![card.key] };
+}
+/** The card id was answered: it answers nothing again (the same answer twice applies once). Round 1 review: the card keeps its
+ *  id while that answer waits for its save, so the save can tell its own showing is still up (dayCardLive). False: this card
+ *  id is not up now, or it was answered already. */
+export function dayCardUsed(ses: DaySession | null, key: string, card: string): boolean {
+  if (!ses || ses.cards?.[key] !== card || ses.used?.[key]) return false;
+  ses.used = { ...ses.used, [key]: card };
+  return true;
+}
+/** The answered card is still the showing that is up (not gone down and shown again, not another end of day). */
+export function dayCardLive(ses: DaySession | null, key: string, card: string): boolean {
+  return !!ses && ses.cards?.[key] === card && ses.used?.[key] === card;
+}
+/** The answered card's save settled (saved or refused): the next showing, if the card still asks, gets a new id. */
+export function dayCardDone(ses: DaySession | null, key: string, card: string) {
+  if (!ses || ses.used?.[key] !== card) return;
+  const { [key]: _u, ...used } = ses.used; ses.used = used;
+  if (ses.cards?.[key] === card) { const { [key]: _gone, ...rest } = ses.cards; ses.cards = rest; }
+}
+/** The Mac's islandAction "dayEnd" id, checked. "yes|<iso>": as before. "snooze|<iso>": an older Mac, 15. 1.91's
+ *  "snooze|<iso>|<minutes>|<card>": only a length on the 5 minute steps in range, only for the End day card up now in this
+ *  session (this unlock of this owner: never one from before a lock, from another account, from an earlier showing, or one
+ *  already answered). Anything else: null, nothing saved. `card` is set for a 1.91 answer. The end of day itself is checked
+ *  again by dayAnswer (only the end asked about now; a past day's card is refused there), and again in the save itself. */
+export function dayEndAction(id: unknown, ses: DaySession | null): { act: "yes" | "snooze"; key: string | null; mins: number; card?: string } | null {
+  const v = typeof id === "string" ? id.slice(0, 160) : "";
+  const parts = v.split("|");
+  const [act, key] = parts;
+  if (act === "yes") return { act, key: key || null, mins: SNOOZE_PICK.start };
+  if (act !== "snooze") return null;
+  if (parts.length <= 2) return { act, key: key || null, mins: SNOOZE_PICK.start };
+  if (parts.length !== 4) return null;
+  const [, , m, sid] = parts;
+  if (!/^\d{1,3}$/.test(m)) return null;
+  const mins = Number(m);
+  if (!snoozeMinsOk(mins) || !key || !ses || !sid || !ses.keys.includes(key) || ses.cards?.[key] !== sid || ses.used?.[key]) return null;
+  return { act, key, mins, card: sid };
 }
 
 // ---------- the island reminders ----------

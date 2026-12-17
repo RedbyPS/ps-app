@@ -207,7 +207,7 @@ final class RemoteScreen {
       if self.link != nil {
         self.command(a) { ok, why in if !ok { self.toast(a, why) } }
       } else if !Second.shared.machineCmd(a) {
-        self.toast(a, "Second Computer cannot send it right now (is PS unlocked and paired?)")
+        self.toast(a, "Second Computer cannot send it right now (is Vogel unlocked and paired?)")
       }
     }
     guard a == "shutdown" || a == "restart" else { go(); return }
@@ -443,7 +443,7 @@ final class RemoteScreen {
     case .failure(.network(let reason)):
       switch RSRelayCredentialsError(rawValue: reason) {
       case .setup: cannotConnect("The remote screen relay still needs to be set up.")
-      case .signIn: cannotConnect("Unlock your PS vault on this Mac and try again.")
+      case .signIn: cannotConnect("Unlock your Vogel vault on this Mac and try again.")
       default: cannotConnect("The remote screen relay is unavailable. Try again in a moment.")
       }
     case .failure(.refused(let why)):
@@ -515,7 +515,7 @@ final class RemoteScreen {
     if !s.screen {
       window.via = nil
       state = .needsPermission(screen: false, access: s.access)
-      window.say("Allow PS on \(peerName) in System Settings, under Screen & System Audio Recording. It asks once, on \(peerName).", button: "Open it on \(peerName)") {
+      window.say("Allow Vogel on \(peerName) in System Settings, under Screen & System Audio Recording. It asks once, on \(peerName).", button: "Open it on \(peerName)") {
         l.send(.openSettings, Data("{\"pane\":\"screen\"}".utf8))
       }
       return
@@ -523,7 +523,7 @@ final class RemoteScreen {
     if case .needsPermission = state { state = .live(link: l.kindName); window.say(nil) }
     if !s.access {
       state = .needsPermission(screen: true, access: false)
-      window.window?.subtitle = "Viewing only. Allow PS under Accessibility on \(peerName) to control it."
+      window.window?.subtitle = "Viewing only. Allow Vogel under Accessibility on \(peerName) to control it."
     } else if s.guarded {
       window.window?.subtitle = "Remote input paused while a protected app is in front."
     } else if window.view.info != nil, window.link.isHidden {

@@ -14,12 +14,12 @@ export const PUSH_WORDS = {
   button: "Allow reminders on this iPhone",
   on: "Reminders are on for this iPhone",
   turnOff: "Turn off",
-  needHome: "On an iPhone, reminders reach you when PS is added to your Home Screen. Tap Share, then Add to Home Screen, then open PS from there.",
+  needHome: "On an iPhone, reminders reach you when Vogel is added to your Home Screen. Tap Share, then Add to Home Screen, then open Vogel from there.",
   old: "Reminders on the iPhone need iOS 16.4 or newer.",
-  blocked: "This iPhone said no to notifications. Switch them on for PS in Settings, Notifications.",
-  noServer: "Your project is not set up to send reminders yet. Reminders still show while PS is open.",
+  blocked: "This iPhone said no to notifications. Switch them on for Vogel in Settings, Notifications.",
+  noServer: "Your project is not set up to send reminders yet. Reminders still show while Vogel is open.",
   failed: "Could not switch reminders on. Try again.",
-  help: "PS sends a quiet nudge at each reminder time while it is closed. It stores only which reminder and when, never its words.",
+  help: "Vogel sends a quiet nudge at each reminder time while it is closed. It stores only which reminder and when, never its words.",
   titleFallback: "Reminder",
 } as const;
 

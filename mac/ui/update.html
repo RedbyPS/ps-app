@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
-<title>PS app update</title>
+<title>Vogel update</title>
 <!--
   PS's update card and install screen (Sources/UpdateUI.swift). Built into the app, so it works even
   when the web files are broken or missing. No network, no data: it only shows what PS hands it.
@@ -183,24 +183,24 @@
   <button id="credit" type="button" title="cincee.com">Developed by Cincee<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 7.5 7.5 2.5M3.5 2.5h4v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <section class="page" id="pWelcome" data-anim>
     <div class="logo">PS</div>
-    <h1 id="wTitle">Install <span class="nm">PS app</span></h1>
+    <h1 id="wTitle">Install <span class="nm">Vogel</span></h1>
     <p class="lead" id="wLead">Everything it needs on this Mac, in about a minute.</p>
-    <label class="nmf"><span>Call it</span><input id="wName" maxlength="60" spellcheck="false" autocomplete="off" autocorrect="off" value="PS app"></label>
+    <label class="nmf"><span>Call it</span><input id="wName" maxlength="60" spellcheck="false" autocomplete="off" autocorrect="off" value="Vogel"></label>
     <div class="nme" id="wNameErr" role="alert"></div>
     <button class="btn go big" data-id="start" id="wGo">Install</button>
   </section>
   <section class="page later" id="pSteps" data-anim>
-    <h1 style="margin-top:0">Installing <span class="nm">PS app</span></h1>
+    <h1 style="margin-top:0">Installing <span class="nm">Vogel</span></h1>
     <ul class="steps">
       <li id="sCopy"><span class="dot"><i></i><span class="ring"><svg viewBox="0 0 26 26"><path d="M13 2a11 11 0 0 1 11 11" fill="none" stroke="#EC4E86" stroke-width="2" stroke-linecap="round"/></svg></span><svg viewBox="0 0 20 20"><path d="m6 10.5 2.8 2.8L14.5 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="st">Copy to Applications</span><div class="bar"><div class="fill"></div></div><div class="sd"></div></li>
       <li id="sBg"><span class="dot"><i></i><span class="ring"><svg viewBox="0 0 26 26"><path d="M13 2a11 11 0 0 1 11 11" fill="none" stroke="#EC4E86" stroke-width="2" stroke-linecap="round"/></svg></span><svg viewBox="0 0 20 20"><path d="m6 10.5 2.8 2.8L14.5 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="st">Get your list ready</span><div class="bar"><div class="fill"></div></div><div class="sd"></div></li>
       <li id="sPerm"><span class="dot"><i></i><span class="ring"><svg viewBox="0 0 26 26"><path d="M13 2a11 11 0 0 1 11 11" fill="none" stroke="#EC4E86" stroke-width="2" stroke-linecap="round"/></svg></span><svg viewBox="0 0 20 20"><path d="m6 10.5 2.8 2.8L14.5 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="st">Permissions</span><div class="sd"></div></li>
-      <li id="sOpen"><span class="dot"><i></i><span class="ring"><svg viewBox="0 0 26 26"><path d="M13 2a11 11 0 0 1 11 11" fill="none" stroke="#EC4E86" stroke-width="2" stroke-linecap="round"/></svg></span><svg viewBox="0 0 20 20"><path d="m6 10.5 2.8 2.8L14.5 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="st">Open <span class="nm">PS app</span></span><div class="sd"></div></li>
+      <li id="sOpen"><span class="dot"><i></i><span class="ring"><svg viewBox="0 0 26 26"><path d="M13 2a11 11 0 0 1 11 11" fill="none" stroke="#EC4E86" stroke-width="2" stroke-linecap="round"/></svg></span><svg viewBox="0 0 20 20"><path d="m6 10.5 2.8 2.8L14.5 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="st">Open <span class="nm">Vogel</span></span><div class="sd"></div></li>
     </ul>
   </section>
   <section class="page later" id="pPerms" data-anim>
     <h1 style="margin-top:0">Two switches in System Settings</h1>
-    <p class="lead" id="permLead">Turn <span class="nm">PS app</span><span id="permHint"> (macOS may list it as PS app)</span> on in each, then come back here. The ticks appear by themselves.</p>
+    <p class="lead" id="permLead">Turn <span class="nm">Vogel</span><span id="permHint" hidden></span> on in each, then come back here. The ticks appear by themselves.</p>
     <div id="perms"></div>
     <div class="foot"><button class="btn go big" data-id="finish" id="permGo">Open</button><div class="note" id="permNote"></div></div>
   </section>
@@ -211,10 +211,10 @@
     <div class="opt sel" data-store="local" role="radio" aria-checked="true" tabindex="0"><span class="radio"></span><b>Keep everything on this Mac</b>
       <p>No account and no Supabase. Your list is encrypted and stays on this Mac. Everything that does not need a server works.</p></div>
     <div class="opt" data-store="sync" role="radio" aria-checked="false" tabindex="0"><span class="radio"></span><b>Sync with your own Supabase</b>
-      <p>Your list on your phone and your other Macs too. PS sets up a free Supabase project of your own in about two minutes. In a project that already holds your own app, PS stays in its own separate part and never touches your tables, functions or users.</p></div>
+      <p>Your list on your phone and your other Macs too. Vogel sets up a free Supabase project of your own in about two minutes. In a project that already holds your own app, Vogel stays in its own separate part and never touches your tables, functions or users.</p></div>
     <div class="foot"><button class="btn go big" data-id="finish">Open</button></div>
   </section>
-  <div class="alldone" id="pDone" data-anim><div><div class="logo">PS</div><h1>All set</h1><p class="lead">Opening <span class="nm">PS app</span>…</p></div></div>
+  <div class="alldone" id="pDone" data-anim><div><div class="logo">PS</div><h1>All set</h1><p class="lead">Opening <span class="nm">Vogel</span>…</p></div></div>
 </div>
 
 <script>
@@ -240,7 +240,15 @@
   const named = (n) => {
     const s = n.trim() || '…';
     document.querySelectorAll('.nm').forEach((e) => { e.textContent = s; });
-    $('permHint').hidden = s === 'PS app';   // macOS's own lists read the app's built in name (V1.49: PS app)
+    hint();
+  };
+  // 1.91: after the name, the name macOS lists the installed copy as, only when it is another one (an older copy kept
+  // its folder "PS app.app", which Privacy & Security lists as PS app). Installer.swift sends it with the permissions page.
+  let LISTED = '';
+  const hint = () => {
+    const s = $('wName').value.trim(), h = $('permHint');
+    const show = !!LISTED && LISTED.toLowerCase() !== s.toLowerCase();
+    h.hidden = !show; h.textContent = show ? ' (macOS may list it as ' + LISTED + ')' : '';
   };
   $('wName').addEventListener('input', () => { named($('wName').value); $('wNameErr').classList.remove('on'); });
   $('wName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); click('start'); } });
@@ -321,6 +329,7 @@
     // The name field (V1.36): PS fills it (the name it already has on this Mac, or the public default), and
     // says in plain words when a typed name cannot be used. Text only, never HTML.
     name(n, max) { const f = $('wName'); if (max) f.maxLength = max; f.value = n; named(n); },
+    listed(n) { LISTED = typeof n === 'string' ? n : ''; hint(); },
     nameError(msg) { const e = $('wNameErr'); e.textContent = msg; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
     askStore(on) { askStore = !!on; $('permGo').textContent = askStore ? 'Next' : 'Open'; },
     page(p) {

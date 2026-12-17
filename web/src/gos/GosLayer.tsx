@@ -383,7 +383,7 @@ export function GosLayer() {
       {offline && <div className="gos-offline" data-corner="offline" data-corner-out={offlineOut ? "" : undefined} role="status">Offline. Your saved copy is open</div>}
       {red && <BgProblemCard />}
       {/* The navbar (V1.56: its buttons, their order, its edge and its place come from the phone layout). */}
-      <nav ref={dockRef} className="gos-dock" aria-label="PS" data-edge={pl.nav.edge} data-align={pl.nav.align} style={{ ["--n" as string]: dockItems.length }}>
+      <nav ref={dockRef} className="gos-dock" aria-label="Vogel" data-edge={pl.nav.edge} data-align={pl.nav.align} style={{ ["--n" as string]: dockItems.length }}>
         {dockItems.map((it) => {
           if (it === "plan") return <DockBtn key={it} flip={it} on={view === "plan" && !cwOpen} onClick={() => { leaveCw(); go("plan"); }} label="Plan" icon={<PlanIcon />} />;
           if (it === "list") return <DockBtn key={it} flip={it} on={view === "list" && !cwOpen} onClick={() => { leaveCw(); go("list"); }} label="List" icon={<ListIcon />} />;
@@ -395,7 +395,7 @@ export function GosLayer() {
           if (it === "clients") return <DockBtn key={it} flip={it} on={cwOpen} onClick={(el) => { haptic("press"); primeSfx(); if (clientsIsOpen()) closeClients(); else openClients(el); }} label="CRM" icon={<ClientsIcon size={24} />} />;
           if (it === "vault") return <DockBtn key={it} flip={it} on={view === "vault" && !cwOpen} onClick={() => { leaveCw(); go("vault"); }} label="Vault" icon={<VaultIcon />} />;
           if (it === "rules") return <Fragment key={it}>{red && <DockBtn flip={it} on={!!book} onClick={() => { leaveCw(); rules(); }} label="Rules" icon={<span className="gos-dock-rb">PS</span>} />}</Fragment>;
-          if (it === "settings") return <DockBtn key={it} flip={it} on={settingsOpen} onClick={() => { haptic("press"); primeSfx(); leaveCw(); if (settingsOpen) openSettings(null); else settings(); }} label={MWEB ? "Settings" : "PS"} icon={<GearIcon />} badge={g.update.state === "available" || g.update.state === "ready"} />;
+          if (it === "settings") return <DockBtn key={it} flip={it} on={settingsOpen} onClick={() => { haptic("press"); primeSfx(); leaveCw(); if (settingsOpen) openSettings(null); else settings(); }} label={MWEB ? "Settings" : "Vogel"} icon={<GearIcon />} badge={g.update.state === "available" || g.update.state === "ready"} />;
           if (it.startsWith("page:")) return <DockBtn key={it} flip={it} on={view === it && !cwOpen} onClick={() => { leaveCw(); go(it as View); }} label={navLabel(pl, it)} icon={<PageIcon />} />;
           return null;
         })}
