@@ -6,10 +6,10 @@ import { gos, haptic, type GosPerms, type GosPrefs } from "./bridge";
 import { GOS_LAYOUTS, useGosLayout, type GosLayout } from "./layout";
 
 export const OPENERS: { k: GosPrefs["open"]; t: string; d: string }[] = [
-  { k: "tile", t: "Quick Settings tile", d: "Swipe down twice and tap PS app. Works from any app and on top of the lock screen menu." },
-  { k: "notification", t: "Quiet notification", d: "A silent PS app line in your notification shade. Tap it, or Add task." },
-  { k: "widget", t: "Home screen widget", d: "Your top tasks on the home screen. Hold the home screen, Widgets, PS app." },
-  { k: "bubble", t: "Floating bubble", d: "A small PS app bubble over other apps. Needs Display over other apps. Never over Signal or 1Password." },
+  { k: "tile", t: "Quick Settings tile", d: "Swipe down twice and tap Vogel. Works from any app and on top of the lock screen menu." },
+  { k: "notification", t: "Quiet notification", d: "A silent Vogel line in your notification shade. Tap it, or Add task." },
+  { k: "widget", t: "Home screen widget", d: "Your top tasks on the home screen. Hold the home screen, Widgets, Vogel." },
+  { k: "bubble", t: "Floating bubble", d: "A small Vogel bubble over other apps. Needs Display over other apps. Never over Signal or 1Password." },
 ];
 
 /** Layout: four looks for the list, each with a small drawing of itself. Applies at once (a crossfade). */

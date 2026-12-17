@@ -67,22 +67,22 @@ export function PhoneLinkCard({ phone, devs, onLinked, onAnyway, onClose }: {
         {phone === "gos" && (
           <div className="pl-steps" role="tablist">
             <button type="button" role="tab" aria-selected={step === "link"} className={step === "link" ? "on" : ""} onClick={() => { phoneSfx.click(); setStep("link"); }}>Scan to link</button>
-            <button type="button" role="tab" aria-selected={step === "install"} className={step === "install" ? "on" : ""} onClick={() => { phoneSfx.click(); setStep("install"); }}>No PS on it yet?</button>
+            <button type="button" role="tab" aria-selected={step === "install"} className={step === "install" ? "on" : ""} onClick={() => { phoneSfx.click(); setStep("install"); }}>No Vogel on it yet?</button>
           </div>
         )}
         {step === "install" ? (
           <div className="pl-body" key="install">
-            <div className="af-qr pl-qr"><QrCode text={GOS_INSTALL_URL} label="QR code: download PS for GrapheneOS" /></div>
+            <div className="af-qr pl-qr"><QrCode text={GOS_INSTALL_URL} label="QR code: download Vogel for GrapheneOS" /></div>
             <ol className="pl-list">
               <li>Point the phone's camera here and open the link.</li>
-              <li>Download PS for GrapheneOS and install it (allow installs from your browser once if asked).</li>
-              <li>Open PS on the phone, then tap <b>Back to the code</b> here.</li>
+              <li>Download Vogel for GrapheneOS and install it (allow installs from your browser once if asked).</li>
+              <li>Open Vogel on the phone, then tap <b>Back to the code</b> here.</li>
             </ol>
             <button type="button" className="ed-btn ed-done pl-next" onClick={() => { phoneSfx.click(); setStep("link"); }}>Back to the code</button>
           </div>
         ) : !can ? (
           <div className="pl-body" key="cant">
-            <p className="pl-note">Linking a phone needs PS on this Mac with your list synced to your account (Settings, Sync and account). Then come back here.</p>
+            <p className="pl-note">Linking a phone needs Vogel on this Mac with your list synced to your account (Settings, Sync and account). Then come back here.</p>
           </div>
         ) : "ok" in made ? (
           <div className="pl-body" key="link">
@@ -92,17 +92,17 @@ export function PhoneLinkCard({ phone, devs, onLinked, onAnyway, onClose }: {
               <ol className="pl-list">
                 {phone === "ios" ? (<>
                   <li>Open the Camera on your iPhone, point it here and tap the link.</li>
-                  <li>Add PS to your Home Screen when it shows you how, then open it from there.</li>
+                  <li>Add Vogel to your Home Screen when it shows you how, then open it from there.</li>
                   <li>Tap <b>Scan the code on your Mac</b> and scan this again.</li>
                 </>) : (<>
-                  <li>Open PS on the phone.</li>
+                  <li>Open Vogel on the phone.</li>
                   <li>Tap <b>Scan the code on your Mac</b> and point it here.</li>
                 </>)}
                 {pair.part ? <li>Both screens show the same six numbers: press <b>Allow</b> here. No typing.</li>
                   : <li>Then type your passphrase on the phone.</li>}
               </ol>
             ) : null}
-            {(pair.phase.k === "ready" || pair.phase.k === "off") && <p className="pl-note">Already signed in on the phone? Just open PS there and this moves on by itself.</p>}
+            {(pair.phase.k === "ready" || pair.phase.k === "off") && <p className="pl-note">Already signed in on the phone? Just open Vogel there and this moves on by itself.</p>}
             <p className="pl-note pl-wait">{LINK_WAIT_NOTE}</p>
             <p className="pl-note">The code changes every minute and never holds your passphrase or a secret key.</p>
           </div>

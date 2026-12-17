@@ -87,6 +87,8 @@ ok("the headline follows the release instead of staying fixed", CakeCore.headlin
    CakeCore.headline("V1.79 · Solstice") == "Solstice")
 ok("the maker does not appear in the headline", CakeCore.headline("V1.74 by Jan · Aurora") == "Aurora")
 ok("a two-word release name keeps the space", CakeCore.headline("V1.82 · On Cue") == "On Cue")
+ok("PS 1.91: a word may end in one full stop (Dr. Vogel), nothing else new", CakeCore.headline("V1.91 · Dr. Vogel") == "Dr. Vogel"
+   && ["Dr.. Vogel", ".Vogel", "Dr . Vogel", "Dr.Vogel.", "Dr. Vogel!"].allSatisfy { CakeCore.headline("V1.91 · \($0)") == "PS" })
 ok("malformed release names fall back to the app initials", ["On  Cue", "On\tCue", "On Cue\n", "A Very Long Release Name"].allSatisfy { CakeCore.headline("V1.82 · " + $0) == "PS" })
 ok("unnamed builds use the app initials", CakeCore.headline("V1.79") == "PS" && CakeCore.headline("V1.79 · <script>") == "PS")
 ok("the version line reads the running version", CakeCore.versionLine("V1.73 · Something") == "PS 1.73" && CakeCore.versionLine("1.80") == "PS 1.80")
@@ -158,8 +160,8 @@ ok("the old call without a version still behaves as 1.89", (0..<30).allSatisfy {
   [false, true].allSatisfy { u in CakeCore.pick(last: 2, roll: Double(i) / 30, afterUpdate: u) == pick189(last: 2, roll: Double(i) / 30, afterUpdate: u, releaseName: "") } })
 ok("Nebula is in neither rotation", (0..<300).allSatisfy { i in
   [false, true].allSatisfy { u in CakeCore.pick(last: nil, roll: Double(i) / 300, afterUpdate: u, releaseName: "Stardust", version: "1.89") != .nebula } })
-ok("Nebula leaves the last played keys alone; every other scene is remembered",
-   !CakeCore.remembers(.nebula) && CakeScene.allCases.filter { $0 != .nebula }.allSatisfy(CakeCore.remembers))
+ok("Nebula leaves the last played keys alone; every other scene is remembered (but 1.91 Vogel, section 8)",
+   !CakeCore.remembers(.nebula) && CakeScene.allCases.filter { $0 != .nebula && $0 != .vogel }.allSatisfy(CakeCore.remembers))
 ok("an old saved last scene of Nebula (10) leaves a later release all three", Set((0..<30).map { CakeCore.pick(last: 10, roll: Double($0) / 30, releaseName: "Glow", version: "1.91") }) == [.nightDrive, .harborLights, .citySwarm])
 ok("Nebula's name and number", CakeScene.nebula.name == "Nebula" && CakeScene.nebula.rawValue == 10 && CakeScene(rawValue: 10) == .nebula)
 ok("Nebula is silent: it is not an update scene, the only scenes allowed to ask for a sound", !CakeScene.nebula.isUpdate
@@ -197,6 +199,57 @@ ok("an orb on another display, not drawn, or with no size gives the page nothing
    CakeCore.OrbLook(docked: false, centre: CGPoint(x: 1400, y: 120), diameter: 56).page(screen: leftScreen) == nil
      && CakeCore.OrbLook.none.page(screen: mainScreen) == nil
      && CakeCore.OrbLook(docked: false, centre: CGPoint(x: 10, y: 10), diameter: 0).page(screen: mainScreen) == nil)
+
+// 8. PS 1.91 Dr. Vogel: one scene for the release named Dr. Vogel, every other release exactly as before
+let vogelNames = ["V1.91 · Dr. Vogel", "V1.91 · dr. vogel", "V1.91 · DR. VOGEL", "V1.91 by Jan · Dr. Vogel",
+                  "V1.91 by the G Squad · Dr. Vogel", "V2.00 · Dr. Vogel", "Dr. Vogel"]
+var vogelMisses: [String] = []
+for name in vogelNames where name != "Dr. Vogel" {
+  for last in lasts { for roll in rolls { for afterUpdate in [false, true] {
+    let s = CakeCore.pick(last: last, roll: roll, afterUpdate: afterUpdate, releaseName: CakeCore.headline(name), version: HatchCore.versionText(name))
+    if s != .vogel { vogelMisses.append("\(name) last \(String(describing: last)) roll \(roll) update \(afterUpdate): \(s.name)") }
+  } } }
+}
+ok("1.91 Dr. Vogel: every maker, case, last scene, roll and start or update picks Vogel (\((vogelNames.count - 1) * lasts.count * rolls.count * 2) cases)", vogelMisses.isEmpty)
+if !vogelMisses.isEmpty { print(vogelMisses.prefix(5).joined(separator: "\n")) }
+ok("the headline reads Dr. Vogel from the running version's metadata", CakeCore.headline("V1.91 · Dr. Vogel") == "Dr. Vogel"
+   && CakeCore.headline("V1.91 by Jan · Dr. Vogel") == "Dr. Vogel" && HatchCore.versionText("V1.91 · Dr. Vogel") == "1.91")
+ok("only the name Dr. Vogel picks it (not Vogel, Dr Vogel, Dr. Vogels, a bare 1.91)", ["Vogel", "Dr Vogel", "Dr. Vogels", "Dr. Vogel.", "PS", ""].allSatisfy { r in
+  [false, true].allSatisfy { u in (0..<30).allSatisfy { i in CakeCore.pick(last: nil, roll: Double(i) / 30, afterUpdate: u, releaseName: r, version: "1.91") != .vogel } } })
+ok("1.90 stays Nebula even if it were named Dr. Vogel", CakeCore.pick(last: nil, roll: 0.5, releaseName: CakeCore.headline("V1.90 · Dr. Vogel"), version: "1.90") == .nebula)
+// Older releases keep their scenes: every name the 1.90 tests checked against the frozen 1.89 rule still matches it.
+ok("no older release name picks Vogel", (otherNames + nebulaNames).allSatisfy { name in
+  [false, true].allSatisfy { u in CakeCore.pick(last: nil, roll: 0.4, afterUpdate: u, releaseName: CakeCore.headline(name), version: HatchCore.versionText(name)) != .vogel } })
+ok("Nebula still plays for every 1.90 name", nebulaNames.allSatisfy { CakeCore.pick(last: 3, roll: 0.2, releaseName: CakeCore.headline($0), version: HatchCore.versionText($0)) == .nebula })
+ok("Vogel's name and number, silent, out of both rotations", CakeScene.vogel.rawValue == 11 && CakeScene(rawValue: 11) == .vogel && CakeScene.vogel.name == "Vogel"
+   && !CakeScene.vogel.isUpdate && !CakeCore.remembers(.vogel))
+ok("an old saved last scene of Vogel (11) leaves a later release all three", Set((0..<30).map { CakeCore.pick(last: 11, roll: Double($0) / 30, releaseName: "Glow", version: "1.92") }) == [.nightDrive, .harborLights, .citySwarm])
+// The preview's timing (flight.js: 625, 1530, 285, 120, 1400, 240 ms)
+ok("Vogel flaps 625 ms, is off the screen at 1530 ms (the page asks then)", CakeCore.vogelFlapSeconds == 0.625 && CakeCore.vogelOffscreenSeconds == 1.53
+   && CakeCore.seconds(.vogel) == 1.53 && [false, true].allSatisfy { u in [false, true].allSatisfy { q in CakeCore.seconds(.vogel, afterUpdate: u, quiet: q) == 1.53 } })
+ok("the pink lifts in 285 ms, the sweep starts 120 ms later and lasts 1400 ms, the quiet fade 240 ms", CakeCore.vogelLiftSeconds == 0.285
+   && CakeCore.vogelReturnDelay == 0.12 && CakeCore.vogelSweepSeconds == 1.4 && CakeCore.vogelQuietLiftSeconds == 0.24)
+// Readiness ordering: never a reveal before PS is ready, never before the bird is off the screen
+ok("not ready: no reveal at all (the bird keeps waiting off screen)", CakeCore.vogelReveal(ready: nil, quiet: false) == nil && CakeCore.vogelReveal(ready: nil, quiet: true) == nil
+   && CakeCore.vogelReveal(ready: .nan, quiet: false) == nil && CakeCore.vogelReveal(ready: .infinity, quiet: false) == nil)
+ok("ready before the bird is off the screen: the reveal waits for 1.53 s", [0, 0.2, 0.9, 1.52].allSatisfy { CakeCore.vogelReveal(ready: $0, quiet: false) == 1.53 })
+ok("ready later: the reveal is the moment PS is ready", [1.53, 1.71, 4, 19.9].allSatisfy { CakeCore.vogelReveal(ready: $0, quiet: false) == $0 })
+ok("quiet: the reveal is the moment PS is ready, no flight to wait for", CakeCore.vogelReveal(ready: 0.05, quiet: true) == 0.05 && CakeCore.vogelReveal(ready: -1, quiet: true) == 0)
+ok("Vogel ends through the same readiness rule (signed in and the island told, signed out, at most holdMax)",
+   CakeCore.ending(signedIn: true, islandKnown: true, signedOut: false, locked: false, held: 1.6) == .island
+     && CakeCore.ending(signedIn: true, islandKnown: false, signedOut: false, locked: false, held: 5) == .hold
+     && CakeCore.ending(signedIn: false, islandKnown: false, signedOut: true, locked: false, held: 1.6) == .signIn
+     && CakeCore.ending(signedIn: false, islandKnown: false, signedOut: false, locked: false, held: CakeCore.holdMax) == .island)
+// The short fallback: an unavailable or slow page never leaves the launch screen up
+ok("the page must draw its first frame within 3 s (nothing is on screen before it)", CakeCore.vogelWait(.loading, quiet: false) == 3 && CakeCore.vogelWait(.loading, quiet: true) == 3)
+ok("then it must ask if PS is ready within 2 s of the bird leaving (quiet: 2 s)", abs(CakeCore.vogelWait(.flying, quiet: false) - 3.53) < 1e-9 && CakeCore.vogelWait(.flying, quiet: true) == 2)
+ok("after the reveal it must be gone within its own tail and 2 s", abs(CakeCore.vogelWait(.landed, quiet: false) - (0.12 + 1.4 + 1.84 + 2)) < 1e-9
+   && abs(CakeCore.vogelWait(.landed, quiet: true) - (0.24 + 1.84 + 2)) < 1e-9)
+ok("every step's wait is short (under 6 s), the PS hold bounded by holdMax", [CakeCore.VogelStep.loading, .flying, .landed].allSatisfy { s in
+  [false, true].allSatisfy { CakeCore.vogelWait(s, quiet: $0) < 6 } } && CakeCore.holdMax == 20)
+ok("the safety end still covers the longest hold and the whole tail", CakeCore.maxSeconds(.boot(.vogel)) > CakeCore.holdMax + CakeCore.vogelTail(quiet: false)
+   && CakeCore.maxSeconds(.boot(.vogel)) > CakeCore.holdMax + CakeCore.vogelTail(quiet: true))
+ok("Vogel skips with Esc or a click like every scene", CakeCore.skippable(.boot(.vogel)))
 
 print("\n\(n - bad)/\(n) passed")
 exit(bad == 0 ? 0 : 1)

@@ -32,7 +32,7 @@ export interface EodResult { id: string; ok: boolean; msg: string | null; at: nu
 export const EOD_WORDS = {
   locked: "Your list is locked. Unlock it, then end your day again.",
   failed: "Your day did not end. Try again.",
-  noAnswer: "PS did not answer. Your day may not have ended. Try again.",
+  noAnswer: "Vogel did not answer. Your day may not have ended. Try again.",
   retry: "Try again",
 };
 

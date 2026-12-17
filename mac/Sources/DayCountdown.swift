@@ -10,6 +10,12 @@ import SwiftUI
 //    after. Esc is 15 more mins on the first and Acknowledged on the second. Held while Sentry mode or the Sleep mode screen is up.
 //    The answer goes to the page, which saves it in the vault, so the card goes on every device (and a card answered on the phone or
 //    the website closes here when the page sends no card).
+//    PS 1.91 (the developer, 17 Dec 2026): with a 1.91 page, the pointer on "Give me 15 more mins" lets the wheel and two fingers on a
+//    trackpad change it in 5 minute steps (5 minutes to 4 hours, DaySnoozeCore); a click snoozes for the length shown,
+//    scrolling never does, and Esc stays 15. VoiceOver adjusts it (increment and decrement). No key is ever read for it: the
+//    Esc watch is exactly as before, and the arrow keys go to the app in front untouched (the card never takes focus, so it
+//    never has the keyboard). The length stays while the same card is up (the page's minute re-send) and starts at 15 on
+//    every new card. An older page's card keeps its fixed 15.
 // PS never looks at 1Password or Signal: the Esc watch drops every key at once while either is in front (Protected.front), and no
 // window here ever takes focus.
 
@@ -105,11 +111,16 @@ final class DayCardModel: ObservableObject {
   /// The stand-in island (the real one is not on screen) and whether it shows.
   @Published var standIn = false
   @Published var standInShown = false
+  /// PS 1.91: the snooze length on the card that is up, and whether the pointer is on the snooze button.
+  @Published var snooze = DaySnoozeState()
+  @Published var snoozeOver = false
 }
 
 struct DayCardView: View {
   @ObservedObject var m: DayCardModel
   var answer: (String) -> Void
+  /// PS 1.91: the snooze button's wheel, arrows (VoiceOver's adjust) and click.
+  var snooze: (DaySnoozeInput) -> Void = { _ in }
   static let w: CGFloat = 300, h: CGFloat = 108, pad: CGFloat = 24, gap: CGFloat = 8
   private let accent = Color(red: 0.93, green: 0.31, blue: 0.53)
   var body: some View {
@@ -152,7 +163,7 @@ struct DayCardView: View {
       HStack(spacing: 8) {
         if c.kind == .end {
           button(c.yes, main: true) { answer("yes") }
-          button(c.snooze, main: false) { answer("snooze") }
+          if c.pick != nil { snoozePicker() } else { button(c.snooze, main: false) { answer("snooze") } }
         } else {
           button(c.ack, main: true) { answer("ack") }
         }
@@ -173,6 +184,31 @@ struct DayCardView: View {
         .foregroundColor(.white)
     }
     .buttonStyle(.plain)
+  }
+  // PS 1.91: the snooze button that changes its length. The transparent ClockMouse on top hears the pointer, the wheel and
+  // the click with no focus needed (this card never takes focus); the button under it is what VoiceOver reads and adjusts.
+  private func snoozePicker() -> some View {   // PS 1.91
+    let mins = m.snooze.mins
+    return Button(action: { snooze(.click) }) {
+      HStack(spacing: 5) {
+        Text(DaySnoozeCore.words(mins)).monospacedDigit()
+        Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold)).opacity(m.snoozeOver ? 0.95 : 0.5)
+      }
+      .font(.system(size: 13, weight: .bold)).lineLimit(1).fixedSize()
+      .padding(.horizontal, 13).padding(.vertical, 8)
+      .background(Capsule().fill(Color.white.opacity(m.snoozeOver ? 0.2 : 0.12)))
+      .foregroundColor(.white)
+    }
+    .buttonStyle(.plain)
+    .overlay(ClockMouse(onLeft: { snooze(.click) }, onHover: { h in withAnimation(.easeOut(duration: 0.12)) { m.snoozeOver = h } },
+                        onScroll: { e in
+                          let dy = e.isDirectionInvertedFromDevice ? -e.scrollingDeltaY : e.scrollingDeltaY
+                          snooze(.scroll(dy: Double(dy), precise: e.hasPreciseScrollingDeltas, momentum: e.momentumPhase != []))
+                        })
+      .accessibilityHidden(true))
+    .accessibilityLabel(DaySnoozeCore.label)
+    .accessibilityValue(DaySnoozeCore.spoken(mins))
+    .accessibilityAdjustableAction { d in snooze(.arrow(up: d == .increment)) }
   }
 }
 
@@ -211,6 +247,8 @@ final class DayCardWindow {
     if m.open, c.same(m.card) {
       // A refresh can resend the question before the web view has received the click.
       if closeResponse != nil, !c.closing, c.note == nil { return }
+      let keep = DaySnoozeCore.forCard(m.snooze, card: c, refresh: true)   // PS 1.91: the same card keeps its length
+      if keep != m.snooze { m.snooze = keep }   // PS 1.91
       if m.card != c {
         m.card = c
         win?.setFrame(frame(standIn: m.standIn), display: true)
@@ -262,7 +300,7 @@ final class DayCardWindow {
     p.isReleasedWhenClosed = false
     p.collectionBehavior = IslandPlace.spaces
     p.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 2)
-    p.contentView = IslandHost(rootView: DayCardView(m: m, answer: { [weak self] in self?.answer($0) }))
+    p.contentView = IslandHost(rootView: DayCardView(m: m, answer: { [weak self] in self?.answer($0) }, snooze: { [weak self] in self?.snoozeInput($0) }))
     if test { p.alphaValue = 0 }
     return p
   }
@@ -278,6 +316,8 @@ final class DayCardWindow {
     if let a = Island.shared.timerAnchor() { w.level = a.panel.level }
     let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     let wasOpen = m.open
+    m.snooze = DaySnoozeCore.forCard(m.snooze, card: c, refresh: wasOpen && c.same(m.card))   // PS 1.91: a new card starts at 15
+    m.snoozeOver = false
     m.card = c
     m.standIn = standIn
     if !wasOpen { m.open = false; m.standInShown = false }
@@ -408,8 +448,17 @@ final class DayCardWindow {
     p.orderFrontRegardless()
   }
 
-  private func answer(_ act: String) {
-    guard m.open, let c = m.card, !c.closing, let a = DayCore.answer(c, act) else { return }
+  /// PS 1.91: the snooze button's input (DaySnoozeCore): the wheel and arrows only change the length; a click snoozes for it.
+  private func snoozeInput(_ i: DaySnoozeInput) {
+    guard m.open, closing == nil, let c = m.card, !c.closing, let p = c.pick else { return }
+    var s = m.snooze
+    let commit = DaySnoozeCore.step(&s, i, pick: p)
+    if s != m.snooze { m.snooze = s }
+    if let mins = commit { answer(i == .esc ? "esc" : "snooze", mins: mins) }
+  }
+
+  private func answer(_ act: String, mins: Int? = nil) {
+    guard m.open, let c = m.card, !c.closing, let a = DayCore.answer(c, act, mins: mins) else { return }
     if act == "yes", c.confirmsClose {
       var busy = c
       busy.closing = true
@@ -420,7 +469,7 @@ final class DayCardWindow {
         guard let self, var current = self.m.card, current.same(c) else { return }
         self.closeResponse = nil
         current.closing = false
-        current.note = "PS did not confirm the day ended. Try again."
+        current.note = "Vogel did not confirm the day ended. Try again."
         self.m.card = current
       }
       closeResponse = timeout

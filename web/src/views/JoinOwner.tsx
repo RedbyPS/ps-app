@@ -27,7 +27,7 @@ export function JoinOwnerScreen({ onDone }: { onDone: () => void }) {
     return (
       <div className="lock">
         <div className="lock-card">
-          <span className="brand"><Logo /> PS app</span>
+          <span className="brand"><Logo /> Vogel</span>
           <h1 className="h2" style={{ fontSize: 24 }}>This link is not complete</h1>
           <p className="muted small">Open the full invite link exactly as it was sent to you. Each link works once. If it still does not work, ask for a new one.</p>
           <a className="btn ghost" href={BASE}>Go to sign in</a>
@@ -58,7 +58,7 @@ export function JoinOwnerScreen({ onDone }: { onDone: () => void }) {
     <div className="lock">
       <form className="lock-card" onSubmit={submit} autoComplete="on">
         <div className="row between">
-          <span className="brand"><Logo /> PS app</span>
+          <span className="brand"><Logo /> Vogel</span>
           <span className="pill good">AES-256</span>
         </div>
         <div className="seal"><Icon name="shield" size={26} /></div>

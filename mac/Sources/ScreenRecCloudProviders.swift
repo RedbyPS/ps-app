@@ -80,12 +80,12 @@ struct SRAuthed {
   static func problem(_ r: SRResp) -> SRUpError {
     if let e = r.netError { return .transient(e) }
     switch r.status {
-    case 0, 408, 429, 500...599: return .transient("The cloud said \(r.status). PS will try again.")
+    case 0, 408, 429, 500...599: return .transient("The cloud said \(r.status). Vogel will try again.")
     case 401: return .authLost("The login stopped working. Sign in again.")
     case 403:
       let t = String(decoding: r.body.prefix(400), as: UTF8.self).lowercased()
-      if t.contains("ratelimit") || t.contains("rate_limit") || t.contains("too_many") { return .transient("The cloud asked PS to slow down.") }
-      return .fatal("The cloud refused this (\(r.status)). It may be full, or PS may not be allowed.")
+      if t.contains("ratelimit") || t.contains("rate_limit") || t.contains("too_many") { return .transient("The cloud asked Vogel to slow down.") }
+      return .fatal("The cloud refused this (\(r.status)). It may be full, or Vogel may not be allowed.")
     default: return .fatal("The cloud said \(r.status).")
     }
   }
@@ -390,7 +390,7 @@ final class SRFolderUploader: SRUploader {
     do { try fm.createDirectory(at: dest, withIntermediateDirectories: true) } catch { throw SRUpError.fatal("The folder cannot be made: \(error.localizedDescription)") }
     let tmp = dest.appendingPathComponent(".\(src.name).pspart")
     try? fm.removeItem(at: tmp)
-    guard fm.createFile(atPath: tmp.path, contents: nil) else { throw SRUpError.fatal("PS cannot write in that folder.") }
+    guard fm.createFile(atPath: tmp.path, contents: nil) else { throw SRUpError.fatal("Vogel cannot write in that folder.") }
     do {
       let out = try FileHandle(forWritingTo: tmp), inp = try FileHandle(forReadingFrom: src.url)
       defer { try? out.close(); try? inp.close() }
@@ -542,7 +542,7 @@ final class SRUploadEngine {
     let fm = FileManager.default
     let size = (try? fm.attributesOfItem(atPath: j.path)[.size] as? Int64) ?? nil
     guard let size, size == j.size else {
-      update(i) { $0.state = .failed; $0.lastError = size == nil ? "The recording is not on this Mac any more." : "The recording changed, so PS did not upload it." }
+      update(i) { $0.state = .failed; $0.lastError = size == nil ? "The recording is not on this Mac any more." : "The recording changed, so Vogel did not upload it." }
       onFailed(queue.jobs[i]); return
     }
     guard let up = uploader(j.provider) else {
@@ -551,7 +551,7 @@ final class SRUploadEngine {
     // who the Mac file is, once: its SHA-256 and modification time, so a later removal can prove it is still this file
     let mtime = (try? fm.attributesOfItem(atPath: j.path)[.modificationDate] as? Date)?.timeIntervalSince1970
     if let was = j.localMtime, let m = mtime, abs(was - m) > 0.001 {
-      update(i) { $0.state = .failed; $0.lastError = "The recording changed, so PS did not upload it."; $0.keep = SRKeep.fileChanged.words }; onFailed(queue.jobs[i]); return
+      update(i) { $0.state = .failed; $0.lastError = "The recording changed, so Vogel did not upload it."; $0.keep = SRKeep.fileChanged.words }; onFailed(queue.jobs[i]); return
     }
     if j.localSha256 == nil {
       guard let h = try? SRFileHash.compute(URL(fileURLWithPath: j.path), kinds: [.sha256]), h.size == j.size else { handle(i, .transient("The recording could not be read yet.")); return }
@@ -591,7 +591,7 @@ final class SRUploadEngine {
       let n = try SRSeal.seal(URL(fileURLWithPath: j.path), to: sealed, master: key.key, keyId: key.kid)
       try SRSeal.open(sealed, to: plain, master: key.key)
       let a = try SRFileHash.compute(plain, kinds: [.sha256]), b = try SRFileHash.compute(URL(fileURLWithPath: j.path), kinds: [.sha256])
-      guard a.sha256 == b.sha256, a.size == b.size else { try? fm.removeItem(at: sealed); throw SRUpError.fatal("The sealed copy did not open back to the same recording, so PS did not upload it.") }
+      guard a.sha256 == b.sha256, a.size == b.size else { try? fm.removeItem(at: sealed); throw SRUpError.fatal("The sealed copy did not open back to the same recording, so Vogel did not upload it.") }
       j.sealedPath = sealed.path; j.uploadSize = n; j.session = SRSession(); j.sent = 0
       return SRUploadSource(url: sealed, size: n, name: j.uploadName)
     } catch let e as SRUpError { throw e }
@@ -662,7 +662,7 @@ final class SRUploadEngine {
   private func handle(_ i: Int, _ e: SRUpError) {
     switch e {
     case .stopped: update(i) { $0.nextTry = nil }
-    case .keyWait: update(i) { $0.nextTry = now().addingTimeInterval(120); $0.lastError = "Waiting for the key for sealed recordings. Unlock your PS vault."; $0.keep = SRKeep.notChecked.words }
+    case .keyWait: update(i) { $0.nextTry = now().addingTimeInterval(120); $0.lastError = "Waiting for the key for sealed recordings. Unlock your Vogel vault."; $0.keep = SRKeep.notChecked.words }
     case .sessionLost:
       // never a tight loop: back off 30 s, 1 min, 2, 5, 15, 30 min, then rest 6 hours; after 24 restarts in all the job stops and the file stays
       update(i) { $0.attempts += 1; $0.restarts = ($0.restarts ?? 0) + 1; $0.session = SRSession(); $0.sent = 0; $0.lastError = "The upload had to start again."

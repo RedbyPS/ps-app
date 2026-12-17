@@ -145,20 +145,20 @@ enum SRWords {
   static let yes = "Yes", no = "No"
   static let perfTitle = "Resources are high. Stop screen recording?"
   static let perfYes = "Yes, stop recording", perfNo = "No, keep recording"
-  static let perfBody = "Your Mac is struggling. PS already made the recording a little lighter."
+  static let perfBody = "Your Mac is struggling. Vogel already made the recording a little lighter."
   static let savedTitle = "Saved"
   static let uploadedTitle = "Uploaded"      // 12c
   static let uploadedLine = "The copy is in the cloud and checked."
   static let showInFinder = "Show in Finder", playInPS = "Play"
   static let diskTitle = "Recording stopped and saved"
-  static let diskWhy = "The disk was nearly full, so PS stopped and saved the recording before it ran out."
+  static let diskWhy = "The disk was nearly full, so Vogel stopped and saved the recording before it ran out."
   static let stoppedTitle = "Recording stopped. What was recorded is kept."
   static let failTitle = "Recording did not start"
   static let pause = "Pause", resume = "Resume", stop = "Stop and save"
   static let recording = "Recording", paused = "Paused"
   static let countIn = "Recording starts in"
   /// Added to a recording's details when the performance watch made it lighter.
-  static func lowered(_ what: String) -> String { "PS lowered the \(what) because the Mac was struggling." }
+  static func lowered(_ what: String) -> String { "Vogel lowered the \(what) because the Mac was struggling." }
   static let all: [String] = [askTitle, yes, no, perfTitle, perfYes, perfNo, perfBody, savedTitle, showInFinder, playInPS, diskTitle, diskWhy, stoppedTitle, failTitle, uploadedTitle, uploadedLine,
                               pause, resume, stop, recording, paused, countIn]
 }

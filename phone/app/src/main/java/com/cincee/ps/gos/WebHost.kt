@@ -430,7 +430,7 @@ object WebHost {
             "cmdKey:get" -> { val r = runCatching { CmdKey.info(c) }.getOrNull()
                 post(JSONObject().put("type", "cmdKey").apply { if (r != null) put("device", r.getString("device")).put("pub", r.getString("pub")) else put("error", "No key") }) }
             "cmd:sign" -> activity?.signCmd(m.optString("req"), m.optString("body"), m.optString("toName"))
-                ?: post(JSONObject().put("type", "cmd:signed").put("req", m.optString("req")).put("error", "Open PS app first"))
+                ?: post(JSONObject().put("type", "cmd:signed").put("req", m.optString("req")).put("error", "Open Vogel first"))
         }
     }
 

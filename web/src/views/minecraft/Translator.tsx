@@ -127,8 +127,8 @@ export const PickaxeIcon = (p: { size?: number }) => <Pixels art={PICKAXE} {...p
 // ---------- the model card ----------
 function ModelCard({ pack }: { pack: Pack | null }) {
   const [sure, setSure] = useState(false);
-  if (!pack) return <div className="mcw-card mcw-model"><p className="mcw-muted">Asking PS app about the translator...</p></div>;
-  if (!pack.helper) return <div className="mcw-card mcw-model"><p className="mcw-warn">This PS app build has no translator inside. Latin Georgian to Georgian still works.</p></div>;
+  if (!pack) return <div className="mcw-card mcw-model"><p className="mcw-muted">Asking Vogel about the translator...</p></div>;
+  if (!pack.helper) return <div className="mcw-card mcw-model"><p className="mcw-warn">This Vogel build has no translator inside. Latin Georgian to Georgian still works.</p></div>;
   const busy = pack.state === "downloading" || pack.state === "checking";
   if (pack.state === "ready") {
     return (

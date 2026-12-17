@@ -102,7 +102,7 @@ export const KIND_NAME: Record<OpenKind, string> = { hold: "Hold a key", combo: 
 export function refusal(s: OpenShortcut): string | null {
   const k = s.key;
   if (!Number.isInteger(k) || k < 0 || k > 127) return "That key cannot be used.";
-  if (k === ESC || s.first === ESC) return "Esc always closes PS app, so it cannot open it.";
+  if (k === ESC || s.first === ESC) return "Esc always closes Vogel, so it cannot open it.";
   if (k === CAPS || s.first === CAPS) return "Caps Lock cannot be used.";
   const repeats = (c: number) => c === RETURN || c === ENTER || c === DELETE || c === FWD_DELETE || ARROWS.has(c);
   if (s.kind === "hold") return repeats(k) ? "You hold this key to repeat it, so it cannot be a hold key." : null;
@@ -157,7 +157,7 @@ export function warning(s: OpenShortcut): string | null {
   const sys = systemClash(s);
   if (sys) return sys;
   if (s.kind === "hold" && isTyping(s.key))
-    return "Holding a letter or other typing key slows typing a little: PS app waits a moment to see if you are holding it. Quick taps still type it. A modifier like Right Option, or a key you rarely use (F13 to F19), works better.";
+    return "Holding a letter or other typing key slows typing a little: Vogel waits a moment to see if you are holding it. Quick taps still type it. A modifier like Right Option, or a key you rarely use (F13 to F19), works better.";
   if (s.kind === "hold" && isLeftModifier(s.key))
     return "You hold this key for other shortcuts, so the list may pop up when you only meant a shortcut. The right side keys are safer.";
   if (s.kind === "chord" && isTyping(s.first ?? -1))
@@ -176,7 +176,7 @@ export function problems(list: OpenShortcut[]): Problem[] {
     if (r) { out.push({ index: i, error: true, text: r }); return; }
     const j = list.findIndex((o, n) => n < i && !refusal(o) && clash(o, s));
     if (j >= 0) {
-      out.push({ index: i, error: true, text: same(list[j], s) ? "This shortcut is already in the list." : `This clashes with shortcut ${j + 1}: PS app could not tell which you meant.` });
+      out.push({ index: i, error: true, text: same(list[j], s) ? "This shortcut is already in the list." : `This clashes with shortcut ${j + 1}: Vogel could not tell which you meant.` });
       return;
     }
     const w = warning(s);

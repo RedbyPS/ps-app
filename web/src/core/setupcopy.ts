@@ -30,18 +30,18 @@ export function privacyPoints(o: { own: boolean; device: "Mac" | "device" }): Pr
       ? { title: "Safe even if Supabase is hacked", text: "If someone broke into your Supabase account, all they would find is scrambled data they cannot read. Supabase cannot read it either. Only you can, because only you know your passphrase." }
       : { title: "Safe even if the database is hacked", text: "If someone broke into the database, all they would find is scrambled data they cannot read. The people who run it cannot read it either. Only you can, because only you know your passphrase." },
   ];
-  if (o.own) out.push({ title: "Not your Supabase password", text: "The password you use to log in to Supabase is not the key, and you never need a database password: PS makes one for you. Only your passphrase unlocks your data." });
+  if (o.own) out.push({ title: "Not your Supabase password", text: "The password you use to log in to Supabase is not the key, and you never need a database password: Vogel makes one for you. Only your passphrase unlocks your data." });
   return out;
 }
 
 /** The words added to the installer's Supabase setup (ps-mac ui/supabase.html), for the approval list and the tests. */
 export const SUPABASE_SETUP_COPY: readonly string[] = [
   "Why do I need this, and is it safe?",
-  "Why a database? PS saves your list in a free Supabase project that belongs to you. That is what keeps your Mac and your phone in sync, even when you are away from home.",
-  "Is it safe? Yes. PS scrambles (encrypts) everything on this Mac before it is sent. The key is the passphrase you pick when you create your PS account, right after this setup. Your passphrase never leaves this Mac.",
+  "Why a database? Vogel saves your list in a free Supabase project that belongs to you. That is what keeps your Mac and your phone in sync, even when you are away from home.",
+  "Is it safe? Yes. Vogel scrambles (encrypts) everything on this Mac before it is sent. The key is the passphrase you pick when you create your Vogel account, right after this setup. Your passphrase never leaves this Mac.",
   "Even if someone broke into your Supabase account, all they would find is scrambled data they cannot read. Supabase cannot read it either. Only you can, because only you know your passphrase.",
-  "Your Supabase password is not the key, and you never need a database password: PS makes one for you. Only your passphrase unlocks your data.",
-  "Next, create your PS account and pick a passphrase. Your passphrase is the key to your data: it never leaves this Mac, and without it nobody, not even Supabase, can read anything.",
+  "Your Supabase password is not the key, and you never need a database password: Vogel makes one for you. Only your passphrase unlocks your data.",
+  "Next, create your Vogel account and pick a passphrase. Your passphrase is the key to your data: it never leaves this Mac, and without it nobody, not even Supabase, can read anything.",
 ];
 
 /** Every sentence of the setup explanations (the approval list and the no-dash test read this). */

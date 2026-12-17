@@ -21,12 +21,12 @@ import { overdueZone } from "./core/overdue";
 import { nextResetAt, resetAtOf, resetMinOf } from "./core/resetday";
 import { dndMutes } from "./core/dnd";
 import { sleepState } from "./sleepmode/engine";
-import { bedSnooze } from "./core/bedcheck";
-import { bedResend, bedTick } from "./bedcheck";
+import { bedSessionFor, bedSnooze } from "./core/bedcheck";
+import { bedResend, bedTick, mint } from "./bedcheck";
 import type { Doc, Todo } from "./core/model";
 import {
-  CD_FEATURE, WORDS, answer, answeredYes, cdEffective, cdNow, cdZone, cleanAns, cleanCd, nextRemind, p1Deadline, remAck, remindDue,
-  type CdAns, type CdNow, type CdPrefs,
+  CD_FEATURE, SNOOZE_PICK, WORDS, answer, answeredYes, cdEffective, cdNow, cdZone, cleanAns, cleanCd, dayCardDone, dayCardLive, dayCardUsed, dayEndAction, macDayCard, nextRemind,
+  p1Deadline, remAck, remindDue, snoozeMinsOk, type CdAns, type CdNow, type CdPrefs, type DaySession,
 } from "./core/daycount";
 
 type Post = (m: object) => void;
@@ -103,8 +103,10 @@ let saving: Promise<void> = Promise.resolve();
 let closeFeedback: { account: string; key: string; run?: Promise<EodResult>; error?: string } | null = null;
 /** "Yes" or "15 more mins" (Esc too) for the end of day `key` (ISO). Only the end being asked about now is answered.
  *  PS 1.80: Yes ends the day for real (src/endday.ts closeDay: the Reset, then this answer), once per end of day, through the rule
- *  check when the rule book has one (`checked`: it was just passed). The snooze only saves its answer, as before. */
-export function dayAnswer(act: "yes" | "snooze", key?: string | null, checked = false): Promise<unknown> | null {
+ *  check when the rule book has one (`checked`: it was just passed). The snooze only saves its answer, as before.
+ *  PS 1.91: `mins`, the snooze length (the Mac's card, checked by dayEndAction); anything off the steps or out of range is refused. */
+export function dayAnswer(act: "yes" | "snooze", key?: string | null, checked = false, mins: number = SNOOZE_PICK.start, still?: () => boolean): Promise<unknown> | null {
+  if (act === "snooze" && !snoozeMinsOk(mins)) return null;
   const s = vaultStore.get();
   if (!dayOn(s)) { wake(); return null; }
   const now = Date.now();
@@ -131,10 +133,11 @@ export function dayAnswer(act: "yes" | "snooze", key?: string | null, checked = 
   closeFeedback = null;
   dropGate(end);
   saving = saving.then(() => saveSettings((cur) => {
+    if (still && !still()) return null;   // PS 1.91: the Mac card's own session, card and end of day, checked again at the save
     const ans = cleanAns(cur?.cdAns);
     if ((ans.end && ans.end > end) || answeredYes(ans, end)) return null;
     // PS 1.87: the snooze is counted for this evening's bedtime check-in (core/bedcheck.ts), in this same save.
-    return { cdAns: { ...cur?.cdAns, ...answer(ans, end, act, now), yes: undefined }, bedLog: bedSnooze(cur?.bedLog, end) };
+    return { cdAns: { ...cur?.cdAns, ...answer(ans, end, act, now, mins), yes: undefined }, bedLog: bedSnooze(cur?.bedLog, end) };
   }, account)).catch(() => {});
   wake();
   return saving;
@@ -155,13 +158,44 @@ export function dayRemAck(slot?: string | null) {
   }, account)).catch(() => {});
   wake();
 }
-/** From the Mac's island: {type:"islandAction", action:"dayEnd"|"dayRem", id}. id: "yes|<iso>", "snooze|<iso>" or the reminder's ISO. */
+/** From the Mac's island: {type:"islandAction", action:"dayEnd"|"dayRem", id}. id: "yes|<iso>", "snooze|<iso>" or the reminder's ISO.
+ *  PS 1.91: "snooze|<iso>|<minutes>|<session>" from a 1.91 Mac, checked by dayEndAction (core/daycount.ts) against this session. */
 export function dayIslandAction(action: string, id: unknown) {
   const v = typeof id === "string" ? id.slice(0, 80) : "";
   if (action === "dayEnd") {
-    const [act, key] = v.split("|");
-    if (act === "yes" || act === "snooze") dayAnswer(act, key || null);
+    const ses = daySessionNow();
+    const a = dayEndAction(id, ses);
+    if (!a) return;
+    if (!a.card || !a.key || !ses) { dayAnswer(a.act, a.key, false, a.mins); return; }   // Yes, and an older Mac's 15: as before
+    if (!dayCardUsed(ses, a.key, a.card)) return;   // answers once
+    const key = a.key, card = a.card;
+    // The save waits its turn; by then the vault may have locked and opened again (a new session), changed owner, moved on
+    // to another end of day, or the card may have gone down and been shown again (a new card). Any of those: nothing is saved.
+    const p = dayAnswer("snooze", key, false, a.mins, () => {
+      const s = vaultStore.get(), v = dayView(s, Date.now(), "mac");
+      return daySession === ses && dayCardLive(ses, key, card) && s.status === "unlocked" && s.role === "owner" && s.userId === ses.who && v.st.asking && v.st.endKey === key;
+    });
+    // Round 1 review: the card keeps its id until this save settles, then a card still asking is a new showing.
+    const done = () => { dayCardDone(ses, key, card); wake(); };
+    if (p) void Promise.resolve(p).then(done, done); else done();
   } else if (action === "dayRem") dayRemAck(v || null);
+}
+/** PS 1.91: the End day card's session on the Mac (one unlock of one owner), made the same way as the bedtime card's. Any
+ *  lock, sign out or other owner ends it at once (watchDaySession), so opening the vault again always starts a new one. */
+let daySession: DaySession | null = null;
+function daySessionNow(s: Snapshot = vaultStore.get()): DaySession | null {
+  const who = s.status === "unlocked" && s.role === "owner" && s.userId ? s.userId : null;
+  daySession = bedSessionFor(daySession, who, mint);
+  return daySession;
+}
+let sessionWatched = false;
+function watchDaySession() {
+  if (sessionWatched) return;
+  sessionWatched = true;
+  vaultStore.subscribe(() => {
+    const s = vaultStore.get();
+    if (daySession && !(s.status === "unlocked" && s.role === "owner" && s.userId === daySession.who)) daySession = null;
+  });
 }
 /** PS 1.89 taps189: a phone notification's answer, kept on its disk until this says "saved" (src/phonetaps.ts). Only in
  *  `account`'s open vault; each answer is a change made when it was tapped (`tapAt`). An end of day that is no longer
@@ -254,7 +288,7 @@ export function currentCard(s: Snapshot, v: DayView, now: number): Card {
   if (card?.kind !== "end") return card;
   const closing = !!closeFeedback?.run;
   const note = closing ? "Ending your day…" : closeFeedback?.error ??
-    (eodGate.get() === card.key ? "Finish your rule check in PS." : undefined);
+    (eodGate.get() === card.key ? "Finish your rule check in Vogel." : undefined);
   return { ...card, confirmsClose: true, closing, note };
 }
 /** The phone shell's plan: times and keys only, never a task. */
@@ -287,10 +321,11 @@ export function startDayCount(post: Post | null, where: Where) {
     const now = Date.now();
     const v = dayView(s, now, where);
     const card = currentCard(s, v, now);
-    const json = JSON.stringify(card && card.kind === "rem" ? { ...card, title: "" } : card);   // the reminder's words move each minute; only a new one counts
+    const out = where === "mac" ? macDayCard(card, daySessionNow(s)) : card;   // PS 1.91: the snooze range and session for the Mac
+    const json = JSON.stringify(out && out.kind === "rem" ? { ...out, title: "" } : out);   // the reminder's words move each minute; only a new one counts
     if (json !== last) {
       last = json;
-      if (where === "mac" && post) post({ type: "dayCard", card });
+      if (where === "mac" && post) post({ type: "dayCard", card: out });
       if (where !== "mac") { cardNow = card; listeners.forEach((f) => f()); }
     }
     if (where === "mac" && post) bedTick(s, v, post);   // PS 1.87 the bedtime check-in (src/bedcheck.ts)
@@ -305,12 +340,13 @@ export function startDayCount(post: Post | null, where: Where) {
     timer = window.setTimeout(run, Math.max(500, Math.min(60_000, ...nexts)));
   };
   wakeFn = run;
+  if (where === "mac") watchDaySession();   // PS 1.91
   let t = 0;
   vaultStore.subscribe(() => { window.clearTimeout(t); t = window.setTimeout(run, 250); });
   eodGate.subscribe(wake);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") run(); });
   window.addEventListener("focus", run);
   // The Mac's native side restarted: it hears the card again within a minute.
-  if (where === "mac" && post) window.setInterval(() => { const s = vaultStore.get(); const now = Date.now(); const v = dayView(s, now, where); post({ type: "dayCard", card: currentCard(s, v, now) }); bedResend(s, v, post); }, 60_000);
+  if (where === "mac" && post) window.setInterval(() => { const s = vaultStore.get(); const now = Date.now(); const v = dayView(s, now, where); post({ type: "dayCard", card: macDayCard(currentCard(s, v, now), daySessionNow(s)) }); bedResend(s, v, post); }, 60_000);
   run();
 }

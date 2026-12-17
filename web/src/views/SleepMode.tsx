@@ -125,12 +125,12 @@ export function SleepRow({ standalone, where }: { standalone?: boolean; where?: 
 // ---------- the pieces Sleep mode's own settings are made of (views/SleepSettings.tsx) ----------
 /** What this device does with Sleep mode, in plain words (drafts for the developer's yes). */
 export function sleepDeviceNote(where = WHERE): string {
-  if (where === "mac") return "On a Mac, PS app keeps the screen on while Sleep mode is up. Plug in first: on battery it warns you and stops at 20%. "
+  if (where === "mac") return "On a Mac, Vogel keeps the screen on while Sleep mode is up. Plug in first: on battery it warns you and stops at 20%. "
     + "Your Mac stays unlocked underneath, because macOS does not let any app draw over the lock screen, so auto reboot does not count down "
-    + "while it is up. Leaving Sleep mode asks for Touch ID or your Mac password. Esc always leaves too, and locks PS app, so opening "
+    + "while it is up. Leaving Sleep mode asks for Touch ID or your Mac password. Esc always leaves too, and locks Vogel, so opening "
     + "your list again asks for Touch ID or your password.";
   if (where === "phone") return "On your phone, the clock shows over the lock screen like an alarm clock, so the phone stays locked underneath. "
-    + "Alarms ring on time, even with PS app Do Not Disturb on.";
+    + "Alarms ring on time, even with Vogel Do Not Disturb on.";
   return "In a browser or the iPhone web app, the screen stays on while the page is open. Alarms only ring while this page stays open and on screen, "
     + "so keep it plugged in and in front.";
 }

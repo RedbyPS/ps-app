@@ -539,6 +539,130 @@ do {
   ok("the blob comes on when the island says it has it", h.blobs.last?.0 == true && h.e.mode == .docked)
 }
 
+// ---------- 8b. the island hidden ON PURPOSE takes its orb with it (PS 1.90 follow-up, OrbIslandHide) ----------
+// The developer hid the island and the orb stayed over his tabs. The island itself says when the user hid it (its grab line, or
+// Disappear for a time or for this meeting); a dock rect that is missing for any other reason keeps the Q2 behaviour.
+do {
+  typealias H = OrbIslandHide
+  ok("hide: the user's hide wins over the geometry, also while a dock rect is still reported (the quarter second fade)",
+     H.gone(dockPresent: true, hiddenByUser: true) == .hiddenByUser && H.gone(dockPresent: false, hiddenByUser: true) == .hiddenByUser)
+  ok("hide: no dock rect without a hide is only unavailable, a dock rect without one is here",
+     H.gone(dockPresent: false, hiddenByUser: false) == .unavailable && H.gone(dockPresent: true, hiddenByUser: false) == .here)
+  ok("hide: hidden on purpose never waits and never parks out, docked or free",
+     H.step(.hiddenByUser, docked: true) == .stayHidden && H.step(.hiddenByUser, docked: false) == .stayHidden)
+  ok("hide: unavailable keeps Q2 (a tucked in orb waits, a free one does nothing), back goes back",
+     H.step(.unavailable, docked: true) == .wait && H.step(.unavailable, docked: false) == .none && H.step(.here, docked: true) == .back && H.step(.here, docked: false) == .back)
+  ok("hide: the orb steps aside for a hide and for every privacy reason, History closes for privacy only",
+     H.blocked(privacy: false, hiddenByUser: true) && H.blocked(privacy: true, hiddenByUser: false) && H.blocked(privacy: true, hiddenByUser: true)
+     && !H.blocked(privacy: false, hiddenByUser: false) && H.closesHistory(privacy: true) && !H.closesHistory(privacy: false))
+
+  /// Orbit.swift's islandCheck, contextChanged and awayWait, driven by the same OrbIslandHide calls the app makes (the
+  /// wiring checks at the end read them from Orbit.swift), over a real engine.
+  final class Glue {
+    let r: Rig
+    var hidden = false, dock = true, privacy = false
+    private(set) var blocked = false
+    private(set) var waitAt: Double?
+    private(set) var parkCalls = 0
+    init(_ r: Rig) { self.r = r }
+    var panelShown: Bool { !blocked && r.e.orbOn }
+    var blobOn: Bool { !blocked && (r.blobs.last?.0 ?? false) }
+    func context() { blocked = H.blocked(privacy: privacy, hiddenByUser: hidden) }
+    func check() {
+      waitAt = nil
+      switch H.step(H.gone(dockPresent: dock, hiddenByUser: hidden), docked: r.e.docked) {
+      case .back: r.e.islandAway(false, now: r.t)
+      case .stayHidden, .none: break
+      case .wait: waitAt = r.t + OrbRules.islandAwayWait
+      }
+    }
+    /// The island's onHiddenChange: step aside or back first, then the dock.
+    func hiddenChanged() { context(); check() }
+    /// Time passes; frames run only while not blocked (kick and tick), the queued fallback fires when due.
+    func pass(_ s: Double) {
+      let end = r.t + s
+      while r.t < end - 1e-9 {
+        if blocked { r.t += 1.0 / 120 } else { r.run(1.0 / 120) }
+        if let w = waitAt, r.t >= w {
+          waitAt = nil
+          if !dock && !hidden { parkCalls += 1; r.e.islandAway(true, now: r.t) }   // the work item's guard
+        }
+      }
+    }
+  }
+
+  // grab line hide and return, docked
+  var dk2 = seen; dk2.docked = true
+  let g = Glue(Rig(prefs: dk2))
+  g.r.set(3); g.r.settle()
+  ok("hide docked: tucked in with three chats, blob on", g.r.e.docked && !g.r.e.shown && g.blobOn)
+  let soundsBefore = g.r.sounds.count, popsBefore = g.r.pops.count
+  g.hidden = true; g.dock = true; g.hiddenChanged()          // the grab line: hiddenUntil set before the fade ends
+  ok("hide docked: at once the blob is off and nothing waits", !g.blobOn && g.blocked && g.waitAt == nil)
+  g.dock = false; g.check()                                  // the faded island leaves no dock rect: still no wait
+  g.pass(10)
+  ok("hide docked: ten seconds later it is still tucked in, never parked out as a free orb, no panel",
+     g.r.e.docked && !g.r.e.parkedOut && !g.r.e.shown && !g.panelShown && g.parkCalls == 0)
+  g.hidden = false; g.hiddenChanged()                        // back: comeBack clears hiddenUntil, the island fades in
+  ok("hide docked: back, the fade in counts as unavailable for a moment (Q2 wait, nothing moved yet)", g.waitAt != nil && g.r.e.docked)
+  g.dock = true; g.check()                                   // the island's shape change: dockRect again
+  g.pass(1)
+  ok("hide docked: back in the island as before, blob on, no pop out, no sound from the hide itself",
+     g.r.e.docked && !g.r.e.shown && g.blobOn && g.waitAt == nil && g.r.pops.count == popsBefore && g.r.sounds.count == soundsBefore && g.parkCalls == 0)
+
+  // floating orb: hidden and back exactly where it was
+  let f = Glue(Rig(prefs: seen))
+  f.r.set(3); f.r.settle()
+  let spot = f.r.here, fSounds = f.r.sounds.count
+  ok("hide free: a free orb is shown", f.panelShown && !f.r.e.docked)
+  f.hidden = true; f.dock = false; f.hiddenChanged()
+  f.pass(5)
+  ok("hide free: hidden at once, nothing waits, its spot and mode kept", !f.panelShown && f.waitAt == nil && f.r.here == spot && !f.r.e.docked && f.r.e.mode == .idle)
+  f.hidden = false; f.dock = true; f.hiddenChanged(); f.pass(1)
+  ok("hide free: back on the same spot with no sound", f.panelShown && f.r.here == spot && f.r.sounds.count == fSounds)
+
+  // sent away across a restart, then Show it now (manual return)
+  let s2 = Glue(Rig(prefs: dk2))
+  s2.hidden = true; s2.dock = false                           // loadAway ran first: hiddenUntil from island.away
+  s2.context(); s2.r.set(3); s2.check()                       // start: blocked, feed released, islandCheck
+  s2.pass(8)
+  ok("sent away at start: no wait, never parked out, tucked in and silent until it is back",
+     s2.blocked && s2.waitAt == nil && s2.r.e.docked && !s2.r.e.parkedOut && !s2.panelShown && s2.parkCalls == 0)
+  s2.hidden = false; s2.dock = true; s2.hiddenChanged(); s2.pass(1)
+  ok("sent away at start: Show it now brings the island and its tucked in orb back as they were", !s2.blocked && s2.r.e.docked && !s2.r.e.parkedOut && s2.blobOn)
+
+  // a queued fallback from a moment of unavailability, then the user hides the island before it fires
+  let q = Glue(Rig(prefs: dk2))
+  q.r.set(3); q.r.settle()
+  q.dock = false; q.check()                                   // a layout change: Q2's 3 second wait starts
+  ok("queued: the automatic wait is armed", q.waitAt != nil)
+  q.pass(1)
+  q.hidden = true; q.hiddenChanged()                          // the grab line within the wait
+  q.pass(6)
+  ok("queued: the hide cancels the wait, so the orb never comes out over the tabs", q.parkCalls == 0 && q.r.e.docked && !q.r.e.parkedOut && !q.panelShown)
+  // a pending layout while hidden on a free orb
+  let pl = Glue(Rig(prefs: seen))
+  pl.r.set(3); pl.r.settle()
+  pl.hidden = true; pl.dock = false; pl.hiddenChanged()
+  var lay = pl.r.e.prefs; lay.layout = lay.layout == .grid ? .stack : .grid
+  pl.r.e.apply(lay, now: pl.r.t); pl.r.set(4)                 // a settings change and a new chat while hidden
+  pl.pass(4)
+  ok("pending layout: nothing shows while hidden", !pl.panelShown && pl.waitAt == nil)
+  pl.hidden = false; pl.dock = true; pl.hiddenChanged(); pl.r.settle()
+  ok("pending layout: back, it settles into the new layout with four chats, still free", pl.panelShown && !pl.r.e.docked && pl.r.e.open.count == 4 && pl.r.e.layout == lay.layout)
+
+  // automatic unavailability keeps Q2, and existing suppression is unchanged
+  let a = Glue(Rig(prefs: dk2))
+  a.r.set(3); a.r.settle()
+  a.dock = false; a.check(); a.pass(3.2)
+  ok("unavailable: not hidden by the user, the tucked in orb still comes out as a free orb after 3 seconds", a.parkCalls == 1 && a.r.e.parkedOut && a.r.e.shown && a.panelShown)
+  a.dock = true; a.check(); a.pass(1)
+  ok("unavailable: and goes back in when the island returns", a.r.e.docked && !a.r.e.parkedOut)
+  a.privacy = true; a.context()
+  ok("privacy: 1Password, Signal or a cover still hide it without any island hide", a.blocked && !a.blobOn)
+
+}
+
 // ---------- 9. chats: states, the glow, typing, drafts, clicks ----------
 do {
   let r = Rig(prefs: seen)
@@ -766,8 +890,8 @@ do {
   ok("no word the person reads says Orbit, and none has a long dash", words.allSatisfy { w in !w.lowercased().contains("orbit") && !w.unicodeScalars.contains { $0.value == 0x2014 || $0.value == 0x2013 } })
   ok("the name is Dynamic Orb everywhere it is named", OrbWords.name == "Dynamic Orb" && OrbWords.card(.new).title == "Meet Dynamic Orb" && OrbWords.menuHead(2) == "Dynamic Orb · 2 chats" && OrbWords.menuHead(1) == "Dynamic Orb · 1 chat")
   ok("the words say 1 second wherever they name the hold", words.filter { $0.contains("second") }.allSatisfy { $0.contains("1 second") && !$0.contains("seconds") } && words.filter { $0.contains("second") }.count == 5)
-  ok("the What's New card: three short lines; the dock tip: two", OrbWords.card(.new).body.count == 3 && OrbWords.card(.dock).body.count == 2 && OrbWords.card(.new).tag == "New in PS" && OrbWords.card(.dock).tag == "Tip")
-  ok("the What's New card's spoken label is the approved one (Gate 2, Fable 6)", OrbWords.card(.new).aria == "New in PS")
+  ok("the What's New card: three short lines; the dock tip: two", OrbWords.card(.new).body.count == 3 && OrbWords.card(.dock).body.count == 2 && OrbWords.card(.new).tag == "New in Vogel" && OrbWords.card(.dock).tag == "Tip")
+  ok("the What's New card's spoken label is the approved one (Gate 2, Fable 6)", OrbWords.card(.new).aria == "New in Vogel")
   ok("what each state is called on a chat", OrbWords.meta(.work) == "Working" && OrbWords.meta(.done) == "Done, your turn" && OrbWords.meta(.need) == "Needs an answer")
 }
 
@@ -1227,8 +1351,9 @@ do {
   ok("History drops everything it found when it closes, and stops the search", hist.contains("token?.cancel(); token = nil") && hist.contains("view.clear()") && hist.contains("func protectedChanged() { if Protected.front { close() } }"))
   ok("History writes nothing: no defaults, no file, no log of what was typed or found", !hist.contains("UserDefaults") && !hist.contains("write(") && !hist.contains("psLog(\"PS orb: History \\(") && !hview.contains("UserDefaults"))
   ok("the display link is stopped the moment everything rests, and a waiting step wakes it", orbit.contains("if !moving {") && orbit.contains("ticker.stop()") && orbit.contains("if let at = e.nextTimer {"))
-  ok("gone and deaf while it steps aside: the panel hidden, the monitors removed, History and the note closed, the blob off", orbit.contains("private func isBlocked() -> Bool { Protected.front || coverUp() || saverUp || locked }")
-     && orbit.contains("hidePanel()\n      OrbMenu.shared.close(animated: false)\n      OrbitHistory.shared.close()\n      OrbToast.shared.hide()\n      OrbitIsland.setDockedBlob(false, state: nil)") && orbit.contains("stopWatching()\n    hold.reset()"))
+  ok("gone and deaf while it steps aside: the panel hidden, the monitors removed, History and the note closed, the blob off", orbit.contains("private var privacyBlocked: Bool { Protected.front || coverUp() || saverUp || locked }")
+     && orbit.contains("private func isBlocked() -> Bool { OrbIslandHide.blocked(privacy: privacyBlocked, hiddenByUser: OrbitIsland.hiddenByUser()) }")
+     && orbit.contains("hidePanel()\n      OrbMenu.shared.close(animated: false)\n      if OrbIslandHide.closesHistory(privacy: privacyBlocked) { OrbitHistory.shared.close() }   // stays open when only the island was hidden\n      OrbToast.shared.hide()\n      OrbitIsland.setDockedBlob(false, state: nil)") && orbit.contains("stopWatching()\n    hold.reset()"))
   ok("the screen saver and the lock screen hide it too", orbit.contains("com.apple.screensaver.didstart") && orbit.contains("com.apple.screenIsLocked"))
   ok("Low Power Mode and Reduce motion calm it, as the island does", orbit.contains("accessibilityDisplayShouldReduceMotion || ProcessInfo.processInfo.isLowPowerModeEnabled || LowPower.shared.asleep(\"backgrounds\")"))
   ok("scene, menu and toast sounds share the preference and use the silent recorder in a test copy",
@@ -1247,6 +1372,29 @@ do {
   ok("main.swift tells it when 1Password or Signal comes or goes, with History", main.contains("Orbit.shared.protectedChanged(); OrbitHistory.shared.protectedChanged()"))
   ok("main.swift hides it under Sleep, Lullaby and Sentry", main.contains("Orbit.shared.coverUp = { [weak self] in self?.sleepUp == true || DND.shared.lullSilences }")
      && main.components(separatedBy: "Orbit.shared.contextChanged() }").count == 3)
+  // PS 1.90 follow-up: the island hidden on purpose takes its orb with it (section 8b)
+  let island = src("Island.swift"), oisl = src("OrbitIsland.swift")
+  ok("hide wiring: the island tells the orb from hiddenUntil itself, on the next main loop turn, only when it flips",
+     island.contains("didSet { if (oldValue == nil) != (hiddenUntil == nil) { DispatchQueue.main.async { OrbitIsland.onHiddenChange?() } } }")
+     && island.contains("var hiddenByUser: Bool { hiddenUntil != nil }")
+     && oisl.contains("static func hiddenByUser() -> Bool { Island.shared.hiddenByUser }") && oisl.contains("static var onHiddenChange: (() -> Void)?"))
+  ok("hide wiring: only the grab line and Disappear for a time or a meeting (and its restart and end) set hiddenUntil",
+     island.components(separatedBy: "hiddenUntil = until").count == 2
+     && island.components(separatedBy: "hiddenUntil = Date(timeIntervalSince1970:").count == 4
+     && island.components(separatedBy: "if hiddenUntil == nil { hiddenUntil = Date() }").count == 2
+     && island.components(separatedBy: "hiddenUntil = nil").count == 2)
+  ok("hide wiring: Orbit listens, steps aside first, then checks the dock",
+     orbit.contains("OrbitIsland.onHiddenChange = { [weak self] in self?.islandHiddenChanged() }")
+     && orbit.contains("guard started else { return }\n    contextChanged()\n    islandCheck()"))
+  ok("hide wiring: islandCheck asks OrbIslandHide with the island's own word, and the queued fallback checks it again",
+     orbit.contains("OrbIslandHide.gone(dockPresent: OrbitIsland.dockRect() != nil, hiddenByUser: OrbitIsland.hiddenByUser())")
+     && orbit.contains("switch OrbIslandHide.step(gone, docked: e.docked)")
+     && orbit.contains("case .stayHidden, .none: releaseFeed(); return")
+     && orbit.contains("OrbitIsland.dockRect() == nil, !OrbitIsland.hiddenByUser() else { return }"))
+  ok("hide wiring: the step aside (panel, blob, sound, frames, watchdog) covers the hide, History stays for it",
+     orbit.contains("private func isBlocked() -> Bool { OrbIslandHide.blocked(privacy: privacyBlocked, hiddenByUser: OrbitIsland.hiddenByUser()) }")
+     && orbit.contains("if OrbIslandHide.closesHistory(privacy: privacyBlocked) { OrbitHistory.shared.close() }")
+     && orbit.contains("blocked: blocked || isBlocked()") && orbit.contains("OrbitIsland.setDockedBlob(on && !self.blocked"))
   ok("no file of the orb has a long dash", (mine.map(\.1) + [(try? String(contentsOfFile: "\(here)/tests/orbit-core-test.swift", encoding: .utf8)) ?? "", (try? String(contentsOfFile: "\(here)/tests/orbit-frames.swift", encoding: .utf8)) ?? ""])
      .allSatisfy { !$0.unicodeScalars.contains { $0.value == 0x2014 || $0.value == 0x2013 } })
   ok("what the person reads comes from one list of words (OrbWords), which never says Orbit", !orbit.contains("title: \"Orbit") && !hist.contains("\"Orbit") && core.contains("OrbWords.menuHistory") && core.contains("OrbWords.menuClose")

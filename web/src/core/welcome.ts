@@ -157,11 +157,11 @@ export const TOUR_CARDS: readonly TourCard[] = [
     where: W_MAC("Privacy and Security", ["Calendars", "Screen and System Audio Recording"], 0, "System Settings, Privacy and Security. Change them there any time.") },
 
   // ----- screen recording (PS 1.60, pull request 12a): OFF unless the person says Yes; Yes then asks macOS, each prompt explained first -----
-  { id: "screenRec", section: "Screen recording", title: "Do you want PS to be able to record sales meetings and client calls?", sumTitle: "Screen recording", yesNo: true,
-    what: "PS records only when you say so. Recordings stay on your Mac and in the cloud storage you pick.",
-    ifOn: "A Record button shows below your email panel. Before the first recording PS explains each macOS question, then asks. You can switch it off any time in Settings, Screen recording.",
-    ifOff: "Nothing is recorded, PS never asks macOS for screen or microphone access, and there is no Record button.",
-    note: "Only you decide when it records. Before each recording PS reminds you to let everyone on the call know.",
+  { id: "screenRec", section: "Screen recording", title: "Do you want Vogel to be able to record sales meetings and client calls?", sumTitle: "Screen recording", yesNo: true,
+    what: "Vogel records only when you say so. Recordings stay on your Mac and in the cloud storage you pick.",
+    ifOn: "A Record button shows below your email panel. Before the first recording Vogel explains each macOS question, then asks. You can switch it off any time in Settings, Screen recording.",
+    ifOff: "Nothing is recorded, Vogel never asks macOS for screen or microphone access, and there is no Record button.",
+    note: "Only you decide when it records. Before each recording Vogel reminds you to let everyone on the call know.",
     permsOn: ["screen", "mic"],
     where: W_MAC("Privacy and Security", ["Screen and System Audio Recording", "Microphone"], 0, "System Settings, Privacy and Security. Change them there any time.") },
 
@@ -278,7 +278,7 @@ export function tourDeck(have: { red?: boolean; local?: boolean; sr?: boolean } 
 export const LOCAL_ACCOUNT: TourCard = {
   id: "account", section: "Your account", title: "Where your list lives", info: true, store: true,
   what: "Your list is encrypted and kept only on this Mac. No account and no Supabase: everything that does not need a server works.",
-  note: "Turn on sync to have your list on your phone and your other Macs too. PS moves everything into a free Supabase project of your own, encrypted, and checks every record arrived before it switches over. Nothing is lost.",
+  note: "Turn on sync to have your list on your phone and your other Macs too. Vogel moves everything into a free Supabase project of your own, encrypted, and checks every record arrived before it switches over. Nothing is lost.",
   where: { at: "list", text: "Settings, Sync and account, or the line under your list's headline." },
 };
 /** The optional permissions a card shows. */

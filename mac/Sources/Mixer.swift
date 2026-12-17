@@ -343,7 +343,7 @@ final class Mixer {
     let run = backend.runningBundles()
     let anyHidden = levels.contains { $0.value.hide }
     if let v = recordingDevice() { h.append("Recording through \(v): apps kept out go straight to your \(backend.outputDevices().first { $0.uid == physicalOutput() }?.name ?? "speakers"), not into it.") }
-    if run.contains("com.obsproject.obs-studio") { h.append("OBS: capture your meeting app only, or exclude PS app. OBS's own Mac audio capture hears everything PS app plays.") }
+    if run.contains("com.obsproject.obs-studio") { h.append("OBS: capture your meeting app only, or exclude Vogel. OBS's own Mac audio capture hears everything Vogel plays.") }
     let screen = ["com.apple.QuickTimePlayerX": "QuickTime", "com.loom.desktop": "Loom", "pl.maketheweb.cleanshotx": "CleanShot", "com.techsmith.camtasia2023": "Camtasia", "net.telestream.screenflow10": "ScreenFlow"]
     for (b, n) in screen where run.contains(b) { h.append("\(n) records all Mac sound, so it still hears apps kept out.") }
     if anyHidden && h.isEmpty { h.append("Kept out works for recordings made through a loopback device (BlackHole, Loopback). Screen recorders that take all Mac sound still hear it.") }

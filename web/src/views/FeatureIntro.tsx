@@ -48,7 +48,7 @@ import { openGSquad } from "./GSquad";
 import { isRedAccount } from "../core/account";
 import { JOIN_ASK_ID, joinAskProbe } from "../core/gsquadjoin";
 import type { Snapshot } from "../core/vault";
-import logoPng from "../assets/cake-icon.png";
+import logoPng from "../assets/vogel-icon.png";
 import { sleepState } from "../sleepmode/engine";
 import { sentryUp } from "./Sentry";
 import { popupOn, tipOn, walkOn } from "./popupstate";

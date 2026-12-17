@@ -38,7 +38,7 @@ check "buttons labelled for VoiceOver" 'grep -q ".accessibilityLabel(title)" "$S
 check "started right after the feed" 'grep -A1 "^    OrbitFeed.shared.start()$" "$HERE/Sources/main.swift" | grep -q "OrbChoice.shared.start()"'
 check "gone at once for 1Password or Signal, before the stage" 'grep -B1 "IslandCheckIn.shared.protectedChanged()   // and the stage itself" "$HERE/Sources/IslandProgress.swift" | grep -q "OrbChoice.shared.protectedChanged()"'
 check "steps aside for the Sleep chooser" 'grep -q "if ci.kind == .orbChoice { OrbChoice.shared.stepAside() }" "$HERE/Sources/LullIsland.swift"'
-check "Escape closes it on the stage" 'grep -q "k == .orbChoice }" "$HERE/Sources/IslandCheckInCore.swift"'
+check "Escape closes it on the stage" 'grep "static func closesOnEsc" "$HERE/Sources/IslandCheckInCore.swift" | grep -q "k == .orbChoice"'
 
 # Gate 2 round 2, finding 6: nothing is written for 1Password or Signal (BuildRules.swift). The production wiring:
 check "f6: no log line in OrbChoice names 1Password, Signal or a protected app" '! grep -v "^ *//" "$S" | grep -E "psLog|print\(" | grep -Eqi "1Password|Signal|protected"'

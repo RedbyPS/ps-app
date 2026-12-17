@@ -69,7 +69,7 @@ enum SecondOutbox {
       let name = SecondLanding.clean(raw.lastPathComponent)
       if have + k >= maxItems { out.problems.append("\(name): too many files waiting to go (\(maxItems) at most)."); continue }
       guard let v = try? src.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .fileSizeKey, .contentModificationDateKey, .isReadableKey]), v.isReadable != false else {
-        out.problems.append("\(name): PS app cannot read it."); continue
+        out.problems.append("\(name): Vogel cannot read it."); continue
       }
       let id = UUID().uuidString.lowercased(), folder = dir(places) + "/" + id, data = folder + "/data"
       try? fm.createDirectory(atPath: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -90,12 +90,12 @@ enum SecondOutbox {
         if size > maxFile { try? fm.removeItem(atPath: folder); out.problems.append("\(name): too big (\(fmt(size))). The limit is 1 GB a file."); continue }
         guard freeBytes(folder) > Int64(size) + (1 << 30) else { try? fm.removeItem(atPath: folder); out.problems.append("\(name): not enough free space on this Mac."); continue }
         // On the same disk this is an APFS clone: instant, and no extra space until one of them changes.
-        guard (try? fm.copyItem(atPath: src.path, toPath: data)) != nil else { try? fm.removeItem(atPath: folder); out.problems.append("\(name): PS app cannot read it."); continue }
+        guard (try? fm.copyItem(atPath: src.path, toPath: data)) != nil else { try? fm.removeItem(atPath: folder); out.problems.append("\(name): Vogel cannot read it."); continue }
         m["mime"] = UTType(filenameExtension: (name as NSString).pathExtension)?.preferredMIMEType ?? "application/octet-stream"
       } else { try? fm.removeItem(atPath: folder); out.problems.append("\(name): not a file or a folder."); continue }
       let size = ((try? fm.attributesOfItem(atPath: data))?[.size] as? Int) ?? 0
       if size > maxFile { try? fm.removeItem(atPath: folder); out.problems.append("\(name): too big once packed (\(fmt(size))). The limit is 1 GB."); continue }
-      guard let sum = sha256(data) else { try? fm.removeItem(atPath: folder); out.problems.append("\(name): PS app cannot read it."); continue }
+      guard let sum = sha256(data) else { try? fm.removeItem(atPath: folder); out.problems.append("\(name): Vogel cannot read it."); continue }
       m["size"] = size; m["sha256"] = sum
       write(m, places)
       out.items.append(m)
@@ -109,7 +109,7 @@ enum SecondOutbox {
     try? FileManager.default.createDirectory(atPath: tmp, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     defer { try? FileManager.default.removeItem(atPath: tmp) }
     let p = tmp + "/" + SecondLanding.clean(name)
-    guard (try? data.write(to: URL(fileURLWithPath: p))) != nil else { return Staged(items: [], problems: ["\(name): PS app could not keep it."]) }
+    guard (try? data.write(to: URL(fileURLWithPath: p))) != nil else { return Staged(items: [], problems: ["\(name): Vogel could not keep it."]) }
     return stage([URL(fileURLWithPath: p)], target: target, places: places)
   }
 

@@ -35,7 +35,7 @@ check("engages otherwise", SentryRules.refusal(protectedFront: false, canLock: t
 
 let sentrySrc = (try? String(contentsOfFile: "\(ProcessInfo.processInfo.environment["PS_MAC_DIR"] ?? ".")/Sources/Sentry.swift", encoding: .utf8)) ?? ""
 // Lit and dim
-check("the headline is the fixed literal", SentryRules.title == "Protected by PS")
+check("the headline is the fixed literal", SentryRules.title == "Protected by Vogel")
 check("the Dim Screen words", SentryRules.dimButton == "Dim Screen" && SentryRules.dimLine == "Battery saver, dims screen to save on battery life")
 check("fades are short and smooth", SentryRules.dimFade > 0.2 && SentryRules.dimFade <= 1 && SentryRules.undimFade > 0.1 && SentryRules.undimFade <= SentryRules.dimFade && SentryRules.fadeSteps >= 8)
 check("a fade starts near where it was", abs(SentryRules.fadeStep(from: 0.8, to: 0.03, step: 1, of: 15) - 0.8) < 0.02)

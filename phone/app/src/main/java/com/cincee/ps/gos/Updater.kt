@@ -113,12 +113,12 @@ object Updater {
      *  channel; a note made for another channel is refused (V1.58). */
     private fun fetchNote(c: Context): JSONObject {
         val r = route(c)
-        if (r.kind == "local") throw Exception("This PS app installs its own builds, so it has no updates to look for.")
+        if (r.kind == "local") throw Exception("This Vogel installs its own builds, so it has no updates to look for.")
         val h = get(UpdateWhere.note(base(c)))
         try {
             if (h.responseCode != 200) throw Exception("No update file found (${h.responseCode}).")
             val m = JSONObject(h.inputStream.use { it.readBytes().decodeToString() })
-            if (!r.takes(UpdateWhere.noteChannel(m))) throw Exception("That update is for another PS build. Nothing was installed.")
+            if (!r.takes(UpdateWhere.noteChannel(m))) throw Exception("That update is for another Vogel build. Nothing was installed.")
             return m
         } finally { h.disconnect() }
     }
@@ -129,7 +129,7 @@ object Updater {
     }
 
     private fun friendly(e: Exception) = when (e) {
-        is java.net.UnknownHostException, is java.net.ConnectException -> "No connection. Check that PS app has the Network permission and the phone is online."
+        is java.net.UnknownHostException, is java.net.ConnectException -> "No connection. Check that Vogel has the Network permission and the phone is online."
         is java.net.SocketTimeoutException -> "The connection timed out. Try again in a moment."
         else -> e.message ?: "Something went wrong. Nothing was installed."
     }
@@ -208,12 +208,12 @@ object Updater {
         val pm = c.packageManager
         val info = pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES) ?: throw Exception("The phone cannot read this update. Not installed.")
         if (info.packageName != c.packageName) throw Exception("That update is for a different app. Not installed.")
-        if (info.longVersionCode <= BuildConfig.VERSION_CODE) throw Exception("That file is not newer than this PS app. Not installed.")
+        if (info.longVersionCode <= BuildConfig.VERSION_CODE) throw Exception("That file is not newer than this Vogel. Not installed.")
         val theirs = info.signingInfo?.apkContentsSigners?.map { sha256(it.toByteArray()) }?.toSet().orEmpty()
         val mine = pm.getPackageInfo(c.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo?.apkContentsSigners?.map { sha256(it.toByteArray()) }?.toSet().orEmpty()
-        if (theirs.isEmpty() || theirs != mine) throw Exception("The update is not signed with your PS app key. Not installed.")
+        if (theirs.isEmpty() || theirs != mine) throw Exception("The update is not signed with your Vogel key. Not installed.")
         val pin = BuildConfig.CERT_SHA256.lowercase().replace(":", "")
-        if (pin.isNotEmpty() && pin !in theirs) throw Exception("The update is not signed with your PS app key. Not installed.")
+        if (pin.isNotEmpty() && pin !in theirs) throw Exception("The update is not signed with your Vogel key. Not installed.")
         if (m.optString("cert").isNotEmpty() && m.optString("cert").lowercase() !in theirs) throw Exception("The update's details do not match its signature. Not installed.")
         return info.longVersionCode
     }

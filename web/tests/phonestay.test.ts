@@ -38,7 +38,7 @@ await ok("Stay signed in is on by default, off only when this phone switched it 
 await ok("keep only on the phone web app, switch on, online, a project account, not kept yet, with keys to keep", () => {
   const base = { mobilePage: true, stay: true, online: true, local: false, kept: false, haveKeys: true };
   assert.equal(shouldKeep(base), true);
-  assert.equal(shouldKeep({ ...base, mobilePage: false }), false, "never the website, PS on the Mac or PS GOS");
+  assert.equal(shouldKeep({ ...base, mobilePage: false }), false, "never the website, Vogel on the Mac or Vogel GOS");
   assert.equal(shouldKeep({ ...base, stay: false }), false, "switch off");
   assert.equal(shouldKeep({ ...base, online: false }), false, "offline: the list row comes first");
   assert.equal(shouldKeep({ ...base, local: true }), false, "local first has no passphrase");
@@ -172,7 +172,7 @@ await ok("the switch: approved words, the phone web app only, beside Lock now, a
   const e = SETTINGS.find((x) => x.id === "mweb-stay")!;
   assert.ok(e);
   assert.equal(e.name, "Stay signed in");
-  assert.equal(e.line, "PS app opens straight away with no passphrase, and never locks by itself.");
+  assert.equal(e.line, "Vogel opens straight away with no passphrase, and never locks by itself.");
   assert.equal(e.shell, "mweb");
   assert.equal(e.group, "privacy");
   assert.ok(!e.red, "for everyone (public build too)");
@@ -186,7 +186,7 @@ await ok("the switch: approved words, the phone web app only, beside Lock now, a
   const pr = read("src/gos/PhoneRows.tsx");
   assert.ok(pr.includes('"mweb-stay": function MwebStay'));
   assert.ok(pr.includes('"Your sign in stays on this phone. Lock, Remove on your Mac or a new passphrase ends it."'));
-  assert.ok(pr.includes('"Your passphrase every time PS app opens, and it locks after a while unused."'));
+  assert.ok(pr.includes('"Your passphrase every time Vogel opens, and it locks after a while unused."'));
   assert.ok(pr.includes("<Note>This phone stays signed in. Lock forgets that here, and your passphrase opens it again.</Note>"));
   assert.ok(!pr.includes("Signed in from your Mac:"));
   assert.ok(read("src/views/LinkPair.tsx").includes("<b>Phones that stay signed in</b>"));

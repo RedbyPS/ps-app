@@ -225,8 +225,8 @@ final class SecondRunner {
 
   /// PS is quitting: nothing waits and the running step is stopped now (2 s grace), so no job outlives PS.
   func quit() {
-    stopAll("PS app quit")
-    stopChild(why: "PS app quit", grace: 2)
+    stopAll("Vogel quit")
+    stopChild(why: "Vogel quit", grace: 2)
   }
 
   /// Another process holds the self test lock (a test copy the user or another session started).
@@ -248,7 +248,7 @@ final class SecondRunner {
     // Never next to someone else's self test copy: wait (a cancel still works).
     var told = false
     while lockHeld() && !isCancelled(j.id) {
-      if !told { told = true; report(Status(job: j.id, state: "queued", reason: "Waiting: a PS app self test is running on this Mac")) }
+      if !told { told = true; report(Status(job: j.id, state: "queued", reason: "Waiting: a Vogel self test is running on this Mac")) }
       Thread.sleep(forTimeInterval: 2)
     }
     run(j)

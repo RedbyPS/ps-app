@@ -12,7 +12,7 @@ import { sfx } from "../ui/sfx";
 import { vaultStore } from "../core/vault";
 import { settingsData } from "../core/select";
 import { feature } from "../core/features";
-import { appName } from "../core/appname";
+import { appName, DEFAULT_APP_NAME } from "../core/appname";
 import {
   AUDIO_LABEL, CODEC_LABEL, FPS_LIST, PRESET_LIST, QUALITY_LABEL, RES_LABEL, SR_FEATURE, SR_WORDS, buttonLabel, buttonShows, clickAction, isRecording,
   menuItems, missingPermission, settingsShows, signs, type SRChoices, type SRMenuId, type ScreenRecState,
@@ -194,7 +194,7 @@ export function SrPerm({ kind, st }: { kind: "screen" | "mic"; st: ScreenRecStat
   const [pressed, setPressed] = useState(false);
   const p = st.perms[kind];
   const app = appName();
-  const f = (t: string) => t.split("PS").join(app);
+  const f = (t: string) => t.split(DEFAULT_APP_NAME).join(app);   // 1.91: the words say Vogel; a renamed app shows its own name
   const title = kind === "screen" ? SR_WORDS.permScreenTitle : SR_WORDS.permMicTitle;
   const why = kind === "screen" ? SR_WORDS.permScreenWhy : SR_WORDS.permMicWhy;
   const go = kind === "screen" ? SR_WORDS.permScreenGo : SR_WORDS.permMicGo;

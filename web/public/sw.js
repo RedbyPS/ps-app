@@ -2,8 +2,9 @@
 // It never caches API traffic; your data is cached separately, encrypted, by the app.
 // v2 (31 Oct 2026): v1 could keep a download (PS.dmg, the download page) as the shell; a new name clears it.
 // v3 (PS 1.74): the app icons are the Cake icon under new names (icon-cake-*.png); a new name clears the old icons too.
-const CACHE = "cincee-vault-shell-v3";
-const SHELL = ["/client/", "/client/manifest.webmanifest", "/client/icon-cake-192.png"];
+// v4 (1.91 Vogel): the app icons are the developer's Vogel logo under new names (icon-vogel-*.png).
+const CACHE = "cincee-vault-shell-v4";
+const SHELL = ["/client/", "/client/manifest.webmanifest", "/client/icon-vogel-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

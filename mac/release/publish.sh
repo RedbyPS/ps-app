@@ -107,6 +107,10 @@ WEBSHA="$("$TOOL" sha256 "$TMP/web.zip")"; WEBSIZE="$(stat -f %z "$TMP/web.zip")
 APPJSON="null"
 if [ "$KIND" = app ]; then
   [ -d "$APP" ] || { echo "publish.sh app needs the built PS.app"; exit 1; }
+  # 1.91 (Vogel): the update zip's root folder stays PS.app, whatever the app is called: the 1.90 and older updaters
+  # unzip it and take <zip>/PS.app (Updater.swift), and swap it into the folder they already run from. Only the
+  # DMG for a new Mac holds Vogel.app (release/dmg/make-dmg.sh). tests/release-names-test.sh checks both.
+  [ "$(basename "$APP")" = PS.app ] || { echo "STOP: publish.sh app needs the build folder PS.app (older updaters look for PS.app in the zip), not $(basename "$APP")"; exit 1; }
   codesign --verify --strict --deep "$APP"
   BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")"
   APPNAME="updates/PS-app-$BUILD.zip"
@@ -156,7 +160,7 @@ if [ "$KIND" = app ]; then
   put "$TMP/app.zip" "$APPNAME"
   # PS.dmg for a Mac that has no PS yet: PS, an Applications shortcut and a "Drag PS app to Applications"
   # picture (release/dmg/make-dmg.sh, only once the developer approved its words: release/dmg/approve.sh; until then
-  # the app alone, as before); double-clicking it there opens its Install screen. V1.49: the volume and the app in the image are called "PS app". The
+  # the app alone, as before); double-clicking it there opens its Install screen. V1.49: the volume and the app in the image are called "PS app" (1.91: "Vogel"). The
   # first-open steps for Gatekeeper live on the download page (web ps-download/).
   bash "$HERE/release/dmg/make-dmg.sh" "$APP" "$TMP/PS.dmg"
   put "$TMP/PS.dmg" "PS.dmg"

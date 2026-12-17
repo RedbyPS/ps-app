@@ -19,6 +19,7 @@ import { mergeCountdownAnswers } from "./daycount.ts";
 import { mergeBedLog } from "./bedcheck.ts";
 import { mergeSeen, mergeWidgets } from "./timelinewidgets.ts";
 import { mergeStale, same } from "./keepedits.ts";
+import { mergeWidgetConf } from "./widgetconn.ts";
 
 /** Recover which fields this pending copy changed if the page's localStorage was cleared during an update. */
 export function changedSettings(base: Settings, local: Settings): Set<string> {
@@ -53,7 +54,8 @@ function mergeResetStamp(base: unknown, local: unknown, remote: unknown): unknow
 // PS 1.71 (core/keepunknown.ts mergeLists): a list this device changed (its pages, their order, the section order, the
 // groups) is merged item by item with the server's, from `base` (the list as it was here before the change): pages made
 // on another device meanwhile stay, even when this device's copy was old when the person changed a list here.
-export function mergeSettings(local: Settings, remote: Settings, changed?: ReadonlySet<string>, base?: Readonly<Record<string, unknown>>): Settings {
+/** `baseKnown` (PS 1.91 round 2): `base` is the record's own copy both were changed from (not only the browser's legacy base). */
+export function mergeSettings(local: Settings, remote: Settings, changed?: ReadonlySet<string>, base?: Readonly<Record<string, unknown>>, baseKnown = false): Settings {
   let out: Settings = { ...local };
   if (changed) {
     const o = { ...remote } as Record<string, unknown>, l = local as unknown as Record<string, unknown>;
@@ -63,6 +65,7 @@ export function mergeSettings(local: Settings, remote: Settings, changed?: Reado
       if (base && k === "cdAns") { o[k] = mergeCountdownAnswers(base[k], local.cdAns, remote.cdAns); continue; }
       if (k === "bedLog") { o[k] = mergeBedLog(l[k], o[k]); continue; }
       if (k === "timelineWidgetSeen") { o[k] = mergeSeen(l[k], o[k]); continue; }   // PS 1.90: per widget, the later shown occurrence (core/timelinewidgets.ts)   // PS 1.87 the bedtime check-in's nights: a union (core/bedcheck.ts)
+      if (k === "widgetConn") continue;   // PS 1.91: always merged below
       if (base && resetStamp(k)) {
         const stamp = mergeResetStamp(base[k], l[k], o[k]);
         if (stamp === undefined) delete o[k]; else o[k] = stamp;
@@ -74,6 +77,19 @@ export function mergeSettings(local: Settings, remote: Settings, changed?: Reado
         : l[k];
     }
     out = o as unknown as Settings;
+  }
+  // PS 1.91 round 1 and 2 review (9): the Claude widget connector is always merged permission by permission, whatever is
+  // known about what this device changed (core/widgetconn.ts mergeWidgetConf): revoked keys and the revocation floor of
+  // both copies are always joined first, so no path (no list of changed settings, no base, an older copy) brings one back.
+  // This device did not change it: its own copy is the base (the server's choices stand). It did, or nobody knows: the copy
+  // it was changed from when that is the record's own; with no trustworthy base, the narrower of the two.
+  const wl = (local as unknown as Record<string, unknown>).widgetConn, wr = (remote as unknown as Record<string, unknown>).widgetConn;
+  if (wl !== undefined || wr !== undefined) {
+    const b = changed && !changed.has("widgetConn") ? wl ?? {}
+      : base && "widgetConn" in base ? base.widgetConn
+      : baseKnown ? {}
+      : undefined;
+    (out as unknown as Record<string, unknown>).widgetConn = mergeWidgetConf(b, wl, wr);
   }
   const lead = mergeLeadState(local.leadCards, remote.leadCards);
   if (lead) out.leadCards = lead;

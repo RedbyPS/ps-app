@@ -147,7 +147,7 @@ function ListPage({ st, s, homeTz, run, open, made, onClose }: Props & { run: (o
           <span className="dnd-chev" aria-hidden="true">›</span>
         </button>
       )}
-      <p className="dnd-note">Muted cards wait and come up when it ends. VPN alarms, meeting notes and gym alarms always come through. PS app never changes your Mac's or phone's own Focus, and never looks at 1Password or Signal.</p>
+      <p className="dnd-note">Muted cards wait and come up when it ends. VPN alarms, meeting notes and gym alarms always come through. Vogel never changes your Mac's or phone's own Focus, and never looks at 1Password or Signal.</p>
     </>
   );
 }

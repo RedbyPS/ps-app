@@ -307,13 +307,13 @@ export const OUTSIDE_GUIDES: OutsideGuide[] = [
     // The same steps as PS's own Link WhatsApp guide (core/wasetup.ts waSteps), told in short. The parts with a code or a key stay in
     // that guide, which sends them to the person's own project and never into PS or this chat.
     settingId: "whatsapp",
-    intro: "WhatsApp needs a few steps outside PS. I will walk you through them one at a time.",
+    intro: "WhatsApp needs a few steps outside Vogel. I will walk you through them one at a time.",
     steps: [
-      { line: "Pick a second phone number for PS. It must not be in a WhatsApp app yet." },
+      { line: "Pick a second phone number for Vogel. It must not be in a WhatsApp app yet." },
       { line: "Make a Meta app for WhatsApp, in a business portfolio of yours.", url: META_APPS },
       { line: "In the app, open WhatsApp, API setup, and add that second number. Meta sends it a code by text or call." },
       { line: "In Meta Business settings, add a system user and give it your app and your number.", url: META_BUSINESS },
-      { line: "Now open Link WhatsApp in PS. It does the rest with live checks, and what Meta gives you goes to your own project, never into this chat.", open: "whatsapp" },
+      { line: "Now open Link WhatsApp in Vogel. It does the rest with live checks, and what Meta gives you goes to your own project, never into this chat.", open: "whatsapp" },
     ],
   },
 ];
@@ -352,13 +352,13 @@ export const ASSIST_WORDS = {
   orThese: "Or one of these?",
   waitClick: "Click the glowing control to finish.",
   guideOpen: "Open the page",
-  guideInPs: "Open it in PS",
+  guideInPs: "Open it in Vogel",
   guideNote: "I only show the steps. You do them, and I never need a password or a key.",
   done1: "Done.",
   shown: "That is where it is.",
   guideDone: "That is all the steps. Your setup is in your hands now.",
   wasAlready: "It was already like that.",
-  notSaved: "I could not save that. Unlock PS and try again.",
+  notSaved: "I could not save that. Unlock Vogel and try again.",
   // feature request
   frSent: "Feature request submitted.",
   frCant: "I can't do this right now, but I can do this:",
@@ -388,7 +388,7 @@ export const ASSIST_WORDS = {
   keyHint: "Paste a key. It goes straight to this Mac's Keychain and is never shown again.",
   sendsTo: { claude: "Requests go to Anthropic. Only your request and the settings list are sent.", chatgpt: "Requests go to OpenAI. Only your request and the settings list are sent." },
   appleOff: "Apple's model is not on yet. Turn on Apple Intelligence in System Settings. Until then I use the simple version.",
-  frRowLine: "What you asked the assistant for that PS cannot do yet. Only your words and the part of Settings you were in.",
+  frRowLine: "What you asked the assistant for that Vogel cannot do yet. Only your words and the part of Settings you were in.",
   setupAsk: "Not sure? Ask the Settings assistant",
   slow: "The AI took too long, so this is the simple version.",
   aiFailed: "The AI could not answer, so this is the simple version.",

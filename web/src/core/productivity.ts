@@ -21,9 +21,9 @@ export const PRODUCTIVITY = {
     search: ["conflict", "calendar event", "available slot", "block time"],
     summary: "Reserve time for a task or add an event in Map.",
     what: "Map time blocks lets you put task time and events on the calendar in Map.",
-    how: "Turn it on, then open Map and choose Block task time or Add event. PS checks your schedule for overlaps and can suggest a free slot. For an event, Also add to Google Calendar opens a Google form with its title and time, and you finish saving it there.",
-    example: "For example, block 10:00 to 11:30 tomorrow for writing a proposal, and PS tells you if it overlaps something already on your schedule.",
-    off: "Hides task blocks and PS events and stops overlap suggestions and Google creation from Map. Your routines are still available. Previously saved blocks return if you turn this back on, and anything saved in Google stays there.",
+    how: "Turn it on, then open Map and choose Block task time or Add event. Vogel checks your schedule for overlaps and can suggest a free slot. For an event, Also add to Google Calendar opens a Google form with its title and time, and you finish saving it there.",
+    example: "For example, block 10:00 to 11:30 tomorrow for writing a proposal, and Vogel tells you if it overlaps something already on your schedule.",
+    off: "Hides task blocks and Vogel events and stops overlap suggestions and Google creation from Map. Your routines are still available. Previously saved blocks return if you turn this back on, and anything saved in Google stays there.",
   },
   "resume-context": {
     name: "Resume with Context",

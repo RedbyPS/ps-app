@@ -65,7 +65,7 @@ export function WhatsAppSettings() {
     <section className="panel stack" aria-labelledby="wa-h">
       <div className="stack tight" style={{ gap: 2 }}>
         <h2 className="h2" id="wa-h"><WaMark size={16} /> WhatsApp settings</h2>
-        <p className="small muted">Reply to WhatsApp messages from PS. Nothing shows until you link your number. {`Messages go through Meta's servers to your own Supabase, where PS seals them.`}</p>
+        <p className="small muted">Reply to WhatsApp messages from PS. Nothing shows until you link your number. {`Messages go through Meta's servers to your own Supabase, where Vogel seals them.`}</p>
       </div>
       <p className="small" role="status">{status?.linked ? <>Linked{status.number ? `: ${status.number}` : ""}</> : "Not linked"}{status?.last_error ? ` (last problem: ${status.last_error})` : ""}</p>
       <div className="wa-row">

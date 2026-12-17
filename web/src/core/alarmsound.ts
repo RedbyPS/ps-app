@@ -130,7 +130,7 @@ export function checkOwnFile(name: string, size: number, head: Uint8Array): { ok
   if (!OWN_EXT.includes(ext)) return { ok: false, why: "Pick an mp3, m4a, wav or aiff file." };
   if (!(size > 0)) return { ok: false, why: "That file is empty." };
   if (size > OWN_MAX_MB * 1024 * 1024) return { ok: false, why: `That file is over ${OWN_MAX_MB} MB. A shorter clip works.` };
-  if (!sniffAudio(head)) return { ok: false, why: "That file does not look like a sound file PS app can play." };
+  if (!sniffAudio(head)) return { ok: false, why: "That file does not look like a sound file Vogel can play." };
   return { ok: true };
 }
 /** The name shown for your own sound: the file name without its ending, tidy and short. */
@@ -201,9 +201,9 @@ export const pct = (level: number) => `${Math.round(okLevel(level) * 100)}%`;
 export const ringLevel = (loud: boolean, level: number) => (loud ? 1 : okLevel(level));
 /** The plain line under the slider, per device. */
 export function levelLine(where: "mac" | "phone" | "web"): string {
-  if (where === "mac") return "While an alarm rings, PS app sets this Mac's volume to this level and unmutes it, then puts your volume back when you stop it. Test does the same. Loud always rings at 100%.";
-  if (where === "phone") return "While an alarm rings, PS app sets the phone's alarm volume to this level, then puts it back when you stop it. Test does the same. Loud always rings at 100%.";
-  return "In a browser PS app cannot change your volume: alarms play at this share of it. Turn your volume up before you sleep.";
+  if (where === "mac") return "While an alarm rings, Vogel sets this Mac's volume to this level and unmutes it, then puts your volume back when you stop it. Test does the same. Loud always rings at 100%.";
+  if (where === "phone") return "While an alarm rings, Vogel sets the phone's alarm volume to this level, then puts it back when you stop it. Test does the same. Loud always rings at 100%.";
+  return "In a browser Vogel cannot change your volume: alarms play at this share of it. Turn your volume up before you sleep.";
 }
 /** The Test button's words while it plays and after, and how long Test plays before it stops by itself. */
 export const TEST_FOR = 10_000;

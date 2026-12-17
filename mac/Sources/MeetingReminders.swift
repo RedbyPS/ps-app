@@ -532,7 +532,7 @@ final class MeetingReminders {
           DispatchQueue.main.async { [weak self] in
             guard let self, self.soundGeneration == generation else { return }
             if saved { self.defaults.set(String(source.lastPathComponent.prefix(120)), forKey: self.soundKey) }
-            self.preferences(error: saved ? nil : "PS could not save the alarm sound.")
+            self.preferences(error: saved ? nil : "Vogel could not save the alarm sound.")
           }
         }
       }

@@ -418,7 +418,7 @@ object Sleep {
             tmp.writeBytes(bytes)
             check(tmp.renameTo(ownFile(c)))
         }.isSuccess
-        if (!ok) { postSound(c, "PS app could not keep that sound on this phone."); return }
+        if (!ok) { postSound(c, "Vogel could not keep that sound on this phone."); return }
         sp(c).edit().putString("ownName", SleepClock.ownName(name) ?: "Your sound").putFloat("ownSecs", secs.coerceIn(0.0, 60.0).toFloat()).apply()
         Plog.i("sleep: own sound kept (${bytes.size / 1024} KB)")
         postSound(c)

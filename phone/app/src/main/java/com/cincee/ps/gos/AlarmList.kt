@@ -104,7 +104,7 @@ object AlarmListStore {
         if (i > 0 && key == dead) return   // the rest of a file already refused: one answer is enough
         if (i == 0) { current = key; expect = 0; size = 0; dead = "" }
         if (bytes == null || key != current || !ListClock.pieceOk(id, ext, i, n, expect, size, bytes.size)) {
-            fail(c, id, ext, "PS app could not keep that file on this phone.")
+            fail(c, id, ext, "Vogel could not keep that file on this phone.")
             return
         }
         val part = File(dir(c), "$key.part")
@@ -112,7 +112,7 @@ object AlarmListStore {
             dir(c).mkdirs()
             FileOutputStream(part, i > 0).use { it.write(bytes) }
         }.isSuccess
-        if (!ok) { fail(c, id, ext, "PS app could not keep that file on this phone (is it full?)."); return }
+        if (!ok) { fail(c, id, ext, "Vogel could not keep that file on this phone (is it full?)."); return }
         expect++; size += bytes.size
         if (i < n - 1) return
         // The last piece: the bytes must be the file the page meant (its SHA-256), then it is kept.

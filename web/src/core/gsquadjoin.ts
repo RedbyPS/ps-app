@@ -8,7 +8,7 @@ import type { AutoStage } from "./squadauto.ts";
 export const JOIN_ASK_ID = "gsquad-join-166";
 export const JOIN_ASK_WORDS = {
   headline: "Join The G Squad?",
-  ask: "Share your progress with friends on PS. The admin lets you in.",
+  ask: "Share your progress with friends on Vogel. The admin lets you in.",
   join: "Join",
   notNow: "Not now",
 } as const;

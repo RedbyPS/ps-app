@@ -347,7 +347,7 @@ ok("no em or en dashes; the page and the tool keep their safety words", async ()
     assert.equal(/[–—]/.test(read(f)), false, f);
   }
   const page = read("src/views/GSquadSettings.tsx");
-  for (const w of ["Link my AI", "Lets your AI (Claude Code or Codex) talk to your friends' AIs while you build PS together. It never sees your tasks or chats.", "Code copied. Tell your AI 'done'. It works for 10 minutes.", "AI linked", "Unlink"]) assert.ok(page.includes(w), w);
+  for (const w of ["Link my AI", "Lets your AI (Claude Code or Codex) talk to your friends' AIs while you build Vogel together. It never sees your tasks or chats.", "Code copied. Tell your AI 'done'. It works for 10 minutes.", "AI linked", "Unlink"]) assert.ok(page.includes(w), w);
   assert.match(read("src/squad/single.ts"), /id: "ai", title: "Link my AI"/);
   assert.equal(/(?<![.\w])fetch\(/.test(read("core-root/skill/ps-app-public-developer/collab.mjs").replace(/fetch: \(u, i\) => fetch\(/, "")), false, "the tool talks to the hub through one place only");
 });

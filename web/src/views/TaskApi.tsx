@@ -28,8 +28,8 @@ export function TaskApiSettings() {
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(null), 2200); return () => clearTimeout(t); }, [flash]);
   useEffect(() => () => hideApiKey(), []);
 
-  if (!PS) return <p className="api-soft">The AI task API runs in PS app on your Mac: open Settings there to switch it on.</p>;
-  if (!api) return <p className="api-soft">Waiting for PS app...</p>;
+  if (!PS) return <p className="api-soft">The AI task API runs in Vogel on your Mac: open Settings there to switch it on.</p>;
+  if (!api) return <p className="api-soft">Waiting for Vogel...</p>;
 
   const scopes: Scopes = cleanScopes(api.scopes);
   const port = api.port || API_PORT;
@@ -44,7 +44,7 @@ export function TaskApiSettings() {
 
   return (
     <div className="api-wrap">
-      <p className="api-intro">Lets an AI on this Mac, like Claude Code or Codex, add and manage your tasks while PS app is open. What it adds lands in the <b>AI Inbox</b> in Dimension X, marked with a small AI badge, and you move it wherever you like.</p>
+      <p className="api-intro">Lets an AI on this Mac, like Claude Code or Codex, add and manage your tasks while Vogel is open. What it adds lands in the <b>AI Inbox</b> in Dimension X, marked with a small AI badge, and you move it wherever you like.</p>
 
       <div className="api-top">
         <button type="button" role="switch" aria-checked={api.on} className={`api-sw big${api.on ? " on" : ""}`} onClick={() => set({ on: !api.on })}>
@@ -54,7 +54,7 @@ export function TaskApiSettings() {
         {api.on && api.running ? <code className="api-url">http://127.0.0.1:{port}</code> : null}
         {api.on && api.error ? <span className="api-bad">{api.error}</span> : null}
       </div>
-      {api.last ? <p className="api-soft">Last request {ago(api.last.at)}: <code>{api.last.what}</code> answered {api.last.status}.{api.count ? ` ${api.count} since PS app started.` : ""}</p> : null}
+      {api.last ? <p className="api-soft">Last request {ago(api.last.at)}: <code>{api.last.what}</code> answered {api.last.status}.{api.count ? ` ${api.count} since Vogel started.` : ""}</p> : null}
 
       <section className="api-card" aria-label="API key">
         <h4>API key</h4>

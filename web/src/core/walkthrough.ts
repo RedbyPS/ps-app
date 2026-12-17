@@ -161,4 +161,4 @@ export const skipAll = (f: Pick<WalkFacts, "mac" | "red" | "overProtected" | "of
 
 /** The words with the app's name and the count filled in. */
 export const fillWalk = (s: string, o: { app?: string; n?: number; total?: number }): string =>
-  s.replace(/\{app\}/g, o.app ?? "PS app").replace(/\{n\}/g, String(o.n ?? "")).replace(/\{total\}/g, String(o.total ?? ""));
+  s.replace(/\{app\}/g, o.app ?? "Vogel").replace(/\{n\}/g, String(o.n ?? "")).replace(/\{total\}/g, String(o.total ?? ""));

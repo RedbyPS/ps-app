@@ -114,7 +114,7 @@ internal class MeetingRingCard(private val activity: GymRingActivity, private va
         if (!activity.hasWindowFocus()) { pending = action; return }
         val link = info.link
         if (!canShowDetails(info) || link == null) {
-            Toast.makeText(activity, "Open PS to use the meeting link.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, "Open Vogel to use the meeting link.", Toast.LENGTH_SHORT).show()
             activity.startActivity(Intent(activity, MainActivity::class.java).putExtra("open", "plan"))
             activity.finish()
             return

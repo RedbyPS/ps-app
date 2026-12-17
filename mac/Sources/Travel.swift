@@ -293,7 +293,7 @@ enum TravelRadios {
   /// macOS's answer about PS and Bluetooth, without asking anything.
   static var allowed: CBManagerAuthorization { CBManager.authorization }
   static func setBluetooth(_ on: Bool) -> String? {
-    if allowed == .denied || allowed == .restricted { return "Bluetooth: PS is not allowed to use Bluetooth (System Settings, Privacy & Security, Bluetooth)" }
+    if allowed == .denied || allowed == .restricted { return "Bluetooth: Vogel is not allowed to use Bluetooth (System Settings, Privacy & Security, Bluetooth)" }
     guard let set = setFn, let get = getFn else { return "Bluetooth: this macOS has no way for apps to switch it \(on ? "on" : "off")" }
     set(on ? 1 : 0)
     // The controller takes a moment: look again for up to 3 s.

@@ -12,6 +12,7 @@ import { LockScreen } from "./Lock";
 import { PsTouchUnlock } from "./PsTouchUnlock";
 import { RuleBookHost } from "./RuleBook";
 import { Icon, useVault } from "../ui/kit";
+import { mcPane } from "../core/middleclick";
 import { secondActions } from "./Second";
 // PS 1.80: the Second Computer window (the Mac only) in its own file, so the website and the iPhone app do not load it.
 const SecondWindow = lazy(() => import("./SecondWindow").then((m) => ({ default: m.SecondWindow })));
@@ -281,7 +282,7 @@ function TabBanner() {
   return (
     <div className="banner ps-banner">
       <Icon name="lock" />
-      <span>Tab over other apps is off. Turn on {appName()}{macListHint()} in Device Control and Data Access (Privacy &amp; Security).</span>
+      <span>Tab over other apps is off. Turn on {appName()}{macListHint()} in {mcPane(tab.pane)} (Privacy &amp; Security).</span>
       <span className="row" style={{ gap: 8 }}>
         <button className="btn sm primary" onClick={() => psPost({ type: "tab:fix" })}
           title={`Clears ${appName()}'s old permission entry and asks macOS for a fresh one. Then switch ${appName()} on in the list.`}>Fix permission</button>
@@ -302,5 +303,5 @@ export function PsLocked() {
 export function PsOpenPill() {
   const open = usePsOpen();
   if (!open) return null;
-  return <span className="pill cv-psopen" title="PS, the Mac app, is open. Hold Tab anywhere to see your list there.">PS app open</span>;
+  return <span className="pill cv-psopen" title="Vogel, the Mac app, is open. Hold Tab anywhere to see your list there.">Vogel open</span>;
 }

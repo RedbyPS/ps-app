@@ -67,8 +67,8 @@ export function SquadScreen({ v, desk }: { v: FitView; desk?: boolean }) {
   const [newCh, setNewCh] = useState(false);
   const [cmp, setCmp] = useState<{ exId: string | null; name: string; act?: ActKind } | null>(null);
 
-  if (!g.on) return <Shell desk={desk}><Empty title="G Squad is in the PS app" line="Open Fitness in PS app on your Mac or phone to see your squad's boards." /></Shell>;
-  if (!g.in) return <Shell desk={desk}><Empty title="You are not in a G Squad yet" line="Make one or join one with the G Squad button in PS app on your Mac. Your boards show up here after that." /></Shell>;
+  if (!g.on) return <Shell desk={desk}><Empty title="G Squad is in Vogel" line="Open Fitness in Vogel on your Mac or phone to see your squad's boards." /></Shell>;
+  if (!g.in) return <Shell desk={desk}><Empty title="You are not in a G Squad yet" line="Make one or join one with the G Squad button in Vogel on your Mac. Your boards show up here after that." /></Shell>;
   const b = all.find((x) => x.id === board)!;
   const mine = chs.filter((c) => c.joined.includes(g.me) && challengeState(c, today) !== "done");
   return (
@@ -390,7 +390,7 @@ export function SquadCompare({ workouts, ex, onClose }: { workouts: Dated[]; ex:
         <div className="fq-cmp">
           <p className="fq-kick">Squad compare</p>
           <h3 className="fq-cmp-h">{ex.name}</h3>
-          {!g.on || !g.in ? <p className="fq-muted">Compare works when you are in a G Squad, in PS app on your Mac or phone.</p> : (
+          {!g.on || !g.in ? <p className="fq-muted">Compare works when you are in a G Squad, in Vogel on your Mac or phone.</p> : (
             <>
               {loading && rows.length <= 1 && <p className="fq-muted" role="status">Loading the squad's logs</p>}
               {!loading && rows.length <= (mine ? 1 : 0) && <p className="fq-muted">Nobody else in the squad has logged this yet.</p>}

@@ -37,6 +37,8 @@ check("1.49-to-1.52-shows-1.50-to-1.52", c.map(\.version) == ["1.52", "1.51", "1
 check("titles", c.first?.title == "V1.52 · Newest" && c.last?.title == "V1.50 · Curiosity")
 let namedRelease = note(["name": "V1.82", "keyword": "On Cue"])
 check("signed-two-word-release-title", namedRelease.name == "V1.82 · On Cue" && namedRelease.keyword == "On Cue")
+check("keyword-dr-vogel", PSVersion.keyword("Dr. Vogel") == "Dr. Vogel" && PSVersion.show("1.91", "Dr. Vogel") == "V1.91 · Dr. Vogel"
+      && ["Dr.. Vogel", ".Vogel", "Dr . Vogel", "Dr. Vogel!", "Dr.\nVogel"].allSatisfy { PSVersion.keyword($0) == nil })
 check("keyword-stays-plain-and-short", [" On Cue", "On Cue\n", "On  Cue", "On-Cue", "A Very Long Release Name"].allSatisfy { PSVersion.keyword($0) == nil })
 check("one-step-update-shows-only-the-newest", m.catchUp(installed: "1.51").map(\.version) == ["1.52"])
 check("installed-unknown-shows-only-the-newest", m.catchUp(installed: nil).map(\.version) == ["1.52"] && m.catchUp(installed: "junk").map(\.version) == ["1.52"])

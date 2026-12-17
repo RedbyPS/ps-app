@@ -87,8 +87,8 @@ final class RSHost: NSObject, SCStreamOutput, SCStreamDelegate {
     guard !Protected.front, !RSHost.asked else { return }
     RSHost.asked = true
     let needScreen = !RSHost.screenAllowed
-    SecondConfirm.shared.ask("Allow PS in System Settings",
-                             "\(link.peer.name) wants to see and control this Mac. Turn PS on under \(needScreen ? "Screen & System Audio Recording" : "Accessibility"), then come back. Nothing is recorded or saved.",
+    SecondConfirm.shared.ask("Allow Vogel in System Settings",
+                             "\(link.peer.name) wants to see and control this Mac. Turn Vogel on under \(needScreen ? "Screen & System Audio Recording" : "Accessibility"), then come back. Nothing is recorded or saved.",
                              "Open System Settings") { yes in
       if yes { NSWorkspace.shared.open(URL(string: needScreen ? RSHost.screenPane : RSHost.accessPane)!) }
     }

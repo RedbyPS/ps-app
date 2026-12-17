@@ -381,7 +381,7 @@ final class SetupGuide: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     p.becomesKeyOnlyIfNeeded = true
     p.isMovableByWindowBackground = false
     p.appearance = NSAppearance(named: .darkAqua)
-    p.title = "PS app guide"
+    p.title = "Vogel guide"
     p.contentView = v
     if IS_TEST_COPY { p.ignoresMouseEvents = true }
     card = p; cardWeb = v; cardReady = false

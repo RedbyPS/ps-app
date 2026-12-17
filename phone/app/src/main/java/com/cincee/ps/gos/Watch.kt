@@ -47,14 +47,14 @@ object Quiet {
     fun locked(c: Context) { locked = true; refresh(c) }
 
     fun build(c: Context): Notification {
-        val title = when { locked -> "PS app"; working.isNotEmpty() -> "Working on: $working"; else -> "PS app" }
+        val title = when { locked -> "Vogel"; working.isNotEmpty() -> "Working on: $working"; else -> "Vogel" }
         val text = when { locked -> "Tap to open your list"; count == 0 -> "Nothing on your list"; count > 0 -> "$count open${if (top.isNotEmpty() && working.isEmpty()) " · next: $top" else ""}"; else -> "Tap to open your list" }
         return Notification.Builder(c, Notifier.QUIET)
             .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor("#EC4E86"))
             .setContentTitle(title).setContentText(text)
             .setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setPublicVersion(Notification.Builder(c, Notifier.QUIET).setSmallIcon(R.drawable.ic_stat_ps).setContentTitle("PS app").build())
+            .setPublicVersion(Notification.Builder(c, Notifier.QUIET).setSmallIcon(R.drawable.ic_stat_ps).setContentTitle("Vogel").build())
             .setContentIntent(Notifier.openIntent(c, "list", 1))
             .addAction(Notification.Action.Builder(null, "Add task", Notifier.openIntent(c, "add", 2)).build())
             .build()

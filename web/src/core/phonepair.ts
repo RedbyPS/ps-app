@@ -146,7 +146,7 @@ export function cleanPayload(x: unknown): LinkPayload | null {
 
 /** Mac, after Allow: the sign in, sealed to the phone that claimed the offer. */
 export async function sealForPhone(m: MacSide, phonePub: string, p: LinkPayload): Promise<string> {
-  if (!PUB_RE.test(phonePub) || !cleanPayload(p)) throw new Error("PS could not seal the sign in for that phone.");
+  if (!PUB_RE.test(phonePub) || !cleanPayload(p)) throw new Error("Vogel could not seal the sign in for that phone.");
   const t = transcript(m.offer, phonePub, m.nonce);
   const key = await boxKey(m.priv, phonePub, t, "encrypt");
   const iv = rnd(12);
@@ -157,11 +157,11 @@ export async function sealForPhone(m: MacSide, phonePub: string, p: LinkPayload)
 export async function openOnPhone(ph: PhoneSide, o: Offer, nonce: string, sealed: string): Promise<LinkPayload> {
   if (!(await revealOk(o, nonce))) throw new Error("The Mac's answer does not match its code.");
   const m = /^1\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{40,2000})$/.exec(sealed);
-  if (!m) throw new Error("That is not a PS sign in.");
+  if (!m) throw new Error("That is not a Vogel sign in.");
   const t = transcript(o, ph.pub, nonce);
   const key = await boxKey(ph.priv, o.mac, t, "decrypt");
   const pt = await subtle.decrypt({ name: "AES-GCM", iv: unb64url(m[1]), additionalData: te.encode(t) }, key, unb64url(m[2]));
   const p = cleanPayload(JSON.parse(td.decode(pt)));
-  if (!p) throw new Error("That is not a PS sign in.");
+  if (!p) throw new Error("That is not a Vogel sign in.");
   return p;
 }

@@ -109,7 +109,7 @@ ok("the synced switches survive the save path (ps.ts cleanLooks keeps them)", ()
 
 ok("every new row is in Settings for everyone it applies to (never the developer only)", () => {
   const rows: [string, string, string][] = [
-    ["ps-presence", "privacy", "Tell the website PS app is open"],
+    ["ps-presence", "privacy", "Tell the website Vogel is open"],
     ["tips-show", "about", "Show first use tips"], ["phone-screen-time", "time", "Track my screen time"],
     ["helper-remind", "privacy", "Remind me to set up the restart helper"],
   ];
@@ -117,7 +117,7 @@ ok("every new row is in Settings for everyone it applies to (never the developer
     const e = I.settingById(id)!;
     assert.ok(e, id); assert.equal(e.group, group, id); assert.equal(e.name, name, id); assert.ok(!e.red, `${id} is not the developer only`);
   }
-  assert.match(I.settingById("ps-presence")!.line, /Lets the website know PS app is open on this Mac/);
+  assert.match(I.settingById("ps-presence")!.line, /Lets the website know Vogel is open on this Mac/);
   for (const ctx of [RED_MAC, FRIEND_MAC]) for (const id of ["ps-presence", "tips-show", "helper-remind", "island", "update-every"]) assert.ok(visible(id, ctx), `${id} on a Mac`);
   for (const id of ["ps-presence", "tips-show", "update-every"]) assert.ok(visible(id, FRIEND_WEB), `${id} on the website`);
   for (const id of ["tips-show", "phone-screen-time", "update-every"]) assert.ok(visible(id, FRIEND_GOS), `${id} on the phone`);

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useVault } from "../ui/kit";
 import { deleteRewind } from "../rewind";
 
-export const REWIND_ON_LINE = "On. PS keeps a private, encrypted history of your year on your account, for a recap on 1 January. Only you can open it, and not before then.";
+export const REWIND_ON_LINE = "On. Vogel keeps a private, encrypted history of your year on your account, for a recap on 1 January. Only you can open it, and not before then.";
 export const REWIND_OFF_LINE = "Off. Nothing new is collected. What was kept stays sealed until you delete it.";
 
 export function RewindBody({ on }: { on: boolean }) {

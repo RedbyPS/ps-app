@@ -48,7 +48,7 @@ export function PairPanel({ p }: { p: ReturnType<typeof usePhonePairing> }) {
       {ph.k === "confirm" ? (<>
         <b>A phone scanned your code</b>
         <span className="li-pair-code" aria-label={`Code ${ph.code}`}>{ph.code}</span>
-        <span>Does your phone show this same code? Allow signs it in to your PS, with no typing. Only press Allow for your own phone.</span>
+        <span>Does your phone show this same code? Allow signs it in to your Vogel, with no typing. Only press Allow for your own phone.</span>
         <div className="li-pair-btns">
           <button type="button" className="gs-go" onClick={() => void p.allow()}>Allow</button>
           <button type="button" className="gs-ghost" onClick={p.deny}>Not my phone</button>

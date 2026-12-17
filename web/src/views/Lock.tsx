@@ -165,7 +165,7 @@ export function LockScreen() {
           <SignInArt size={mode === "recover" ? "small" : "full"} />
           <AppMark size={64} />
           <h1>{mode === "recover" ? "Use your recovery key" : `Sign in to ${MOBILE_APP_NAME}`}</h1>
-          <p>{mode === "recover" ? "Choose a new passphrase with the recovery key you saved when you made your account." : `The same ${typed ? "username and passphrase" : "passphrase"} as PS on your Mac. Your passphrase never leaves this phone.`}</p>
+          <p>{mode === "recover" ? "Choose a new passphrase with the recovery key you saved when you made your account." : `The same ${typed ? "username and passphrase" : "passphrase"} as Vogel on your Mac. Your passphrase never leaves this phone.`}</p>
         </header>
         <LocalLockPanel look="mweb" />
         <form className="psm-form psm-in" style={{ ["--d" as string]: "100ms" }} onSubmit={submit} autoComplete="on" ref={formRef}>

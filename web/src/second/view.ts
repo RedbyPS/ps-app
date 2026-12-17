@@ -86,10 +86,10 @@ export interface Link { step: LinkStep; other: DeviceRow | null; since: number |
 
 /** Why the other Mac has not connected, in plain words; null when nothing stands in the way. */
 export function blocker(o: DeviceRow | null, now: number): string | null {
-  if (!o) return "Is PS app V1.26 or newer open and signed in on it? It pairs by itself once it is.";
-  if (o.off) return `${o.name} runs PS app, but Second Computer is off there: ${o.off}.`;
-  if (appNum(o.app) < ONE_CLICK_APP) return `${o.name} is on ${o.app ? `V${o.app}` : "an older PS app"}. Update PS app there first: it pairs by itself after.`;
-  if (now - o.at > 10 * 60_000) return `${o.name} has not been on since ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(o.at)}. Open PS app on it and sign in: it pairs by itself.`;
+  if (!o) return "Is Vogel V1.26 or newer open and signed in on it? It pairs by itself once it is.";
+  if (o.off) return `${o.name} runs Vogel, but Second Computer is off there: ${o.off}.`;
+  if (appNum(o.app) < ONE_CLICK_APP) return `${o.name} is on ${o.app ? `V${o.app}` : "an older PS app"}. Update Vogel there first: it pairs by itself after.`;
+  if (now - o.at > 10 * 60_000) return `${o.name} has not been on since ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(o.at)}. Open Vogel on it and sign in: it pairs by itself.`;
   return null;
 }
 

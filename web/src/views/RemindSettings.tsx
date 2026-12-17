@@ -36,7 +36,7 @@ const SNOOZE_QUICK = [5, 10, 15, 30, 60];
 const plusDay = (n: number) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toLocaleDateString("en-CA"); };
 const WHERE_LINE = remSoundWhere === "mac" ? "Cards pop up on this Mac and notifications on your phone, from the same list."
   : remSoundWhere === "phone" ? "Notifications on this phone and cards on your Mac, from the same list."
-  : "They pop up as cards in PS app on your Mac and as notifications in PS app on your phone.";
+  : "They pop up as cards in Vogel on your Mac and as notifications in Vogel on your phone.";
 
 const ALARM_LINE = `Your phone rings like an alarm at the time you pick, full screen, even in Do Not Disturb, for up to ${ALARM_RING_MIN} minutes. ${ALARM_LATER} rings again in 5. Your Mac shows a card too. ${ALARM_YES} on either one stops both.`;
 

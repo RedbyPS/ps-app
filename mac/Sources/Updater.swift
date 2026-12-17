@@ -322,7 +322,7 @@ final class Updater {
         do {
           let raw = try Data(contentsOf: dir.appendingPathComponent("ps-update.json"))
           let m = try UpdateManifest.open(raw, publicKeys: UpdatePaths.publicKeys)
-          guard UpdateRoute.current.takes(m.channel) else { throw UpdateError("the update note is for another PS build") }
+          guard UpdateRoute.current.takes(m.channel) else { throw UpdateError("the update note is for another Vogel build") }
           var skipped = ""
           let p = Updater.skipRolledBack(UpdatePlan.decide(m, myBuild: PSVersion.mine, web: PSVersion.web()), m, manual: manual, why: &skipped)
           if !skipped.isEmpty { why = skipped }
@@ -618,7 +618,7 @@ final class Updater {
     if source == nil { source = try UpdateChannel.sync(myBuild: PSVersion.mine, web: PSVersion.web(), fresh: true) }
     guard let dir = source else { throw UpdateError("no update channel") }
     let m = try UpdateManifest.open(try Data(contentsOf: dir.appendingPathComponent("ps-update.json")), publicKeys: UpdatePaths.publicKeys)
-    guard UpdateRoute.current.takes(m.channel) else { throw UpdateError("the update note is for another PS build") }
+    guard UpdateRoute.current.takes(m.channel) else { throw UpdateError("the update note is for another Vogel build") }
     var skipped = ""
     let p = Updater.skipRolledBack(UpdatePlan.decide(m, myBuild: PSVersion.mine, web: PSVersion.web()), m, manual: true, why: &skipped)
     if let f = UpdateChannel.files(p).first(where: { UpdateChannel.size(of: dir.appendingPathComponent($0.0)) != $0.1 }) { throw UpdateError("\(f.0) is not here yet") }

@@ -295,7 +295,7 @@ class IslandView(private val svc: Context, private val onTap: (String) -> Unit, 
         PixelFormat.TRANSLUCENT).apply {
         gravity = Gravity.TOP or Gravity.START
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        title = "PS island"
+        title = "Vogel island"
     }
     private var added = false
     private var look: IslandShow.Look = IslandShow.Look.Idle(false)

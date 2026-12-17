@@ -281,7 +281,7 @@ export function linkWords(v: LinkView, now: number): LinkWords {
   if (v.state === "broken") {
     const last = v.lastSyncAt ? `Last synced ${ago(v.lastSyncAt, now)}.` : "";
     if (v.why === "refused") return { tone: "bad", line: brokenTitle(v), detail: SIGNED_OUT_WORDS, action: { id: "lock", label: "Lock" } };
-    return { tone: "bad", line: brokenTitle(v), detail: `${last} PS app keeps trying by itself.`.trim(), action: { id: "signin", label: "Sign in again" } };
+    return { tone: "bad", line: brokenTitle(v), detail: `${last} Vogel keeps trying by itself.`.trim(), action: { id: "signin", label: "Sign in again" } };
   }
   return { tone: "ok", line: both, detail: "", action: null };
 }

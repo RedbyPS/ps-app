@@ -141,7 +141,7 @@ export const SETTINGS: SetEntry[] = [
   { id: "assist-ai", group: "assistant", name: "Settings assistant AI", line: "Connect Claude or Codex, choose which answers first, and set the model and reasoning effort.", on: MAC, words: ["assistant", "bot", "ai", "apple", "claude", "chatgpt", "openai", "anthropic", "codex", "key", "keychain", "model"] },
 
   // ---------- Add friend ----------
-  { id: "add-friend", group: "friend", name: "Add friend", line: "Show this QR code. Any phone camera opens PS app and joins your G Squad.", words: ["qr", "qr code", "scan", "invite", "friend", "add", "add friend", "join", "share", "camera", "squad", "g squad", "meet", "business card", "link"] },
+  { id: "add-friend", group: "friend", name: "Add friend", line: "Show this QR code. Any phone camera opens Vogel and joins your G Squad.", words: ["qr", "qr code", "scan", "invite", "friend", "add", "add friend", "join", "share", "camera", "squad", "g squad", "meet", "business card", "link"] },
 
   // ---------- Your list ----------
   // ---------- Controls (V1.57) ----------
@@ -152,6 +152,8 @@ export const SETTINGS: SetEntry[] = [
   // ---------- Time estimates (PS 1.65, core/timeest.ts) ----------
   { id: "te-est", group: "list", name: "Time estimates", line: "Give a task an estimate. A new task with a name you used before gets its usual time.", te: true, words: ["estimate", "estimates", "how long", "duration", "minutes", "time", "learn", "usually"] },
   { id: "te-track", group: "list", name: "Time spent", line: "How long a task really takes, Working on or Start to the tick, less breaks. Only in your own vault.", te: true, words: ["time spent", "tracking", "timer", "track", "how long", "start", "stop", "clock", "actual"] },
+  // PS 1.91 Vogel Intelligence (core/intelrec.ts): on by default (the developer, 17 Dec 2026); needs Time spent.
+  { id: "te-intel", group: "list", name: "Next task suggestions", line: "On by default: measures timed tasks and Pomodoro breaks from now on, encrypted in your vault. Off stops it.", te: true, words: ["suggest", "suggestions", "next task", "what next", "order", "intelligence", "recommend", "history", "insight"] },
   { id: "te-warn", group: "list", name: "Too much planned", line: "A quiet line at the top of your list when today's estimates are more than your free time.", te: true, words: ["overload", "warning", "too much", "planned", "free time", "busy", "rethink", "capacity"] },
   { id: "te-hours", group: "list", name: "Working hours", line: "Free time is these hours minus your meetings. An end before the start runs past midnight.", te: true, words: ["working hours", "work hours", "hours", "from", "to", "free time", "schedule", "midnight"] },
   { id: "completed-show", group: "list", name: "Completed section", line: "The grey Completed area at the bottom, with Resurrect.", words: ["done", "finished", "resurrect", "history", "ticked"] },
@@ -172,8 +174,8 @@ export const SETTINGS: SetEntry[] = [
   { id: "new-badge", group: "list", name: "NEW badges", line: "A NEW badge on tasks added in the last few minutes.", more: true, words: ["new", "badge", "label", "tag", "fresh"] },
 
   // ---------- Appearance ----------
-  { id: "look", group: "looks", name: "Look", line: NOTEBOOK_ON ? "The whole look of PS app: Dark, Light, Notebook and more." : "The whole look of PS app: Dark, Light and more.", words: ["theme", "dark", "light", "mode", ...(NOTEBOOK_ON ? ["notebook"] : []), "skin", "style", "night", "colour", "color", "design"] },
-  { id: "crm-appearance", group: "looks", name: "CRM appearance", line: "Match PS or choose a look for the CRM.", words: ["crm", "clients", "theme", "colour", "color", "dark", "light", "design"] },
+  { id: "look", group: "looks", name: "Look", line: NOTEBOOK_ON ? "The whole look of Vogel: Dark, Light, Notebook and more." : "The whole look of Vogel: Dark, Light and more.", words: ["theme", "dark", "light", "mode", ...(NOTEBOOK_ON ? ["notebook"] : []), "skin", "style", "night", "colour", "color", "design"] },
+  { id: "crm-appearance", group: "looks", name: "CRM appearance", line: "Match Vogel or choose a look for the CRM.", words: ["crm", "clients", "theme", "colour", "color", "dark", "light", "design"] },
   { id: "phone-layout", group: "looks", name: "Layout", line: "Compact, Cards, Focus or Simple: how the tasks sit on this phone.", on: PHONE, words: ["layout", "compact", "cards", "focus", "simple", "density", "rows", "list style"] },
   { id: "accent", group: "looks", name: "Accent colour", line: "The colour of buttons, ticks and highlights.", words: ["accent", "colour", "color", "tint", "highlight", "pink"] },
   { id: "routine-widget", group: "looks", name: "Routines widget", line: "Choose a colour and effect for the widget beside your countdown.", words: ["routines", "widget", "countdown", "colour", "color", "effects", "glow", "shimmer", "sparkles"] },
@@ -212,7 +214,7 @@ export const SETTINGS: SetEntry[] = [
   { id: "private-ends", group: "notify", parent: "meetings", name: "Private mode ends with the meeting", line: "Private mode turns itself off when the meeting ends. Back to back meetings keep it on.", on: MAC, words: ["private", "private mode", "mask", "meeting", "call", "off", "automatic", "end"] },
   { id: "calendar", group: "notify", name: "Meetings from this Mac's Calendar", line: "Show the meetings in the Calendar app on this Mac.", on: MAC, notRed: true, words: ["calendar", "ical", "events", "meetings"] },
   // 15 Nov 2026 (the developer's friend): each of the Mac's calendars is Meetings, Show only or Off (views/CalPicker.tsx, core/calpick.ts).
-  { id: "calendars", group: "notify", name: "Calendars", line: "Choose which calendars PS works with: meetings, show only, or off.", on: NOT_PHONE, notRed: true, words: ["calendar", "calendars", "meetings", "routine", "routines", "events", "ical", "google", "icloud", "off", "hide", "show only", "private mode", "choose", "pick", "select", "which calendar"] },
+  { id: "calendars", group: "notify", name: "Calendars", line: "Choose which calendars Vogel works with: meetings, show only, or off.", on: NOT_PHONE, notRed: true, words: ["calendar", "calendars", "meetings", "routine", "routines", "events", "ical", "google", "icloud", "off", "hide", "show only", "private mode", "choose", "pick", "select", "which calendar"] },
   { id: "phone-checks", group: "notify", name: "Background checks", line: "How this phone hears about client emails and calls, with no Google services.", ...GOS_ONLY, words: ["background", "battery", "notifications", "sync", "push", "google", "check", "emails", "calls"] },
   { id: "phone-live", group: "notify", name: "Instant notifications", line: "Client emails, AI messages and finished chats within seconds, through one quiet connection.", ...GOS_ONLY, words: ["instant", "live", "fast", "laggy", "late", "slow", "push", "notifications", "realtime", "seconds", "battery"] },
   { id: "phone-perms", group: "notify", name: "Phone permissions", line: "Notifications, calls on the minute, the gym alarm and running while the phone sleeps.", ...GOS_ONLY, words: ["permission", "permissions", "allow", "notifications", "exact alarm", "calls on the minute", "gym alarm", "lock screen", "battery", "sleep", "full screen"] },
@@ -226,7 +228,7 @@ export const SETTINGS: SetEntry[] = [
   { id: "proton-bridge", group: "notify", name: "Link Proton Mail (Proton Bridge)", line: "Read your clients' Proton Mail in the email panel, through Proton Mail Bridge on this Mac.", on: MAC,
     words: ["proton", "proton mail", "bridge", "protonmail", "email", "mail", "imap", "link", "client emails", "keychain", "password"] },
   // PS 1.60 WhatsApp replies: the "WhatsApp settings" tab (status, Link WhatsApp, switches, quick replies, who messages me).
-  { id: "whatsapp", group: "notify", name: "WhatsApp settings", line: "Reply to WhatsApp messages from PS. Link your number, then messages show as cards and in the email panel.", mailCan: true,
+  { id: "whatsapp", group: "notify", name: "WhatsApp settings", line: "Reply to WhatsApp messages from Vogel. Link your number, then messages show as cards and in the email panel.", mailCan: true,
     words: ["whatsapp", "wa", "messages", "message", "chat", "link", "number", "meta", "cloud api", "reply", "quick replies", "mute"] },
   { id: "reply-in-panel", group: "notify", name: "Reply in the email panel", line: "A Reply button on each email in the email panel: type and send right there, with a short Undo.",
     words: ["reply", "inline", "email panel", "inbox", "emails", "send", "answer", "respond", "quick reply", "gmail", "instantly", "undo"] },
@@ -236,7 +238,7 @@ export const SETTINGS: SetEntry[] = [
     words: ["automated", "automatic", "auto reply", "out of office", "newsletter", "notification", "human", "person", "machine", "robot", "quiet", "email", "emails", "sort", "filter", "apple intelligence", "ai"] },
   { id: "mail-human-cloud", group: "notify", name: "Let Claude or Codex check emails", line: "Only for emails that are not from a client. Client emails are always checked on this Mac.", on: MAC, mail: true,
     words: ["claude", "codex", "chatgpt", "apple intelligence", "ai", "email", "emails", "check", "privacy", "client", "nda", "cloud", "automated"] },
-  { id: "reply-from-ps", group: "notify", name: "Reply from PS app", line: "Quick replies, your signature, when Send sends, and the accounts that can send.", on: MAC, mail: true,
+  { id: "reply-from-ps", group: "notify", name: "Reply from Vogel", line: "Quick replies, your signature, when Send sends, and the accounts that can send.", on: MAC, mail: true,
     words: ["reply", "send", "email", "gmail", "instantly", "signature", "responses", "templates", "canned", "schedule", "scheduled", "send later", "outbox", "api key", "quick replies", "random", "delay", "robot"] },
   { id: "gmail-replies", group: "notify", name: "Who emails me", line: "Whose Gmail replies show as cards.", on: MAC, mail: true, more: true, words: ["gmail", "email", "mail", "client", "replies", "inbox"] },
 
@@ -260,10 +262,10 @@ export const SETTINGS: SetEntry[] = [
   { id: "posture-hours", group: "posture", name: "Between these times", line: "It only comes inside these hours. An end time before the start time runs past midnight.", on: NOT_PHONE, pf: true, words: ["posture", "hours", "from", "to", "start", "end", "work hours", "schedule", "time", "midnight"] },
   { id: "posture-test", group: "posture", name: "Try it now", line: "Shows the pop-up right now. Esc closes it.", on: NOT_PHONE, pf: true, words: ["posture", "test", "try", "preview", "demo", "see it"] },
   { id: "lp-on", group: "power", name: "Low power mode", line: "Puts G Squad, email feeds and every background timer to sleep. Your list, the island and sync keep going.", words: ["low power", "battery", "save battery", "power", "energy", "sleep", "quiet", "cpu", "network", "background", "eco", "leaf"] },
-  { id: "lp-auto-mac", group: "power", name: "Turn on with the Mac's Low Power Mode", line: "When macOS Low Power Mode is on, PS goes into Low power mode too.", on: ["mac"], words: ["low power", "battery", "macos", "automatic", "auto"] },
-  { id: "lp-auto-phone", group: "power", name: "Turn on with Battery Saver", line: "When Android Battery Saver is on, PS goes into Low power mode too.", on: ["phone"], shell: "gos", words: ["low power", "battery saver", "android", "automatic", "auto"] },
+  { id: "lp-auto-mac", group: "power", name: "Turn on with the Mac's Low Power Mode", line: "When macOS Low Power Mode is on, Vogel goes into Low power mode too.", on: ["mac"], words: ["low power", "battery", "macos", "automatic", "auto"] },
+  { id: "lp-auto-phone", group: "power", name: "Turn on with Battery Saver", line: "When Android Battery Saver is on, Vogel goes into Low power mode too.", on: ["phone"], shell: "gos", words: ["low power", "battery saver", "android", "automatic", "auto"] },
   { id: "lp-alarms", group: "power", name: "Keep reminders ringing", line: "The gym ring, your reminders and the meeting 10 minute alert still come, from what is already on this device.", words: ["reminders", "ringing", "gym", "meeting", "alert", "low power"] },
-  { id: "lp-feature", group: "power", name: "Low power mode in PS", line: "Off: no button, no automatic start, it never turns on.", more: true, words: ["low power", "feature", "switch"] },
+  { id: "lp-feature", group: "power", name: "Low power mode in Vogel", line: "Off: no button, no automatic start, it never turns on.", more: true, words: ["low power", "feature", "switch"] },
   // ---------- Checklist Reminder (PS 1.65, core/chkremind.ts) ----------
   { id: "chk-on", group: "chkremind", name: "Checklist reminder", line: "Says DO YOUR CHECKLIST when you have not ticked a task for a while. Never in meetings.", on: ["mac", "web"], ck: true, words: ["checklist", "reminder", "nag", "nudge", "to do", "todo", "tick", "tasks", "pop up", "popup", "focus"] },
   { id: "chk-every", group: "chkremind", name: "How often", line: "How long without a ticked task before it comes: 30 minutes to 12 hours, 2 hours to start.", on: ["mac", "web"], ck: true, words: ["how often", "interval", "minutes", "hours", "every", "frequency", "checklist"] },
@@ -271,9 +273,9 @@ export const SETTINGS: SetEntry[] = [
   { id: "chk-test", group: "chkremind", name: "Show it now", line: "See the pop-up right away. Nothing is saved.", on: ["mac", "web"], ck: true, words: ["test", "preview", "try", "checklist"] },
 
   // ---------- Add Telegram Bot (views/TelegramBot.tsx, core/tgbot.ts) ----------
-  { id: "telegram-bot", group: "telegram", name: "Your Telegram bot", line: "Make a bot with BotFather, give PS app its key, link your Telegram, test it.", words: ["telegram", "bot", "botfather", "text", "message", "sms", "chat", "add task", "send task", "token", "key", "at", "tasks from phone", "remote"] },
+  { id: "telegram-bot", group: "telegram", name: "Your Telegram bot", line: "Make a bot with BotFather, give Vogel its key, link your Telegram, test it.", words: ["telegram", "bot", "botfather", "text", "message", "sms", "chat", "add task", "send task", "token", "key", "at", "tasks from phone", "remote"] },
   { id: "tg-key", group: "telegram", parent: "telegram-bot", name: "Bot key", line: "Kept in this Mac's Keychain or this phone's Keystore, never synced.", words: ["token", "key", "api", "paste", "keychain", "keystore"] },
-  { id: "tg-link", group: "telegram", parent: "telegram-bot", name: "Link my Telegram", line: "Send PS app's code to your bot so only your own messages count.", words: ["link", "connect", "start", "chat", "code", "unlink"] },
+  { id: "tg-link", group: "telegram", parent: "telegram-bot", name: "Link my Telegram", line: "Send Vogel's code to your bot so only your own messages count.", words: ["link", "connect", "start", "chat", "code", "unlink"] },
   { id: "tg-rules", group: "telegram", parent: "telegram-bot", name: "Telegram message rules", line: "The start word, P1 to P3, today or tomorrow, two commas for several tasks, ASAP, DX, UD and Act.", words: ["rules", "prefix", "start word", "at", "p1", "p2", "p3", "priority", "asap", "urgent", "dimension x", "upside down", "actionables", "cheat sheet", "commas"] },
   { id: "tg-remove", group: "telegram", parent: "telegram-bot", name: "Remove bot", line: "Takes the key off this device and unlinks your Telegram.", words: ["remove", "delete", "disconnect", "forget", "unlink"] },
   { id: "task-api", group: "api", name: "AI task API", line: "Lets an AI like Claude Code or Codex on this Mac add and manage your tasks.", on: ["mac"], words: ["api", "ai", "claude", "claude code", "codex", "gpt", "cursor", "gemini", "agent", "automation", "local", "localhost", "key", "token", "scope", "permissions", "inbox", "ai inbox", "integration", "curl", "http", "goals", "goals timeline"] },
@@ -281,6 +283,8 @@ export const SETTINGS: SetEntry[] = [
   { id: "api-scopes", group: "api", parent: "task-api", name: "What an AI may do", line: "One switch each: the AI Inbox, all lists, renaming, read, add, edit, tick, delete, reminders, gym, messages.", on: ["mac"], words: ["message", "messages", "scopes", "permissions", "allow", "read", "add", "edit", "delete", "tick", "done", "reminders", "rename", "lists", "switches", "sentry", "sentry mode", "lock", "gym"] },
   { id: "api-connect", group: "api", parent: "task-api", name: "Connect your AI", line: "Your AI messages you on the Dynamic Island when it finishes. Copy a rule it saves to its memory.", on: ["mac"], words: ["message", "messages", "island", "dynamic island", "notify", "summary", "end of chat", "finished", "claude.md", "agents.md", "memory", "rules", "connect", "chatgpt"] },
   { id: "api-copy", group: "api", parent: "task-api", name: "Copy for AI", line: "Copies everything an AI needs to use the API: paste it into Claude Code or Codex.", on: ["mac"], words: ["copy", "prompt", "instructions", "docs", "documentation", "paste", "guide", "setup"] },
+  // PS 1.91 (views/WidgetConn.tsx, core/widgetconn.ts): words wait for approval (v191/widget-report.md).
+  { id: "claude-widget", group: "api", name: "Claude widget", line: "Lets a Claude widget on your phone, or Claude on this Mac, read the lists you choose.", on: ["mac"], words: ["claude", "widget", "home screen", "iphone", "ipad", "android", "phone", "connector", "mcp", "custom connector", "claude desktop", "claude code", "relay", "lists", "read only", "mark done", "ai inbox"] },
 
   // ---------- Time and reset ----------
   { id: "home-tz", group: "time", name: "Your time zone", line: "The clocks compare every zone with this one.", words: ["timezone", "time zone", "tz", "zone", "clock", "gmt", "utc", "city", "home"] },
@@ -291,7 +295,7 @@ export const SETTINGS: SetEntry[] = [
   { id: "st-hours", group: "time", name: "Screen time timeline", line: "How many hours the timeline under the clocks shows.", words: ["screen time", "screentime", "hours", "timeline"] },
   // Open source build: the phone's own screen time switch (gos/bridge.ts, ps-gos ScreenTime.today; the Mac's is screen-time).
   { id: "phone-screen-time", group: "time", name: "Track my screen time", line: "Counts how long each app is in front on this phone. App names only. Off: nothing is read.", ...GOS_ONLY, words: ["screen time", "screentime", "usage", "apps", "tracking", "track", "off"] },
-  { id: "phone-usage", group: "time", name: "Screen time on this phone", line: "Usage access lets PS app count each app. Signal and 1Password are never read.", ...GOS_ONLY, words: ["screen time", "screentime", "usage", "usage access", "apps", "track"] },
+  { id: "phone-usage", group: "time", name: "Screen time on this phone", line: "Usage access lets Vogel count each app. Signal and 1Password are never read.", ...GOS_ONLY, words: ["screen time", "screentime", "usage", "usage access", "apps", "track"] },
   { id: "screen-time", group: "time", name: "Track my screen time", line: "Counts how long each app is in front. App names only.", on: MAC, words: ["screen time", "screentime", "usage", "apps", "tracking", "track"] },
 
   // ---------- Tab overlay shortcuts (V1.47) ----------
@@ -302,10 +306,10 @@ export const SETTINGS: SetEntry[] = [
   // ---------- Keyboard and Tab ----------
   { id: "tab-stays", group: "keys", name: "Tab keeps the list open", line: "Hold Tab and let go: the list stays until you hold Tab again.", on: MAC, words: ["keep open", "pin", "sticky", "stay", "tab"] },
   // PS 1.70: the Tab blocked card (ps-mac TabBlocked.swift, UserDefaults tabBlocked.on). This Mac, on unless switched off.
-  { id: "tab-blocked", group: "keys", name: "Tell me when Tab is blocked", line: "When an app hides your keys from PS app, holding Tab names it and shows how to fix it.", on: MAC,
+  { id: "tab-blocked", group: "keys", name: "Tell me when Tab is blocked", line: "When an app hides your keys from Vogel, holding Tab names it and shows how to fix it.", on: MAC,
     words: ["tab", "blocked", "not working", "dead", "secure input", "password", "password box", "keys", "permission", "alert", "warning", "fix", "island", "off", "turn off", "disable"] },
   // PS 1.90: runs inside PS under PS's own Accessibility permission (core/middleclick.ts), no separate helper or entry.
-  { id: "middle-click", group: "keys", name: "Force Touch middle click", line: "A deeper press on the trackpad acts as a middle click, with PS app's own permission.", on: MAC,
+  { id: "middle-click", group: "keys", name: "Force Touch middle click", line: "A deeper press on the trackpad acts as a middle click, with Vogel's own permission.", on: MAC,
     words: ["trackpad", "mouse", "middle click", "press", "force touch", "click", "new tab", "link", "browser", "accessibility", "device control"] },
   { id: "ignored-apps", group: "keys", name: "Leave the key alone in these apps", line: "Games that use hold Tab for their scoreboard keep it.", on: MAC, more: true, words: ["games", "ignore", "exclude", "scoreboard", "apps", "except"] },
 
@@ -318,18 +322,18 @@ export const SETTINGS: SetEntry[] = [
   // PS Cake (the developer, 21 Nov 2026): the switch now governs the boot animation (ps-mac Cake.swift), one of three scenes at random.
   // PS 1.77 progress check-ins and task timers (core/islandprogress.ts, views/IslandProgressSettings.tsx): on by default.
   { id: "island-progress", group: "island", name: "Progress check-ins", line: "The island checks in while you work on a task, and counts down a task with an expected time. No sound.", on: MAC, words: ["progress", "check in", "check-in", "checkin", "buzz", "nudge", "remind", "every 30 minutes", "interval", "how long", "working on", "timer", "countdown", "count down", "expected time", "estimate", "ring", "sand timer", "hourglass", "time left", "line", "shake", "middle", "off", "turn off", "disable", "stopwatch", "turn on timer", "timer design", "do not disturb", "dnd", "detach", "move timer"] },
-  { id: "start-animation", group: "island", name: "Start animation", line: "Plays a scene with the release name when PS opens.", on: MAC, words: ["start", "startup", "launch", "opens", "animation", "intro", "hatch", "icon", "logo", "splash", "off", "turn off", "disable", "boot", "cake", "night drive", "harbor", "city", "liquid"] },
+  { id: "start-animation", group: "island", name: "Start animation", line: "Plays a scene with the release name when Vogel opens.", on: MAC, words: ["start", "startup", "launch", "opens", "animation", "intro", "hatch", "icon", "logo", "splash", "off", "turn off", "disable", "boot", "cake", "night drive", "harbor", "city", "liquid"] },
   // PS 1.60 (pull request 12a, views/ScreenRec.tsx): one block with every choice; the rows below are only found by the search.
-  { id: "screenrec", group: "screenrec", name: "Screen recording", line: "Record calls. Off until you switch it on: PS asks macOS for nothing while it is off.", on: MAC, sr: true,
+  { id: "screenrec", group: "screenrec", name: "Screen recording", line: "Record calls. Off until you switch it on: Vogel asks macOS for nothing while it is off.", on: MAC, sr: true,
     words: ["record", "recording", "screen", "recorder", "meeting", "call", "video", "zoom", "capture", "privacy", "permission", "microphone"] },
   { id: "screenrec-quality", group: "screenrec", parent: "screenrec", name: "Resolution, frame rate and quality", line: "Calls, Sharp or Tiny, or your own mix, with the space an hour takes.", on: MAC, sr: true, words: ["resolution", "1080p", "720p", "4k", "fps", "frame rate", "hevc", "h264", "bitrate", "size", "preset", "tiny", "sharp", "calls"] },
   { id: "screenrec-audio", group: "screenrec", parent: "screenrec", name: "Microphone and computer sound", line: "Pick the mic, keep the computer sound, or record audio only.", on: MAC, sr: true, words: ["mic", "microphone", "airpods", "audio only", "m4a", "sound", "tracks"] },
   { id: "screenrec-leave", group: "screenrec", parent: "screenrec", name: "Leave out apps", line: "Apps whose sound and windows are never recorded.", on: MAC, sr: true, words: ["spotify", "exclude", "leave out", "hide app"] },
   { id: "screenrec-folder", group: "screenrec", parent: "screenrec", name: "Save folder", line: "Where recordings go. A missing or full folder falls back to the default one.", on: MAC, sr: true, words: ["folder", "external drive", "location", "save", "files", "names"] },
-  { id: "screenrec-cloud", group: "screenrec", parent: "screenrec", name: "Cloud upload", line: "Send recordings to your cloud, then free this Mac once PS checks the copy.", on: MAC, sr: true, words: ["cloud", "upload", "google drive", "icloud", "dropbox", "onedrive", "remove from this mac", "keep days", "encrypt", "sign in", "free space"] },
+  { id: "screenrec-cloud", group: "screenrec", parent: "screenrec", name: "Cloud upload", line: "Send recordings to your cloud, then free this Mac once Vogel checks the copy.", on: MAC, sr: true, words: ["cloud", "upload", "google drive", "icloud", "dropbox", "onedrive", "remove from this mac", "keep days", "encrypt", "sign in", "free space"] },
   { id: "screenrec-ask", group: "screenrec", parent: "screenrec", name: "Ask to record meetings", line: "When a meeting starts, the island asks if you want to record it.", on: MAC, sr: true, words: ["meeting", "ask", "island", "question", "start"] },
-  { id: "screenrec-perf", group: "screenrec", parent: "screenrec", name: "Performance watch", line: "While recording, PS makes the recording lighter before the Mac struggles.", on: MAC, sr: true, words: ["performance", "cpu", "heat", "thermal", "memory", "disk", "slow", "lag"] },
-  { id: "screenrec-off", group: "screenrec", parent: "screenrec", name: "Switch screen recording off", line: "Stops any recording and shows how to remove PS from macOS Privacy settings.", on: MAC, sr: true, words: ["off", "remove", "privacy", "revoke", "permission"] },
+  { id: "screenrec-perf", group: "screenrec", parent: "screenrec", name: "Performance watch", line: "While recording, Vogel makes the recording lighter before the Mac struggles.", on: MAC, sr: true, words: ["performance", "cpu", "heat", "thermal", "memory", "disk", "slow", "lag"] },
+  { id: "screenrec-off", group: "screenrec", parent: "screenrec", name: "Switch screen recording off", line: "Stops any recording and shows how to remove Vogel from macOS Privacy settings.", on: MAC, sr: true, words: ["off", "remove", "privacy", "revoke", "permission"] },
   // PS 1.88 the Dynamic Orb (core/orbit.ts, ps-mac OrbitFeed.swift): its switch. This Mac only, never in the vault's settings.
   { id: "dynamic-orb", group: "mac", name: ORBIT_NAME, line: ORBIT_LINE, on: MAC,
     words: ["orb", "dynamic orb", "circle", "ai", "ai chats", "chats", "claude", "claude code", "codex", "orca", "agents", "branches", "working", "done", "needs you", "hooks", "off", "turn off", "disable"] },
@@ -340,7 +344,7 @@ export const SETTINGS: SetEntry[] = [
   { id: "mic", group: "mac", name: "Microphone", line: "The default microphone for every app.", on: MAC, words: ["mic", "microphone", "input", "audio", "voice"] },
   { id: "activity", group: "mac", name: "Activity monitor", line: "The chart button: what your Mac is doing, live.", on: MAC, words: ["activity", "cpu", "memory", "ram", "process", "processes", "end task", "force quit", "battery", "gpu", "disk", "startup", "login items", "slow"] },
   { id: "network", group: "mac", name: "Network monitor", line: "The Network button and the VPN leak alarm.", on: MAC, words: ["vpn", "network", "leak", "internet", "wifi", "connection", "traffic"] },
-  { id: "app-name", group: "mac", name: "App name", line: "What PS app is called in Applications, Finder and Spotlight.", on: MAC, more: true, words: ["rename", "name", "title", "folder"] },
+  { id: "app-name", group: "mac", name: "App name", line: "What Vogel is called in Applications, Finder and Spotlight.", on: MAC, more: true, words: ["rename", "name", "title", "folder"] },
 
   // ---------- Sync and account ----------
   // Local first (V1.44): shown only while the data lives on this device, or a copy of it is kept after the move.
@@ -352,10 +356,10 @@ export const SETTINGS: SetEntry[] = [
   { id: "link-iphone", group: "sync", name: "Link your iPhone", line: "Show a code on this Mac. Scan it with your iPhone and it is linked to your project.", on: MAC, notRed: true, words: ["iphone", "phone", "link", "scan", "qr", "qr code", "camera", "connect", "mobile", "pair", "project", "supabase", "key"] },
   // V1.55: on the developer's project the same code signs his phone in (PS GOS and the phone web app both run on his project), no
   // project link needed. views/LinkIphone.tsx, core/phonepair.ts. The passphrase sign in there is unchanged.
-  { id: "mac-phone-signin", group: "sync", name: "Sign in your phone", line: "Show a code on this Mac. Scan it in PS on your phone and it signs in, no typing.", on: MAC, red: true, words: ["phone", "pixel", "android", "iphone", "sign in", "log in", "scan", "qr", "qr code", "camera", "pair", "link"] },
+  { id: "mac-phone-signin", group: "sync", name: "Sign in your phone", line: "Show a code on this Mac. Scan it in Vogel on your phone and it signs in, no typing.", on: MAC, red: true, words: ["phone", "pixel", "android", "iphone", "sign in", "log in", "scan", "qr", "qr code", "camera", "pair", "link"] },
   { id: "second", group: "sync", name: "Second Computer", line: "Pair your other Mac: lock it, restart it, send files.", on: MAC, words: ["second", "other mac", "m1", "m4", "pair", "pairing", "computer"] },
   { id: "remote-screen", group: "sync", parent: "second", name: "Remote screen", line: "See and control your other Mac from this one.", on: MAC, second: true, words: ["remote", "screen", "control", "teamviewer", "screen sharing", "vnc", "other mac", "m1", "see", "latency", "delay", "picture", "from anywhere", "relay", "away from home"] },
-  { id: "invite", group: "sync", name: "Invite people", line: "Invite someone to PS app from the website, Settings, Invite owners.", on: MAC, red: true, more: true, words: ["invite", "friend", "share", "owner", "collaborators"] },
+  { id: "invite", group: "sync", name: "Invite people", line: "Invite someone to Vogel from the website, Settings, Invite owners.", on: MAC, red: true, more: true, words: ["invite", "friend", "share", "owner", "collaborators"] },
   { id: "vault", group: "sync", name: "Your vault", line: "Auto lock, your name, import, export and this device.", on: WEB, go: "vault", anchor: "pref-h", words: ["account", "vault", "profile"] },
   { id: "auto-lock", group: "sync", name: "Auto lock after", line: "Locks the vault after this long with nothing done.", on: WEB, go: "vault", anchor: "pref-h", parent: "vault", words: ["lock", "timeout", "idle", "auto lock"] },
   { id: "display-name", group: "sync", name: "Your display name", line: "Used in greetings around the app.", on: WEB, go: "vault", anchor: "pref-h", parent: "vault", words: ["name", "greeting", "profile"] },
@@ -374,12 +378,12 @@ export const SETTINGS: SetEntry[] = [
   { id: "sign-out", group: "privacy", name: "Sign out of this Mac", line: "In Security, behind the padlock.", on: MAC, go: "security", parent: "security", words: ["sign out", "log out", "logout", "signout"] },
   { id: "phone-ays", group: "privacy", name: "Are you sure", line: "Opening YouTube or Netflix asks you first: wait 10 seconds or type the sentence.", ...GOS_ONLY, words: ["are you sure", "youtube", "netflix", "distraction", "block", "ays"] },
   { id: "phone-signin", group: "privacy", name: "Fingerprint sign in", line: "Your keys sit in this phone's Titan chip, behind your fingerprint.", ...GOS_ONLY, words: ["fingerprint", "biometric", "sign in", "unlock", "keystore", "titan", "forget"] },
-  { id: "phone-stay", group: "privacy", name: "Stay signed in", line: "PS app opens straight away with no fingerprint, and never locks by itself.", ...GOS_ONLY, words: ["stay signed in", "remember", "fingerprint", "lock", "auto lock"] },
+  { id: "phone-stay", group: "privacy", name: "Stay signed in", line: "Vogel opens straight away with no fingerprint, and never locks by itself.", ...GOS_ONLY, words: ["stay signed in", "remember", "fingerprint", "lock", "auto lock"] },
   // PS 1.71 (the developer, 20 Nov 2026): the iPhone web app stays signed in after one sign in (core/phonestay.ts). Words approved 20 Nov.
-  { id: "mweb-stay", group: "privacy", name: "Stay signed in", line: "PS app opens straight away with no passphrase, and never locks by itself.", ...MWEB_ONLY, words: ["stay signed in", "remember", "remember me", "passphrase", "lock", "auto lock", "signed in", "sign in"] },
+  { id: "mweb-stay", group: "privacy", name: "Stay signed in", line: "Vogel opens straight away with no passphrase, and never locks by itself.", ...MWEB_ONLY, words: ["stay signed in", "remember", "remember me", "passphrase", "lock", "auto lock", "signed in", "sign in"] },
   { id: "phone-lock", group: "privacy", name: "Lock now", line: "Clears your keys from this phone's memory until you open it again.", on: PHONE, words: ["lock", "lock now", "sign out", "keys"] },
   // Open source build: the private ps-presence channel (src/ps.ts startPsPresence) can be switched off.
-  { id: "ps-presence", group: "privacy", name: "Tell the website PS app is open", line: "Lets the website know PS app is open on this Mac, so the website leaves Tab to it. Nothing else is sent.", on: NOT_PHONE, words: ["presence", "online", "open", "website", "realtime", "channel", "privacy", "tab"] },
+  { id: "ps-presence", group: "privacy", name: "Tell the website Vogel is open", line: "Lets the website know Vogel is open on this Mac, so the website leaves Tab to it. Nothing else is sent.", on: NOT_PHONE, words: ["presence", "online", "open", "website", "realtime", "channel", "privacy", "tab"] },
   // Fuller task history (PS 1.65, core/taskhist.ts): on unless switched off, on every device.
   { id: "fuller-history", group: "privacy", name: "Fuller task history", line: "Keeps a private, encrypted record of tasks you missed, added or deleted. Yours alone.", words: ["task", "history", "missed", "failed", "added", "deleted", "dimension x", "earnings", "money", "monthly", "privacy", "tracking", "collect", "log"] },
   // Rewind (PS 1.64, src/rewind.ts, core/rewind.ts): public, on unless switched off, on every device.
@@ -418,7 +422,7 @@ export const SETTINGS: SetEntry[] = [
   { id: "stand-every", group: "standup", name: "How often", line: "Minutes between stand-ups. 30 minutes is what the research suggests.", on: MAC, words: ["stand", "interval", "how often", "every", "minutes", "frequency"] },
   { id: "stand-len", group: "standup", name: "How long to stand", line: "The countdown on the island while you stand. 2 minutes by default.", on: MAC, words: ["stand", "length", "how long", "duration", "minutes"] },
   { id: "stand-sound", group: "standup", name: "Stand-up sound", line: "A soft chime when it is time to stand and when you are done.", on: MAC, words: ["stand", "sound", "chime", "audio", "quiet", "mute"] },
-  { id: "stand-hours", group: "standup", name: "Only between these times", line: "Stand-ups only come inside these hours. Off, they come whenever PS app is open.", on: MAC, words: ["stand", "hours", "active hours", "work hours", "schedule", "time", "from", "to"] },
+  { id: "stand-hours", group: "standup", name: "Only between these times", line: "Stand-ups only come inside these hours. Off, they come whenever Vogel is open.", on: MAC, words: ["stand", "hours", "active hours", "work hours", "schedule", "time", "from", "to"] },
   { id: "stand-test", group: "standup", name: "Try it now", line: "See a stand-up on the island in 15 seconds.", on: MAC, words: ["stand", "test", "try", "preview", "demo", "island"] },
   { id: "meet-bubble", group: "notify", name: "Next meeting on the island", line: "A bubble beside the island counts down to your next meeting, then shows Join and the time left.", on: MAC, words: ["meeting", "next meeting", "countdown", "island", "dynamic island", "join", "bubble", "calendar", "call"] },
   { id: "meet-bubble-lead", group: "notify", name: "Show it this long before", line: "How many minutes before a meeting the bubble shows.", on: MAC, parent: "meet-bubble", words: ["meeting", "minutes", "before", "lead", "countdown", "island"] },
@@ -471,7 +475,7 @@ export const SETTINGS: SetEntry[] = [
   // V1.58 multiple developers (views/FromTheSquad.tsx, core/features.ts): other people's shared features, each with a switch.
   { id: "squad-features", group: "gsquad", name: "From the squad", line: "Features your friends made and shared. Switch each one on or off.", words: ["squad", "g squad", "friends", "features", "shared", "from the squad", "switch", "extras", "add ons", "made by", "developers", "turn on", "turn off"] },
   { id: "gs-money", group: "gsquad", name: "Money you made", line: "Add last month's amount at the top of the Leaderboard. No pop-up asks for it.", go: "gsquad", words: ["money", "income", "earnings", "made", "amount", "last month", "revenue", "leaderboard"] },
-  { id: "assist-requests", group: "gsquad", name: "Feature requests", line: "What you asked the assistant for that PS cannot do yet. Only your words go.", words: ["feature", "request", "idea", "suggest", "wish", "assistant", "bot", "squad"] },
+  { id: "assist-requests", group: "gsquad", name: "Feature requests", line: "What you asked the assistant for that Vogel cannot do yet. Only your words go.", words: ["feature", "request", "idea", "suggest", "wish", "assistant", "bot", "squad"] },
   { id: "gs-open", group: "gsquad", name: "Open G Squad", line: "Your squad, the board and the chat.", go: "gsquad", words: ["squad", "friends", "leaderboard", "chat", "board", "rename", "squad name", "my name", "members"] },
 
   // ---------- This phone (V1.47: real rows, no more sheet) ----------
@@ -480,13 +484,13 @@ export const SETTINGS: SetEntry[] = [
   { id: "mweb-install", group: "phone", name: "Add to your Home Screen", line: "Opens full screen like an app and works offline.", ...MWEB_ONLY, words: ["install", "home screen", "app", "pwa", "add to home screen"] },
   { id: "phone-island", group: "phone", name: "Dynamic island", line: "A live island around the camera, over every app: meetings, Pomodoro, stand-ups, reminders, AI messages.", ...GOS_ONLY, words: ["island", "dynamic island", "pill", "camera", "overlay", "over other apps", "countdown", "pomodoro", "meeting", "stand up", "reminder", "ai message"] },
   // PS 1.66 (the developer, 17 Nov 2026): the island drawn inside PS (gos/PhoneIsland.tsx) and the round Add task button, each on by default.
-  { id: "phone-inapp-island", group: "phone", name: "Island inside PS", line: "A small island at the top of PS: messages, reminders, meetings, timers and your task. Tap it to go there.", on: PHONE, words: ["island", "dynamic island", "in app", "inside", "top", "pill", "meeting", "reminder", "timer", "pomodoro", "squad", "message"] },
+  { id: "phone-inapp-island", group: "phone", name: "Island inside Vogel", line: "A small island at the top of Vogel: messages, reminders, meetings, timers and your task. Tap it to go there.", on: PHONE, words: ["island", "dynamic island", "in app", "inside", "top", "pill", "meeting", "reminder", "timer", "pomodoro", "squad", "message"] },
   { id: "phone-add-button", group: "phone", name: "Add task button", line: "A round + at the bottom right of every page and panel. One tap and you type a new task.", on: PHONE, words: ["add", "add task", "new task", "plus", "+", "button", "quick add", "floating", "fab"] },
   { id: "phone-macs", group: "phone", name: "Your Macs", line: "Restart, shut down or lock your Macs from this phone.", ...GOS_ONLY, second: true, words: ["mac", "macs", "restart", "shut down", "lock", "remote", "second computer"] },
   { id: "phone-not-here", group: "phone", name: "Left on the Mac", line: "The keyboard tap, middle click, the mixer and AirPods switching stay on the Mac.", ...GOS_ONLY, more: true, words: ["keyboard", "mixer", "airpods", "middle click", "vpn", "network", "missing"] },
 
   // ---------- About and updates ----------
-  { id: "phone-updates", group: "about", name: "Updates", line: "Check for a new version of PS app on this phone and install it.", ...GOS_ONLY, words: ["update", "upgrade", "install", "apk", "version", "new version", "download"] },
+  { id: "phone-updates", group: "about", name: "Updates", line: "Check for a new version of Vogel on this phone and install it.", ...GOS_ONLY, words: ["update", "upgrade", "install", "apk", "version", "new version", "download"] },
   { id: "updates", group: "about", name: "Updates", line: "Check for a new version and install it.", on: MAC, words: ["update", "upgrade", "version", "download", "install", "new version"] },
   // V1.54 (the developer, 12 Nov 2026): how often PS looks for a new version; one choice for every device (core/updateevery.ts).
   { id: "update-every", group: "about", name: "Check for updates every", line: "Minutes between looks for a new version. Off: no automatic looks, Check now still works.", words: ["update", "check", "how often", "minutes", "frequency", "interval", "delay", "new version", "every", "off", "automatic", "never"] },
@@ -500,11 +504,11 @@ export const SETTINGS: SetEntry[] = [
   // Open source build: the tips can be switched off for good (views/Tips.tsx, core/offswitches.ts).
   // PS 1.65 (the developer's friend, 17 Nov 2026): the "where things live" tour (core/tour.ts) can be run again from here.
   { id: "tour-again", group: "about", name: "Show the tour again", line: "A short tour of where the new things live.", words: ["tour", "walkthrough", "where", "new", "whats new", "help", "tutorial", "show again", "intro"] },
-  { id: "tips-show", group: "about", name: "Show first use tips", line: "Short tip cards the first few times you use PS app, and pop-ups about what is new. Off: none of them.", words: ["tips", "hints", "tutorial", "help", "first use", "off", "hide tips"] },
-  { id: "examples", group: "about", name: "Example tasks", line: "Delete the example tasks PS app started your list with.", on: MAC, more: true, words: ["examples", "sample", "demo", "delete"] },
+  { id: "tips-show", group: "about", name: "Show first use tips", line: "Short tip cards the first few times you use Vogel, and pop-ups about what is new. Off: none of them.", words: ["tips", "hints", "tutorial", "help", "first use", "off", "hide tips"] },
+  { id: "examples", group: "about", name: "Example tasks", line: "Delete the example tasks Vogel started your list with.", on: MAC, more: true, words: ["examples", "sample", "demo", "delete"] },
   // V1.44: the website's To-do page is the Tab list without what needs a Mac; this says where that lives.
   { id: "mac-app", group: "about", name: "Get the Mac app", line: "Hold Tab over any app for your list, plus the Dynamic Island, screen time and the AFK timer.", on: WEB, go: "macApp", words: ["mac", "download", "app", "install", "desktop", "tab", "island", "screen time", "afk", "mixer"] },
-  { id: "version", group: "about", name: "Version", line: "Which version of PS app this is.", words: ["about", "version", "build", "number"] },
+  { id: "version", group: "about", name: "Version", line: "Which version of Vogel this is.", words: ["about", "version", "build", "number"] },
 ];
 
 const BY_ID = new Map(SETTINGS.map((e) => [e.id, e]));

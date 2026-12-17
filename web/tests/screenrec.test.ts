@@ -149,8 +149,8 @@ t("the picker lists are cleaned: only image data urls, capped", () => {
 t("the setup card: a Yes or No question, off unless Yes, permissions only while Yes, nothing sent by Create but the opt in", () => {
   const card = W.TOUR_CARDS.find((c) => c.id === "screenRec")!;
   assert.ok(card && card.yesNo && card.ifOn && card.ifOff);
-  assert.match(card.title, /Do you want PS to be able to record sales meetings and client calls\?/);
-  assert.match(card.what, /PS records only when you say so\. Recordings stay on your Mac and in the cloud storage you pick\./);
+  assert.match(card.title, /Do you want Vogel to be able to record sales meetings and client calls\?/);
+  assert.match(card.what, /Vogel records only when you say so\. Recordings stay on your Mac and in the cloud storage you pick\./);
   assert.deepEqual(card.permsOn, ["screen", "mic"]);
   assert.equal(W.TOUR_DEFAULTS.screenRec, false);
   assert.equal(W.choiceLabel(card, true), "Yes"); assert.equal(W.choiceLabel(card, false), "No");

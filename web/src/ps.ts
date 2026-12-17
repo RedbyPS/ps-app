@@ -63,6 +63,7 @@ import { protonShellMessage } from "./core/protonmail";
 import { aiDoneMessage } from "./aidone";
 import { bindOrbitShell, orbitShellMessage } from "./orbit";
 import { apiMessage, apiOverlayMessage } from "./taskapi";
+import { startWidgetConn, widgetMessage } from "./widgetconn";
 import { cleanPairOp } from "./core/pairengine";
 import { mainPair, pairForMirror, runPairOp, setPairMirror } from "./core/pairmac";
 
@@ -173,6 +174,7 @@ export function cleanLooks(p: Record<string, unknown>): Partial<Settings> {
 import { cleanChk } from "./core/chkremind";
 import { fitOpInUnlock, lullSidNow, lullStatusMessage, startLullaby } from "./sleepmode/lullaby";
 import { islandMessage, islandNow, islandProgressTest, islandStandTest, startIsland } from "./island";
+import { intelMessage, startIntel } from "./intel";
 import { lowPower } from "./core/lowpower.ts";
 import { bindLowPowerShell, lowPowerPatch, lowPowerShellMessage, lpForShell, setLowPowerMirror, startLowPowerMirror } from "./lowpower";
 import { runPomoOp, startPomodoro } from "./pomodoro";
@@ -369,6 +371,8 @@ let mirrorLullSid: string | null = null;
 /** PS 1.89 keep189 (core/carry.ts): the main page's unlock named in the Tab list's mirror state (core/vault.ts unlockToken). */
 let mirrorCarrySid: string | null = null;
 export const psLullSidNow = () => mirrorLullSid;
+/** PS 1.91 round 1 review (10): the main page's unlock as the Tab list's mirror names it (null while locked), for the widget key request. */
+export const psUnlockSidNow = () => mirrorCarrySid;
 /** This page is the Tab list (it holds no keys; the main page does the saving). */
 export const psInOverlay = () => overlayPage;
 bindLowPowerShell((m) => psPost(m), psInOverlay);   // PS 1.65 Low power mode (src/lowpower.ts): its way to the Mac shell
@@ -396,7 +400,7 @@ type ShellMsg = { type: "tick"; id: string; done?: boolean } | { type: "work"; i
   | { type: "psSettings"; data: PsSettings }
   | { type: "tlw:get" }   // PS 1.90: the Mac asks for both timeline widget lists again (src/tlwatch.ts)
   | PlanReply
-  | { type: "tab"; enabled: boolean; trusted: boolean; on: boolean }
+  | { type: "tab"; enabled: boolean; trusted: boolean; on: boolean; pane?: string }
   | { type: "waReply"; id: string } | { type: "mailOpen"; via: string }
   | { type: "remember"; username: string; auth: string; kek: string }
   | { type: "rememberStatus"; exists: boolean; locked?: boolean } | { type: "touchid"; ok: boolean }
@@ -674,7 +678,7 @@ export function startPsOverlay() {
       if (orbitShellMessage(m as { type?: string })) return;   // PS 1.88 the Dynamic Orb: on or off and a count of chats, for its switch in Settings (src/orbit.ts)
       if ((m as { type?: string }).type === CARRY_FILE) return acceptCarry(m, vaultStore.get().status === "unlocked", mirrorCarrySid);   // PS 1.88 carry187 (core/carry.ts); 1.89 keep189: only for the unlock that asked
       if (m.type === PLAN_ACK) { window.dispatchEvent(new CustomEvent(PLAN_ACK, { detail: m })); return; }
-      if (m.type === "tab") { tabState = { enabled: m.enabled, trusted: m.trusted }; settingsListeners.forEach((l) => l()); }
+      if (m.type === "tab") { tabState = { enabled: m.enabled, trusted: m.trusted, pane: typeof m.pane === "string" ? m.pane : undefined }; settingsListeners.forEach((l) => l()); }
       else if (m.type === "mailOpen") requestMailOpen((m as { via?: unknown }).via);   // PS 1.61: the island's envelope or reply arrow: the email panel opens its newest email (core/mailopen.ts)
       else if (m.type === "waReply") requestWaReply((m as { id?: unknown }).id);   // a WhatsApp card's Reply: the reply box opens on that chat (core/wareplyopen.ts)
       else if (m.type === "rememberStatus") { remembered = m.exists; touchLocked = m.locked === true; settingsListeners.forEach((l) => l()); }
@@ -757,6 +761,7 @@ export function startPsBridge() {
   vaultStore.subscribe(() => { if (vaultStore.get().status !== "unlocked") clearCrmFileTransfers(); });
   psPost({ type: "proton:get" });   // PS 1.65: the main window needs the status too (Settings)
   startLullaby(psPost);   // PS 1.88 Lullaby: lull:apply from the page that holds the vault, the wake time, the wake card
+  startWidgetConn();   // PS 1.91 Claude widget connector: which ways in may be open (src/widgetconn.ts), off until switched on
   startCarryLook(psPost);   // PS 1.88 carry187: once per signed in unlock, PS looks for a 1.87 backup in Downloads (src/carry187.ts)
   (window as W).__ps = {
     apply(m) {
@@ -776,6 +781,7 @@ export function startPsBridge() {
       if (orbitShellMessage(m as { type?: string })) return;   // PS 1.88 the Dynamic Orb: on or off and a count of chats, for its switch in Settings (src/orbit.ts)
       if (runCrmFileRequest(m as unknown as Record<string, unknown>, psPost)) return;
       if (apiMessage(m as { type?: string })) return;   // the Task API: a checked request from PS on the Mac (src/taskapi.ts)
+      if (widgetMessage(m as { type?: string })) return;   // PS 1.91 Claude widget connector: a call from the relay or this Mac (src/widgetconn.ts)
       if (notesCardMessage(m as { type?: string })) return;  // meeting notes card (src/notescard.ts)
       if (rebootWarnMessage(m as { type?: string })) return;   // the other Mac's auto reboot is close (src/rebootwarn.ts)
       if (linkCardMessage(m as { type?: string })) return;   // PS 1.89 link: Sign in again on the "not syncing" card (src/linkcard.ts)
@@ -786,6 +792,7 @@ export function startPsBridge() {
       if (dirCardMessage(m as { type?: string })) return;  // G Squad: "X asked to join" card, Approve and Decline (src/squad/direngine.ts)
       if (chatCardMessage(m as { type?: string; id?: string; action?: string; text?: string })) return;  // G Squad chat: the history vote card's Yes and No (src/squad/chatengine.ts)
       if (islandMessage(m as { type?: string })) return;   // a tick on the Dynamic Island (src/island.ts)
+      if (intelMessage(m as { type?: string })) return;   // PS 1.91 a next task suggestion answered on the Mac (src/intel.ts)
       if (m.type === "tlw:get") { tlwResend(); return; }   // PS 1.90: the Mac woke, changed time zone or clock: both timeline widget lists again (src/tlwatch.ts)
       if (screenRelayMessage(m as { type?: string }, psPost)) return;
       if (secondOn && secondMessage(m as unknown as { type?: string })) return;   // Second Computer (src/second/store.ts), only while switched on, see sayOwner
@@ -800,7 +807,7 @@ export function startPsBridge() {
       }
       if (m.type === "mic") setMic(m);
       // A tick from the Tab list says which way since V1.34 (a repeat is harmless); the Dynamic Island still toggles.
-      else if (m.type === "tick") void (typeof m.done === "boolean" ? setTodoDone(m.id, m.done) : toggleTodo(m.id));
+      else if (m.type === "tick") void (typeof m.done === "boolean" ? setTodoDone(m.id, m.done, { tap: true }) : toggleTodo(m.id, true));   // PS 1.91 tap: a click in the Tab list
       else if (m.type === "work") void setWorkingOn(m.id);
       else if (m.type === "reorder" && Array.isArray(m.ids)) {
         const p1 = m.p1 && typeof m.p1 === "object" && typeof (m.p1 as { id?: unknown }).id === "string" ? { id: (m.p1 as { id: string }).id, on: (m.p1 as { on?: unknown }).on === true } : undefined;
@@ -1129,7 +1136,7 @@ export function startPsBridge() {
       else if (m.type === "replyHandled" && typeof m.id === "string") void setReplyHandled(m.id, true);
       else if (m.type === "tap") { tapOn = !!m.on; retrack(); }
       else if (m.type === "psSettings") { const hadRem = !!psSettings; psSettings = m.data; { const hn = cleanDevName((m.data as { hostName?: unknown })?.hostName); if (hn) setDeviceNameHint(hn); } settingsListeners.forEach((l) => l()); remWake(!hadRem); rewindAys((m.data as { ays?: { today?: unknown } })?.ays?.today); }   // Rewind: today's Are you sure count (src/rewind.ts)
-      else if (m.type === "tab") { tabState = { enabled: m.enabled, trusted: m.trusted }; tapOn = !!m.on; retrack(); settingsListeners.forEach((l) => l()); }
+      else if (m.type === "tab") { tabState = { enabled: m.enabled, trusted: m.trusted, pane: typeof m.pane === "string" ? m.pane : undefined }; tapOn = !!m.on; retrack(); settingsListeners.forEach((l) => l()); }
       else if (m.type === "rememberStatus") { remembered = m.exists; touchLocked = m.locked === true; setPsKeepOpen(m.exists); settingsListeners.forEach((l) => l()); }
       else if (m.type === "touchid") { touchMissed = Date.now(); settingsListeners.forEach((l) => l()); }
       else if (m.type === "lock") lock();
@@ -1271,6 +1278,7 @@ export function startPsBridge() {
   setLocalCalReader((ask, session) => psPost({ type: "localCal", op: "read", ask, session }), () => psPost({ type: "localCal", op: "off" }));
   startCalRefresh();   // asks for the calendar every 2 minutes and on wake; the server reads Google every minute (src/calrefresh.ts)
   startIsland(psPost, "mac");   // the Dynamic Island under the notch (src/island.ts)
+  startIntel(psPost);   // PS 1.91 Vogel Intelligence: next task suggestions out of the island (src/intel.ts)
   startTlWatch(psPost);   // PS 1.90 Timeline widgets: the island reminders and the desktop cards to the Mac (src/tlwatch.ts)
   startDayCount(psPost, "mac");   // PS 1.70 the day countdown: End day now? and the reminders out of the island (src/daycount.ts, ps-mac DayCountdown.swift)
   startPomodoro(() => islandNow());   // Pomodoro (src/pomodoro.ts): each phase saved as it ends, the island told at once
@@ -1435,6 +1443,9 @@ export interface PsSettings {
    *  characters (never the key), and the last request (when, which endpoint, its status). */
   taskApi?: { on: boolean; running: boolean; port: number; error?: string | null; scopes?: Record<string, boolean>; keyTail?: string | null;
     last?: { at: number; what: string; status: number } | null; count?: number };
+  /** PS 1.91 Settings, Claude widget (ps-mac WidgetConn.swift): the relay address, whether a relay key is kept (never the key),
+   *  each way in's state and this Mac's socket path. */
+  widgetConn?: { relayUrl: string | null; relayKeySaved: boolean; relay: string; local: string; localError: string | null; socket: string | null };
 }
 export interface MailSendStatus {
   gmail: { account: string; connected: boolean; problem?: string }[];
@@ -1453,7 +1464,7 @@ export const psSettingsNow = (): PsSettings | null => psSettings;
 export function onPsSettings(l: () => void): () => void { settingsListeners.add(l); return () => { settingsListeners.delete(l); }; }
 
 // Tab over other apps (shell state) and "remembered on this Mac".
-let tabState: { enabled: boolean; trusted: boolean } | null = null;
+let tabState: { enabled: boolean; trusted: boolean; pane?: string } | null = null;
 let remembered = false;
 export function usePsTab() {
   return useSyncExternalStore((l) => { settingsListeners.add(l); return () => { settingsListeners.delete(l); }; }, () => tabState);

@@ -247,7 +247,7 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       createProject(org: org, region: region)
     case "use":
       guard let ref = o["ref"] as? String, ref.range(of: #"^[a-z0-9]{20}$"#, options: .regularExpression) != nil, let name = o["name"] as? String else { return }
-      if ProjectEngine.isUntouchable(ref) { call("error", ["message": "PS cannot use that project. Pick another one.", "retry": false]); return }
+      if ProjectEngine.isUntouchable(ref) { call("error", ["message": "Vogel cannot use that project. Pick another one.", "retry": false]); return }
       useProject(ref: ref, name: name)
     case "retry": retry?()
     case "back": if !working { reset() }
@@ -428,7 +428,7 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     guard let app else { return }
     let changed = p?.ref != ProjectStore.current?.ref
     do { if let p { try ProjectStore.save(p) } else { ProjectStore.clear(); SupabaseToken.forget() } }
-    catch { call("error", ["message": "PS could not save this on your Mac: \(error.localizedDescription)", "retry": false]); return }
+    catch { call("error", ["message": "Vogel could not save this on your Mac: \(error.localizedDescription)", "retry": false]); return }
     if changed {
       Owner.set(false); if !test { UserDefaults.standard.set(false, forKey: "owner.red") }
       if !test { q.async { Remember.forget(); TouchLock.signOut() } }

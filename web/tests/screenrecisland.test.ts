@@ -59,7 +59,7 @@ t("the feature intro is for people who said No or have not answered", () => {
 });
 t("the intro is one new entry in the list, after WhatsApp, with its own words and mark", () => {
   const d = FI.INTROS.find((x) => x.id === "screenrec")!;
-  assert.ok(d); assert.equal(d.headline, "Screen recording now in PS"); assert.equal(d.mark, "record");
+  assert.ok(d); assert.equal(d.headline, "Screen recording now in Vogel"); assert.equal(d.mark, "record");
   assert.ok((d.steps ?? []).length >= 3); assert.ok(FI.INTROS.findIndex((x) => x.id === "screenrec") > FI.INTROS.findIndex((x) => x.id === "whatsapp"));
   assert.equal(new Set(FI.INTROS.map((x) => x.id)).size, FI.INTROS.length);
 });

@@ -29,7 +29,7 @@ export function PsDownloads() {
   const mb = (b?: number) => (b ? ` · ${Math.round(b / 1048576)} MB` : "");
   return (
     <section className="panel stack" aria-labelledby="psdl-h">
-      <h2 className="h2" id="psdl-h">PS app on your devices</h2>
+      <h2 className="h2" id="psdl-h">Vogel on your devices</h2>
       <p className="small muted">Your list on your Mac and your phone, with the same account and the same end to end encryption.</p>
       <div className="row wrap-ok">
         {rel.mac?.url && <a className="btn primary" href={new URL(rel.mac.url, SITE).href} download><Icon name="down" /> Download for Mac{mb(rel.mac.size)}</a>}

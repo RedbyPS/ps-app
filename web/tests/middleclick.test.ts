@@ -53,6 +53,10 @@ ok("new web, new native: the pane is macOS's own name, never a guess", () => {
   assert.equal(mcPane("Device Control and Data Access"), "Device Control and Data Access");
   assert.equal(mcPane("<b>x</b>"), "Device Control and Data Access");
   assert.equal(mcPane(undefined), "Device Control and Data Access");
+  // macOS 27.3 split the pane (Apple 192585326): the native names both, and the web shows that as sent
+  assert.equal(mcPane("System & App Protection Override or Accessibility"), "System & App Protection Override or Accessibility");
+  assert.equal(mcPane("System & App Protection Override"), "System & App Protection Override");
+  assert.equal(mcPane("System & App Protection Override!"), "Device Control and Data Access");
   const v = middleClickView(v2({ pane: "Accessibility" }));
   assert.ok(v?.kind === "inProcess" && v.pane === "Accessibility");
 });

@@ -594,7 +594,7 @@ enum OrbitIslandCore {
   static func sourceName(_ raw: String) -> String {
     switch raw { case "claude": return "Claude Code"; case "codex": return "Codex"; case "orca": return "Orca"; default: return "CLI" }   // The developer: never "Terminal"
   }
-  static let listTitle = "Chats PS thinks you are working on", listEmpty = "No chats running right now."
+  static let listTitle = "Chats Vogel thinks you are working on", listEmpty = "No chats running right now."
   static func counts(_ chats: [Chat]) -> (working: Int, done: Int, need: Int) {
     (chats.filter { $0.state == .working }.count, chats.filter { $0.state == .done }.count, chats.filter { $0.state == .need }.count)
   }

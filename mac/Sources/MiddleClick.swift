@@ -26,6 +26,8 @@ final class MiddleClick: MiddleClickHost {
   private var handles: [Int32: NSRunningApplication] = [:]
 
   static var macOS27: Bool { ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0)) }
+  /// The System Settings name for this macOS, the same rule as the Tab card and the installer (27.3 split).
+  static var pane: String { TabBlockedCore.paneName(ProcessInfo.processInfo.operatingSystemVersion) }
 
   /// A bundle path as the rules compare it: standardized, symlinks resolved.
   static func canonical(_ url: URL) -> String { url.standardizedFileURL.resolvingSymlinksInPath().path }
@@ -109,9 +111,9 @@ final class MiddleClick: MiddleClickHost {
 
   /// psSettings.middleClick (interface.md).
   func settingsJSON() -> [String: Any] {
-    if let c = controller { return c.settings(macOS27: MiddleClick.macOS27) }
+    if let c = controller { return c.settings(macOS27: MiddleClick.macOS27, pane: MiddleClick.pane) }
     return MiddleClickCore.settings(on: MiddleClickCore.isOn(stored: stored), trusted: AXIsProcessTrusted(), conflict: nil,
-                                    retiring: false, tap: .none, macOS27: MiddleClick.macOS27)
+                                    retiring: false, tap: .none, macOS27: MiddleClick.macOS27, pane: MiddleClick.pane)
   }
 
   // MARK: MiddleClickHost

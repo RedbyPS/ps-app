@@ -260,7 +260,7 @@ final class Backgrounds {
       case .missing(let parent):
         folderMiss += 1
         if parent && folderMiss >= 2 {
-          setProblem("BG-FOLDER-GONE", Problem(code: "BG-FOLDER-GONE", subject: "", text: "PS app cannot find your Backgrounds folder in Google Drive. Your videos keep playing from this Mac.",
+          setProblem("BG-FOLDER-GONE", Problem(code: "BG-FOLDER-GONE", subject: "", text: "Vogel cannot find your Backgrounds folder in Google Drive. Your videos keep playing from this Mac.",
                                                detail: "the Backgrounds folder is not there (its parent folder is), seen \(folderMiss) times in a row"))
         } else if !parent && longOff {
           setProblem("BG-DRIVE-OFF", Problem(code: "BG-DRIVE-OFF", subject: "", text: "Google Drive looks signed out or offline on this Mac, so new videos have not come in for 12 hours. Your videos keep playing.",
@@ -274,7 +274,7 @@ final class Backgrounds {
       case .unreadable(let why):
         folderMiss += 1
         if folderMiss >= 2 {
-          setProblem("BG-FOLDER-READ", Problem(code: "BG-FOLDER-READ", subject: why, text: "PS app cannot read your Backgrounds folder in Google Drive. Your videos keep playing from this Mac.",
+          setProblem("BG-FOLDER-READ", Problem(code: "BG-FOLDER-READ", subject: why, text: "Vogel cannot read your Backgrounds folder in Google Drive. Your videos keep playing from this Mac.",
                                                detail: "the folder is there but could not be listed (\(why))"))
         }
       }
@@ -314,11 +314,11 @@ final class Backgrounds {
           continue
         }
       }
-      if failed[id] == sig { copyFail = copyFail ?? Problem(code: "BG-COPY", subject: e.name, text: "PS app could not turn \(label) into a background video. It tries again in 12 hours, or when the file changes.", detail: "making the silent copy of \"\(e.name)\" failed earlier (\(failedWhy[id] ?? "?"))"); continue }
+      if failed[id] == sig { copyFail = copyFail ?? Problem(code: "BG-COPY", subject: e.name, text: "Vogel could not turn \(label) into a background video. It tries again in 12 hours, or when the file changes.", detail: "making the silent copy of \"\(e.name)\" failed earlier (\(failedWhy[id] ?? "?"))"); continue }
       let wasVault = m[id]?["vault"] as? Bool == true
       guard let size = makeCopy(from: dir.appendingPathComponent(e.name), to: file(id)) else {
         failed[id] = sig
-        copyFail = copyFail ?? Problem(code: "BG-COPY", subject: e.name, text: "PS app could not turn \(label) into a background video. It tries again in 12 hours, or when the file changes.", detail: "making the silent copy of \"\(e.name)\" failed (\(failedWhy[id] ?? "?"))")
+        copyFail = copyFail ?? Problem(code: "BG-COPY", subject: e.name, text: "Vogel could not turn \(label) into a background video. It tries again in 12 hours, or when the file changes.", detail: "making the silent copy of \"\(e.name)\" failed (\(failedWhy[id] ?? "?"))")
         continue
       }
       var meta: [String: Any] = ["id": id, "name": label, "source": e.name, "sig": sig, "size": size, "vault": false]
@@ -361,7 +361,7 @@ final class Backgrounds {
     let p = NSOpenPanel()
     p.allowedContentTypes = [.mpeg4Movie, .quickTimeMovie] + [UTType("com.apple.m4v-video")].compactMap { $0 }
     p.allowsMultipleSelection = false; p.canChooseDirectories = false
-    p.prompt = "Add"; p.message = "Pick a video for your background. PS app makes a silent copy and sends it to your phone and other Mac."
+    p.prompt = "Add"; p.message = "Pick a video for your background. Vogel makes a silent copy and sends it to your phone and other Mac."
     if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
     p.begin { [weak self] r in if r == .OK, let url = p.url { self?.add(url) } }
   }
@@ -386,7 +386,7 @@ final class Backgrounds {
       } else {
         adding[id] = label
         if haveAsked { addCard("Sending \(label) to your vault", "Encrypted on this Mac first. Your phone and other Mac download it once.", sticky: false) }
-        else { addCard("\(label) is ready on this Mac", "It goes to your phone and other Mac when PS app is unlocked.", sticky: false) }
+        else { addCard("\(label) is ready on this Mac", "It goes to your phone and other Mac when Vogel is unlocked.", sticky: false) }
       }
       writeMeta(id, meta)
       made += 1
@@ -397,7 +397,7 @@ final class Backgrounds {
   }
   private func addFailed(_ name: String, _ why: String) {
     let label = (name as NSString).deletingPathExtension
-    setProblem("BG-ADD", Problem(code: "BG-ADD", subject: name, text: "PS app could not turn \(label) into a background video. Try another file, or send the error code to Claude.",
+    setProblem("BG-ADD", Problem(code: "BG-ADD", subject: name, text: "Vogel could not turn \(label) into a background video. Try another file, or send the error code to Claude.",
                                  detail: "making the silent copy of an added video failed (\(why))"))
     DispatchQueue.main.async { Toast.shared.hideCard("bg:adding") }
     refreshCards()

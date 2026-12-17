@@ -19,9 +19,10 @@ final class Installer {
   /// Test copies: the permission answers come from here instead of macOS.
   var fakePerms: [String: Bool]?
 
-  // System Settings pane names on macOS 27 (Privacy & Security), and how to open each one.
-  static let axPane = "Device Control and Data Access"
-  static let audioPane = "Screen & System Audio Recording"
+  // System Settings pane names on this macOS (Privacy & Security), and how to open each one. PS 1.90 follow-up: the
+  // same rule as the Tab card (TabBlockedCore), so older macOS shows Accessibility and Screen Recording as Settings does.
+  static var axPane: String { TabBlockedCore.paneName(ProcessInfo.processInfo.operatingSystemVersion) }
+  static var audioPane: String { TabBlockedCore.audioPaneName(macOSMajor: ProcessInfo.processInfo.operatingSystemVersion.majorVersion) }
   static let axURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
   static let audioURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture"
 
@@ -129,6 +130,9 @@ final class Installer {
   // person picked another), else "PS app". The copy goes in as "<name>.app" (a PS.app already there stays PS.app
   // when the name is left as "PS app"); a PS already there under another name is
   // replaced and moved out of Applications into PS's own update folder (never deleted), so there is one PS.
+  // 1.91 (Vogel): the field starts with "Vogel" (also over PS.app, "PS app.app" and "To Do List - by Cincee.app",
+  // which read as Vogel). Left as Vogel over one of those, the copy goes into that same folder; a fresh install
+  // lands as "Vogel.app"; a name the person typed is kept as typed.
 
   /// The PS already in Applications (any name), found when the screen opens (off the main thread).
   private var existing: URL?
@@ -219,7 +223,7 @@ final class Installer {
           DispatchQueue.main.async { self.step("sCopy", "now", min(f, 0.99), "\(mb(Int64(f * Double(total)))) of \(mb(total)) MB") }
           Thread.sleep(forTimeInterval: 0.08)
         }
-        guard p.terminationStatus == 0 else { throw UpdateError("could not copy PS app") }
+        guard p.terminationStatus == 0 else { throw UpdateError("could not copy Vogel") }
         try UpdateFiles.stripQuarantine(copy)
         if let why = UpdateFiles.signatureProblem(copy) { throw UpdateError("the copy failed the code signature check: \(why)") }
         let hadOne = FileManager.default.fileExists(atPath: target.path)
@@ -293,6 +297,8 @@ final class Installer {
 
   private func permissions() {
     ui?.call("page", "pPerms")
+    // 1.91: the name macOS lists the installed copy as (PS app.app keeps "PS app"), for the hint after the app's name.
+    ui?.call("listed", AppName.listName(of: installedAt ?? Bundle.main.bundleURL))
     SetupIsland.shared.installerPage("perms")
     refreshPerms()
     // Watched once a second, only while this page shows.

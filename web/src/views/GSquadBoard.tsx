@@ -274,7 +274,7 @@ function ScreenTab({ view }: SquadTabProps) {
         ))}
       </ul>
       {!b.loaded && <p className="gs-note">Loading...</p>}
-      <p className="gs-note">Updated every 15 minutes while PS app runs. 1Password and Signal are never counted.</p>
+      <p className="gs-note">Updated every 15 minutes while Vogel runs. 1Password and Signal are never counted.</p>
       <SharingList only="screen" />
     </div>
   );

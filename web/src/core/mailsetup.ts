@@ -38,12 +38,12 @@ export function mailSteps(ref: string | null, code: string | null, hash: string 
   const r = ref ?? "YOUR_PROJECT_REF";
   return [
     { n: 1, text: "Connect your own Supabase project in Settings, Sync and account, and sign in as its first owner." },
-    { n: 2, text: "In your Supabase SQL editor, run PS's migrations 031 to 037 (PS's project setup does this for you), then run this one line.", code: setProjectSql(r) },
+    { n: 2, text: "In your Supabase SQL editor, run Vogel's migrations 031 to 037 (Vogel's project setup does this for you), then run this one line.", code: setProjectSql(r) },
     { n: 3, text: "Deploy the four mail functions to your project with the Supabase command line.", code: deployCommand(r) },
     { n: 4, text: "In Google Cloud, make a project, turn on the Gmail API, and make an OAuth client of the type Desktop app, then download its file." },
     { n: 5, text: "Make a one time code, save it on your Mac, and add its hash to your database.", code: code && hash ? `${codeFileCommand(code)}\n${enrollSql(hash)}` : undefined },
     { n: 6, text: "Run the connect script once for each Gmail account, and allow read access on Google's page.", code: connectCommand(r) },
-    { n: 7, text: "To send replies, open Reply from PS app on your Mac, press Connect and pick the same client file (your Mac keeps that sign in in its Keychain)." },
+    { n: 7, text: "To send replies, open Reply from Vogel on your Mac, press Connect and pick the same client file (your Mac keeps that sign in in its Keychain)." },
     { n: 8, text: "Optional, for Instantly replies: store a read only Instantly key in your Vault, then point an Instantly webhook at your project.", code: `${instantlyKeySql()}\n${webhookSecretSql()}\n${webhookUrl(r)}` },
   ];
 }

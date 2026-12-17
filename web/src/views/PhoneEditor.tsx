@@ -205,7 +205,7 @@ export function PhoneMount({ live, leaving, red, onDone }: { live: boolean; leav
               </button>
             ))}
           </div>
-          {!devs.length && <p className="pe-pick-n">No phone has opened PS on this account yet. Pick one and PS shows you how to link it.</p>}
+          {!devs.length && <p className="pe-pick-n">No phone has opened Vogel on this account yet. Pick one and Vogel shows you how to link it.</p>}
         </div>
       )}
       {open && createPortal(
@@ -797,7 +797,7 @@ export const Sheet = memo(function Sheet({ layout, page, phone, dev, devs, red, 
         <LookPick label="Background" value={layout.bg ?? null} same="As set in Settings" options={bgOptions()} onPick={(v) => change(setLook(layout, null, "bg", v, at()), true)} />
         <LookPick label="Look" value={layout.look ?? null} same="As set in Settings" options={offeredLooks().map((l) => [l.id, l.label] as [string, string])} onPick={(v) => change(setLook(layout, null, "look", v, at()), true)} />
       </div>
-      <p className="pe-note">Changes reach the phone when it next syncs, at once while PS is open on it.</p>
+      <p className="pe-note">Changes reach the phone when it next syncs, at once while Vogel is open on it.</p>
     </aside>
   );
 });

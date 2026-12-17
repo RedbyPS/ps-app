@@ -136,6 +136,7 @@ const mergeable = () => [...outbox.entries()].some(([id, r]) => {
   // PS 1.74 (core/keepedits.ts): every kind does, so a newer copy there is merged into this one, never replaced by it.
   // PS 1.89 syncmerge (core/fieldtimes.ts): a person's delete asks too, so it is never sent over a newer edit (deleteByTime).
   if (r.deleted && r.updated_at !== null && personDeletes.has(r.ct)) return true;
+  if (r.deleted && r.updated_at !== null && versionDeletes.has(r.ct)) return true;   // PS 1.91 r2: asks too, never sent over another version
   return !!k && (mergers.has(k) || (!r.deleted && r.updated_at !== null && checksFirst(k)));
 });
 
@@ -251,6 +252,9 @@ export interface Snapshot {
   lastSync: string | null;
   syncError: string | null;
   live?: boolean;               // realtime channel connected
+  /** PS 1.91 round 2 (widget connector, core/widgetenv.ts connectorAccount): the time of the last download that confirmed this
+   *  account with the server; null once a download, a sign in again, an upload's login or the network has failed since. */
+  confirmed?: string | null;
   /** Local first (V1.44): the data lives only on this device until sync is on. null for every synced account. */
   local: { since: string } | null;
   docs: Map<string, Doc>;
@@ -704,6 +708,30 @@ export async function signInProblem(): Promise<string | null> {
 class NoLogin extends Error {}
 /** PS 1.89 link: PostgREST's answer to a login that has ended (PGRST301 to 303, "JWT expired"). */
 const loginEnded = (e: unknown) => /^PGRST30[123]$/.test(String((e as { code?: unknown } | null)?.code ?? "")) || /jwt expired|invalid jwt/i.test(String((e as { message?: unknown } | null)?.message ?? ""));
+/** PS 1.91 round 3: a request that failed for the network or the login (not for what was asked): the download fails. */
+const linkFailed = (e: unknown) => isNetworkError(e) || loginEnded(e) || [401, 403].includes(Number((e as { status?: unknown } | null)?.status))
+  || /^(42501|PGRST301|PGRST302|PGRST303)$/.test(String((e as { code?: unknown } | null)?.code ?? ""));
+/** PS 1.91 round 3 and closeout: every request that failed while a download ran (a read inside an upload it awaited, an inbox
+ *  cleanup, an upload, a backup's record looked up): that download confirms nothing. A latch, never cleared: each failure gets
+ *  the next number, and a download looks only at the failures numbered after its own start (faultsSince), so a failure seen
+ *  by an overlapping upload is never erased by another download starting. */
+let faultSeq = 0;
+let lastFault: { seq: number; e: unknown } = { seq: 0, e: null }, lastLinkFault: { seq: number; e: unknown } = { seq: 0, e: null };
+const noteFault = (e: unknown) => {
+  if (!e) return;
+  const f = { seq: ++faultSeq, e };
+  lastFault = f;
+  if (linkFailed(e) || e instanceof NoLogin) lastLinkFault = f;
+};
+/** The worst failure noted after `start` (a lost network or login first), or null. */
+function faultsSince(start: number): { e: unknown; link: boolean } | null {
+  if (lastLinkFault.seq > start) return { e: lastLinkFault.e, link: true };
+  return lastFault.seq > start ? { e: lastFault.e, link: false } : null;
+}
+/** An older database without vault_probe (the function is not there): not a failure, every step then runs. */
+const probeMissing = (e: unknown) => /^(PGRST202|42883)$/.test(String((e as { code?: unknown } | null)?.code ?? "")) || Number((e as { status?: unknown } | null)?.status) === 404;
+/** PS 1.91 round 3: a download that saw another request fail meanwhile; it confirms nothing (its own words are already shown). */
+class PullFault extends Error { fault: unknown; constructor(f: unknown) { super(""); this.fault = f; } }
 /** An owner only edge function, only with this vault's own login: never with the publishable key alone, which the
  *  function refuses with 401. A 401 signs in again once with the held login and asks once more. */
 async function invokeOwner(name: string, body: Record<string, unknown>): Promise<{ data: any; error: unknown }> {   // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -951,7 +979,7 @@ async function finishUnlock(login: string, username: string, userId: string, rol
   await kvSet(kLastUser, username);
   await rebuildDocs();
   lastActivity = Date.now();
-  emit({ status: "unlocked", role, red: !!meta.red, primary: !!meta.primary, userId, username, lastSync: meta.lastSync, syncError: null });
+  emit({ status: "unlocked", role, red: !!meta.red, primary: !!meta.primary, userId, username, lastSync: meta.lastSync, syncError: null, confirmed: null });
   startLoops();
   void saveSession();
   void sync();
@@ -1004,7 +1032,7 @@ export async function unlockLocal(head: LocalHead, vk: CryptoKey) {
     meta.lastSync = new Date().toISOString();
     await rebuildDocs();
     lastActivity = Date.now();
-    emit({ status: "unlocked", role: "owner", red: false, userId, username: head.name || null, lastSync: meta.lastSync, syncError: null, local: { since: head.createdAt } });
+    emit({ status: "unlocked", role: "owner", red: false, userId, username: head.name || null, lastSync: meta.lastSync, syncError: null, confirmed: null, local: { since: head.createdAt } });
     startLoops();
   } catch (e) {
     lock();
@@ -1022,7 +1050,7 @@ async function confirmRole() {
   const m = meta;
   try {
     const own = (await sb.auth.getSession())?.data.session;
-    if (!own || own.user.id !== m.userId || meta !== m) return;   // cal401: opened offline; ensureSession asks again once signed in
+    if (!own || own.user.id !== m.userId || meta !== m) { if (meta === m) emit({ confirmed: null }); return; }   // cal401: opened offline; ensureSession asks again once signed in (1.91 round 2: not confirmed)
     const r = await fetchRole();
     const primary = r.role === "owner" && r.red;   // the database says primary owner of THIS project (any project)
     r.red = r.red && onRedProject();   // the first owner of any other project is "red" there; never the developer here
@@ -1037,7 +1065,7 @@ async function confirmRole() {
       startRealtime();
     }
     if (m.role === "client") await loadTrustedAuthors();
-  } catch { /* offline or old database: try again next unlock */ }
+  } catch { if (meta === m) emit({ confirmed: null }); /* offline or old database: try again next unlock (1.91 round 2: not confirmed) */ }
 }
 
 // Clients only: who may write a workspace's project documents (its owner, the developer's assistant in the developer's
@@ -1112,7 +1140,7 @@ export async function restoreSession(): Promise<boolean> {
     await adoptKept(meta, false).catch(() => {});   // PS 1.89 keep189: as finishUnlock
     await rebuildDocs();
     lastActivity = Date.now();
-    emit({ status: "unlocked", role: s.role, red: !!meta.red, primary: !!meta.primary, userId: s.userId, username: s.username, lastSync: meta.lastSync, syncError: null });
+    emit({ status: "unlocked", role: s.role, red: !!meta.red, primary: !!meta.primary, userId: s.userId, username: s.username, lastSync: meta.lastSync, syncError: null, confirmed: null });
     startLoops();
     void saveSession();
     void sync();
@@ -1276,9 +1304,9 @@ export async function unlockPassphraseOnly(passphrase: string) {
 // The Mac, after Allow: the sign in for the phone that claimed this offer, sealed so only it can open it, plus a row in
 // this account's phone list (Remove device). Never the passphrase; never logged.
 export async function sealLinkFor(m: MacSide, phonePub: string): Promise<{ sealed: string; device: string }> {
-  if (!linkCreds || !meta || meta.local) throw new Error("Lock PS and sign in again on this Mac, then show a new code.");
+  if (!linkCreds || !meta || meta.local) throw new Error("Lock Vogel and sign in again on this Mac, then show a new code.");
   const { data, error } = await sb.from("ps_devices").insert({ kind: "phone" }).select("id").single();
-  if (error || !data) throw new Error("PS could not add the phone to your account. Update PS on this Mac, then try again.");
+  if (error || !data) throw new Error("Vogel could not add the phone to your account. Update Vogel on this Mac, then try again.");
   const device = String((data as { id: string }).id);
   try {
     return { sealed: await sealForPhone(m, phonePub, { v: 1, u: linkCreds.username, a: linkCreds.auth, k: linkCreds.kek, d: device }), device };
@@ -1478,7 +1506,7 @@ export function lock() {
   pkgQueue = []; importing.clear();
   seen = {}; lastResync = 0; recordsNeedRebuild = false; inboxRetry = false;
   blobCache.clear();
-  emit({ status: "locked", docs: new Map(), role: null, red: false, primary: false, userId: null, pendingCount: 0, syncing: false, local: null });
+  emit({ status: "locked", docs: new Map(), role: null, red: false, primary: false, userId: null, pendingCount: 0, syncing: false, local: null, confirmed: null });
 }
 
 export async function signOutAndForget() {
@@ -1869,14 +1897,19 @@ type PutOptions = { id?: string; ws?: string | null; expectedAccount?: string; c
   /** PS 1.89 taps189: a change made earlier on this device: a phone notification tap saved when the page got it
    *  (src/phonetaps.ts). Its time ON THE VAULT'S CLOCK (serverTime, fix2 Astra M6), never more than a day back, so a tap
    *  made at T counts as an edit made at T (core/fieldtimes.ts). */
-  madeAt?: number };
+  madeAt?: number;
+  /** PS 1.91 r1 (review 4): a guarded background write (the suggestions' recorder, core/intelsave.ts): when its `current` check or
+   *  account fails, or its vault is forgotten or closed while it is on its way, it is cancelled, never kept for a later sign in,
+   *  and the copy it showed is put back while it is still the one shown. A person's own edits never set it. */
+  drop?: boolean };
 export function put<T>(kind: Kind, data: T, opts: PutOptions = {}): Promise<string> {
   return track(putRecord(kind, data, opts));
 }
 async function putRecord<T>(kind: Kind, data: T, opts: PutOptions): Promise<string> {
   let owner: Meta | null = null;   // PS 1.89 keep189: the vault this edit is made in (set below)
   const checkAccount = () => {
-    if (owner && shut.has(owner)) return;   // PS 1.89 keep189: that vault was forgotten: the edit is kept (below), never refused
+    if (owner && shut.has(owner) && !opts.drop) return;   // PS 1.89 keep189: that vault was forgotten: the edit is kept (below), never refused
+    if (opts.drop && owner && (shut.has(owner) || meta !== owner)) throw new Error("Vault changed.");   // PS 1.91 r1: cancelled, never kept
     if (opts.current?.() === false || (opts.expectedAccount != null && (snap.status !== "unlocked" || snap.userId !== opts.expectedAccount))) throw new Error("Vault changed.");
   };
   checkAccount();
@@ -1956,7 +1989,7 @@ async function putRecord<T>(kind: Kind, data: T, opts: PutOptions): Promise<stri
           times = m ? m.times : null;
           if (m) out = m.data;
           else out = kind === "settings"
-            ? mergeSettings(data as Settings, o.data as Settings, changedSettings(existing.data as Settings, data as Settings), existing.data as Record<string, unknown>)
+            ? mergeSettings(data as Settings, o.data as Settings, changedSettings(existing.data as Settings, data as Settings), existing.data as Record<string, unknown>, true)
             : mergeRecordEdit(kind, existing.data, data, o.data);
           made = other.updated_at;
         }
@@ -1967,6 +2000,7 @@ async function putRecord<T>(kind: Kind, data: T, opts: PutOptions): Promise<stri
       // PS 1.89 keep189: that vault was forgotten (Sign out and forget) or is no longer the open one: the edit is kept for
       // its own account and goes up at that account's next sign in (keepLate), never put in the vault open now.
       const keep = (): Row => ({ id, workspace_id: ws, author_id: author, ct, deleted: false, updated_at: made });
+      if (opts.drop) checkAccount();   // PS 1.91 r1 (review 4): a guarded write is cancelled here, before anything is kept for later
       if (shut.has(owner)) { late = keep(); return; }
       checkAccount(); // a delayed native write cannot land in another vault after encryption
       if (meta !== owner) { late = keep(); return; }
@@ -1979,6 +2013,11 @@ async function putRecord<T>(kind: Kind, data: T, opts: PutOptions): Promise<stri
       outbox.set(id, { id, workspace_id: ws, author_id: author, ct, deleted: false, updated_at: made, ...carrySent(outbox.get(id)) });
       if (out !== data && snap.docs.get(id) === shown) { const m = new Map(snap.docs); m.set(id, { ...shown, data: out, updatedAt: made }); emit({ docs: m }); }
     });
+  } catch (e) {
+    // PS 1.91 r1 (review 4): a cancelled guarded write takes back the copy it showed, only while that copy is still the one shown
+    // (a later edit of the record, a download or another vault owns what is shown then). Nothing of it reached the queue.
+    if (opts.drop && snap.docs.get(id) === shown) unshow(id, existing);
+    throw e;
   } finally {
     writes.end(id);
   }
@@ -1991,8 +2030,20 @@ async function putRecord<T>(kind: Kind, data: T, opts: PutOptions): Promise<stri
   return id;
 }
 
-export function remove(id: string, expectedAccount?: string, current?: () => boolean): Promise<void> {
-  return track(removeRecord(id, expectedAccount, current));
+/** drop (PS 1.91 r1, review 4): a guarded background removal (the suggestions' recorder), cancelled as PutOptions.drop.
+ *  seen (PS 1.91 r2, review 7): remove only that version: the record as the caller folded it (its data, as shown). A copy that
+ *  changed (another device's change merged into it, a download of it, an edit of it) is kept, both when the removal starts and when
+ *  it is sealed; a removal with `seen` is also a guarded one (drop). */
+export function remove(id: string, expectedAccount?: string, current?: () => boolean, drop = false, seen?: unknown): Promise<void> {
+  return track(removeRecord(id, expectedAccount, current, undefined, drop || seen !== undefined, seen));
+}
+/** PS 1.91 r1 (review 4): a cancelled write's copy taken off the screen, the one shown before it back (none: the record goes). The
+ *  next download builds the records again from what this device holds. */
+function unshow(id: string, before: Doc | undefined) {
+  const m = new Map(snap.docs);
+  if (before) m.set(id, before); else m.delete(id);
+  recordsNeedRebuild = true;
+  emit({ docs: m });
 }
 /** PS 1.89 syncmerge (core/fieldtimes.ts): a delete someone made by hand. It carries its time, so a newer edit made on
  *  another device before that device knew brings the record back. Every delete through `remove` is PS's own (a clean
@@ -2000,10 +2051,11 @@ export function remove(id: string, expectedAccount?: string, current?: () => boo
 export function removeByHand(id: string, expectedAccount?: string): Promise<void> {
   return track(removeRecord(id, expectedAccount, undefined, "person"));
 }
-async function removeRecord(id: string, expectedAccount?: string, current?: () => boolean, by?: "person") {
+async function removeRecord(id: string, expectedAccount?: string, current?: () => boolean, by?: "person", drop = false, seen?: unknown) {
   let owner: Meta | null = null;   // PS 1.89 keep189: as putRecord
   const checkAccount = () => {
-    if (owner && shut.has(owner)) return;   // PS 1.89 keep189: as putRecord
+    if (owner && shut.has(owner) && !drop) return;   // PS 1.89 keep189: as putRecord
+    if (drop && owner && (shut.has(owner) || meta !== owner)) throw new Error("Vault changed.");   // PS 1.91 r1: as putRecord
     if (current?.() === false || (expectedAccount != null && (snap.status !== "unlocked" || snap.userId !== expectedAccount))) throw new Error("Vault changed.");
   };
   checkAccount();
@@ -2024,8 +2076,9 @@ async function removeRecord(id: string, expectedAccount?: string, current?: () =
   if (!meta || !VK) throw new Error("Vault is locked.");
   const existing = snap.docs.get(id);
   if (!existing) return;
+  if (seen !== undefined && existing.data !== seen) throw new Error("Record changed.");   // PS 1.91 r2: another version: kept
   owner = meta;
-  const baseRow = rows.get(id);
+  const baseRow = rows.get(id), baseOut = outbox.get(id);
   let late: Row | null = null;
   const key = existing.ws ? WKS.get(existing.ws) : VK;
   if (!key) return;
@@ -2041,13 +2094,25 @@ async function removeRecord(id: string, expectedAccount?: string, current?: () =
       // PS 1.89 syncmerge: the deletion of a timed record says whether a person made it and when (core/fieldtimes.ts tombstone).
       const timed = timedKind(existing.kind, existing.ws);
       if (timed) { await timesReady(); checkAccount(); }
-      const ct = await C.encryptJson(key, timed ? tombstone(by === "person", deletedAt, ftDevice) : { kind: "_deleted", data: null }, C.aad.record(id, existing.ws));
+      // PS 1.91 r2 (review 7): a removal of one version only says so in its sealed copy (ver), so it is never sent over another version,
+      // here or after a restart (versionDeletes, takeServerRow). An older build reads it as an ordinary deletion.
+      const gone = timed ? tombstone(by === "person", deletedAt, ftDevice) : { kind: "_deleted", data: null };
+      const ct = await C.encryptJson(key, seen !== undefined ? { ...gone, ver: 1 } : gone, C.aad.record(id, existing.ws));
+      if (drop) checkAccount();   // PS 1.91 r1 (review 4): as putRecord
+      // PS 1.91 r2 (review 7): a version removal is sealed only while the record is still that version here (no download of it, no
+      // other change of it queued meanwhile).
+      if (seen !== undefined && (rows.get(id) !== baseRow || outbox.get(id) !== baseOut)) throw new Error("Record changed.");
       if (shut.has(owner)) { late = { id, workspace_id: existing.ws, author_id: existing.author, ct, deleted: true, updated_at: existing.updatedAt ?? importBase(id) }; return; }   // PS 1.89 keep189
       checkAccount();
       if (meta !== owner) { late = { id, workspace_id: existing.ws, author_id: existing.author, ct, deleted: true, updated_at: existing.updatedAt ?? importBase(id) }; return; }
       if (timed && by === "person") personDeletes.add(ct);
+      if (seen !== undefined) versionDeletes.add(ct);
       outbox.set(id, { id, workspace_id: existing.ws, author_id: existing.author, ct, deleted: true, updated_at: existing.updatedAt ?? importBase(id) });   // import189
     });
+  } catch (e) {
+    // PS 1.91 r1 (review 4): a cancelled guarded removal puts the record back on the screen, only while nothing else showed it again.
+    if (drop && meta === owner && !snap.docs.has(id)) unshow(id, existing);
+    throw e;
   } finally {
     writes.end(id);
   }
@@ -2184,14 +2249,14 @@ async function flush() {
     }
     if (!current()) return;
     // PS 1.89 import189: a backup's record the server already holds a copy or a deletion marker of: decided against it.
-    if (declined.size) await settleDeclined([...declined], current).catch(() => {});
+    if (declined.size) await settleDeclined([...declined], current).catch(noteFault);   // PS 1.91 closeout: a failed read reaches the download
     if (!current()) return;
     // PS 1.89 syncmerge (review 2 High 1): a change the server's newer copy stopped did not land (a definite answer, never
     // a send in doubt), and is merged with that copy, then sent again.
     for (const r of stale.values()) for (const row of new Set([r, outbox.get(r.id)])) if (row) notLanded(row, r.ct);
     if (stale.size) await persist(undefined, current);
     if (!current()) return;
-    if (stale.size && await settleStale([...stale.values()], current).catch(() => false)) await rebuildDocs(current);
+    if (stale.size && await settleStale([...stale.values()], current).catch((e) => { noteFault(e); return false; })) await rebuildDocs(current);   // PS 1.91 closeout: the same
     if (!current()) return;
     noteUpload(data);   // PS 1.89 syncmerge: the server's own time, for the change times (core/fieldtimes.ts SyncClock)
     for (const r of data) {
@@ -2222,7 +2287,9 @@ async function flush() {
     else holdTimer();
   } catch (e) {
     const saved = "Offline. Changes are saved on this device and will sync.";
-    if (current()) emit({ syncError: e instanceof NoLogin ? (authRefused ? SIGNED_OUT : saved) : isNetworkError(e) ? saved : String((e as Error).message || e) });
+    noteFault(e);   // PS 1.91 round 3 and closeout: a download running now confirms nothing
+    if (current()) emit({ syncError: e instanceof NoLogin ? (authRefused ? SIGNED_OUT : saved) : isNetworkError(e) ? saved : String((e as Error).message || e),
+      ...(e instanceof NoLogin || isNetworkError(e) ? { confirmed: null } : {}) });   // PS 1.91 round 2: no login or no network: not confirmed
   } finally {
     if (flushAccount === owner && flushAt === startedAt) flushAccount = null;
   }
@@ -2266,9 +2333,10 @@ async function runPackages() {
       try {
         const pkg = await C.openSealed<Record<string, unknown>>(inboxPriv!, job.sealed);
         if (pkg.kind === job.h.kind && pkg[job.h.field]) await job.h.fn(job.h.whole ? pkg : pkg[job.h.field]);
-        await sb.from("inbox").delete().eq("id", job.id);
+        noteFault((await sb.from("inbox").delete().eq("id", job.id)).error);   // PS 1.91 closeout
         pkgLog?.(job.src || job.h.kind, job.at);
       } catch (e) {
+        noteFault(e);   // PS 1.91 closeout
         console.warn("vault: import package failed", e);
         inboxRetry = true;   // still on the server: try again on the next pull
       } finally {
@@ -2449,6 +2517,17 @@ async function takeServerRow(r: Row, current: () => boolean): Promise<boolean | 
   // PS 1.89 syncmerge (core/fieldtimes.ts): a person's delete against an edit goes by when each was made. Settled here
   // only when the edit is the newer one (it stays, or comes back); anything else is the 1.88 path below.
   if (outbox.has(r.id) && await deleteByTime(r, old, current)) { if (!current()) return null; recordsNeedRebuild = true; return true; }
+  // PS 1.91 r2 (review 7): this device's removal of one version, and the server holds another version now (another device's
+  // change reached it): the removal is dropped and that version is kept. In the record's lane, as any change of it.
+  const ver = outbox.get(r.id);
+  if (ver?.deleted && versionDeletes.has(ver.ct) && !r.deleted && r.updated_at !== ver.updated_at) {
+    await putLane.run(r.id, async () => {
+      if (!current() || outbox.get(r.id) !== ver) return;
+      outbox.delete(r.id); held.delete(r.id); versionDeletes.delete(ver.ct);
+      changed = recordsNeedRebuild = true;
+    });
+    if (!current()) return null;
+  }
   if (!current()) return null;
   // PS 1.68: a task another device deleted (or moved to Dimension X) after the copy this device's unsent edit was made
   // on: the edit is dropped, or sending it would bring the task back and it would be in two places (core/dimxmove.ts).
@@ -2466,7 +2545,13 @@ async function takeServerRow(r: Row, current: () => boolean): Promise<boolean | 
   // (the 1.88 rule: a deletion wins unless a person's later edit brought the record back), now goes up over that copy.
   const gone = outbox.get(r.id);
   if (gone?.deleted && gone.updated_at !== r.updated_at && gone.updated_at !== IMPORT_BASE && rows.get(r.id) === r) {
-    await putLane.run(r.id, async () => { if (current() && outbox.get(r.id) === gone && rows.get(r.id) === r) outbox.set(r.id, { ...gone, updated_at: r.updated_at }); });
+    // PS 1.91 r2 (review 7): a removal of one version never goes up over another version: it is dropped, that version is kept.
+    const only = versionDeletes.has(gone.ct) && !r.deleted;
+    await putLane.run(r.id, async () => {
+      if (!current() || outbox.get(r.id) !== gone || rows.get(r.id) !== r) return;
+      if (only) { outbox.delete(r.id); held.delete(r.id); versionDeletes.delete(gone.ct); changed = recordsNeedRebuild = true; }
+      else outbox.set(r.id, { ...gone, updated_at: r.updated_at });
+    });
     if (!current()) return null;
   }
   return changed;
@@ -2641,6 +2726,8 @@ let ftSavedAt = 0;
 const FT_KEY = "fieldtimes";
 /** The cts of the deletions a person made (this device's unsent ones and the ones downloaded), known once opened. */
 const personDeletes = new Set<string>();
+/** PS 1.91 r2 (review 7): this device's removals of one version of a record (remove `seen`): one stands only over that version. */
+const versionDeletes = new Set<string>();
 /** Review L3: the store has not answered yet (a slow first read): the id in use is for this run only and nothing is
  *  written, so a stored id and clock are never replaced by a guess. */
 let ftWaiting = false;
@@ -2697,7 +2784,11 @@ function safely<T>(f: () => T): T | null {
 function openTimes<P extends { kind: Kind; data: unknown }>(r: Row, p: P): P {
   void timesReady();
   return safely(() => {
-    if ((p.kind as string) === "_deleted") { if (r.workspace_id === null && deleteTime(p)) personDeletes.add(r.ct); return p; }
+    if ((p.kind as string) === "_deleted") {
+      if (r.workspace_id === null && deleteTime(p)) personDeletes.add(r.ct);
+      if ((p as { ver?: unknown }).ver === 1) versionDeletes.add(r.ct);   // PS 1.91 r2 (review 7)
+      return p;
+    }
     if (!timedKind(p.kind, r.workspace_id)) return p;
     const s = splitTimes(p.data);
     if (!s.times) return p;
@@ -3008,6 +3099,7 @@ export async function freshCopy(maxAge = 30_000, timeout = 15_000): Promise<bool
 async function pullNow(run: PullRun, finishBeforeInbox: () => void) {
   const { account } = run;
   const current = () => meta === account && latestPull === run;
+  const faultStart = faultSeq;   // PS 1.91 closeout: failures from here to the publication below count for this download
   try {
     const { data: s } = await sb.auth.getSession();
     if (!current()) return;
@@ -3015,11 +3107,17 @@ async function pullNow(run: PullRun, finishBeforeInbox: () => void) {
       // cal401: opened from the saved copy while offline (or the login was dropped): sign in again with the held login.
       const back = await ensureSession();
       if (!current()) return;
-      if (back === "offline") { emit({ syncError: "Offline. Showing your saved copy." }); return; }
-      if (back !== "ok") { emit({ syncError: SIGNED_OUT }); return; }
+      if (back === "offline") { emit({ syncError: "Offline. Showing your saved copy.", confirmed: null }); return; }
+      if (back !== "ok") { emit({ syncError: SIGNED_OUT, confirmed: null }); return; }
     }
     const { data: pd, error: pe } = await sb.rpc("vault_probe");
     if (!current()) return;
+    // PS 1.91 round 3: no part of this download that failed may confirm the account (Snapshot.confirmed, the widget
+    // connector). A failed network or login fails the whole download as before (the catch below); anything else that
+    // failed leaves it unconfirmed.
+    let partial = false;
+    if (pe && linkFailed(pe)) throw pe;
+    if (pe && !probeMissing(pe)) partial = true;
     // Older database without the probe: behave as if everything changed.
     const p: Probe = pe || !pd ? { r: null, rfp: null, i: null, k: null } : pd as Probe;
     const fresh = (v: string | null, old: string | null | undefined) => v === null || v !== old;
@@ -3066,19 +3164,28 @@ async function pullNow(run: PullRun, finishBeforeInbox: () => void) {
         run.readingInbox = false;
         inboxChanged = r.changed;
         if (r.ok) { seen.i = p.i ?? undefined; complete = true; }
+        // PS 1.91 round 3: the inbox read failed (marked to be read again below): a lost network or login fails this
+        // download like any other step; anything else leaves the account unconfirmed.
+        else if (r.err && linkFailed(r.err)) throw r.err;
+        else partial = true;
       } finally {
         if (!complete && current()) inboxRetry = true;
       }
     }
+    // PS 1.91 round 3 and closeout: any other request that failed meanwhile (a read inside an upload, an inbox cleanup, an
+    // upload, overlapping or nested): the same rule.
+    { const f = faultsSince(faultStart); if (f) { if (f.link) throw new PullFault(f.e); partial = true; } }
     account.lastSync = new Date().toISOString();
     await persist(undefined, current);
     if (!current()) return;
     if (inboxChanged) await rebuildDocs(current);
     if (!current()) return;
-    emit({ lastSync: account.lastSync, syncError: null });
+    { const f = faultsSince(faultStart); if (f) { if (f.link) throw new PullFault(f.e); partial = true; } }   // no await from here to the publication
+    emit({ lastSync: account.lastSync, syncError: null, confirmed: partial ? null : account.lastSync });
     if (current() && pkgQueue.length) void runPackages();
   } catch (e) {
-    if (current()) emit({ syncError: isNetworkError(e) ? "Offline. Showing your saved copy." : String((e as Error).message || e) });
+    if (current()) emit(e instanceof PullFault ? { confirmed: null, ...(isNetworkError(e.fault) ? { syncError: "Offline. Showing your saved copy." } : {}) }
+      : { syncError: isNetworkError(e) ? "Offline. Showing your saved copy." : String((e as Error).message || e), confirmed: null });
   } finally {
     if (current()) {
       run.running = false;
@@ -3135,6 +3242,7 @@ async function deleteInbox(ids: string[], current?: () => boolean) {
     if (current?.() === false) return;
     const chunk = ids.slice(i, i + 100);
     const { error } = await sb.from("inbox").delete().in("id", chunk);
+    noteFault(error);   // PS 1.91 round 3
     if (current?.() !== false && !error) chunk.forEach((id) => mailCache.delete(id));
   }
 }
@@ -3216,10 +3324,10 @@ function handlerReady(src: string) {
 const PKG_SOURCES = new Set(["import", "ops", "ops2", "ops3", "followup", "instantly-replies", "instantly-hook", "instantly", "instantly2", "calendar", "telegram", "fireflies", "whatsapp"]);
 /** V1.55: "calendar:<feed>" is one more Google calendar linked to one Meetings panel (calendar-inbox pollFeed). */
 const pkgSource = (src: string) => (isFeedSource(src) ? "calendar" : src);
-async function pullInbox(current: () => boolean): Promise<{ changed: boolean; ok: boolean }> {
+async function pullInbox(current: () => boolean): Promise<{ changed: boolean; ok: boolean; err?: unknown }> {
   if (!inboxPriv) return { changed: false, ok: true };
   const { data: list, error: listErr } = await sb.from("inbox").select("id, source, created_at").order("created_at");
-  if (!current() || listErr || !list) return { changed: false, ok: false };
+  if (!current() || listErr || !list) return { changed: false, ok: false, err: listErr };
   const live = new Set(list.map((r) => r.id));
   let dropped = false;
   for (const id of [...mailCache.keys()]) if (!live.has(id)) { mailCache.delete(id); dropped = true; }
@@ -3233,7 +3341,7 @@ async function pullInbox(current: () => boolean): Promise<{ changed: boolean; ok
   const data: { id: string; source: string; sealed: string; created_at: string }[] = [];
   for (let i = 0; i < want.length; i += 100) {
     const { data: part, error } = await sb.from("inbox").select("id, source, sealed, created_at").in("id", want.slice(i, i + 100).map((r) => r.id));
-    if (!current() || error) return { changed: dropped, ok: false };
+    if (!current() || error) return { changed: dropped, ok: false, err: error };
     data.push(...(part || []));
   }
   data.sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -3293,7 +3401,7 @@ async function pullInbox(current: () => boolean): Promise<{ changed: boolean; ok
       if (!current()) return { changed: dropped, ok: false };
       const ffId = p.id ? String(p.id) : null;
       if (ffId && [...snap.docs.values()].some((d) => d.kind === "meeting" && (d.data as { ffId?: string }).ffId === ffId)) {
-        await sb.from("inbox").delete().eq("id", item.id);
+        noteFault((await sb.from("inbox").delete().eq("id", item.id)).error);   // PS 1.91 round 3
         continue;
       }
       const actionItems = String(p.actionItems || "").split(/\n+/).map((s: string) => s.replace(/^[\s*•-]+/, "").trim()).filter(Boolean);
@@ -3305,8 +3413,8 @@ async function pullInbox(current: () => boolean): Promise<{ changed: boolean; ok
       if (!current()) return { changed: dropped, ok: false };
       await flush();
       // Only remove the sealed copy once the meeting is safely stored on the server.
-      if (current() && !outbox.has(mid)) await sb.from("inbox").delete().eq("id", item.id);
-    } catch { if (current()) inboxRetry = true; }
+      if (current() && !outbox.has(mid)) noteFault((await sb.from("inbox").delete().eq("id", item.id)).error);   // PS 1.91 round 3
+    } catch (e) { noteFault(e); if (current()) inboxRetry = true; }
   }
   if (current() && (mailNew || sent.length)) await processMail(sent, current);
   return { changed: true, ok: true };
@@ -3453,7 +3561,7 @@ export function nudge() {
 // ---------- loops: sync, auto lock ----------
 function onActivity() { lastActivity = Date.now(); }
 function onOnline() { invalidateRecordRead(); emit({ online: true }); void runSync(); }
-function onOffline() { emit({ online: false }); }
+function onOffline() { emit({ online: false, confirmed: null }); }
 function onVisible() { if (document.visibilityState === "visible") { checkAutoLock(); void sync(); void phoneCheck(); } }
 function onLinkVisible() { if (document.visibilityState === "visible") linkKick("visible"); }   // PS 1.89 link: the app came to the front
 function onLinkNet() { linkKick("net"); }   // PS 1.89 link: the network changed (Wi-Fi to mobile data, a VPN reconnect)

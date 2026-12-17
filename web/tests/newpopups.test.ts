@@ -53,7 +53,7 @@ ok("the order and the words (plain, no dashes, all in the words file)", () => {
   assert.equal(POPUP_WORDS.source.second, "Open");
   assert.match(POPUP_WORDS.approve.title, /^Also new: /);
   assert.equal(POPUP_STATUS.copiedTitle, "Copied");
-  assert.equal(fill("{app} is open source", "PS app"), "PS app is open source");
+  assert.equal(fill("{app} is open source", "Vogel"), "Vogel is open source");
   for (const f of ["../src/core/newpopupwords.ts", "../src/core/newpopups.ts", "../src/core/opensource.ts", "../src/views/NewPopups.tsx", "../src/views/popupstate.ts"]) {
     assert.doesNotMatch(read(f), /[–—]/, `no em or en dashes in ${f}`);
   }

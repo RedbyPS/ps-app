@@ -18,7 +18,7 @@ export const CAUSES: Record<DropCause, { label: string; why: string; tone: "bad"
   "no-route": { label: "No route", why: "Connected, but the network gave no way out (no router).", tone: "bad" },
   vpn: { label: "VPN tunnel down", why: "The VPN app was reconnecting and blocking traffic. Usually the line before the VPN (router or provider) was down.", tone: "bad" },
   dns: { label: "DNS failing", why: "The tunnel was up but DNS gave no answer, so names could not be looked up.", tone: "warn" },
-  unknown: { label: "Unknown", why: "PS app could not tell why.", tone: "bad" },
+  unknown: { label: "Unknown", why: "Vogel could not tell why.", tone: "bad" },
 };
 export const causeOf = (c: string | undefined): DropCause => (c && c in CAUSES ? (c as DropCause) : "unknown");
 
@@ -72,7 +72,7 @@ export function devicesSeen(docs: Doc[], local: SecondLocal, now = Date.now()): 
   for (const m of v.others) {
     if (m.me) continue;
     const at = ok(m.at);
-    out.push({ id: m.device, kind: "mac", name: m.name || "Mac", detail: [m.chip, m.app ? `PS app ${m.app}` : ""].filter(Boolean).join(" · "),
+    out.push({ id: m.device, kind: "mac", name: m.name || "Mac", detail: [m.chip, m.app ? `Vogel ${m.app}` : ""].filter(Boolean).join(" · "),
       at, online: isOnline({ at }, now), source: m.off ? "its hello (Second Computer is off there)" : "Second Computer heartbeat" });
   }
   // The phone: its newest screen time save, note or announcement (it only writes while PS GOS runs).
@@ -91,6 +91,6 @@ export function devicesSeen(docs: Doc[], local: SecondLocal, now = Date.now()): 
     }
   }
   for (const p of v.phones) take(ok(p.at), "the phone's key announcement");
-  if (phone || v.phones.length) out.push({ id: "phone", kind: "phone", name: v.phones[0]?.name || "Phone", detail: "PS app GOS", at: phone, online: phone > 0 && now - phone < ONLINE_MS, source: from || "nothing yet" });
+  if (phone || v.phones.length) out.push({ id: "phone", kind: "phone", name: v.phones[0]?.name || "Phone", detail: "Vogel GOS", at: phone, online: phone > 0 && now - phone < ONLINE_MS, source: from || "nothing yet" });
   return out.sort((a, b) => b.at - a.at);
 }

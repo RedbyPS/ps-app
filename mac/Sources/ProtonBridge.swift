@@ -288,7 +288,7 @@ final class ProtonPasswordWindow: NSObject, NSWindowDelegate {
       let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 190), styleMask: [.titled, .closable], backing: .buffered, defer: false)
       w.title = "Proton Bridge password"; w.isReleasedWhenClosed = false; w.delegate = self
       let v = NSView(frame: w.contentView!.bounds)
-      let label = NSTextField(wrappingLabelWithString: "Type the password Proton Mail Bridge shows for your account. It is not your Proton login password. PS app keeps it in this Mac's Keychain and never shows it again.")
+      let label = NSTextField(wrappingLabelWithString: "Type the password Proton Mail Bridge shows for your account. It is not your Proton login password. Vogel keeps it in this Mac's Keychain and never shows it again.")
       label.frame = NSRect(x: 20, y: 100, width: 420, height: 70)
       let f = NSSecureTextField(frame: NSRect(x: 20, y: 64, width: 420, height: 24))
       f.placeholderString = "Bridge password"

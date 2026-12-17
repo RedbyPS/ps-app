@@ -107,7 +107,7 @@ enum HelperAlertCore {
     if now < memo.snoozeUntil { return .hide("Remind me in 1 hour") }
     if now < memo.quietUntil { return .hide("closed, back on the next check") }
     // V1.51: PS first repairs it itself; the owner is asked only when that did not help.
-    if repairing { return .wait("PS is repairing the helper") }
+    if repairing { return .wait("Vogel is repairing the helper") }
     if protectedFront { return .wait("1Password or Signal is in front") }
     if let covered { return .wait(covered) }
     return .show(p)
@@ -207,7 +207,7 @@ enum HelperAlertCore {
 
 extension HelperAlertCore {
   /// Every problem's steps (tests).
-  static func allSteps(app: String = "PS") -> [[String]] { HelperProblem.allCases.map { steps($0, app: app) } }
+  static func allSteps(app: String = "Vogel") -> [[String]] { HelperProblem.allCases.map { steps($0, app: app) } }
 }
 
 /// The "Restart helper is on" confirmation's life (fix, the developer 12 Nov 2026: it stayed stuck on screen). It shows at most

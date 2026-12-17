@@ -1277,7 +1277,14 @@ final class Island {
   private var enterAt: Date?
   private var gripAt: Date?
   /// Hidden by the grab line until then (V1.36): the window is ordered out, so every click reaches what is behind.
-  private(set) var hiddenUntil: Date?
+  /// Also set by Disappear for a time or for this meeting (goAway, and loadAway after a restart). PS 1.90 follow-up: it is
+  /// the one place that says the user hid the island on purpose, so the Dynamic Orb goes with it (OrbIslandHide); a
+  /// change is told to the orb on the next turn of the main loop (never from inside the island's own update).
+  private(set) var hiddenUntil: Date? {
+    didSet { if (oldValue == nil) != (hiddenUntil == nil) { DispatchQueue.main.async { OrbitIsland.onHiddenChange?() } } }
+  }
+  /// Hidden on purpose by the user now (the grab line, or sent away for a time or a meeting).
+  var hiddenByUser: Bool { hiddenUntil != nil }
   /// PS 1.77: away now, by its grab line or its right click menu (no check-in buzzes then, IslandProgress.swift).
   var awayNow: Bool { hiddenUntil != nil || away != nil || model.away }
   /// How long the grab line hides it: the page's setting (IslandState.hide), or the self test's own.

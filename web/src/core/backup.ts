@@ -41,10 +41,10 @@ export async function makeBackup(records: BackupRecord[], pass: string, o: { nam
 /** Opens a backup file. Throws plain words for a wrong passphrase, a damaged file, or something that is not one. */
 export async function openBackup(text: string, pass: string): Promise<{ exportedAt: string; name: string; records: BackupRecord[] }> {
   let f: BackupFile;
-  try { f = JSON.parse(text) as BackupFile; } catch { throw new Error("That file is not a PS app backup."); }
-  if (!f || f.format !== BACKUP_FORMAT || f.v !== 1 || f.kdf?.alg !== "PBKDF2-SHA256" || typeof f.ct !== "string") throw new Error("That file is not a PS app backup.");
+  try { f = JSON.parse(text) as BackupFile; } catch { throw new Error("That file is not a Vogel backup."); }
+  if (!f || f.format !== BACKUP_FORMAT || f.v !== 1 || f.kdf?.alg !== "PBKDF2-SHA256" || typeof f.ct !== "string") throw new Error("That file is not a Vogel backup.");
   const iters = Number(f.kdf.iters);
-  if (!Number.isInteger(iters) || iters < 1000 || iters > 5_000_000) throw new Error("That file is not a PS app backup.");
+  if (!Number.isInteger(iters) || iters < 1000 || iters > 5_000_000) throw new Error("That file is not a Vogel backup.");
   let inner: Inner;
   try { inner = await C.decryptJson<Inner>(await fileKey(pass, C.unb64(f.kdf.salt), iters), f.ct, AAD); }
   catch { throw new Error("Wrong passphrase for this file, or the file is damaged."); }

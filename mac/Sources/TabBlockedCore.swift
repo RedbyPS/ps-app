@@ -54,7 +54,7 @@ struct TabBlockedText: Equatable {
 
 enum TabBlockedAction: String, Equatable {
   case settings = "Open Settings"
-  case useTab = "Use Tab with PS"
+  case useTab = "Use Tab with Vogel"
 }
 
 /// PS 1.90 (the developer, 13 Dec 2026): the card after PS restored Hold Tab by itself in an app approved before, which turned
@@ -106,7 +106,20 @@ enum TabBlockedCore {
   static let frontAfter: Double = 2
   /// The name of the pane in System Settings, Privacy and Security. macOS 27 renamed Accessibility: its own English
   /// string for ACCESSIBILITY (SecurityPrivacyExtension.appex, checked on 27.2.1) is the one below, as Installer.axPane.
-  static func paneName(macOSMajor: Int) -> String { macOSMajor >= 27 ? "Device Control and Data Access" : "Accessibility" }
+  /// macOS 27.3 splits that pane into System & App Protection Override and Accessibility (Apple's 27.3 release notes,
+  /// 192585326; support article 149699). On a 27.3 Mac (26C62) the same ACCESSIBILITY string now reads "System & App
+  /// Protection Override", and the assistive apps list is a new key (ACCESSIBILITY_APPS, "Accessibility", anchor
+  /// Privacy_AccessibilityApps), so PS's pane is the override one (DRAFT words, pending the developer; v191/macos273-report.md).
+  static func paneName(macOSMajor: Int, minor: Int = 0) -> String {
+    if macOSMajor > 27 || (macOSMajor == 27 && minor >= 3) { return splitPanes }
+    return macOSMajor >= 27 ? "Device Control and Data Access" : "Accessibility"
+  }
+  static func paneName(_ v: OperatingSystemVersion) -> String { paneName(macOSMajor: v.majorVersion, minor: v.minorVersion) }
+  /// DRAFT (macOS 27.3 and later): the system's own name for the ACCESSIBILITY pane, read on macOS 27.3 (26C62).
+  static let splitPanes = "System & App Protection Override"
+  /// The pane that holds system audio capture (the mixer): "Screen Recording" on macOS 13, "Screen & System Audio
+  /// Recording" from macOS 14 (Apple's Mac User Guide, Change Privacy & Security settings, versions 13, 14, 15, 26, 27).
+  static func audioPaneName(macOSMajor: Int) -> String { macOSMajor >= 14 ? "Screen & System Audio Recording" : "Screen Recording" }
 
   /// Why PS is blind to Tab right now, or nil when it is not (or the card must stay out of the way).
   static func blind(_ f: TabBlockedFacts) -> TabBlockedCause? {

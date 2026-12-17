@@ -125,9 +125,9 @@ export const AP_WORDS = {
   drag: (name: string) => `${name}. Drag to change the order`,
   empty: "No devices yet.",
   unnamed: "Unnamed device",
-  waiting: "A call is on. PS switches when it ends.",
-  heldSpeaker: "You picked this one yourself, so PS keeps it until a device higher up connects.",
-  heldMic: "You picked this one yourself, so PS keeps it until a microphone higher up connects.",
+  waiting: "A call is on. Vogel switches when it ends.",
+  heldSpeaker: "You picked this one yourself, so Vogel keeps it until a device higher up connects.",
+  heldMic: "You picked this one yourself, so Vogel keeps it until a microphone higher up connects.",
   apps: "Apps",
 };
 

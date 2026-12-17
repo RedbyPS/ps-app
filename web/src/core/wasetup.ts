@@ -18,9 +18,9 @@ export const WHICH: { id: Which; name: string; line: string }[] = [
 
 /** What the answer means, in plain words (step 1 shows it right under the choice). */
 export function whichAnswer(w: Which | null): string {
-  if (w === "normal") return "Meta does not let one number be in the normal app and in PS at once. Use a second number for PS (a cheap SIM or eSIM). Your normal WhatsApp stays exactly as it is.";
-  if (w === "business") return "Meta lets the Business app and the API share one number only through approved partners, which your own project is not. So use a second number for PS. Your WhatsApp Business app stays as it is.";
-  if (w === "unsure") return "If the app icon has a B or a shop look, it is WhatsApp Business. Either way PS needs a second number, so pick whichever you have and carry on.";
+  if (w === "normal") return "Meta does not let one number be in the normal app and in Vogel at once. Use a second number for Vogel (a cheap SIM or eSIM). Your normal WhatsApp stays exactly as it is.";
+  if (w === "business") return "Meta lets the Business app and the API share one number only through approved partners, which your own project is not. So use a second number for Vogel. Your WhatsApp Business app stays as it is.";
+  if (w === "unsure") return "If the app icon has a B or a shop look, it is WhatsApp Business. Either way Vogel needs a second number, so pick whichever you have and carry on.";
   return "";
 }
 
@@ -35,22 +35,22 @@ export const connectCommand = (ref: string) => `node scripts/whatsapp-connect.mj
 export const deployCommand = (ref: string) => ["whatsapp-webhook", "whatsapp-send"].map((f) => `supabase functions deploy ${f} --no-verify-jwt --project-ref ${ref}`).join("\n");
 
 export interface WaStep { n: number; text: string; code?: string; link?: { label: string; href: string }; live?: "linked" | "verified" | "message"; button?: "code" }
-export const PRIVACY_LINE = "Messages go through Meta's servers to your own Supabase project, where PS seals them so only you can read them.";
+export const PRIVACY_LINE = "Messages go through Meta's servers to your own Supabase project, where Vogel seals them so only you can read them.";
 
 export function waSteps(o: { ref: string | null; which: Which | null; code: string | null; hash: string | null; verifyToken: string | null }): WaStep[] {
   const r = o.ref ?? "YOUR_PROJECT_REF";
   return [
-    { n: 1, text: "Pick which WhatsApp you use. PS needs a second number either way." },
+    { n: 1, text: "Pick which WhatsApp you use. Vogel needs a second number either way." },
     { n: 2, text: "Make a Meta app with the use case Connect with customers through WhatsApp, in a business portfolio of yours.", link: { label: "Open Meta apps", href: META_APPS } },
     { n: 3, text: "In the app, open WhatsApp, API setup, and add your second number. Meta sends it a code by text or call." },
     { n: 4, text: "Make a permanent token: in Business settings add a system user, give it your app and number, and make a token with whatsapp_business_messaging and whatsapp_business_management.", link: { label: "Open system users", href: META_BUSINESS } },
     { n: 5, text: "Keep four values at hand: the token, the app secret (App settings, Basic), the Phone number ID and the WhatsApp Business Account ID (both on API setup)." },
-    { n: 6, text: "In your Supabase, run PS's migration 041 (PS's project setup does it) and deploy the two WhatsApp functions.", code: deployCommand(r) },
+    { n: 6, text: "In your Supabase, run Vogel's migration 041 (Vogel's project setup does it) and deploy the two WhatsApp functions.", code: deployCommand(r) },
     { n: 7, text: "Make a one time code, save it on your Mac, and add its hash to your database.", button: "code", code: o.code && o.hash ? `${codeFileCommand(o.code)}\n${enrollSql(o.hash)}` : undefined },
-    { n: 8, text: "Run the connect script and type the four values when it asks. They go straight to your own project and into its Vault, never into PS.", code: connectCommand(r), live: "linked" },
+    { n: 8, text: "Run the connect script and type the four values when it asks. They go straight to your own project and into its Vault, never into Vogel.", code: connectCommand(r), live: "linked" },
     { n: 9, text: "In Meta, WhatsApp, Configuration, paste this address and this verify token, press Verify and save, then switch on the messages field.", code: `${webhookUrl(r)}\n${o.verifyToken ?? "(your verify token shows here once you are signed in as the first owner)"}`, live: "verified" },
     { n: 10, text: "In Meta, switch the app to Live mode and add a payment method in Billing. Replies are free for the first 1,000 a month on a number, then Meta charges per message." },
-    { n: 11, text: "Send yourself a WhatsApp message from another phone to the PS number. When it lands here, you are linked.", live: "message" },
+    { n: 11, text: "Send yourself a WhatsApp message from another phone to the Vogel number. When it lands here, you are linked.", live: "message" },
   ];
 }
 

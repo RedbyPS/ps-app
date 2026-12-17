@@ -359,7 +359,7 @@ export function PicCard({ pic, name, anchor, onClose }: { pic: Pic | null; name:
             {x?.cue && <p className="xp-card-cue">{x.cue}</p>}
           </>
         ) : (
-          <p className="xp-card-cue">PS app does not know this one yet, so there is no picture. Pick it from the list when you add it and the picture comes with it.</p>
+          <p className="xp-card-cue">Vogel does not know this one yet, so there is no picture. Pick it from the list when you add it and the picture comes with it.</p>
         )}
       </div>
     </div>

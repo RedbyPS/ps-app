@@ -48,10 +48,10 @@ export function backoffMs(fails: number): number {
 export function problem(code: string, name: string, detail: string): BgProblem {
   const n = name || "a video";
   const text = code === "BG-QUOTA" ? `Your vault is full, so ${n} could not be sent to your phone and other Mac. It plays on this Mac.`
-    : code === "BG-UPLOAD" ? `PS app could not put ${n} in your vault, so your phone and other Mac do not have it yet. It tries again later.`
-    : code === "BG-REMOVE" ? `PS app could not take ${n} out of your vault after it left the folder. It tries again later.`
+    : code === "BG-UPLOAD" ? `Vogel could not put ${n} in your vault, so your phone and other Mac do not have it yet. It tries again later.`
+    : code === "BG-REMOVE" ? `Vogel could not take ${n} out of your vault after it left the folder. It tries again later.`
     : code === "BG-VAULT-MISSING" ? `Part of ${n} is missing from your vault, so a new device cannot download it. Add it again to fix it.`
-    : code === "BG-DOWNLOAD" ? `PS app could not download ${n} from your vault onto this device. It tries again later.`
+    : code === "BG-DOWNLOAD" ? `Vogel could not download ${n} from your vault onto this device. It tries again later.`
     : `Background videos did not sync.`;
   return { code, subject: name, text, detail };
 }

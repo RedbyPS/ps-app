@@ -17,7 +17,7 @@ const demos = {
   "map-blocks": [
     ["In Map, choose Block task time or Add event.", "Map", "Tuesday", "Team check-in", "10:00 to 10:30", "Write the brief", "New block"],
     ["If it overlaps, choose the suggested free time or pick your own.", "Map", "Available at 10:30", "Team check-in", "10:00 to 10:30", "Write the brief", "10:30 to 11:00"],
-    ["Save the block in PS. For an event, you can also choose Google Calendar.", "Map", "Saved in PS", "Team check-in", "10:00 to 10:30", "Write the brief", "10:30 to 11:00"],
+    ["Save the block in Vogel. For an event, you can also choose Google Calendar.", "Map", "Saved in Vogel", "Team check-in", "10:00 to 10:30", "Write the brief", "10:30 to 11:00"],
   ],
   "resume-context": [
     ["Open a task editor and enter the next thing you want to do.", "Edit task", "Draft", "Review designs", "Next step", "Check the mobile mockup", ""],

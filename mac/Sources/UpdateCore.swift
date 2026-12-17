@@ -288,7 +288,7 @@ enum UpdateChannel {
     }
     let raw = try fresh ?? get(base.appendingPathComponent("ps-update.json"), max: 64 << 10)
     let m = try UpdateManifest.open(raw, publicKeys: UpdatePaths.publicKeys)
-    guard UpdateRoute.current.takes(m.channel) else { throw UpdateError("the update note is for another PS build") }
+    guard UpdateRoute.current.takes(m.channel) else { throw UpdateError("the update note is for another Vogel build") }
     let want = files(UpdatePlan.decide(m, myBuild: myBuild, web: web))
     for (file, size, sha) in want {
       let to = dir.appendingPathComponent(file)
@@ -442,9 +442,10 @@ enum PSVersion {
     return (v, keyword(o["keyword"]))
   }
   /// A short release title made of words separated by single spaces.
+  /// Letters in words of one space, each word may end in one full stop (PS 1.91 "Dr. Vogel"), at most 20 characters.
   static func keyword(_ x: Any?) -> String? {
     guard let s = x as? String, s.count <= 20,
-          s.range(of: #"\A[A-Za-z]+(?: [A-Za-z]+)*\z"#, options: .regularExpression) != nil else { return nil }
+          s.range(of: #"\A[A-Za-z]+\.?(?: [A-Za-z]+\.?)*\z"#, options: .regularExpression) != nil else { return nil }
     return s
   }
   /// "1.02" as 102 (0 when it is not like that).
@@ -508,9 +509,9 @@ struct UpdateManifest: Equatable {
       return key.isValidSignature(sig, for: signed)
     }) else { throw UpdateError("the update note's signature is wrong") }
     guard let p = try? JSONSerialization.jsonObject(with: signed) as? [String: Any], (p["format"] as? Int) == 1,
-          let w = p["web"] as? [String: Any], let web = Web(w) else { throw UpdateError("the update note is not one PS app knows") }
+          let w = p["web"] as? [String: Any], let web = Web(w) else { throw UpdateError("the update note is not one Vogel knows") }
     var app: App?
-    if let a = p["app"] as? [String: Any] { guard let x = App(a) else { throw UpdateError("the update note is not one PS app knows") }; app = x }
+    if let a = p["app"] as? [String: Any] { guard let x = App(a) else { throw UpdateError("the update note is not one Vogel knows") }; app = x }
     let version = (p["name"] as? String).flatMap { $0.hasPrefix("V") && PSVersion.hundredths(String($0.dropFirst())) > 0 ? $0 : nil }
     let keyword = version == nil ? nil : PSVersion.keyword(p["keyword"])
     // V1.58: who made it ("V1.59 by Jan · Harmony") and which channel it is for. A "channel" that is there but is not a
@@ -519,7 +520,7 @@ struct UpdateManifest: Equatable {
     let name = version.map { PSVersion.show($0, keyword, by: by) }
     var channel: String?
     if let c = p["channel"] {
-      guard let s = c as? String, s.range(of: #"^[a-z][a-z0-9-]{0,30}$"#, options: .regularExpression) != nil else { throw UpdateError("the update note is not one PS app knows") }
+      guard let s = c as? String, s.range(of: #"^[a-z][a-z0-9-]{0,30}$"#, options: .regularExpression) != nil else { throw UpdateError("the update note is not one Vogel knows") }
       channel = s
     }
     return UpdateManifest(kind: p["kind"] as? String ?? "web", made: p["made"] as? String ?? "", app: app, web: web, name: name,
@@ -720,13 +721,13 @@ enum UpdateFiles {
   /// If `b` does not exist yet, `a` simply moves there.
   static func swap(_ a: URL, _ b: URL) throws {
     if !FileManager.default.fileExists(atPath: b.path) {
-      guard rename(a.path, b.path) == 0 else { throw UpdateError("could not move PS app into place (\(String(cString: strerror(errno))))") }
+      guard rename(a.path, b.path) == 0 else { throw UpdateError("could not move Vogel into place (\(String(cString: strerror(errno))))") }
       return
     }
     guard renamex_np(a.path, b.path, UInt32(RENAME_SWAP)) == 0 else {
       // macOS's App Management protection says no: the developer allows PS once in System Settings.
-      if errno == EPERM || errno == EACCES { throw UpdateError("macOS did not let PS app replace itself. Turn PS app on in System Settings > Privacy & Security > App Management, then try again") }
-      throw UpdateError("could not swap PS app (\(String(cString: strerror(errno))))")
+      if errno == EPERM || errno == EACCES { throw UpdateError("macOS did not let Vogel replace itself. Turn Vogel on in System Settings > Privacy & Security > App Management, then try again") }
+      throw UpdateError("could not swap Vogel (\(String(cString: strerror(errno))))")
     }
   }
   static func sameVolume(_ a: URL, _ b: URL) -> Bool {

@@ -127,6 +127,6 @@ ok("never over a protected app", !AEOpen.auto(audioOnly: true, fileMatches: true
 ok("never for some other file", !AEOpen.auto(audioOnly: true, fileMatches: false, deliberate: true, privateOn: false, protectedFront: false))
 ok("every saved audio take is kept for Edit later; a video take is not", AEOpen.remember(audioOnly: true, fileMatches: true) && !AEOpen.remember(audioOnly: false, fileMatches: true))
 
-ok("words: round 3 draft for a taken name, exactly, and only for that", AEWords.failExists == "Pick a new name. PS saves edits as a new file and never replaces one that is already there. Your edits are still here." && AEWords.failure(.exists) == AEWords.failExists && AEWords.failure(.other("volume")) == AEWords.failOther && AEWords.all.contains(AEWords.failExists))
+ok("words: round 3 draft for a taken name, exactly, and only for that", AEWords.failExists == "Pick a new name. Vogel saves edits as a new file and never replaces one that is already there. Your edits are still here." && AEWords.failure(.exists) == AEWords.failExists && AEWords.failure(.other("volume")) == AEWords.failOther && AEWords.all.contains(AEWords.failExists))
 print(bad == 0 ? "\(n) of \(n) passed" : "\(bad) of \(n) FAILED")
 exit(bad == 0 ? 0 : 1)

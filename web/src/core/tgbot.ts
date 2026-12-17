@@ -146,8 +146,8 @@ export function undoneText(titles: string[]): string {
 export function notTaskText(prefix: string): string {
   return prefix ? `Not added. Start a task with ${prefix}, like: ${prefix} Email QLA P1` : "Not added.";
 }
-export const LINKED_TEXT = "Linked to PS app. Send me a task, like: ";
-export const TEST_TEXT = "PS app test: your bot works. Tasks you send here go on your PS app list.";
+export const LINKED_TEXT = "Linked to Vogel. Send me a task, like: ";
+export const TEST_TEXT = "Vogel test: your bot works. Tasks you send here go on your Vogel list.";
 
 /** The short cheat sheet in Settings and the bot's /help. */
 export function cheatSheet(prefix: string): { say: string; does: string }[] {

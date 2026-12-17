@@ -19,6 +19,10 @@ import WebKit
 //  - Esc or a click: the scene fades at once and the island comes back (signed out: the Sign in window).
 // The logo reveal: the same window, the scene from card 4 of the demo, then it fades away. The real island is there all
 // along (the bolts come out of it); at the end the page lights a neon edge round it.
+// PS 1.91 Dr. Vogel (ui/vogel.html): the same window and the same hand off, with three differences. The window is ordered
+// in only once the page has drawn its first frame ({type:"shown"}), so a page that cannot load never leaves anything on
+// screen. Each step has a short wait (CakeCore.vogelWait): past it the scene is taken away and the start goes on. The developer's
+// logo is read off the main thread and given to the page as a data URL (the page reads its pixels to lift the paper off).
 final class CakePanel: NSPanel {
   override var canBecomeKey: Bool { false }
   override var canBecomeMain: Bool { false }
@@ -47,6 +51,8 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private var successfulUpdate = false
   private var skipping = false
   private var liquidAim: CakeCore.LiquidAim?
+  private var vogelGuard: DispatchWorkItem?
+  private var vogelQuiet = false
   private static let snowstormWeatherKey = "cake.snowstorm.weather"
   /// Run when the boot animation is over (main.swift: the "PS is active" pop-up of every start).
   private var after: (() -> Void)?
@@ -138,6 +144,13 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         o["seconds"] = CakeCore.seconds(s, afterUpdate: successfulUpdate, quiet: quiet)
         if let orb = Orbit.shared.launchLook().page(screen: sc.frame) { o["orb"] = orb }
       }
+      if s == .vogel {
+        // The names from the running copy: its own name (AppName), the release name and the version (PSVersion.name).
+        vogelQuiet = nebulaQuiet()
+        o["quiet"] = vogelQuiet
+        o["app"] = AppName.current
+        o["version"] = HatchCore.versionText(PSVersion.name)
+      }
       if s == .stardust, let url = Bundle.main.url(forResource: "hatch-icon", withExtension: "png"),
          let data = try? Data(contentsOf: url) {
         o["iconData"] = "data:image/png;base64," + data.base64EncodedString()
@@ -145,12 +158,13 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     case .reveal: o["mode"] = "reveal"
     }
     call("play", o)
-    present()
+    if k == .boot(.vogel) { guardVogel(.loading) } else { present() }
     startEsc()
     safety?.cancel()
     let w = DispatchWorkItem { [weak self] in if self?.playing == true { psLog("PS cake: the scene reached its longest, ended"); self?.end() } }
     safety = w
     DispatchQueue.main.asyncAfter(deadline: .now() + CakeCore.maxSeconds(k), execute: w)
+    if k == .boot(.vogel) { sendVogelLogo() }   // last: a missing logo ends the scene at once, with nothing left set up
   }
 
   /// 1Password or Signal came to the front or went (main.swift Protected.onChange): never over them, the scene ends at once.
@@ -201,6 +215,7 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   }
 
   private func built() {
+    guardVogel(nil)   // PS 1.91: the page asked; the wait for PS to be ready is bounded by holdMax (CakeCore.ending)
     whenReady { [weak self] e in
       guard let self else { return }
       if self.kind == .boot(.liquid), let aimed = self.liquidAim {
@@ -226,6 +241,7 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
     if kind == .boot(.nebula), let sc = screenNow(), let orb = Orbit.shared.launchLook().page(screen: sc.frame) { a["orb"] = orb }
     call("land", a)
+    guardVogel(.landed)
   }
   /// The scene starts to fade: what comes next comes up under it.
   private func exiting() {
@@ -282,6 +298,7 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let wasBoot: Bool = { if case .boot = kind { return true }; return false }()
     let pending = after; after = nil
     safety?.cancel(); safety = nil
+    vogelGuard?.cancel(); vogelGuard = nil
     waitTimer?.invalidate(); waitTimer = nil; waitSince = nil
     holdTimer?.invalidate(); holdTimer = nil
     stopEsc()
@@ -289,6 +306,7 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     releaseIsland()
     let had = kind != nil
     kind = nil; playing = false; startedAt = nil; ending = nil; fromLaunch = false; successfulUpdate = false; liquidAim = nil; skipping = false
+    vogelQuiet = false
     if had { IslandQueue.shared.finish(Cake.queueId) }
     if wasBoot { pending?() }   // never shown (1Password, a stuck page): the pop-up of every start still comes
     let w = win, v = web
@@ -320,6 +338,8 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       o["from"] = IslandStartCore.approach(hint, screen: sc.frame.size)
     } else if kind == .boot(.nebula) {
       for (k, v) in nebulaAimNow(sc) { o[k] = v }
+    } else if kind == .boot(.vogel) {
+      // The bird never flies to the island: the real island is born at the reveal (land), where it really is.
     } else {
       for (k, v) in aimNow(sc) { o[k] = v }
     }
@@ -385,6 +405,7 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let res = Bundle.main.resourceURL!
     let page: String
     if kind == .boot(.nebula) { page = "nebula.html" }
+    else if kind == .boot(.vogel) { page = "vogel.html" }
     else if case .boot(let scene) = kind, scene.isUpdate { page = "update-scenes.html" }
     else { page = "cake.html" }
     v.loadFileURL(res.appendingPathComponent(page), allowingReadAccessTo: res)
@@ -398,8 +419,42 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private func call(_ fn: String, _ arg: Any? = nil) {
     var a = ""
     if let arg, let d = try? JSONSerialization.data(withJSONObject: arg, options: [.fragmentsAllowed]), let j = String(data: d, encoding: .utf8) { a = j }
-    let js = "window.__cake&&window.__cake.\(fn)(\(a))"
+    send(js: "window.__cake&&window.__cake.\(fn)(\(a))")
+  }
+  private func send(js: String) {
     if ready { web?.evaluateJavaScript(js, completionHandler: nil) } else { waiting.append(js) }
+  }
+
+  // MARK: PS 1.91 Dr. Vogel
+
+  /// The developer's logo (vogel-logo.png, the bytes as supplied), read and encoded on a background queue, then handed to the page.
+  /// Base64 is only letters, digits, + / and =, so it goes into the call as it is. Not there or unreadable: the scene ends.
+  private func sendVogelLogo() {
+    guard let url = Bundle.main.url(forResource: "vogel-logo", withExtension: "png") else {
+      psLog("PS cake: the Vogel logo is missing, ended"); end(); return
+    }
+    let run = startedAt
+    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+      let js = (try? Data(contentsOf: url)).map { "window.__cake&&window.__cake.logo(\"data:image/png;base64,\($0.base64EncodedString())\")" }
+      DispatchQueue.main.async {
+        guard let self, self.playing, self.startedAt == run, self.kind == .boot(.vogel) else { return }
+        guard let js else { psLog("PS cake: the Vogel logo could not be read, ended"); self.end(); return }
+        self.send(js: js)
+      }
+    }
+  }
+  /// The short fallback for each step (CakeCore.vogelWait). Only ever ends the run it was set for.
+  private func guardVogel(_ step: CakeCore.VogelStep?) {
+    vogelGuard?.cancel(); vogelGuard = nil
+    guard let step, playing, kind == .boot(.vogel) else { return }
+    let run = startedAt
+    let w = DispatchWorkItem { [weak self] in
+      guard let self, self.playing, self.startedAt == run else { return }
+      psLog("PS cake: the Vogel page did not answer in time (\(step)), ended")
+      self.end()
+    }
+    vogelGuard = w
+    DispatchQueue.main.asyncAfter(deadline: .now() + CakeCore.vogelWait(step, quiet: vogelQuiet), execute: w)
   }
 
   func userContentController(_ uc: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -415,6 +470,10 @@ final class Cake: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       if kind == .boot(.liquid) { aimLiquid() }
       else if kind == .boot(.nebula) { call("aimed", screenNow().map(nebulaAimNow) ?? [:]) }
       else if let sc = screenNow() { call("aimed", aimNow(sc)) } else { call("aimed", [String: Any]()) }   // PS 1.74
+    case "shown":   // PS 1.91 Dr. Vogel: the first frame is drawn, so the window may come in (never an empty one)
+      guard playing, !skipping, kind == .boot(.vogel) else { return }
+      present()
+      guardVogel(.flying)
     case "built": if playing, !skipping, case .boot = kind { built() }
     case "exit": if playing { exiting() }
     case "done": if playing { end() }

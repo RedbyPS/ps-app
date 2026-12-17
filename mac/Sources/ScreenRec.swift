@@ -70,7 +70,7 @@ final class SRRealCapture: NSObject, SRCaptureAPI, SRAdjustableCapture, SCStream
       guard needScreen else { DispatchQueue.main.async { done(nil) }; return }
       SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true) { content, err in
         self.work.async {
-          guard let content, err == nil else { self.abortStart(err ?? SRError.msg("PS could not list the screens. Is screen recording allowed in System Settings?"), done); return }
+          guard let content, err == nil else { self.abortStart(err ?? SRError.msg("Vogel could not list the screens. Is screen recording allowed in System Settings?"), done); return }
           do { try self.startStream(plan, content: content, micFromStream: micFromStream) } catch { self.abortStart(error, done); return }
           self.stream?.startCapture { e in
             if let e { self.work.async { self.abortStart(e, done) } } else { DispatchQueue.main.async { done(nil) } }
@@ -107,7 +107,7 @@ final class SRRealCapture: NSObject, SRCaptureAPI, SRAdjustableCapture, SCStream
       let v = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: p.codec == .hevc ? AVVideoCodecType.hevc : AVVideoCodecType.h264,
                                                                       AVVideoWidthKey: p.width, AVVideoHeightKey: p.height, AVVideoCompressionPropertiesKey: comp])
       v.expectsMediaDataInRealTime = true
-      guard w.canAdd(v) else { throw SRError.msg("PS could not set up the picture.") }
+      guard w.canAdd(v) else { throw SRError.msg("Vogel could not set up the picture.") }
       w.add(v); video = v
     }
     func audio(_ channels: Int) -> AVAssetWriterInput {
@@ -117,19 +117,19 @@ final class SRRealCapture: NSObject, SRCaptureAPI, SRAdjustableCapture, SCStream
       return a
     }
     // Track order is part of the file's meaning: the first sound track is "Me", the second "Them".
-    if p.micOn { let a = audio(1); guard w.canAdd(a) else { throw SRError.msg("PS could not set up the sound.") }; w.add(a); me = a }
-    if p.computerSound { let a = audio(2); guard w.canAdd(a) else { throw SRError.msg("PS could not set up the sound.") }; w.add(a); them = a }
-    guard w.startWriting() else { throw w.error ?? SRError.msg("PS could not start the file.") }
+    if p.micOn { let a = audio(1); guard w.canAdd(a) else { throw SRError.msg("Vogel could not set up the sound.") }; w.add(a); me = a }
+    if p.computerSound { let a = audio(2); guard w.canAdd(a) else { throw SRError.msg("Vogel could not set up the sound.") }; w.add(a); them = a }
+    guard w.startWriting() else { throw w.error ?? SRError.msg("Vogel could not start the file.") }
     writer = w
   }
 
   private func startMicSession(_ p: SRPlan) -> Error? {
     let dev = p.micUID.flatMap { AVCaptureDevice(uniqueID: $0) } ?? AVCaptureDevice.default(for: .audio)
-    guard let dev, let input = try? AVCaptureDeviceInput(device: dev) else { return SRError.msg("PS could not open the microphone.") }
+    guard let dev, let input = try? AVCaptureDeviceInput(device: dev) else { return SRError.msg("Vogel could not open the microphone.") }
     let s = AVCaptureSession()
     let out = AVCaptureAudioDataOutput()
     out.setSampleBufferDelegate(self, queue: work)
-    guard s.canAddInput(input), s.canAddOutput(out) else { return SRError.msg("PS could not open the microphone.") }
+    guard s.canAddInput(input), s.canAddOutput(out) else { return SRError.msg("Vogel could not open the microphone.") }
     s.addInput(input); s.addOutput(out)
     micSession = s
     DispatchQueue.global(qos: .userInitiated).async { s.startRunning() }
@@ -143,14 +143,14 @@ final class SRRealCapture: NSObject, SRCaptureAPI, SRAdjustableCapture, SCStream
     let out = Set(SRProtect.excludedAppIDs(running: content.applications.map { $0.bundleIdentifier }, chosen: p.excludedApps, own: own))
     let apps = content.applications.filter { out.contains($0.bundleIdentifier) }
     let display = content.displays.first(where: { p.source.kind == "display" && $0.displayID == p.source.id }) ?? content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first
-    guard let display else { throw SRError.msg("PS could not find a screen to record.") }
+    guard let display else { throw SRError.msg("Vogel could not find a screen to record.") }
     let cfg = SCStreamConfiguration()
     var filter: SCContentFilter
     if p.mode == .audioOnly {
       filter = SCContentFilter(display: display, excludingApplications: apps, exceptingWindows: [])
       cfg.width = 16; cfg.height = 16; cfg.minimumFrameInterval = CMTime(value: 1, timescale: 1)   // the picture is thrown away
     } else if p.source.kind == "window", let win = content.windows.first(where: { $0.windowID == p.source.id }), !SRProtect.mayRecordWindow(ownerBundle: win.owningApplication?.bundleIdentifier) {
-      throw SRError.msg("PS cannot record that window. Choose another one.")   // 1Password, Signal or an owner PS cannot check: never recorded
+      throw SRError.msg("Vogel cannot record that window. Choose another one.")   // 1Password, Signal or an owner PS cannot check: never recorded
     } else if p.source.kind == "window", let win = content.windows.first(where: { $0.windowID == p.source.id }), !leave.contains(win.owningApplication?.bundleIdentifier ?? "") {
       filter = SCContentFilter(desktopIndependentWindow: win)
       var w = Double(win.frame.width) * 2, h = Double(win.frame.height) * 2
@@ -453,7 +453,7 @@ final class ScreenRec {
   private func chooseFolder() {
     let p = NSOpenPanel()
     p.canChooseFiles = false; p.canChooseDirectories = true; p.canCreateDirectories = true; p.allowsMultipleSelection = false
-    p.prompt = "Choose folder"; p.message = "Where should PS save your recordings?"
+    p.prompt = "Choose folder"; p.message = "Where should Vogel save your recordings?"
     NSApp.activate(ignoringOtherApps: true)
     guard p.runModal() == .OK, let u = p.url, let data = try? u.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil) else { return }
     defaults.set(data, forKey: bookmarkKey)

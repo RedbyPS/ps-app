@@ -184,7 +184,7 @@ final class RSLinkPanel: NSObject {
     guard !IS_TEST_COPY, !Protected.front else { return }
     let p = panel ?? make(); panel = p
     title.stringValue = "Looking for your other Mac"
-    line.stringValue = "Keep PS open on it, signed in to the same account."
+    line.stringValue = "Keep Vogel open on it, signed in to the same account."
     view.clearCode(); view.looking()
     show(p, focus: true)
     closeLater(60)

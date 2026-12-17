@@ -91,7 +91,7 @@ function DailyRow({ d }: { d: Doc<Todo> }) {
     <div className={`tv-mini${mini.open ? " mini-open" : ""}${mini.all ? " mini-all" : ""}`}>
       <div className="tv-mini-line">
         <label className={d.data.done ? "done" : undefined}>
-          <input type="checkbox" className="check" checked={d.data.done} onChange={() => { playTaskTick(d.id, { undo: d.data.done }); void toggleTodo(d.id); }} />
+          <input type="checkbox" className="check" checked={d.data.done} onChange={() => { playTaskTick(d.id, { undo: d.data.done }); void toggleTodo(d.id, true); }} />
           <span>{d.data.title}</span>
           <ClaudeTick t={d} />
         </label>

@@ -104,7 +104,8 @@ final class Orbit {
   /// Sleep, Lullaby or Sentry cover the screen (main.swift answers: App.sleepUp).
   var coverUp: () -> Bool = { false }
   private var saverUp = false, locked = false
-  /// Stepped aside: 1Password or Signal in front, a cover over the screen, the screen saver, the lock screen.
+  /// Stepped aside: 1Password or Signal in front, a cover over the screen, the screen saver, the lock screen, or (PS 1.90
+  /// follow-up) the island hidden on purpose by its grab line or sent away for a time or a meeting.
   private(set) var blocked = false
   private enum Press { case none, orb, pill(String) }
   private var press = Press.none
@@ -152,6 +153,8 @@ final class Orbit {
     OrbitIsland.onBlobFling = { [weak self] v in self?.blobFling(v) }
     OrbitIsland.onBlobMenu = { [weak self] at in self?.orbMenu(at: at) }
     OrbitIsland.onDockChange = { [weak self] in self?.placeChanged("island") }
+    // PS 1.90 follow-up: the island hidden or back on purpose: the orb steps aside or comes back with it at once
+    OrbitIsland.onHiddenChange = { [weak self] in self?.islandHiddenChanged() }
 
     let nc = NotificationCenter.default, ws = NSWorkspace.shared.notificationCenter, dn = DistributedNotificationCenter.default()
     nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.placeChanged("screens changed") }
@@ -253,15 +256,20 @@ final class Orbit {
   /// Tucked in, with no island to be in (switched off, sent away, hidden over a full screen app): the orb stays out as a
   /// free orb meanwhile, and goes back in when the island is back. An island that is only late (PS just started, a card
   /// taking its place for a moment) is waited for a few seconds first.
+  /// PS 1.90 follow-up: hidden ON PURPOSE (OrbIslandHide) is not waited for and never parks the orb out: the orb only
+  /// steps aside (blocked), docked or free, and is back as it was when the island is.
   private var awayWait: DispatchWorkItem?
   private func islandCheck() {
     guard let e = engine else { return }
-    let away = OrbitIsland.dockRect() == nil
+    let gone = OrbIslandHide.gone(dockPresent: OrbitIsland.dockRect() != nil, hiddenByUser: OrbitIsland.hiddenByUser())
     awayWait?.cancel(); awayWait = nil
-    if !away { e.islandAway(false, now: now); releaseFeed(); kick(); return }
-    guard e.docked else { releaseFeed(); return }
+    switch OrbIslandHide.step(gone, docked: e.docked) {
+    case .back: e.islandAway(false, now: now); releaseFeed(); kick(); return
+    case .stayHidden, .none: releaseFeed(); return
+    case .wait: break
+    }
     let w = DispatchWorkItem { [weak self] in
-      guard let self, let e = self.engine, OrbitIsland.dockRect() == nil else { return }
+      guard let self, let e = self.engine, OrbitIsland.dockRect() == nil, !OrbitIsland.hiddenByUser() else { return }
       e.zones = self.zones()
       e.islandAway(true, now: self.now)
       self.releaseFeed()
@@ -273,7 +281,16 @@ final class Orbit {
 
   // MARK: - when it steps aside
 
-  private func isBlocked() -> Bool { Protected.front || coverUp() || saverUp || locked }
+  /// The privacy reasons: 1Password or Signal, a cover over the screen, the screen saver, the lock screen.
+  private var privacyBlocked: Bool { Protected.front || coverUp() || saverUp || locked }
+  /// PS 1.90 follow-up: also while the island is hidden on purpose (OrbIslandHide.blocked).
+  private func isBlocked() -> Bool { OrbIslandHide.blocked(privacy: privacyBlocked, hiddenByUser: OrbitIsland.hiddenByUser()) }
+  /// The island hidden on purpose, or back: step aside or come back first, then the dock (no wait, no pop out, no sound).
+  private func islandHiddenChanged() {
+    guard started else { return }
+    contextChanged()
+    islandCheck()
+  }
   /// 1Password or Signal came to the front or went (main.swift's fan out).
   func protectedChanged() { OrbMenu.shared.protectedChanged(); OrbitLaunchCard.shared.protectedChanged(); contextChanged() }
   /// Sleep, Lullaby, Sentry, the screen saver or the lock screen came or went.
@@ -285,7 +302,7 @@ final class Orbit {
     if b {
       hidePanel()
       OrbMenu.shared.close(animated: false)
-      OrbitHistory.shared.close()
+      if OrbIslandHide.closesHistory(privacy: privacyBlocked) { OrbitHistory.shared.close() }   // stays open when only the island was hidden
       OrbToast.shared.hide()
       OrbitIsland.setDockedBlob(false, state: nil)
       if let e = engine, e.holding || e.mode == .drag { e.orbUp(CGPoint(x: e.x, y: e.y), now: now) }

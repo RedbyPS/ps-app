@@ -209,7 +209,7 @@ final class AutoApprove {
     if on {
       let r = i.install()
       lines["claude"] = Self.line(r.claude, name: "Claude Code", on: "On. Claude Code's permission prompts are answered Yes while Auto approve is on. Questions wait for you.")
-      lines["codex"] = Self.line(r.codex, name: "Codex", on: "On. Codex runs PS's hook once you type /hooks in Codex and trust it.")
+      lines["codex"] = Self.line(r.codex, name: "Codex", on: "On. Codex runs Vogel's hook once you type /hooks in Codex and trust it.")
       psLog("PS auto approve: hook line in (claude \(r.claude == .done ? "done" : "not"), codex \(r.codex == .done ? "done" : "not"))")
     } else {
       let notes = i.uninstall()
@@ -221,7 +221,7 @@ final class AutoApprove {
     DispatchQueue.main.async { [weak self] in self?.onChange?() }
   }
   /// PS 1.65: a switch on by its default, no mode running: nothing is written yet.
-  static let waitLine = "PS adds its line when Auto approve turns on and takes it out after."
+  static let waitLine = "Vogel adds its line when Auto approve turns on and takes it out after."
   private static func line(_ o: ApproveInstaller.Outcome, name: String, on: String) -> String {
     switch o { case .done: return on; case .missing: return "\(name) is not on this Mac."; case .refused(let why): return why }
   }
@@ -235,9 +235,9 @@ final class AutoApprove {
       if st != noErr && st != OSStatus(procNotFound) { blocked.append(app.name) }
     }
     let line: String
-    if !AXIsProcessTrusted() { line = "For prompts the hook cannot answer, PS needs Accessibility in System Settings, Privacy and Security." }
-    else if !blocked.isEmpty { line = "To answer prompts in \(blocked.joined(separator: " and ")), allow PS under System Settings, Privacy and Security, Automation." }
-    else { line = "Other prompts: PS reads Terminal and iTerm2 windows, and Warp, VS Code and Cursor where they show their text, and presses Return only on a clear yes or no permission prompt." }
+    if !AXIsProcessTrusted() { line = "For prompts the hook cannot answer, Vogel needs Accessibility in System Settings, Privacy and Security." }
+    else if !blocked.isEmpty { line = "To answer prompts in \(blocked.joined(separator: " and ")), allow Vogel under System Settings, Privacy and Security, Automation." }
+    else { line = "Other prompts: Vogel reads Terminal and iTerm2 windows, and Warp, VS Code and Cursor where they show their text, and presses Return only on a clear yes or no permission prompt." }
     mu.lock(); keysLine = line; mu.unlock()
   }
 

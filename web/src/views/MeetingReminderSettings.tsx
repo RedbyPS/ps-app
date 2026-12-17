@@ -112,7 +112,7 @@ export function MeetingReminderSettings() {
       </select></label>
       {PS && <>
         <p>If Mac output is muted or at zero, the idle alarm raises it to about 50% and unmutes it. An unmuted output above zero rings at full volume.
-          Your original volume and mute state return when the alarm ends. The alarm stays silent if PS is muted, meeting reminder sounds are off, or Heads-up volume is 0%.</p>
+          Your original volume and mute state return when the alarm ends. The alarm stays silent if Vogel is muted, meeting reminder sounds are off, or Heads-up volume is 0%.</p>
         <label>Minutes without input before the Mac is idle <select value={timing.idleMinutes}
           onChange={(e) => void taskMapActions.looks({ meetingIdleMinutes: Number(e.target.value) })}>
           {MEETING_IDLE_CHOICES.map((n) => <option key={n} value={n}>{n} min</option>)}

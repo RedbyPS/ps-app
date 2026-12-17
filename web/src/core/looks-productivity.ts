@@ -34,7 +34,7 @@ export const PRODUCTIVITY: LookSpec[] = [
     fg: "#F2F4F7", base: "#0E1013", surface: "#161A1F", acc: "#CC79A7", accText: "#E08CC0",
     ok: "#2EC4A0", warn: "#F0C419", bad: "#F07A2E", info: "#56B4E9", prio: ["#F07A2E", "#F0C419", "#56B4E9", "#AEB5C0"],
     font: "atkinson", mono: "atkinson", density: "comfortable", opaque: 0.96, swatch: ["#0E1013", "#E08CC0", "#F0C419"] },
-  { id: "tuned", group: "productivity", label: "PS Purple Tuned", note: "Today's PS app with every contrast problem fixed: brighter purple text, a deeper button purple, clearer muted text.",
+  { id: "tuned", group: "productivity", label: "PS Purple Tuned", note: "Today's Vogel with every contrast problem fixed: brighter purple text, a deeper button purple, clearer muted text.",
     fg: "#F3EEF8", base: "#150F1C", surface: "#1D1626", acc: "#7C3AED", accText: "#B79CFF",
     ok: "#5FD6A0", warn: "#FFC970", bad: "#FF8A8A", info: "#7CC4FF", prio: ["#FF7A90", "#FFB65C", "#7CC4FF", "#A99DBA"],
     font: "inter", density: "comfortable", opaque: 0.94, swatch: ["#150F1C", "#B79CFF", "#F3EEF8"] },

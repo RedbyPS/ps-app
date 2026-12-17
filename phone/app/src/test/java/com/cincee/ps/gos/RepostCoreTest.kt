@@ -42,7 +42,13 @@ class RepostCoreTest {
 
     @Test fun theLauncherIconHasItsOwnNames() {
         val m = src("AndroidManifest.xml")
-        assertTrue(m.contains("android:icon=\"@mipmap/ic_cake\"") && m.contains("android:roundIcon=\"@mipmap/ic_cake\""))
+        // 1.91 Vogel: the launcher is the developer's logo under new names (ic_vogel); the Cake files and the splash stay as they were.
+        assertTrue(m.contains("android:icon=\"@mipmap/ic_vogel\"") && m.contains("android:roundIcon=\"@mipmap/ic_vogel\""))
+        val v = src("res/mipmap-anydpi/ic_vogel.xml")
+        assertTrue(v.contains("@color/ic_cake_back") && v.contains("@drawable/ic_vogel_front"))
+        assertTrue(src("res/drawable/ic_vogel_front.xml").contains("@mipmap/ic_vogel_logo"))
+        for (d in listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"))
+            assertTrue("$d vogel", File("src/main/res/mipmap-$d/ic_vogel_logo.png").isFile)
         assertTrue(src("res/values/themes.xml").contains("@mipmap/ic_cake_front"))
         val a = src("res/mipmap-anydpi/ic_cake.xml")
         assertTrue(a.contains("@color/ic_cake_back") && a.contains("@mipmap/ic_cake_front") && a.contains("@mipmap/ic_cake_mono"))

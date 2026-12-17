@@ -170,7 +170,7 @@ export async function cardChecks(rec: SquadRec, m: { id: string; sign_pub: strin
 export function sayAuto(status: number, word: string): { problem: "full" | "removed" | "error"; text: string } {
   if (status === 403 && /removed/.test(word)) return { problem: "removed", text: `The admin took you out of ${THE_SQUAD}.` };
   if (status === 409 && /full/.test(word)) return { problem: "full", text: `${THE_SQUAD} is full (200 people).` };
-  if (status === 429) return { problem: "error", text: "Lots of people are joining right now. PS app tries again by itself in a while." };
+  if (status === 429) return { problem: "error", text: "Lots of people are joining right now. Vogel tries again by itself in a while." };
   if (status === 401 && /clock/.test(word)) return { problem: "error", text: "This device's clock is off. Set the date and time to automatic and try again." };
   if (status >= 500) return { problem: "error", text: `The ${THE_SQUAD} server had a problem. Try again in a moment.` };
   return { problem: "error", text: `${THE_SQUAD} could not be reached. Try again in a moment.` };

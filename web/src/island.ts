@@ -296,7 +296,7 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
   // (gos/PhoneIsland.tsx playTaskTick), so one tick is heard once.
   if (m.action === "tick" && canTick(shown, d.id, d.data)) {
     lastTick = { id: d.id, at: Date.now(), working: workingIdsOf(settingsData(s)) };
-    void toggleTodo(d.id);
+    void toggleTodo(d.id, true);   // PS 1.91: a click on the island (core/intelrec.ts)
   } else if (m.action === "untick" && canUndo(lastTick, d.id, d.data, Date.now())) {
     const back = lastTick?.working ?? null;
     lastTick = null;

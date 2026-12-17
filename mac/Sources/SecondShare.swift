@@ -83,7 +83,7 @@ enum SecondShare {
     guard let p = inside(root, path), p != SafePath.real(root.path) else { return .failure(SecondRefusal(why: "Not in a shared folder")) }
     guard let a = try? FileManager.default.attributesOfItem(atPath: p) else { return .failure(SecondRefusal(why: "No such file")) }
     if a[.type] as? FileAttributeType == .typeDirectory {
-      return folders ? .success(p) : .failure(SecondRefusal(why: "Folders need PS app updated on this Mac"))
+      return folders ? .success(p) : .failure(SecondRefusal(why: "Folders need Vogel updated on this Mac"))
     }
     guard a[.type] as? FileAttributeType == .typeRegular else { return .failure(SecondRefusal(why: "No such file")) }
     guard ((a[.size] as? Int) ?? 0) <= max else { return .failure(SecondRefusal(why: max > SecondLanding.maxFile ? "Over 1 GB" : "Over 50 MB")) }

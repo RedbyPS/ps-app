@@ -248,7 +248,7 @@ function withTimes(d: { kind: string; ws: string | null; data: unknown }): unkno
 }
 /** Export my data: the encrypted file's text and a name for it. */
 export async function exportBackup(pass: string): Promise<{ text: string; name: string; count: number }> {
-  if (vaultStore.get().status !== "unlocked") throw new Error("Open PS first.");
+  if (vaultStore.get().status !== "unlocked") throw new Error("Open Vogel first.");
   const recs = allRecords();
   const text = await makeBackup(recs, pass, { name: view.head?.name ?? "", made: typeof __PS_VERSION__ === "object" ? __PS_VERSION__.name : undefined });   // review fix 2: which PS wrote it
   if (vaultStore.get().local) await updateHead(localKv, (x) => ({ ...x, exportedAt: new Date().toISOString() })).catch(() => {});
@@ -276,7 +276,7 @@ export function saveTextFile(text: string, name: string) {
  *  only into its own account, and PS is told it may put the file in the Trash only once every record of it is on this
  *  device and went up, or is one the server has. */
 export async function importBackup(text: string, pass: string, carry?: string, carrySid?: string): Promise<{ added: number; same: number; kept: number; skipped: number }> {
-  if (vaultStore.get().status !== "unlocked") throw new Error("Open PS first.");
+  if (vaultStore.get().status !== "unlocked") throw new Error("Open Vogel first.");
   // keep189 (Astra r5 7): a found file offered to another unlock: nothing is done here.
   if (carry !== undefined && (!carrySid || carrySid !== unlockToken())) return { added: 0, same: 0, kept: 0, skipped: 0 };
   const sid = unlockToken(), opened = vaultStore.get();

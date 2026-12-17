@@ -161,7 +161,7 @@ struct Outbox: Codable, Equatable {
   mutating func afterRestart(now: Double) {
     for i in jobs.indices where jobs[i].state == .sending {
       jobs[i].state = .failed; jobs[i].doneAt = now
-      jobs[i].error = "PS app stopped while sending. Look in your Sent folder before you send it again."
+      jobs[i].error = "Vogel stopped while sending. Look in your Sent folder before you send it again."
     }
     // An Undo window that ran out while PS was not running: it was the developer's Send, so it goes now (within lateLimit).
     for i in jobs.indices where jobs[i].state == .queued && jobs[i].undo { jobs[i].undo = false }
@@ -314,12 +314,12 @@ final class GmailSender {
       switch t {
       case .failure(let e): done(.failed(e.text, retry: e.retry))
       case .success(let tok):
-        guard let tid = j.threadId, let url = MailEndpoints.gmailThread(tid) else { done(.failed("PS app does not know the Gmail thread.", retry: false)); return }
+        guard let tid = j.threadId, let url = MailEndpoints.gmailThread(tid) else { done(.failed("Vogel does not know the Gmail thread.", retry: false)); return }
         var r = URLRequest(url: url); r.httpMethod = "GET"; r.setValue("Bearer \(tok)", forHTTPHeaderField: "Authorization")
         http.send(r) { [self] st, body, err in
           if let err { done(.failed(err, retry: true)); return }
           guard st == 200, let b = body, let json = (try? JSONSerialization.jsonObject(with: b)) as? [String: Any] else {
-            done(.failed(st == 404 ? "Gmail cannot find this thread in \(j.account)." : st == 401 || st == 403 ? "Gmail said no (sign in again in Settings, Reply from PS app)." : "Gmail did not answer (\(st)).",
+            done(.failed(st == 404 ? "Gmail cannot find this thread in \(j.account)." : st == 401 || st == 403 ? "Gmail said no (sign in again in Settings, Reply from Vogel)." : "Gmail did not answer (\(st)).",
                          retry: st >= 500 || st == 429)); return
           }
           let th = MailThreading.pick(MailThreading.headers(fromThread: json), own: j.account, alsoOwn: j.replyFrom)
@@ -330,7 +330,7 @@ final class GmailSender {
           func attempt(_ from: String) {
             let mime = MailMime.build(from: from, fromName: fromName(j.account), to: j.to, toName: j.toName, subject: j.subject, text: j.text, html: j.html,
                                       inReplyTo: th.inReplyTo, references: th.references, date: now(), boundary: "ps-\(j.id.prefix(24))")
-            guard let payload = try? JSONSerialization.data(withJSONObject: ["raw": MailMime.base64url(Data(mime.utf8)), "threadId": tid]) else { done(.failed("PS app could not build the email.", retry: false)); return }
+            guard let payload = try? JSONSerialization.data(withJSONObject: ["raw": MailMime.base64url(Data(mime.utf8)), "threadId": tid]) else { done(.failed("Vogel could not build the email.", retry: false)); return }
             var s = URLRequest(url: MailEndpoints.gmailSend); s.httpMethod = "POST"; s.httpBody = payload
             s.setValue("Bearer \(tok)", forHTTPHeaderField: "Authorization"); s.setValue("application/json", forHTTPHeaderField: "Content-Type")
             http.send(s) { st2, body2, err2 in
@@ -340,7 +340,7 @@ final class GmailSender {
                 done(.sent(id)); return
               }
               if st2 == 400 && from != j.account { done(.failed("Gmail would not send from \(from). Add it in Gmail, Settings, Accounts and Import, Send mail as, then try again.", retry: false)); return }
-              done(.failed(st2 == 401 || st2 == 403 ? "Gmail said no (sign in again in Settings, Reply from PS app)." : st2 == 400 ? "Gmail refused this email." : "Gmail did not take it (\(st2)).",
+              done(.failed(st2 == 401 || st2 == 403 ? "Gmail said no (sign in again in Settings, Reply from Vogel)." : st2 == 400 ? "Gmail refused this email." : "Gmail did not take it (\(st2)).",
                            retry: st2 >= 500 || st2 == 429))
             }
           }
@@ -364,8 +364,8 @@ final class InstantlySender {
     ["eaccount": j.account, "reply_to_uuid": j.emailId ?? "", "subject": j.subject, "body": ["text": j.text, "html": j.html]]
   }
   func send(_ j: OutJob, _ done: @escaping (SendResult) -> Void) {
-    guard let k = key(), !k.isEmpty else { done(.failed("Add your Instantly API key in Settings, Reply from PS app.", retry: false)); return }
-    guard j.emailId != nil, let body = try? JSONSerialization.data(withJSONObject: Self.payload(j)) else { done(.failed("PS app does not know which Instantly email this answers.", retry: false)); return }
+    guard let k = key(), !k.isEmpty else { done(.failed("Add your Instantly API key in Settings, Reply from Vogel.", retry: false)); return }
+    guard j.emailId != nil, let body = try? JSONSerialization.data(withJSONObject: Self.payload(j)) else { done(.failed("Vogel does not know which Instantly email this answers.", retry: false)); return }
     var r = URLRequest(url: MailEndpoints.instantlyReply); r.httpMethod = "POST"; r.httpBody = body
     r.setValue("Bearer \(k)", forHTTPHeaderField: "Authorization"); r.setValue("application/json", forHTTPHeaderField: "Content-Type")
     http.send(r) { st, b, err in

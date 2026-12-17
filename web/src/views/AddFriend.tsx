@@ -91,13 +91,13 @@ export function AddFriendPanel() {
   return (
     <div className="af" data-kind={v?.kind ?? "busy"}>
       <div className={`af-qr${url ? "" : " wait"}`}>
-        {url ? <QrCode text={url} label={v?.kind === "none" ? "QR code: get PS" : "QR code: add a friend to G Squad"} /> : <span className="af-spin" aria-label="Making a code" />}
+        {url ? <QrCode text={url} label={v?.kind === "none" ? "QR code: get Vogel" : "QR code: add a friend to G Squad"} /> : <span className="af-spin" aria-label="Making a code" />}
       </div>
       <div className="af-say" role="status" aria-live="polite">
         {!v || v.kind === "busy" ? <><b>Making a code</b><span>One moment.</span></>
-          : v.kind === "join" ? <><b>Scan with any phone camera</b><span>They open PS in the browser and join {squad} straight away.</span></>
-          : v.kind === "ask" ? <><b>Scan with any phone camera</b><span>They open PS in the browser and ask to join {squad}. The admin lets them in.</span></>
-          : v.kind === "none" ? <><b>This code gets them PS app</b><span>{v.why === "private"
+          : v.kind === "join" ? <><b>Scan with any phone camera</b><span>They open Vogel in the browser and join {squad} straight away.</span></>
+          : v.kind === "ask" ? <><b>Scan with any phone camera</b><span>They open Vogel in the browser and ask to join {squad}. The admin lets them in.</span></>
+          : v.kind === "none" ? <><b>This code gets them Vogel</b><span>{v.why === "private"
             ? "Only your squad's admin can add people with a code. Ask your admin to show theirs."
             : "You are not in a G Squad yet. Join or start one, then this code adds people to it."}</span></>
           : <><b>No code right now</b><span>{v.message}</span></>}
@@ -147,14 +147,14 @@ export function FriendLanding({ onSignIn }: { onSignIn: () => void }) {
       <h1>This code has run out</h1>
       <p>Ask for a new one: it works for 24 hours.</p>
       <GetApp />
-      <button type="button" className="af-link" onClick={() => { dropFriendLink(); onSignIn(); }}>Sign in to PS app</button>
+      <button type="button" className="af-link" onClick={() => { dropFriendLink(); onSignIn(); }}>Sign in to Vogel</button>
     </div></main>
   );
   const go = async () => {
     const n = name.replace(/\s+/g, " ").trim();
     if (!n || !start || busy) return;
     setBusy(true); setErr(null);
-    try { await start(n); } catch { setErr("PS app could not start. Try again."); setBusy(false); }
+    try { await start(n); } catch { setErr("Vogel could not start. Try again."); setBusy(false); }
     // The vault is open now: FriendJoinCard takes it from here.
   };
   return (
@@ -168,11 +168,11 @@ export function FriendLanding({ onSignIn }: { onSignIn: () => void }) {
             <button type="submit" className="gs-go" disabled={!name.trim() || busy}>{busy ? "Starting..." : "Join"}</button>
           </form>
           {err && <p className="af-err" role="alert">{err}</p>}
-          <button type="button" className="af-link" onClick={onSignIn}>I already use PS app: sign in</button>
+          <button type="button" className="af-link" onClick={onSignIn}>I already use Vogel: sign in</button>
         </> : <>
-          <p>Already use PS app? Sign in and you join straight away.</p>
-          <button type="button" className="gs-go" onClick={onSignIn}>Sign in to PS app</button>
-          <p>New to PS app? Get the app first, then scan the code again.</p>
+          <p>Already use Vogel? Sign in and you join straight away.</p>
+          <button type="button" className="gs-go" onClick={onSignIn}>Sign in to Vogel</button>
+          <p>New to Vogel? Get the app first, then scan the code again.</p>
         </>}
         <GetApp />
         <p className="gsl-small">The key in this link stays on your device. It is never sent to any server.</p>
@@ -220,8 +220,8 @@ export function FriendJoinCard() {
         <button type="submit" className="gs-go" disabled={!name.trim()}>Join</button>
       </form>
     </>
-    : r.state === "in" ? <><h2>You are in {r.squad}</h2><p>Your squad sees you now. Get PS app on your Mac or phone to keep it with you.</p><GetApp /></>
-    : r.state === "asked" ? <><h2>You asked to join {r.squad}</h2><p>The admin lets you in. Get PS app on your Mac or phone meanwhile.</p><GetApp /></>
+    : r.state === "in" ? <><h2>You are in {r.squad}</h2><p>Your squad sees you now. Get Vogel on your Mac or phone to keep it with you.</p><GetApp /></>
+    : r.state === "asked" ? <><h2>You asked to join {r.squad}</h2><p>The admin lets you in. Get Vogel on your Mac or phone meanwhile.</p><GetApp /></>
     : r.state === "already" ? <><h2>You are already in a G Squad</h2><p>Leave it first (G Squad, Members, Leave the squad), then scan a new code.</p></>
     : r.state === "expired" ? <><h2>This code has run out</h2><p>Ask for a new one: it works for 24 hours.</p></>
     : r.state === "none" ? null

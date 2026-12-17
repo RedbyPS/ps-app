@@ -11,7 +11,7 @@ export function GSquadLink() {
       <div className="gsl-card">
         <h1>You are invited to The G Squad</h1>
         {whole ? <>
-          <p>Open PS app and sign in, then open G Squad to join. On a Mac, hold Tab and click G Squad at the top right of your list. On a phone, open the menu at the top left.</p>
+          <p>Open Vogel and sign in, then open G Squad to join. On a Mac, hold Tab and click G Squad at the top right of your list. On a phone, open the menu at the top left.</p>
           <p className="gsl-small">The key in this link stays on your devices: it is never sent to any server.</p>
         </> : <p>This link is not complete. Ask the person who sent it for a new one.</p>}
       </div>

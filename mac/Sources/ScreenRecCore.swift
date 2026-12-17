@@ -229,7 +229,7 @@ enum SRFallbackReason: String, Equatable { case missing, notWritable, nearlyFull
   var words: String {
     switch self {
     case .missing: return "Your recordings folder is not there (is the drive plugged in?). Saving to the default folder instead."
-    case .notWritable: return "PS cannot save to your recordings folder. Saving to the default folder instead."
+    case .notWritable: return "Vogel cannot save to your recordings folder. Saving to the default folder instead."
     case .nearlyFull: return "Your recordings folder is nearly full. Saving to the default folder instead."
     }
   }
@@ -330,7 +330,7 @@ enum SRRefusal: Equatable { case off, busy, notRecording, permission(String), pr
   var words: String? {
     switch self {
     case .off, .busy, .notRecording: return nil
-    case .permission(let w): return w == "mic" ? "PS cannot use the microphone yet. Allow it in System Settings, Privacy, Microphone." : "PS cannot see the screen yet. Allow it in System Settings, Privacy, Screen Recording."
+    case .permission(let w): return w == "mic" ? "Vogel cannot use the microphone yet. Allow it in System Settings, Privacy, Microphone." : "Vogel cannot see the screen yet. Allow it in System Settings, Privacy, Screen Recording."
     case .problem(let p): return p
     case .noRoom: return "There is not enough room to record. Free some space and try again."
     case .failed(let m): return m

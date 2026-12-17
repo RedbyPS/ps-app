@@ -17,36 +17,61 @@
 // the first friends, "To Do List - by Cincee.app" from the V1.36 public install) are NOT moved (a new path would
 // cost every Mac a new Little Snitch prompt and a new approval for the restart helper): they keep their folder
 // and are called "PS app" by the app. A name a person picked themselves is kept as typed.
+//
+// 1.91 (the developer, Vogel): the app is called "Vogel" for everyone. "PS app" joins the names older versions gave the
+// folder by themselves, so PS.app, "PS app.app" and "To Do List - by Cincee.app" all read as Vogel and are never
+// moved on disk (same reasons as V1.49). A fresh install lands as "Vogel.app" unless the person types a name. The
+// identities above (bundle id, executable, URL scheme, Keychain labels, defaults domain, log folder) do not change.
 // Pure Foundation (plus Protected's name check), so tests/appname-test.swift builds it on its own.
 import Foundation
 
 enum AppName {
-  /// What the app is called for everyone unless they rename it (V1.49).
-  static let defaultName = "PS app"
-  /// What a fresh install is called (V1.49: the same for private and public builds).
+  /// What the app is called for everyone unless they rename it (1.91; "PS app" from V1.49).
+  static let defaultName = "Vogel"
+  /// What a fresh install is called (the same for private and public builds).
   static let publicDefault = defaultName
-  /// Folder names older versions gave the app on their own (not a choice a person made): both read as "PS app".
-  static let legacyDefaults = ["PS", "To Do List - by Cincee"]
+  /// Folder names older versions gave the app on their own (not a choice a person made): all read as Vogel.
+  static let legacyDefaults = ["PS", "PS app", "To Do List - by Cincee"]
   static func isLegacyDefault(_ folderName: String) -> Bool { legacyDefaults.contains { $0.caseInsensitiveCompare(folderName) == .orderedSame } }
-  /// For the few short phrases that keep the short name ("Protected by PS"): "PS" while the app has its default
-  /// name, else the name the person gave it.
-  static var brief: String { current == defaultName ? "PS" : current }
+  /// For the few short phrases ("Protected by Vogel"): 1.91 follows the default name, which is short already,
+  /// else the name the person gave it. (Before 1.91 it said "PS" while the app had its default name.)
+  static var brief: String { current }
   static let maxLength = 60
   static let bundleID = "com.cincee.ps"
 
   /// The name this copy runs under: its own folder name without ".app" (read once; a rename relaunches).
   static let current: String = name(of: Bundle.main.bundleURL)
   /// `current` as a JS string literal, for the pages (window.__psAppName, main.swift config()).
-  static var pageJS: String {
-    (try? JSONSerialization.data(withJSONObject: [current])).flatMap { String(data: $0, encoding: .utf8) }.map { String($0.dropFirst().dropLast()) } ?? "\"PS app\""
+  static var pageJS: String { js(current) }
+  /// `listed` as a JS string literal (window.__psListName, main.swift config()).
+  static var listPageJS: String { js(listed) }
+  static func js(_ s: String) -> String {
+    (try? JSONSerialization.data(withJSONObject: [s])).flatMap { String(data: $0, encoding: .utf8) }.map { String($0.dropFirst().dropLast()) } ?? "\"Vogel\""
   }
+
+  // MARK: the name macOS lists (1.91)
+  // System Settings' Privacy & Security panes name an app as Finder does (its SecurityPrivacyExtension reads
+  // NSURLLocalizedNameKey and displayNameAtPath:). That name is the folder's own name, except for a folder named as
+  // Info.plist's CFBundleDisplayName ("PS", any capitals): that one shows the localized name from InfoPlist.strings
+  // ("Vogel"). Measured on throwaway bundles with FileManager.displayName and NSURLLocalizedNameKey (vogel-report.md):
+  // PS.app and ps.app show Vogel, "PS app.app" shows PS app, Vogel.app shows Vogel, My Tasks.app shows My Tasks.
+
+  /// Info.plist's CFBundleName and CFBundleDisplayName: an identity, never changed (the PS.app folder matches it).
+  static let builtInName = "PS"
+  /// What macOS lists this copy as in Privacy & Security, Login Items and Finder (folder name rule above).
+  static func listName(of bundle: URL) -> String {
+    guard let n = folderName(of: bundle) else { return defaultName }
+    return n.caseInsensitiveCompare(builtInName) == .orderedSame ? defaultName : n
+  }
+  /// What macOS lists the running copy as.
+  static let listed: String = listName(of: Bundle.main.bundleURL)
   /// The folder's own name on disk without ".app" (nil when it is not an app folder).
   static func folderName(of bundle: URL) -> String? {
     let n = bundle.deletingPathExtension().lastPathComponent
     return bundle.pathExtension.lowercased() == "app" && !n.isEmpty ? n : nil
   }
   /// What that copy is called: its folder's name, except the names older versions gave it by themselves
-  /// ("PS", "To Do List - by Cincee"), which read as "PS app".
+  /// ("PS", "PS app", "To Do List - by Cincee"), which read as Vogel.
   static func name(of bundle: URL) -> String {
     guard let n = folderName(of: bundle), !isLegacyDefault(n) else { return defaultName }
     return n

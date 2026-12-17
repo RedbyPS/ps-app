@@ -112,7 +112,7 @@ enum SRMeetingWords {
   static let offTitle = "Recording is off"
   /// The real place: Settings, the "Screen recording" group, the switch "Record sales meetings and client calls" (web
   /// core/settingsindex.ts and core/screenrec.ts SR_WORDS.on).
-  static let offBody = "Turn it on in PS Settings, Screen recording, Record sales meetings and client calls. Nothing is recorded until you do."
+  static let offBody = "Turn it on in Vogel Settings, Screen recording, Record sales meetings and client calls. Nothing is recorded until you do."
   static let openSettings = "Open recording settings"
   static let openPrivacy = "Open System Settings"
   static let ok = "OK"

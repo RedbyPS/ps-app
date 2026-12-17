@@ -74,7 +74,7 @@ enum SleepSentryRules {
     "batteryOn": "On battery. Sentry mode keeps your Mac awake.",
     "refusedProtected": "Sentry mode did not start: a protected app is in front.",
     "refusedBattery": "Sentry mode did not start: the battery is under your stop level. Plug in first.",
-    "refusedNolock": "Sentry mode did not start: this macOS has no way for PS app to lock it.",
+    "refusedNolock": "Sentry mode did not start: this macOS has no way for Vogel to lock it.",
     "refusedOther": "Sentry mode did not start.",
     // V1.54 (lid-notice-154): the lid row of the pop up before engaging (core/sentry.ts LID_WARN).
     "lidTitle": "Your Mac will sleep when the lid is closed",

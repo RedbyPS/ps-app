@@ -243,7 +243,7 @@ export function clearShareNote() { if (tabList()) { mirror = { ...mirror, note: 
 // "ps-squad-sound-get" {id, reply(file, why?)}: one of them, opened, as a File. On the Mac's Tab list each goes through
 // the main page (it holds the keys); a sound fetched there lands in the Soundboard's "From your squad" first.
 type Done = (text: string, bad: boolean) => void;
-const NOT_HERE = "Sharing in the squad works in PS app on the Mac and the phone.";
+const NOT_HERE = "Sharing in the squad works in Vogel on the Mac and the phone.";
 const viewNow = () => (tabList() ? mirror : view);
 function waitView(ok: (v: ShareView) => boolean, ms: number): Promise<ShareView> {
   return new Promise((res) => {

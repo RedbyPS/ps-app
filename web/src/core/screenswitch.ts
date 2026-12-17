@@ -64,6 +64,6 @@ export const SCREEN_WORDS = {
   switchTip: "Remote screen",
   switchLine: "See and control your other Mac",
   automatic: "Automatic connection",
-  automaticLine: "PS tries a direct connection, then an encrypted relay.",
+  automaticLine: "Vogel tries a direct connection, then an encrypted relay.",
   test: "Test connection",
 };

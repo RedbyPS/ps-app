@@ -187,7 +187,7 @@ export function fromQueue(o: ReplyOut, row: { state: string; error?: string } | 
   return null;
 }
 export const markStale = (o: ReplyOut, now: number): ReplyOut =>
-  ({ ...o, state: "failed", doneAt: new Date(now).toISOString(), error: "No Mac sent it within 6 hours (PS app on a Mac that can send from this account was off). Your words are still in the box." });
+  ({ ...o, state: "failed", doneAt: new Date(now).toISOString(), error: "No Mac sent it within 6 hours (Vogel on a Mac that can send from this account was off). Your words are still in the box." });
 
 // ---------- what the panel shows ----------
 export type RowStatus = { kind: "sending" | "replied" | "failed"; text: string; error?: string };

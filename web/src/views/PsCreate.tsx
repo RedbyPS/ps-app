@@ -30,14 +30,14 @@ export function PsCreateAccount({ busy, onSignIn }: { busy: boolean; onSignIn: (
     e.preventDefault();
     setErr("");
     try {
-      if (!PROJECT_HANDLE) throw new Error("This Supabase project is not set up for PS. Open the PS menu, Supabase Project, and run the setup again.");
+      if (!PROJECT_HANDLE) throw new Error("This Supabase project is not set up for Vogel. Open the Vogel menu, Supabase Project, and run the setup again.");
       if (!passphraseScore(pass).ok) throw new Error("Pick a stronger passphrase. It is the only thing protecting your data.");
       if (pass !== pass2) throw new Error("The two passphrases do not match.");
       await ownerSetup(PROJECT.setupCode || "", PROJECT_HANDLE, pass, (key) => { spent = true; setRecovery(key); psPost({ type: "project:created" }); });
     } catch (e2) {
       const m = (e2 as Error).message || "";
       setErr(/already has an owner/i.test(m) ? "This Supabase project already has an account. Sign in instead."
-        : /setup code/i.test(m) ? "This setup has expired. Open the PS menu, Supabase Project, and run the setup again."
+        : /setup code/i.test(m) ? "This setup has expired. Open the Vogel menu, Supabase Project, and run the setup again."
         : /fetch|network|load failed/i.test(m) ? "Could not reach your Supabase project. Check the internet connection and try again."
         : m || "Something went wrong. Try again.");
     } finally { setPass(""); setPass2(""); }
@@ -45,7 +45,7 @@ export function PsCreateAccount({ busy, onSignIn }: { busy: boolean; onSignIn: (
 
   const eye = <button type="button" className="ps-si-eye" onClick={() => setShow(!show)} aria-label={show ? "Hide passphrase" : "Show passphrase"}><Icon name="eye" size={17} /></button>;
   return (
-    <PsSignInShell title="Create your PS account" sub="All you need is a passphrase. It never leaves this Mac." art="small">
+    <PsSignInShell title="Create your Vogel account" sub="All you need is a passphrase. It never leaves this Mac." art="small">
       <form className="ps-si-form" onSubmit={submit} autoComplete="on">
         <LocalLockPanel look="ps" />
         <label className="ps-si-field"><span>Choose a passphrase</span>
@@ -79,12 +79,12 @@ export function PsProjectSetting() {
     <section className="panel stack" aria-labelledby="ps-proj-h">
       <div className="row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <h2 className="h2" id="ps-proj-h">Supabase project</h2>
-        <span className="pill ink">{PROJECT.custom ? "Your own" : "PS default"}</span>
+        <span className="pill ink">{PROJECT.custom ? "Your own" : "Vogel default"}</span>
       </div>
       <p className="xs muted">
         {PROJECT.custom
           ? `This Mac keeps your encrypted data in your own Supabase project${PROJECT.ref ? ` (${PROJECT.ref})` : ""}. Changing it signs you out of this Mac; your data stays in that project.`
-          : "This Mac uses the PS default server. To keep your data in a Supabase project of your own, change it here."}
+          : "This Mac uses the Vogel default server. To keep your data in a Supabase project of your own, change it here."}
       </p>
       <button type="button" className="btn sm" style={{ justifySelf: "start" }} onClick={() => psPost({ type: "project:setup" })}>Change Supabase project</button>
     </section>
@@ -96,7 +96,7 @@ export function PsProjectLink() {
   if (!PS) return null;
   return (
     <button type="button" className="ps-si-link" onClick={() => psPost({ type: "project:setup" })}>
-      {PROJECT.custom ? "Change Supabase project" : "New to PS? Connect your own Supabase"}
+      {PROJECT.custom ? "Change Supabase project" : "New to Vogel? Connect your own Supabase"}
     </button>
   );
 }

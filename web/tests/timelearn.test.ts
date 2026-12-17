@@ -105,7 +105,7 @@ ok("a learned time drives the island timer and the time up; No time set picked h
 // ---------- the words and the wiring ----------
 ok("the words", () => {
   assert.equal(T.TE_WORDS.learned(7, 40), "Learned from your last 7 times: 40 min");
-  assert.equal(T.TE_WORDS.learnsAfter(3), "PS learns the expected time after 5 times (3 so far)");
+  assert.equal(T.TE_WORDS.learnsAfter(3), "Vogel learns the expected time after 5 times (3 so far)");
   assert.equal(T.outWords([{ m: 1, why: "quick" }, { m: 300, why: "far" }]), "1 min (too quick), 5 h (far from the rest)");
   assert.ok(!/[–—]/.test(JSON.stringify([T.TE_WORDS.learnIt, T.TE_WORDS.leftOut, T.TE_WORDS.quick, T.TE_WORDS.far, T.TE_WORDS.learnedTip, T.TE_WORDS.past, T.TE_WORDS.learned(5, 40), T.TE_WORDS.learnsAfter(1)])));
 });

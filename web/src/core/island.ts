@@ -59,7 +59,7 @@ export const CARD_KINDS: { k: CardKind; label: string; red?: boolean; pop?: bool
   { k: "leads", label: "Lead replies", red: true },
   { k: "meetings", label: "Meetings" },
   { k: "network", label: "Network and VPN" },
-  { k: "mac", label: "Everything else (AirPods, files, PS notices)" },
+  { k: "mac", label: "Everything else (AirPods, files, Vogel notices)" },
   { k: "reminders", label: "Reminders (15 min and task reminders)", pop: true },
   { k: "update", label: "Update card", pop: true },
   { k: "helper", label: "Restart helper alert", pop: true },

@@ -37,7 +37,7 @@ final class TabBlockedModel: ObservableObject {
   enum Phase: Equatable { case blocked, fixed, restored }
   @Published var phase = Phase.blocked
   @Published var visible = false
-  @Published var text = TabBlockedCore.text(.secureInput, holder: .unknown, appName: "PS", pane: "Accessibility")
+  @Published var text = TabBlockedCore.text(.secureInput, holder: .unknown, appName: "Vogel", pane: "Accessibility")
   @Published var holder: TabBlockedHolder? = nil
   @Published var cause = TabBlockedCause.secureInput
   @Published var icon: NSImage?
@@ -49,7 +49,7 @@ final class TabBlockedModel: ObservableObject {
   var act: (String, SafePeekCore.FrontApp?) -> Void = { _, _ in }
   @Published var target: SafePeekCore.FrontApp?
   /// PS 1.90: the restored card's words (phase .restored).
-  @Published var restored = TabBlockedCore.restoredText(app: "this app", appName: "PS")
+  @Published var restored = TabBlockedCore.restoredText(app: "this app", appName: "Vogel")
 }
 
 private let tbPink = Color(red: 0.93, green: 0.31, blue: 0.53)
@@ -622,7 +622,7 @@ final class TabBlocked {
 
   private func fill(_ cause: TabBlockedCause, _ h: (holder: TabBlockedHolder?, icon: NSImage?),
                     target: SafePeekCore.FrontApp?, failure: SafePeekCore.FrontConsent?) {
-    let pane = TabBlockedCore.paneName(macOSMajor: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+    let pane = TabBlockedCore.paneName(ProcessInfo.processInfo.operatingSystemVersion)
     upCause = cause
     upTarget = target
     upFailure = failure

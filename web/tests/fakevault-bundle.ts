@@ -21,7 +21,7 @@ export async function bundle(lines: string[], o: { define?: Record<string, strin
   const vaultShim = join(dir, "vault.ts"), entry = join(dir, "entry.ts"), out = join(dir, "out.mjs");
   const vaultSrc = readFileSync(join(root, "src/core/vault.ts"), "utf8");
   const names = [...vaultSrc.matchAll(/^export (?:async )?(?:function|const|let|class) ([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
-  const mine = new Set(["vaultStore", "doc", "docs", "put", "remove", "removeByHand", "settled", "freshCopy", "serverTime", "NEEDS_SYNC", "sb", "PROJECT", "PROJECT_HANDLE", "BASE", "setMerger"]);
+  const mine = new Set(["vaultStore", "doc", "docs", "put", "remove", "removeByHand", "settled", "freshCopy", "serverTime", "NEEDS_SYNC", "sb", "PROJECT", "PROJECT_HANDLE", "BASE", "setMerger", "unlockToken"]);
   writeFileSync(vaultShim, `
 export const F = { snap: null, subs: new Set(), puts: 0, failPuts: false, failKind: null, beforePut: null, freshCopy: null, hold: null, opts: [], mergers: new Map() };
 export function setMerger(kind, fn) { F.mergers.set(kind, fn); }   // the real mergers the app registers (tests/twprivate.test.ts calls the settings one)
@@ -40,19 +40,24 @@ export async function put(kind, data, o = {}) {
   if (F.hold) await F.hold(kind, data);   // PS 1.89 taps189: a save held on its way (tests/phonetaps.test.ts)
   F.opts.push({ kind, id: o.id ?? null, expectedAccount: o.expectedAccount ?? null, madeAt: o.madeAt ?? null });
   if (o.expectedAccount != null && (F.snap.status !== "unlocked" || F.snap.userId !== o.expectedAccount)) throw new Error("Vault changed.");
+  if (o.current && o.current() === false) throw new Error("Vault changed.");   // PS 1.91 r1: a guarded write, as the real vault
   if (F.failPuts && (!F.failKind || F.failKind === kind)) throw new Error("Saving failed: the fixture refused it.");
   F.puts++;
   const id = o.id ?? "rec-" + (++n);
   set(new Map(F.snap.docs).set(id, { id, kind, ws: o.ws ?? null, author: null, updatedAt: new Date().toISOString(), data: JSON.parse(JSON.stringify(data)) }));
   return id;
 }
-export async function remove(id, expectedAccount) {
+export async function remove(id, expectedAccount, current, _drop, seen) {
   await new Promise((r) => setTimeout(r, 1));
   if (expectedAccount != null && (F.snap.status !== "unlocked" || F.snap.userId !== expectedAccount)) throw new Error("Vault changed.");
+  if (current && current() === false) throw new Error("Vault changed.");
+  if (seen !== undefined && F.snap.docs.get(id)?.data !== seen) throw new Error("Record changed.");   // PS 1.91 r2: one version only, as the real vault
   if (F.failPuts && (!F.failKind || F.failKind === "remove")) throw new Error("Removing failed: the fixture refused it.");
   const m = new Map(F.snap.docs); m.delete(id); set(m);
 }
-export const removeByHand = remove;   // PS 1.89 syncmerge: a task deleted by hand (core/actions.ts deleteTodo); here it is the same removal
+export const removeByHand = (id, expectedAccount) => remove(id, expectedAccount);
+// PS 1.91 r1: the unlock's id (the real one is per unlock); a test opens the vault again with { tok } to stand for a new unlock.
+export function unlockToken() { return F.snap && F.snap.status === "unlocked" ? (F.snap.tok ?? "tok-0") : null; }   // PS 1.89 syncmerge: a task deleted by hand (core/actions.ts deleteTodo); here it is the same removal
 export async function settled() {}
 export function serverTime(ms) { return ms + (F.skew || 0); }   // taps189 fix2: the server's clock is the device's plus F.skew
 export async function freshCopy() { return (await F.freshCopy?.()) ?? true; }

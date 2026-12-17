@@ -59,6 +59,7 @@ import { RemindSettings, RemTestCard } from "./RemindSettings";
 import { TelegramBotSettings } from "./TelegramBot";
 import { ProtonBridgeSettings } from "./ProtonBridgeSettings";
 import { TaskApiSettings } from "./TaskApi";
+import { WidgetConnSettings } from "./WidgetConn";
 import { MailPeople } from "./MailPeople";
 import { ClientEmailsSettings } from "./ClientEmailsSettings";
 import { WhatsAppSettings } from "./WhatsAppSettings";
@@ -69,6 +70,7 @@ import { ActivitySetting, activityNote } from "./ActivityMonitor";
 import { CHK_FEATURE, CHK_EVERY_CHOICES, chkCardItem, cleanChk, everyLabel } from "../core/chkremind";
 import { chkTest } from "../chkwatch";
 import { cleanTe, TE_FEATURE } from "../core/timeest";
+import { intelPrefs } from "../core/intelrec";
 import { TimeHours } from "./TimeEstimate";
 import { SR_FEATURE } from "../core/screenrec";
 import { mailOnSnap } from "../core/mailsnap";
@@ -364,7 +366,7 @@ export const CONTROLS: Controls = {
           const look = event.target.value;
           if (isCrmLook(look)) save({ crmAppearance: { look } });
         }}>
-        {CRM_LOOKS.map((look) => <option key={look} value={look}>{look === "match" ? "Match PS" : lookById(look).label}</option>)}
+        {CRM_LOOKS.map((look) => <option key={look} value={look}>{look === "match" ? "Match Vogel" : lookById(look).label}</option>)}
       </select>
     } />;
   },
@@ -406,6 +408,12 @@ export const CONTROLS: Controls = {
   "te-est": function TeEst({ e }) { return <TeOnOff e={e} k="est" />; },
   "te-track": function TeTrack({ e }) { return <TeOnOff e={e} k="track" />; },
   "te-warn": function TeWarn({ e }) { return <TeOnOff e={e} k="warn" />; },
+  // PS 1.91 Vogel Intelligence (core/intelrec.ts): on by default, a saved Off stays off; it needs Time spent on (the clocks it
+  // records) and shows Off, greyed, while Time spent is off. Choosing here never changes Time spent.
+  "te-intel": function TeIntel({ e }) {
+    const v = useVault(), st = settingsData(v), on = intelPrefs(st.intel).on, track = cleanTe(st.timeEst).track;
+    return <SetRow e={e} right={<OnOff label={e.name} on={on && track} ready={v.status === "unlocked" && track} set={(next) => save({ intel: { on: next } })} />} />;
+  },
   "te-hours": row(() => <TimeHours />),
   "chk-on": function ChkOn({ e }) {
     const v = useVault(), c = cleanChk(settingsData(v).chkRemind);
@@ -442,6 +450,8 @@ export const CONTROLS: Controls = {
   "telegram-bot": function TelegramBot({ e }) { return <SetRow e={e} body={<TelegramBotSettings />} open plain />; },
   // AI task API (views/TaskApi.tsx): on or off, the key, the switches, Copy for AI, always open.
   "task-api": function TaskApi({ e }) { return <SetRow e={e} body={<TaskApiSettings />} open plain />; },
+  // PS 1.91 Claude widget (views/WidgetConn.tsx): off until switched on, read only unless allowed, always open.
+  "claude-widget": function ClaudeWidget({ e }) { return <SetRow e={e} body={<WidgetConnSettings />} open plain />; },
   // Reply from PS: no settings page of its own (the developer, 8 Nov 2026); this opens the reply panel with no email in it.
   // V1.59 Reply in the email panel (core/inlinereply.ts): on unless switched off, on every device.
   "reply-in-panel": function ReplyInPanel({ e }) {

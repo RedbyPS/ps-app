@@ -359,8 +359,8 @@ export function sendSetupHint(via: Via, ready: boolean, statusKnown: boolean, pr
   if (ready || !statusKnown || problem) return "";
   if (via === "proton") return "Proton Mail is not linked on this Mac yet. Link it in Settings, Client emails, then Send works from here.";
   return via === "gmail"
-    ? "Sending is not set up for this Gmail account yet. Click Connect Gmail for sending once: Google's own sign in opens in your browser and PS app keeps it in this Mac's Keychain. After that, Send works from here."
-    : "Sending through Instantly is not set up yet. Click Add Instantly key once and paste your Instantly API key: PS app keeps it in this Mac's Keychain. After that, Send works from here.";
+    ? "Sending is not set up for this Gmail account yet. Click Connect Gmail for sending once: Google's own sign in opens in your browser and Vogel keeps it in this Mac's Keychain. After that, Send works from here."
+    : "Sending through Instantly is not set up yet. Click Add Instantly key once and paste your Instantly API key: Vogel keeps it in this Mac's Keychain. After that, Send works from here.";
 }
 
 export const SEND_RANGE = { min: 1, max: 240, defMin: 2, defMax: 15 } as const;
@@ -436,9 +436,9 @@ export function makeJob(ctx: ReplyCtx, d: { message: string; sig: string; quote:
   const to = (d.to ?? ctx.to).trim();
   if (!validEmail(to)) throw new Error("The To address does not look like an email address.");
   if (!tidy(d.message)) throw new Error("Type a reply first.");
-  if (!validEmail(ctx.account)) throw new Error("PS app does not know which account this email came to.");
-  if (ctx.via === "instantly" && !ctx.emailId) throw new Error("PS app does not know which Instantly email this answers.");
-  if (ctx.via === "gmail" && !ctx.threadId) throw new Error("PS app does not know which Gmail thread this is in.");
+  if (!validEmail(ctx.account)) throw new Error("Vogel does not know which account this email came to.");
+  if (ctx.via === "instantly" && !ctx.emailId) throw new Error("Vogel does not know which Instantly email this answers.");
+  if (ctx.via === "gmail" && !ctx.threadId) throw new Error("Vogel does not know which Gmail thread this is in.");
   const { text, html } = buildBodies(d.message, d.sig, d.quote ? ctx.quote : null);
   return {
     id, cardId: ctx.cardId, via: ctx.via, account: ctx.account, ...(ctx.via === "gmail" && cleanReplyFrom(ctx.replyFrom, ctx.account) ? { replyFrom: cleanReplyFrom(ctx.replyFrom, ctx.account) } : {}), to, toName: to === ctx.to ? ctx.toName : null,

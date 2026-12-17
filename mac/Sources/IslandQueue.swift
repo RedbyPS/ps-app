@@ -62,6 +62,11 @@ final class IslandQueue {
   func isWaiting(_ id: String) -> Bool { core.isWaiting(id) }
   var activeId: String? { core.active?.id }
   var waitingIds: [String] { core.waiting.map { $0.id } }
+  /// PS 1.91: the priorities of every card in the queue, active or waiting, but `id` (Vogel Intelligence drops its card
+  /// rather than wait behind an urgent one, IntelCore.behindUrgent).
+  func priorities(except id: String?) -> [IslandPriority] {
+    ([core.active].compactMap { $0 } + core.waiting).filter { $0.id != id }.map { $0.priority }
+  }
 
   /// Looks again when something may have changed (a card finished, a time to live ran out): promotes the next card.
   private func schedule() {

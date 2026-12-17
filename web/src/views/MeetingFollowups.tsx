@@ -140,7 +140,7 @@ function ReviewCall({ meeting, plan, account }: { meeting: Doc<Meeting>; plan?: 
         : !slots?.length ? <p className="muted">Refresh your calendar to check for available times.</p>
         : <>
           {canAsk && <div className="stack tight">
-            <p className="muted small">Your AI receives the available time options. Call notes and guests stay in PS.</p>
+            <p className="muted small">Your AI receives the available time options. Call notes and guests stay in Vogel.</p>
             <button type="button" className="btn ghost" disabled={thinking} onClick={ask}>{thinking ? "Finding a time…" : "Ask AI to choose a time"}</button>
             {error && <p role="status">{error}</p>}
           </div>}

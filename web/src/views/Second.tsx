@@ -190,7 +190,7 @@ function OffHere({ off, note }: { off: NonNullable<SecondLocal["off"]>; note: st
   return (
     <div className="sc-panel sc-setup">
       <div className="sc-top"><span className="sc-orb" aria-hidden="true"><Icon size={22} /></span>
-        <span className="sc-t">Second Computer is off<em>{key ? "PS needs your Mac password once" : "It could not start on this Mac"}</em></span></div>
+        <span className="sc-t">Second Computer is off<em>{key ? "Vogel needs your Mac password once" : "It could not start on this Mac"}</em></span></div>
       <p className="sc-p" role="status">{off.here || `Second Computer is off on this Mac: ${off.why}.`}</p>
       <button type="button" className="sc-wide" disabled={!!off.allowing} onClick={() => { sfx.click(); secondActions.run({ op: "allow" }); }}>
         {off.allowing ? "Waiting for macOS..." : key ? (off.retried ? "Allow again" : "Allow") : "Try again"}</button>
@@ -222,9 +222,9 @@ function Setup({ note }: { note: string | null }) {
 function Pairing({ v, pairing }: { v: SecondView; pairing: string | null }) {
   const why = blocker(v.link.other, Date.now());
   const late = v.link.step === "looking" && Date.now() - (v.link.since ?? Date.now()) >= SEEK_WAIT;
-  const line = late ? `${v.link.other?.name ?? "Your other Mac"} has not answered. ${why ?? "Is PS app open and signed in on it? It pairs by itself once it is."}`
+  const line = late ? `${v.link.other?.name ?? "Your other Mac"} has not answered. ${why ?? "Is Vogel open and signed in on it? It pairs by itself once it is."}`
     : v.link.step === "looking" ? "Looking for your other Mac..." : v.link.step === "waiting" ? "Waiting for your main Mac. Click Pair there: this Mac connects by itself."
-    : why && v.link.other ? why : "One click: PS app finds your other Mac and connects it.";
+    : why && v.link.other ? why : "One click: Vogel finds your other Mac and connects it.";
   return (
     <div className="sc-pair">
       <p className="sc-p">{line}</p>
@@ -325,8 +325,8 @@ function Files({ v }: { v: SecondView }) {
 
 // ---------- Jobs ----------
 const KINDS: { type: Exclude<JobType, "cancel">; title: string; hint: string }[] = [
-  { type: "selftest", title: "Self test", hint: "The full PS app self test on your current code" },
-  { type: "build", title: "Build PS app", hint: "Builds PS app from your current code" },
+  { type: "selftest", title: "Self test", hint: "The full Vogel self test on your current code" },
+  { type: "build", title: "Build Vogel", hint: "Builds Vogel from your current code" },
   { type: "tests", title: "Run tests", hint: "Any project's tests" },
   { type: "claude", title: "Claude task", hint: "A headless Claude Code run, changes come back" },
 ];
@@ -466,7 +466,7 @@ export function SecondSettings() {
           ))}
         </ul>
       )}
-      <p className="xs muted" style={{ margin: 0 }}>Get PS app on your other Mac: <code>{DOWNLOAD_LINK}</code></p>
+      <p className="xs muted" style={{ margin: 0 }}>Get Vogel on your other Mac: <code>{DOWNLOAD_LINK}</code></p>
     </section>
   );
 }

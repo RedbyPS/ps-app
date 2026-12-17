@@ -106,6 +106,14 @@ final class IslandCheckIn {
   private var monitors: [Any] = []
   private var onEsc: () -> Void = {}
   private var onDouble: () -> Void = {}
+  /// PS 1.91, the Sleep chooser only: its owner hears when the stage never reached the screen and was taken down
+  /// (StageWatchCore). Every other card passes no hook and is never watched.
+  private var onLost: (() -> Void)?
+  private var watch = StageWatchCore()
+  /// One number per card opened: a look is bound to the card it was started for.
+  private var openToken = 0
+  private var watchCheck: DispatchWorkItem?
+  private var watchers: [(NotificationCenter, NSObjectProtocol)] = []
   private let test = ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil
   /// The card on screen (bottom left origin), for the self test and the mouse.
   var cardOnScreen: NSRect? { isOpen ? cardRect : nil }
@@ -145,6 +153,8 @@ final class IslandCheckIn {
     return p
   }
   private func local(_ r: NSRect) -> CGRect { CheckInCore.local(r, in: stageRect) }
+  /// The one place the stage gets its playing frame (on open, and on a put back or new window of the same card: the same frame).
+  private func placeStage(_ w: NSWindow) { w.setFrame(stageRect, display: true) }
 
   /**
    * Opens a card out of the island. False when it cannot now (1Password or Signal in front, already open, or the island is not on
@@ -152,10 +162,12 @@ final class IslandCheckIn {
    * `esc` and `double`: what Escape and a double click anywhere do (the bedtime check-in passes its own rules).
    * `place`: PS 1.90, where the card goes given the island's rectangle and its screen (a timeline reminder sits just under the
    * island); nil is the middle of the screen as before.
+   * `lost`: PS 1.91, the Sleep chooser only (kind lull): the stage never reached the desktop in front and was taken down
+   * (StageWatchCore), so the owner forgets its chooser and a fresh press opens a new one. nil (every other card): not watched.
    */
   @discardableResult
   func open(kind: CheckInCore.Kind, card: CGSize, calm: Bool, standIn: Bool = false, content: AnyView,
-            place: ((CGRect, CGRect) -> CGRect)? = nil,
+            place: ((CGRect, CGRect) -> CGRect)? = nil, lost: (() -> Void)? = nil,
             esc: @escaping () -> Void, double: @escaping () -> Void) -> Bool {
     guard !isOpen, !Protected.front else { return false }
     OrbitIslandHub.shared.cardOpening()   // the Dynamic Orb's settings panel steps aside for a card (OrbitIsland.swift)
@@ -168,7 +180,8 @@ final class IslandCheckIn {
     stageRect = CheckInCore.stage(island: from, card: cardR)
     cardRect = cardR
     cancelAll()
-    self.kind = kind; self.calm = calm; onEsc = esc; onDouble = double
+    self.kind = kind; self.calm = calm; onEsc = esc; onDouble = double; onLost = kind == .lull ? lost : nil
+    openToken &+= 1
     isOpen = true; closing = false
     real = now != nil && !calm
     let w = ensure()
@@ -182,7 +195,7 @@ final class IslandCheckIn {
       m.t = calm ? 1 : 0
       m.shown = 0
     }
-    w.setFrame(stageRect, display: true)
+    placeStage(w)
     w.orderFrontRegardless()
     psLog("PS island check-in: \(kind.rawValue) card out\(calm ? " (calm)" : "")\(now == nil ? " (stand-in island)" : "")")
     // The next turn, once the stage has drawn the island's shape exactly over the island: the cross fade and the spring start
@@ -201,6 +214,7 @@ final class IslandCheckIn {
       }
     }
     startMonitors()
+    if watched { startWatchers(); watch.opened(now: CACurrentMediaTime(), token: openToken); lookSoon(StageWatchCore.settle + 0.05, token: openToken) }
     after(calm ? 0.25 : CheckInCore.handOver + CheckInCore.settle(CheckInCore.out) * 0.6) { [weak self] in self?.pointer() }
     return true
   }
@@ -245,14 +259,14 @@ final class IslandCheckIn {
     var tx = Transaction(); tx.disablesAnimations = true
     withTransaction(tx) { Island.shared.model.buzzOut = false }
     tuck()
-    isOpen = false; closing = false
+    isOpen = false; closing = false; onLost = nil
   }
 
   private func finish(land: Bool, then: (() -> Void)?) {
     var tx = Transaction(); tx.disablesAnimations = true
     withTransaction(tx) { Island.shared.model.buzzOut = false }   // the same shape, the same spot: the real island takes over
     tuck()
-    isOpen = false; closing = false
+    isOpen = false; closing = false; onLost = nil
     if land && real { Island.shared.moment(.cardBack) }          // the island's own landing bounce
     then?()
   }
@@ -320,5 +334,80 @@ final class IslandCheckIn {
     if let l = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .mouseMoved, .leftMouseDragged], handler: { e in mouse(e); return e }) { monitors.append(l) }
     if let g = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .mouseMoved, .leftMouseDragged], handler: { e in DispatchQueue.main.async { mouse(e) } }) { monitors.append(g) }
   }
-  private func stopMonitors() { monitors.forEach { NSEvent.removeMonitor($0) }; monitors = [] }
+  private func stopMonitors() {
+    monitors.forEach { NSEvent.removeMonitor($0) }; monitors = []
+    watchers.forEach { $0.0.removeObserver($0.1) }; watchers = []
+    watchCheck?.cancel(); watchCheck = nil
+  }
+
+  // ---------- PS 1.91: the stage really on screen (StageWatchCore) ----------
+  /// The Sleep chooser is out with its lost hook: the only card the watch looks at.
+  private var watched: Bool { isOpen && kind == .lull && onLost != nil }
+  /** Looks at the Sleep chooser's stage now: a few property reads, never blocking. Also when Sleep is pressed again while the
+   *  chooser is out (LullIsland.fromPage). Any other card: nothing. */
+  func lookAtStage(_ why: String) { look(why, token: openToken) }
+  private func look(_ why: String, token: Int) {
+    guard token == openToken, watched, !closing, let w = win else { return }
+    watchCheck?.cancel(); watchCheck = nil
+    // The gates first: over 1Password or Signal, locked, Sleep mode, Sentry mode or a test copy, nothing below is read.
+    let gated = test || Protected.front || MacState.locked() || SleepScreen.shared.isUp || Sentry.shared.engaged
+    guard let i = StageWatchCore.read(gated: gated, {
+      StageWatchCore.Input(token: token, open: isOpen, closing: closing, ordered: w.isVisible, onActiveSpace: w.isOnActiveSpace,
+                           onScreen: NSScreen.screens.contains { $0.frame.intersects(w.frame) }, now: CACurrentMediaTime(),
+                           noShow: PrivateHold.shared.on)
+    }) else { return }
+    let d = watch.step(i, why: why)
+    d.logs.forEach { psLog($0) }
+    switch d.action {
+    case .none, .wait: break
+    case .rejoin: rejoinStage(w)
+    case .rebuild: rebuildStage()
+    case .giveUp: lostStage()
+    }
+    if let s = d.recheckIn { lookSoon(s, token: token) }
+  }
+  private func lookSoon(_ s: Double, token: Int) {
+    watchCheck?.cancel()
+    let w = DispatchWorkItem { [weak self] in self?.watchCheck = nil; self?.look("check", token: token) }
+    watchCheck = w
+    DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: w)
+  }
+  /** Back on every desktop and ordered in again where the card is (the island's own put back, Island.joinAllSpaces). */
+  private func rejoinStage(_ w: CheckInPanel) {
+    w.collectionBehavior = []
+    w.collectionBehavior = IslandPlace.spaces
+    if w.frame != stageRect { placeStage(w) }
+    w.orderOut(nil)
+    w.orderFrontRegardless()
+  }
+  /** A new window for the same stage (as Island.rebuildPanel: putting the same window back never mends a window macOS has
+   *  stopped keeping on every desktop). Same model, place, level and mouse rule; it never becomes key, PS never activates. */
+  private func rebuildStage() {
+    guard let old = win, !test else { return }
+    let mouse = old.ignoresMouseEvents
+    if old.isKeyWindow { old.resignKey() }
+    old.takesKeys = false
+    old.orderOut(nil)
+    old.contentView = nil
+    old.close()
+    win = nil
+    let p = ensure()
+    p.takesKeys = false
+    p.ignoresMouseEvents = mouse
+    placeStage(p)
+    p.orderFrontRegardless()
+  }
+  /** Given up: the stage goes at once with no animation and no sound (hideNow clears buzzOut, so the island shape is back), and
+   *  the Sleep chooser hears it and forgets itself, counted as cancelled. */
+  private func lostStage() {
+    let lost = onLost
+    hideNow()
+    lost?()
+  }
+  private func startWatchers() {
+    let ws = NSWorkspace.shared.notificationCenter, nc = NotificationCenter.default, t = openToken
+    let a = ws.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.look("desktop change", token: t) }
+    let b = nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.look("screens changed", token: t) }
+    watchers = [(ws, a), (nc, b)]
+  }
 }

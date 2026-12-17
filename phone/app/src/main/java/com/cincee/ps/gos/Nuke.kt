@@ -73,11 +73,11 @@ class GoneActivity : Activity() {
             setPadding((32 * dp).toInt(), 0, (32 * dp).toInt(), 0)
         }
         col.addView(TextView(this).apply {
-            text = "A rule was failed. PS app is gone."
+            text = "A rule was failed. Vogel is gone."
             setTextColor(Color.parseColor("#E6E6E6")); setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f); gravity = Gravity.CENTER
         })
         col.addView(Button(this).apply {
-            text = "Remove PS app"; isAllCaps = false
+            text = "Remove Vogel"; isAllCaps = false
             setTextColor(Color.parseColor("#0A0A0A")); setBackgroundColor(Color.parseColor("#D9D9D9"))
             setOnClickListener { Nuke.uninstall(this@GoneActivity) }
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (28 * dp).toInt() })

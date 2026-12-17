@@ -579,7 +579,7 @@ export async function acceptFriendLink(name = ""): Promise<FriendResult> {
   if (!link) return { state: "none" };
   const st = vaultStore.get();
   const userId = st.userId;
-  if (!userId || !ownsVault(st, userId)) return { state: "error", message: "Open PS app first." };
+  if (!userId || !ownsVault(st, userId)) return { state: "error", message: "Open Vogel first." };
   startSquad();
   readRec();
   const me = myName(name);

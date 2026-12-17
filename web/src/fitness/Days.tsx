@@ -330,7 +330,7 @@ function Compete({ today, onSquad }: { today: string; onSquad?: () => void }) {
     return (
       <section className="fd-card fd-vs" aria-label="Compete">
         <h3 className="fd-h">Compete</h3>
-        <p className="fd-muted">Join or make a G Squad with the G Squad button in PS app, then this week's boards show here.</p>
+        <p className="fd-muted">Join or make a G Squad with the G Squad button in Vogel, then this week's boards show here.</p>
       </section>
     );
   }
@@ -409,7 +409,7 @@ export function ExportSheet({ h, today, month, onClose }: { h: HealthData; today
       {() => (
         <div className="fd-exp">
           <h2 className="fd-title">Export</h2>
-          <p className="fd-muted">For your trainer, a sheet, or Claude as your coach. Made on this device: PS app never sends it anywhere, you paste or save it yourself.</p>
+          <p className="fd-muted">For your trainer, a sheet, or Claude as your coach. Made on this device: Vogel never sends it anywhere, you paste or save it yourself.</p>
           <h3 className="fd-h">Which days</h3>
           <div className="fd-chips" role="radiogroup" aria-label="Which days">
             {month && month !== monthOf(today) && <Chip on={range === "shown"} onClick={() => { setRange("shown"); setMsg(""); }}>{monthLabel(month)}</Chip>}

@@ -32,7 +32,7 @@ check("a sync error younger than the grace time is mended silently: the line sti
 check("a sync error past the grace time: Mac and phone are not syncing, with Sign in again, no card yet", () => {
   const v = linkHealth(base({ syncError: "JWT expired", errorSince: NOW - GRACE_MS - 1_000, lastSyncAt: NOW - 2 * MIN }), NOW), w = linkWords(v, NOW);
   assert.equal(v.state, "broken"); assert.equal(v.why, "server"); assert.equal(v.card, false);
-  assert.equal(w.line, "Mac and phone are not syncing"); assert.equal(w.detail, "Last synced 2 min ago. PS app keeps trying by itself.");
+  assert.equal(w.line, "Mac and phone are not syncing"); assert.equal(w.detail, "Last synced 2 min ago. Vogel keeps trying by itself.");
   assert.deepEqual(w.action, { id: "signin", label: "Sign in again" }); assert.equal(linkCard(v, NOW), null);
 });
 check("broken for 10 minutes while online: the card, once per break, with the same words", () => {
@@ -40,7 +40,7 @@ check("broken for 10 minutes while online: the card, once per break, with the sa
   const v = linkHealth(base({ syncError: "JWT expired", errorSince: since, lastSyncAt: since - MIN }), NOW);
   assert.equal(v.card, true);
   const c = linkCard(v, NOW)!;
-  assert.equal(c.title, "Mac and phone are not syncing"); assert.equal(c.sub, "Last synced 11 min ago. PS app keeps trying by itself.");
+  assert.equal(c.title, "Mac and phone are not syncing"); assert.equal(c.sub, "Last synced 11 min ago. Vogel keeps trying by itself.");
   assert.deepEqual(c.actions, [{ id: "signin", label: "Sign in again" }, { id: "dismiss", label: "Dismiss" }]);
   assert.ok(c.id.startsWith("lk:") && c.id.length <= 40);
   assert.equal(linkCard(linkHealth(base({ syncError: "JWT expired", errorSince: since, lastSyncAt: since - MIN }), NOW + MIN), NOW + MIN)!.id, c.id, "the same break keeps its card id");

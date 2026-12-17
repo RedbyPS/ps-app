@@ -195,7 +195,7 @@ export function wakeDeviceLine(where: "mac" | "phone" | "web"): string {
     : where === "mac"
       ? "Bright white and Strobe flash also turn the screen's brightness up, then back."
       : "Bright white and Strobe flash also turn the screen to full brightness.")
-    + " Every alarm rings through PS app Do Not Disturb. Stop needs no Touch ID.";
+    + " Every alarm rings through Vogel Do Not Disturb. Stop needs no Touch ID.";
 }
 /** Every style with a Preview, the sunrise's length, Colour wave's colour, Strobe flash behind its warning, the alarm
  *  loudness and your own sound, together (the older layout). */
@@ -380,9 +380,9 @@ export function PlaylistSettings({ wake, set, where }: { wake: WakePrefs; set: (
         <ShareRow t={sharing} onDone={() => setSharing(null)} />
       )}
       {libs && <div className="slp-pl-libs">
-        <span className="slp-set-n slp-pl-h">PS app starter packs</span>
+        <span className="slp-set-n slp-pl-h">Vogel starter packs</span>
         {ls.starter === null ? <span className="slp-set-n">Looking...</span>
-          : !ls.starter.length ? <span className="slp-set-n">None yet. Packs from PS app will show here.</span>
+          : !ls.starter.length ? <span className="slp-set-n">None yet. Packs from Vogel will show here.</span>
           : ls.starter.map((p) => (
             <div key={p.id} className="slp-pl-pack">
               <span className="slp-pl-t"><b>{p.name}</b><small>{p.files.length} files{p.note ? ` · ${p.note}` : ""}</small></span>
@@ -396,7 +396,7 @@ export function PlaylistSettings({ wake, set, where }: { wake: WakePrefs; set: (
           ))}
         <span className="slp-set-n slp-pl-h">From your squad</span>
         {!ls.squad.loaded ? <span className="slp-set-n">Looking...</span>
-          : !ls.squad.can ? <span className="slp-set-n">{where === "web" ? "Squad sounds are in PS on the Mac and the phone." : "Squad sounds come with the Soundboard."}</span>
+          : !ls.squad.can ? <span className="slp-set-n">{where === "web" ? "Squad sounds are in Vogel on the Mac and the phone." : "Squad sounds come with the Soundboard."}</span>
           : !ls.squad.files.length ? <span className="slp-set-n">Nothing shared in your squad yet. Share a file from your library with Share.</span>
           : byPack(ls.squad.files).map((g) => (
             <div key={g.pack} className="slp-pl-pack">

@@ -251,7 +251,7 @@ function Live({ snap, units }: { snap: Snap; units: "bits" | "bytes" }) {
         </Card>
       </div>
       <div className="cs-two">
-        <Card title="Totals" sub="Received and sent, counted while PS app runs">
+        <Card title="Totals" sub="Received and sent, counted while Vogel runs">
           <table className="cs-table nm-table">
             <thead><tr><th>Network</th><th className="num">Today down</th><th className="num">Today up</th><th className="num">This week down</th><th className="num">This week up</th></tr></thead>
             <tbody>{rows.map((x) => (
@@ -356,7 +356,7 @@ function Apps({ snap, units, showConns }: { snap: Snap; units: "bits" | "bytes";
               </tbody>
             </table>
           </div>
-          <p className="cs-foot">"Open for" counts from when PS app first saw the connection. Countries come from an offline database inside PS app (IP Geolocation by DB-IP), never an online lookup.</p>
+          <p className="cs-foot">"Open for" counts from when Vogel first saw the connection. Countries come from an offline database inside Vogel (IP Geolocation by DB-IP), never an online lookup.</p>
         </Card>
       )}
     </>
@@ -400,7 +400,7 @@ function VpnView({ snap }: { snap: Snap }) {
             <dt>Under the tunnel</dt><dd>{v.physical ? `${v.physical} via ${v.gateway}` : "-"}</dd>
             <dt>DNS servers</dt><dd>{v.dns.length ? v.dns.join(", ") : "-"}</dd>
           </dl>
-          <p className="cs-foot">The server is the address the VPN's encrypted tunnel goes to (for a single hop VPN that is also where your traffic comes out). Finding the public exit address would need an online lookup, which PS app never does.</p>
+          <p className="cs-foot">The server is the address the VPN's encrypted tunnel goes to (for a single hop VPN that is also where your traffic comes out). Finding the public exit address would need an online lookup, which Vogel never does.</p>
         </Card>
         <Card title="Leak alarm" sub={v.alarm ? "Checks every few seconds, even with this window closed" : "Off (switch it on in Settings)"}>
           {v.leaks.length > 0 ? <LeakList list={v.leaks} /> : <p className="cs-none">{v.alarm ? "Every app's traffic to the internet is going through the VPN." : "Not checking."}</p>}
@@ -490,7 +490,7 @@ function WifiView({ w }: { w?: Wifi }) {
           <div className="cs-tile t-purple big"><span className="cs-tile-l">Link rate</span><span className="cs-tile-v">{Math.round(w.rate || 0)} <small>Mb/s</small></span><span className="cs-tile-s">{w.phy}</span></div>
         </div>)}
       <Card title="Network name">
-        <p className="cs-note">macOS only gives an app the Wi-Fi network's name once it has Location Services, so PS app does not show it and does not ask. If you want the name here, that would mean turning Location Services on for PS app in System Settings: your call.</p>
+        <p className="cs-note">macOS only gives an app the Wi-Fi network's name once it has Location Services, so Vogel does not show it and does not ask. If you want the name here, that would mean turning Location Services on for Vogel in System Settings: your call.</p>
       </Card>
     </>
   );
@@ -523,7 +523,7 @@ function HistoryView({ h }: { h: History | null }) {
                 </li>);
             })}
           </ul>)}
-        <p className="cs-foot">Kept on this Mac only, sealed (AES-256) with a key in PS app's own Keychain item. A new PS app build cannot open the old key without a password prompt, so after a PS app update the history starts again.</p>
+        <p className="cs-foot">Kept on this Mac only, sealed (AES-256) with a key in Vogel's own Keychain item. A new Vogel build cannot open the old key without a password prompt, so after a Vogel update the history starts again.</p>
       </Card>
     </>
   );
@@ -560,7 +560,7 @@ function UptimeView({ u }: { u: Uptime | null }) {
   const devices = useMemo(() => (vault.status === "unlocked" ? devicesSeen([...vault.docs.values()], secondLocal(), now) : []),
     // Recount when the vault copy changes or a minute passes ("online" turns to "last seen" with time).
     [vault.docs, Math.floor(now / 60_000)]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!u) return <p className="cs-none">Waiting for PS app... (this needs the PS app build that has Last online)</p>;
+  if (!u) return <p className="cs-none">Waiting for Vogel... (this needs the Vogel build that has Last online)</p>;
   const drops: (Drop & { also: Drop["cause"][] })[] = u.drops.map((d) => ({ ...d, cause: causeOf(d.cause), also: (d.also || []).map(causeOf) }));
   const open = !u.online ? drops.find((d) => d.end === undefined) : undefined;
   const cause = open ? CAUSES[open.cause] : u.cause ? CAUSES[causeOf(u.cause)] : null;
@@ -587,7 +587,7 @@ function UptimeView({ u }: { u: Uptime | null }) {
         <div className="cs-tile big"><span className="cs-tile-l">Longest, {u.keepDays} days</span><span className="cs-tile-v nm-tv">{st.longest ? dur(st.longestMs) : "None"}</span>
           {st.longest && <span className="cs-tile-s">{clock(st.longest.start)}, {CAUSES[st.longest.cause].label}</span>}</div>
       </div>
-      <Card title="Your devices" sub="Last seen, from what PS app already has">
+      <Card title="Your devices" sub="Last seen, from what Vogel already has">
         <ul className="nm-devs">
           <li className={u.online ? "on" : "off"}>
             <span className="nm-devic"><MacIcon /></span>
@@ -603,10 +603,10 @@ function UptimeView({ u }: { u: Uptime | null }) {
               <span className="nm-devt">{d.at ? seenWhen(d.at, now) : ""}</span>
             </li>))}
         </ul>
-        {!devices.length && <p className="cs-none">{secondOnSnap(vault) ? "No other devices yet. The other Mac shows once Second Computer is set up there, the phone once PS GOS has saved something." : "No other devices yet. The phone shows once PS GOS has saved something."}</p>}
+        {!devices.length && <p className="cs-none">{secondOnSnap(vault) ? "No other devices yet. The other Mac shows once Second Computer is set up there, the phone once Vogel GOS has saved something." : "No other devices yet. The phone shows once Vogel GOS has saved something."}</p>}
         {(devices.length > 0 || !u.online) && <p className="cs-foot">{u.online
-          ? "The other Mac sends a heartbeat every 5 minutes; the phone is seen when PS app GOS saves (screen time, a note, a command). Nothing new is fetched for this."
-          : "While this Mac is offline it cannot hear from the others: their times are what PS app saw before the drop."}</p>}
+          ? "The other Mac sends a heartbeat every 5 minutes; the phone is seen when Vogel GOS saves (screen time, a note, a command). Nothing new is fetched for this."
+          : "While this Mac is offline it cannot hear from the others: their times are what Vogel saw before the drop."}</p>}
       </Card>
       <Card title="Every drop" sub={drops.length ? `${drops.length} in the last ${u.keepDays} days, newest first` : undefined}
         right={drops.length ? <button type="button" className={`cs-chip nm-x${sure ? " nm-sure" : ""}`} onMouseLeave={() => setSure(false)}
@@ -627,14 +627,14 @@ function UptimeView({ u }: { u: Uptime | null }) {
                           {(d.also ?? []).length > 0 && <span className="nm-dim"> then {(d.also ?? []).map((a) => { const l = CAUSES[a].label; return /^[A-Z]{2}/.test(l) ? l : l.toLowerCase(); }).join(", ")}</span>}
                           {d.via && <span className="nm-dim"> · on {d.via}</span>}
                           {d.note === "slept" && <span className="nm-dim"> · ended when the Mac went to sleep</span>}
-                          {d.note === "ps-stopped" && <span className="nm-dim"> · PS app was closed, so the end is its last check</span>}
+                          {d.note === "ps-stopped" && <span className="nm-dim"> · Vogel was closed, so the end is its last check</span>}
                         </span>
                       </li>);
                   })}
                 </ul>
               </section>))}
           </div>)}
-        <p className="cs-foot">How PS app tells: a cable or Wi-Fi link, a router, the VPN not blocking, then one DNS look up of a made up name (so no cache can answer) once a minute, every 10 s during a drop. PS app opens no connection for it: macOS asks, through the VPN. A drop counts once it is seen twice 8 s apart, and not in the first 40 s after a wake. Kept on this Mac only (times and causes, nothing else).</p>
+        <p className="cs-foot">How Vogel tells: a cable or Wi-Fi link, a router, the VPN not blocking, then one DNS look up of a made up name (so no cache can answer) once a minute, every 10 s during a drop. Vogel opens no connection for it: macOS asks, through the VPN. A drop counts once it is seen twice 8 s apart, and not in the first 40 s after a wake. Kept on this Mac only (times and causes, nothing else).</p>
       </Card>
     </>
   );
@@ -696,7 +696,7 @@ function SettingsView({ s }: { s: Settings }) {
       <div className="nm-col">
         <Card title="Data">
           <div className="nm-sws">
-            <Switch on={s.countries} label="Countries" sub="From the offline database inside PS app" onChange={(v) => set({ countries: v })} />
+            <Switch on={s.countries} label="Countries" sub="From the offline database inside Vogel" onChange={(v) => set({ countries: v })} />
             <Switch on={s.rdns} label="Look up host names" sub="Reverse DNS: asks your DNS (through the VPN) for each address. Off by default" onChange={(v) => set({ rdns: v })} />
           </div>
           <Choice label="Refresh every" value={s.refresh} options={[1, 2, 5, 10].map((v) => ({ v, l: `${v} s` }))} onPick={(v) => set({ refresh: v })} />

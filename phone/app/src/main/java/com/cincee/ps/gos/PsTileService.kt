@@ -17,7 +17,7 @@ class PsTileService : TileService() {
             // PS 1.72: the icon given each time, from this build, so a tile Android kept from before an update never shows an old one.
             icon = Icon.createWithResource(this@PsTileService, R.drawable.ic_ps_tile)
             state = Tile.STATE_INACTIVE
-            label = "PS list"
+            label = "Vogel list"
             subtitle = PsWidget.count?.let { if (it == 0) "All clear" else "$it open" } ?: "Your tasks"
             updateTile()
         }
@@ -49,7 +49,7 @@ class PsWidget : AppWidgetProvider() {
             if (ids.isEmpty()) return
             val v = RemoteViews(c.packageName, R.layout.widget_ps)
             v.setTextViewText(R.id.w_count, count?.let { if (it == 0) "all clear" else "$it open" } ?: "")
-            v.setTextViewText(R.id.w_t1, top.getOrNull(0) ?: if (count == 0) "Nothing on your list" else "Open PS app to see your list")
+            v.setTextViewText(R.id.w_t1, top.getOrNull(0) ?: if (count == 0) "Nothing on your list" else "Open Vogel to see your list")
             v.setTextViewText(R.id.w_t2, top.getOrNull(1) ?: "")
             v.setTextViewText(R.id.w_t3, top.getOrNull(2) ?: "")
             v.setOnClickPendingIntent(R.id.w_root, Notifier.openIntent(c, "list", 4))

@@ -15,7 +15,7 @@ import { trailKind } from "./trail.ts";
 
 /** The developer's approved words (15 Nov 2026). */
 export const SETUP_LOOKS_WORDS = {
-  title: "Make PS yours",
+  title: "Make Vogel yours",
   line: "Pick a background colour and a rain effect. You can change both any time in Settings, Looks.",
   bg: "Background colour",
   fx: "Rain effect",

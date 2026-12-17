@@ -45,17 +45,44 @@ check "panel takes clicks" '! grep -q ignoresMouseEvents <<<"$p"'
 check "levels: only the island level" '[ "$(grep -c "\.level = " "$SRC")" = 3 ]'
 check "nothing here activates PS" '! grep -Eq "NSApp\.activate|makeKeyAndOrderFront|setActivationPolicy|NSApp\.windows" "$SRC"'
 
-# What the card does on a click, Esc, a held card and a close is byte for byte as before (PS 1.89, c82aa29).
+# What the card does on a click, Esc, a held card and a close is byte for byte as before (PS 1.89, c82aa29), apart from the
+# PS 1.91 snooze length lines (each marked "PS 1.91" or naming DaySnooze, m.snooze, snoozeInput or the arrow keys), which
+# strip191 takes out again. The 1.91 lines themselves are checked below.
+strip191() {
+  awk '/PS 1\.91: the snooze button that changes its length/ {skip=1} skip && /^  }$/ {skip=0; next} !skip' \
+    | sed -E -e '/PS 1\.91|DaySnooze|m\.snooze|snoozeInput|DaySnoozeCore\.arrow/d' -e 's/, mins: Int\? = nil//' -e 's/, mins: mins\)/)/' \
+             -e 's/if c\.pick != nil \{ snoozePicker\(\) \} else \{ (.*) \}$/\1/' \
+             -e 's/"Vogel did not confirm the day ended/"PS did not confirm the day ended/'   # the 1.91 Vogel name (336fd04), words only
+}
 if git -C "$HERE" cat-file -e c82aa29:Sources/DayCountdown.swift 2>/dev/null; then
   git -C "$HERE" show c82aa29:Sources/DayCountdown.swift > "$OUT/base.swift"
-  for f in fromPage tryShow answer clearCloseResponse close startEsc stopEsc; do
-    check "$f unchanged since c82aa29" '[ "$(body "$OUT/base.swift" "$f")" = "$(body "$SRC" "$f")" ] && [ -n "$(body "$SRC" "$f")" ]'
+  git -C "$HERE" show c82aa29:Sources/DayCountdownCore.swift > "$OUT/basecore.swift"
+  # PS 1.91 review: the Esc watch (startEsc, stopEsc) is byte for byte as before, with no strip at all.
+  for f in startEsc stopEsc; do
+    check "$f byte for byte since c82aa29" '[ "$(body "$OUT/base.swift" "$f")" = "$(body "$SRC" "$f")" ] && [ -n "$(body "$SRC" "$f")" ]'
   done
-  check "DayCardView unchanged since c82aa29" '[ "$(awk "/^struct DayCardView/{on=1} on{print} on&&/^}$/{exit}" "$OUT/base.swift")" = "$(awk "/^struct DayCardView/{on=1} on{print} on&&/^}$/{exit}" "$SRC")" ]'
-  check "DayCountdownCore unchanged since c82aa29" 'git -C "$HERE" diff --quiet c82aa29 -- Sources/DayCountdownCore.swift'
+  for f in fromPage tryShow answer clearCloseResponse close; do
+    check "$f unchanged since c82aa29 (but for 1.91)" '[ "$(body "$OUT/base.swift" "$f")" = "$(body "$SRC" "$f" | strip191)" ] && [ -n "$(body "$SRC" "$f")" ]'
+  done
+  check "DayCardView unchanged since c82aa29 (but for 1.91)" '[ "$(awk "/^struct DayCardView/{on=1} on{print} on&&/^}$/{exit}" "$OUT/base.swift")" = "$(awk "/^struct DayCardView/{on=1} on{print} on&&/^}$/{exit}" "$SRC" | strip191)" ]'
+  check "DayCountdownCore unchanged since c82aa29 (but for the 1.91 section and lines)" \
+    '[ "$(cat "$OUT/basecore.swift")" = "$(awk "/^\/\/ ---------- PS 1\.91/{exit} {print}" "$HERE/Sources/DayCountdownCore.swift" | strip191 | sed -e "\$d")" ]'
 else
   echo "note: c82aa29 not in this repository, the unchanged since checks were skipped"
 fi
+
+# PS 1.91: the snooze length. Scrolling and VoiceOver's adjust only change the length (never answer); Esc still answers "esc" (15).
+# Keys (PS 1.91 review): the only key monitors in this file are the two in startEsc, each reads key code 53 (Esc) and nothing
+# else, both return or drop the event unchanged, and no arrow key code (123 to 126) or keyCode test other than 53 appears.
+check "1.91: the wheel only feeds the snooze input" 'grep -q "onScroll: { e in" "$SRC" && awk "/onScroll: \{ e in/{on=1} on{print} on&&/\}\)/{exit}" "$SRC" | grep -q "snooze(.scroll(" && ! awk "/onScroll: \{ e in/{on=1} on{print} on&&/\}\)/{exit}" "$SRC" | grep -q "answer("'
+check "1.91: the snooze input answers only for a click or Esc" 'grep -q "if let mins = commit { answer(i == .esc ? \"esc\" : \"snooze\", mins: mins) }" <<<"$(body "$SRC" snoozeInput)"'
+check "keys: exactly one local and one global monitor, both in startEsc" '[ "$(grep -c "addLocalMonitorForEvents" "$SRC")" = 1 ] && [ "$(grep -c "addGlobalMonitorForEvents" "$SRC")" = 1 ] && [ "$(body "$SRC" startEsc | grep -c "MonitorForEvents(matching: \[.keyDown\]")" = 2 ]'
+check "keys: the only key code read is Esc (53)" '[ "$(grep -o "keyCode == [0-9]*" "$SRC" | sort -u)" = "keyCode == 53" ] && ! grep -Eq "keyCode (==|!=|<|>) *(12[3-6])|case 12[3-6]|DaySnoozeCore\.arrow|kVK_|keyCode\)" "$SRC" "$HERE/Sources/DayCountdownCore.swift"'
+check "keys: the local monitor hands every event back unchanged" 'body "$SRC" startEsc | grep -q "return e   // never swallowed"'
+check "keys: the snooze never takes focus" '! grep -Eq "makeFirstResponder|canBecomeKey|becomeKey|\.focusable|@FocusState|focused\(" "$SRC"'
+check "keys: VoiceOver increment and decrement are the only other way" 'grep -q "accessibilityAdjustableAction { d in snooze(.arrow(up: d == .increment)) }" "$SRC" && [ "$(grep -c "\.arrow(up:" "$SRC")" = 1 ]'
+check "1.91: a new card starts at 15, the same card keeps it" 'grep -q "refresh: wasOpen && c.same(m.card)" <<<"$(body "$SRC" show)" && grep -q "forCard(m.snooze, card: c, refresh: true)" <<<"$(resend "$SRC")"'
+check "1.91: VoiceOver can adjust it" 'grep -q "accessibilityAdjustableAction" "$SRC" && grep -q "accessibilityValue(DaySnoozeCore.spoken(mins))" "$SRC"'
 
 if [ "$fails" -gt 0 ]; then echo "dayspace source: $fails failed"; exit 1; fi
 echo "dayspace source: ok"

@@ -1467,8 +1467,8 @@ function FreeCheck({ start, home }: { start: number; home: string }) {
       {ans.allDay.length > 0 && (
         <p className="tz-free-note">That day: {ans.allDay.map((b) => (priv ? "an all day event" : b.title)).join(", ")} (all day, not counted)</p>
       )}
-      {covers === "none" && <p className="tz-free-note">No calendar linked yet, so only your PS tasks were checked.</p>}
-      {covers === "no" && <p className="tz-free-note">Your calendar copy does not reach that day yet, so only your PS tasks were checked.</p>}
+      {covers === "none" && <p className="tz-free-note">No calendar linked yet, so only your Vogel tasks were checked.</p>}
+      {covers === "no" && <p className="tz-free-note">Your calendar copy does not reach that day yet, so only your Vogel tasks were checked.</p>}
     </div>
   );
 }

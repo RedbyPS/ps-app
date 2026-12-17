@@ -97,12 +97,12 @@ export function ConnectScreen({ onDone, onLocal }: { onDone: () => void; onLocal
       <header className="psm-hero psm-in">
         <AppMark size={64} />
         <h1>Link your iPhone</h1>
-        <p>{MOBILE_APP_NAME} keeps your list encrypted in your own Supabase project, the one PS on your Mac set up. Scan the code PS shows on your Mac and you are linked.</p>
+        <p>{MOBILE_APP_NAME} keeps your list encrypted in your own Supabase project, the one Vogel on your Mac set up. Scan the code Vogel shows on your Mac and you are linked.</p>
       </header>
 
       <section className="psm-scan-go psm-in" style={{ ["--d" as string]: "80ms" }}>
         <button type="button" className="psm-btn" onClick={() => { setErr(""); setScan(true); }}>Scan the code on your Mac</button>
-        <p className="psm-fine">On your Mac: open PS, then Settings, Sync and account, then <b>Link your iPhone</b>.</p>
+        <p className="psm-fine">On your Mac: open Vogel, then Settings, Sync and account, then <b>Link your iPhone</b>.</p>
         {(bad || err) && !typed && <p className="psm-err" role="alert">{bad || err}</p>}
         {!typed && <button type="button" className="psm-link" onClick={() => setTyped(true)} aria-expanded={false}>Type it in instead</button>}
       </section>
@@ -110,7 +110,7 @@ export function ConnectScreen({ onDone, onLocal }: { onDone: () => void; onLocal
       {typed && (<div className="psm-typed">
       <div className="psm-typed-in">
       <ol className="psm-steps">
-        <li><b>1</b><span>Open <u>supabase.com/dashboard</u> and pick your project (PS names it <i>ps-vault</i>).</span></li>
+        <li><b>1</b><span>Open <u>supabase.com/dashboard</u> and pick your project (Vogel names it <i>ps-vault</i>).</span></li>
         <li><b>2</b><span>Tap <i>Connect</i> at the top, or go to <i>Project Settings</i>, then <i>API Keys</i>.</span></li>
         <li><b>3</b><span>Copy the <i>Project URL</i> and the <i>publishable</i> key into the boxes below.</span></li>
       </ol>
@@ -136,7 +136,7 @@ export function ConnectScreen({ onDone, onLocal }: { onDone: () => void; onLocal
         {more && (
           <label className="psm-check">
             <input type="checkbox" checked={ps} onChange={(e) => setPs(e.target.checked)} />
-            <span>My project also runs another app, so PS keeps its tables in the <i>ps</i> schema</span>
+            <span>My project also runs another app, so Vogel keeps its tables in the <i>ps</i> schema</span>
           </label>
         )}
         {(err || bad) && <p className="psm-err" role="alert">{err || bad}</p>}

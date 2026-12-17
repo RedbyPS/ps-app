@@ -275,7 +275,7 @@ export async function persistMacOnce(choice: OnceChoice, at: number, tz: string,
   let note: string | null = null, expected: string | null = null;
   try {
     await save(current => {
-      if (!unlocked()) { note = "Unlock PS to change your alarm."; return null; }
+      if (!unlocked()) { note = "Unlock Vogel to change your alarm."; return null; }
       const p = sleepModeOf(current);
       if (p.once && Date.parse(p.once.set) > at) { note = "Your alarm changed on another device. Try again."; return null; }
       const next = onceChoose(p.alarms, p.once, at, tz, choice);
@@ -465,7 +465,7 @@ export function sleepWords(p: { rings: Ring[]; tasks: number; squad: number | nu
     squad: squadLine(p.squad),
     alarm: alarmLine(p.rings),
     battery: "On battery. Plug in to keep Sleep mode on all night. It stops at 20%.",
-    locked: p.lock === false ? "Wake up leaves at once. Esc also leaves, and locks PS app." : "Wake up asks for Touch ID or your Mac password. Esc also leaves, and locks PS app.",
+    locked: p.lock === false ? "Wake up leaves at once. Esc also leaves, and locks Vogel." : "Wake up asks for Touch ID or your Mac password. Esc also leaves, and locks Vogel.",
     hint: "Press the power button to lock. The clock comes back over the lock screen. Press it again to keep the screen dark.",
     start: "Start", pause: "Pause", reset: "Reset", customise: "Customise", watch: "Stopwatch",
     breakAsk: "Go back to sleep?", breakBack: "Back to sleep", breakMore: "5 more minutes", breakUp: "I'm up now", onBreak: "On a break",

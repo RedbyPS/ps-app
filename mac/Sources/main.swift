@@ -191,6 +191,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   var lastState: String?
   var vaultUnlocked = false { didSet { if oldValue != vaultUnlocked { SafePeek.shared.refresh(); keepAwake(vaultUnlocked); Second.shared.setUnlocked(vaultUnlocked); Updater.shared.lockChanged()
       if !vaultUnlocked { TimelineReminder.shared.fromPage(["drop": true]); TimelineDesk.shared.fromPage(["cards": [Any]()]) }   // PS 1.90: nothing shows once the vault locks
+      if !vaultUnlocked { IntelCard.shared.vaultClosed() }   // PS 1.91 Vogel Intelligence: a card or evidence view goes at once, no answer
     } } }
   private var awaitingMeetingLock = false
   private var meetingBridgeClosing = false
@@ -250,7 +251,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
     c.userContentController.add(self, name: "ps")
     ProjectSetup.addPageScript(c.userContentController)   // the linked Supabase project, before the page's code (Project.swift)
-    c.userContentController.addUserScript(WKUserScript(source: "window.__psAppName=\(AppName.pageJS);", injectionTime: .atDocumentStart, forMainFrameOnly: true))   // the app's name (AppName.swift, V1.36)
+    c.userContentController.addUserScript(WKUserScript(source: "window.__psAppName=\(AppName.pageJS);window.__psListName=\(AppName.listPageJS);", injectionTime: .atDocumentStart, forMainFrameOnly: true))   // the app's name (AppName.swift, V1.36)
     if IS_TEST_COPY && isMain {   // test copies: page errors are kept for the self test's engine probe
       c.userContentController.addUserScript(WKUserScript(source: "window.__errs=[];addEventListener('error',function(e){__errs.push(String(e.message).slice(0,160))});addEventListener('unhandledrejection',function(e){__errs.push('rejection '+String(e.reason).slice(0,160))})", injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
@@ -353,6 +354,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       Posture.shared.place(); self?.replyWin.protectedChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Reminders.shared.check(); Toast.shared.protectedChanged(); Island.shared.protectedChanged(); Popup.shared.protectedChanged(); Updater.shared.conditionsChanged(); Soundboard.shared.protectedChanged(); HelperAlert.shared.protectedChanged(); Cake.shared.protectedChanged(); TabBlocked.shared.protectedChanged(); MeetingReminders.shared.contextChanged()
       Orbit.shared.protectedChanged(); OrbitHistory.shared.protectedChanged()   // the Dynamic Orb and its History panel step aside at once (Orbit.swift)
       TimelineReminder.shared.protectedChanged(); TimelineDesk.shared.refresh()   // PS 1.90 Timeline widgets: never over 1Password or Signal
+      IntelCard.shared.gateChanged()   // PS 1.91 Vogel Intelligence: never over 1Password or Signal (gone at once, "dropped")
       AudioEditHub.shared.gateChanged()   // PS 1.90: an audio editor still waiting to be drawn is cancelled when a protected app comes to the front
     }
     // The Dynamic Orb (Sources/Orbit.swift): the circle with a branch to every running AI chat. Gone while Sleep, Lullaby or
@@ -615,6 +617,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // AI task API: a local API on 127.0.0.1 for AI tools on this Mac, off until switched on (TaskApi.swift).
     TaskApi.shared.app = self
     TaskApi.shared.start()
+    // PS 1.91 Claude widget connector: the relay and this Mac's socket, off until switched on (WidgetConn.swift).
+    WidgetConn.shared.app = self
+    WidgetConn.shared.start()
     DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in   // replies still waiting from before a restart: the pill shows them
       if MailSend.shared.rows.contains(where: { ($0["state"] as? String) == "queued" }) { self?.replyWin.showPill() }
     }
@@ -653,6 +658,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // PS 1.65 Low power mode (LowPower.swift): the page's answer, macOS Low Power Mode to the page, and the Mac's own feeds.
     LowPower.shared.start { [weak self] j in self?.sendToMain(j) }
     TimelineReminder.shared.start { [weak self] j in self?.sendToMain(j) }   // PS 1.90 Timeline widgets: asks for the lists on wake, clock and zone changes
+    // PS 1.91 Vogel Intelligence (IntelCard.swift): answers go to the main page in order; intelGym opens the Tab list's Gym.
+    IntelCard.shared.start(post: { [weak self] j in self?.sendCardAction(j) },
+                           openGym: { [weak self] in self?.openList(then: IntelCore.gymJS) },
+                           unlocked: { [weak self] in self?.vaultUnlocked == true })
     updateTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in if !LowPower.shared.asleep("updates") { self?.checkLocalUpdate() } }
     updateTimer?.tolerance = 3
     // Every 20 s PS itself asks the page for a sync (inbox included), so a task the developer texts lands
@@ -729,7 +738,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   func sendTabState(force: Bool = false) {
     let w = TabWatch.shared
     let on = w.tap != nil && w.enabled
-    let json = #"{"type":"tab","enabled":\#(w.enabled),"trusted":\#(AXIsProcessTrusted()),"on":\#(on)}"#
+    // PS 1.90 follow-up: and the System Settings name for this macOS (the web banner said the macOS 27 one everywhere).
+    let json = #"{"type":"tab","enabled":\#(w.enabled),"trusted":\#(AXIsProcessTrusted()),"on":\#(on),"pane":"\#(TabBlockedCore.paneName(ProcessInfo.processInfo.operatingSystemVersion))"}"#
     tabMenuItem?.state = w.enabled ? .on : .off
     tabMenuItem?.title = w.enabled ? "Tab Overlay: On" : "Tab Overlay: Off"
     guard force || json != lastTabJSON else { return }
@@ -998,6 +1008,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     d["proton"] = ProtonBridge.shared.settingsJSON()   // Proton Mail through Bridge: linked or not, the problem if any, never the password
     d["tgBot"] = TelegramBot.shared.settingsJSON()    // Add Telegram Bot: a key kept here or not and the reader's status, never the key
     d["taskApi"] = TaskApi.shared.settingsJSON()      // AI task API: on, listening, the switches, the key's last 4 characters, never the key
+    d["widgetConn"] = WidgetConn.shared.settingsJSON()   // Claude widget connector: relay address, key saved or not, each way's state, never a key
     d["ignoredApps"] = w.ignoredApps.map { ["id": $0, "name": name($0)] }
     d["runningApps"] = NSWorkspace.shared.runningApplications
       .filter { $0.activationPolicy == .regular && $0.bundleIdentifier != nil && $0.bundleIdentifier != Bundle.main.bundleIdentifier && !Protected.matches($0) }
@@ -1132,7 +1143,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             let rs = remote["src"] as? String, let ls = local["src"] as? String,
             let rb = remote["built"] as? String, let lb = local["built"] as? String else { return }
       DispatchQueue.main.async {
-        if rs != ls && rb > lb && Owner.red { self.window.subtitle = "The website has newer changes. Ask Claude to update PS app." }
+        if rs != ls && rb > lb && Owner.red { self.window.subtitle = "The website has newer changes. Ask Claude to update Vogel." }
         else if self.window.subtitle.hasPrefix("The website") { self.window.subtitle = "" }
       }
     }.resume()
@@ -1781,6 +1792,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         if message.frameInfo.isMainFrame {
           LocalCalendar.shared.accountChanged(msg["account"])
           WelcomeBack.shared.accountChanged(msg["account"] as? String)
+          IntelCard.shared.accountNow(msg["account"] as? String)   // PS 1.91: another account takes any suggestion card away
         }
         SleepScreen.shared.accountNow(msg["account"])
       }
@@ -1806,6 +1818,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if (fromMain || fromOverlay) && ProtonBridge.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // proton:* Proton Mail through Bridge (ProtonBridge.swift, PS 1.65)
     if (fromMain || fromOverlay) && TelegramBot.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // tg:* Add Telegram Bot (TelegramBot.swift, V1.47)
     if (fromMain || fromOverlay) && TaskApi.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // api:* AI task API (TaskApi.swift)
+    if (fromMain || fromOverlay) && WidgetConn.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // widget:* Claude widget connector (WidgetConn.swift, PS 1.91)
     if (fromMain || fromOverlay) && type.hasPrefix("sb:") && Soundboard.shared.handle(type, msg, from: message.webView) { return }   // V1.47 Soundboard (Soundboard.swift)
     if fromMain && Features.handle(type, msg) { return }   // V1.61: the page's feature answers (Features.swift), so Features.on follows the page
     switch type {
@@ -2165,7 +2178,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     case "reply:prefs" where fromMain:          // signatures and saved responses changed
       if let p = msg["prefs"] { replyWin.lastPrefs = p; replyWin.prefs(p) }
     case "reply:cannot" where fromMain:
-      Toast.shared.show(title: "PS app cannot reply to this one here", body: ReplyCannot.line(via: msg["via"] as? String))
+      Toast.shared.show(title: "Vogel cannot reply to this one here", body: ReplyCannot.line(via: msg["via"] as? String))
     case "reply:connect" where fromMain || fromOverlay:   // Settings, Reply from PS: Connect (Gmail) or Add key (Instantly)
       if fromOverlay && shown { hideOverlay(force: true, giveBack: false) }   // the browser or the key window must not open under the list
       replyWin.connect(msg)
@@ -2183,6 +2196,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     case "bedCheck" where fromMain:             // PS 1.87 the bedtime check-in on the third snooze of End day now? (BedCheck.swift, src/bedcheck.ts)
       let bs = BedSession.parse(msg)   // PS 1.88: the page session and its drop (BedSessionCore.swift)
       if !BedCheck.shared.testHold { BedCheck.shared.fromPage(msg["card"], sid: bs.sid, drop: bs.drop) }
+    case "intelCard" where message.webView === main && message.frameInfo.isMainFrame,
+         "intelCancel" where message.webView === main && message.frameInfo.isMainFrame,
+         "intelDone" where message.webView === main && message.frameInfo.isMainFrame,
+         "intelGym" where message.webView === main && message.frameInfo.isMainFrame:   // PS 1.91 Vogel Intelligence, bridge v1 (IntelCard.swift, src/intel.ts)
+      IntelCard.shared.fromPage(msg)
     case "tlw:next" where fromMain:             // PS 1.90 Timeline widgets: the Island reminders (TimelineReminder.swift, src/tlwatch.ts)
       TimelineReminder.shared.fromPage(msg)
     case "tlw:desk" where fromMain:             // PS 1.90 Timeline widgets: Keep on desktop cards (TimelineDesk.swift)

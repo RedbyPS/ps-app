@@ -202,7 +202,7 @@ const at = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, { wee
 /** This Mac: read while the developer is at it, so it is unlocked and the timer is not running; it says what it counts from. */
 function myClock(r: RebootSettings | undefined): ClockView {
   const idle = (line: string) => ({ digits: "00:00:00", line, live: false });
-  if (!r) return { digits: "--:--:--", line: "Waiting for PS app", live: false };
+  if (!r) return { digits: "--:--:--", line: "Waiting for Vogel", live: false };
   if (r.helper !== "on") return { digits: "--:--:--", line: helperWords(r.helper, r.offBy, appName())?.clock ?? "Not running: the restart helper is not set up", live: false };
   if (r.mode === "off") return { digits: "--:--:--", line: "Auto reboot is off", live: false };
   const s = r.status;
@@ -314,7 +314,7 @@ function Glance({ s, v, second }: { s: Snapshot; v: SecondView; second: boolean 
     fileVaultRow(m?.fileVault), passwordRow(m?.passwordImmediately),
     { k: "Auto reboot", val: timerText(m), good: timerOn(m) ? true : null },
     { k: "Restart helper", val: m?.helper ? HELPER[m.helper] ?? m.helper : "Unknown", good: m?.helper === "approved" ? true : m?.helper === "needs approval" ? false : null,
-      fix: "On that Mac: System Settings, General, Login Items & Extensions: switch on PS app. If it already looks on, switch it off and then on again." },
+      fix: "On that Mac: System Settings, General, Login Items & Extensions: switch on Vogel. If it already looks on, switch it off and then on again." },
   ];
   const myPeriods = r?.helper === "on" ? r.status?.periods : undefined;
   return (
@@ -323,7 +323,7 @@ function Glance({ s, v, second }: { s: Snapshot; v: SecondView; second: boolean 
         periods={<Periods list={myPeriods} missing={r?.helper === "on" ? "The restart helper on this Mac writes these from this version on." : "Set up the restart helper to keep these."} />} />
       {second && v.peer && (
         <GlanceCard title={v.peer.name} sub={v.role === "primary" ? "Your second Mac" : "Your main Mac"} rows={theirs} online={online} clock={() => peerClock(v.peer!.name, st, online)}
-          periods={<Periods list={m?.timer?.periods} missing={`${v.peer.name} sends these once it has this version of PS app.`} />} />
+          periods={<Periods list={m?.timer?.periods} missing={`${v.peer.name} sends these once it has this version of Vogel.`} />} />
       )}
     </div>
   );
@@ -481,7 +481,7 @@ function Phones({ v }: { v: SecondView }) {
         A phone you trust can restart, shut down and lock this Mac, after your fingerprint on the phone. It can never run jobs or see
         files. Trust shows a six digit code here and on the phone: trust it only if they match.
       </p>
-      {v.phones.length === 0 ? <small className="hint">No phone has asked yet. On the phone: PS app, Settings, Your Macs.</small>
+      {v.phones.length === 0 ? <small className="hint">No phone has asked yet. On the phone: Vogel, Settings, Your Macs.</small>
         : v.phones.map((p) => (
           <div key={p.device} className="row sec-phone">
             <span className="stack tight"><b>{p.name}</b><small className="hint">{p.trusted ? "Trusted for restart, shut down and lock" : `Asked ${seenText(p.at)}`}</small></span>

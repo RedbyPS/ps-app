@@ -90,7 +90,7 @@ export type LookSpec = {
 
 /** The current dark glass. Sets no colour token at all, so every colour is the one in the CSS. */
 const DARK: LookSpec = {
-  id: "dark", group: "classic", label: "Dark glass", note: "The PS app you know: dark glass over your screen, pink and purple.",
+  id: "dark", group: "classic", label: "Dark glass", note: "The Vogel you know: dark glass over your screen, pink and purple.",
   fg: "#FFFFFF", base: "#0B0709", surface: "#17121A", acc: "#EC4E86", acc2: "#8B5CF6",
   ok: "#34D399", warn: "#FBBF24", bad: "#FF5A5A", info: "#60A5FA", font: "inter", swatch: ["#17121A", "#EC4E86", "#8B5CF6"],
 };
@@ -139,7 +139,7 @@ export const offeredLooks = (): LookSpec[] => LOOKS.filter((l) => lookOffered(l.
 
 // ---------- type, size and density ----------
 export const FONTS: { id: string; label: string; css: string; note: string }[] = [
-  { id: "inter", label: "Inter", css: "\"Inter Variable\", Inter, system-ui, -apple-system, sans-serif", note: "The PS app font: tall letters made for screens." },
+  { id: "inter", label: "Inter", css: "\"Inter Variable\", Inter, system-ui, -apple-system, sans-serif", note: "The Vogel font: tall letters made for screens." },
   { id: "system", label: "System", css: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", Roboto, system-ui, sans-serif", note: "San Francisco on the Mac, Roboto on the phone." },
   { id: "plex", label: "IBM Plex", css: "\"PS Plex\", \"Inter Variable\", system-ui, sans-serif", note: "A little narrower than Inter, so more fits on a row (bundled)." },
   { id: "atkinson", label: "Atkinson", css: "\"PS Atkinson\", \"Inter Variable\", system-ui, sans-serif", note: "Made for low vision: letters you could mix up look different (bundled)." },
@@ -162,7 +162,7 @@ export type Density = "dense" | "comfortable" | "focus";
 /** Spacing scale (padding and gaps) and a small text nudge per density. Dense is for the developer ("I like a lot of information"). */
 export const DENSITIES: { id: Density; label: string; note: string; space: number; text: number }[] = [
   { id: "dense", label: "Information dense", note: "Tighter rows and gaps, slightly smaller type: the most on screen.", space: 0.8, text: 0.94 },
-  { id: "comfortable", label: "Comfortable", note: "The spacing PS app always had.", space: 1, text: 1 },
+  { id: "comfortable", label: "Comfortable", note: "The spacing Vogel always had.", space: 1, text: 1 },
   { id: "focus", label: "Focus", note: "More air and bigger type, fewer things at once.", space: 1.2, text: 1.08 },
 ];
 export const TEXT_SIZES: { v: number; label: string }[] = [
@@ -171,7 +171,7 @@ export const TEXT_SIZES: { v: number; label: string }[] = [
 
 // ---------- the Working on look (the task you are working on, the developer 4 Nov 2026: "add a few more so I can decide") ----------
 export const WORK_STYLES: { id: string; label: string; note: string }[] = [
-  { id: "white", label: "White glow", note: "The task turns solid white with a soft white halo. The PS app original." },
+  { id: "white", label: "White glow", note: "The task turns solid white with a soft white halo. The Vogel original." },
   { id: "glow", label: "Accent glow", note: "A soft wash and halo in the look's accent; the text stays in the page colours." },
   { id: "pulse", label: "Pulse", note: "An accent border that slowly breathes, about once every three seconds." },
   { id: "orbit", label: "Orbit", note: "A gradient edge in the accent that travels slowly round the task." },

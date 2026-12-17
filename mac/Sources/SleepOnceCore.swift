@@ -136,7 +136,7 @@ enum SleepOnce {
   /// Short text for the system sheet: at most 80 characters, never empty (the sheet needs something).
   static func cleanReason(_ s: String) -> String {
     let t = String(s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
-    return t.isEmpty ? "PS" : t
+    return t.isEmpty ? "Vogel" : t
   }
   /// The answer to the page: authOk, and authNone when this Mac cannot ask at all.
   static func authReply(id: String, ok: Bool, none: Bool) -> String? {

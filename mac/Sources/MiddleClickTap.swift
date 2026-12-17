@@ -56,7 +56,7 @@ final class MiddleClickTap {
   private lazy var poster = MiddleClickPoster<CGEvent>(
     queue: DispatchQueue(label: "ps.middleclick.post", qos: .userInteractive),
     allowed: { [unowned self] p in self.mayDeliver(p) },
-    send: { [unowned self] ev, p in ev.postToPid(pid_t(p.owner)); self.delivered() },   // round 4: the verified browser only
+    send: { [unowned self] ev, p in ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(ev, p) },   // round 4: the verified browser only
     release: { [unowned self] b, p in self.release(b, p) },
     onVoid: { [unowned self] p in self.voided(p) },
     gate: deliveryGate)   // decision, recheck and send as one admitted step (round 3), on its own lock (round 4)
@@ -549,9 +549,8 @@ final class MiddleClickTap {
       return (ev, .up(.left))
     case .middleDown:
       guard let at = held?.location ?? current?.location ?? pressAt else { return nil }
-      guard let ev = CGEvent(mouseEventSource: nil, mouseType: .otherMouseDown, mouseCursorPosition: at, mouseButton: .center) else { return nil }
+      guard let ev = MiddleClickTap.synthMiddle(down: true, at: at, window: MiddleClickTap.windowOf(held ?? current, press: p)) else { return nil }
       if let held { ev.flags = held.flags }
-      ev.setIntegerValueField(.mouseEventClickState, value: 1)
       return (ev, .down(.middle))
     case .middleDrag, .middleUp:
       guard let ev = current?.copy() else { return nil }
@@ -559,10 +558,42 @@ final class MiddleClickTap {
       return (ev, o == .middleUp ? .up(.middle) : .other)
     case .middleUpSynth:
       guard let at = pressAt else { return nil }
-      guard let ev = CGEvent(mouseEventSource: nil, mouseType: .otherMouseUp, mouseCursorPosition: at, mouseButton: .center) else { return nil }
-      ev.setIntegerValueField(.mouseEventClickState, value: 1)
+      guard let ev = MiddleClickTap.synthMiddle(down: false, at: at, window: MiddleClickTap.windowOf(held ?? current, press: p)) else { return nil }
       return (ev, .up(.middle))
     }
+  }
+
+  /// PS 1.90 follow-up (the developer, 16 Dec: firm presses in Firefox and Brave reached stage 2, "middle click sent", no tab
+  /// closed). Since Gate 2 round 4 every event goes straight to the browser's pid (postToPid), so it never passes the
+  /// window server's hit test, and nothing fills in which window it is for. A copied real event keeps its window (the
+  /// middle up made from the real left up); a made one had none (the middle down, and a synthesized up). A made middle
+  /// button event now carries the press's own window, as the real one would have, and only that window.
+  static func synthMiddle(down: Bool, at: CGPoint, window: UInt32) -> CGEvent? {
+    guard let ev = CGEvent(mouseEventSource: nil, mouseType: down ? .otherMouseDown : .otherMouseUp, mouseCursorPosition: at, mouseButton: .center) else { return nil }
+    ev.setIntegerValueField(.mouseEventButtonNumber, value: 2)
+    ev.setIntegerValueField(.mouseEventClickState, value: 1)
+    stampWindow(ev, window: window)
+    return ev
+  }
+  /// The window a press went into: the real event's own field first, else the press's recorded window. 0: unknown.
+  static func windowOf(_ ev: CGEvent?, press p: MiddleClickPress?) -> UInt32 {
+    let w = ev.map { UInt32(truncatingIfNeeded: $0.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent)) } ?? 0
+    if w != 0 { return w }
+    let u = ev.map { UInt32(truncatingIfNeeded: $0.getIntegerValueField(.mouseEventWindowUnderMousePointer)) } ?? 0
+    return u != 0 ? u : (p?.window ?? 0)
+  }
+  static func stampWindow(_ ev: CGEvent, window: UInt32) {
+    guard window != 0 else { return }
+    ev.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(window))
+    ev.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(window))
+  }
+
+  /// Post queue, right after a middle button event really went to the browser's pid: one line, so the log tells a
+  /// conversion ("middle click sent") from an actual post. Nothing while 1Password or Signal is in front.
+  private func noteDelivery(_ ev: CGEvent, _ p: MiddleClickPress) {
+    guard ev.type == .otherMouseDown || ev.type == .otherMouseUp, !quietFor(p) else { return }
+    let w = ev.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent)
+    middleClickLog("middle \(ev.type == .otherMouseDown ? "down" : "up") posted to the browser's process (\(w != 0 ? "its window set" : "no window"))")
   }
 
   private func toMiddle(_ ev: CGEvent, up: Bool) {
@@ -621,6 +652,7 @@ final class MiddleClickTap {
     guard let ev else { return }
     ev.setIntegerValueField(.mouseEventClickState, value: 1)
     ev.setIntegerValueField(.eventSourceUserData, value: MAGIC)
+    MiddleClickTap.stampWindow(ev, window: p.window)   // straight to the pid: no hit test fills it in
     ev.postToPid(pid_t(p.owner))
     if !quiet { middleClickLog("a \(b == .left ? "left" : "middle") button of a dropped press was let go in the browser it went to") }
   }

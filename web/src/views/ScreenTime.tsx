@@ -151,7 +151,7 @@ export function ScreenTimeCard() {
       </div>
       {today.length > 0 ? <ScreenTimeBars apps={today} /> : (
         <p className="muted small" style={{ margin: 0 }}>
-          {PS && on === false ? "Off. Switch it on in Settings (the gear, top right) and PS app starts counting."
+          {PS && on === false ? "Off. Switch it on in Settings (the gear, top right) and Vogel starts counting."
             : PS ? "Counting. The first numbers show in a few minutes."
             : `Nothing yet today. ${appName()} on your Mac sends it every few minutes.`}
         </p>
