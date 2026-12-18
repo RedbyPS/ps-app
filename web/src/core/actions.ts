@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS, newProject, stagesFor, uid, workingIdsOf } from "./mo
 import type { Kind } from "./model";   // PS 1.89 taps189 savedCopy
 import { timesOf } from "./fieldtimes.ts";   // taps189 fix2 (Astra M6)
 import { workingNext } from "./islandwork";
-import { OLD_SCENES, movedId, newTaskRank, sortPrio, unrankedAfterMove } from "./prio";
+import { OLD_SCENES, movedId, newLevelTag, newTaskRank, sortPrio, unrankedAfterMove } from "./prio";
 import { islandOnPatch } from "./islandon";
 import { patchIslandPrefs } from "./island";
 import { cleanGroups, cleanSecOrder, groupKey, planMove, planUngroup, tabLists, type TaskMove } from "./groups";
@@ -18,7 +18,7 @@ import { agendas, allTodos, dayLogs, extraSettingsIds, tzZonesDoc, journal, note
 import { addDays, todayISO } from "../ui/kit";
 import { typedOrder } from "./typedprio";
 import { tickPatch } from "./repeat";
-import { isRepeatP1 } from "./repeatp1";
+import { isRepeatListed } from "./repeatp1";
 import { canClear } from "./completed";
 import { tickParentSubs, withSubOp, type SubOp } from "./subtasks";
 import { nextApps, planSplit } from "./screentime";
@@ -686,7 +686,10 @@ export async function setTodoOrder(ids: string[], p1?: { id: string; on: boolean
     const flag = p1 && p1.id === d.id && !!d.data.p1 !== p1.on;
     const rank = moved === d.id && nowUnranked !== null && !!d.data.unranked !== nowUnranked;
     // PS 1.73: the moved task's priority level (core/prio.ts levelAfterMove); none once it is P1 or has no priority.
-    const lvFor = level && level.id === d.id ? ((p1?.id === d.id && p1.on) || (moved === d.id && nowUnranked) ? null : level.prioGroup) : undefined;
+    let lvFor = level && level.id === d.id ? ((p1?.id === d.id && p1.on) || (moved === d.id && nowUnranked) ? null : level.prioGroup) : undefined;
+    // PS 1.92 r2: a numbered repeat dragged inside Priorities stays numbered. A drop that gives it no level (outside a box, between two
+    // other levels) makes it a level of its own, as a one-off is; only a move out of Priorities or No priority takes its number off.
+    if (lvFor === null && d.data.type === "daily" && d.data.p1 !== true && d.data.prioGroup && !(p1?.id === d.id && p1.on)) lvFor = newLevelTag();
     const lv = lvFor !== undefined && (d.data.prioGroup ?? null) !== lvFor;
     if (d.data.order !== i || flag || rank || lv)
       await put<Todo>("todo", { ...d.data, order: i, ...(flag ? { p1: p1!.on } : {}), ...(rank ? { unranked: nowUnranked! } : {}), ...(lv ? { prioGroup: lvFor } : {}) }, { id: d.id, ws: null });
@@ -848,7 +851,7 @@ export async function clearTodos(ids: string[], on = true) {
 export async function reviveTodos(ids: string[]) {
   for (const id of ids) {
     const d = doc<Todo>(id);
-    if (!d || (d.data.type !== "once" && !d.data.clientId && !isRepeatP1(d.data))) continue;   // PS 1.83: a repeating Priority 1 task unticks too
+    if (!d || (d.data.type !== "once" && !d.data.clientId && !isRepeatListed(d.data))) continue;   // PS 1.83: a repeating Priority 1 task unticks too (1.92: and a numbered one)
     if (d.data.clearedAt) await put<Todo>("todo", { ...d.data, clearedAt: null }, { id, ws: null });
     await setTodoDone(id, false);
   }

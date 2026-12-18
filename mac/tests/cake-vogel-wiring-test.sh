@@ -1,5 +1,5 @@
 #!/bin/bash
-# PS 1.91 Dr. Vogel: the start scene is chosen by the release name through the one selection (CakeCore.pick), wired to
+# PS 1.91 Dr. Vogel: the start scene is chosen (1.92: by the version from 1.91 on, else the name) through the one selection (CakeCore.pick), wired to
 # the real readiness hand off, shown only once its first frame is drawn, bounded by a short wait at every step, and its
 # logo is the developer's file byte for byte. Reads the sources only (sips and shasum only read): nothing is built or started.
 set -uo pipefail
@@ -19,8 +19,8 @@ check "[ \"\$(grep -c 'forResource: \"vogel-logo\"' Sources/*.swift | awk -F: '{
 has Sources/Cake.swift 'Bundle.main.url(forResource: "vogel-logo", withExtension: "png")' "Cake reads the bundled logo"
 has ui/vogel.html "if (photo.naturalWidth !== dimensions.width || photo.naturalHeight !== dimensions.height) throw" "the page refuses a logo of any other size"
 
-# The selection: by the release name, from the running version's metadata, through the one pick.
-has Sources/CakeCore.swift 'if isVogel(releaseName: releaseName) { return .vogel }' "the release named Dr. Vogel picks Vogel"
+# The selection: by the version from 1.91 on (1.92), else the release name, from the running version's metadata, through the one pick.
+has Sources/CakeCore.swift 'if isVogel(releaseName: releaseName, version: version) { return .vogel }' "1.91 and later (or the release named Dr. Vogel) picks Vogel"
 has Sources/CakeCore.swift 'static let vogelRelease = "Dr. Vogel"' "the name it is chosen by"
 check "[ \"\$(grep -c 'CakeCore.pick(' Sources/*.swift | awk -F: '{s+=\$2} END {print s}')\" = 1 ]" "one selection for every boot path"
 has Sources/Cake.swift 'releaseName: CakeCore.headline(version), version: HatchCore.versionText(version))' "the selection reads the running version's name and number"

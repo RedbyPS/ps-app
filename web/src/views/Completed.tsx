@@ -22,6 +22,7 @@ import { useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
 import { playTaskTick } from "../ui/ticksfx";
 import { Editor, clearSel, clickTick, playAddAnim, pressTick, pushUndoAction, sendBury, sendClear, sendCompleteAll, sendRevive, sendTicks, taskMapActions, tickTask, toggleSel, useFlipIn, useSelection } from "./TaskMap";
+import { canBeP1 } from "../core/repeatp1";
 import { openTaskMenu, openTaskMenuAt } from "./TaskMenu";
 
 type ClientOpt = { id: string; name: string };
@@ -48,7 +49,9 @@ const ALL_ICON = (
 
 /** The end of the list (V1.34, V1.47): one row with Resurrect (whenever something can come back: `back`), Clear (while
  *  Completed shows tasks), Complete all (while the list has open tasks: `open`) and Sleep (`extra`), then Completed. */
-export function Completed({ list, back, history, open, keep, editing, onEdit, clients, extra, title }: { list: Doc<Todo>[]; back: Doc<Todo>[]; history: Doc<Todo>[]; open: string[]; keep: KeepFor; editing: string | null; onEdit: (id: string | null) => void; clients: ClientOpt[]; extra?: ReactNode; title?: ReactNode }) {
+/** ranked (PS 1.92 r2): the Tab list's ranked tasks, so Edit can change a ticked repeating task's priority as on the list (views/TaskMap.tsx
+ *  Editor). One-offs keep the 1.91 editor here (r3): with no number it would show a false one, and a grouped one cannot take one. */
+export function Completed({ list, back, history, open, keep, editing, onEdit, clients, extra, title, ranked }: { list: Doc<Todo>[]; back: Doc<Todo>[]; history: Doc<Todo>[]; open: string[]; keep: KeepFor; editing: string | null; onEdit: (id: string | null) => void; clients: ClientOpt[]; extra?: ReactNode; title?: ReactNode; ranked?: Doc<Todo>[] }) {
   const [expanded, setExpanded] = useState(false);   // "More": everything the keep setting holds (V1.59)
   const [all, setAll] = useState(false);
   const [pages, setPages] = useState(1);
@@ -96,7 +99,7 @@ export function Completed({ list, back, history, open, keep, editing, onEdit, cl
       : `Bring back the ${back.length === 1 ? "task" : `${back.length} tasks`} you ticked off lately (Undo takes ${back.length === 1 ? "it" : "them"} off again)`;
   const rows = slice.rows;
   const renderRow = (d: Doc<Todo>) => editing === d.id
-    ? <Editor key={d.id} d={d} clients={clients} onDone={() => onEdit(null)} />
+    ? <Editor key={d.id} d={d} clients={clients} onDone={() => onEdit(null)} ranked={ranked && d.data.type === "daily" && canBeP1(d.data) ? ranked : undefined} />
     : <DoneRow key={d.id} d={d} picked={picked.has(d.id)} any={picked.size > 0} />;
   const hasArea = list.length > 0 || more > 0 || showAll;
   // A click on the empty space around the rows lets every pick go.

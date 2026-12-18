@@ -30,7 +30,8 @@ import { sfx } from "../ui/sfx";
 import { playTaskTick } from "../ui/ticksfx";
 import { PS, psPost } from "../ps";
 import { orderForPriority, taskMapActions } from "./TaskMap";
-import { p1AfterMove, prioNumbers } from "../core/prio";
+import { newLevelTag, p1AfterMove, rowNumbers } from "../core/prio";
+import { typedLevelPatch } from "../core/repeatp1";
 import { PrioInput, typedPrioOn, useTypedPrio } from "./TypedPrio";
 import { nlDatesOn, nlParseCtx, useNlDates } from "./NlDates";
 import { renamedDate } from "../core/nldates";
@@ -49,7 +50,7 @@ import "./dimx.css";
 // "s:<section>": a section of a list in the Lists view (PS 1.68, views/DimxLists.tsx), a place a task can be dragged to.
 type Zone = DimxZone | "prio" | "ai" | `s:${string}`;
 type Card = { key: string; id: string; text: string; zone: Zone; due?: string | null; pending?: boolean; style?: DimxStyle; ai?: boolean; type?: Todo["type"]; done?: boolean };
-type PrioView = { id: string; title: string; due?: string | null; pending?: boolean; p1?: boolean; unranked?: boolean; ai?: boolean };
+type PrioView = { id: string; title: string; due?: string | null; pending?: boolean; p1?: boolean; unranked?: boolean; prioGroup?: string | null; ai?: boolean };   // prioGroup: PS 1.92 r2, its level
 const isSec = (z: Zone | null | undefined): z is `s:${string}` => typeof z === "string" && z.startsWith("s:");
 /** A Lists view task held in its new place for a moment (Board), while the move travels to the page that saves it. */
 type ListHold = { card: Card; to: string; at: number; until: number };
@@ -355,7 +356,7 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
     const t = window.setTimeout(() => setHold(null), Math.max(0, hold.until - Date.now()));
     return () => clearTimeout(t);
   }, [hold]);
-  const realPrio = useMemo<PrioView[]>(() => prio.map((d) => ({ id: d.id, title: d.data.title, due: d.data.due, p1: !!d.data.p1, unranked: !!d.data.unranked, ai: d.data.ai === true })), [prio]);
+  const realPrio = useMemo<PrioView[]>(() => prio.map((d) => ({ id: d.id, title: d.data.title, due: d.data.due, p1: !!d.data.p1, unranked: !!d.data.unranked, prioGroup: d.data.prioGroup ?? null, ai: d.data.ai === true })), [prio]);
   const realAi = useMemo<PrioView[]>(() => inbox.map((d) => ({ id: d.id, title: d.data.title, due: d.data.due, ai: true })), [inbox]);
   const live = hold && hold.until > Date.now() ? hold : null;
   const v: View = { dimx: live?.dimx ?? dimx, prio: live?.prio ?? realPrio, ai: live?.ai ?? realAi };
@@ -791,8 +792,10 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
         const rest = cur.prio.filter((p) => p.id !== card.id);
         const group = rest.filter((p) => p.p1).length, numbered = rest.filter((p) => !p.p1 && !p.unranked).length;
         const index = at.p1 ? group : group + Math.min(typed.prio - 2, numbered);
-        keep({ prio: insertAt(rest, { ...(me ?? { id: card.id }), title, p1: at.p1, unranked: false }, index) });
-        void taskMapActions.update(card.id, { title, p1: at.p1, order: at.order, unranked: false, prioGroup: at.prioGroup });
+        // PS 1.92 r2: a repeating task keeps its number with its tag and mark (core/repeatp1.ts typedLevelPatch); a one-off as before.
+        const patch = typedLevelPatch(prioDocs.current.get(card.id)?.data ?? { type: "once" }, at, newLevelTag);
+        keep({ prio: insertAt(rest, { ...(me ?? { id: card.id }), title, p1: at.p1, unranked: false, prioGroup: patch.prioGroup ?? null }, index) });
+        void taskMapActions.update(card.id, { title, ...patch });
         if (at.pair) void taskMapActions.update(at.pair.id, { prioGroup: at.pair.prioGroup });   // PS 1.73: P2 and P3 are levels
         return;
       }
@@ -923,9 +926,8 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
   };
 
   // P numbers as in the Tab list: the Priority 1 group shows P1, the rest count on from P2.
-  const p1Of = new Map(v.prio.map((p) => [p.id, !!p.p1]));
-  const unrankedOf = new Map(v.prio.map((p) => [p.id, !!p.unranked]));
-  const prioN = new Map([...prioNumbers(cards.prio.map((c) => ({ id: c.key, p1: !!p1Of.get(c.id), unranked: !!unrankedOf.get(c.id) })))]);
+  // PS 1.92 r2: with each task's level tag (core/prio.ts rowNumbers), so a level's number matches the Tab list's.
+  const prioN = rowNumbers(cards.prio.map((c) => ({ key: c.key, id: c.id })), new Map(v.prio.map((p) => [p.id, p])));
   return (
     <div ref={board} className={`dx-grid${drag ? " is-dragging" : ""}${view === "lists" ? " lists" : ""}`}
       onPointerDown={(e) => { if (!(e.target as Element).closest("[data-k], .dx-menu, .dx-toast, .dl-menu")) { setSel(null); setMenu(null); } }}>

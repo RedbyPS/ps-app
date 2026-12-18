@@ -1,5 +1,6 @@
 import Foundation
 import CoreGraphics
+import AppKit   // 1.92: NSEvent(cgEvent:) reads an event back as the browser's AppKit would (nothing is posted)
 
 // PS 1.90 Force Touch middle click in process, part 2: everything new around the ported engine. Deterministic and
 // offline: no event tap, no permission, no real app is touched. A mock host plays macOS (running apps, quits, the
@@ -421,7 +422,7 @@ func runLifecycleTests() {
     lazy var poster = MiddleClickPoster<String>(queue: q,
       allowed: { [unowned self] p in Core.mayDeliver(p, protectedFront: self.protectedFront, front: self.front, browserOwner: self.windowOwner) },
       send: { [unowned self] e, _ in self.got.append(e) },
-      release: { [unowned self] b, p in self.released.append((b == .left ? "L up" : "M up", p.owner)) },
+      release: { [unowned self] b, p, _ in self.released.append((b == .left ? "L up" : "M up", p.owner)) },
       onVoid: { [unowned self] _ in self.voids += 1; self.m.abandon() })
     static func role(_ o: MiddleClickMachine.Out, _ cur: String?) -> (String, MiddleClickRole) {
       switch o {
@@ -553,7 +554,7 @@ func runLifecycleTests() {
     lazy var poster = MiddleClickPoster<String>(queue: q,
       allowed: { [unowned self] p in Core.mayDeliver(p, protectedFront: self.closed(), front: 300, browserOwner: 200) },
       send: { [unowned self] e, _ in self.got.append(e) },
-      release: { [unowned self] b, p in
+      release: { [unowned self] b, p, _ in
         self.released.append((b == .left ? "L up" : "M up", p.owner, p.x, p.y))
         middleClickLog("a button of a dropped press was let go in the browser it went to") },   // as the tap would without its quiet check
       onVoid: { [unowned self] _ in
@@ -764,8 +765,8 @@ func runLifecycleTests() {
     check(fl.contains("MiddleClickStepAside.run(lock: mu, gate: gate,") && !fl.contains("gap:"), "flush(): the button read admitted by the gate, no test pause")
     check(!fl.contains("middleClickLog"), "flush(): no line when 1Password or Signal comes forward mid press")
     let rel = section(tap, "private func release(", "private func voided(")
-    check(rel.contains("let quiet = quietFor(p)") && rel.components(separatedBy: "middleClickLog(").count == 3
-          && rel.components(separatedBy: "if !quiet { middleClickLog(").count == 3, "release(): logs only when not a protected drop")
+    check(rel.contains("let quiet = quietFor(p)") && rel.components(separatedBy: "middleClickLog(").count == 4
+          && rel.components(separatedBy: "if !quiet { middleClickLog(").count == 4, "release(): logs only when not a protected drop")
     let vo = section(tap, "private func voided(", "struct MiddleClickPressLog")
     check(vo.contains("if !quietFor(p) { middleClickLog(") && vo.components(separatedBy: "middleClickLog(").count == 2, "voided(): the same")
     let core = src("Sources/MiddleClickCore.swift")
@@ -806,7 +807,8 @@ func runLifecycleTests() {
     let sf = section(tap, "func setFront(pid: Int32, protected p: Bool) {", "func setWanted(")
     check(before(sf, "protectedFront = p", "if p { flush() }"), "setFront(): the gate closes before the step aside")
     let rel = section(tap, "private func release(", "private func voided(")
-    check(rel.contains("let at = CGPoint(x: p.x, y: p.y)") && !rel.contains("input.") && !rel.contains("CGEvent(source"), "releases at the press location, nothing live read")
+    check(rel.contains("MiddleClickTap.retyped(down.ev,") && !rel.contains("input.") && !rel.contains("CGEvent(source") && !rel.contains("CGEvent(mouseEventSource"),
+          "releases from the sent down (at the press location), nothing live read, nothing made from a point")
     let h = section(tap, "private func handle(_ type: CGEventType, _ e: CGEvent) -> Unmanaged<CGEvent>? {", "private func pressure(")
     check(h.contains("if case .leftDown(let x, let y, _) = input, m.state == .holding {") && h.contains("x: x, y: y)"), "the press keeps where it went in (from the snapshot)")
   }
@@ -883,7 +885,7 @@ func runLifecycleTests() {
     let poster = MiddleClickPoster<String>(queue: q,
       allowed: { p in Core.mayDeliver(p, protectedFront: gate.closed, front: 300, browserOwner: 200) },   // the decision: all clear
       send: { e, _ in sent.append(e); note("sent \(e)") },
-      release: { b, p in released.append((b == .left ? "L up" : "M up", p.owner)) },
+      release: { b, p, _ in released.append((b == .left ? "L up" : "M up", p.owner)) },
       onVoid: { _ in voids += 1 },
       gate: gate,
       gap: {
@@ -918,7 +920,7 @@ func runLifecycleTests() {
     let md = section(tap, "func mayDeliver(_ p: MiddleClickPress?) -> Bool {", "private func sameBrowser(")
     check(md.contains("MiddleClickCore.mayDeliver(p, protectedFront: prot, front: front, browserOwner: owner), let p else { return false }")
           && md.contains("return sameBrowser(p)"), "the decision includes the browser's identity (pid, bundle id, launch time)")
-    check(tap.contains("send: { [unowned self] ev, p in ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(ev, p) },") && !tap.contains(".post(tap:"),
+    check(tap.contains("send: { [unowned self] o, p in o.ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(o, p) },") && !tap.contains(".post(tap:"),
           "round 4 (finding 1): replays go only to the press's verified browser pid, never to the session")
     let core = src("Sources/MiddleClickCore.swift")
     let dl = section(core, "private func deliver(_ e: E, _ press: MiddleClickPress?) -> Bool {", "\n  }\n")
@@ -929,9 +931,12 @@ func runLifecycleTests() {
 
   test("gate 2 round 3 finding 4 audit: synthesized events from the saved press only; the event is read only in the snapshot") {
     let tap = src("Sources/MiddleClickTap.swift")
+    func h0(_ t: String) -> String { section(t, "private func handle(_ type: CGEventType, _ e: CGEvent) -> Unmanaged<CGEvent>? {", "private struct Snapshot") }
     let mk = section(tap, "private func make(_ o: MiddleClickMachine.Out, from current: CGEvent?, press p: MiddleClickPress?)", "private func toMiddle(")
-    check(mk.contains("let pressAt = p.map { CGPoint(x: $0.x, y: $0.y) }") && mk.contains("case .middleUpSynth:\n      guard let at = pressAt else { return nil }")
-          && mk.contains("guard let at = held?.location ?? current?.location ?? pressAt else { return nil }"), "middle down and synthesized up: saved locations only")
+    check(mk.contains("let pressAt = p.map { CGPoint(x: $0.x, y: $0.y) }") && before(section(mk, "case .middleUpSynth:", "\n  }\n"), "downOf(p)", "guard let at = pressAt else { return nil }")
+          && section(mk, "case .middleDown:", "case .middleDrag").contains("guard let own = downOf(p), let ev = MiddleClickTap.retyped(own, .otherMouseDown) else {")
+          && !section(mk, "case .middleDown:", "case .middleDrag").contains("current"), "middle down and synthesized up: the saved press only (its kept down, its location)")
+    check(h0(tap).contains("if let d = held { keepTemplate(d) }") && h0(tap).contains("held = copy.copy()"), "1.92: the kept left down of a press is the snapshot's copy, never the live event")
     check(!tap.contains("pointerNow") && !tap.contains("input.pointer"), "no pointer read left")
     let h = section(tap, "private func handle(_ type: CGEventType, _ e: CGEvent) -> Unmanaged<CGEvent>? {", "private struct Snapshot")
     let after = h.components(separatedBy: "}) else { return Unmanaged.passUnretained(e) }").last ?? ""
@@ -971,7 +976,7 @@ func runLifecycleTests() {
           }
           inbox[session ? front : p.owner, default: []].append(e)        // the tap: ev.postToPid(pid_t(p.owner))
         },
-        release: { b, p in inbox[p.owner, default: []].append(b == .left ? "L up (release)" : "M up (release)") },
+        release: { b, p, _ in inbox[p.owner, default: []].append(b == .left ? "L up (release)" : "M up (release)") },
         onVoid: { _ in voids += 1 },
         gate: tap.deliveryGate)
       poster.post([("L down", .down(.left)), ("L up", .up(.left))], press: press)   // a replayed click
@@ -988,7 +993,7 @@ func runLifecycleTests() {
       tap.setFront(pid: 300, protected: false)
     }
     let tapSrc = src("Sources/MiddleClickTap.swift"), core = src("Sources/MiddleClickCore.swift")
-    check(tapSrc.contains("send: { [unowned self] ev, p in ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(ev, p) },") && !tapSrc.contains(".post(tap:")
+    check(tapSrc.contains("send: { [unowned self] o, p in o.ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(o, p) },") && !tapSrc.contains(".post(tap:")
           && tapSrc.components(separatedBy: "postToPid(").count == 3, "the tap posts only to the press's browser pid (send and release), never to the session")
     let dl = section(core, "private func deliver(_ e: E, _ press: MiddleClickPress?) -> Bool {", "\n  }\n")
     check(dl.contains("guard let p = press, !self.cancelled(press), self.allowed(press) else { return false }") && dl.contains("self.send(e, p)"),
@@ -1177,7 +1182,7 @@ func runLifecycleTests() {
         self.put(p.owner, e)
         self.lk.lock(); _ = self.m.handle(.ownEvent, at: self.t); self.lk.unlock()   // as the tap's delivered()
       },
-      release: { [unowned self] b, p in self.put(p.owner, b == .left ? "L up (release)" : "M up (release)") },
+      release: { [unowned self] b, p, _ in self.put(p.owner, b == .left ? "L up (release)" : "M up (release)") },
       onVoid: { [unowned self] p in self.lk.lock(); if self.press?.id == p?.id { self.m.abandon() }; self.lk.unlock() })
     /// One physical event. under: the app whose window is under the pointer (browser 200, or another app).
     func physical(_ i: MiddleClickMachine.Input, _ name: String, under: Int32) {
@@ -1348,12 +1353,207 @@ func runLifecycleTests() {
 
   test("pid delivery wiring: both made middle events and the dropped-press release carry the window; a real post is logged") {
     let tap = src("Sources/MiddleClickTap.swift")
-    check(tap.contains("MiddleClickTap.synthMiddle(down: true, at: at, window: MiddleClickTap.windowOf(held ?? current, press: p))")
-          && tap.contains("MiddleClickTap.synthMiddle(down: false, at: at, window: MiddleClickTap.windowOf(held ?? current, press: p))"), "make() builds both made middle events with the window")
+    check(!tap.contains("MiddleClickTap.synthMiddle(down: true")
+          && tap.contains("MiddleClickTap.synthMiddle(down: false, at: at, window: MiddleClickTap.windowOf(held ?? current, press: p))"), "1.92 round 2: no middle down is made new; a made up keeps the window fields")
     check(!tap.contains("CGEvent(mouseEventSource: nil, mouseType: .otherMouseDown, mouseCursorPosition: at, mouseButton: .center) else { return nil }\n      if let held"), "the windowless middle down is gone")
     check(tap.contains("MiddleClickTap.stampWindow(ev, window: p.window)   // straight to the pid"), "a dropped press's release carries its window")
-    check(tap.contains("ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(ev, p)"), "the post line logs a real post right after it")
+    check(tap.contains("o.ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(o, p)"), "the post line logs a real post right after it")
     check(tap.contains("guard ev.type == .otherMouseDown || ev.type == .otherMouseUp, !quietFor(p) else { return }"), "the post line is silent while 1Password or Signal is in front, and only for middle events")
+  }
+
+  // MARK: 1.92 Firefox: what the browser's AppKit reads from a pid posted event (the developer, 18 Dec: tab stayed open)
+  // Events are built and read back in memory only: none is posted, no tap, no input, no window is made.
+
+  test("1.92 pid delivery: AppKit has no window for a made middle down; a press's own left down retyped keeps it") {
+    let at = CGPoint(x: 300, y: 50)
+    // the cause, shown: the 1.91 made middle down carries fields 91 and 92, and AppKit still reads window number 0
+    let made = MiddleClickTap.synthMiddle(down: true, at: at, window: 4242)!
+    check(made.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent) == 4242, "1.91 made down: field 92 set (the log said its window set)")
+    check(NSEvent(cgEvent: made)?.windowNumber == 0, "1.91 made down: AppKit reads window number 0 (measured; that the browser then dispatched no down is suspected, not observed)")
+    // a left down that carries its window for AppKit, as the real one from the annotated session tap does
+    let left = NSEvent.mouseEvent(with: .leftMouseDown, location: NSPoint(x: 200, y: 775), modifierFlags: [.option], timestamp: 7,
+                                  windowNumber: 4242, context: nil, eventNumber: 31, clickCount: 1, pressure: 1)!.cgEvent!
+    left.location = at
+    left.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: 4242)
+    left.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: 4242)
+    let src = NSEvent(cgEvent: left)!
+    check(src.windowNumber == 4242, "the source left down has its AppKit window")
+    for (t, nsType, button) in [(CGEventType.otherMouseDown, NSEvent.EventType.otherMouseDown, 2), (.otherMouseUp, .otherMouseUp, 2), (.leftMouseUp, .leftMouseUp, 0)] {
+      let ev = MiddleClickTap.retyped(left, t)!
+      let n = NSEvent(cgEvent: ev)!
+      check(n.type == nsType && n.buttonNumber == button && n.clickCount == 1, "retyped \(t.rawValue): the button and one click")
+      check(n.windowNumber == 4242 && n.locationInWindow == src.locationInWindow && ev.location == at, "retyped \(t.rawValue): the same window and point in it for AppKit, and on screen")
+      check(n.modifierFlags.contains(.option) && n.eventNumber == src.eventNumber && ev.timestamp == left.timestamp, "retyped \(t.rawValue): flags, event number and time of the real press")
+      check(ev.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent) == 4242, "retyped \(t.rawValue): field 92 too (the existing log line)")
+    }
+    check(left.type == .leftMouseDown && left.getIntegerValueField(.mouseEventButtonNumber) == 0, "the kept left down itself is never changed (a copy is retyped)")
+  }
+
+  test("1.92 pid delivery wiring: the middle down, a made middle up and a dropped press's release are the press's own left down") {
+    let tap = src("Sources/MiddleClickTap.swift")
+    let mk = section(tap, "private func make(_ o: MiddleClickMachine.Out", "static func retyped(")
+    let md = section(mk, "case .middleDown:", "case .middleDrag")
+    check(md.contains("MiddleClickTap.retyped(own, .otherMouseDown)") && !md.contains("synthMiddle") && md.contains("middleClickLog(\"middle down not sent: the press's own left down was not kept\")"),
+          "make(): the middle down is only ever the press's own left down; missing, it is logged and none is invented")
+    let mu = section(mk, "case .middleDrag, .middleUp:", "case .middleUpSynth:")
+    check(mu.contains("guard let ev = current?.copy() else { return nil }") && mu.contains("toMiddle(ev, up: o == .middleUp)") && !mu.contains("MiddleClickTap.retyped") && !mu.contains("downOf"),
+          "round 3: a real drag and the real lift are the real events retyped, with their own window and location")
+    check(before(section(mk, "case .middleUpSynth:", "\n  }\n"), "MiddleClickTap.retyped(own, .otherMouseUp)", "MiddleClickTap.synthMiddle(down: false")
+          && section(mk, "case .middleUpSynth:", "\n  }\n").contains("middleClickLog(\"middle up made new: the press's own left down was not kept\")"), "make(): a made middle up likewise, logged when missing")
+    check(tap.contains("if let d = held { keepTemplate(d) }") && tap.contains("templates = templates.filter { $0.key >= pressGen - 1 }") && !tap.contains("downQueued")
+          && !tap.contains("templateCap") && !tap.contains("settled("), "round 3: the template cache holds the current and previous press only; no cap, no settle")
+    let rel = section(tap, "private func release(_ b: MiddleClickRole.Button, _ p: MiddleClickPress, _ down: Out) {", "private func quietFor(")
+    check(before(rel, "guard sameBrowser(p)", "MiddleClickTap.retyped(down.ev, b == .left ? .leftMouseUp : .otherMouseUp)") && !rel.contains("downOf("),
+          "release(): verified first, then the very down the poster sent, retyped (never the template cache)")
+    check(tap.contains("release: { [unowned self] b, p, down in self.release(b, p, down) }"), "the poster hands release the sent down")
+    check(!rel.contains("input.") && !rel.contains("buttonState") && !rel.contains("mouseLocation"), "release(): still no live input read")
+    let nd = section(tap, "private func noteDelivery(", "private func toMiddle(")
+    check(nd.contains("NSEvent(cgEvent: ev)?.windowNumber") && before(nd, "!quietFor(p) else { return }", "NSEvent(cgEvent: ev)"), "the delivery line reports AppKit's window, and is silent while 1Password or Signal is in front")
+    check(nd.contains("switch o.built {") && !tap.contains("retypedDown") && nd.contains("== p.window ?"), "round 2 (finding 2): provenance travels with the event; AppKit's window is compared with the press's window")
+    check(tap.contains("send: { [unowned self] o, p in o.ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(o, p) }"), "delivery is still to the verified browser's pid only")
+  }
+
+  // MARK: 1.92 round 2 (Astra r1 blocker): a delayed recovery up keeps the window of its down
+  // The real tap and poster (the test copy only sends its posts to MiddleClickTestPost, a recording sink), fake browser
+  // identities and windows. Nothing is posted, no tap is made, no input is read.
+
+  test("1.92 round 2: a delayed recovery up of a Firefox middle press has the AppKit window and point of its down") {
+    r2DelayedRecovery(braveClicks: 2)
+  }
+
+  test("1.92 round 3: the same with 70 clicks while the poster is held: the recovery up still has the down's window") {
+    r2DelayedRecovery(braveClicks: 70)
+  }
+
+  test("1.92 round 3: a middle press dragged from x 30 to 150 and lifted at 180: the up is the real lift, where it lifted") {
+    let FF: Int32 = 100
+    let scan = R4Who(); scan.table[FF] = ("org.mozilla.firefox", 1000)
+    let wq = DispatchQueue(label: "test.r3.drag.windows")
+    let w = MiddleClickWindows(queue: wq, list: { [r4Window(10, pid: 100)] }, identity: scan.identity)
+    w.refresh(); wq.sync {}
+    let tap = MiddleClickTap(windows: w)
+    tap.identity = scan.identity
+    tap.setFront(pid: FF, protected: false)
+    let lk = NSLock()
+    var got: [CGEvent] = []
+    MiddleClickTestPost.set { ev, _ in lk.lock(); got.append(ev.copy()!); lk.unlock() }
+    defer { MiddleClickTestPost.set(nil) }
+    let gesture = unsafeBitCast(UInt32(29), to: CGEventType.self)
+    func feed(_ t: CGEventType, _ e: CGEvent) { tap.heartbeat(); _ = tap.handle(t, e) }
+    feed(.leftMouseDown, r2Mouse(.leftMouseDown, window: 10, x: 30))
+    feed(gesture, MiddleClickTestPost.pressureEvent(stage: 2))
+    feed(.leftMouseDragged, r2Mouse(.leftMouseDragged, window: 10, x: 90))
+    feed(.leftMouseDragged, r2Mouse(.leftMouseDragged, window: 10, x: 150))
+    feed(.leftMouseUp, r2Mouse(.leftMouseUp, window: 10, x: 180))
+    let until = Date().addingTimeInterval(3)
+    var evs: [CGEvent] = []
+    repeat { lk.lock(); evs = got; lk.unlock(); if evs.count >= 4 { break }; Thread.sleep(forTimeInterval: 0.01) } while Date() < until
+    check(evs.map { $0.type } == [.otherMouseDown, .otherMouseDragged, .otherMouseDragged, .otherMouseUp], "down, two middle drags, up: \(evs.map { $0.type.rawValue })")
+    if evs.count == 4, let d = NSEvent(cgEvent: evs[0]), let u = NSEvent(cgEvent: evs[3]) {
+      check(evs[0].location.x == 30 && d.locationInWindow.x == 30, "the down where it went in (x 30)")
+      check(evs[3].location.x == 180 && u.locationInWindow.x == 180, "the up where the finger lifted (x 180), not where it went down: \(evs[3].location.x)")
+      check(u.windowNumber == 10 && u.buttonNumber == 2 && u.clickCount == 1, "the up: the lift's own AppKit window, middle button, one click")
+    }
+  }
+
+  test("1.92 round 3 (should fix 3): templates are the admitted down, at most two kept; a failed one leaves nothing behind") {
+    let FF: Int32 = 100
+    let scan = R4Who(); scan.table[FF] = ("org.mozilla.firefox", 1000)
+    let wq = DispatchQueue(label: "test.r3.fault.windows")
+    let w = MiddleClickWindows(queue: wq, list: { [r4Window(10, pid: 100)] }, identity: scan.identity)
+    w.refresh(); wq.sync {}
+    let tap = MiddleClickTap(windows: w)
+    tap.identity = scan.identity
+    tap.setFront(pid: FF, protected: false)
+    let lk = NSLock()
+    var got: [CGEvent] = [], lines: [String] = []
+    MiddleClickTestPost.set { ev, _ in lk.lock(); got.append(ev.copy()!); lk.unlock() }
+    MiddleClickLog.sink = { l in lk.lock(); lines.append(l); lk.unlock() }
+    defer { MiddleClickTestPost.set(nil); MiddleClickLog.sink = nil; MiddleClickTestPost.failTemplate = false }
+    let gesture = unsafeBitCast(UInt32(29), to: CGEventType.self)
+    func feed(_ t: CGEventType, _ e: CGEvent) { tap.heartbeat(); _ = tap.handle(t, e) }
+    func drain(_ n: Int) {
+      let until = Date().addingTimeInterval(3)
+      while Date() < until { lk.lock(); let c = got.count; lk.unlock(); if c >= n { break }; Thread.sleep(forTimeInterval: 0.01) }
+    }
+    for _ in 0..<70 { feed(.leftMouseDown, r2Mouse(.leftMouseDown, window: 10, x: 40)); feed(.leftMouseUp, r2Mouse(.leftMouseUp, window: 10, x: 40)) }
+    drain(140)
+    check(tap.testTemplateIDs.count == 2, "70 drained clicks: only the current and previous press's template kept: \(tap.testTemplateIDs)")
+    // the fault: no template is kept for new presses
+    MiddleClickTestPost.failTemplate = true
+    for _ in 0..<70 { feed(.leftMouseDown, r2Mouse(.leftMouseDown, window: 10, x: 40)); feed(.leftMouseUp, r2Mouse(.leftMouseUp, window: 10, x: 40)) }
+    drain(280)
+    lk.lock(); let n = got.count, lefts = got.allSatisfy { $0.type == .leftMouseDown || $0.type == .leftMouseUp }; lk.unlock()
+    check(n == 280 && lefts, "with the fault, 70 more clicks still go out whole as left clicks: \(n)")
+    check(tap.testTemplateIDs.count <= 2, "and nothing is left behind (no id table at all): \(tap.testTemplateIDs)")
+    // a firm press with the fault: no middle event at all, the ordinary left press is kept (down, drag, up)
+    lk.lock(); got = []; lk.unlock()
+    feed(.leftMouseDown, r2Mouse(.leftMouseDown, window: 10, x: 30))
+    feed(gesture, MiddleClickTestPost.pressureEvent(stage: 2))
+    // once the held down is out, a later left event may also pass straight to macOS (handle returns it): count both
+    tap.heartbeat(); let dragPassed = tap.handle(.leftMouseDragged, r2Mouse(.leftMouseDragged, window: 10, x: 31)) != nil
+    tap.heartbeat(); let upPassed = tap.handle(.leftMouseUp, r2Mouse(.leftMouseUp, window: 10, x: 31)) != nil
+    Thread.sleep(forTimeInterval: 0.2)
+    _ = MiddleClickLog.flush(timeout: 1)
+    lk.lock(); let firm = got.map { $0.type }, said = lines; lk.unlock()
+    check(!firm.contains(.otherMouseDown) && !firm.contains(.otherMouseDragged) && !firm.contains(.otherMouseUp), "no orphan middle event: \(firm.map { $0.rawValue })")
+    check(firm.first == .leftMouseDown, "the held left down went out first: \(firm.map { $0.rawValue })")
+    check((dragPassed || firm.contains(.leftMouseDragged)) && (upPassed || firm.last == .leftMouseUp) && firm.count == 1 + (dragPassed ? 0 : 1) + (upPassed ? 0 : 1),
+          "its drag and up follow as left events (posted behind it, or straight through): \(firm.map { $0.rawValue }), passed \(dragPassed) \(upPassed)")
+    check(said.contains("middle click not started: the press's own left down was not kept, the press stays a left click")
+          && !said.contains("middle click sent"), "the log says the middle click did not start")
+  }
+
+  test("1.92 round 2: an undisturbed firm press, then 70 ordinary clicks: matching ends, truthful lines") {
+    let FF: Int32 = 100
+    let scan = R4Who(); scan.table[FF] = ("org.mozilla.firefox", 1000)
+    let wq = DispatchQueue(label: "test.r2b.windows")
+    let w = MiddleClickWindows(queue: wq, list: { [r4Window(10, pid: 100)] }, identity: scan.identity)
+    w.refresh(); wq.sync {}
+    let tap = MiddleClickTap(windows: w)
+    tap.identity = scan.identity
+    tap.setFront(pid: FF, protected: false)
+    let lk = NSLock()
+    var got: [CGEvent] = [], lines: [String] = []
+    MiddleClickTestPost.set { ev, _ in lk.lock(); got.append(ev.copy()!); lk.unlock() }
+    MiddleClickLog.sink = { l in lk.lock(); lines.append(l); lk.unlock() }
+    defer { MiddleClickTestPost.set(nil); MiddleClickLog.sink = nil }
+    func mouse(_ t: NSEvent.EventType, window: Int) -> CGEvent {
+      let e = NSEvent.mouseEvent(with: t, location: NSPoint(x: 40, y: 60), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                 windowNumber: window, context: nil, eventNumber: 7, clickCount: 1, pressure: 1)!.cgEvent!
+      e.location = CGPoint(x: 300, y: 50)
+      e.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(window))
+      e.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(window))
+      return e
+    }
+    let gesture = unsafeBitCast(UInt32(29), to: CGEventType.self)
+    func feed(_ t: CGEventType, _ e: CGEvent) { tap.heartbeat(); _ = tap.handle(t, e) }
+    func settle(_ n: Int) {
+      let until = Date().addingTimeInterval(3)
+      while Date() < until { lk.lock(); let c = got.count; lk.unlock(); if c >= n { break }; Thread.sleep(forTimeInterval: 0.01) }
+    }
+    feed(.leftMouseDown, mouse(.leftMouseDown, window: 10))
+    feed(gesture, MiddleClickTestPost.pressureEvent(stage: 2))
+    feed(.leftMouseUp, mouse(.leftMouseUp, window: 10))
+    settle(2)
+    lk.lock(); let pair = got; lk.unlock()
+    check(pair.count == 2 && pair.map { $0.type } == [.otherMouseDown, .otherMouseUp], "the firm press: a middle down and up")
+    if pair.count == 2, let d = NSEvent(cgEvent: pair[0]), let u = NSEvent(cgEvent: pair[1]) {
+      check(d.windowNumber == 10 && u.windowNumber == 10 && u.locationInWindow == d.locationInWindow, "both ends: the press's AppKit window and point")
+    }
+    _ = MiddleClickLog.flush(timeout: 1)
+    lk.lock(); let appKit = lines.filter { $0.contains("for the browser's AppKit") }; lk.unlock()
+    check(appKit == ["middle down for the browser's AppKit: the press's window, the press's own left down retyped",
+                     "middle up for the browser's AppKit: the press's window, the real event retyped"], "the delivery lines describe each event: \(appKit)")
+    for _ in 0..<70 {   // 70 ordinary clicks, each a press the poster settles: no template is ever dropped unsettled
+      feed(.leftMouseDown, mouse(.leftMouseDown, window: 10))
+      feed(.leftMouseUp, mouse(.leftMouseUp, window: 10))
+    }
+    settle(2 + 140)
+    _ = MiddleClickLog.flush(timeout: 1)
+    lk.lock(); let n = got.count; lk.unlock()
+    check(n == 142, "every click went out: \(n)")
+    check(lines.filter { $0.contains("was not kept") }.isEmpty, "no template was ever missing")
   }
 
   // MARK: Source audits (what cannot run offline)
@@ -1369,7 +1569,7 @@ func runLifecycleTests() {
     let pr = section(tap, "private func pressure(_ type: CGEventType, _ e: CGEvent) {", "private func holdTimer(")
     check(before(pr, "!shut", "input(type, e)") && pr.contains("guard !shut, m.wantsPressure"), "pressure(): gate before converting, again before any change")
     check(section(tap, "private func holdTimer(", "private var lastSystemLog").contains("guard gen == holdGen, !shut"), "hold timer: gate")
-    check(tap.contains("send: { [unowned self] ev, p in ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(ev, p) },") && !tap.contains(".post(tap:"),
+    check(tap.contains("send: { [unowned self] o, p in o.ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(o, p) },") && !tap.contains(".post(tap:"),
           "round 4: nothing reaches the session; every posted event goes to the verified browser's pid through the checked post queue")
     let rel = section(tap, "private func release(", "private func voided(")
     check(rel.contains("ev.postToPid(pid_t(p.owner))") && !rel.contains("post(tap:") && rel.contains("guard sameBrowser(p) else {")
@@ -1443,4 +1643,90 @@ final class R4Who {
 /// One on screen window at the normal level, as CGWindowListCopyWindowInfo describes it (owner pid first).
 func r4Window(_ num: Int, pid: Int) -> [String: Any] {
   ["kCGWindowOwnerPID": pid, "kCGWindowNumber": num, "kCGWindowLayer": 0, "kCGWindowIsOnscreen": true]
+}
+
+// MARK: - 1.92 round 2: the test copy's seams (tests/middleclick-inproc-test.sh puts them into a copy of the tap)
+
+/// Where the test copy of MiddleClickTap sends what PS would post to a pid. Nothing set: dropped (never posted).
+enum MiddleClickTestPost {
+  private static let lk = NSLock()
+  private static var sink: ((CGEvent, Int32) -> Void)? = nil
+  static func set(_ s: ((CGEvent, Int32) -> Void)?) { lk.lock(); sink = s; lk.unlock() }
+  /// Round 3 fault injection: the tap keeps no template for new presses while this is true.
+  static var failTemplate = false
+  static func post(_ ev: CGEvent, _ pid: Int32) { lk.lock(); let s = sink; lk.unlock(); s?(ev, pid) }
+  /// A test made pressure event: a gesture carrier marked in its user data with the stage.
+  private static let mark: Int64 = 0x7E57_0000
+  static func pressureEvent(stage: Int) -> CGEvent {
+    let e = CGEvent(source: nil)!
+    e.setIntegerValueField(.eventSourceUserData, value: mark + Int64(stage))
+    return e
+  }
+  static func pressure(_ type: CGEventType, _ e: CGEvent) -> MiddleClickMachine.Input? {
+    let v = e.getIntegerValueField(.eventSourceUserData)
+    guard type.rawValue == 29, v & ~0xFF == mark else { return nil }
+    return .pressure(stage: Int(v & 0xFF), pressure: 0.5, transition: 0)
+  }
+}
+
+/// 1.92 rounds 2 and 3: a left button event as the annotated session tap hands it over: the AppKit window and the
+/// point in it (x in the window equals x on screen here, y 60 in the window, 50 on screen), and fields 91 and 92.
+func r2Mouse(_ t: NSEvent.EventType, window: Int, x: Double, y: Double = 50) -> CGEvent {
+  let e = NSEvent.mouseEvent(with: t, location: NSPoint(x: x, y: 60), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                             windowNumber: window, context: nil, eventNumber: 7, clickCount: 1, pressure: 1)!.cgEvent!
+  e.location = CGPoint(x: x, y: y)
+  e.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(window))
+  e.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(window))
+  return e
+}
+
+/// The reviewer's delayed poster sequence through the real tap and poster: a Firefox firm press whose middle down the
+/// sink holds, its physical up queued, focus to Brave, braveClicks ordinary Brave clicks, then the sink resumes. The
+/// Firefox up fails its focus check and is let go by the recovery path: it must carry the down's AppKit window and point.
+func r2DelayedRecovery(braveClicks: Int) {
+  let FF: Int32 = 100, BR: Int32 = 200
+  let scan = R4Who(); scan.table[FF] = ("org.mozilla.firefox", 1000); scan.table[BR] = ("com.brave.Browser", 2000)
+  let wq = DispatchQueue(label: "test.r2.windows")
+  let w = MiddleClickWindows(queue: wq, list: { [r4Window(10, pid: 100), r4Window(20, pid: 200)] }, identity: scan.identity)
+  w.refresh(); wq.sync {}
+  let tap = MiddleClickTap(windows: w)
+  tap.identity = scan.identity
+  tap.setFront(pid: FF, protected: false)
+  let lk = NSLock()
+  var got: [(ev: CGEvent, pid: Int32)] = []
+  var paused = false
+  let reached = DispatchSemaphore(value: 0), resume = DispatchSemaphore(value: 0)
+  MiddleClickTestPost.set { ev, pid in
+    lk.lock(); got.append((ev.copy()!, pid)); let first = !paused && ev.type == .otherMouseDown; if first { paused = true }; lk.unlock()
+    if first { reached.signal(); _ = resume.wait(timeout: .now() + 5) }   // the sink holds the poster at the Firefox middle down
+  }
+  defer { resume.signal(); MiddleClickTestPost.set(nil) }
+  let gesture = unsafeBitCast(UInt32(29), to: CGEventType.self)
+  func feed(_ t: CGEventType, _ e: CGEvent) { tap.heartbeat(); _ = tap.handle(t, e) }
+  feed(.leftMouseDown, r2Mouse(.leftMouseDown, window: 10, x: 300))
+  feed(gesture, MiddleClickTestPost.pressureEvent(stage: 1))
+  feed(gesture, MiddleClickTestPost.pressureEvent(stage: 2))
+  check(reached.wait(timeout: .now() + 3) == .success, "the Firefox middle down reached the sink, which holds the poster")
+  feed(.leftMouseUp, r2Mouse(.leftMouseUp, window: 10, x: 300))   // the physical up, queued behind it
+  tap.setFront(pid: BR, protected: false)   // focus moves to Brave
+  for _ in 0..<braveClicks {   // ordinary Brave clicks admitted meanwhile, each a new press
+    feed(.leftMouseDown, r2Mouse(.leftMouseDown, window: 20, x: 600))
+    feed(.leftMouseUp, r2Mouse(.leftMouseUp, window: 20, x: 600))
+  }
+  resume.signal()
+  var ff: [CGEvent] = [], br: [CGEventType] = []
+  let until = Date().addingTimeInterval(5)
+  repeat {
+    lk.lock(); ff = got.filter { $0.pid == FF }.map { $0.ev }; br = got.filter { $0.pid == BR }.map { $0.ev.type }; lk.unlock()
+    if ff.count >= 2 && br.count >= 2 * braveClicks { break }
+    Thread.sleep(forTimeInterval: 0.02)
+  } while Date() < until
+  check(ff.map { $0.type } == [.otherMouseDown, .otherMouseUp], "Firefox got its middle down and exactly one middle up: \(ff.map { $0.type.rawValue })")
+  if ff.count == 2, let d = NSEvent(cgEvent: ff[0]), let u = NSEvent(cgEvent: ff[1]) {
+    check(d.windowNumber == 10 && d.buttonNumber == 2, "the down: AppKit window 10, middle button")
+    check(u.windowNumber == d.windowNumber, "the recovery up after \(braveClicks) clicks: the same AppKit window as the down (down \(d.windowNumber), up \(u.windowNumber))")
+    check(u.locationInWindow == d.locationInWindow && ff[1].location == ff[0].location && u.buttonNumber == 2, "the recovery up: the same point, at the press location, middle button")
+  }
+  let expected = Array(repeating: [CGEventType.leftMouseDown, .leftMouseUp], count: braveClicks).flatMap { $0 }
+  check(br == expected, "Brave's \(braveClicks) clicks went out, in order (\(br.count) events)")
 }

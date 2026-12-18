@@ -319,7 +319,9 @@ final class MiddleClickPoster<E> {
   private let q: DispatchQueue
   private let allowed: (MiddleClickPress?) -> Bool
   private let send: (E, MiddleClickPress) -> Void
-  private let release: (MiddleClickRole.Button, MiddleClickPress) -> Void
+  /// Lets go a button whose down went out: the button, its press, and the very down event that was sent (1.92 round 3:
+  /// the release is built from it, so it carries the same window as its down however long the wait).
+  private let release: (MiddleClickRole.Button, MiddleClickPress, E) -> Void
   private let onVoid: (MiddleClickPress?) -> Void
   /// Gate 2 round 3 (finding 5): the protected gate. With one, the decision, the cancellation recheck and the send are
   /// one step inside its admission: none is admitted once closing has begun, and a closing that begins during the step
@@ -333,14 +335,14 @@ final class MiddleClickPoster<E> {
   private var droppedCount = 0
   /// Presses up to this id were cancelled (1Password or Signal came to the front): nothing of theirs goes out.
   private var cancelledThrough = 0
-  // Post queue only: the press whose downs went out and are not yet matched by an up.
+  // Post queue only: the press whose downs went out and are not yet matched by an up, each with the down that was sent.
   private var openPress: MiddleClickPress?
-  private var open: [MiddleClickRole.Button] = []
+  private var open: [(button: MiddleClickRole.Button, down: E)] = []
   /// How many queued events were dropped at delivery (for the log and the test).
   var dropped: Int { mu.lock(); defer { mu.unlock() }; return droppedCount }
 
   init(queue: DispatchQueue, allowed: @escaping (MiddleClickPress?) -> Bool, send: @escaping (E, MiddleClickPress) -> Void,
-       release: @escaping (MiddleClickRole.Button, MiddleClickPress) -> Void = { _, _ in },
+       release: @escaping (MiddleClickRole.Button, MiddleClickPress, E) -> Void = { _, _, _ in },
        onVoid: @escaping (MiddleClickPress?) -> Void = { _ in }, gate: MiddleClickGate? = nil, gap: @escaping () -> Void = {}) {
     q = queue; self.allowed = allowed; self.send = send; self.release = release; self.onVoid = onVoid
     self.gate = gate; self.gap = gap
@@ -374,14 +376,14 @@ final class MiddleClickPoster<E> {
         }
         guard press != nil else { continue }
         switch role {
-        case .down(let b): if !self.open.contains(b) { self.open.append(b) }
-        case .up(let b): self.open.removeAll { $0 == b }
+        case .down(let b): if !self.open.contains(where: { $0.button == b }) { self.open.append((b, e)) }
+        case .up(let b): self.open.removeAll { $0.button == b }
         case .other: break
         }
       }
       guard voided else { return }
       if let p = press, self.openPress?.id == p.id {
-        for b in self.open { self.release(b, p) }   // to the browser's own pid, never the front app
+        for o in self.open { self.release(o.button, p, o.down) }   // to the browser's own pid, never the front app
         self.open = []
       }
       self.onVoid(press)
@@ -397,8 +399,8 @@ final class MiddleClickPoster<E> {
     mu.lock(); cancelledThrough = max(cancelledThrough, p.id); mu.unlock()
     q.async {
       guard self.openPress?.id == p.id else { return }
-      for b in self.open where buttons.contains(b) { self.release(b, p) }
-      self.open.removeAll { buttons.contains($0) }
+      for o in self.open where buttons.contains(o.button) { self.release(o.button, p, o.down) }
+      self.open.removeAll { buttons.contains($0.button) }
     }
   }
 

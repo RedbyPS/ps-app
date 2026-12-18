@@ -106,10 +106,11 @@ ok("Add task Undo: takes back only a task still as it was added (not one made P1
   const v = read("src/views/TaskMap.tsx");
   assert.ok(/pushUndoAction\(`add:\$\{x\}`, `Added \$\{v\}`, \(\) => \{\s*const now = savedTodo\(x\);\s*if \(now && \(!!now\.p1 !== p1At \|\| now\.title !== v \|\| !!now\.done\)\) return;\s*void taskMapActions\.remove\(x\);/.test(v));
 });
-ok("CRM Tasks column: 'Make it an Every day task too' keeps Priority 1 or 2, like the editor's copy", () => {
+// PS 1.92: a repeating task keeps any priority number (tests/repeat-priority-v192.test.ts), so it keeps the one it had.
+ok("CRM Tasks column: 'Make it an Every day task too' keeps its priority, like the editor's copy", () => {
   const v = read("src/clients/Tasks.tsx");
   assert.ok(!v.includes("onMakeDaily={() => void editClientTodo(remTask, { ...repeatPatch(ALL_WEEKDAYS, day), priority: null"));
-  assert.ok(v.includes("priority: was === 1 || was === 2 ? was : null, doOn: null, deadline: null"));
+  assert.ok(v.includes("priority: was, doOn: null, deadline: null"));
 });
 ok("no em or en dashes in the touched files", () => {
   for (const f of ["src/core/vault.ts", "src/core/keepedits.ts", "src/core/nldates.ts", "src/core/dimxmove.ts", "src/views/TaskMap.tsx", "src/views/NlDates.tsx", "src/clients/Tasks.tsx", "src/core/actions.ts", "src/squad/p1engine.ts", "src/duewatch.ts"])
