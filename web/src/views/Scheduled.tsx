@@ -8,11 +8,14 @@ import type { Doc, Todo } from "../core/model";
 import { doTodayPatch, schedLabel, SCHED_TITLE } from "../core/scheduled";
 import { sfx } from "../ui/sfx";
 import { Editor, clickTick, pressTick, taskMapActions, tickTask } from "./TaskMap";
+import { canBeP1 } from "../core/repeatp1";
 import { openTaskMenu, openTaskMenuAt } from "./TaskMenu";
 
 type ClientOpt = { id: string; name: string };
 
-export function Scheduled({ list, day, editing, onEdit, clients }: { list: Doc<Todo>[]; day: string; editing: string | null; onEdit: (id: string | null) => void; clients: ClientOpt[] }) {
+/** ranked (PS 1.92 r2): the Tab list's ranked tasks, so Edit can change a waiting repeating task's priority as on the list (views/TaskMap.tsx
+ *  Editor). One-offs keep the 1.91 editor here (r3): with no number it would show a false one, and a grouped one cannot take one. */
+export function Scheduled({ list, day, editing, onEdit, clients, ranked }: { list: Doc<Todo>[]; day: string; editing: string | null; onEdit: (id: string | null) => void; clients: ClientOpt[]; ranked?: Doc<Todo>[] }) {
   const [open, setOpen] = useState(false);
   const editingHere = !!editing && list.some((d) => d.id === editing);
   // Esc closes the row (an editor open inside it closes first, by its own Esc).
@@ -40,7 +43,7 @@ export function Scheduled({ list, day, editing, onEdit, clients }: { list: Doc<T
       {open && (
         <ul className="tm-list tm-sched-list">
           {list.map((d) => (editing === d.id
-            ? <Editor key={d.id} d={d} clients={clients} onDone={() => onEdit(null)} />
+            ? <Editor key={d.id} d={d} clients={clients} onDone={() => onEdit(null)} ranked={ranked && d.data.type === "daily" && canBeP1(d.data) ? ranked : undefined} />
             : <SchedRow key={d.id} d={d} day={day} onOpen={() => onEdit(d.id)} />))}
         </ul>
       )}

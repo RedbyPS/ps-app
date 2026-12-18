@@ -11,7 +11,7 @@ import { addStage, cleanTpl, fromTemplate, moveStage, removeStage, setDone, temp
 import { addCrmActivity, crmProjectDocs, removeCrmActivity, removeCrmDoc } from "./crmstore";
 import type { CrmActivity } from "./crmdata";
 import { addDraftReminder } from "./nlremind";
-import { levelMove, placeInLevel, taskPriority } from "./prio";
+import { keepPlace, levelMove, levelTag, newLevelTag, placeInLevel, sortPrio, taskPriority } from "./prio";
 import { OpLane, clientBridgeOps, cleanClientSettings, cleanTaskPatch, clientProjects, stageAt, type ClientSettings, type ClientTaskInput, type ClientTaskPatch, type ClientsOp } from "./clientsop";
 
 const key = () => uid().replace(/-/g, "").slice(0, 12);
@@ -146,12 +146,27 @@ export type TaskInput = ClientTaskInput & { ai?: boolean };
 async function priorityPatch(priority: number | null | undefined, type: Todo["type"], id?: string): Promise<Partial<Todo>> {
   if (priority === undefined) return {};
   if (priority === 1) return { p1: true, unranked: false, prioGroup: null };
-  if (priority === null || (type === "daily" && priority !== 2)) return { p1: false, unranked: type !== "daily", prioGroup: null };
+  // PS 1.92: a repeating client task takes any priority number, as a one-off does (1.91 took Priority 2 only, and dropped 3 and on).
+  if (priority === null) return { p1: false, unranked: type !== "daily", prioGroup: null };
   const ranked = tabListsNow().ranked.map((d) => ({ id: d.id, ...d.data }));
   const place = id ? levelMove(ranked, id, priority) : placeInLevel(ranked, priority);
-  if (!place) return {};
+  // PS 1.92 r2: already showing that number. A repeat needs a level tag to keep it (a one-off of one level may have none), so an
+  // untagged one gets a tag of its own, in place.
+  if (!place) {
+    const own = id ? doc<Todo>(id) : undefined;
+    if (!(type === "daily" && own && !levelTag(own.data))) return {};
+    // PS 1.92 r3: and exactly in place. With an order shared by a neighbour the new tag alone could swap them (core/prio.ts keepPlace),
+    // so it takes an order strictly between the levels around it. Only this record is ever written: when its neighbours on both sides
+    // share its order there is no such order, and it is saved as 1.91 saved it (closeout: no number, so Every day; renumbering the
+    // others moved waiting tasks and could half save).
+    const shown = sortPrio(tabListsNow().ranked.some((d) => d.id === own.id) ? tabListsNow().ranked : [...tabListsNow().ranked, own]);
+    const order = keepPlace(shown, own.id);
+    return order === null ? {} : { p1: false, unranked: false, prioGroup: newLevelTag(), order };
+  }
   if (place.pair) await setLevelTag(place.pair.id, place.pair.prioGroup);
-  return { p1: false, unranked: false, order: place.order, prioGroup: place.prioGroup };
+  // A repeating task always keeps a level tag: without one it is in Every day (core/groups.ts tabLists), so a level of its own at the
+  // end (no tag for a one-off) gets a fresh one.
+  return { p1: false, unranked: false, order: place.order, prioGroup: place.prioGroup ?? (type === "daily" ? newLevelTag() : null) };
 }
 
 export function addClientTodo(clientId: string, projectId: string, t: TaskInput, id?: string): Promise<string> {
@@ -195,7 +210,10 @@ export function editClientTodo(id: string, patch: ClientTaskPatch, onlyIf?: Clie
       for (const key of expected) if (same(key) && !(keepSchedule && schedule.has(key))) copy(key);
       patch = save;
     }
-    const { priority, ...fields } = patch;
+    const { priority: asked, ...fields } = patch;
+    // PS 1.92 r2: a one-off made repeating keeps the number it shows when none is sent (the CRM editor sends only changed fields, the
+    // API may send only the type): a one-off of one level shows its number with no tag, and a repeat with no tag has none.
+    const priority = asked === undefined && fields.type === "daily" && before.data.type !== "daily" ? taskPriority(before, tabListsNow().ranked) ?? undefined : asked;
     const normalized = fields.est === undefined ? fields : { ...fields, estBy: fields.est === null ? "off" as const : null };
     await updateTodo(id, { ...normalized, ...await priorityPatch(priority, fields.type ?? before.data.type, id) });
   });

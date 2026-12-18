@@ -141,6 +141,12 @@ ok("only exactly 1.90 counts as the version", !CakeCore.isNebula(releaseName: ""
    && !CakeCore.isNebula(releaseName: "", version: "11.90") && !CakeCore.isNebula(releaseName: "", version: "1.09") && CakeCore.isNebula(releaseName: "", version: "1.90"))
 ok("the version reads 1.90 from every 1.90 name", ["V1.90 · Nebula", "V1.90 by Jan · Nebula", "V1.90", "1.90"].allSatisfy { HatchCore.versionText($0) == "1.90" })
 var otherDiffs: [String] = []
+// PS 1.92: from 1.91 on the Vogel scene is chosen by the version (section 8); every name below 1.91 or with no valid
+// version still picks exactly as 1.89 did. Worked out here on its own, not with CakeCore's code.
+func vogelVersion(_ v: String) -> Bool {
+  guard v.range(of: #"\A[0-9]+\.[0-9]{2}\z"#, options: .regularExpression) != nil, let d = Double(v) else { return false }
+  return d >= 1.91
+}
 let otherNames = ["V1.89 · Stardust", "V1.85 · Liquid", "V1.86 · Sandstorm", "V1.91 · Snowstorm", "V1.88 · Orbit", "V1.87 · Hush",
                   "V2.00 · Time To Scale", "V2.00", "V1.91", "V1.19", "V19.0", "V1.900", "V11.90 · Glow", "V1.09 · Completion",
                   "1 Dec 10:00", "build 7", "", "V1.91 · Hatch", "V1.92 · Stardust",
@@ -150,11 +156,11 @@ for name in otherNames {
   for last in lasts { for roll in rolls { for afterUpdate in [false, true] {
     let release = CakeCore.headline(name), version = HatchCore.versionText(name)
     let now = CakeCore.pick(last: last, roll: roll, afterUpdate: afterUpdate, releaseName: release, version: version)
-    let before = pick189(last: last, roll: roll, afterUpdate: afterUpdate, releaseName: release)
+    let before = vogelVersion(version) ? CakeScene.vogel : pick189(last: last, roll: roll, afterUpdate: afterUpdate, releaseName: release)
     if now != before { otherDiffs.append("\(name) last \(String(describing: last)) roll \(roll) update \(afterUpdate): \(now.name) was \(before.name)") }
   } } }
 }
-ok("every other release picks exactly as 1.89 did (\(otherNames.count * lasts.count * rolls.count * 2) cases)", otherDiffs.isEmpty)
+ok("every other release picks exactly as 1.89 did, or Vogel from 1.91 on (\(otherNames.count * lasts.count * rolls.count * 2) cases)", otherDiffs.isEmpty)
 if !otherDiffs.isEmpty { print(otherDiffs.prefix(5).joined(separator: "\n")) }
 ok("the old call without a version still behaves as 1.89", (0..<30).allSatisfy { i in
   [false, true].allSatisfy { u in CakeCore.pick(last: 2, roll: Double(i) / 30, afterUpdate: u) == pick189(last: 2, roll: Double(i) / 30, afterUpdate: u, releaseName: "") } })
@@ -162,7 +168,7 @@ ok("Nebula is in neither rotation", (0..<300).allSatisfy { i in
   [false, true].allSatisfy { u in CakeCore.pick(last: nil, roll: Double(i) / 300, afterUpdate: u, releaseName: "Stardust", version: "1.89") != .nebula } })
 ok("Nebula leaves the last played keys alone; every other scene is remembered (but 1.91 Vogel, section 8)",
    !CakeCore.remembers(.nebula) && CakeScene.allCases.filter { $0 != .nebula && $0 != .vogel }.allSatisfy(CakeCore.remembers))
-ok("an old saved last scene of Nebula (10) leaves a later release all three", Set((0..<30).map { CakeCore.pick(last: 10, roll: Double($0) / 30, releaseName: "Glow", version: "1.91") }) == [.nightDrive, .harborLights, .citySwarm])
+ok("an old saved last scene of Nebula (10) leaves a rotating release all three", Set((0..<30).map { CakeCore.pick(last: 10, roll: Double($0) / 30, releaseName: "Glow", version: "1.89") }) == [.nightDrive, .harborLights, .citySwarm])
 ok("Nebula's name and number", CakeScene.nebula.name == "Nebula" && CakeScene.nebula.rawValue == 10 && CakeScene(rawValue: 10) == .nebula)
 ok("Nebula is silent: it is not an update scene, the only scenes allowed to ask for a sound", !CakeScene.nebula.isUpdate
    && [CakeScene.hatch, .stardust, .liquid, .sandstorm, .snowstorm].allSatisfy(\.isUpdate) && [CakeScene.nightDrive, .harborLights, .citySwarm].allSatisfy { !$0.isUpdate })
@@ -214,16 +220,35 @@ ok("1.91 Dr. Vogel: every maker, case, last scene, roll and start or update pick
 if !vogelMisses.isEmpty { print(vogelMisses.prefix(5).joined(separator: "\n")) }
 ok("the headline reads Dr. Vogel from the running version's metadata", CakeCore.headline("V1.91 · Dr. Vogel") == "Dr. Vogel"
    && CakeCore.headline("V1.91 by Jan · Dr. Vogel") == "Dr. Vogel" && HatchCore.versionText("V1.91 · Dr. Vogel") == "1.91")
-ok("only the name Dr. Vogel picks it (not Vogel, Dr Vogel, Dr. Vogels, a bare 1.91)", ["Vogel", "Dr Vogel", "Dr. Vogels", "Dr. Vogel.", "PS", ""].allSatisfy { r in
-  [false, true].allSatisfy { u in (0..<30).allSatisfy { i in CakeCore.pick(last: nil, roll: Double(i) / 30, afterUpdate: u, releaseName: r, version: "1.91") != .vogel } } })
+ok("no valid version: only the name Dr. Vogel picks it (not Vogel, Dr Vogel, Dr. Vogels)", ["Vogel", "Dr Vogel", "Dr. Vogels", "Dr. Vogel.", "PS", ""].allSatisfy { r in
+  ["", "1.9", "1.900", "191", "abc"].allSatisfy { v in [false, true].allSatisfy { u in (0..<30).allSatisfy { i in CakeCore.pick(last: nil, roll: Double(i) / 30, afterUpdate: u, releaseName: r, version: v) != .vogel } } } }
+   && ["", "1.9", "1.900"].allSatisfy { v in CakeCore.pick(last: nil, roll: 0.5, releaseName: "dr. vogel", version: v) == .vogel })
+// 8b. PS 1.92 Click and Repeat (coordinator, option B): from 1.91 on the version decides, whatever the release is called.
+let laterNames = ["V1.92 · Click and Repeat", "V1.92 by Jan · Click and Repeat", "V1.92 by the G Squad · Click and Repeat", "V1.92",
+                  "V1.91 · Hatch", "V1.93 · Stardust", "V2.00 · Time To Scale", "V2.00", "V11.90 · Glow", "V1.91 · Nebula", "V1.92 · Snowstorm"]
+var laterMisses: [String] = []
+for name in laterNames {
+  for last in lasts { for roll in rolls { for afterUpdate in [false, true] {
+    let s = CakeCore.pick(last: last, roll: roll, afterUpdate: afterUpdate, releaseName: CakeCore.headline(name), version: HatchCore.versionText(name))
+    if s != .vogel { laterMisses.append("\(name) last \(String(describing: last)) roll \(roll) update \(afterUpdate): \(s.name)") }
+  } } }
+}
+ok("1.91 and later: every name, maker, last scene, roll and start or update picks Vogel (\(laterNames.count * lasts.count * rolls.count * 2) cases)", laterMisses.isEmpty)
+if !laterMisses.isEmpty { print(laterMisses.prefix(5).joined(separator: "\n")) }
+ok("1.92 shows its own name and number in the Vogel scene", CakeCore.headline("V1.92 · Click and Repeat") == "Click and Repeat"
+   && HatchCore.versionText("V1.92 · Click and Repeat") == "1.92" && CakeCore.headline("V1.92 by Jan · Click and Repeat") == "Click and Repeat")
+ok("before 1.91 never Vogel, even named Dr. Vogel (1.89, 1.85, 1.09, 0.99)", ["1.89", "1.85", "1.09", "0.99", "00.91"].allSatisfy { v in
+  [false, true].allSatisfy { u in (0..<30).allSatisfy { i in CakeCore.pick(last: nil, roll: Double(i) / 30, afterUpdate: u, releaseName: "Dr. Vogel", version: v) != .vogel } } })
+ok("isVogel by the version: 1.91, 1.92, 1.99, 2.00, 01.91, 10.00 yes; 1.90, 1.89, 0.91 no", ["1.91", "1.92", "1.99", "2.00", "01.91", "10.00", "99999.00", "123456789012345678901234.00"].allSatisfy { CakeCore.isVogel(releaseName: "", version: $0) }
+   && !["1.90", "1.89", "0.91", "00.99", "1.00"].contains { CakeCore.isVogel(releaseName: "Dr. Vogel", version: $0) })
 ok("1.90 stays Nebula even if it were named Dr. Vogel", CakeCore.pick(last: nil, roll: 0.5, releaseName: CakeCore.headline("V1.90 · Dr. Vogel"), version: "1.90") == .nebula)
 // Older releases keep their scenes: every name the 1.90 tests checked against the frozen 1.89 rule still matches it.
-ok("no older release name picks Vogel", (otherNames + nebulaNames).allSatisfy { name in
+ok("no older release name picks Vogel (before 1.91, 1.90, or no valid version)", (otherNames.filter { !vogelVersion(HatchCore.versionText($0)) } + nebulaNames).allSatisfy { name in
   [false, true].allSatisfy { u in CakeCore.pick(last: nil, roll: 0.4, afterUpdate: u, releaseName: CakeCore.headline(name), version: HatchCore.versionText(name)) != .vogel } })
 ok("Nebula still plays for every 1.90 name", nebulaNames.allSatisfy { CakeCore.pick(last: 3, roll: 0.2, releaseName: CakeCore.headline($0), version: HatchCore.versionText($0)) == .nebula })
 ok("Vogel's name and number, silent, out of both rotations", CakeScene.vogel.rawValue == 11 && CakeScene(rawValue: 11) == .vogel && CakeScene.vogel.name == "Vogel"
    && !CakeScene.vogel.isUpdate && !CakeCore.remembers(.vogel))
-ok("an old saved last scene of Vogel (11) leaves a later release all three", Set((0..<30).map { CakeCore.pick(last: 11, roll: Double($0) / 30, releaseName: "Glow", version: "1.92") }) == [.nightDrive, .harborLights, .citySwarm])
+ok("an old saved last scene of Vogel (11) leaves a rotating release all three", Set((0..<30).map { CakeCore.pick(last: 11, roll: Double($0) / 30, releaseName: "Glow", version: "1.89") }) == [.nightDrive, .harborLights, .citySwarm])
 // The preview's timing (flight.js: 625, 1530, 285, 120, 1400, 240 ms)
 ok("Vogel flaps 625 ms, is off the screen at 1530 ms (the page asks then)", CakeCore.vogelFlapSeconds == 0.625 && CakeCore.vogelOffscreenSeconds == 1.53
    && CakeCore.seconds(.vogel) == 1.53 && [false, true].allSatisfy { u in [false, true].allSatisfy { q in CakeCore.seconds(.vogel, afterUpdate: u, quiet: q) == 1.53 } })

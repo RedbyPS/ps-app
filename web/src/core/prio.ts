@@ -30,6 +30,26 @@ export function sortPrio(list: Doc<Todo>[]): Doc<Todo>[] {
     || (tag(a.data) < tag(b.data) ? -1 : tag(a.data) > tag(b.data) ? 1 : 0) || (a.data.order ?? 0) - (b.data.order ?? 0));
 }
 
+/** PS 1.92 r3: an order that keeps task `id` exactly where sortPrio shows it once it gets a level tag of its own. A tag only breaks ties
+ *  after the order (a tagged task sorts after an untagged one with the same order), so a task sharing its order with a neighbour could
+ *  swap with it. The order goes strictly between the levels before and after it; null when they leave no room (both share its order). */
+export function keepPlace(list: Doc<Todo>[], id: string): number | null {
+  const shown = sortPrio(list);
+  const at = shown.findIndex((d) => d.id === id);
+  if (at < 0) return null;
+  const rank = (t: Todo) => (isP1(t) ? 0 : t.unranked ? 2 : 1);
+  const head = new Map<string, number>();
+  for (const d of shown) { const g = levelTag(d.data); if (g) head.set(g, Math.min(head.get(g) ?? Infinity, d.data.order ?? 0)); }
+  const key = (t: Todo) => { const g = levelTag(t); return g ? head.get(g)! : t.order ?? 0; };
+  const me = shown[at].data, mine = levelTag(me);
+  const near = (l: Doc<Todo>[]) => l.filter((d) => rank(d.data) === rank(me) && !(mine && levelTag(d.data) === mine));
+  const before = near(shown.slice(0, at)).pop(), after = near(shown.slice(at + 1))[0];
+  const a = before ? key(before.data) : undefined, b = after ? key(after.data) : undefined;
+  const own = me.order ?? 0;
+  if (a !== undefined && b !== undefined) return a < b ? (own > a && own < b ? own : (a + b) / 2) : null;
+  return a !== undefined ? (own > a ? own : a + 1) : b !== undefined ? (own < b ? own : b - 1) : own;
+}
+
 export type PrioItem = { id: string; p1: boolean; unranked?: boolean; prioGroup?: string | null };
 /** The P number each task shows: 1 for the P1 group, then 2, 3, ... A task with no priority yet
  *  (unranked) gets no number and does not use one up. Neighbours on the same level (prioGroup) share a number. */
@@ -49,11 +69,18 @@ export function prioNumbers(list: PrioItem[]): Map<string, number> {
   return out;
 }
 
+/** PS 1.92 r2: P numbers for rows drawn from a copy of the list (Dimension X's board, views/DimensionX.tsx): each row's task brings its level
+ *  tag, so a P4 alone reads P4 there too, as in the Tab list (1.91 left the tags out and counted on from P2). */
+export function rowNumbers(rows: { key: string; id: string }[], tasks: ReadonlyMap<string, { p1?: boolean; unranked?: boolean; prioGroup?: string | null }>): Map<string, number> {
+  return prioNumbers(rows.map((r) => { const t = tasks.get(r.id); return { id: r.key, p1: !!t?.p1, unranked: !!t?.unranked, prioGroup: t?.prioGroup ?? null }; }));
+}
+
 /** The stored priority of a task that may be absent from the active list while completed or scheduled. */
 export function taskPriority(d: Doc<Todo>, ranked: Doc<Todo>[], numbers?: ReadonlyMap<string, number>): number | null {
   if (d.data.p1) return 1;
   if (d.data.unranked || d.data.group || d.data.aiInbox) return null;
-  if (d.data.type === "daily") return levelTag(d.data) ? 2 : null;
+  // A repeating task has a number only with a level tag. PS 1.92: it counts like a one-off, so P3 reads 3 (1.91 read every one as 2).
+  if (d.data.type === "daily" && !levelTag(d.data)) return null;
   const fixed = fixedLevel(levelTag(d.data));
   if (fixed) return fixed;
   if (numbers?.has(d.id)) return numbers.get(d.id)!;
@@ -349,6 +376,15 @@ export function levelPick(ranked: LevelItem[], id?: string | null): { current: n
   for (const [k, n] of nums) if (k !== id && n > top) top = n;
   const own = id ? nums.get(id) ?? null : null;
   return { current: own != null && own >= 2 ? own : null, max: Math.max(4, top + 1) };
+}
+
+/** PS 1.92 r2: the picker's range and start for one task in an editor, as levelPick, but a task that is not on the shown list now (overdue,
+ *  scheduled, ticked, a repeat waiting for its day) starts at the number it keeps (taskPriority), which the range always includes. */
+export function editLevel(d: Doc<Todo>, ranked: Doc<Todo>[]): { current: number | null; max: number } {
+  const r = levelPick(ranked.map((x) => ({ id: x.id, ...x.data })), d.id);
+  const own = r.current ?? taskPriority(d, ranked);
+  const current = own != null && own >= 2 ? own : null;
+  return { current, max: Math.max(r.max, current ?? 0) };
 }
 
 /** A drag may let go ON row `over` to join its level: a numbered task that is alone on its level (no box yet), and not

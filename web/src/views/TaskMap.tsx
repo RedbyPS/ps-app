@@ -34,7 +34,7 @@ import { leadCards } from "../core/leadcards";
 import { clearQuietMail, dismissEmailPanel, irepFeed, mailCardMessage } from "../mailcards";
 import { DAY_ENDS_DEFAULT, workDayOf } from "../core/daylog";
 import { dndMutes, type DndOp } from "../core/dnd";
-import { addDraft, addGate, addShape, cleanTitle, enterAction, quickDefaults, type AddOpts } from "../core/quickadd";
+import { addDraft, addGate, addShape, cleanTitle, enterAction, quickDefaults, repeatRank, type AddOpts } from "../core/quickadd";
 import { typedEdit, typedOrder } from "../core/typedprio";
 import { PrioInput, useTypedPrio } from "./TypedPrio";
 import { useNlDates } from "./NlDates";
@@ -122,7 +122,7 @@ import type { SubOp, Subtask } from "../core/subtasks";
 import { DwellButton } from "../ui/Dwell";
 import { RepeatPicker, StreakBadge } from "../ui/RepeatPicker";
 import { draftOf, isDueNow, isEveryDay, patchOf, repeatLabel, type Repeat, type RepeatDraft } from "../core/repeat";
-import { canBeP1, moveKind, repeatP1On, type MoveKind } from "../core/repeatp1";
+import { canBeP1, hasRepeatRank, moveKind, repeatLevelEdit, repeatP1On, repeatRankPatch, withRankUndo, type MoveKind } from "../core/repeatp1";
 import { TimeZones } from "./TimeZones";
 import { Timelines } from "./Timelines";
 import { SentryButton } from "./Sentry";
@@ -140,7 +140,7 @@ import { overdueLookOf, type OverdueLook } from "../core/overduelook";
 import { OverdueFxLayer, useOverdueCard, useOverdueLook } from "./OverdueLook";
 import { PriorityPicker } from "./PriorityPicker";
 import { ClientTag } from "./ClientTag";
-import { BG_DESIGNS, LEVEL_GROUP_MIN, LV_PLAIN, P1_COLORS, P1_DESIGNS, bgDesign, colorHue, hueColor, isImageBg, isVideoBg, isP1, canDropOnto, dropOnto, levelAfterMove, levelMove, levelPick, lvLook, lvLookPatch, movedId, p1AfterMove, p1Color, p1Design, p1Tones, placeInLevel, prioNumbers, prioRuns, sortPrio, type LvLook } from "../core/prio";
+import { BG_DESIGNS, LEVEL_GROUP_MIN, LV_PLAIN, P1_COLORS, P1_DESIGNS, bgDesign, colorHue, hueColor, isImageBg, isVideoBg, isP1, canDropOnto, dropOnto, editLevel, levelAfterMove, levelMove, levelPick, lvLook, lvLookPatch, movedId, newLevelTag, p1AfterMove, p1Color, p1Design, p1Tones, placeInLevel, prioNumbers, prioRuns, sortPrio, type LvLook } from "../core/prio";
 import { Storm, type StormKind } from "./Storm";
 import { rainLayers } from "../core/looksample";
 import { DimensionX, dimxIsOpen, morph } from "./DimensionX";
@@ -217,7 +217,7 @@ import { okTaskId } from "../core/remind";
 
 // What a tick or a click does. The PS Mac app's floating window swaps these for messages to
 // its main window, which holds the keys (see src/ps.ts).
-export type TodoPatch = Partial<Pick<Todo, "title" | "notes" | "due" | "deadline" | "type" | "clientId" | "order" | "repeat" | "p1" | "unranked" | "prioGroup" | "group" | "aiInbox" | "est" | "estBy" | "checkEvery"
+export type TodoPatch = Partial<Pick<Todo, "title" | "notes" | "due" | "deadline" | "type" | "clientId" | "order" | "repeat" | "p1" | "unranked" | "prioGroup" | "dailyRank" | "group" | "aiInbox" | "est" | "estBy" | "checkEvery"
   // PS 1.90 Send to (core/sendto.ts): a client task's do date, the marker, and a Priority 1 clock taken off to start again on its day.
   | "doOn" | "sentTo" | "p1Since">>;
 
@@ -277,7 +277,7 @@ export const taskMapActions: {
   dimx: (list: DimxItem[]) => Promise<unknown>;
   editing: (on: boolean) => void; clearClipboard: () => Promise<unknown>;
   headline: (text: string) => Promise<unknown>;
-  add: (t: { id?: string; title: string; due: string | null; type: Todo["type"]; order?: number; repeat?: Repeat | null; p1?: boolean; clientId?: string | null; notes?: string | null; unranked?: boolean; prioGroup?: string | null; sqOn?: boolean; sqAnon?: boolean; group?: string | null;
+  add: (t: { id?: string; title: string; due: string | null; type: Todo["type"]; order?: number; repeat?: Repeat | null; p1?: boolean; clientId?: string | null; notes?: string | null; unranked?: boolean; prioGroup?: string | null; dailyRank?: true; sqOn?: boolean; sqAnon?: boolean; group?: string | null;
     remind?: TimeRemind | null; reminder?: Reminder | null; est?: number | null; checkEvery?: number | null }) => Promise<unknown>;   // remind: PS 1.65, a typed time (core/nlremind.ts), added once the task has its id
   // reminder (PS 1.68): the annoying reminder set up in the Add a task window, added once the task has its id (it wins over a typed time); est: its estimate
   sound: (patch: { tmSound?: number; tmMuted?: boolean }) => Promise<unknown>;
@@ -1627,10 +1627,10 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
             {/* The end of the list: Resurrect (whenever something can come back), Clear and Complete all in one row, then
                 Completed (V1.34): ticked one-offs, crossed out in a grey area. Sleep sits here only while the side column is
                 hidden (a narrow website window, sleepmode.css); otherwise bottom right. Each list has its own (V1.55). */}
-            <Completed list={mine(done)} back={mine(back)} history={mine(history)} open={openHere} keep={lp.keep} editing={editing} onEdit={setEditingId} clients={clients}
+            <Completed list={mine(done)} back={mine(back)} history={mine(history)} open={openHere} keep={lp.keep} editing={editing} onEdit={setEditingId} clients={clients} ranked={lists.ranked}
               extra={GOS ? null : <SleepRow where="end" />} title={<SecTitle skey="done" title={shownName(pg.names, "done")} />} />
             {/* PS 1.75: tasks waiting for a later day, one closed row at the very bottom (views/Scheduled.tsx, core/scheduled.ts). */}
-            <Scheduled list={mine(sched)} day={schedCut(land)} editing={editing} onEdit={setEditingId} clients={clients} />
+            <Scheduled list={mine(sched)} day={schedCut(land)} editing={editing} onEdit={setEditingId} clients={clients} ranked={lists.ranked} />
           </>);
         }} />
         {footer}
@@ -2292,19 +2292,24 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
     // PS 1.77: a priority picked in Advanced is a LEVEL: it joins the tasks showing that P number (core/prio.ts placeInLevel).
     const defaultRank = !at && sh.type === "once" && !sh.p1 && o.place === 2;
     const lv = !defaultRank && !at && sh.type !== "daily" && !sh.p1 && !sh.unranked && o.place != null ? placeInLevel(prio.map((d) => ({ id: d.id, ...d.data })), Math.min(o.place, max)) : null;
-    const pair = at?.pair ?? lv?.pair;
-    if (pair && sh.type !== "daily") void taskMapActions.update(pair.id, { prioGroup: pair.prioGroup });   // PS 1.73: that level was one task, now a group
+    // PS 1.92: a priority number picked for an Every day or repeating task (core/repeatp1.ts isRepeatRanked): it joins that level too.
+    const rn = sh.type === "daily" && !sh.p1 ? repeatRank(typedN ? nlAddOpts(o, typedN) : o, repeatP1On()) : null;
+    const rlv = rn != null ? placeInLevel(prio.map((d) => ({ id: d.id, ...d.data })), Math.min(rn, max)) : null;
+    const rp = rlv ? repeatRankPatch(rlv, newLevelTag) : null;
+    const pair = at?.pair ?? lv?.pair ?? rlv?.pair;
+    if (pair && (sh.type !== "daily" || rp)) void taskMapActions.update(pair.id, { prioGroup: pair.prioGroup });   // PS 1.73: that level was one task, now a group
     const taskId = crypto.randomUUID();
     latestAddedId.current = taskId;
     setRevealTask(null);
     const id = taskMapActions.add({
       id: taskId, title: v, type: sh.type, due, repeat: r?.repeat ?? null,
-      order: (sh.type === "daily" && !sh.p1) || defaultRank ? undefined : at ? at.order : lv ? lv.order : sh.unranked ? orderForPriority(prio, prio.length + 1) : orderForPriority(ranked, sh.p1 ? groupSize + 1 : Math.min(o.place ?? max, max)),
+      order: rp ? rp.order : (sh.type === "daily" && !sh.p1) || defaultRank ? undefined : at ? at.order : lv ? lv.order : sh.unranked ? orderForPriority(prio, prio.length + 1) : orderForPriority(ranked, sh.p1 ? groupSize + 1 : Math.min(o.place ?? max, max)),
       p1: at ? at.p1 : sh.p1, clientId: o.clientId || null, notes: o.notes.trim() || null, ...(sh.unranked && !at ? { unranked: true } : {}),
       ...((at ?? lv)?.prioGroup ? { prioGroup: (at ?? lv)!.prioGroup } : {}),
+      ...(rp?.prioGroup ? { prioGroup: rp.prioGroup, dailyRank: true as const } : {}),
       ...(sq.sqOn ? { sqOn: true } : {}), ...(typeof sq.sqAnon === "boolean" ? { sqAnon: sq.sqAnon } : {}),
       // V1.55: typed while one of the developer's own lists shows: it joins that list's group, at its end (views/ListPager.tsx).
-      ...(!(sh.type === "daily" && sh.p1) && addGroupHere(sh.type) ? { group: addGroupHere(sh.type), order: undefined } : {}),
+      ...(!(sh.type === "daily" && (sh.p1 || rp)) && addGroupHere(sh.type) ? { group: addGroupHere(sh.type), order: undefined } : {}),
       ...(typedN?.time ? { remind: nl.reminderFor(typedN) } : {}),
       ...(rem ? { reminder: rem } : {}), ...(est ? { est } : {}), ...(every !== null ? { checkEvery: every } : {}),
     });
@@ -2422,6 +2427,11 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
                   <button type="button" role="switch" aria-checked={o.p1} className={`tm-p1-switch${o.p1 ? " on" : ""}`} onClick={() => { pick({ p1: !o.p1 }); sfx.click(); }} title="In Priority 1 on each of its days">
                     <span className="tm-p1-knob" aria-hidden="true" />Priority 1
                   </button>
+                  {/* PS 1.92: the same numbers as a one-off (core/repeatp1.ts isRepeatRanked). None picked: Every day, as before. */}
+                  {!o.p1 && (o.rplace == null
+                    ? <button type="button" className="tm-add-chip tm-add-place" onClick={() => { sfx.hover(); pick({ rplace: max }); }} title="Give it a priority number">Give it a priority</button>
+                    : <><PriorityPicker value={Math.max(2, Math.min(o.rplace, max))} max={max} onChange={(n) => pick({ rplace: n })} />
+                      <button type="button" className="tm-add-chip" onClick={() => { sfx.hover(); pick({ rplace: null }); }}>No priority</button></>)}
                 </div>
               </>}
               <span className="tm-add-l">CRM client</span>
@@ -3379,7 +3389,7 @@ function Section({ skey, kind, title, list, working, today, numbered, editing, o
           if (!d) return null;
           const head = boxStart.get(id), end = boxEnd.get(id);
           const item = editing === id
-            ? <Editor key={id} d={d} clients={clients} onDone={() => onEdit(null)} ranked={ranked ?? (kind === "daily" && canBeP1(d.data) ? lists.ranked : undefined)} />
+            ? <Editor key={id} d={d} clients={clients} onDone={() => onEdit(null)} ranked={ranked ?? (d.data.type === "daily" && canBeP1(d.data) ? lists.ranked : undefined)} />
             : <Row key={id} d={d} n={kind === "p1" ? 1 : nums ? nums.get(id) ?? null : null} working={working.has(id)} today={today} drag={row(id)} onEdit={() => onEdit(id)}
                 fresh={(freshUntil.get(id) ?? 0) > Date.now()} sel={sel.has(id)} ticked={stay?.has(id)} />;
           if (!head && !end) return item;
@@ -4193,11 +4203,16 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
   const t = d.data;
   // PS 1.77: the picker is the task's priority LEVEL (its P number). With no level yet (Priority 1, no priority): P2 for a
   // Priority 1 task (switched off it joins Priority 2), the end for a task with no priority.
-  const lvRange = ranked ? levelPick(ranked.map((x) => ({ id: x.id, ...x.data })), d.id) : { current: null, max: 2 };
+  // PS 1.92 r2: a task not on the shown list now (the Overdue card, Scheduled, Completed) starts at the number it keeps (core/prio.ts editLevel).
+  const lvRange = ranked ? editLevel(d, ranked) : { current: null, max: 2 };
   const startP = lvRange.current ?? (t.p1 ? 2 : lvRange.max);
   const [pPicked, setP] = useState<number | null>(null);   // null until the picker is touched: a list that changes while editing moves nothing
   const p = pPicked ?? startP;
   const [p1, setP1] = useState(!!t.p1);
+  // PS 1.92: a repeating task's own priority number (core/repeatp1.ts isRepeatRanked). undefined until touched; null = no priority.
+  const rStart = hasRepeatRank(t) ? lvRange.current ?? lvRange.max : null;   // a client's numbered repeat too (PS 1.92 r2)
+  const [rPicked, setR] = useState<number | null>();
+  const rLevel = rPicked === undefined ? rStart : rPicked;
   // P1 vanish (4 Dec 2026): what the switch showed when the editor opened. Save changes Priority 1 only when the switch was
   // flipped here: a task made Priority 1 on another device (or the Tab list) while this editor was open used to lose it on Save.
   const [p1Start] = useState(!!t.p1);
@@ -4272,8 +4287,15 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
       if (want && !t.p1) {
         const rest = ranked.filter((x) => x.id !== d.id);
         Object.assign(patch, { p1: true, group: null, order: orderForPriority(rest, rest.filter((x) => x.data.p1).length + 1), prioGroup: null, unranked: false });
-      } else if (!want && t.p1 && !t.clientId) patch.p1 = false;
+      } else if (!want && t.p1) patch.p1 = false;   // PS 1.92 r2: a client task with no project too (it was kept on Priority 1)
+      // PS 1.92: a priority number picked joins that level (as a one-off does); No priority sends it back to Every day (core/repeatp1.ts).
+      if (!want && rPicked !== undefined) {
+        const e = repeatLevelEdit({ ...t, id: d.id }, ranked.map((x) => ({ id: x.id, ...x.data })), rPicked, newLevelTag);
+        if (e) { Object.assign(patch, e.patch, rPicked === null ? {} : { group: null }); if (e.pair) void taskMapActions.update(e.pair.id, { prioGroup: e.pair.prioGroup }); }
+      }
     }
+    // PS 1.92 r2: Undo puts a repeat's number back when this edit took it off without naming it (Priority 1, made a one-off).
+    Object.assign(patch, withRankUndo(t, patch));
     const before: TodoPatch = {};
     const changed: TodoPatch = {};
     const remember = <K extends keyof TodoPatch>(key: K) => {
@@ -4338,6 +4360,10 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
               <span className="tm-p1-knob" aria-hidden="true" />Priority 1
             </button>
             {!p1 && type === "once" && <PriorityPicker value={Math.min(p, lvRange.max)} max={lvRange.max} onChange={(v) => { tp.picked(); setP(v); }} />}
+            {!p1 && type === "daily" && (rLevel == null
+              ? <button type="button" className="tm-ed-chip" onClick={() => { setR(lvRange.max); sfx.hover(); }} title="Give it a priority number">Give it a priority</button>
+              : <><PriorityPicker value={Math.max(2, Math.min(rLevel, lvRange.max))} max={lvRange.max} onChange={(v) => setR(v)} />
+                <button type="button" className="tm-ed-chip" onClick={() => { setR(null); sfx.hover(); }}>No priority</button></>)}
           </div>
         )}
         <div className="tm-ed-row">

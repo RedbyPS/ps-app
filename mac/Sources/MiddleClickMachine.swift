@@ -133,6 +133,15 @@ struct MiddleClickMachine {
     return .giveBack(flush(buttonDown: down))
   }
 
+  /// 1.92 round 3 (review should fix 3): the press just reached the middle state, but the tap cannot build its middle
+  /// down (the press's own left down is not kept). The press stays an ordinary left press instead: its held left down
+  /// goes out (it takes the place of the middle down in flight) and its drags and up follow as left events.
+  mutating func keepLeft() -> [Out] {
+    guard state == .middle else { return [] }
+    state = .passthrough
+    return [.held]
+  }
+
   /// Whether pressure matters right now: only while a press is held or is a middle press.
   /// The rest of the time the tap does not even look at pressure events.
   var wantsPressure: Bool { state == .holding || state == .middle }

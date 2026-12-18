@@ -1,7 +1,7 @@
 import { CRM_ACTIVITY_KINDS, CRM_ACTIVITY_MAX, CRM_FILE_KINDS, CRM_LOOKS, cleanCrmAppearance, decodeCrmFile, encodeCrmFile, projectDetails, type CrmActivity, type CrmAppearance } from "./crmdata.ts";
 import { CLIENT_STATUSES, PIPELINE, PROJECT_TYPES, type ClientRec, type Doc, type Project, type ProjectDoc, type ProjectPrivate, type Todo } from "./model.ts";
 import { cleanGroups, tabLists } from "./groups.ts";
-import { prioNumbers } from "./prio.ts";
+import { prioNumbers, taskPriority } from "./prio.ts";
 import { cleanRepeat } from "./repeat.ts";
 import { okTz, removeReminder, reminderOfTask } from "./remind.ts";
 import type { ApiReq, ApiRes, ApiStore, ScopeId, Scopes } from "./taskapi.ts";
@@ -173,9 +173,13 @@ const documentView = (d: Doc<ProjectDoc>) => {
   const { blobId, ...file } = d.data;
   return { ...file, id: d.id };
 };
-const taskView = (d: Doc<Todo>, ranks: Map<string, number>) => ({ ...d.data, id: d.id, priority: ranks.get(d.id) ?? (d.data.p1 ? 1 : null) });
-const taskRanks = (store: ApiStore) => prioNumbers(tabLists(store.todos(), cleanGroups(store.settings().tmGroups), store.today(), undefined, store.land?.()).ranked
-  .map((d) => ({ ...d.data, id: d.id, p1: d.data.p1 === true })));
+// PS 1.92 r2: a task off the list now (ticked, waiting for its day) answers the number it keeps (core/prio.ts taskPriority), not null.
+type Ranks = { ranked: Doc<Todo>[]; numbers: Map<string, number> };
+const taskView = (d: Doc<Todo>, r: Ranks) => ({ ...d.data, id: d.id, priority: taskPriority(d, r.ranked, r.numbers) });
+const taskRanks = (store: ApiStore): Ranks => {
+  const ranked = tabLists(store.todos(), cleanGroups(store.settings().tmGroups), store.today(), undefined, store.land?.()).ranked;
+  return { ranked, numbers: prioNumbers(ranked.map((d) => ({ ...d.data, id: d.id, p1: d.data.p1 === true }))) };
+};
 const withId = <T>(body: unknown, fields: Fields, required: string[]): { id?: string; patch: T } => {
   const { id, ...patch } = shape<{ id?: string } & Body>(body, { ...fields, id: idField }, required);
   return { id, patch: patch as T };
@@ -400,7 +404,6 @@ function parseTask(patch: WriteTask, type: Todo["type"], today: string): WriteTa
     patch.repeat = rule;
   }
   if (type === "daily") {
-    if ((patch.priority ?? 0) > 1) return bad("priority", "must be 1 or null for a daily task.");
     if (patch.doOn || patch.due) return bad("due", "a daily task uses its recurring rule.");
     if (patch.type === "daily") Object.assign(patch, { due: null, doOn: null });
   } else if (patch.type === "once") patch.repeat = null;

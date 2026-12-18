@@ -88,7 +88,7 @@ export function nextAfter(r: Repeat, after: string) {
 
 /** Every day is the plain daily task (no rule, or every 1 day). */
 export const isEveryDay = (t: RepeatTask) => t.type === "daily" && (!t.repeat || (t.repeat.unit === "day" && t.repeat.every === 1));
-type DailyPriority = RepeatTask & { clientId?: string | null; p1?: boolean; dailyP1?: true };
+type DailyPriority = RepeatTask & { clientId?: string | null; p1?: boolean; dailyP1?: true; dailyRank?: true | null; unranked?: boolean; prioGroup?: string | null };
 
 export function readDailyPriority<T>(data: T): T {
   const task = data as DailyPriority | null;
@@ -99,6 +99,13 @@ export function readDailyPriority<T>(data: T): T {
 export function writeDailyPriority<T>(data: T): T {
   const task = data as DailyPriority | null;
   if (!task) return data;
+  // PS 1.92 (core/repeatp1.ts isRepeatRanked): the numbered repeat mark only stays on a repeating task that still has a number.
+  if (task.dailyRank !== undefined && !(task.dailyRank === true && task.type === "daily" && task.p1 !== true && task.unranked !== true
+    && typeof task.prioGroup === "string" && task.prioGroup)) {
+    const copy = { ...data };
+    delete (copy as DailyPriority).dailyRank;
+    return writeDailyPriority(copy);
+  }
   if (task.p1 === true && !task.clientId && isEveryDay(task)) {
     return task.dailyP1 === true ? data : { ...data, dailyP1: true };
   }

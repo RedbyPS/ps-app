@@ -10,8 +10,8 @@ import { createPortal } from "react-dom";
 import type { Doc, Todo } from "../core/model";
 import type { TabLists } from "../core/groups";
 import { isEveryDay } from "../core/repeat";
-import { canBeP1 } from "../core/repeatp1";
-import { levelMove, prioNumbers } from "../core/prio";
+import { REPEAT_NO_RANK, canBeP1, repeatLevelEdit } from "../core/repeatp1";
+import { levelMove, levelPick, newLevelTag, prioNumbers } from "../core/prio";
 import { vaultStore } from "../core/vault";
 import { todayISO } from "../ui/kit";
 import { sfx } from "../ui/sfx";
@@ -190,17 +190,19 @@ function Menu({ at, lists, onEdit }: { at: MenuAt; lists: TabLists; onEdit: (id:
   const inRanked = ranked.some((x) => x.id === at.id);
   const nums = inRanked ? prioNumbers(ranked.map((x) => ({ id: x.id, p1: x.p1 === true, unranked: x.unranked === true, prioGroup: x.prioGroup ?? null }))) : null;
   const myLevel = nums?.get(at.id) ?? null;
-  const topLevel = nums ? Math.max(1, ...[...nums.entries()].filter(([k]) => k !== at.id).map(([, n]) => n)) : 1;
-  const levelChoices = Array.from({ length: Math.min(8, Math.max(1, topLevel)) }, (_, i) => i + 2);
+  // PS 1.92 r2: the same range as the priority picker (core/prio.ts levelPick): P2 to one past the last level of the other tasks.
+  const levelChoices = Array.from({ length: Math.max(1, levelPick(ranked, at.id).max - 1) }, (_, i) => i + 2);
   const setLevel = (n: number | null) => {
     sfx.drop();
     if (n === null) {
-      if (!t.unranked) void taskMapActions.update(at.id, { p1: false, unranked: true, prioGroup: null, order: Math.max(0, ...ranked.map((x) => x.order ?? 0)) + 1 });
+      // PS 1.92: a repeating task with no priority goes back to Every day (core/repeatp1.ts isRepeatRanked).
+      if (daily) void taskMapActions.update(at.id, { p1: false, ...REPEAT_NO_RANK, order: Math.max(-1, ...lists.daily.map((x) => x.data.order ?? 0)) + 1 });
+      else if (!t.unranked) void taskMapActions.update(at.id, { p1: false, unranked: true, prioGroup: null, order: Math.max(0, ...ranked.map((x) => x.order ?? 0)) + 1 });
       close(); return;
     }
-    const mv = levelMove(ranked, at.id, n);
+    const mv = daily ? repeatLevelEdit({ ...t, id: at.id }, ranked, n, newLevelTag) : levelMove(ranked, at.id, n);
     if (mv) {
-      void taskMapActions.update(at.id, { p1: false, unranked: false, order: mv.order, prioGroup: mv.prioGroup });
+      void taskMapActions.update(at.id, "patch" in mv ? mv.patch : { p1: false, unranked: false, order: mv.order, prioGroup: mv.prioGroup });
       if (mv.pair) void taskMapActions.update(mv.pair.id, { prioGroup: mv.pair.prioGroup });
     }
     close();
@@ -234,7 +236,7 @@ function Menu({ at, lists, onEdit }: { at: MenuAt; lists: TabLists; onEdit: (id:
     { key: "e", label: "Edit", hint: "E", run: () => { sfx.click(); onEdit(at.id); } },
     { key: "d", label: done ? "Untick" : "Mark done", hint: "D", run: () => tickTask(at.id) },
     ...(p1able && !done ? [{ key: "p", label: t.p1 ? "Take off Priority 1" : "Priority 1", hint: "P", run: setP1 }] : []),
-    ...(inRanked && !daily && !done ? [{ key: "l", label: myLevel && myLevel > 1 ? `Priority ${myLevel}` : "Priority", hint: "L", keep: true, run: () => { sfx.hover(); setLevelOpen((v) => !v); } }] : []),
+    ...(inRanked && (!daily || p1able) && !done ? [{ key: "l", label: myLevel && myLevel > 1 ? `Priority ${myLevel}` : "Priority", hint: "L", keep: true, run: () => { sfx.hover(); setLevelOpen((v) => !v); } }] : []),
     ...(!every && !done ? [{ key: "n", label: "New date", hint: "N", run: () => { sfx.hover(); ref.current?.querySelector<HTMLElement>("[data-k='n']")?.focus({ preventScroll: true }); setDateOpen((v) => !v); }, keep: true }] : []),
     // PS 1.90: Send to tomorrow at once; its arrow, a right click on it or the right arrow key opens the next seven days.
     ...(canSend ? [{ key: "o", label: SEND_WORDS.main, hint: "O", run: () => sendTo(sendChoices[0].day) }] : []),

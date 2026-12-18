@@ -42,7 +42,7 @@ const draftOf = (t: Todo, day: string, priority: number | null): Draft => ({
 });
 function patchOf(d: Draft, day: string): TaskInput {
   const title = d.title.trim().slice(0, 500);
-  const priority = d.kind === "repeat" && d.priority !== 1 && d.priority !== 2 ? null : d.priority;
+  const priority = d.priority;   // PS 1.92: a repeating task keeps any priority number (1.91 kept only 1 and 2)
   if (d.kind === "repeat") return { title, priority, ...repeatPatch(d.days, day), doOn: null, deadline: null };
   if (d.kind === "date") return { title, priority, type: "once", repeat: null, due: null, doOn: d.date, deadline: null };
   return { title, priority, type: "once", repeat: null, due: null, deadline: d.dl, doOn: clampDoOn(d.doOn, d.dl.date) };
@@ -153,7 +153,7 @@ export function Tasks({ clientId, projectId, list, day, endHm, dayLine, call, sa
             // P1 vanish (4 Dec 2026): it keeps Priority 1 or 2, as the editor's own copy of this button does (it sent no priority,
             // so a Priority 1 task made Every day from the Tasks column dropped out of Priority 1).
             const d = s.docs.get(remTask) as Doc<Todo> | undefined, was = d ? taskPriority(d, listRanked) : null;
-            void editClientTodo(remTask, { ...repeatPatch(ALL_WEEKDAYS, day), priority: was === 1 || was === 2 ? was : null, doOn: null, deadline: null });
+            void editClientTodo(remTask, { ...repeatPatch(ALL_WEEKDAYS, day), priority: was, doOn: null, deadline: null });   // PS 1.92: any number
           }} />}
         {remOpen && <DraftRemindPop title={title} once={add.kind !== "repeat"} startDate={patch.doOn} value={rem} onClose={() => setRemOpen(false)}
           onSave={(r, daily) => { setRem(r); if (daily) setAdd((d) => ({ ...d, kind: "repeat", days: ALL_WEEKDAYS })); }} />}
@@ -170,7 +170,7 @@ function Priority({ d, set, max }: { d: Draft; set: (d: Draft) => void; max: num
       <button type="button" className={`clw-chipb${on ? " on" : ""}`} aria-pressed={on} onClick={() => setPriority(on ? null : 1)}>Priority 1</button>
       <button type="button" className={`clw-chipb${d.priority === 2 ? " on" : ""}`} aria-pressed={d.priority === 2} onClick={() => setPriority(d.priority === 2 ? null : 2)}>Priority 2</button>
       {d.kind === "repeat" && d.priority === null && <span className="clw-small">This task will appear in Every day.</span>}
-      {d.kind !== "repeat" && !on && (d.priority === null
+      {!on && (d.priority === null
         ? <button type="button" className="clw-chipb" onClick={() => setPriority(max)}>Give it a priority</button>
         : <><PriorityPicker value={Math.min(d.priority, max)} max={max} onChange={setPriority} />
           <button type="button" className="clw-chipb" onClick={() => setPriority(null)}>No priority</button></>)}
@@ -187,7 +187,7 @@ function Schedule({ d, set, call, compact }: { d: Draft; set: (d: Draft) => void
     <div className="clw-sched">
       <div className="clw-seg">
         {(["repeat", "date", "deadline"] as Kind[]).map((k) => (
-          <button key={k} type="button" className={d.kind === k ? "on" : ""} onClick={() => set({ ...d, kind: k, priority: k === "repeat" && (d.priority ?? 0) > 2 ? 2 : d.priority })}>{k === "repeat" ? "Repeats" : k === "date" ? "On a date" : "By a deadline"}</button>
+          <button key={k} type="button" className={d.kind === k ? "on" : ""} onClick={() => set({ ...d, kind: k })}>{k === "repeat" ? "Repeats" : k === "date" ? "On a date" : "By a deadline"}</button>
         ))}
       </div>
       {d.kind === "repeat" && (
@@ -293,7 +293,7 @@ function TaskBox({ d, priority, max, day, endHm, call, onClose, say, onReminder,
   const [every, setEvery] = useState<number | null>(d.data.checkEvery ?? null);
   const reminder = useTaskReminder(d.id);
   const { priority: picked, ...task } = patchOf(dr, day);
-  const preview = { ...d.data, ...task, p1: picked === 1, prioGroup: picked === 2 ? d.data.prioGroup || "fixed-2" : null } as Todo;
+  const preview = { ...d.data, ...task, p1: picked === 1, prioGroup: picked != null && picked >= 2 ? d.data.prioGroup || "fixed-2" : null } as Todo;
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [error, setError] = useState("");
@@ -385,7 +385,7 @@ export function ClientTodoEditor({ d, onClose, onEdit }: {
     <TaskBox d={d} priority={priority} max={Math.max(max, priority ?? 0)} day={day} endHm={endHmOf(s)} call={call} onClose={onClose} say={say}
       onReminder={() => setReminder(true)} embedded onEdit={onEdit} />
     {reminder && <TaskReminderEditor task={d.id} onClose={() => setReminder(false)}
-      onMakeDaily={() => void editClientTodo(d.id, { ...repeatPatch(ALL_WEEKDAYS, day), priority: priority === 1 || priority === 2 ? priority : null, doOn: null, deadline: null })} />}
+      onMakeDaily={() => void editClientTodo(d.id, { ...repeatPatch(ALL_WEEKDAYS, day), priority, doOn: null, deadline: null })} />}   {/* PS 1.92: any number */}
     {message && <p role="status">{message}</p>}
   </div>;
 }

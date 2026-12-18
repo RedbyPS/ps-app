@@ -8,7 +8,7 @@ import { isP1, levelAfterMove, levelTag, sortPrio } from "./prio.ts";
 import { isDueNow } from "./repeat.ts";
 import { isOverdue } from "./overdue.ts";
 import { isClientTask, waitsToLand } from "./clientwork.ts";
-import { isRepeatP1, moveKind, repeatP1On, type MoveKind } from "./repeatp1.ts";
+import { isRepeatListed, moveKind, repeatP1On, type MoveKind } from "./repeatp1.ts";
 import { schedCut } from "./scheduled.ts";
 
 export const SEC_BUILTIN = ["p1", "prio", "daily"] as const;
@@ -67,8 +67,9 @@ export function tabLists(every: Doc<Todo>[], groups: TaskGroup[], today: string,
   const clientDaily = (t: Todo) => t.type === "daily" && isClientTask(t);
   // Repeating tasks, including Every day, can be Priority 1. Like a repeating client
   // task it leaves the list once ticked (Completed shows it), and it is never kept out on its own calendar date (core/scheduled.ts).
+  // PS 1.92: so does one with a priority number, in Priorities (core/repeatp1.ts isRepeatRanked).
   const rp1 = repeatP1On();
-  const p1Rep = (t: Todo) => !clientDaily(t) && isRepeatP1(t, rp1);
+  const p1Rep = (t: Todo) => !clientDaily(t) && isRepeatListed(t, rp1);
   const cut = rp1 ? schedCut(today) : today;
   const showing = (t: Todo) => t.type === "daily" ? (!(clientDaily(t) || p1Rep(t)) || !t.done) && isDueNow(t, p1Rep(t) ? cut : today) : !t.done;
   const rankedDaily = (t: Todo) => (clientDaily(t) && (t.p1 === true || !!t.prioGroup)) || p1Rep(t);
@@ -154,7 +155,11 @@ export function planMove(lists: TabLists, m: TaskMove, inbox: Doc<Todo>[] = []):
         if (!!t.p1 !== (m.to === "p1")) patch.p1 = m.to === "p1";
         if (!!t.unranked !== unranked) patch.unranked = unranked;
         if ((t.prioGroup ?? null) !== level) patch.prioGroup = level;
-      } else if (moveKind(t) === "repeat" && !!t.p1 !== (m.to === "p1")) patch.p1 = m.to === "p1";   // PS 1.83, core/repeatp1.ts
+      } else {
+        if (moveKind(t) === "repeat" && !!t.p1 !== (m.to === "p1")) patch.p1 = m.to === "p1";   // PS 1.83, core/repeatp1.ts
+        // PS 1.92: a repeating task with a priority number dragged to another section (Priorities takes none) leaves its level.
+        if (t.prioGroup) Object.assign(patch, { prioGroup: null, ...(t.dailyRank ? { dailyRank: null } : {}) });
+      }
     }
     if (Object.keys(patch).length) out.push({ id: d.id, patch });
   });

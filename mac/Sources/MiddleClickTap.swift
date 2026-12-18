@@ -48,18 +48,31 @@ final class MiddleClickTap {
   private let mu = NSLock()
   private var m = MiddleClickMachine()
   private var held: CGEvent?
+  /// 1.92 (Firefox): the admitted copy of the current and the previous press's own left down, by press id (under the
+  /// lock). make() builds a press's middle down and a made middle up from it (MiddleClickTap.retyped); it only ever
+  /// builds for those two presses. Round 3: a button that went out is let go from the very down the poster sent
+  /// (MiddleClickPoster keeps it with the open button), never from this cache, so nothing here waits for the poster.
+  private var templates: [Int: CGEvent] = [:]
   private var holdGen = 0
   private var pressGen = 0
   /// The context of the press being held or turned into a middle press (under the lock).
   private var press: MiddleClickPress?
   private let holdQ = DispatchQueue(label: "ps.middleclick.hold", qos: .userInteractive)
-  private lazy var poster = MiddleClickPoster<CGEvent>(
+  private lazy var poster = MiddleClickPoster<Out>(
     queue: DispatchQueue(label: "ps.middleclick.post", qos: .userInteractive),
     allowed: { [unowned self] p in self.mayDeliver(p) },
-    send: { [unowned self] ev, p in ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(ev, p) },   // round 4: the verified browser only
-    release: { [unowned self] b, p in self.release(b, p) },
+    send: { [unowned self] o, p in o.ev.postToPid(pid_t(p.owner)); self.delivered(); self.noteDelivery(o, p) },   // round 4: the verified browser only
+    release: { [unowned self] b, p, down in self.release(b, p, down) },   // 1.92 round 3: from the down that was sent
     onVoid: { [unowned self] p in self.voided(p) },
     gate: deliveryGate)   // decision, recheck and send as one admitted step (round 3), on its own lock (round 4)
+
+  /// 1.92 round 2 (review finding 2): an event on its way, with how it was built, so the delivery line describes this
+  /// very event and not whatever press was built last.
+  struct Out {
+    let ev: CGEvent
+    let built: Built
+    enum Built { case pressDown, realEvent, made }
+  }
   private(set) var tap: CFMachPort?
   private var pressureTap: CFMachPort?
   private var loops: [CFRunLoop] = []
@@ -405,6 +418,7 @@ final class MiddleClickTap {
       pressGen += 1
       press = ctx.map { MiddleClickPress(id: pressGen, window: $0.window, owner: $0.owner.pid, front: frontPID, ownerID: $0.owner,
                                          x: x, y: y) }
+      if let d = held { keepTemplate(d) }   // round 3: the admitted held down itself (never changed), no extra copy
       let gen = holdGen
       holdQ.asyncAfter(deadline: .now() + m.holdLimit + 0.01) { [weak self] in self?.holdTimer(gen) }
     }
@@ -437,7 +451,13 @@ final class MiddleClickTap {
     mu.lock(); defer { mu.unlock() }
     guard !shut, m.wantsPressure else { return }   // the press ended (or the gate closed) while converting
     let before = m.state
-    let v = m.handle(converted, at: now)
+    var v = m.handle(converted, at: now)
+    // Round 3 (should fix 3): no middle down can be built without the press's own left down, so none starts: the press
+    // stays an ordinary left press (its held down goes out, its drags and up follow), never orphan middle events.
+    if v == .post([.middleDown]), downOf(press) == nil {
+      v = .post(m.keepLeft())
+      middleClickLog("middle click not started: the press's own left down was not kept, the press stays a left click")
+    }
     pressLog.note(converted, quartz: type.rawValue, before: before, after: m.state, at: now)
     if case .post(let outs) = v { post(outs, nil, before: before) }
   }
@@ -531,36 +551,73 @@ final class MiddleClickTap {
   /// Builds an event to send, and what it does to a button. current: the admitted copy of the event as it came in.
   /// p: the press the event belongs to; a synthesized middle event goes where that press went in, never where the
   /// pointer is now (Gate 2 round 3, finding 4: nothing live is read here).
-  private func make(_ o: MiddleClickMachine.Out, from current: CGEvent?, press p: MiddleClickPress?) -> (CGEvent, MiddleClickRole)? {
+  private func make(_ o: MiddleClickMachine.Out, from current: CGEvent?, press p: MiddleClickPress?) -> (CGEvent, MiddleClickRole, Out.Built)? {
     let pressAt = p.map { CGPoint(x: $0.x, y: $0.y) }
     switch o {
     case .current:
       guard let ev = current?.copy() else { return nil }
       switch ev.type {
-      case .leftMouseDown: return (ev, .down(.left))
-      case .leftMouseUp: return (ev, .up(.left))
-      default: return (ev, .other)
+      case .leftMouseDown: return (ev, .down(.left), .realEvent)
+      case .leftMouseUp: return (ev, .up(.left), .realEvent)
+      default: return (ev, .other, .realEvent)
       }
     case .held:
-      return held?.copy().map { ($0, .down(.left)) }
+      return held?.copy().map { ($0, .down(.left), .realEvent) }
     case .heldUp:
       guard let ev = held?.copy() else { return nil }
       ev.type = .leftMouseUp
-      return (ev, .up(.left))
+      return (ev, .up(.left), .realEvent)
     case .middleDown:
-      guard let at = held?.location ?? current?.location ?? pressAt else { return nil }
-      guard let ev = MiddleClickTap.synthMiddle(down: true, at: at, window: MiddleClickTap.windowOf(held ?? current, press: p)) else { return nil }
-      if let held { ev.flags = held.flags }
-      return (ev, .down(.middle))
+      // 1.92: the press's own left down retyped. Round 2: without it no down is invented (none would carry a window).
+      guard let own = downOf(p), let ev = MiddleClickTap.retyped(own, .otherMouseDown) else {
+        if !shut { middleClickLog("middle down not sent: the press's own left down was not kept") }
+        return nil
+      }
+      return (ev, .down(.middle), .pressDown)
     case .middleDrag, .middleUp:
+      // Round 3: real drags and the real lift, retyped, with their own window and location (as since 1.90).
       guard let ev = current?.copy() else { return nil }
       toMiddle(ev, up: o == .middleUp)
-      return (ev, o == .middleUp ? .up(.middle) : .other)
+      return (ev, o == .middleUp ? .up(.middle) : .other, .realEvent)
     case .middleUpSynth:
+      if let own = downOf(p), let ev = MiddleClickTap.retyped(own, .otherMouseUp) { return (ev, .up(.middle), .pressDown) }   // 1.92
+      if !shut { middleClickLog("middle up made new: the press's own left down was not kept") }
       guard let at = pressAt else { return nil }
       guard let ev = MiddleClickTap.synthMiddle(down: false, at: at, window: MiddleClickTap.windowOf(held ?? current, press: p)) else { return nil }
-      return (ev, .up(.middle))
+      return (ev, .up(.middle), .made)
     }
+  }
+
+  /// 1.92 (the developer, 18 Dec, build 2612172151: one firm press on a Firefox tab, "middle down posted ... (its window set)" and
+  /// "middle up posted", the tab stayed open). Posted to the pid, an event reaches the browser's AppKit exactly as
+  /// built: the window server never routes it. AppKit takes the event's window, and the point inside that window, from
+  /// fields of its own that only the window server or AppKit fill: fields 91 and 92 are not them. Measured offline: read
+  /// back through NSEvent(cgEvent:), the 1.91 made middle down has window number 0 (tests/middleclick-inproc-lifecycle
+  /// .swift). Suspected, not observed: Firefox then dispatched no middle down to the tab, so its up made no click. The
+  /// real left down and up of a press come from the annotated session tap with all of
+  /// that already filled in (the held left clicks given back to a browser are posted the same way and are not reported
+  /// broken; the delivery line below shows it for each middle event), so
+  /// a middle button event of a press is now that real event retyped: the same window, point in it, flags and event
+  /// number, only the button changed. Exactly how the middle up has always been made from the real left up.
+  static func retyped(_ source: CGEvent, _ type: CGEventType) -> CGEvent? {
+    guard let ev = source.copy() else { return nil }
+    ev.type = type
+    let middle = type == .otherMouseDown || type == .otherMouseUp || type == .otherMouseDragged
+    ev.setIntegerValueField(.mouseEventButtonNumber, value: middle ? 2 : 0)
+    ev.setIntegerValueField(.mouseEventClickState, value: 1)
+    return ev
+  }
+  /// Lock held: the admitted left down of press p, nil if it is not kept (then every caller logs that).
+  private func downOf(_ p: MiddleClickPress?) -> CGEvent? {
+    guard let p else { return nil }
+    return templates[p.id]
+  }
+
+  /// Lock held, at a new browser press (pressGen is its id): keeps its left down and the previous press's (make() may
+  /// still let that one's middle button go in this same step), nothing older.
+  private func keepTemplate(_ d: CGEvent) {
+    templates = templates.filter { $0.key >= pressGen - 1 }
+    templates[pressGen] = d
   }
 
   /// PS 1.90 follow-up (the developer, 16 Dec: firm presses in Firefox and Brave reached stage 2, "middle click sent", no tab
@@ -568,6 +625,7 @@ final class MiddleClickTap {
   /// window server's hit test, and nothing fills in which window it is for. A copied real event keeps its window (the
   /// middle up made from the real left up); a made one had none (the middle down, and a synthesized up). A made middle
   /// button event now carries the press's own window, as the real one would have, and only that window.
+  /// 1.92: only a fallback now (no left down of the press kept); fields 91 and 92 alone do not give AppKit a window.
   static func synthMiddle(down: Bool, at: CGPoint, window: UInt32) -> CGEvent? {
     guard let ev = CGEvent(mouseEventSource: nil, mouseType: down ? .otherMouseDown : .otherMouseUp, mouseCursorPosition: at, mouseButton: .center) else { return nil }
     ev.setIntegerValueField(.mouseEventButtonNumber, value: 2)
@@ -590,10 +648,22 @@ final class MiddleClickTap {
 
   /// Post queue, right after a middle button event really went to the browser's pid: one line, so the log tells a
   /// conversion ("middle click sent") from an actual post. Nothing while 1Password or Signal is in front.
-  private func noteDelivery(_ ev: CGEvent, _ p: MiddleClickPress) {
+  private func noteDelivery(_ o: Out, _ p: MiddleClickPress) {
+    let ev = o.ev
     guard ev.type == .otherMouseDown || ev.type == .otherMouseUp, !quietFor(p) else { return }
     let w = ev.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent)
     middleClickLog("middle \(ev.type == .otherMouseDown ? "down" : "up") posted to the browser's process (\(w != 0 ? "its window set" : "no window"))")
+    // 1.92: the window the browser's own AppKit reads (not field 92), compared with the press's own window, and how
+    // this very event was built (round 2, finding 2: carried with the event). No window number or name is logged.
+    let appKit = NSEvent(cgEvent: ev)?.windowNumber ?? 0
+    let match = appKit == 0 ? "NO window" : UInt32(truncatingIfNeeded: appKit) == p.window ? "the press's window" : "ANOTHER window than the press's"
+    let how: String
+    switch o.built {
+    case .pressDown: how = "the press's own left down retyped"
+    case .realEvent: how = "the real event retyped"
+    case .made: how = "made new"
+    }
+    middleClickLog("middle \(ev.type == .otherMouseDown ? "down" : "up") for the browser's AppKit: \(match), \(how)")
   }
 
   private func toMiddle(_ ev: CGEvent, up: Bool) {
@@ -610,8 +680,8 @@ final class MiddleClickTap {
     let pr = p ?? press
     let evs = outs.compactMap { make($0, from: current, press: pr) }
     guard !evs.isEmpty else { return }
-    for (ev, _) in evs { ev.setIntegerValueField(.eventSourceUserData, value: MAGIC) }
-    poster.post(evs, press: pr)
+    for (ev, _, _) in evs { ev.setIntegerValueField(.eventSourceUserData, value: MAGIC) }
+    poster.post(evs.map { (Out(ev: $0.0, built: $0.2), $0.1) }, press: pr)
   }
 
   /// Post queue, inside the delivery gate's admission: may this event go out now (MiddleClickCore.mayDeliver), to the
@@ -639,18 +709,19 @@ final class MiddleClickTap {
   /// never whatever is in front), so no button stays pressed there. Only if that pid is still the very same browser
   /// process (bundle id and launch time, not terminated); otherwise nothing is posted. At the press location: no live
   /// input is read here (this also runs while 1Password or Signal is in front).
-  private func release(_ b: MiddleClickRole.Button, _ p: MiddleClickPress) {
+  /// 1.92 round 3: down is the very event the poster sent for this button (it keeps it with the open button), so the
+  /// release is that down retyped: the same window and point in it for AppKit, at the press location (Gate 2: never
+  /// the pointer now), however many presses came meanwhile. Nothing is made from a point any more.
+  private func release(_ b: MiddleClickRole.Button, _ p: MiddleClickPress, _ down: Out) {
     let quiet = quietFor(p)
     guard sameBrowser(p) else {
       if !quiet { middleClickLog("a button of a dropped press was not let go: its browser is gone or cannot be verified") }
       return
     }
-    let at = CGPoint(x: p.x, y: p.y)   // where the press went in, never the pointer now (Gate 2)
-    let ev = b == .left
-      ? CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: at, mouseButton: .left)
-      : CGEvent(mouseEventSource: nil, mouseType: .otherMouseUp, mouseCursorPosition: at, mouseButton: .center)
-    guard let ev else { return }
-    ev.setIntegerValueField(.mouseEventClickState, value: 1)
+    guard let ev = MiddleClickTap.retyped(down.ev, b == .left ? .leftMouseUp : .otherMouseUp) else {
+      if !quiet { middleClickLog("a button of a dropped press was not let go: its sent down could not be copied") }
+      return
+    }
     ev.setIntegerValueField(.eventSourceUserData, value: MAGIC)
     MiddleClickTap.stampWindow(ev, window: p.window)   // straight to the pid: no hit test fills it in
     ev.postToPid(pid_t(p.owner))

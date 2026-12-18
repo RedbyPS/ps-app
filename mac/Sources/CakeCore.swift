@@ -20,6 +20,9 @@ import Foundation
 //     centre, flies down left off the screen, waits there for PS to be ready (the same rule, ending()), then sweeps close
 //     across the bottom from left to right as the app appears, and the app's name, the release name and the version show.
 //     Reduce Motion and Low Power: calm, no flight. Silent.
+// 10. PS 1.92 Click and Repeat (18 Dec 2026, the 1.92 coordinator, option B): the Vogel scene stays the boot scene from
+//     1.91 on, whatever the release is called, so 1.92 shows Vogel, Click and Repeat and 1.92 in the same scene. A valid
+//     version decides (1.91 or later), as for Nebula; only a build with no valid version falls back to the name Dr. Vogel.
 
 /// Three ordinary startup scenes, five update scenes, the 1.90 Nebula scene and the 1.91 Vogel scene.
 enum CakeScene: Int, CaseIterable {
@@ -126,8 +129,8 @@ enum CakeCore {
   static func pick(last: Int?, roll: Double, afterUpdate: Bool = false, releaseName: String = "", version: String = "") -> CakeScene {
     // PS 1.90 Nebula: the one scene, whatever was played last, the roll, or a start versus an update.
     if isNebula(releaseName: releaseName, version: version) { return .nebula }
-    // PS 1.91: the release named Dr. Vogel, the one scene, whatever was played last, the roll, or a start versus an update.
-    if isVogel(releaseName: releaseName) { return .vogel }
+    // PS 1.91 and later (1.92: by the version, any name), the one scene, whatever was played last, the roll, or a start versus an update.
+    if isVogel(releaseName: releaseName, version: version) { return .vogel }
     let launchThemes: [CakeScene] = [.liquid, .sandstorm, .snowstorm]
     if let scene = launchThemes.first(where: { $0.name.caseInsensitiveCompare(releaseName) == .orderedSame }) { return scene }
     if afterUpdate, let scene = CakeScene.allCases.first(where: { $0.isUpdate && $0.name.caseInsensitiveCompare(releaseName) == .orderedSame }) {
@@ -139,9 +142,17 @@ enum CakeCore {
     return all[Int(r * Double(all.count))]
   }
 
-  /// PS 1.91 Dr. Vogel only, chosen by the release name (CakeCore.headline of PSVersion.name, any maker, any case).
+  /// PS 1.91 and every later release (1.92). `version` is HatchCore.versionText of PSVersion.name. A valid version (digits,
+  /// a dot, two digits) decides alone: 1.91 or later is Vogel whatever its name (any maker), any earlier number never is.
+  /// Only with no valid version does the release name Dr. Vogel (CakeCore.headline, any case) pick it, as 1.91 did.
   static let vogelRelease = "Dr. Vogel"
-  static func isVogel(releaseName: String) -> Bool { releaseName.caseInsensitiveCompare(vogelRelease) == .orderedSame }
+  static func isVogel(releaseName: String, version: String = "") -> Bool {
+    if version.range(of: #"\A[0-9]+\.[0-9]{2}\z"#, options: .regularExpression) != nil {
+      let parts = version.split(separator: "."), major = parts[0].drop { $0 == "0" }, minor = Int(parts[1]) ?? 0
+      return major.count > 1 || (major == "1" && minor >= 91) || (major.count == 1 && major > "1")
+    }
+    return releaseName.caseInsensitiveCompare(vogelRelease) == .orderedSame
+  }
 
   /// PS 1.91 Dr. Vogel, the approved preview's timing (v191/vogel-boot-preview/site/flight.js, milliseconds there).
   /// The bird flaps at the centre until it turns (625 ms), and is off the screen down left at departureEnd (1530 ms): the

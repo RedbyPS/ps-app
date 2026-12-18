@@ -396,7 +396,7 @@ type ShellMsg = { type: "tick"; id: string; done?: boolean } | { type: "work"; i
       standing?: { title: string; items: { id: string; text: string }[] }[] }
   | { type: "timelineOrder"; ids: string[] } | { type: "timelineHidden"; ids: string[] }
   | { type: "timelines"; list: TimelineItem[] } | { type: "headline"; text: string } | { type: "sound"; tmSound?: number; tmMuted?: boolean }
-  | { type: "add"; id?: string; title: string; due: string | null; kind: "once" | "daily"; order?: number; repeat?: unknown; p1?: unknown; clientId?: unknown; notes?: unknown; unranked?: unknown; prioGroup?: unknown; sqOn?: unknown; sqAnon?: unknown; group?: unknown; remind?: unknown; reminder?: unknown; est?: unknown; checkEvery?: unknown } | { type: "sync" } | { type: "tap"; on: boolean }
+  | { type: "add"; id?: string; title: string; due: string | null; kind: "once" | "daily"; order?: number; repeat?: unknown; p1?: unknown; clientId?: unknown; notes?: unknown; unranked?: unknown; prioGroup?: unknown; dailyRank?: unknown; sqOn?: unknown; sqAnon?: unknown; group?: unknown; remind?: unknown; reminder?: unknown; est?: unknown; checkEvery?: unknown } | { type: "sync" } | { type: "tap"; on: boolean }
   | { type: "psSettings"; data: PsSettings }
   | { type: "tlw:get" }   // PS 1.90: the Mac asks for both timeline widget lists again (src/tlwatch.ts)
   | PlanReply
@@ -517,6 +517,7 @@ function cleanPatch(p: Record<string, unknown>) {
   if (typeof p?.p1 === "boolean") o.p1 = p.p1;
   if (typeof p?.unranked === "boolean") o.unranked = p.unranked;
   if (p && "prioGroup" in p) o.prioGroup = cleanLevelTag(p.prioGroup);   // PS 1.73: the priority level it shares (core/prio.ts)
+  if (p?.dailyRank === true || p?.dailyRank === null) o.dailyRank = p.dailyRank;   // PS 1.92: a repeating task's own priority number (core/repeatp1.ts)
   // The AI Inbox (core/aiinbox.ts): moved out of it (Dimension X), into a task group or back to the sections.
   if (typeof p?.aiInbox === "boolean") o.aiInbox = p.aiInbox;
   if (p?.group === null || (typeof p?.group === "string" && /^[a-z0-9]{4,24}$/.test(p.group))) o.group = (p.group as string | null) || null;
@@ -1030,6 +1031,8 @@ export function startPsBridge() {
           ...(typeof m.notes === "string" && m.notes.trim() ? { notes: m.notes.trim().slice(0, 2000) } : {}),
           ...(typeof m.order === "number" && Number.isFinite(m.order) ? { order: m.order } : {}),
           ...(cleanLevelTag(m.prioGroup) && m.kind !== "daily" ? { prioGroup: cleanLevelTag(m.prioGroup) } : {}),   // PS 1.73: a typed P2 or P3 joins that level
+          // PS 1.92: a repeating task given a priority number in Add task (core/repeatp1.ts isRepeatRanked), while that switch is on.
+          ...(cleanLevelTag(m.prioGroup) && m.kind === "daily" && m.dailyRank === true && m.p1 !== true && canBeP1({ type: "daily", repeat }) ? { prioGroup: cleanLevelTag(m.prioGroup), dailyRank: true as const } : {}),
           // G Squad: Share with G Squad (V1.43: off unless picked), and the answer to "Anonymise this task?"
           // (core/squadanon.ts), from the Add task box.
           ...(m.sqOn === true ? { sqOn: true } : {}), ...(typeof m.sqAnon === "boolean" ? { sqAnon: m.sqAnon } : {}),
