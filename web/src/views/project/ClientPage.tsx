@@ -15,7 +15,7 @@ export function ClientPageTab({ pv, clientName }: { pv: ProjectView; clientName:
       <Updates pv={pv} />
       <Section title="Live links" sub="Shown on their page once the work is live." aside={<ClientPill />}>
         <ListEditor items={pv.p.liveUrls || []} placeholder="https://brand.com" addLabel="Add link"
-          onSave={(liveUrls) => void run(() => updateProject(pv.doc.id, { liveUrls }), "Links saved")} />
+          onSave={(liveUrls) => run(() => updateProject(pv.doc.id, { liveUrls }), "Links saved")} />
       </Section>
     </div>
   );

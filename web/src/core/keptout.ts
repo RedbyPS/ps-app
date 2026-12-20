@@ -111,14 +111,16 @@ export function joinedSends(rows: KeptRow[]): { sent?: string[]; past?: string[]
  * lacks it. A record both pages changed (the disk holds another page's copy, not the one this page knew) keeps this
  * page's copy here and gives the other one back as `theirs`, to keep with the kept changes (never overwritten unseen).
  */
-export function mergeOut<R extends KeptRow>(stored: Record<string, R> | undefined, mine: Record<string, R>, known: ReadonlyMap<string, string>): { next: Record<string, R>; theirs: Record<string, R>; same: boolean } {
+/** keyOf (1.93 Grace, design R1): how a stored row is matched to what this page last saw (`known`); by default its sealed
+ *  text, in Grace a fingerprint that also covers its base, deletion and pending flags. */
+export function mergeOut<R extends KeptRow>(stored: Record<string, R> | undefined, mine: Record<string, R>, known: ReadonlyMap<string, string>, keyOf: (r: R) => string = (r) => r.ct): { next: Record<string, R>; theirs: Record<string, R>; same: boolean } {
   const next: Record<string, R> = { ...mine }, theirs: Record<string, R> = {};
   let same = true;
   for (const [id, r] of Object.entries(stored ?? {})) {
     if (!isRow(r) || r.id !== id) continue;
     const m = mine[id];
-    if (m) { if (r.ct !== m.ct && r.ct !== known.get(id)) theirs[id] = r; continue; }
-    if (known.get(id) === r.ct) continue;   // this page held exactly this copy and is done with it
+    if (m) { if (r.ct !== m.ct && keyOf(r) !== known.get(id)) theirs[id] = r; continue; }
+    if (known.get(id) === keyOf(r)) continue;   // this page held exactly this copy and is done with it
     next[id] = r; same = false;             // another page's: stays
   }
   return { next, theirs, same };

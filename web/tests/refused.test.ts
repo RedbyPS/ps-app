@@ -57,7 +57,9 @@ ok("the log line names the change and the wait, never its content", () => {
 ok("vault.ts flush holds quota refusals, and (PS 1.88 offline1) every other refusal with a login, and keeps them in the outbox", () => {
   const v = readFileSync(new URL("../src/core/vault.ts", import.meta.url), "utf8");
   const flush = v.slice(v.indexOf("async function flush()"), v.indexOf("// Local first: what the server would do on a save"));
-  assert.match(flush, /sendable\(outbox\.values\(\), held, now0\)/);
+  // Egress incident (19 Dec 2026): the batch comes from sendNow, which is sendable() over the outbox less the stale waits.
+  assert.match(flush, /sendNow\(now0\)/);
+  assert.match(v, /function sendNow\(now: number\): Row\[\] \{[\s\S]{0,600}?return sendable\(outbox\.values\(\), held, now\)\.filter/);   // 1.93 Grace: plus the readiness rule
   assert.match(flush, /const forGood = \(row\.workspace_id && !WKS\.has\(row\.workspace_id\)\) \|\| code === "42501" \|\| code === "23503";/);
   assert.match(flush, /if \(forGood \|\| isQuotaRefusal\(e2\)\) \{[^}]*held\.set\(row\.id, h\)/);
   const perRow = flush.slice(flush.indexOf("for (const row of batch)"), flush.indexOf("for (const r of data)"));

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { NOT_IN_BACKUP } from "../core/backup";   // Rewind never leaves the vault (core/rewind.ts)
+import { KW } from "../core/keptwords";
+import { pendingLine, pendingShown, syncLine } from "../core/savestate";
 import "./extra.css";
 import { GmailSettings } from "./Replies";
 import { ClientEmailsSettings } from "./ClientEmailsSettings";
@@ -76,12 +78,12 @@ function SecurityPanel() {
       </ul>
       <hr className="divider" />
       <div className="stats">
-        <div className="stat"><span className="label">Offline copy</span><b style={{ fontSize: 17 }}>{s.lastSync || s.docs.size ? "On this device" : "Not yet"}</b><span className="small muted">Encrypted, opens without internet</span></div>
+        <div className="stat"><span className="label">Offline copy</span><b style={{ fontSize: 17 }}>{s.unsaved ? KW.notSaved : s.lastSync || s.docs.size ? "On this device" : "Not yet"}</b><span className="small muted">Encrypted, opens without internet</span></div>
         <div className="stat"><span className="label">Last sync</span><b className="num" style={{ fontSize: 17 }}>{s.lastSync ? fmtDateTime(s.lastSync) : "Never"}</b><span className="small muted">{s.online ? "Online" : "Offline right now"}</span></div>
-        <div className={`stat${s.pendingCount ? " alert" : ""}`}><span className="label">Pending changes</span><b className="num">{s.pendingCount}</b><span className="small muted">{s.pendingCount ? "Will sync when online" : "All saved"}</span></div>
+        <div className={`stat${s.pendingCount || s.unsaved ? " alert" : ""}`}><span className="label">Pending changes</span><b className="num">{pendingShown(s)}</b><span className="small muted">{pendingLine(s)}</span></div>
         <div className="stat"><span className="label">Records</span><b className="num">{s.docs.size}</b><span className="small muted">Decrypted in memory only</span></div>
       </div>
-      {s.syncError && <div className="banner"><Icon name="wifi" /> {s.syncError}</div>}
+      {syncLine(s) && <div className="banner"><Icon name="wifi" /> {syncLine(s)}</div>}
       <div className="row wrap-ok">
         <button className="btn ghost" onClick={() => void sync()} disabled={s.syncing}><Icon name="sync" /> {s.syncing ? "Syncing" : "Sync now"}</button>
         <button className="btn ghost" onClick={lock}><Icon name="lock" /> Lock now</button>

@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { POLL_MS, ALLOW_MS, linkCode, newPhoneKey, openOnPhone, revealOk, type LinkPayload, type Offer } from "../core/phonepair";
 import type { DbSchema } from "../core/project";
+import { isQuotaAnswer } from "../core/quotagate";
 
 export interface PairProject { url: string; key: string; schema: DbSchema }
 
@@ -15,11 +16,14 @@ async function rpc<T>(p: PairProject, fn: string, args: Record<string, unknown>)
   if (p.schema === "ps") headers["Content-Profile"] = "ps";
   const r = await fetch(`${p.url}/rest/v1/rpc/${fn}`, { method: "POST", headers, body: JSON.stringify(args) });
   if (r.status === 404) throw new Error("old");
+  // Egress r3 (review r2 blocker 4): the project's quota restriction ends this pairing (no retry every second); scanning again
+  // is the person's own retry.
+  if (!r.ok && isQuotaAnswer(r.status, r.status === 402 ? "" : await r.clone().text().catch(() => ""))) throw new Error("quota");
   if (!r.ok) throw new Error(`relay ${r.status}`);
   return r.json() as Promise<T>;
 }
 
-type Phase =
+export type Phase =
   | { k: "claiming" } | { k: "waiting" } | { k: "code"; code: string } | { k: "opening" }
   | { k: "used" } | { k: "gone" } | { k: "wrong" } | { k: "old" } | { k: "offline" };
 const SAY: Record<Exclude<Phase["k"], "code">, string> = {
@@ -33,47 +37,54 @@ const SAY: Record<Exclude<Phase["k"], "code">, string> = {
   offline: "No connection. Connect to the internet and scan again.",
 };
 
+/** The pairing run behind the screen (the claim, then a look every POLL_MS until Allow, or the end). `wait` and `now` are
+ *  handed in so tests/pair-quota.test.ts drives it with a fake clock. */
+export async function pairRun(project: PairProject, offer: Offer, setPhase: (p: Phase) => void, stopped: () => boolean, onDone: (p: LinkPayload) => void,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)), clock: () => number = Date.now): Promise<void> {
+  const stop = { get v() { return stopped(); } };
+  try {
+    const me = await newPhoneKey();
+    const claimed = await rpc<boolean>(project, "ps_link_claim", { p_id: offer.id, p_pub: me.pub });
+    if (stop.v) return;
+    if (claimed !== true) { setPhase({ k: "used" }); return; }
+    setPhase({ k: "waiting" });
+    const until = clock() + ALLOW_MS + 15_000;
+    let shown = "";
+    while (!stop.v && clock() < until) {
+      await wait(POLL_MS);
+      if (stop.v) return;
+      let got: { reveal: string | null; sealed: string | null } | null;
+      try { got = await rpc(project, "ps_link_poll", { p_id: offer.id, p_pub: me.pub }); }
+      catch (e) { if ((e as Error).message === "old" || (e as Error).message === "quota") throw e; continue; }   // a dropped request: look again
+      if (stop.v) return;
+      if (!got) { setPhase({ k: "gone" }); return; }
+      if (got.reveal && !shown) {
+        if (!(await revealOk(offer, got.reveal))) { setPhase({ k: "wrong" }); return; }
+        shown = got.reveal;
+        setPhase({ k: "code", code: await linkCode(offer, me.pub, got.reveal) });
+      }
+      if (got.sealed && shown) {
+        setPhase({ k: "opening" });
+        let p: LinkPayload;
+        try { p = await openOnPhone(me, offer, shown, got.sealed); }
+        catch { setPhase({ k: "wrong" }); return; }
+        if (!stop.v) onDone(p);
+        return;
+      }
+    }
+    if (!stop.v) setPhase({ k: "gone" });
+  } catch (e) {
+    // Egress r3: a quota answer shows the existing offline words (the service cannot be reached); no new words.
+    if (!stop.v) setPhase({ k: (e as Error).message === "old" ? "old" : (e as Error).message === "quota" || !navigator.onLine ? "offline" : "gone" });
+  }
+}
+
 export function PairScreen({ project, offer, onDone, onCancel }: { project: PairProject; offer: Offer; onDone: (p: LinkPayload) => void; onCancel: () => void }) {
   const [phase, setPhase] = useState<Phase>({ k: "claiming" });
   const done = useRef(onDone); done.current = onDone;
   useEffect(() => {
     let stop = false;
-    void (async () => {
-      try {
-        const me = await newPhoneKey();
-        const claimed = await rpc<boolean>(project, "ps_link_claim", { p_id: offer.id, p_pub: me.pub });
-        if (stop) return;
-        if (claimed !== true) { setPhase({ k: "used" }); return; }
-        setPhase({ k: "waiting" });
-        const until = Date.now() + ALLOW_MS + 15_000;
-        let shown = "";
-        while (!stop && Date.now() < until) {
-          await new Promise((r) => setTimeout(r, POLL_MS));
-          if (stop) return;
-          let got: { reveal: string | null; sealed: string | null } | null;
-          try { got = await rpc(project, "ps_link_poll", { p_id: offer.id, p_pub: me.pub }); }
-          catch (e) { if ((e as Error).message === "old") throw e; continue; }   // a dropped request: look again
-          if (stop) return;
-          if (!got) { setPhase({ k: "gone" }); return; }
-          if (got.reveal && !shown) {
-            if (!(await revealOk(offer, got.reveal))) { setPhase({ k: "wrong" }); return; }
-            shown = got.reveal;
-            setPhase({ k: "code", code: await linkCode(offer, me.pub, got.reveal) });
-          }
-          if (got.sealed && shown) {
-            setPhase({ k: "opening" });
-            let p: LinkPayload;
-            try { p = await openOnPhone(me, offer, shown, got.sealed); }
-            catch { setPhase({ k: "wrong" }); return; }
-            if (!stop) done.current(p);
-            return;
-          }
-        }
-        if (!stop) setPhase({ k: "gone" });
-      } catch (e) {
-        if (!stop) setPhase({ k: (e as Error).message === "old" ? "old" : navigator.onLine ? "gone" : "offline" });
-      }
-    })();
+    void pairRun(project, offer, setPhase, () => stop, (p) => done.current(p));
     return () => { stop = true; };
   }, [project.url, offer.id]);
   // Esc always closes (the developer's standing rule).

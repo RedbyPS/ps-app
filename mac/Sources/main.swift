@@ -227,6 +227,22 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   lazy var replyWin = ReplyWindow(app: self)   // Reply from PS (V1.44): the compose window, the pill and the queue
   var loadedIndex = ""
   var overlayIndex = ""            // the build the overlay page runs
+  // 1.93 Grace (SaveFirstCore.swift): a reload goes only once every page it would replace proved its changes saved.
+  // One save round at a time per reload path; a refused automatic reload waits SaveFirstCore.reloadRetry, never asks.
+  /// Round 3: one destructive round at a time (quit, the three reloads, an app update), each with its owner token.
+  let saveGate = SaveFirstGate()
+  private var overlayRetry = SaveFirstRetry(), autoRetry = SaveFirstRetry()
+  /// Quit requests, one at a time, each with its one AppKit reply (applicationShouldTerminate).
+  private let quitDesk = SaveFirstQuitDesk()
+  /// An app update's first page round passed: every surface's edit count and identity, which each later round of that
+  /// update (before the web files, the swap, and the restart's quit) must find unchanged.
+  private(set) var updateBinding: [String: SaveFirstCore.Binding]?
+  /// The app update's gate token, from its first round to its restart or its refusal.
+  private(set) var updateToken: String?
+  /// While a quit or an app update decides and goes, the Tab list stays closed, so nothing is typed after the decision.
+  /// Each holds it on its own ("quit", "update"): one letting go never opens it under the other.
+  private var quitHolds = Set<String>()
+  var quitHold: Bool { !quitHolds.isEmpty }
   var mainWaitsForWeb = false      // PS 1.88 Gate 2 finding 13: loadMain waits for the launch's web copy
   var updateSeen: Date?            // when a newer build was first noticed on disk
   var updateWait = ""              // why the last auto reload waited (logged once per reason)
@@ -351,6 +367,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         AssistLink.shared.close()
       }
       OrbitFeed.shared.protectedChanged()   // the Dynamic Orb: no key is counted and History's search stops at once
+      SaveFirstAlert.shared.protectedChanged()   // 1.93 Grace: the quit question hides at once over 1Password or Signal
       Posture.shared.place(); self?.replyWin.protectedChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Reminders.shared.check(); Toast.shared.protectedChanged(); Island.shared.protectedChanged(); Popup.shared.protectedChanged(); Updater.shared.conditionsChanged(); Soundboard.shared.protectedChanged(); HelperAlert.shared.protectedChanged(); Cake.shared.protectedChanged(); TabBlocked.shared.protectedChanged(); MeetingReminders.shared.contextChanged()
       Orbit.shared.protectedChanged(); OrbitHistory.shared.protectedChanged()   // the Dynamic Orb and its History panel step aside at once (Orbit.swift)
       TimelineReminder.shared.protectedChanged(); TimelineDesk.shared.refresh()   // PS 1.90 Timeline widgets: never over 1Password or Signal
@@ -1041,10 +1058,25 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     main.evaluateJavaScript("window.__psUpdateReady = true", completionHandler: nil)
     window.subtitle = "New version ready: click the refresh button"
     // The overlay holds no state of its own, so it can simply reload (once per build), after saving what it was typing
-    // (PS 1.74, SaveFirstCore.swift: a box left open in the Tab list).
-    if !shown && !kept && now != overlayIndex {
-      overlayIndex = now
-      savePagesFirst(only: ["overlay"]) { [weak self] in self?.overlay.load(URLRequest(url: URL(string: "ps://app/client/overlay")!)) }
+    // (PS 1.74, SaveFirstCore.swift: a box left open in the Tab list). 1.93 Grace: only once it proved that saved (its
+    // writes reached the main page); the build counts as loaded only when it really reloads. Refused: it waits.
+    if !shown && !kept && !quitHold && now != overlayIndex && overlayRetry.may(Date().timeIntervalSince1970),
+       let token = saveGate.tryAcquire(.overlayReload) {   // another round running: tried again next tick
+      savePagesFirst(owner: token, only: ["overlay"]) { [weak self] v, _ in
+        guard let self else { return }
+        defer { self.saveGate.release(token) }
+        guard v == .go else {   // unknown or no: it waits (savePagesFirst thawed its own freeze)
+          self.overlayRetry.refused(Date().timeIntervalSince1970)
+          psLog("PS update: the Tab list page waits for the newer web build (not proven saved)")
+          return
+        }
+        guard !self.shown && !self.kept && !self.quitHold, now == readText(webRoot().appendingPathComponent("index.html")) else {
+          return self.thawPages(owner: token, ["overlay"])   // tried again next tick
+        }
+        self.overlayRetry.clear()
+        self.overlayIndex = now
+        self.overlay.load(URLRequest(url: URL(string: "ps://app/client/overlay")!))
+      }
     }
     autoReload()
   }
@@ -1066,6 +1098,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if why != updateWait { updateWait = why; psLog("PS update: newer web build, waiting (\(why))") }
     }
     if selfTest { return wait("self test") }
+    if saveGate.busy || quitHold { return }   // a destructive round is running; this tick changes nothing
+    if !autoRetry.may(Date().timeIntervalSince1970) { return wait("changes not saved yet") }
     if sleepUp || Sentry.shared.engaged || SleepScreen.shared.hasPendingDelivery { return wait("Sleep or Sentry mode") }
     if let why = App.reloadBlocker(listUp: shown || kept, remembered: Remember.cachedExists,
                                    active: NSApp.isActive, sinceKey: Date().timeIntervalSince(lastKeyAt)) { return wait(why) }
@@ -1085,37 +1119,106 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if let why = App.reloadBlocker(listUp: self.shown || self.kept, remembered: Remember.cachedExists,
                                      active: NSApp.isActive, sinceKey: Date().timeIntervalSince(self.lastKeyAt)) { return wait(why) }
       let now = readText(webRoot().appendingPathComponent("index.html"))
-      guard !now.isEmpty, now != self.loadedIndex else { return }
-      psLog("PS update: auto reload to the newer web build (waited \(Int(Date().timeIntervalSince(self.updateSeen ?? Date())))s)")
-      self.updateWait = ""; self.updateSeen = nil
-      if self.window.subtitle.hasPrefix("New version") { self.window.subtitle = "" }
-      // PS 1.74 (SaveFirstCore.swift): both pages save what is typed and on its way first, then reload.
-      let both = now != self.overlayIndex
-      if both { self.overlayIndex = now }
-      self.savePagesFirst { [weak self] in
+      guard !now.isEmpty, now != self.loadedIndex, !self.quitHold, let token = self.saveGate.tryAcquire(.autoReload) else { return }
+      // PS 1.74 (SaveFirstCore.swift): both pages save what is typed and on its way first, then reload. 1.93 Grace: only
+      // when both proved it (SaveFirstCore.decide). Refused: no question, no reload, the build is not marked loaded, and
+      // the update tick tries again after SaveFirstCore.reloadRetry.
+      self.savePagesFirst(owner: token) { [weak self] v, _ in
         guard let self else { return }
+        defer { self.saveGate.release(token) }
+        guard v == .go else {   // unknown or no: no question, no reload, nothing marked loaded (the pages were thawed)
+          self.autoRetry.refused(Date().timeIntervalSince1970)
+          return wait("changes not saved yet")
+        }
+        // Things may have changed while the pages saved (the Tab list opened, a key typed, a newer build).
+        if let why = App.reloadBlocker(listUp: self.shown || self.kept, remembered: Remember.cachedExists,
+                                       active: NSApp.isActive, sinceKey: Date().timeIntervalSince(self.lastKeyAt)) { self.thawPages(owner: token); return wait(why) }
+        guard now == readText(webRoot().appendingPathComponent("index.html")), !self.quitHold else { return self.thawPages(owner: token) }
+        self.autoRetry.clear()
+        psLog("PS update: auto reload to the newer web build (waited \(Int(Date().timeIntervalSince(self.updateSeen ?? Date())))s)")
+        self.updateWait = ""; self.updateSeen = nil
+        if self.window.subtitle.hasPrefix("New version") { self.window.subtitle = "" }
+        let both = now != self.overlayIndex
+        if both { self.overlayIndex = now }
+        let stays = self.surfacesStaying(overlayReloads: both)
         self.loadMain()
         if both { self.overlay.load(URLRequest(url: URL(string: "ps://app/client/overlay")!)) }
+        self.thawPages(owner: token, stays)   // a surface that did not reload gets its inputs back
       }
     }
   }
 
   /// PS 1.74 (SaveFirstCore.swift, web core/savenow.ts): the pages save the box being typed in, any save still waiting and
-  /// any save on its way to storage, the Tab list first (its saves travel to the main page). `then` runs once, on the main
-  /// thread, when they answered or after SaveFirstCore.limit seconds.
-  func savePagesFirst(only: [String] = SaveFirstCore.order, _ then: @escaping () -> Void) {
-    let once = SaveFirstOnce(then)
-    DispatchQueue.main.asyncAfter(deadline: .now() + SaveFirstCore.limit) { once.fire() }
-    let pages = SaveFirstCore.order.filter { only.contains($0) }
-    func step(_ i: Int) {
-      guard i < pages.count, !once.done else { return once.fire() }
-      guard let web = pages[i] == "overlay" ? overlay : main else { return step(i + 1) }
-      // The next page is asked when this one answered, or after its share of the time (SaveFirstCore.pageLimit).
-      let next = SaveFirstOnce { step(i + 1) }
-      if i + 1 < pages.count { DispatchQueue.main.asyncAfter(deadline: .now() + SaveFirstCore.pageLimit) { next.fire() } }
-      web.callAsyncJavaScript(SaveFirstCore.js, arguments: [:], in: nil, in: .page) { _ in DispatchQueue.main.async { next.fire() } }
+  /// any save on its way to storage. 1.93 Grace round 2: one full round (SaveFirstRun) over every surface that holds a
+  /// page (the Tab list, the Reply window, the Second Computer window, then the main page): freeze, save, check. `then`
+  /// runs once, on the main thread, with the verdict and (on go) the binding. Nothing is hidden or reset here. A refusal
+  /// thaws every surface; after a go the surfaces stay frozen until the caller reloads, quits or thaws them.
+  /// `bound`: an app update's later round, which must find the first round's edit counts and page identities unchanged.
+  /// Round 3: `owner` is the round's gate token (SaveFirstGate): the freeze is that owner's, the check proves the page is
+  /// still frozen by it, a refusal thaws only that owner's freeze, and the surfaces are read again at the check (a window
+  /// opened during the round refuses it).
+  func savePagesFirst(owner: String, only: [String] = SaveFirstCore.order, bound: [String: SaveFirstCore.Binding]? = nil,
+                      _ then: @escaping (SaveFirstCore.Verdict, [String: SaveFirstCore.Binding]?) -> Void) {
+    let webs = surfaces(only)
+    var run: SaveFirstRun?
+    func call(_ js: String, _ p: String, _ got: @escaping (SaveFirstRun, SaveFirstCore.Answer) -> Void) {
+      webs[p]?.callAsyncJavaScript(js, arguments: ["owner": owner], in: nil, in: .page) { res in
+        let a = SaveFirstCore.answer(res)
+        DispatchQueue.main.async { if let r = run { got(r, a) } }
+      }
     }
-    step(0)
+    let r = SaveFirstRun(pages: Array(webs.keys), bound: bound,
+      askSave: { p, n in call(SaveFirstCore.js, p) { $0.saved(p, n, $1) } },
+      askFreeze: { p, n in call(SaveFirstCore.freezeJS, p) { $0.froze(p, n, $1) } },
+      askCheck: { p, n in call(SaveFirstCore.checkJS, p) { $0.checked(p, n, $1) } },
+      done: { [weak self] v, b in
+        let lines = run?.answers.sorted { $0.key < $1.key }.map { "\($0.key) save \($0.value.save.reply) freeze \($0.value.freeze.reply) check \($0.value.check.reply)\($0.value.covered ? "" : " uncovered")" } ?? []
+        run = nil   // the timers below find nothing left to do
+        if v == .ask {
+          psLog("PS save first: not proven saved\(bound == nil ? "" : " (bound)"): \(lines.joined(separator: ", "))")
+          self?.thawPages(owner: owner, Array(webs.keys))
+        }
+        then(v, b)
+      })
+    run = r
+    r.surfacesNow = { [weak self] in Set(self?.surfaces(only).keys.map { $0 } ?? []) }
+    // Freeze first; then the save (the main page when the others answered, or after their share of the time, all of it
+    // within SaveFirstCore.limit); then the check. Each step has its own limit.
+    r.onSave = { [weak r] in
+      DispatchQueue.main.asyncAfter(deadline: .now() + SaveFirstCore.pageLimit) { r?.pageTimedOut() }
+      DispatchQueue.main.asyncAfter(deadline: .now() + SaveFirstCore.limit) { r?.timedOut() }
+    }
+    r.onCheck = { [weak r] in DispatchQueue.main.asyncAfter(deadline: .now() + SaveFirstCore.checkLimit) { r?.checkTimedOut() } }
+    DispatchQueue.main.asyncAfter(deadline: .now() + SaveFirstCore.freezeLimit) { [weak r] in r?.freezeTimedOut() }
+    r.start()
+  }
+
+  /// Every surface that holds one of PS's pages now (a window never opened, or a page not loaded, has nothing to save).
+  func surfaces(_ only: [String] = SaveFirstCore.order) -> [String: WKWebView] {
+    var webs: [String: WKWebView] = [:]
+    for name in SaveFirstCore.order where only.contains(name) {
+      let w: WKWebView?
+      switch name {
+      case "overlay": w = overlay
+      case "reply": w = replyWin.web
+      case "second": w = secondWin.web
+      default: w = main
+      }
+      if let w, SaveFirstCore.hasPage(w.url?.absoluteString) { webs[name] = w }
+    }
+    return webs
+  }
+  /// Inputs and bridge writes come back on these surfaces (web window.__psFreeze(false, owner)): only `owner`'s freeze.
+  func thawPages(owner: String, _ only: [String] = SaveFirstCore.order) {
+    for (_, w) in surfaces(only) { w.callAsyncJavaScript(SaveFirstCore.thawJS, arguments: ["owner": owner], in: nil, in: .page, completionHandler: nil) }
+  }
+  /// The surfaces a main page reload leaves in place (loadMain reloads the main page and the Second Computer window,
+  /// and the Reply window only while it shows nothing): they are thawed after the reload.
+  private func surfacesStaying(overlayReloads: Bool) -> [String] {
+    var stay: [String] = []
+    if !overlayReloads { stay.append("overlay") }
+    if !replyWin.followsMainReload { stay.append("reply") }
+    return stay
   }
 
   // Does the website run newer code than PS? Both builds write version.json from the same source.
@@ -1244,6 +1347,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   func showOverlay(takeKeyboard: Bool = true) {
     guard !spotlightYielding, !TabWatch.shared.isSpotlightPassing,
           !Protected.front || BuildRules.now.tabOverProtected else { return }
+    if quitHold { TabWatch.shared.noteOnce("PS tab: the list stays hidden while PS quits or restarts for an update"); return }   // 1.93 Grace
     glideHold.stop()   // PS 1.73: back up during a held glide: the hold is over, the list takes every event again
     if Sentry.shared.isUp { TabWatch.shared.noteOnce("PS tab: the list stays hidden while Sentry mode is engaged"); return }   // Sentry.swift (V1.48)
     if SleepScreen.shared.isUp { TabWatch.shared.noteOnce("PS tab: the list stays hidden while Sleep mode is up (Wake up first)"); return }   // Sleep mode is up (SleepScreen.swift)
@@ -1861,6 +1965,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if text.utf8.count <= 64 * 1024 { sendToMain(text) }
     case "crm:reply" where fromMain && vaultUnlocked && !selfTest:
       if text.utf8.count <= 64 * 1024 { sendToOverlay(text) }
+    case "kept:request", "kept:reply":   // 1.93 Grace: Kept versions, the Tab list and the main page (KeptRelayCore.swift)
+      switch KeptRelayCore.route(type: type, fromOverlay: fromOverlay, fromMain: message.webView === main, unlocked: vaultUnlocked,
+                                 selfTest: selfTest, bytes: text.utf8.count, mainFrame: message.frameInfo.isMainFrame) {
+      case .toMain?: sendToMain(text)
+      case .toOverlay?: sendToOverlay(text)
+      case nil: break
+      }
     case "state" where fromMain && !(selfTest && testHoldState):
       lastState = msg["payload"] as? String
       let now = msg["unlocked"] as? Bool ?? false
@@ -2314,19 +2425,135 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
 
   /// A recording is finished before PS quits, restarts for an update or reboots (the last seconds and the mic tail are kept, the file is closed).
   /// Waits for the file at most 6 seconds, then goes on anyway.
+  /// 1.93 Grace (SaveFirstCore.swift): first every surface must prove its changes are saved (save, freeze, check), before
+  /// anything is hidden or torn down. Not proven: ONE reply, false, every surface thawed, and the question
+  /// (SaveFirstAlert); Keep Vogel open leaves everything running. Quit anyway is a new quit granted .discard. An app
+  /// update's restart is granted .update: it still needs a fresh round bound to the update, then the helper starts; a
+  /// refusal puts the update back (Updater.quitVetoed). Exactly one AppKit reply per request.
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-    var replied = false
-    let reply = { if !replied { replied = true; NSApp.reply(toApplicationShouldTerminate: true) } }
-    // PS 1.74 (SaveFirstCore.swift): every quit, including after an update, first lets the
-    // pages save what is being typed and on its way (a few seconds at most), and lets a screen recording end.
-    let all = SaveFirstAll(["pages", "recording", "alarm-audio"]) { DispatchQueue.main.async { reply() } }   // always after this returns
+    // An app install between its steps (Updater.installing): only its own restart may quit, or PS could go with the new
+    // app swapped in and no helper. The install ends by itself (each step is bounded), restarting or putting back.
+    if Updater.shared.installing && quitDesk.grant != .update {
+      psLog("PS quit: an update is installing, this quit is cancelled (the update restarts PS or puts everything back)")
+      return .terminateCancel
+    }
+    // Always after this returns (AppKit waits for the reply only once it has .terminateLater).
+    let start = quitDesk.request { ok in DispatchQueue.main.async { NSApp.reply(toApplicationShouldTerminate: ok) } }
+    let tear: (SaveFirstQuit, Bool) -> Void = { [weak self] q, saveToo in
+      q.onTeardown = {
+        SaveFirstAlert.shared.close()
+        self?.holdForQuit(true, "quit")   // only now, after the go: the Tab list stays closed while PS goes
+        self?.tearDownForQuit(saveToo: saveToo) { q.tornDown() }
+      }
+    }
+    switch start {
+    case .cancel:   // a second quit while one still decides or tears down (AppKit may ask again from its wait)
+      psLog("PS quit: asked again while a quit is under way, this one is cancelled")
+      return .terminateCancel
+    case .decide(let q):
+      tear(q, false)
+      q.onAsk = { [weak self] in
+        // After the one reply (queued just before this) has gone: the question belongs to no pending request.
+        DispatchQueue.main.async {
+          SaveFirstAlert.shared.ask { quit in
+            guard quit, let self else { return }
+            self.quitDesk.grant = .discard   // explicit discard: this one new quit skips the question
+            NSApp.terminate(nil)
+          }
+        }
+      }
+      // Round 3: one destructive round at a time. The quit waits for the gate (a reload's round ends within seconds), then
+      // runs its round with the gate's token; it keeps the gate after a go (PS goes) and gives it back after a refusal.
+      let waitId = saveGate.acquire(.quit) { [weak self] token in
+        guard let self else { return }
+        guard q.step == .deciding else { self.saveGate.release(token); return }   // the safety net already answered
+        self.savePagesFirst(owner: token) { v, _ in
+          if q.step != .deciding {   // the safety net already said no: this round's freeze goes, and the gate
+            if v == .go { self.thawPages(owner: token) }
+            self.saveGate.release(token)
+            return
+          }
+          if v != .go { self.saveGate.release(token) }
+          q.decided(v)
+        }
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + SaveFirstCore.gateWait + SaveFirstCore.decisionNet) { [weak self] in
+        self?.saveGate.cancel(waitId)
+        q.decisionTimedOut()
+      }
+    case .discard(let q):
+      psLog("PS quit: Quit anyway, no question")
+      tear(q, true)
+      q.decided(.go)
+    case .update(let q):
+      // Closeout: one transaction (SaveFirstRestart): the bound round, the helper, the teardown, and only then the local
+      // caller's "ok" (Updater.handoffCommitted), right before the true reply. Any no, including the safety net while the
+      // helper starts, puts the update back (Updater.quitVetoed) and the local caller hears no.
+      let restart = SaveFirstRestart(quit: q, launch: { Updater.shared.launchHelper($0) },
+        teardown: { [weak self] done in
+          SaveFirstAlert.shared.close()
+          self?.holdForQuit(true, "quit")
+          self?.tearDownForQuit(saveToo: false, done)
+        },
+        committed: { Updater.shared.handoffCommitted() },
+        vetoed: { Updater.shared.quitVetoed() })
+      // The update's own gate token, held since its first round: no other round can have run in between.
+      guard let bound = updateBinding, let token = updateToken, saveGate.holds(token) else { q.decided(.ask); return .terminateLater }
+      savePagesFirst(owner: token, bound: bound) { v, _ in restart.roundDone(v) }
+      DispatchQueue.main.asyncAfter(deadline: .now() + SaveFirstCore.decisionNet + 3) { restart.timedOut() }
+    }
+    return .terminateLater
+  }
+
+  /// PS 1.74's quit work, only once the quit is decided: the meeting bridge and reminders close, the alarm audio and a
+  /// screen recording finish (each at most 6 seconds, then PS goes anyway). Quit anyway (nothing was asked) still lets
+  /// the pages save what they can alongside, as before.
+  private func tearDownForQuit(saveToo: Bool, _ done: @escaping () -> Void) {
+    let all = SaveFirstAll(["pages", "recording", "alarm-audio"]) { DispatchQueue.main.async { done() } }
     meetingBridgeClosing = true
     MeetingReminders.shared.clear()
     AlarmOutputLease.shared.finishOnExit { all.finished("alarm-audio") }
-    savePagesFirst { all.finished("pages") }
+    // Quit anyway: a best effort save, only when no other round holds the gate (it keeps the gate: PS goes).
+    if saveToo, let token = saveGate.tryAcquire(.quit) { savePagesFirst(owner: token) { _, _ in all.finished("pages") } } else { all.finished("pages") }
     if !ScreenRec.shared.finishForQuit({ DispatchQueue.main.async { all.finished("recording") } }) { all.finished("recording") }
     DispatchQueue.main.asyncAfter(deadline: .now() + 6) { all.giveUp() }
-    return .terminateLater
+  }
+
+  /// 1.93 Grace: while a quit or an app update goes (after a go), the Tab list does not open (showOverlay). It never hides
+  /// anything itself: hiding the list could unmount a draft (a mini task waiting for Enter) before it was saved.
+  func holdForQuit(_ on: Bool, _ by: String) {
+    if on { quitHolds.insert(by) } else { quitHolds.remove(by) }
+  }
+
+  /// 1.93 Grace round 2 (Updater.step): one page round for an app update step. The first passes with a full round and
+  /// keeps its binding; each later one must prove a fresh round bound to it. `done(false)`: refused (the pages were thawed).
+  /// Round 3: the update holds the gate from its first round to its restart or its refusal (endUpdateGuard); another
+  /// round running refuses the first step (the update stays ready).
+  func updateGuard(_ step: String, _ done: @escaping (Bool) -> Void) {
+    if updateToken == nil { updateToken = saveGate.tryAcquire(.update) }
+    guard let token = updateToken, saveGate.holds(token) else {
+      psLog("PS update: refused \(step): another check is running"); return done(false)
+    }
+    savePagesFirst(owner: token, bound: updateBinding) { [weak self] v, b in
+      guard let self else { return done(false) }
+      guard v == .go else { psLog("PS update: refused \(step): a page could not prove its changes are saved"); return done(false) }
+      if self.updateBinding == nil { self.updateBinding = b }
+      self.holdForQuit(true, "update")
+      done(true)
+    }
+  }
+  /// The update ended without restarting (refused or failed): the binding goes, the Tab list opens again, inputs come back.
+  func endUpdateGuard() {
+    updateBinding = nil
+    if quitDesk.grant == .update { quitDesk.grant = nil }
+    holdForQuit(false, "update")
+    if let t = updateToken { thawPages(owner: t); saveGate.release(t) }
+    updateToken = nil
+  }
+  /// After the swap: the restart, as a quit granted .update (it still runs a bound round before the helper starts).
+  func quitForUpdate() {
+    quitDesk.grant = .update
+    NSApp.terminate(nil)
   }
 
   func applicationWillTerminate(_ n: Notification) {
@@ -2448,12 +2675,25 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   @objc func openListMenu() { openList() }
   @objc func openSettingsMenu() { openList(then: App.openSettingsJS) }
   // PS 1.74 (SaveFirstCore.swift): View > Reload (Cmd+R) saves the box being typed in and any waiting save first, like the
-  // reload for a new web build. Only the main page reloads, so only it is asked. A second Cmd+R while it saves does nothing.
-  private var reloadSaving = false
+  // reload for a new web build. A second Cmd+R while it saves does nothing. 1.93 Grace: both pages are asked (the Tab
+  // list's writes travel to the main page that reloads), and a page that did not prove it saved refuses the reload with
+  // the line that already ships (SaveFirstWords.couldNotSave); nothing reloads.
   @objc func reloadMain() {
-    if reloadSaving { return }
-    reloadSaving = true
-    savePagesFirst(only: ["main"]) { [weak self] in self?.reloadSaving = false; self?.loadMain() }
+    if quitHold { return }
+    guard let token = saveGate.tryAcquire(.reload) else { return }   // another round running (a second Cmd+R does nothing)
+    savePagesFirst(owner: token) { [weak self] v, _ in
+      guard let self else { return }
+      defer { self.saveGate.release(token) }
+      guard v == .go, !self.quitHold else {
+        if v == .go { self.thawPages(owner: token) }
+        psLog("PS reload: refused, a page could not prove its changes are saved")
+        Toast.shared.show(title: SaveFirstWords.couldNotSave)
+        return
+      }
+      let stays = self.surfacesStaying(overlayReloads: false)
+      self.loadMain()
+      self.thawPages(owner: token, stays)
+    }
   }
   @objc func checkUpdates() { Updater.shared.checkNow(manual: true) }
   @objc func openProjectSetup() { ProjectSetup.shared.show(mode: ProjectSetup.shared.holding ? .first : .change) }

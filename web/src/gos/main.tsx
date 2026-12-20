@@ -17,6 +17,11 @@ import "./polish/index.css";
 import "./layouts.css";
 import { startGosLayout } from "./layout";
 import { startNoSelect } from "../ui/noselect";
+import { installSaveNow } from "../core/savenow";
+import { allSaved, editGen, settled } from "../core/vault";
+// 1.93 Grace (design section 4, review Delta 3): the phone app's own entry installs the save hooks before anything editable
+// renders, so Install (gos/GosUpdate.tsx) is refused while an edit is not on disk.
+installSaveNow(window, document, settled, () => !allSaved(), editGen);
 
 startGosLayout();   // the list layout this phone used last, before the first paint (src/gos/layout.ts)
 startGos();

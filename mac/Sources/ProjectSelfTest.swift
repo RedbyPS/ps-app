@@ -28,7 +28,7 @@ enum ProjectSelfTest {
       checks.append(("nothing-linked-yet", ProjectStore.current == nil && ProjectStore.isRed))
       // Just updated (a fictional journal: this build was swapped in): the setup window must count as the
       // started page, or the updater would roll the new build back while it waits for a project.
-      UpdateJournal(phase: "swapped", from: 1, to: PSVersion.mine, target: dir + "/Applications/PS.app", previous: "", failed: "", socket: "",
+      _ = try? UpdateJournal(phase: "swapped", from: 1, to: PSVersion.mine, target: dir + "/Applications/PS.app", previous: "", failed: "", socket: "",
                     attempts: 1, at: Date().timeIntervalSince1970, shown: false, test: true).write()
       js("webkit.messageHandlers.sb.postMessage(JSON.stringify({ type: 'ready' })); return true", in: s.web) { _ in }
       DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {

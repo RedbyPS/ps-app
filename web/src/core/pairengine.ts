@@ -25,6 +25,9 @@ export type PairPhase =
   | { k: "sending" } | { k: "sent" } | { k: "done" } | { k: "error"; text: string };
 
 export interface PairView { phase: PairPhase; part: string }
+/** Egress r3 (review r2 blocker 4): a relay answer that is the project's quota restriction (core/pairmac.ts throws it). The
+ *  engine stops looking every second; Again or a new code (the person's own retry) starts it again. */
+export class QuotaStop extends Error { constructor() { super("quota"); } }
 export const PAIR_OFF: PairView = { phase: { k: "off" }, part: "" };
 
 /** What the engine needs from the outside world. The Mac's PS gives it the project's relay and the vault's sealing. */
@@ -56,6 +59,7 @@ export class PairEngine {
   private made = 0;
   private claimedAt = 0;
   private busy = false;
+  private held = false;   // egress r3: stopped by a quota answer until the person asks again
   private stopTick: (() => void) | null = null;
   private subs = new Set<() => void>();
 
@@ -92,6 +96,7 @@ export class PairEngine {
   /** A new offer (a new QR). The old one is deleted. */
   async fresh() {
     const g = ++this.gen;
+    this.held = false;
     const old = this.cur; this.cur = null;
     this.view = { ...this.view, part: "" };
     if (old) void this.d.drop(old.offer.id).catch(() => {});
@@ -109,7 +114,7 @@ export class PairEngine {
   /** One look at the relay (every POLL_MS while running). */
   async tick() {
     const m = this.cur, p = this.view.phase;
-    if (this.busy || !m) return;
+    if (this.busy || !m || this.held) return;
     this.busy = true;
     try {
       if (p.k === "ready") {
@@ -128,7 +133,10 @@ export class PairEngine {
         if (!(await this.d.exists(m.offer.id))) { this.cur = null; this.set({ k: "done" }, ""); }   // the phone took it: signed in there
         else if (this.d.now() - this.claimedAt > ALLOW_MS) await this.fresh();
       }
-    } catch { /* a dropped request: look again next tick */ } finally { this.busy = false; }
+    } catch (e) {
+      // A dropped request: look again next tick. The project's quota restriction: stop looking, with the existing words.
+      if (e instanceof QuotaStop && this.cur === m) { this.held = true; this.set({ k: "error", text: "That did not work. Try again." }); }
+    } finally { this.busy = false; }
   }
 
   /** Allow on the Mac: seal the sign in to the phone that claimed the offer. Only in the confirm phase. */

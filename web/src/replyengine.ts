@@ -15,7 +15,7 @@ import { applyMailReplyOp, cleanMailReplyOp, clientsForSender, ctxFromGmail, ctx
 import { ownAccounts } from "./core/mailrules";
 import type { ClientRec, Doc, Reply } from "./core/model";
 import { irepFeed, mailCardMessage } from "./mailcards";
-import { put, remove, sync } from "./core/vault";
+import { freshServerCopy, put, remove, sync } from "./core/vault";
 import { mailOnSnap } from "./core/mailsnap";
 import { setReplyHandled } from "./core/actions";
 import { CLAIM_WAIT_MS, canSendFrom, claim, claimWon, cleanOut, failedOut, fromQueue, handed, inlineJob, markStale, newOut, relayPicks, staleOnes, sweepIds, type ReplyOut, type SendStatus } from "./core/inlinereply";
@@ -189,6 +189,7 @@ async function relay() {
   const s = mailOwner();
   if (!s || relaying) return;
   relaying = true;
+  const account = s.userId;
   try {
     const now = Date.now(), list = outs();
     for (const id of staleOnes(list, now)) { const o = outById(id); if (o) await put("rout", markStale(o, now), { id, ws: null }); }
@@ -199,7 +200,16 @@ async function relay() {
     await sync().catch(() => {});                         // the claims on the server
     await new Promise((r) => setTimeout(r, CLAIM_WAIT_MS));
     await sync().catch(() => {});                         // and anyone else's, read fresh
-    for (const id of picks) { const o = outById(id); if (claimWon(o, me())) await handOver(id, o!); }
+    // Egress r3 (review r2 blocker 1): handed over only when the SERVER holds this Mac's claim (its own copy, read back, with
+    // nothing of it still waiting to go up here) on the same account. A claim that did not land, was refused and parked, or
+    // is still on its way is never handed over: another Mac may have sent it meanwhile (the server's state decides).
+    for (const id of picks) {
+      if (vaultStore.get().userId !== account || !mailOwner()) return;
+      // Closeout (review r3, 4): a fresh read of the server's time first; offline, unknown, or moved on: nothing is queued.
+      const c = await freshServerCopy(id);
+      const o = c?.kind === "rout" && c.settled ? cleanOut(c.data) : null;
+      if (claimWon(o, me()) && vaultStore.get().userId === account) await handOver(id, o!);
+    }
   } finally { relaying = false; }
 }
 

@@ -63,7 +63,7 @@ assets.push(named(gos, g.apk, g.size, g.sha256, "phone APK"));
 
 const names = assets.map((a) => a.name);
 if (new Set(names).size !== names.length) stop(`two files would have the same name: ${names.join(", ")}`);
-const title = `PS ${g.versionName}${g.keyword ? ` · ${g.keyword}` : ""}`;
+const title = `Vogel ${g.versionName}${g.keyword ? ` · ${g.keyword}` : ""}`;   // Vogel 1.93 (the developer, form B): the public release title says Vogel; file names stay
 // The release text: only the approved notes the build carried (no new words are written here).
 const notes = Array.isArray(signed.notes) ? signed.notes.join("\n") : "";
 

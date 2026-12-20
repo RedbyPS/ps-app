@@ -35,7 +35,8 @@ export function startCarryLook(post: (m: object) => void, now: () => number = Da
     try {
       // PS 1.89 keep189 (Astra r5 7): the ask names this unlock; the Mac's offer carries it back (core/carry.ts).
       const sid = g.current() ? unlockToken() : null;
-      if (await freshCopy() && g.current() && sid && unlockToken() === sid) { asked = g.current; post({ type: CARRY_LOOK, sid }); return; }
+      // Egress r3 (review r2 blocker 3): an automatic check, so it sends nothing while the background loops are paused.
+      if (await freshCopy(30_000, 15_000, { background: true }) && g.current() && sid && unlockToken() === sid) { asked = g.current; post({ type: CARRY_LOOK, sid }); return; }
     } catch { /* below */ } finally { busy = false; }
     if (g.current() && !again) again = setTimeout(() => { again = null; void look(); }, RETRY_MS);
   };

@@ -408,7 +408,8 @@ await check("a wake catches up at once for an account without a Realtime channel
 await check("the outbox is written with a strict disk flush", async () => {
   const { mac, stop } = await pair();
   assert.ok(mac.idb.strict.has(`${A.email}:outbox`), "outbox writes ask for durability strict");
-  assert.ok(!mac.idb.strict.has(`${A.email}:rows`), "the downloaded copy does not need it");
+  // 1.93 Grace (design C1, Fable review 6): the downloaded copy is written only when it changed, and then in the outbox's
+  // own strict transaction (one commit), so it is never newer or older on disk than the outbox it belongs with.
   stop();
 });
 

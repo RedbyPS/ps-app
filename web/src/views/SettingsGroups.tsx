@@ -10,6 +10,7 @@ import { orbitShown } from "../core/orbit";
 import { GOS, MWEB } from "../gos/bridge";
 import { useVault } from "../ui/kit";
 import { LocalBackupSetting, LocalDataSetting } from "./LocalFirst";
+import { KeptVersionsBody } from "./KeptVersions";
 import { localView } from "../localfirst";
 const hasLocalBackup = () => { const v = localView(); return !!v.mirror?.backup || v.head?.state === "moved"; };
 import { editSfx, sfx } from "../ui/sfx";
@@ -593,6 +594,7 @@ export const CONTROLS: Controls = {
 
   // Sync and account
   "local-data": function LocalData({ e }) { const s = useVault(); return s.local || hasLocalBackup() ? <SetRow e={e} body={<LocalDataSetting s={s} />} open /> : null; },
+  "kept": function Kept({ e }) { const s = useVault(); return s.status === "unlocked" && !s.local ? <SetRow e={e} body={<KeptVersionsBody />} /> : null; },   // 1.93 Grace
   "local-backup": function LocalBackup({ e }) { const s = useVault(); return s.status === "unlocked" ? <SetRow e={e} body={<LocalBackupSetting s={s} />} open={!!s.local} /> : null; },
   "project": block(() => <PsProjectSetting />, false),
   "link-iphone": function LinkIphone({ e }) { return <LinkIphoneRow e={e} />; },

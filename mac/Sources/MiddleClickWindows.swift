@@ -36,6 +36,7 @@ final class MiddleClickWindows {
     "company.thebrowser.browser", "company.thebrowser.dia", "org.mozilla.firefox", "com.microsoft.edgemac",
     "com.vivaldi.vivaldi", "com.operasoftware.opera", "com.kagi.kagimacos", "org.chromium.chromium",
     "app.zen-browser.zen",
+    "com.duckduckgo.macos.browser",   // 1.93: DuckDuckGo (the developer, 19 Dec 2026: a firm press did nothing there)
   ]
   init(queue: DispatchQueue = DispatchQueue(label: "ps.middleclick.windows", qos: .userInitiated),
        list: @escaping () -> [[String: Any]] = MiddleClickWindows.systemList,
@@ -54,10 +55,12 @@ final class MiddleClickWindows {
     CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
   }
 
-  /// Brave, Chrome and Edge ship Beta, Dev and Canary builds as longer ids, so a prefix match.
+  /// Brave, Chrome and Edge ship Beta, Dev and Canary builds as longer ids, so a prefix match. 1.93 Grace (native review
+  /// round 2): ids added for one exact app match only that id, never a longer one.
+  static let exactOnly: Set<String> = ["com.duckduckgo.macos.browser"]
   static func isBrowser(_ bundleId: String?) -> Bool {
     guard let id = bundleId?.lowercased() else { return false }
-    return browsers.contains { id == $0 || id.hasPrefix($0 + ".") }
+    return browsers.contains { id == $0 || (!exactOnly.contains($0) && id.hasPrefix($0 + ".")) }
   }
 
   private let q: DispatchQueue

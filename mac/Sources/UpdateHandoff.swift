@@ -345,7 +345,7 @@ enum UpdateHelper {
       } else { usleep(250_000) }
     }
     if c >= 0 { close(c) }
-    j.phase = "ok"; j.write(journalURL)
+    j.phase = "ok"; _ = try? j.write(journalURL)
     log("new build \(j.to) is running: done" + (gaveKeys ? "" : " (no sign in handed over)"))
     exit(0)
   }
@@ -459,15 +459,15 @@ enum UpdateHelper {
   static func restore(_ j: inout UpdateJournal, _ url: URL, why: String) {
     let fm = FileManager.default
     let target = URL(fileURLWithPath: j.target), prev = URL(fileURLWithPath: j.previous), failed = URL(fileURLWithPath: j.failed)
-    guard fm.fileExists(atPath: prev.path) else { log("no previous build to go back to"); j.phase = "failed"; j.write(url); return }
+    guard fm.fileExists(atPath: prev.path) else { log("no previous build to go back to"); j.phase = "failed"; _ = try? j.write(url); return }
     do {
       try UpdateFiles.swap(prev, target)          // previous now holds the build that failed
       try? fm.removeItem(at: failed)
       try? fm.createDirectory(at: failed.deletingLastPathComponent(), withIntermediateDirectories: true)
       try? fm.moveItem(at: prev, to: failed)
-      j.phase = "rolledBack"; j.shown = false; j.write(url)
+      j.phase = "rolledBack"; j.shown = false; _ = try? j.write(url)
       log("back on build \(j.from); build \(j.to) kept aside (\(why))")
-    } catch { log("roll back failed: \(error)"); j.phase = "failed"; j.write(url) }
+    } catch { log("roll back failed: \(error)"); j.phase = "failed"; _ = try? j.write(url) }
   }
 }
 
@@ -488,7 +488,7 @@ enum UpdateBoot {
     }
     guard var j = UpdateJournal.read(), j.phase == "swapped", j.to == PSVersion.mine,
           URL(fileURLWithPath: j.target).standardizedFileURL.path == Bundle.main.bundleURL.standardizedFileURL.path else { return }
-    j.attempts += 1; j.write()
+    j.attempts += 1; _ = try? j.write()
     if j.attempts > 3 {
       // Crashed at launch three times and no helper was left to notice: go back by ourselves.
       UpdateHelper.restore(&j, UpdatePaths.journal, why: "the new build kept stopping at launch")
@@ -535,7 +535,7 @@ enum UpdateBoot {
       }
     }
     if role == "new", var j = UpdateJournal.read(), j.phase == "swapped", j.to == PSVersion.mine {
-      j.attempts += 1; j.write()
+      j.attempts += 1; _ = try? j.write()
       // PS_SELFTEST_CHILD_NOHANDOVER=1: a healthy build that never takes the hand over.
       let handover = env["PS_SELFTEST_CHILD_NOHANDOVER"] != "1"
       if handover { UpdateHandoff.start(j) }

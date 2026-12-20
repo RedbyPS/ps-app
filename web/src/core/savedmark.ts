@@ -7,9 +7,11 @@
 // the records and keeps writing the small meta record as before. Any difference at all writes everything as before.
 // Plain code, no browser imports.
 
-type RowLike = { ct?: unknown; updated_at?: unknown; deleted?: unknown; sent?: unknown; past?: unknown };
+// 1.93 capture correction: the outbox flags sync sets in place (recheck, waitOn) count too, so a parked or refused row is
+// saved on the phone as on every other device.
+type RowLike = { ct?: unknown; updated_at?: unknown; deleted?: unknown; sent?: unknown; past?: unknown; recheck?: unknown; waitOn?: unknown };
 type Snap = Map<string, readonly unknown[]>;
-const parts = (r: RowLike): readonly unknown[] => [r, r.ct, r.updated_at, r.deleted, r.sent, r.past];
+const parts = (r: RowLike): readonly unknown[] => [r, r.ct, r.updated_at, r.deleted, r.sent, r.past, r.recheck, r.waitOn];
 
 export class SavedMark {
   private at: { account: string; rows: Snap; out: Snap } | null = null;

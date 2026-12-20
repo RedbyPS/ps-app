@@ -20,6 +20,7 @@
 // and the card leaves dimx; out of the list = the task is deleted and a card is added (text only).
 // Each move stays on screen as done for a moment (the hold) while PS's floating window round trips
 // through its main window, so a two step move never flickers.
+import { handDraft } from "../core/drafts";
 import { morphFade, morphFrames } from "../ui/morphframes";
 import { launchMorph } from "../gos/launch";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -749,9 +750,10 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
     const cur = vRef.current;
     sfx.drop();
     if (isBand(zone)) {
-      const next = [...cur.dimx, { id: uid(), text: t.slice(0, 500), zone, createdAt: nowIso() }];
-      keep({ dimx: next });
-      void taskMapActions.dimx(next);
+      const item = { id: uid(), text: t.slice(0, 500), zone, createdAt: nowIso() };
+      keep({ dimx: [...cur.dimx, item] });
+      // Closeout 2: the typed idea is a draft held until it is in the saved settings (core/drafts.ts "idea"; a retry adds it once).
+      void handDraft({ k: "idea", id: item.id, text: item.text, zone: item.zone, at: item.createdAt });
     } else {
       if (prio) {
         // Typed P1, P2 or P3 (core/typedprio.ts): in at that priority, shown there straight away.

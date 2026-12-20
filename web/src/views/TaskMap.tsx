@@ -1,4 +1,6 @@
 import { ResumeContextEditor } from "./ResumeContextEditor";
+import { handDraft } from "../core/drafts";
+import { addMsgOf, okTaskId as okAddId } from "../core/addtask";
 import { ClientTodoEditor } from "../clients/Tasks";
 import { newClient, undoClientTodoEdit } from "../core/clientsact";
 import { ColorWheel } from "./ColorWheel";
@@ -361,12 +363,9 @@ export const taskMapActions: {
   timelines: (list) => saveSettings({ timelines: list }),
   homeTz: (id) => saveSettings({ tmHomeTz: id }),
   headline: (text) => saveSettings({ tmHeadline: text }),
-  add: async ({ id: requestedId, remind, reminder, est, checkEvery, ...t }) => {
-    const e = cleanEst(est), every = cleanCheckEvery(checkEvery);   // PS 1.77: the island check-in interval picked in Add task
-    const id = await addTodo({ ...t, order: t.order ?? undefined, ...(e ? { est: e, estBy: null } : {}), ...(every !== null ? { checkEvery: every } : {}) }, { id: requestedId });
-    if (typeof id === "string") { if (reminder) void addDraftReminder(id, reminder); else if (remind) void addTimeReminder(id, remind); }
-    return id;
-  },
+  // Closeout 2: a new task is a draft held until it is on disk (core/drafts.ts "task", run by core/addtask.ts runAddMsg, which
+  // also adds its reminder, estimate and island check-in); a failed save is kept and tried again, never dropped with the box.
+  add: (t) => { const id = okAddId(t.id) ? t.id : crypto.randomUUID(); return handDraft({ k: "task", m: addMsgOf(t, id) }).then(() => id, () => id); },
   sound: (patch) => saveSettings(patch),
   tick: (id, done) => (typeof done === "boolean" ? setTodoDone(id, done, { tap: true }) : toggleTodo(id, true)),
   tickMany: (ids, done) => setTodosDone(ids, done),
@@ -1802,7 +1801,8 @@ function ScreenTimePop() {
     const next = [...log.filter((x) => Math.abs(x.s - s0) >= 90), ...(reason ? [{ s: s0, e: e0, reason, ...(back ? { back } : {}) }] : [])].slice(-500);
     void taskMapActions.away({ awayLog: next });
   };
-  const saveReason = (r: string) => { if (!reasons.some((x) => x.toLowerCase() === r.toLowerCase())) void taskMapActions.away({ awayReasons: [...reasons, r].slice(-30) }); };
+  // Closeout 2: a typed reason is a draft held until it is in the saved settings (core/drafts.ts "reason").
+  const saveReason = (r: string) => { if (!reasons.some((x) => x.toLowerCase() === r.toLowerCase())) void handDraft({ k: "reason", text: r }); };
   const dropReason = (r: string) => void taskMapActions.away({ awayReasons: reasons.filter((x) => x !== r) });
   // Today's breaks by reason (from midnight).
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
@@ -4935,8 +4935,9 @@ function MeetingNotesEditor({ m, notes, standing, onClose }: { m: Upcoming; note
     const v = text.trim().slice(0, 300);
     if (!v) return;
     const id = crypto.randomUUID();
-    if (every) saveStanding(standing, m.title, [...always, { id, text: v }]);
-    else saveNote(notes, m, [...items, { id, text: v, done: false }]);
+    // Closeout 2: the typed reminder is a draft held until it is in the saved settings (core/drafts.ts "standing" and "meet").
+    if (every) void handDraft({ k: "standing", id, text: v, title: m.title });
+    else void handDraft({ k: "meet", id, text: v, key: m.key, title: m.title, start: m.start.toISOString() });
     setText("");
     sfx.drop();
   };

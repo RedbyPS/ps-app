@@ -20,6 +20,7 @@ import { canNative, dropPlace, onDroppedText, useDropOver } from "../second/drag
 import { sfx } from "../ui/sfx";
 import "./secondwin.css";
 import { RebootCard } from "./RebootCard";
+import { holdUnsaved } from "../core/savenow";
 
 type Tab = "files" | "messages" | "outsource" | "machine";
 const TABS: { k: Tab; label: string }[] = [
@@ -429,6 +430,11 @@ function MessagesPane({ v, onLink }: { v: SecondView; onLink: (l: string) => voi
   const [text, setText] = useState("");
   const [att, setAtt] = useState<{ key: string; name: string; size: number }[]>([]);
   const [htmlOver, setOver] = useState(false);
+  // 1.93 Grace (native review round 2): an unsent message is not saved anywhere: the page says so to the native checks
+  // (saving it never sends it).
+  const unsentMsg = useRef(false);
+  unsentMsg.current = !!text.trim() || att.length > 0;
+  useEffect(() => holdUnsaved(() => unsentMsg.current), []);
   const caps = useSyncExternalStore(secondStore.subscribe, secondStore.get).caps;
   const native = canNative(caps), place = useDropOver(), over = htmlOver || place === "msg";
   useEffect(() => onDroppedText((t) => setText((x) => (x ? x + (x.endsWith(" ") ? "" : " ") : "") + t)), []);
@@ -552,6 +558,12 @@ function NewJob({ type, projects, sealed, onDone }: { type: Kind; projects: { na
   const [send, setSend] = useState(false);
   const [model, setModel] = useState<"opus" | "sonnet">("opus");
   const [minutes, setMinutes] = useState(type === "research" && sealed ? 20 : 30);
+  // 1.93 Grace (native review round 2 and final): a job being set up is not saved anywhere and never starts by itself: any
+  // field changed from how the form opened (project, prompt, title, tests, only one area, send back, model, minutes) counts.
+  const jobNow = JSON.stringify([project, prompt.trim(), title.trim(), preset, only.trim(), send, model, minutes]);
+  const jobStart = useRef(jobNow), typedJob = useRef(false);
+  typedJob.current = jobNow !== jobStart.current;
+  useEffect(() => holdUnsaved(() => typedJob.current), []);
   const needsProject = type === "tests" || type === "claude";
   const titleOk = /^[A-Za-z0-9][A-Za-z0-9 ,'()&+_-]{0,79}$/.test(title.trim());
   const ok = (!needsProject || !!project) && ((type !== "claude" && type !== "research") || prompt.trim().length > 0) && (type !== "research" || titleOk) && (!only || /^[a-z0-9]{1,20}$/.test(only));

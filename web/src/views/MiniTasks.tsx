@@ -20,7 +20,8 @@ import { pushUndoAction, taskMapActions } from "./TaskMap";
 import { openMiniMenu, openMiniMenuAt } from "./TaskMenu";
 import { isMenuKey, miniBinShown, miniMenuFor, splitMiniRef } from "../core/minimenu";
 import { vaultStore } from "../core/vault";
-import { holdEdit } from "../core/savenow";
+import { draftScope, handDraft, submitDraft, type DraftOp } from "../core/drafts";
+import { holdDraft } from "../core/savenow";
 import "./minitasks.css";
 
 // ---------- what shows: the saved list, or the one just changed until the save comes back ----------
@@ -44,13 +45,27 @@ export function miniList(d: Doc<Todo>): Subtask[] {
 }
 
 /** One change: shown at once, then saved (PS: through its main window, as an op on the newest copy). */
-export function miniAct(d: Doc<Todo>, op: SubOp) {
+export function miniAct(d: Doc<Todo>, op: SubOp): Promise<unknown> {
+  const next = miniShow(d, op);
+  const saved = Promise.resolve(taskMapActions.sub(d.id, op, next));
+  saved.catch(() => {});   // the saved copy normally comes back well within 5 s (miniShow); then the pending one steps aside
+  return saved;   // 1.93 Grace: the save's own answer (core/savenow.ts awaits it before saying everything is saved)
+}
+
+/** The change shown at once (the saved copy steps in when it comes back). */
+function miniShow(d: Doc<Todo>, op: SubOp): Subtask[] {
   const next = applySubOp(miniList(d), op, new Date().toISOString(), d.data.type === "daily");
   pending.set(d.id, { list: next, until: Date.now() + 5000 });
   emit();
-  void taskMapActions.sub(d.id, op, next);
-  // the saved copy normally comes back well within this; then the pending one steps aside
   window.setTimeout(emit, 5100);
+  return next;
+}
+/** Closeout 2: a typed mini task, shown at once and handed over as a draft (core/drafts.ts "sub"): held until the vault says
+ *  that mini task, by its id, is on disk; a parent missing or not shown keeps it. */
+export function miniAdd(d: Doc<Todo>, title: string): Promise<unknown> {
+  const id = newSubId();
+  miniShow(d, { op: "add", id, title });
+  return handDraft({ k: "sub", task: d.id, id, title });
 }
 
 /** Is this task's list open, and the click that opens or closes it (saved for PS and the website). */
@@ -279,16 +294,21 @@ function MiniAdd({ d, open }: { d: Doc<Todo>; open: boolean }) {
   // PS 1.74 (core/savenow.ts): a mini task typed but not yet added with Enter is added when PS updates, reloads or quits.
   const latest = useRef({ d, v, on });
   latest.current = { d, v, on };
-  useEffect(() => holdEdit(() => {
+  // Web review closeout: the typed text is handed to core/savenow.ts holdDraft, which keeps it until its own save is
+  // acknowledged (a refused save is tried again at the next save round, under the same id, in the same account).
+  useEffect(() => holdDraft((): DraftOp | null => {
     const { d: task, v: text, on: shown } = latest.current, t = text.trim();
-    if (!shown || !t) return;
-    miniAct(task, { op: "add", id: newSubId(), title: t.slice(0, 300) });
+    if (!shown || !t) return null;
     setV("");
-  }, "leave"), []);
+    const id = newSubId(), title = t.slice(0, 300);
+    miniShow(task, { op: "add", id, title });
+    return { k: "sub", task: task.id, id, title };
+  }, (x) => submitDraft(x),   // closeout 2: acknowledged only by the vault confirming that mini task on disk (core/drafts.ts)
+  "leave", draftScope), []);
   const add = () => {
     const t = v.trim();
     if (!t) return;
-    miniAct(d, { op: "add", id: newSubId(), title: t.slice(0, 300) });
+    void miniAdd(d, t.slice(0, 300));   // closeout 2: held until it is on disk, never dropped with the box
     sfx.plop();
     setV("");
     box.current?.focus();

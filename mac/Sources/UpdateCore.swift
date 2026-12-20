@@ -824,8 +824,11 @@ struct UpdateJournal: Codable {
   static func read(_ url: URL = UpdatePaths.journal) -> UpdateJournal? {
     FileManager.default.contents(atPath: url.path).flatMap { try? JSONDecoder().decode(UpdateJournal.self, from: $0) }
   }
-  func write(_ url: URL = UpdatePaths.journal) {
-    try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-    if let d = try? JSONEncoder().encode(self) { try? d.write(to: url, options: .atomic) }
+  /// Round 3: throws when the journal could not be written and read back (UpdateJournalFile). Returns the bytes written.
+  @discardableResult
+  func write(_ url: URL = UpdatePaths.journal) throws -> Data {
+    let d = try JSONEncoder().encode(self)
+    try UpdateJournalFile.write(d, to: url)
+    return d
   }
 }

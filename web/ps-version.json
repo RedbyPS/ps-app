@@ -1,5 +1,5 @@
 {
- "version": "1.92",
+ "version": "1.93",
  "names": {
   "1.07": "Wisdom",
   "1.08": "Abundance",
@@ -86,7 +86,8 @@
   "1.89": "Stardust",
   "1.90": "Nebula",
   "1.91": "Dr. Vogel",
-  "1.92": "Click and Repeat"
+  "1.92": "Click and Repeat",
+  "1.93": "Grace"
  },
  "note": "One PS version for the Mac and the phone (the developer, 27 Oct 2026), shown as V1.07 plus its keyword. The manager bumps it once per release with `node scripts/ps-version.mjs bump` and commits this file; release scripts only read it. names: every keyword ever given, so none repeats.",
  "made": {
@@ -227,6 +228,10 @@
    "shared": true
   },
   "1.92": {
+   "by": "red",
+   "shared": true
+  },
+  "1.93": {
    "by": "red",
    "shared": true
   }
