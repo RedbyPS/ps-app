@@ -212,7 +212,9 @@ await ok("the main window: a reply from the Tab list is built there; the Mac tak
   const ps = src("src/ps.ts"), eng = src("src/replyengine.ts");
   assert.match(ps, /const r = cleanInlineSend\(patch\.replyInline\); if \(r\) void sendInlineOrSay\(r\.cardId, r\.text, r\.id, "mac"\)/);
   assert.match(eng, /await put\("rout", handed\(o, me\(\), Date\.now\(\)\), \{ id, ws: null \}\);\s*post\(\{ type: "reply:queue"/, "saved as handed before it goes to the queue");
-  assert.match(eng, /if \(claimWon\(o, me\(\)\)\) await handOver/);
+  assert.match(eng, /const c = await freshServerCopy\(id\);/, "a fresh server read before a relay handover (closeout)");
+  // Egress r3 (review r2 blocker 1): handed over only on the server's own settled copy of this Mac's claim, same account.
+  assert.match(eng, /const o = c\?\.kind === "rout" && c\.settled \? cleanOut\(c\.data\) : null;\s*if \(claimWon\(o, me\(\)\) && vaultStore\.get\(\)\.userId === account\) await handOver/);
   assert.match(src("src/core/vault.ts"), /"phonelayout", "phonedev", "rout",/, "owner private, vault key");
 });
 

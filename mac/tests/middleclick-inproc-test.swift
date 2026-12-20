@@ -578,6 +578,52 @@ test("save box sheet: only AppKit's out of process panel services count, never t
   check(MiddleClickPanelHost.hosts([(9, full)], panels: []).isEmpty, "full screen browser window: still a browser window")
 }
 
+// 1.93 (the developer, 19 Dec 2026): a firm press did nothing in DuckDuckGo. Its bundle id, as installed on his Mac, joins the list.
+test("DuckDuckGo: its window at the normal level is a browser window; the exclusions still come first") {
+  let ddg = "com.duckduckgo.macos.browser"
+  check(MiddleClickWindows.isBrowser(ddg) && MiddleClickWindows.isBrowser("com.DuckDuckGo.macOS.browser"), "DuckDuckGo's exact id is a browser (case ignored)")
+  check(!MiddleClickWindows.isBrowser("com.duckduckgo.macos") && !MiddleClickWindows.isBrowser("com.duckduckgo.macos.vpn"), "only that id, not its other apps")
+  check(!MiddleClickWindows.isBrowser("com.duckduckgo.macos.browser.helper") && !MiddleClickWindows.isBrowser("com.duckduckgo.macos.browser.x"),
+        "exact id only: no longer id under it (round 2)")
+  check(MiddleClickWindows.isBrowser("com.brave.Browser.beta") && MiddleClickWindows.isBrowser("com.google.Chrome.canary"), "the other browsers keep their Beta and Canary builds")
+  let before = ["com.brave.browser", "com.google.chrome", "com.apple.safari", "com.apple.safaritechnologypreview",
+                "company.thebrowser.browser", "company.thebrowser.dia", "org.mozilla.firefox", "com.microsoft.edgemac",
+                "com.vivaldi.vivaldi", "com.operasoftware.opera", "com.kagi.kagimacos", "org.chromium.chromium", "app.zen-browser.zen"]
+  check(MiddleClickWindows.browsers == before + [ddg], "the 1.92 list is unchanged, DuckDuckGo only added at the end")
+  check(!MiddleClickWindows.isBrowser("com.1password.1password") && MiddleClickWindows.appInfo(bundleID: "com.1password.1password").protected
+        && MiddleClickWindows.appInfo(bundleID: "org.whispersystems.signal-desktop").protected, "1Password and Signal stay protected")
+
+  func win(_ num: Int, pid: Int, layer: Int = 0, frame: CGRect? = nil) -> [String: Any] {
+    var w: [String: Any] = ["kCGWindowOwnerPID": pid, "kCGWindowNumber": num, "kCGWindowLayer": layer, "kCGWindowIsOnscreen": true]
+    if let f = frame { w["kCGWindowBounds"] = f.dictionaryRepresentation as NSDictionary }
+    return w
+  }
+  let who = R4Who()
+  who.table[201] = (ddg, 1000)
+  who.table[202] = ("com.1password.1password", 7)
+  who.table[203] = ("org.whispersystems.signal-desktop", 8)
+  who.table[204] = ("com.apple.appkit.xpc.openAndSavePanelService", 9)
+  who.table[205] = ("com.brave.Browser", 10)
+  let sheet = CGRect(x: 169, y: 126, width: 1372, height: 830)
+  let q = DispatchQueue(label: "test.ddg.windows")
+  let w = MiddleClickWindows(queue: q, list: { [
+    win(30, pid: 202), win(31, pid: 203),                       // 1Password and Signal, listed first
+    win(20, pid: 201, frame: CGRect(x: 0, y: 38, width: 1710, height: 1007)),
+    win(21, pid: 201, layer: 3),                                // a DuckDuckGo window above the normal level
+    win(22, pid: 201, frame: sheet),                            // a DuckDuckGo window holding a save box sheet
+    win(40, pid: 204, frame: sheet),                            // the save panel service's window with the same frame
+    win(50, pid: 205, frame: CGRect(x: 10, y: 10, width: 800, height: 600)),
+  ] }, identity: who.identity)
+  w.refresh(); q.sync {}
+  check(w.kind(20) == .browser && w.browserProcess(20)?.bundleID == ddg && w.browserProcess(20)?.pid == 201, "a normal level DuckDuckGo window is eligible, with its owner kept")
+  check(w.kind(21) == .systemUI(layer: 3) && w.browserOwner(21) == nil, "a DuckDuckGo window at another level is not")
+  check(w.kind(22) == .other && w.browserOwner(22) == nil, "a DuckDuckGo window holding a system panel passes clicks straight through")
+  check(w.kind(30) == nil && w.kind(31) == nil, "1Password and Signal windows are never in the cache")
+  who.lk.lock(); let dates = who.dateReads; who.lk.unlock()
+  check(!dates.contains(202) && !dates.contains(203), "no launch time is read for 1Password or Signal")
+  check(w.kind(50) == .browser && w.browserProcess(50)?.bundleID == "com.brave.Browser", "an existing browser is unchanged")
+}
+
 runLifecycleTests()
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

@@ -11,6 +11,16 @@ import { NoteGroups } from "../ui/NoteGroups";
 import { byLine } from "../core/releaseby";
 import { cardShape, sizeText } from "../core/updatecard";
 import { saveBeforeLeaving } from "../core/savenow";
+import { REUSED } from "../core/keptwords";
+/** 1.93 Grace (design section 4): Install only after the page answers that everything is on disk; a missing hook, a failure
+ *  or a timeout refuses it (the existing words in the card), and nothing is handed to the installer. */
+export async function installWhenSaved(onRefused: (r: boolean) => void, w: Window = window, install: () => void = () => gos.installUpdate()): Promise<boolean> {
+  const saved = await saveBeforeLeaving(w);
+  onRefused(!saved);
+  if (!saved) { haptic("reject"); return false; }
+  install();
+  return true;
+}
 
 const STEPS = ["Download", "Verify", "Install"] as const;
 
@@ -34,6 +44,7 @@ export function GosUpdateCard() {
   const named = (v?: string, k?: string, by?: string) => <>{v}{byLine(by) ? ` ${byLine(by)}` : null}{k ? <span className="gos-kw"> · {k}</span> : null}</>;
   // Smooth progress: the bar eases towards the reported value instead of jumping.
   const [shown, setShown] = useState(0);
+  const [refused, setRefused] = useState(false);   // 1.93 Grace: Install refused while an edit is not on disk
   const target = u.state === "downloading" ? (u.progress ?? 0) : u.state === "verifying" || u.state === "ready" || u.state === "installing" ? 1 : 0;
   const raf = useRef(0);
   useEffect(() => {
@@ -112,9 +123,10 @@ export function GosUpdateCard() {
         )}
       </div>
       {blocks.length > 1 && <NoteGroups blocks={blocks} />}
+      {refused && <p className="gos-upd-notes" role="alert">{REUSED.tryAgain}</p>}
       {shape.notes.length > 0 && <ul className="gos-upd-notes">{shape.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
       {shape.wide && (
-        <button type="button" className="gos-btn primary gos-upd-go" onClick={() => { haptic("press"); gosTick.reset(); void saveBeforeLeaving(window).then(() => gos.installUpdate()); }}>
+        <button type="button" className="gos-btn primary gos-upd-go" onClick={() => { haptic("press"); gosTick.reset(); void installWhenSaved(setRefused); }}>
           {u.state === "ready" ? "Install" : "Update now"}
         </button>
       )}

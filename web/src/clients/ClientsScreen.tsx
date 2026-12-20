@@ -4,6 +4,8 @@
 // (ClientsButton.tsx) opens and closes it. Esc closes whatever is open on top first (bits.tsx cwEscape), then Clients.
 // Everything is sealed in the vault like the rest (core/clientsact.ts). Nothing here reads or sends anything about 1Password
 // or Signal, and nothing is ever sent to a client: 'Share with client' is only a placeholder for the next piece.
+import { handDraft } from "../core/drafts";
+import { uid } from "../core/model";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ClientRec, Doc, Project, Todo } from "../core/model";
 import { allTodos, archivedClients, clientTabs, settingsData, type ClientView, type ProjectView } from "../core/select";
@@ -419,7 +421,8 @@ function Checklist({ id, pv }: { id: string; pv: ProjectView }) {
   // PS 1.80: the project steps' row animations and sounds (src/clients/rowfx.ts): in once, tick, fold away.
   const rows = useRef<HTMLDivElement>(null);
   useRowEntry(rows, list.map((x) => x.id));
-  const add = () => { const t = text.trim(); if (!t) return; crmSound("add"); void checkAdd(id, t); setText(""); };
+  // Closeout 2: the typed step is a draft held until it is on disk (core/drafts.ts "check"; a retry adds it once).
+  const add = () => { const t = text.trim().slice(0, 300); if (!t) return; crmSound("add"); void handDraft({ k: "check", project: id, id: uid(), text: t }); setText(""); };
   return (
     <div className="clw-col">
       <div className="clw-col-h"><b>PROJECT STEPS</b><span>{list.length ? `${done} of ${list.length}` : ""}</span></div>

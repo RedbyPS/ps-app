@@ -58,6 +58,8 @@ final class ReplyWindow: NSObject {
 
   /// The main page loaded a newer build: this page follows (an open compose screen keeps nothing typed; it only
   /// reloads when nothing is showing).
+  /// Whether reloadPage (after a main page reload) would reload this page (1.93 Grace: the others are thawed instead).
+  var followsMainReload: Bool { web != nil && mode == "hidden" }
   func reloadPage() {
     guard let v = web, mode == "hidden" else { return }
     ready = false

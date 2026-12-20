@@ -9,6 +9,7 @@
 // the Do Not Disturb cog, the phone's own sheet). An entry with `parent` is found by the search but drawn inside its
 // parent's control (Sleep mode's alarms are inside Sleep mode). Pure: no React, no DOM.
 
+import { KW } from "./keptwords.ts";
 import { norm, stem, scoreOne, tokensOf } from "./searchscore.ts";
 import { SLEEP_ENTRIES } from "./sleepsettings.ts";
 import { ACTIVITY_FEATURE, featureAvailable, NOTEBOOK_ON } from "./features.ts";
@@ -349,6 +350,8 @@ export const SETTINGS: SetEntry[] = [
   // ---------- Sync and account ----------
   // Local first (V1.44): shown only while the data lives on this device, or a copy of it is kept after the move.
   { id: "local-data", group: "sync", name: "Data on this device", line: "Where your data is, and Turn on sync.", words: ["sync", "turn on sync", "local", "device", "offline", "account", "supabase", "backup", "copy"] },
+  // 1.93 Grace: the Kept versions screen (views/KeptVersions.tsx; words core/keptwords.ts, approved v4).
+  { id: "kept", group: "sync", name: KW.title, line: KW.intro, words: ["kept", "versions", "restore", "recover", "lost", "conflict", "undo", "history"] },
   { id: "local-backup", group: "sync", name: "Export my data", line: "An encrypted backup file, and bringing one back in.", words: ["export", "import", "backup", "file", "download", "restore", "save", "copy"] },
   { id: "mweb-project", group: "sync", name: "Your project", line: "The Supabase project your list lives in. Changing it signs you out here.", ...MWEB_ONLY, words: ["supabase", "project", "change project", "sign out", "server", "database"] },
   { id: "project", group: "sync", name: "Supabase project", line: "The project this Mac keeps your encrypted vault in.", on: MAC, words: ["supabase", "database", "server", "project", "own", "sync"] },

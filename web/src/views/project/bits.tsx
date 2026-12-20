@@ -1,4 +1,5 @@
 // Small shared pieces for the Clients board and the project editor.
+import { trackAck } from "../../core/savenow";
 import { useState, type ReactNode } from "react";
 import { PIPELINE, type Pipeline, type Project } from "../../core/model";
 import type { ProjectView } from "../../core/select";
@@ -74,9 +75,11 @@ export function EditNumber({ value, onSave, ...b }: Base & { value?: number | nu
 }
 
 /** Editable list of short lines (scope bullets, live links). */
-export function ListEditor({ items, onSave, placeholder, addLabel = "Add" }: { items: string[]; onSave: (next: string[]) => void; placeholder?: string; addLabel?: string }) {
+export function ListEditor({ items, onSave, placeholder, addLabel = "Add" }: { items: string[]; onSave: (next: string[]) => Promise<boolean>; placeholder?: string; addLabel?: string }) {
   const [draft, setDraft] = useState("");
-  const add = () => { const t = draft.trim(); if (!t) return; onSave([...items, t]); setDraft(""); };
+  // Closeout 2: the typed line stays in the box until its save is on disk (counted as not saved meanwhile, core/savenow.ts
+  // trackAck); a failed save leaves it there.
+  const add = () => { const t = draft.trim(); if (!t) return; void trackAck(onSave([...items, t])).then((ok) => { if (ok) setDraft((cur) => (cur.trim() === t ? "" : cur)); }, () => {}); };
   return (
     <div className="stack tight">
       {items.length > 0 && (

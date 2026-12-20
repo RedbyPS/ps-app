@@ -183,7 +183,7 @@ final class Updater {
     guard var j = UpdateJournal.read(), !j.shown else { return }
     let mine = PSVersion.mine
     if (j.phase == "swapped" || j.phase == "healthy" || j.phase == "ok") && j.to == mine {
-      j.shown = true; j.write()
+      j.shown = true; _ = try? j.write()
       updatedThisRun = true   // the setup offer may follow (offerSetup)
       // main.swift uses updatedThisRun to select the update animation.
       DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
@@ -204,7 +204,7 @@ final class Updater {
       }
       // The helper stops watching once the page has loaded and the keyboard tap is up (pageReady).
     } else if j.phase == "rolledBack" && j.from == mine {
-      j.shown = true; j.write()
+      j.shown = true; _ = try? j.write()
       Updater.noteRolledBack(j.to)
       DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
         self?.pageSet("error", ["error": "The update did not start, so \(AppName.current) went back to \(PSVersion.appName)"], unseen: true)
@@ -237,7 +237,7 @@ final class Updater {
   /// Writes "healthy" in the journal, which the helper reads (works without the hand over socket).
   static func markHealthy(_ build: Int) {
     guard var j = UpdateJournal.read(), j.phase == "swapped", j.to == build else { return }
-    j.phase = "healthy"; j.write()
+    j.phase = "healthy"; _ = try? j.write()
   }
 
   // MARK: builds that did not start here
@@ -828,48 +828,257 @@ final class Updater {
   /// "Relaunch to finish": the staged files are checked again (they waited on disk), then the web files
   /// go in and the app is swapped in exactly as before (helper, hand over, roll back). A web-only
   /// update reloads the pages instead.
+  /// 1.93 Grace (native review round 2): an app update runs as guarded steps (runAppInstall). Each destructive step
+  /// (the web files, the swap, the helper and the restart) first needs a fresh page round bound to the first one, and a
+  /// refusal at any step puts back everything done so far: the update stays ready, the old app keeps working.
   func finish(retried: Bool = false) {
     guard let st = staged, let target = UpdatePaths.target else { return }
     busy = true
     working(true)
     let appUpdate = st.app != nil
     progress("Installing", appUpdate ? "Swapping in the new app" : "Web files only, the app stays as it is", phase: "busy", frac: 1, detail: "", step: appUpdate ? "relaunching" : "installing")
+    guard appUpdate else { return finishWeb(st, retried: retried) }
+    guard case .app(let a, let w) = st.plan, let newApp = st.app else {
+      staged = nil; return stoppedOrRetry("nothing to install", plan: st.plan, auto: true, retried: retried)
+    }
+    onRefused = { [weak self] in self?.deferred(st) }
+    onError = { [weak self] why, partial in
+      self?.staged = nil
+      if partial { self?.failed(why, partial: true) } else { self?.stoppedOrRetry(why, plan: st.plan, auto: true, retried: retried) }
+    }
     let stage = stageRoot()
+    runAppInstall(newApp: newApp, webFrom: st.webRoot, target: target, stage: stage, to: { a.build }, check: { [self] in
+      guard let v = PSVersion.web(at: st.webRoot), v.src == w.src, v.built == w.built else { throw UpdateError("the web files changed while they waited") }
+      if let n = newest, let why = UpdateLatest.staleProblem(installing: st.plan, newest: n.plan) { throw UpdateError(why) }
+      try Updater.checkApp(newApp, build: a.build)
+    }, afterWeb: {})
+  }
+
+  /// The update waits: a page could not prove its changes are saved. Everything was put back; it stays staged and ready.
+  private func deferred(_ st: Staged) {
+    busy = false; working(false); lastInstallEnd = Date()
+    psLog("PS update: \(st.key) waits, a page could not prove its changes are saved (Relaunch to finish tries again)")
+    pageSet("ready")
+    if viaPanel || !usePage { hide(after: 0) }
+    Toast.shared.show(title: SaveFirstWords.couldNotSave)
+  }
+
+  /// A web only update: the files go in, the pages reload through main.swift's reload guard (only once proven saved).
+  private func finishWeb(_ st: Staged, retried: Bool) {
     q.async { [self] in
       do {
-        let fm = FileManager.default
-        var web: UpdateManifest.Web, appInfo: UpdateManifest.App?
-        switch st.plan {
-        case .none: throw UpdateError("nothing to install")
-        case .web(let w): web = w
-        case .app(let a, let w): web = w; appInfo = a
-        }
+        guard case .web(let web) = st.plan else { throw UpdateError("nothing to install") }
         guard let v = PSVersion.web(at: st.webRoot), v.src == web.src, v.built == web.built else { throw UpdateError("the web files changed while they waited") }
         if let n = newest, let why = UpdateLatest.staleProblem(installing: st.plan, newest: n.plan) { throw UpdateError(why) }
-        if let newApp = st.app, let a = appInfo { try Updater.checkApp(newApp, build: a.build) }
         try UpdateFiles.installWeb(from: st.webRoot, to: UpdatePaths.web)
-        if let newApp = st.app, let a = appInfo {
-          try swapIn(newApp, target: target, stage: stage, to: a.build)
-        } else {
-          try? fm.removeItem(at: st.webDir)
-          Thread.sleep(forTimeInterval: 0.5)
-          DispatchQueue.main.async {
-            psLog("PS update: web files \(web.built) installed")
-            self.app?.checkLocalUpdate()          // reloads the pages as soon as that is safe
-            self.busy = false; self.staged = nil; self.plan = .none; self.newest = nil; self.working(false); self.lastInstallEnd = Date()
-            self.pageSet("done", ["kind": "web"], unseen: true)   // the Tab list's card says "Updated to" once
-            if let app = self.app, !Cake.shared.afterWebUpdate(app: app), Cake.shared.kind == nil {
-              Island.shared.updateDone(version: Updater.parts(PSVersion.name).0)
-            }
-            self.updatedThisRun = true   // the reloaded page may bring a setup menu (setup:can)
-            if self.viaPanel || !self.usePage { self.showDone("\(AppName.current) updated", "Now on \(PSVersion.name). No restart needed.") }
+        try? FileManager.default.removeItem(at: st.webDir)
+        Thread.sleep(forTimeInterval: 0.5)
+        DispatchQueue.main.async {
+          psLog("PS update: web files \(web.built) installed")
+          self.app?.checkLocalUpdate()          // reloads the pages as soon as that is safe
+          self.busy = false; self.staged = nil; self.plan = .none; self.newest = nil; self.working(false); self.lastInstallEnd = Date()
+          self.pageSet("done", ["kind": "web"], unseen: true)   // the Tab list's card says "Updated to" once
+          if let app = self.app, !Cake.shared.afterWebUpdate(app: app), Cake.shared.kind == nil {
+            Island.shared.updateDone(version: Updater.parts(PSVersion.name).0)
           }
+          self.updatedThisRun = true   // the reloaded page may bring a setup menu (setup:can)
+          if self.viaPanel || !self.usePage { self.showDone("\(AppName.current) updated", "Now on \(PSVersion.name). No restart needed.") }
         }
       } catch {
         DispatchQueue.main.async { self.staged = nil; self.stoppedOrRetry("\(error)", plan: st.plan, auto: true, retried: retried) }
       }
     }
   }
+
+  // MARK: 1.93 Grace round 2: an app update, step by step
+
+  /// What an app update has changed so far, so a refusal or an error puts everything back. Updater queue only.
+  private struct Undo {
+    var webBackup: URL?
+    var swapped: (newApp: URL, previous: URL, target: URL)?
+    var helper: Process?
+    var journalWritten = false
+    var priorJournal: Data?
+  }
+  private var undo = Undo()
+  /// The helper's journal values, from the swap until the restart's final round (updater queue).
+  private struct HelperStep { let from: Int; let to: Int; let target: URL; let previous: URL; let failed: URL }
+  private var helperStep: HelperStep?
+  /// How the running app install ends when a page round refuses, or a step fails (main thread; set per install).
+  private var onRefused: (() -> Void)?
+  /// (reason, partial): partial means something could not be put back.
+  private var onError: ((String, Bool) -> Void)?
+  /// Round 3: the helper started and the handoff checked out (this Mac's own release answers its caller only then).
+  private var onHandoff: (() -> Void)?
+  /// An app install is running its steps (main thread).
+  private(set) var installing = false
+
+  /// The app install: check the staged files, then the web files (backed up first), then the swap, each after a fresh
+  /// page round (main.swift updateGuard; UpdateGuardChain), then the restart, whose quit request runs the last round and
+  /// only then starts the helper (launchHelper). No app delegate to ask: the update waits, never goes on unguarded.
+  private func runAppInstall(newApp: URL, webFrom: URL, target: URL, stage: URL, to: @escaping () -> Int, check: @escaping () throws -> Void, afterWeb: @escaping () -> Void) {
+    installing = true
+    let chain = UpdateGuardChain(guardStep: { [weak self] name, done in
+      guard let app = self?.app else { psLog("PS update: no app to ask the pages (\(name)), the update waits"); return done(false) }
+      app.updateGuard(name, done)
+    }, onWork: { [q] job in q.async(execute: job) }, onMain: { DispatchQueue.main.async(execute: $0) })
+    chain.run([
+      .init(name: "before the files", work: check),
+      .init(name: "before the web files", work: { [self] in
+        let backup = stage.appendingPathComponent("web-undo", isDirectory: true)
+        try UpdateWebUndo.snapshot(src: webFrom, dest: UpdatePaths.web, backup: backup)
+        undo.webBackup = backup
+        try UpdateFiles.installWeb(from: webFrom, to: UpdatePaths.web)
+        afterWeb()
+      }),
+      .init(name: "before the swap", work: { [self] in try swapStep(newApp, target: target, stage: stage, to: to()) }),
+    ], then: { [weak self] in self?.restart() }, refused: { [weak self] _ in self?.refused() }, failed: { [weak self] why in self?.errored(why) })
+  }
+
+  /// The swap (updater queue): one atomic rename; the old build is kept under `previous` so undoing can put it back.
+  private func swapStep(_ newApp: URL, target: URL, stage: URL, to: Int) throws {
+    let fm = FileManager.default
+    let from = PSVersion.mine
+    let previous = stage.appendingPathComponent("previous/PS-\(from)", isDirectory: true)
+    let failed = stage.appendingPathComponent("failed/PS-\(to)", isDirectory: true)
+    try? fm.removeItem(at: stage.appendingPathComponent("previous"))     // only the newest previous build is kept
+    try fm.createDirectory(at: previous.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try UpdateFiles.swap(newApp, target)                // newApp's folder now holds the old build
+    undo.swapped = (newApp, previous, target)
+    try fm.moveItem(at: newApp, to: previous)
+    helperStep = HelperStep(from: from, to: to, target: target, previous: previous, failed: failed)
+    psLog("PS update: app swapped (\(from) to \(to)), the restart asks the pages once more before the helper starts")
+  }
+
+  /// After the swap (main thread): the restart. The quit request it makes is granted .update: it must still prove a
+  /// fresh round bound to this install, and only then is the helper started (launchHelper) and PS torn down.
+  private func restart() {
+    progress("Restarting \(AppName.current)", "Back in a moment", phase: "busy", frac: 1, detail: "", step: "relaunching")
+    if UpdatePaths.test && testHold { launchHelper { _ in }; return }   // the test copy waits for the helper instead
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in self?.app?.quitForUpdate() }
+  }
+
+  /// The restart's last round passed (main.swift, a quit granted .update): the journal and the helper. `done(false)`:
+  /// it could not start; the quit answers false and everything is put back (quitVetoed).
+  func launchHelper(_ done: @escaping (Bool) -> Void) {
+    q.async { [self] in
+      do {
+        guard let hs = helperStep else { throw UpdateError("no swapped build to hand over") }
+        let keys = UpdateHandoff.collect()
+        undo.priorJournal = FileManager.default.contents(atPath: UpdatePaths.journal.path)
+        let j = UpdateJournal(phase: "swapped", from: hs.from, to: hs.to, target: hs.target.path, previous: hs.previous.path, failed: hs.failed.path,
+                              socket: UpdateHandoff.socketPath(in: UpdatePaths.work), attempts: 0, at: Date().timeIntervalSince1970, shown: false, test: UpdatePaths.test)
+        undo.journalWritten = true   // even a failed write may have changed it: any refusal puts the prior one back
+        let written = try j.write()   // round 3: throws unless written and read back
+        // The helper is the OLD build's binary, which can still read nothing new: it only passes on what we hand it.
+        let h = Process()
+        h.executableURL = hs.previous.appendingPathComponent("Contents/MacOS/PS")
+        // The helper waits for this PS to quit first (a test copy that stays to check the result: 0).
+        h.arguments = ["--ps-update-helper", UpdatePaths.journal.path, UpdatePaths.test && testHold ? "0" : String(getpid())]
+        let pipe = Pipe()
+        h.standardInput = pipe
+        if UpdatePaths.test { h.standardOutput = FileHandle.standardOutput; h.standardError = FileHandle.standardError }
+        else { h.standardOutput = FileHandle.nullDevice; h.standardError = FileHandle.nullDevice }
+        try h.run()
+        undo.helper = h
+        pipe.fileHandleForWriting.write(keys)
+        try? pipe.fileHandleForWriting.close()
+        helper = h
+        // Round 3: the handoff must be usable before the teardown is approved: the helper still running a moment later
+        // (it exits at once on a journal it cannot read) and the journal on disk exactly the one written for it.
+        Thread.sleep(forTimeInterval: 0.3)
+        if let why = UpdateHandoffCheck.problem(helperRunning: h.isRunning, journalBack: FileManager.default.contents(atPath: UpdatePaths.journal.path), written: written) {
+          throw UpdateError(why)
+        }
+        psLog("PS update: helper \(h.processIdentifier) takes over (\(hs.from) to \(hs.to))")
+        DispatchQueue.main.async { done(true) }   // the quit decides; the local caller hears "ok" only from handoffCommitted
+      } catch {
+        psLog("PS update: the helper could not start: \(error)")
+        DispatchQueue.main.async { done(false) }
+      }
+    }
+  }
+
+  /// Closeout: the restart's quit was decided go and its teardown ended (SaveFirstRestart.committed), right before the
+  /// true reply: only now does this Mac's own release hear "ok". Never after a no.
+  func handoffCommitted() {
+    let ok = onHandoff
+    onHandoff = nil
+    ok?()
+  }
+
+  /// The restart's last round refused, or the helper could not start (main.swift): everything goes back.
+  func quitVetoed() {
+    guard installing else { return }
+    refused()
+  }
+
+  /// A page round said no: put everything back, then end as the install asked (Relaunch to finish stays ready).
+  private func refused() {
+    q.async { [self] in
+      let problem = undoAll()
+      DispatchQueue.main.async { [self] in
+        installing = false
+        app?.endUpdateGuard()
+        let r = onRefused, e = onError
+        onRefused = nil; onError = nil; onHandoff = nil
+        // Closeout: a partial put back is never "Nothing was changed": the shipping refusal line alone (details in the log).
+        if let problem { psLog("PS update: refused, NOT all put back: \(problem)"); e?(SaveFirstWords.couldNotSave, true) } else { r?() }
+      }
+    }
+  }
+
+  /// A step failed: put everything back, then report it as before.
+  private func errored(_ why: String) {
+    q.async { [self] in
+      let problem = undoAll()
+      DispatchQueue.main.async { [self] in
+        installing = false
+        app?.endUpdateGuard()
+        let e = onError
+        onRefused = nil; onError = nil; onHandoff = nil
+        if let problem { psLog("PS update: \(why); NOT all put back: \(problem)") }
+        e?(why, problem != nil)   // the step's own error text; partial: without "Nothing was changed."
+      }
+    }
+  }
+
+  /// Updater queue: stop the helper, put the journal, the app and the web files back, in that order (UpdateUndoPlan).
+  /// nil: all back.
+  private func undoAll() -> String? {
+    defer { undo = Undo(); helperStep = nil }
+    let plan = UpdateUndoPlan.actions(webBackup: undo.webBackup != nil, swapped: undo.swapped != nil, helper: undo.helper != nil, journal: undo.journalWritten)
+    if plan.isEmpty { return nil }
+    let fm = FileManager.default
+    let u = undo
+    // Round 3: every action runs; anything not put back is reported (UpdateUndoRunner), never called restored.
+    let problems = UpdateUndoRunner.run(plan, .init(
+      stopHelper: { [self] in
+        guard let h = u.helper else { return true }
+        func waitGone(_ s: Double) { let until = Date().addingTimeInterval(s); while h.isRunning && Date() < until { Thread.sleep(forTimeInterval: 0.05) } }
+        if h.isRunning { h.terminate(); waitGone(2) }
+        if h.isRunning { kill(h.processIdentifier, SIGKILL); waitGone(1) }   // our own child, by its own handle
+        if helper === h && !h.isRunning { helper = nil }
+        return !h.isRunning
+      },
+      restoreJournal: {
+        if let d = u.priorJournal { try UpdateJournalFile.write(d, to: UpdatePaths.journal) } else { try UpdateJournalFile.remove(UpdatePaths.journal) }
+      },
+      swapBack: {
+        guard let s = u.swapped else { return }
+        // previous holds the old build: back to newApp's place, then swapped with the target (the new build is staged again).
+        if fm.fileExists(atPath: s.previous.path) { try fm.moveItem(at: s.previous, to: s.newApp) }
+        try UpdateFiles.swap(s.newApp, s.target)
+      },
+      restoreWeb: {
+        guard let b = u.webBackup else { return }
+        try UpdateWebUndo.restore(backup: b, dest: UpdatePaths.web)
+      }))
+    psLog("PS update: put back after a refusal or error (\(plan.count) steps)\(problems.isEmpty ? "" : ", NOT all back: " + problems.joined(separator: "; "))")
+    return problems.isEmpty ? nil : problems.joined(separator: "; ")
+  }
+
+
 
   /// A newer update replaced the one waiting: its staged files go.
   private func dropStaged() {
@@ -883,52 +1092,21 @@ final class Updater {
 
   private func stopPoll() { poll?.invalidate(); poll = nil }
 
-  private func failed(_ why: String) {
+  /// `partial`: an app update could not put everything back (closeout): the panel shows the line without "Nothing was
+  /// changed." even when the Tab list page shows updates, and the page is not given the error state (it adds that clause).
+  private func failed(_ why: String, partial: Bool = false) {
     stopPoll()
     busy = false; lastInstallEnd = Date(); newest = nil
     working(false)
     lastError = why
-    psLog("PS update: stopped: \(why)")
-    let said = "\(why.prefix(1).uppercased())\(why.dropFirst())"
-    pageSet("error", ["error": said], unseen: !(app?.shown ?? false))
-    if viaPanel || !usePage { showError("Update stopped", "\(said). Nothing was changed.") }
+    psLog("PS update: stopped\(partial ? " (not all put back)" : ""): \(why)")
+    if UpdateStopWords.pageMayShowError(partial: partial) {
+      let said = "\(why.prefix(1).uppercased())\(why.dropFirst())"
+      pageSet("error", ["error": said], unseen: !(app?.shown ?? false))
+    } else { pageSet("idle") }
+    if partial || viaPanel || !usePage { showError(UpdateStopWords.title, UpdateStopWords.sub(why, partial: partial)) }
   }
 
-  /// The app swap (on the updater queue): one atomic rename, then the helper and a restart.
-  private func swapIn(_ newApp: URL, target: URL, stage: URL, to: Int) throws {
-    let fm = FileManager.default
-    let from = PSVersion.mine
-    let previous = stage.appendingPathComponent("previous/PS-\(from)", isDirectory: true)
-    let failed = stage.appendingPathComponent("failed/PS-\(to)", isDirectory: true)
-    try? fm.removeItem(at: stage.appendingPathComponent("previous"))     // only the newest previous build is kept
-    try fm.createDirectory(at: previous.deletingLastPathComponent(), withIntermediateDirectories: true)
-    let keys = UpdateHandoff.collect()
-    try UpdateFiles.swap(newApp, target)                // newApp's folder now holds the old build
-    try fm.moveItem(at: newApp, to: previous)
-    try? fm.removeItem(at: newApp.deletingLastPathComponent())
-    let j = UpdateJournal(phase: "swapped", from: from, to: to, target: target.path, previous: previous.path, failed: failed.path,
-                          socket: UpdateHandoff.socketPath(in: UpdatePaths.work), attempts: 0, at: Date().timeIntervalSince1970, shown: false, test: UpdatePaths.test)
-    j.write()
-    // The helper is the OLD build's binary, which can still read nothing new: it only passes on what we hand it.
-    let h = Process()
-    h.executableURL = previous.appendingPathComponent("Contents/MacOS/PS")
-    // The helper waits for this PS to quit first (a test copy that stays to check the result: 0).
-    h.arguments = ["--ps-update-helper", UpdatePaths.journal.path, UpdatePaths.test && testHold ? "0" : String(getpid())]
-    let pipe = Pipe()
-    h.standardInput = pipe
-    if UpdatePaths.test { h.standardOutput = FileHandle.standardOutput; h.standardError = FileHandle.standardError }
-    else { h.standardOutput = FileHandle.nullDevice; h.standardError = FileHandle.nullDevice }
-    try h.run()
-    pipe.fileHandleForWriting.write(keys)
-    try? pipe.fileHandleForWriting.close()
-    helper = h
-    psLog("PS update: app swapped (\(from) to \(to)), helper \(h.processIdentifier) takes over")
-    DispatchQueue.main.async {
-      self.progress("Restarting \(AppName.current)", "Back in a moment", phase: "busy", frac: 1, detail: "", step: "relaunching")
-      if UpdatePaths.test && self.testHold { return }   // the test copy waits for the helper instead
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { NSApp.terminate(nil) }
-    }
-  }
   private(set) var helper: Process?
 
   // MARK: this Mac's own release (build.sh)
@@ -953,22 +1131,29 @@ final class Updater {
       u.present()
     }
     let stage = stageRoot()
-    q.async { [self] in
-      do {
-        guard let b = PSVersion.build(of: src), b > PSVersion.mine else { throw UpdateError("that build is not newer than this one") }
-        if let why = UpdateFiles.signatureProblem(src) { throw UpdateError("the new build failed the code signature check: \(why)") }
-        let copy = stage.appendingPathComponent("app/PS.app", isDirectory: true)
-        try? FileManager.default.removeItem(at: copy.deletingLastPathComponent())
-        try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try UpdateFiles.run("/usr/bin/ditto", ["--noqtn", src.path, copy.path])
-        if let why = UpdateFiles.signatureProblem(copy) { throw UpdateError("the copy failed the code signature check: \(why)") }
-        try UpdateFiles.installWeb(from: web, to: UpdatePaths.web)
-        answer(true, "installing build \(b)")
-        try swapIn(copy, target: target, stage: stage, to: b)
-      } catch {
-        answer(false, "\(error)")
-        DispatchQueue.main.async { self.failed("\(error)") }
-      }
+    // 1.93 Grace round 2: the same guarded steps as Relaunch to finish (runAppInstall). No app to ask: it waits.
+    let copy = stage.appendingPathComponent("app/PS.app", isDirectory: true)
+    var build = 0
+    onRefused = { [weak self] in
+      answer(false, "a page could not prove its changes are saved")
+      guard let self else { return }
+      self.busy = false; self.working(false)
+      psLog("PS update: this Mac's build waits, a page could not prove its changes are saved")
+      self.pageSet("idle")
+      if self.viaPanel { self.hide(after: 0) }
+      Toast.shared.show(title: SaveFirstWords.couldNotSave)
     }
+    onError = { [weak self] why, partial in answer(false, why); self?.failed(why, partial: partial) }
+    // Round 3: "ok" only after the final handoff (the restart's round passed, the helper started, the journal checked).
+    onHandoff = { answer(true, "build \(build) handed over") }
+    runAppInstall(newApp: copy, webFrom: web, target: target, stage: stage, to: { build }, check: {
+      guard let b = PSVersion.build(of: src), b > PSVersion.mine else { throw UpdateError("that build is not newer than this one") }
+      if let why = UpdateFiles.signatureProblem(src) { throw UpdateError("the new build failed the code signature check: \(why)") }
+      try? FileManager.default.removeItem(at: copy.deletingLastPathComponent())
+      try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try UpdateFiles.run("/usr/bin/ditto", ["--noqtn", src.path, copy.path])
+      if let why = UpdateFiles.signatureProblem(copy) { throw UpdateError("the copy failed the code signature check: \(why)") }
+      build = b
+    }, afterWeb: {})
   }
 }

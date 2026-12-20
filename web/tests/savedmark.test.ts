@@ -61,22 +61,29 @@ ok("in place changes the vault makes (keepedits markSent and settleSent) are see
   r.deleted = true;
   assert.equal(m4.same("acct-1", rows, out), false, "deleted");
 });
+ok("1.93 capture correction (option B): the flags sync sets in place (recheck, waitOn) are seen", () => {
+  const out = new Map([["x", { ct: "c1", updated_at: "t1", deleted: false } as Record<string, unknown>]]);
+  const rows = new Map<string, Record<string, unknown>>();
+  const m = new SavedMark();
+  m.done("acct", m.snap(rows), m.snap(out));
+  assert.equal(m.same("acct", rows, out), true);
+  out.get("x")!.recheck = true;
+  assert.equal(m.same("acct", rows, out), false, "a refused copy waiting for a read");
+  m.done("acct", m.snap(rows), m.snap(out));
+  delete out.get("x")!.recheck; out.get("x")!.waitOn = "t2";
+  assert.equal(m.same("acct", rows, out), false, "a copy parked on a server version");
+});
 ok("core/vault.ts: only the phone skips, meta is always saved first, the mark is set only after both writes, lock forgets", () => {
   const v = readFileSync(new URL("../src/core/vault.ts", import.meta.url), "utf8");
   const p = v.slice(v.indexOf("async function persist("), v.indexOf("export async function lastUsername"));
   assert.match(v, /const ONE_PAGE = import\.meta\.env\.MODE === "gos";/);
-  const tail = p.slice(p.indexOf("if (meta.local)"));
-  // PS 1.89 keep189: each account write carries the fence bound with the account (core/vault.ts fenceOf).
-  assert.ok(tail.indexOf("await kvSet(kMeta(meta.login), meta, current, fenceOf(meta.login));") >= 0, "meta written with its fence");
-  assert.ok(tail.indexOf("await kvSet(kMeta(meta.login), meta, current, fenceOf(meta.login));") < tail.indexOf("saved.same("), "meta (with the sync cursor) still saved every time");
-  assert.match(tail, /if \(ONE_PAGE && meta && saved\.same\(meta\.login, rows, outbox\)\) return;/);
-  assert.ok(tail.indexOf("saved.forget();") < tail.indexOf("await kvSet(kRows(login)"), "not counted as saved while writing");
-  assert.ok(tail.indexOf("saved.done(login, sr, so);") > tail.indexOf("await kvSet(kOut(login)"), "counted only after both writes");
-  assert.match(p, /saved\.done\(owner\.login, sr, so\);/, "a save for a named account marks what it wrote");
-  // A lock or another sign in during the records write swaps `rows` and `outbox`: what is written was bound with the account before it.
-  assert.match(tail, /const login = meta\.login, records = Object\.fromEntries\(rows\), pending = Object\.fromEntries\(outbox\);/);
-  assert.match(tail, /const f = fenceOf\(login, records\);[^\n]*\s+await kvSet\(kRows\(login\), records, current, f\);\s+await kvSet\(kOut\(login\), pending, current, f\);/);
-  assert.doesNotMatch(tail.slice(tail.indexOf("const login = meta.login")), /await kvSet\(k(Rows|Out)\(login\), Object\.fromEntries/, "never read again after a wait");
+  // 1.93 Grace: one commit (core/vault.ts commitEdit) writes the outbox and, when they changed, the rows and the meta, with
+  // the fence read in that transaction; the phone's shortcut writes the meta only, and only while everything is saved.
+  assert.match(p, /const owner = meta, records = Object\.fromEntries\(rows\), pending = Object\.fromEntries\(\[\.\.\.outbox\]\.map\(\(\[id, r\]\) => \[id, copyRow\(r\)\]\)\);/, "bound with the account before any wait (a copy of each row)");
+  assert.match(p, /if \(expectedAccount == null && !cause && ONE_PAGE && allSaved\(\) && saved\.same\(owner\.login, rows, outbox\)\) \{/, "only the phone skips, never while not saved, never for an edit's own save");
+  assert.ok(p.indexOf("saved.forget();") > 0 && p.indexOf("saved.forget();") < p.indexOf("await commitAll("), "not counted as saved while writing");
+  assert.ok(p.indexOf("saved.done(owner.login, sr, so);") > p.indexOf("await run;"), "counted only after the commit");
+  assert.match(v, /function commitEdit\(a: Attempt\)[\s\S]*ask<string>\(kGen\(login\)/, "the fence is read inside the commit");
   const lk = v.slice(v.indexOf("export function lock()"), v.indexOf("export async function signOutAndForget"));
   assert.match(lk, /saved\.forget\(\)/);
 });

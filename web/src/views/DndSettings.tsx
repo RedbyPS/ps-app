@@ -8,6 +8,7 @@
 //    only his account gets email cards), a schedule, Turns on with Sleep mode, Delete.
 // Everything is one action on the newest settings (core/dnd.ts dndApply), so it syncs like the moon itself.
 // The card lives on document.body like the moon's pop-up. Esc closes it (one Esc, the whole card).
+import { handDraft } from "../core/drafts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Settings } from "../core/model";
@@ -213,7 +214,8 @@ function ModePage({ s, m, count, run, back, onClose, focusName }: Props & { m: F
   const addSender = () => {
     const v = sender.trim().toLowerCase();
     if (v.length < 2 || senders.includes(v) || senders.length >= MAX_SENDERS) return;
-    run({ op: "senders", mode: m.id, list: [...senders, v] }); setSender("");
+    // Closeout 2: a typed sender is a draft held until it is in the saved settings (core/drafts.ts "sender").
+    tap(); void handDraft({ k: "sender", mode: m.id, v }); setSender("");
   };
   return (
     <>

@@ -14,6 +14,8 @@ import { TaskMap } from "./views/TaskMap";
 import { usePageLook } from "./views/ListPager";
 import { usePhoneLook } from "./gos/phonepage";
 import { Icon, Logo, Toasts, toast, useHash, useVault } from "./ui/kit";
+import { KW, REUSED } from "./core/keptwords";
+import { pendingShown, syncLine } from "./core/savestate";
 import { LockScreen, usePendingRecovery } from "./views/Lock";
 import { MoveScreen } from "./views/LocalFirst";
 import { bootLocal, localMoveWanted, useLocalView } from "./localfirst";
@@ -287,7 +289,7 @@ function RefreshButton() {
   const update = useUpdateAvailable();
   async function go() {
     setBusy(true);
-    if (PS && psUpdateReady()) { toast("Loading the new version..."); await saveBeforeLeaving(window); location.reload(); return; }   // PS 1.74: what is being typed is saved first
+    if (PS && psUpdateReady()) { if (!(await saveBeforeLeaving(window))) { toast("Could not save. Try again."); setBusy(false); return; } toast("Loading the new version..."); location.reload(); return; }   // PS 1.74: what is being typed is saved first; capture closeout: never over an edit not on disk
     await sync();
     setBusy(false);
     toast(s.online ? "Up to date" : "Offline. Showing your saved copy");
@@ -330,11 +332,14 @@ function SyncPill() {
   useTick(20_000);
   const off = !s.online;
   const stale = !s.lastSync || Date.now() - Date.parse(s.lastSync) > 5 * 60_000;
-  const label = off ? "Offline" : s.pendingCount ? `Saving ${s.pendingCount}` : s.syncError ? "Sync issue" : `Updated ${agoText(s.lastSync)}`;
-  const tone = off || s.syncError || stale ? "warn" : "good";
+  // 1.93 Grace: a refused save on this device comes first (it is not saved anywhere yet), ahead of Offline and Saving.
+  const storage = !!s.syncError?.startsWith(REUSED.saveFailed);
+  const shownPending = pendingShown(s);   // web review r1: parked rows are in Kept versions, not pending
+  const label = storage ? REUSED.syncIssue : off ? "Offline" : shownPending ? `Saving ${shownPending}` : s.syncError ? "Sync issue" : `Updated ${agoText(s.lastSync)}`;
+  const tone = storage || s.unsaved || off || s.syncError || stale ? "warn" : "good";
   return (
     <button className={`pill ${tone} cv-syncpill`} onClick={() => void sync()} style={{ border: 0 }}
-      title={s.syncError || `${s.live ? "Live: changes arrive instantly. " : ""}Last synced ${s.lastSync ? new Date(s.lastSync).toLocaleTimeString() : "never"}. Click to sync now.`}>
+      title={(storage ? s.syncError : null) || (s.unsaved ? KW.notSaved : null) || syncLine(s) || `${s.live ? "Live: changes arrive instantly. " : ""}Last synced ${s.lastSync ? new Date(s.lastSync).toLocaleTimeString() : "never"}. Click to sync now.`}>
       {label}
     </button>
   );

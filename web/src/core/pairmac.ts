@@ -8,7 +8,11 @@
 // While a card is open the main window also syncs every few seconds, so a phone that was already signed in and only
 // needs to open PS shows up on the Mac within seconds even if that phone is too old to poke (core/vault.ts pokes).
 import { canLinkPhone, sb, sealLinkFor, sync } from "./vault";
-import { PAIR_OFF, PairEngine, PairLeases, cleanPairView, type PairDeps, type PairOp, type PairView } from "./pairengine";
+import { PAIR_OFF, PairEngine, PairLeases, QuotaStop, cleanPairView, type PairDeps, type PairOp, type PairView } from "./pairengine";
+import { isQuotaAnswer } from "./quotagate";
+
+/** Egress r3: a quota answer to one of the engine's looks stops its polling (core/pairengine.ts QuotaStop). */
+const quota = (status: number, error: unknown) => { if (isQuotaAnswer(status, error ? JSON.stringify(error) : "")) throw new QuotaStop(); };
 
 const offers = () => sb.from("ps_link_offers");
 
@@ -18,12 +22,13 @@ export function vaultPairDeps(click?: () => void): PairDeps {
     async insert(id) { const { error } = await offers().insert({ id }); return !error; },
     async drop(id) { await offers().delete().eq("id", id).then(() => {}, () => {}); },
     async claimed(id) {
-      const { data } = await offers().select("phone_pub").eq("id", id).maybeSingle();
+      const { data, error, status } = await offers().select("phone_pub").eq("id", id).maybeSingle();
+      quota(status, error);
       const p = (data as { phone_pub?: string | null } | null)?.phone_pub;
       return typeof p === "string" && p ? p : null;
     },
-    async reveal(id, nonce) { const { error } = await offers().update({ reveal: nonce }).eq("id", id); return !error; },
-    async exists(id) { const { data, error } = await offers().select("id").eq("id", id).maybeSingle(); return !!data || !!error; },
+    async reveal(id, nonce) { const { error, status } = await offers().update({ reveal: nonce }).eq("id", id); quota(status, error); return !error; },   // closeout: a quota answer stops, never a fresh offer
+    async exists(id) { const { data, error, status } = await offers().select("id").eq("id", id).maybeSingle(); quota(status, error); return !!data || !!error; },
     async seal(m, phone) { return (await sealLinkFor(m, phone)).sealed; },
     async store(id, sealed) { const { error } = await offers().update({ sealed }).eq("id", id); return !error; },
     now: () => Date.now(),

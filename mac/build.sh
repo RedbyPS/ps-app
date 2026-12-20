@@ -183,20 +183,33 @@ if [ "${NO_INSTALL:-}" != 1 ]; then
     printf '{"app":"%s","web":"%s"}' "$APP" "$WEB/dist-ps" > "$SUPPORT/local-request.json"
     swiftc -O "$HERE/tools/pstool.swift" -o "$HERE/build/pstool" 2>/dev/null
     "$HERE/build/pstool" notify com.cincee.ps.installLocal
-    for _ in $(seq 1 100); do [ -f "$SUPPORT/local-result.json" ] && break; sleep 0.2; done
-    if grep -q '"ok":true' "$SUPPORT/local-result.json" 2>/dev/null; then
-      for _ in $(seq 1 150); do grep -q '"phase":"ok"\|"phase":"rolledBack"\|"phase":"failed"' "$SUPPORT/journal.json" 2>/dev/null && break; sleep 0.4; done
-      if grep -q '"phase":"ok"' "$SUPPORT/journal.json" 2>/dev/null; then handed=1; echo "PS installed the new build itself (sign in handed over)"
-      else echo "WARNING: the new build did not confirm it started: $(cat "$SUPPORT/journal.json" 2>/dev/null)"; handed=1; fi
+    # 1.93 Grace round 3: the running Vogel answers only after its pages proved they saved at every step and the final
+    # handoff (helper started, journal checked) is done, so this waits up to 2 minutes. An explicit ok:false, no answer
+    # in time, or an answer that is not exactly ok:true ENDS this run: no old way install, no install-web.sh.
+    for _ in $(seq 1 600); do [ -f "$SUPPORT/local-result.json" ] && break; sleep 0.2; done
+    if [ "$(bash "$HERE/tools/local-install-answer.sh" "$SUPPORT/local-result.json")" = ok ]; then
+      # 1.93 Grace closeout: the handoff is not the end. Only the journal's "ok" for THIS build (the new app started and
+      # the helper confirmed it) counts; rolled back, failed, unconfirmed or another build is a failure: the old app and
+      # its web files stay as they are, no web install, no "Installed".
+      for _ in $(seq 1 "${PS_LOCAL_JOURNAL_TRIES:-150}"); do
+        case "$(bash "$HERE/tools/local-install-journal.sh" "$SUPPORT/journal.json" "$BUILD")" in ok|rolledBack|failed|"another build") break ;; esac
+        sleep 0.4
+      done
+      outcome="$(bash "$HERE/tools/local-install-journal.sh" "$SUPPORT/journal.json" "$BUILD")"
+      if [ "$outcome" = ok ]; then handed=1; echo "PS installed the new build itself (sign in handed over)"
+      else echo "STOP: the new build did not finish installing ($outcome). Nothing else was installed."; exit 1; fi
     else
-      echo "PS did not take the build ($(cat "$SUPPORT/local-result.json" 2>/dev/null || echo no answer)), installing the old way"
       rm -f "$SUPPORT/local-request.json"
+      echo "STOP: the running Vogel did not take the build ($(cat "$SUPPORT/local-result.json" 2>/dev/null || echo no answer in time)). Nothing else was installed."
+      exit 1
     fi
   fi
   if [ "$handed" != 1 ]; then
     osascript -e 'tell application id "com.cincee.ps" to quit' >/dev/null 2>&1 || true
     # Wait until it is really gone: one PS at a time (a second one quits at once).
     for _ in $(seq 1 100); do pgrep -qf "$INSTALLED/Contents/MacOS/PS" || break; sleep 0.2; done
+    # 1.93 Grace round 3: still running (its quit was refused, or it is slow): never replace it under itself.
+    if pgrep -qf "$INSTALLED/Contents/MacOS/PS"; then echo "STOP: the running Vogel did not quit. Nothing was installed."; exit 1; fi
     if [ -d "$INSTALLED" ]; then mv "$INSTALLED" "$HOME/.Trash/PS-$(date +%Y%m%d-%H%M%S).app"; fi
     ditto "$APP" "$INSTALLED"
     open -g "$INSTALLED" || true

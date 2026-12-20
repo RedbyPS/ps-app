@@ -23,6 +23,7 @@ import {
   type MailReplyOp, type OutRow, type ReplyCtx, type ReplyJob, type SavedResponse, type SendMode,
 } from "../core/mailreply";
 import { protonProblemWords } from "../core/protonmail";
+import { holdUnsaved } from "../core/savenow";
 import "./reply.css";
 
 type Prefs = { sig: string; sigs: Record<string, string>; responses: SavedResponse[]; send?: SendMode; clients?: { id: string; name: string }[]; accounts?: string[] };
@@ -161,6 +162,12 @@ function Panel({ open, prefs, status, queue }: { open: Open; prefs: Prefs; statu
     return () => clearTimeout(t);
   }, [mode]);
 
+  // 1.93 Grace (native review 2): an unsent reply, or a signature or send choice still waiting to be written, is not saved
+  // anywhere: the page answers so to the native quit, reload and update checks (its own Close question stays as it is).
+  const unsavedNow = useRef(false);
+  const startTo = useRef(to), startSubject = useRef(subject), startQuote = useRef(withQuote);
+  unsavedNow.current = dirty || to !== startTo.current || subject !== startSubject.current || withQuote !== startQuote.current || sig !== sigSaved.current || JSON.stringify(mode) !== modeSaved.current;
+  useEffect(() => holdUnsaved(() => unsavedNow.current), []);
   const close = () => { setClosing(true); window.setTimeout(() => { set({ view: waiting(st.queue).length ? "pill" : "hidden" }); post({ type: "reply:close" }); }, 170); };
   const tryClose = () => { if (dirty) setAsk(true); else close(); };
 
@@ -317,6 +324,10 @@ function SendBehaviour({ mode, set: update }: { mode: SendMode; set: ModeSet }) 
 function RangeNum({ v, end, update }: { v: number; end: "min" | "max"; update: ModeSet }) {
   const ref = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState<string | null>(null);
+  // 1.93 Grace (final native review): a range number typed and not taken yet is not saved anywhere.
+  const typedNow = useRef(false);
+  typedNow.current = typed !== null;
+  useEffect(() => holdUnsaved(() => typedNow.current), []);
   useWheel(ref, (dir) => update((m) => stepRange(m, end, dir)), [end]);
   const commit = () => {
     if (typed === null) return;
@@ -365,6 +376,10 @@ function QuickReplies({ list, ctx, clients, pick, layers, shown }: { list: Saved
   layers: React.MutableRefObject<(() => boolean)[]>; shown: React.MutableRefObject<SavedResponse[]> }) {
   const [showGeneral, setShowGeneral] = useState(true);
   const [edit, setEdit] = useState<Edit | null>(null);
+  // 1.93 Grace (native review round 2): a quick reply being edited and not saved yet is not saved anywhere.
+  const editing = useRef(false);
+  editing.current = !!edit;
+  useEffect(() => holdUnsaved(() => editing.current), []);
   const [find, setFind] = useState("");
   const names = useMemo(() => Object.fromEntries(clients.map((c) => [c.id, c.name])), [clients]);
   // With an email: this sender's clients first, then General. With none (setup): every client that has its own, then General.
@@ -455,6 +470,8 @@ function QuickReplies({ list, ctx, clients, pick, layers, shown }: { list: Saved
 function Schedule({ go, layers }: { go: (mins: number) => void; layers: React.MutableRefObject<(() => boolean)[]> }) {
   const [mins, setMins] = useState<number>(SCHED.start);
   const [typing, setTyping] = useState<string | null>(null);
+  // 1.93 Grace (final native review): a send time being picked for this email is a choice not made yet (not saved anywhere).
+  useEffect(() => holdUnsaved(() => true), []);
   const [now, setNow] = useState(Date.now());
   const wheel = useRef<HTMLButtonElement>(null);
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, []);

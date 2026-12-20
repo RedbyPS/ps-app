@@ -49,8 +49,11 @@ ok("default: the Add task box starts at Only you will see this task, and the add
   assert.match(add, /const shared = value\.sqOn;/);
   assert.match(src("views/TaskMap.tsx"), /useState<SquadAdd>\(\{ sqOn: false \}\)/);
   assert.match(src("views/TaskMap.tsx"), /setSq\(\{ sqOn: false \}\)/);
-  assert.match(src("ps.ts"), /\.\.\.\(m\.sqOn === true \? \{ sqOn: true \} : \{\}\)/);
-  assert.match(src("views/PsApp.tsx"), /\.\.\.\(t\.sqOn === true \? \{ sqOn: true \} : \{\}\)/);
+  // Closeout 2: the add message is built and run in one place for both windows (core/addtask.ts addMsgOf and runAddMsg).
+  assert.match(src("core/addtask.ts"), /\.\.\.\(m\.sqOn === true \? \{ sqOn: true \} : \{\}\)/);
+  assert.match(src("core/addtask.ts"), /\.\.\.\(t\.sqOn === true \? \{ sqOn: true \} : \{\}\)/);
+  assert.match(src("views/PsApp.tsx"), /addMsgOf\(t, id\)/);
+  assert.match(src("ps.ts"), /runAddMsg\(m as unknown as Record<string, unknown>\)/);
 });
 
 // ---------- never set ----------

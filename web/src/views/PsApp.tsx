@@ -1,5 +1,7 @@
 // PS, the Mac app: the To-do page on its own (no other pages), plus the floating Tab window.
 // Same code and same encrypted vault as the website; see src/ps.ts for the bridge.
+import { handDraft } from "../core/drafts";
+import { addMsgOf, okTaskId } from "../core/addtask";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { TodoView } from "./Todo";
 import { PsSettingsView } from "./PsSettings";
@@ -182,9 +184,8 @@ export function PsOverlay() {
     taskMapActions.editing = (on) => psPost({ type: "edit", on });
     taskMapActions.clearClipboard = async () => psPost({ type: "clipboard:clear" });
     taskMapActions.headline = async (text) => psPost({ type: "headline", text });
-    taskMapActions.add = async (t) => { psPost({ type: "add", id: t.id, title: t.title, due: t.due, kind: t.type, order: t.order, repeat: t.repeat ?? null, p1: t.p1 ?? false, clientId: t.clientId ?? null, notes: t.notes ?? null, unranked: t.unranked === true, ...(t.prioGroup ? { prioGroup: t.prioGroup } : {}), ...(t.dailyRank === true ? { dailyRank: true } : {}),
-      ...(t.sqOn === true ? { sqOn: true } : {}), ...(typeof t.sqAnon === "boolean" ? { sqAnon: t.sqAnon } : {}), ...(t.group ? { group: t.group } : {}), ...(t.remind ? { remind: t.remind } : {}),
-      ...(t.reminder ? { reminder: t.reminder } : {}), ...(t.est ? { est: t.est } : {}), ...(typeof t.checkEvery === "number" ? { checkEvery: t.checkEvery } : {}) }); return t.id; };   // PS 1.68: the Add window's reminder and estimate; PS 1.77 its island check-in interval
+    // Closeout 2: a new task is handed over as a draft (core/drafts.ts), held here until the main page says it is on its disk.
+    taskMapActions.add = async (t) => { const id = okTaskId(t.id) ? t.id : crypto.randomUUID(); void handDraft({ k: "task", m: addMsgOf(t, id) }); return id; };
     taskMapActions.sound = async (patch) => psPost({ type: "sound", ...patch });
     taskMapActions.homeTz = async (id) => psPost({ type: "homeTz", id });
     taskMapActions.timelines = async (list) => psPost({ type: "timelines", list });

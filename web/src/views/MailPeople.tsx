@@ -4,6 +4,7 @@
 // and why. Only sender, account, time and subject are shown, never a body. Read only towards Gmail.
 // Drawn on the website (Settings, where the vault is open) and in the Tab list's Mac settings window (overlay: no
 // keys there, so every button goes to the main page as a "looks" patch, src/ps.ts).
+import { handDraft } from "../core/drafts";
 import { useMemo, useState } from "react";
 import type { ClientRec, Doc } from "../core/model";
 import { accountLabel, buildMatcher } from "../core/mail";
@@ -47,7 +48,9 @@ export function MailPeople({ overlay }: { overlay?: boolean }) {
   const typed = add.trim() ? cleanRuleEntry(add) : null;
   const addTo = (list: "notify" | "mute") => {
     if (!typed || "error" in typed) return;
-    rule(typed.v, list, list === "notify" ? `${typed.v} will pop up` : `${typed.v} is muted`);
+    // Closeout 2: a typed address is a draft held until it is in the saved rules (core/drafts.ts "mailRule"), in both windows.
+    const done = list === "notify" ? `${typed.v} will pop up` : `${typed.v} is muted`;
+    void handDraft({ k: "mailRule", entry: typed.v, list }).then(() => toast(done), () => {});
     setAdd("");
   };
 

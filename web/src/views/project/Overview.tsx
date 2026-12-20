@@ -204,7 +204,7 @@ function ProposalBlock({ pv }: { pv: ProjectView }) {
   const pr = pv.p.proposal || { scope: [] };
   const openUrl = pr.url || (pr.links || []).find((l) => l.kind === "live")?.url || (pr.links || [])[0]?.url;
   const save = (patch: Partial<Proposal>, msg = "Saved") =>
-    void run(() => updateProject(pv.doc.id, (p: Project) => ({ ...p, proposal: { ...p.proposal, scope: p.proposal?.scope || [], ...patch } })), msg);
+    run(() => updateProject(pv.doc.id, (p: Project) => ({ ...p, proposal: { ...p.proposal, scope: p.proposal?.scope || [], ...patch } })), msg);
   return (
     <Section title="Promised to the client" sub="The proposal they signed: price, scope and the timeline you gave them." aside={
       openUrl ? <a className="btn ghost sm" href={openUrl} target="_blank" rel="noopener noreferrer"><Icon name="link" size={16} /> Open proposal</a> : undefined

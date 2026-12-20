@@ -17,7 +17,7 @@ import { localKeyMessage } from "./core/localholders";
 import { localMirrorOut, localOp, localSubscribe, setLocalMirror } from "./localfirst";
 import { startCarryLook } from "./carry187";
 import { CARRY_FILE, acceptCarry, carriedNow, carryFor, carryOpenedOp, carryShown, dropCarry, okSid } from "./core/carry";
-import { __mirrorLoad, lock, nudge, onLiveRenewed, put, reconnect, refreshGmail, remove, saveLocalCalendar, sb, setMirrorWriter, setPkgLog, setPsKeepOpen, setPsRememberHook, unlockRemembered, unlockToken, vaultStore, sync } from "./core/vault";
+import { __mirrorLoad, heldAccount, lock, nudge, onLiveRenewed, put, reconnect, refreshGmail, remove, saveLocalCalendar, sb, setMirrorWriter, setPkgLog, setPsKeepOpen, setPsRememberHook, unlockRemembered, unlockToken, vaultStore, sync } from "./core/vault";
 import { calendarSnap, campaignStats, latestBrief, openReplies, settings, settingsData } from "./core/select";
 import { DIMX_COLORS, DIMX_FX, DIMX_SIZES, type ClientRec, type DimxItem, type DimxStyle, type Doc, type Goal, type Reply, type Settings, type TimelineItem, type Todo } from "./core/model";
 import { addTodo, saveResumeContext, approveSuggestion, awareDone, awareToList, awareUndone, suggestionToAware, suggestionToDimx, saveScreenTime, saveScreenLine, deleteTodo, dismissSuggestion, saveSettings, setReplyHandled, setTodoOrder, setWorkingOn, subtaskOp, toggleTodo, setTodoDone, setTodosDone, clearTodos, reviveTodos, buryTodos, restoreTodo, updateTodo, addMatchAddr, setMailRule, saveDraft, moveTasks, ungroupTasks, moveTaskToIdea, moveIdeaToTask, tidyMoves, setDnd, setJournal, saveTabLayout, saveRemind, savePhoneLayout } from "./core/actions";
@@ -251,6 +251,9 @@ import { startExamples } from "./examples";
 import { deleteExamples, undoExamples, renameDevice } from "./core/actions";
 import { runClientsOp, setClientsRelay } from "./core/clientsact";
 import { applyCrmFileReply, cancelCrmFileRequests, clearCrmFileTransfers, runCrmFileRequest, setCrmFileRelay } from "./core/crmfilebridge";
+import { applyKeptReply, cancelKeptRequests, relayDraft, runKeptRequest, setKeptRelay } from "./core/keptbridge";
+import { setDraftRelay } from "./core/drafts";
+import { cleanLevelTag, runAddMsg } from "./core/addtask";
 import { cleanClientsOp, cleanDeadline } from "./core/clientsop";
 import { recentPrivate } from "./core/privatenotes";
 import { cleanTzOp } from "./core/tzpeople";
@@ -500,10 +503,6 @@ function cleanTaskMove(t: Record<string, unknown>): TaskMove | null {
   if (!ids.length || !(to === "new" || cleanSecOrder([to]).length) || !Number.isFinite(index)) return null;
   return { ids, to, index: Math.max(0, Math.round(index)), ...(t.inbox === true ? { inbox: true } : {}), ...("level" in t ? { level: cleanLevelTag(t.level) } : {}) };
 }
-/** PS 1.73: a priority level tag (core/prio.ts newLevelTag), or null. */
-function cleanLevelTag(v: unknown): string | null {
-  return typeof v === "string" && /^(?:[a-z0-9]{1,24}|fixed-[234])$/.test(v) ? v : null;
-}
 function cleanPatch(p: Record<string, unknown>) {
   const o: Partial<Todo> = {};
   if (typeof p?.title === "string" && p.title.trim()) o.title = p.title.trim().slice(0, 500);
@@ -591,6 +590,8 @@ export function startPsOverlay() {
   // PS 1.74: Clients saves go to the main page as ops (core/clientsop.ts), run there on the newest copy.
   setClientsRelay((op) => psPost({ type: "looks", patch: { clientsOp: op } }));
   setCrmFileRelay(psPost);
+  setKeptRelay(psPost);   // 1.93 Grace (core/keptbridge.ts)
+  setDraftRelay(relayDraft, () => mirrorSleepAccount);   // closeout 2 (core/drafts.ts): typed drafts are acknowledged by the main page's write
   // Fitness writes go to the main page (runFitOp checks them again there).
   setMirrorWriter((w) => {
     // People on the Time zones screen (core/tzpeople.ts): their own op, run by runTzOp on the main page.
@@ -628,7 +629,7 @@ export function startPsOverlay() {
     // leaves it out, which counts as showing). Only a show wakes the sounds and plays the pop-in,
     // so new data arriving while the list is up never makes it blink.
     load(st: { unlocked: boolean; docs: Doc[]; lastSync: string | null; routineSync?: unknown; red?: boolean; primary?: boolean; second?: unknown; clive?: unknown; cal?: unknown; squad?: unknown; sqchat?: unknown; gym?: unknown; sbsq?: unknown; local?: { since: string } | null; lf?: unknown; leads?: unknown; pair?: unknown; sleepAccount?: unknown; lullSid?: unknown; carrySid?: unknown }, opening?: boolean) {
-      if (!st.unlocked) { cancelCrmFileRequests(); dropCarry(); }   // carry187: a locked list lets the offered 1.87 file go (core/carry.ts)
+      if (!st.unlocked) { cancelCrmFileRequests(); cancelKeptRequests(); dropCarry(); }   // carry187: a locked list lets the offered 1.87 file go (core/carry.ts)
       mirrorCarrySid = st.unlocked && okSid(st.carrySid) ? st.carrySid : null;   // PS 1.89 keep189 (Astra r5 7): the main page's unlock
       carryFor(mirrorCarrySid);   // an offer of another unlock is let go
       mirrorSleepAccount = st.unlocked ? sleepAccount(st.sleepAccount) : null;
@@ -671,6 +672,7 @@ export function startPsOverlay() {
     apply(m) {
       if (protonShellMessage(m as { type?: string })) return;   // PS 1.65 Proton Mail through Bridge: the unread rows, a reply's answer (core/protonmail.ts)
       if (applyCrmFileReply(m as { type?: string })) return;
+      if (applyKeptReply(m as { type?: string })) return;   // 1.93 Grace: the main page's answer to the Kept versions screen
       if (m.type === "resumeContextSaved") { window.dispatchEvent(new CustomEvent("ps-resume-context-saved", { detail: m })); return; }
       if (m.type === "routineSaved") { window.dispatchEvent(new CustomEvent("ps-routine-saved", { detail: m })); return; }
       if (m.type === "productivitySaved") { window.dispatchEvent(new CustomEvent("ps-productivity-saved", { detail: m })); return; }
@@ -781,6 +783,7 @@ export function startPsBridge() {
       if (aiDoneMessage(m as { type?: string })) return;   // an AI chat on this Mac finished: its card (src/aidone.ts, V1.53)
       if (orbitShellMessage(m as { type?: string })) return;   // PS 1.88 the Dynamic Orb: on or off and a count of chats, for its switch in Settings (src/orbit.ts)
       if (runCrmFileRequest(m as unknown as Record<string, unknown>, psPost)) return;
+      if (runKeptRequest(m as unknown as Record<string, unknown>, psPost, heldAccount)) return;   // closeout 2: drafts name the account they were typed in   // 1.93 Grace: the Tab list's Kept versions screen
       if (apiMessage(m as { type?: string })) return;   // the Task API: a checked request from PS on the Mac (src/taskapi.ts)
       if (widgetMessage(m as { type?: string })) return;   // PS 1.91 Claude widget connector: a call from the relay or this Mac (src/widgetconn.ts)
       if (notesCardMessage(m as { type?: string })) return;  // meeting notes card (src/notescard.ts)
@@ -986,7 +989,7 @@ export function startPsBridge() {
       else if (m.type === "update" && typeof m.id === "string" && m.patch && typeof m.patch === "object" && "subOp" in m.patch) {
         // a mini task change (add, tick, rename, remove, restore, order), applied to the newest copy
         const op = cleanSubOp((m.patch as { subOp?: unknown }).subOp);
-        if (op) void subtaskOp(m.id, op);
+        if (op) void subtaskOp(m.id, op).catch(() => {});   // a parent not here: nothing written (the Tab list's draft path is acknowledged, core/drafts.ts)
       }
       else if (m.type === "update" && typeof m.id === "string") void updateTodo(m.id, cleanPatch(m.patch), m.onlyIf && cleanPatch(m.onlyIf));
       else if (m.type === "remove" && typeof m.id === "string") void deleteTodo(m.id);
@@ -1021,36 +1024,8 @@ export function startPsBridge() {
         if (typeof m.tmMuted === "boolean") p.tmMuted = m.tmMuted;
         void saveSettings(p);
       }
-      else if (m.type === "add" && typeof m.title === "string" && m.title.trim()) {
-        const due = typeof m.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(m.due) ? m.due : null;
-        const repeat = m.kind === "daily" ? cleanRepeat(m.repeat, due || todayISO()) : null;
-        void addTodo({ title: m.title.trim().slice(0, 500), type: m.kind === "daily" ? "daily" : "once", due: m.kind === "daily" && !repeat ? null : due, repeat,
-          ...(m.p1 === true && canBeP1({ type: m.kind === "daily" ? "daily" : "once", repeat }) ? { p1: true } : {}),   // PS 1.83: a longer repeat too
-          ...(m.unranked === true && m.kind !== "daily" && m.p1 !== true ? { unranked: true } : {}),
-          ...(typeof m.clientId === "string" && m.clientId ? { clientId: m.clientId.slice(0, 64) } : {}),
-          ...(typeof m.notes === "string" && m.notes.trim() ? { notes: m.notes.trim().slice(0, 2000) } : {}),
-          ...(typeof m.order === "number" && Number.isFinite(m.order) ? { order: m.order } : {}),
-          ...(cleanLevelTag(m.prioGroup) && m.kind !== "daily" ? { prioGroup: cleanLevelTag(m.prioGroup) } : {}),   // PS 1.73: a typed P2 or P3 joins that level
-          // PS 1.92: a repeating task given a priority number in Add task (core/repeatp1.ts isRepeatRanked), while that switch is on.
-          ...(cleanLevelTag(m.prioGroup) && m.kind === "daily" && m.dailyRank === true && m.p1 !== true && canBeP1({ type: "daily", repeat }) ? { prioGroup: cleanLevelTag(m.prioGroup), dailyRank: true as const } : {}),
-          // G Squad: Share with G Squad (V1.43: off unless picked), and the answer to "Anonymise this task?"
-          // (core/squadanon.ts), from the Add task box.
-          ...(m.sqOn === true ? { sqOn: true } : {}), ...(typeof m.sqAnon === "boolean" ? { sqAnon: m.sqAnon } : {}),
-          // V1.55: typed while one of the developer's own lists showed: into that list's task group (core/lists.ts addGroupFor).
-          ...(typeof m.group === "string" && /^[a-z0-9]{4,24}$/.test(m.group) ? { group: m.group } : {}),
-          // PS 1.68: an estimate picked in the Add a task window (core/timeest.ts cleanEst).
-          ...(cleanEst(m.est) ? { est: cleanEst(m.est), estBy: null } : {}),
-          // PS 1.77: the island check-in interval picked in the Add a task window (core/islandprogress.ts cleanCheckEvery).
-          ...(cleanCheckEvery(m.checkEvery) !== null ? { checkEvery: cleanCheckEvery(m.checkEvery) } : {}) },
-          { id: typeof m.id === "string" && /^[0-9a-f-]{36}$/i.test(m.id) ? m.id : undefined })
-          // PS 1.65: a time typed in plain words becomes a reminder on the new task (core/nlremind.ts). PS 1.68: a reminder set up
-          // in the Add a task window wins over it (one reminder per task); it is cleaned again in core/remind.ts addDraftTaskReminder.
-          .then((id) => {
-            if (typeof id !== "string") return;
-            if (m.reminder && typeof m.reminder === "object") { void addDraftReminder(id, m.reminder); return; }
-            const r = cleanTimeRemind(m.remind); if (r) void addTimeReminder(id, r);
-          }).catch(() => {});
-      }
+      // A post from an older Tab list (this build's list hands a new task over as an acknowledged draft, core/drafts.ts).
+      else if (m.type === "add" && typeof m.title === "string" && m.title.trim()) void runAddMsg(m as unknown as Record<string, unknown>).catch(() => {});
       else if (m.type === "aware" && Array.isArray(m.list)) {
         void saveSettings({ aware: m.list.filter((a) => a && typeof a.id === "string" && typeof a.text === "string")
           .slice(0, 50).map((a) => ({ id: a.id, text: a.text.slice(0, 300), createdAt: String(a.createdAt || new Date().toISOString()) })) });
@@ -1149,7 +1124,8 @@ export function startPsBridge() {
         void unlockRemembered(m.username, m.auth, m.kek).then(() => psPost({ type: "log", text: "remembered sign in: ok" })).catch((e: unknown) => {
           const msg = e instanceof Error ? e.message : "";
           psPost({ type: "log", text: `remembered sign in failed: ${msg.slice(0, 120)}` });
-          if (/wrong username or passphrase|no vault keys/i.test(msg)) psPost({ type: "remember:forget" });
+          // 1.93 Grace: a key the quota refusal kept from being checked on the server keeps the Keychain item.
+          if (/wrong username or passphrase|no vault keys/i.test(msg) && !(e as { keepRemembered?: unknown } | null)?.keepRemembered) psPost({ type: "remember:forget" });
         });
       }
     },

@@ -879,7 +879,8 @@ let subLane: Promise<unknown> = Promise.resolve();
 export function subtaskOp(id: string, op: SubOp): Promise<void> {
   const run = async () => {
     const d = doc<Todo>(id);
-    if (!d) return;
+    // Closeout 2: a parent that is missing or not shown (a covered or locked vault) is never a success: nothing was written.
+    if (!d) throw new Error("Could not save. Try again.");
     await put<Todo>("todo", withSubOp(d.data, op, now()), { id, ws: null });   // only its mini tasks change (core/subtasks.ts)
   };
   const p = subLane.then(run, run);
