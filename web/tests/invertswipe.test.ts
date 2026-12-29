@@ -37,7 +37,7 @@ ok("every page swipe goes through it: trackpad and its release, a finger and its
 });
 ok("synced like other settings: in the settings record, and the Tab list's save is let through on the main page", () => {
   assert.match(src("core/model.ts"), /swipeInvert\?: boolean;/);
-  assert.match(src("ps.ts"), /if \(typeof p\.swipeInvert === "boolean"\) o\.swipeInvert = p\.swipeInvert;/);
+  assert.match(src("master.ts"), /if \(typeof p\.swipeInvert === "boolean"\) o\.swipeInvert = p\.swipeInvert;/);
 });
 ok("Settings: a Controls tab with the Invert swipe row on every device, and search finds it", () => {
   const g = S.GROUPS.find((x) => x.id === "controls")!;

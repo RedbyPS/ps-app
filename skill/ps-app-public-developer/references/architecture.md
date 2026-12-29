@@ -1,4 +1,4 @@
-# How PS fits together
+# How Master fits together
 
 Everything here is from the public repo (V1.58). File paths are relative to the repo root. When the code says
 something different, the code wins.
@@ -17,7 +17,7 @@ something different, the code wins.
 - **The website** (default build) is the full app in a browser, plus an installable phone web app
   (`web/todolist-mobile/`, `web/src/mobile/`) that iPhone users use today.
 - **The Mac app** shows the same page in WebKit views. The shell adds what a web page cannot do: the hold Tab
-  overlay over every app, the Dynamic Island, PS's own notification cards, Sleep mode, Sentry mode, the volume
+  overlay over every app, the Dynamic Island, Master's own notification cards, Sleep mode, Sentry mode, the volume
   mixer, screen time, the AFK timer, the network monitor, Calendar access, Remember me in the Keychain, Touch ID,
   the restart helper and the updater.
 - **The Android app** bundles the page and serves it from `https://appassets.androidplatform.net/client/` (a
@@ -59,7 +59,7 @@ Code that only makes sense in one shell checks `import.meta.env.MODE` (`"ps"` or
   (for example Campaigns and the Notebook looks).
 - Left out of the repo (README, "What is left out"): AirPods and microphone auto routing, email
   cards, replies and sending, the follow up radar, the Instantly inbox, Campaigns, the Morning brief, Numerology,
-  the PS rules, private release notes, inviting other owners, the server feeds behind them, and the owner's
+  the Master rules, private release notes, inviting other owners, the server feeds behind them, and the owner's
   release tools. Do not rebuild these and do not wire new features to them.
 
 ## Builds, profiles and features (since V1.58)
@@ -67,7 +67,7 @@ Code that only makes sense in one shell checks `import.meta.env.MODE` (`"ps"` or
 - `tools/assemble.mjs` copies core's tracked files and a layer into `.build/<name>/` and writes
   `.build/<name>/ps-build.json` (which build, the core and layer commits, the whole profile). `tools/build.mjs` builds
   inside that tree. No layer: the G Squad build with `profiles/gsquad.json`.
-- How each part reads it: web defines `__PS_BUILD__` from `ps-build.json` (`web/vite.config.ts`); the Mac app gets
+- How each part reads it: web defines `__MASTER_BUILD__` from `ps-build.json` (`web/vite.config.ts`); the Mac app gets
   `profile.json` and `ps-build.json` in its Resources (`mac/build.sh`); the phone gets `profile.json` in its assets.
   A build with no `ps-build.json` (the dev server, a plain `npm run build`, a plain `mac/build.sh`) has no profile,
   and every rule falls back to the per account answer.
@@ -96,17 +96,17 @@ locked with the squad's key. Since V1.57 the squad is invite only. Settings, G S
 - `mac/Sources/main.swift`: the app, its two web pages and the bridge. The **main page** holds the keys and does
   all saving; the **overlay page** is the Tab list and holds no keys. Messages are checked by which page sent them
   (`fromMain`, `fromOverlay`) before anything happens.
-- The page is served from PS's own scheme, `ps://app/client/`, with a strict Content-Security-Policy.
-- Keyboard: a macOS keyboard tap (`tapCreate` in `main.swift`) that only acts on Tab and PS's own shortcuts and
+- The page is served from Master's own scheme, `ps://app/client/`, with a strict Content-Security-Policy.
+- Keyboard: a macOS keyboard tap (`tapCreate` in `main.swift`) that only acts on Tab and Master's own shortcuts and
   passes every other key through; `TabHealthCore.swift`, `SecureInput.swift` (when macOS Secure Input is on the
-  tap hears nothing, and PS says so), `OpenKeysCore.swift` (custom hold keys and combos), `SafePeek.swift` and
+  tap hears nothing, and Master says so), `OpenKeysCore.swift` (custom hold keys and combos), `SafePeek.swift` and
   `SafePeekCore.swift` (one system hotkey for plain Tab while 1Password or Signal is in front), `Protected.swift`
   (spots those two apps by bundle id only), `EscAlways.swift` (three ways Esc always gets through).
 - Windows: `Island.swift`, `IslandPlace.swift`, `IslandColumn.swift` (the Dynamic Island, drawn by SwiftUI; the
-  page works out what it shows and posts it), `Toast.swift` and `Popup.swift` (PS's own cards), `SleepScreen.swift`,
+  page works out what it shows and posts it), `Toast.swift` and `Popup.swift` (Master's own cards), `SleepScreen.swift`,
   `Sentry*.swift`, `NotesCard.swift`, `Soundboard.swift`, `ScreenGuard.swift` (hidden windows shrink to 1x1).
 - System features: `ScreenTime.swift`, `Afk.swift`, `NetMonitor.swift`, `Mixer.swift` (Core Audio process taps),
-  `LocalCalendar.swift` (read only), `Headphones.swift`, `MediaGuard.swift`, `MiddleClick*.swift` (Force Touch middle click, inside PS since V1.90), `AreYouSure.swift`,
+  `LocalCalendar.swift` (read only), `Headphones.swift`, `MediaGuard.swift`, `MiddleClick*.swift` (Force Touch middle click, inside Master since V1.90), `AreYouSure.swift`,
   `TouchLock.swift`, `Remember.swift` and `KeychainQuiet.swift` (Remember me), `TaskApi*.swift` (the local AI task
   API, off by default), `AutoApprove*.swift` (off by default), `TelegramBot*.swift` (your own bot).
 - Updates: `UpdateCore.swift`, `Updater.swift`, `UpdateHandoff.swift`, `Installer.swift`. A signed note (Ed25519)
@@ -119,7 +119,7 @@ locked with the squad's key. Since V1.57 the squad is invite only. Settings, G S
 ## The bridge, page and Mac shell
 
 From the page: `window.webkit.messageHandlers.ps.postMessage(JSON.stringify({ type, ... }))`
-(`psPost` in `web/src/ps.ts`). From the shell: `window.__ps.apply(msg)` on the main page and
+(`masterPost` in `web/src/master.ts`). From the shell: `window.__ps.apply(msg)` on the main page and
 `window.__psOverlay.load(state)` on the overlay. Smaller windows have their own handler names: `afk`, `ays`
 (Are you sure), `notes`, `sb` (Supabase setup), `fu` (reminders), `guide`, `sbcard` (soundboard), `note` (cards).
 
@@ -143,7 +143,7 @@ ones its features need and answers the rest with "not available" or ignores them
 | Owner only (left out; a port skips them) | `reply:*`, `second:pick`, `mic:get`, `mic:set`, `airpodsAuto`, `airpodsAuto:get`, `nuke` |
 | Switched off for everyone (a port skips it) | `mc` (Minecraft mode, behind `MINECRAFT_ENABLED`) |
 
-The page side of each message is in `web/src/ps.ts` (the `ShellMsg` type and the `apply` handlers). Before
+The page side of each message is in `web/src/master.ts` (the `ShellMsg` type and the `apply` handlers). Before
 building on any message, read both ends: the table above is a map, not a contract.
 
 ## The bridge, page and Android shell
@@ -158,7 +158,7 @@ listener is `WebViewCompat.addWebMessageListener` for the one origin `https://ap
 
 - Mac: `Protected.swift` matches bundle ids containing `1password`, `agilebits`, `whispersystems` or `signal`. While
   one is in front the keyboard tap is off. `SafePeek.swift` registers one system hotkey (plain Tab, plus Esc while
-  the list is up) so the list can still come up without PS seeing any key typed in those apps.
+  the list is up) so the list can still come up without Master seeing any key typed in those apps.
 - Web: `web/src/core/protected.ts` `isProtectedApp` drops anything about them that ever reaches the page (Android
   package names included).
 - The per account answer: `mac/Sources/BuildRules.swift` (`tabOverProtected`, `islandOverProtected`; the owner's

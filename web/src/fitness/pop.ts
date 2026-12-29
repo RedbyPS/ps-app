@@ -1,8 +1,8 @@
-// PS Fitness as a pop up (V1.29, the developer: "a large pop up over the app with a clear Close and a Minimise button.
+// Master Fitness as a pop up (V1.29, the developer: "a large pop up over the app with a clear Close and a Minimise button.
 // Minimised it shrinks to a small floating bubble showing the live rest timer and set progress; tap it to bring
 // the pop up back"). One small state per page: closed, open or min. The phone (FitnessPop.tsx) and the Mac's Tab
 // list (FitnessButton.tsx) each draw it their own way; the bubble is FitMini.tsx.
-// "min" is remembered on this device, so a minimised workout keeps its bubble after PS restarts.
+// "min" is remembered on this device, so a minimised workout keeps its bubble after Master restarts.
 import { useSyncExternalStore } from "react";
 
 export type PopState = "closed" | "open" | "min";

@@ -183,7 +183,7 @@ struct TimerMiddle: View {
         Text(TimersCore.wStandUp).font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundColor(dim).lineLimit(1).fixedSize()
         IslandCountdown(endsAt: endsAt, size: 11.5, color: green)
       }
-      // PS 1.60: clear space for his head and raised hands, so they never reach the words.
+      // Master 1.60: clear space for his head and raised hands, so they never reach the words.
       Color.clear.frame(height: StandFaceLayout.lift)
       ZStack {
         // A soft glow that breathes behind him (still with Reduce Motion).
@@ -213,7 +213,7 @@ struct TimerMiddle: View {
   private func meetBig(_ mt: TMeet) -> some View {
     let f = DateFormatter(); f.timeStyle = .short; f.dateStyle = .none
     let when = "\(f.string(from: Date(timeIntervalSince1970: mt.start / 1000))) to \(f.string(from: Date(timeIntervalSince1970: mt.end / 1000)))"
-    let record = ScreenRecIsland.shared.meetingButtonsShown(mt)   // PS 1.90: Record Audio, Record Video and Saves to (ScreenRecMeeting.swift)
+    let record = ScreenRecIsland.shared.meetingButtonsShown(mt)   // Master 1.90: Record Audio, Record Video and Saves to (ScreenRecMeeting.swift)
     let top = HStack(spacing: 12) {
       Button { IslandTimers.shared.copyMeetingLink(mt.link) } label: {
         ZStack { Circle().fill(blue.opacity(0.22)); Image(systemName: "video.fill").font(.system(size: 13, weight: .bold)).foregroundColor(blue) }
@@ -248,13 +248,13 @@ struct TimerMiddle: View {
 enum IslandTimerLayout {
   /// The open island's body for an opened meeting (below the notch, or the whole pill).
   static let bigBody: CGFloat = 62
-  /// PS 1.90: 122 while Record Audio, Record Video and the Saves to line show (ScreenRecMeeting.swift), else today's 62.
+  /// Master 1.90: 122 while Record Audio, Record Video and the Saves to line show (ScreenRecMeeting.swift), else today's 62.
   static func bigBody(record: Bool) -> CGFloat { SRMeetingLayout.bigH(record: record) }
   static let bubbleH: CGFloat = BubbleFit.h, bubbleGap: CGFloat = BubbleFit.gap
   /// V1.59 the stand-up's Face ID look: narrower and taller than the open island, rounder, the man big in the middle.
   /// faceH is the whole pill, faceBody the part below the notch.
   static let faceW: CGFloat = StandFaceLayout.faceW, faceRadius: CGFloat = StandFaceLayout.radius, faceMan: CGFloat = StandFaceLayout.man
-  /// PS 1.60 (item 25): taller, worked out from its parts (StandFaceLayout in IslandBlobCore.swift) so the figure sits clearly below the words.
+  /// Master 1.60 (item 25): taller, worked out from its parts (StandFaceLayout in IslandBlobCore.swift) so the figure sits clearly below the words.
   static let faceH: CGFloat = StandFaceLayout.height(pill: true), faceBody: CGFloat = StandFaceLayout.height(pill: false)
 }
 
@@ -291,7 +291,7 @@ final class IslandTimers {
   /// When the middle last changed: the green tick and the little man animate from here.
   private(set) var changedAt = Date()
 
-  /// V1.59: the first stand-up's question was put up since PS started (the page's own "seen" may still be on its way).
+  /// V1.59: the first stand-up's question was put up since Master started (the page's own "seen" may still be on its way).
   private var askedStand = false
   /// See settings on the question: the Tab list shows with Settings open on Stand-up reminders (main.swift).
   var onStandSettings: (() -> Void)?
@@ -448,7 +448,7 @@ final class IslandTimers {
     }
   }
 
-  // ---------- PS 1.66: "Hide this meeting" (a right click on the meeting bubble, or on its row in the open island) ----------
+  // ---------- Master 1.66: "Hide this meeting" (a right click on the meeting bubble, or on its row in the open island) ----------
   // That meeting only goes from the island, on this Mac, until it ends; the next meeting shows as usual. Kept with its end
   // time (ms since 1970), so a restart keeps it and old ones fall away by themselves.
   private var raw = TimersIn()
@@ -463,7 +463,7 @@ final class IslandTimers {
     hiddenMeets = hiddenMeets.filter { $0.value > now }
     hiddenMeets[mt.id] = max(mt.end, now + 60_000)
     if !test { UserDefaults.standard.set(hiddenMeets, forKey: IslandTimers.hiddenKey) }
-    psLog("PS island: a meeting hidden from the island")
+    masterLog("Master island: a meeting hidden from the island")
     if model.meetOpen?.id == mt.id { closeMeet() }
     update(raw, islandOn: islandOn)
   }

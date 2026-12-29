@@ -1,4 +1,4 @@
-// Minecraft mode, the torch: the parts with no React and no PS bridge, so tests/torch.test.ts can run
+// Minecraft mode, the torch: the parts with no React and no Master bridge, so tests/torch.test.ts can run
 // them in node. The colours, the custom colour picker's maths, what is remembered, and the shell's state
 // message cleaned. Nothing here goes online or into the vault: the last colour lives on this device only.
 
@@ -71,7 +71,7 @@ export function savePrefs(store: Store | null | undefined, p: TorchPrefs) {
   try { store?.setItem(PREFS_KEY, JSON.stringify(cleanPrefs(p))); } catch { /* private window, full disk: the choice just is not kept */ }
 }
 
-/** What to send PS for the picked colour: the colour, and whether to raise the brightness. */
+/** What to send Master for the picked colour: the colour, and whether to raise the brightness. */
 export function lightFor(p: TorchPrefs): { color: string; bright: boolean } {
   const preset = TORCH_PRESETS.find((x) => x.id === p.pick);
   if (preset) return { color: preset.color, bright: p.bright && preset.bright };

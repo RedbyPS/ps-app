@@ -13,7 +13,7 @@ func meet(_ title: String, in ms: Double, len: Double = 1_800_000, blob: Bool = 
 let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
 
 let wMid0 = BlobFit.words(.meet(mode: "soon", m: meet("Weekly sync", in: 600_000)), now: T)!
-// ---------- readable at a glance (PS 1.61: "the meeting time is TINY") ----------
+// ---------- readable at a glance (Master 1.61: "the meeting time is TINY") ----------
 for h in [30.0, 31, 32, 34, 37, 40, 48] {
   let w = BlobFit.words(.meet(mode: "soon", m: meet("Weekly sync with the team", in: 600_000)), now: T)!
   let l = BlobFit.layout(height: CGFloat(h), words: w, measure: fake)

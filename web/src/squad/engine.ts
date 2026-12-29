@@ -1,10 +1,10 @@
-// G Squad (V1.40) on the page that holds the vault (PS's main page on the Mac, the phone app's page). The Tab list
+// G Squad (V1.40) on the page that holds the vault (Master's main page on the Mac, the phone app's page). The Tab list
 // holds no keys; it gets squadView() inside the state it already receives and sends its buttons back as a
 // `squadOp` (squad/view.ts). Nothing here blocks: every hub call is async with a 20 s limit, all off the native
 // main thread (this is the web page's own event loop).
 //
 // Egress (the hub is on Supabase's free plan): only changes are read and written.
-//   working status  a beat every 3 minutes while PS runs (Working status switched on), answer about 60 bytes;
+//   working status  a beat every 3 minutes while Master runs (Working status switched on), answer about 60 bytes;
 //                   it also says how many are working, hand overs waiting and the key gen, so the button needs nothing more
 //   the pop-up      one pull when it opens, then every 20 s while it stays open, each pull only rows changed since the last
 //   your tasks      4 s after a change, only the tasks whose sealed copy changed (fingerprint), in batches of 100
@@ -35,7 +35,7 @@ import { aiError, listAis, registerAiCode, unlinkAi } from "./devlink";
 import { cleanSeenRows, openPresence, sealPresence } from "../core/squadpresence";
 import { gymScreen, onGymScreen } from "./presence";
 import type { FitWorkout } from "../core/fitness";
-import { lpClear, lpInterval } from "../core/lowpower.ts";   // PS 1.65 Low power mode: these timers stop while asleep
+import { lpClear, lpInterval } from "../core/lowpower.ts";   // Master 1.65 Low power mode: these timers stop while asleep
 export { dirCardMessage };
 
 const BEAT_MS = 3 * 60_000, OPEN_PULL_MS = 20_000, PEEK_MS = 60_000, PUSH_DELAY_MS = 4_000;
@@ -51,7 +51,7 @@ let hands = new Map<string, HandView>();
 let since: Since | null = null;
 let have: Map<string, string> | null = null;   // your copies on the hub: squad task id to fingerprint
 let open = false, countAt = 0, pushTimer: number | undefined, pullTimer: number | undefined, beatTimer: number | undefined;
-// PS 1.64 members list: each member's last beat and last gym time (opened), from the hub's change only `seen` list.
+// Master 1.64 members list: each member's last beat and last gym time (opened), from the hub's change only `seen` list.
 // `seenKnown` stays false while the hub does not send that list (an older hub): then "Online" comes from `working`.
 let seen = new Map<string, { at: string | null; gym: string | null }>();
 let seenKnown = false, gymSent = false, extraBeatAt = 0;
@@ -91,8 +91,8 @@ function set(p: Partial<SquadView>) { view = { ...view, ...p }; emit(); }
 function p1All(): P1Row[] {
   return feature(P1_FEATURE) && rec ? p1Rows([...tasks.values()], { me: rec.memberId, live: new Set([...members.values()].filter((m) => !m.left).map((m) => m.id)), now: Date.now() }) : [];
 }
-// PS 1.68 Squad Priority 1 board (core/squadp1board.ts): how each P1 this PS saw ended, kept on this device only (never synced,
-// never sent). The hub keeps a done copy for a day, so the hit rate and streak count from the day this PS started counting.
+// Master 1.68 Squad Priority 1 board (core/squadp1board.ts): how each P1 this Master saw ended, kept on this device only (never synced,
+// never sent). The hub keeps a done copy for a day, so the hit rate and streak count from the day this Master started counting.
 const P1_LOG_STORE = "ps-gsquad-p1-log";
 let p1Log: P1Log | null | undefined;
 function readP1Log(): P1Log | null {
@@ -125,7 +125,7 @@ function rebuild() {
   observeNow();
   const list = [...members.values()].filter((m) => !m.left).sort((a, b) => Number(b.me) - Number(a.me) || Number(b.working) - Number(a.working) || a.name.localeCompare(b.name))
       .map((m) => {
-        // PS 1.64: your own row follows this device (your switch, your Fitness screen); the others' come from the hub.
+        // Master 1.64: your own row follows this device (your switch, your Fitness screen); the others' come from the hub.
         const p = m.me ? { at: shareOn(share(), "working") ? new Date().toISOString() : null, gym: gymNow() ? new Date().toISOString() : null } : seen.get(m.id);
         const shares = m.me ? shareOn(share(), "working") : !seenKnown || !!p?.at || m.working;
         return { id: m.id, name: m.name, me: m.me, creator: m.creator, working: m.working, seen: p?.at ?? null, gym: p?.gym ?? null, known: m.me || seenKnown, shares };
@@ -225,7 +225,7 @@ function onPulse(p: Pulse) {
   autoPulse(p.k);   // V1.49: someone is waiting for the squad key, and you hold it
   if (rec && (p.rk || p.g > currentKey(rec).gen)) void pull();   // a new key or a re-key: the full state once
 }
-/** PS 1.64: this person is at the gym right now on this device (Fitness open, or a workout running). */
+/** Master 1.64: this person is at the gym right now on this device (Fitness open, or a workout running). */
 function gymNow(): boolean { return shareOn(share(), "fitness") && (gymScreen() || workoutOpen()); }   // only while you share Fitness
 /** A workout started in the last 6 hours and not finished (the same rule as fitness/store.ts), from the vault as it is. */
 function workoutOpen(): boolean {
@@ -244,7 +244,7 @@ async function beat() {
   try {
     const opts = share();
     if (shareOn(opts, "working")) {
-      // PS 1.64: the gym rides along, sealed with the squad key, only while it is on (and once more to clear it), so a
+      // Master 1.64: the gym rides along, sealed with the squad key, only while it is on (and once more to clear it), so a
       // second device of yours that is not at the gym never overwrites the one that is.
       const gym = gymNow();
       const extra = gym ? await sealPresence(rec, new Date().toISOString()) : gymSent ? { st: "", sg: 0 } : null;
@@ -254,7 +254,7 @@ async function beat() {
     else if (Date.now() - countAt >= PEEK_MS) onPulse(await api.count());   // switched off: no beat at all, only the count
   } catch (e) { gone(e); }
 }
-/** PS 1.64: the gym started or stopped on this device: tell the squad now (a beat), not at the next 3 minute one.
+/** Master 1.64: the gym started or stopped on this device: tell the squad now (a beat), not at the next 3 minute one.
  *  At most one extra beat every 20 seconds. */
 function gymChanged() {
   if (!rec || !shareOn(share(), "working")) return;
@@ -263,7 +263,7 @@ function gymChanged() {
   const wait = Math.max(0, extraBeatAt + 20_000 - Date.now());
   window.setTimeout(() => { if (gymNow() !== gymSent) { extraBeatAt = Date.now(); void beat(); } }, wait);
 }
-/** PS 1.64: "working" switched off: the hub forgets your last beat (and gym), so nobody sees a stale "Last seen".
+/** Master 1.64: "working" switched off: the hub forgets your last beat (and gym), so nobody sees a stale "Last seen".
  *  Once per switch; the hub before 1.64 does not know the step, which is fine (it is only skipped). */
 async function away() {
   if (!rec || !api || !navigator.onLine) return;
@@ -274,7 +274,7 @@ function restartBeat() {
   if (beatTimer !== undefined) lpClear(beatTimer);
   beatTimer = undefined;
   if (!rec) return;
-  // PS 1.64: "working" is off and the hub was never told on this device: clear the last beat once (members list).
+  // Master 1.64: "working" is off and the hub was never told on this device: clear the last beat once (members list).
   if (!shareOn(share(), "working")) { let sent: string | null = null; try { sent = localStorage.getItem(AWAY_KEY); } catch { /* storage off */ } if (sent !== rec.memberId) void away(); }
   beatTimer = lpInterval("gsquad", () => void beat(), BEAT_MS);
   void beat();
@@ -302,7 +302,7 @@ async function pull() {
     for (const m of p.members) rawMembers.set(m.id, m);
     const working = new Set(p.working);
     for (const m of rawMembers.values()) {
-      // V1.49: someone who joined but has no card yet is not in yet (their PS is still getting the squad key).
+      // V1.49: someone who joined but has no card yet is not in yet (their Master is still getting the squad key).
       if (!m.left_at && !hasCard(m) && m.id !== rec.memberId) { members.delete(m.id); continue; }
       members.set(m.id, await memberView(rec, m, p.squad.created_by, working));
     }
@@ -314,7 +314,7 @@ async function pull() {
       const v = await handView(rec, h);
       if (v && v.state === "open") hands.set(h.id, v); else if (v && hands.has(h.id)) hands.set(h.id, v); else if (!v) hands.delete(h.id);
     }
-    // PS 1.64: last beats and gym times that changed (the first pull: everyone seen in the last 14 days).
+    // Master 1.64: last beats and gym times that changed (the first pull: everyone seen in the last 14 days).
     if (Array.isArray(p.seen)) {
       seenKnown = true;
       for (const r of cleanSeenRows(p.seen)) {
@@ -351,9 +351,9 @@ function setOpen(on: boolean) {
   autoOpen(on);
   if (!on) { set({ loaded: false }); return; }
   void pull();
-  pullTimer = lpInterval("gsquad", () => { if (document.visibilityState !== "hidden" || PS_PAGE) void pull(); }, OPEN_PULL_MS);
+  pullTimer = lpInterval("gsquad", () => { if (document.visibilityState !== "hidden" || MASTER_PAGE) void pull(); }, OPEN_PULL_MS);
 }
-const PS_PAGE = import.meta.env?.MODE === "ps";   // PS's main page is never on screen, yet it is the one that runs this
+const MASTER_PAGE = import.meta.env?.MODE === "ps";   // Master's main page is never on screen, yet it is the one that runs this
 
 // ---------- your shared tasks: change only, through the gate (V1.43: the Tasks switch AND Share with G Squad) ----------
 function schedulePush() {
@@ -370,7 +370,7 @@ async function push() {
     const s = vaultStore.get();
     const todos = docs<Todo>("todo").filter((d) => d.ws === null);
     const clients = docs<ClientRec>("client").map((d) => d.data);
-    // PS 1.63: with the squad-p1 feature off, the Priority 1 piece is off too (the gate then refuses it before the key is touched).
+    // Master 1.63: with the squad-p1 feature off, the Priority 1 piece is off too (the gate then refuses it before the key is touched).
     const st = settingsData(s);
     const gated = feature(P1_FEATURE) ? st : { ...st, squadShare: { ...cleanShareOpts(st.squadShare), p1: false } };
     const plan = await planTaskSync({ todos, settings: gated, clients, squad: rec.squadId, member: rec.memberId, secret: rec.secret, key: currentKey(rec), have });
@@ -426,7 +426,7 @@ export async function runSquadOp(o: SquadOp): Promise<void> {
         await aiRefresh();
         return;
       }
-      // V1.47 (the developer, 10 Nov 2026): one squad, The G Squad. Nobody makes a new squad from PS any more; the op is still
+      // V1.47 (the developer, 10 Nov 2026): one squad, The G Squad. Nobody makes a new squad from Master any more; the op is still
       // read (an older Tab list may send it) and does nothing. The hub and every existing squad stay as they are.
       case "create": return;
       case "join": {
@@ -445,7 +445,7 @@ export async function runSquadOp(o: SquadOp): Promise<void> {
         set({ link: { url: inv.link, expiresAt: inv.expiresAt }, busy: null });
         return;
       }
-      case "leave": return;   // PS 1.68 one squad for everyone: nobody leaves The G Squad (an older Tab list may still send it)
+      case "leave": return;   // Master 1.68 one squad for everyone: nobody leaves The G Squad (an older Tab list may still send it)
       case "renameSquad": {
         if (!rec || !api || !view.creator) return;   // the admin only (the hub checks it too)
         set({ busy: "Renaming", error: null });
@@ -462,7 +462,7 @@ export async function runSquadOp(o: SquadOp): Promise<void> {
         const mine = members.get(rec.memberId);
         if (mine) { members.set(rec.memberId, { ...mine, name: rec.me }); rebuild(); }
         set({ busy: null, meName: rec.me });
-        // V1.49: no name at sign up, so the first name you give the squad also greets you around PS.
+        // V1.49: no name at sign up, so the first name you give the squad also greets you around Master.
         if (!(settings().ownerName || "").trim()) void saveSettings({ ownerName: rec.me }).catch(() => {});
         void pull();
         return;
@@ -579,7 +579,7 @@ export async function acceptFriendLink(name = ""): Promise<FriendResult> {
   if (!link) return { state: "none" };
   const st = vaultStore.get();
   const userId = st.userId;
-  if (!userId || !ownsVault(st, userId)) return { state: "error", message: "Open Vogel first." };
+  if (!userId || !ownsVault(st, userId)) return { state: "error", message: "Open Master first." };
   startSquad();
   readRec();
   const me = myName(name);
@@ -608,7 +608,7 @@ export async function acceptFriendLink(name = ""): Promise<FriendResult> {
 
 // ---------- start (once, on the page that holds the vault) ----------
 let started = false;
-/** Main page of PS (Mac) and the phone app only: the website never talks to the hub. */
+/** Main page of Master (Mac) and the phone app only: the website never talks to the hub. */
 export function startSquad(post: ((m: object) => void) | null = null) {
   if (started) return;
   started = true;
@@ -630,10 +630,10 @@ export function startSquad(post: ((m: object) => void) | null = null) {
       if (sig !== lastTodos) { lastTodos = sig; schedulePush(); }
     }
   });
-  // PS 1.63 Priority 1 (squad/p1engine.ts): the 24 hour clock on your own P1 tasks, the side panel's data, the missed task cards.
+  // Master 1.63 Priority 1 (squad/p1engine.ts): the 24 hour clock on your own P1 tasks, the side panel's data, the missed task cards.
   startP1({ post, rec: () => rec, view: () => view, p1All, tick: p1Tick, onPulled: (f) => { hooks.add({ pulled: f }); }, pull: () => void pull(), push: () => schedulePush(), isOpen: () => open });
   window.addEventListener("online", () => { void beat(); if (open) void pull(); schedulePush(); });
-  // PS 1.64: Fitness opened or closed on this device, or a workout started or ended (it is in the vault).
+  // Master 1.64: Fitness opened or closed on this device, or a workout started or ended (it is in the vault).
   onGymScreen(gymChanged);
   let wasWorkout = false;
   vaultStore.subscribe(() => { const w = workoutOpen(); if (w !== wasWorkout) { wasWorkout = w; gymChanged(); } });

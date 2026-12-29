@@ -5,22 +5,22 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; font-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Start animation</title>
 <!--
-  PS Cake (21 Nov 2026): the boot animation (every start: 1 Night drive, 2 Harbor lights, 3 City swarm) and the logo
-  reveal (card 4, the old white PS icon turns into the knight globe). Ported from the approved demo page (its Mac view
+  Master Cake (21 Nov 2026): the boot animation (every start: 1 Night drive, 2 Harbor lights, 3 City swarm) and the logo
+  reveal (card 4, the old white Master icon turns into the knight globe). Ported from the approved demo page (its Mac view
   at 1710 x 1112, a 15 inch MacBook Air) one to one: the same art, the same keyframes and timings. The stage is drawn at
   1710 x 1112 and scaled to cover the island's screen (scale 1 on that screen).
   What changed from the demo:
-  - No island and no menu bar are drawn here: PS's REAL island and menu bar float above this window (Sources/Cake.swift).
+  - No island and no menu bar are drawn here: Master's REAL island and menu bar float above this window (Sources/Cake.swift).
     The neon outline is built round the real island's place, and the Mac grows the real island out of it.
   - No sign in card: signed out, the Mac's own Sign in window rises in as the scene fades.
   - The release name and running version come from the app.
-  - The scene ends by fading away once its fixed length is over and PS is ready.
+  - The scene ends by fading away once its fixed length is over and Master is ready.
   The page never plays a sound. Only transform and opacity move.
   The Mac calls window.__cake.play(o) / land(a) / skip(); the page answers {type:"ready"}, {type:"built"} (the neon island
-  is built: is PS ready?), {type:"exit"} (the fade starts), {type:"done"} and {type:"click"}.
-  PS 1.74 (the developer, 22 Nov 2026: it built the island at the top centre although his island was moved): just before it
+  is built: is Master ready?), {type:"exit"} (the fade starts), {type:"done"} and {type:"click"}.
+  Master 1.74 (the developer, 22 Nov 2026: it built the island at the top centre although his island was moved): just before it
   builds, the page asks {type:"aim"} and the Mac answers aimed({target, notch, from}) with the island's place as of then
-  (an old Mac that never answers: the place from play() is kept, after a short wait). When PS is ready, land(a) says where the
+  (an old Mac that never answers: the place from play() is kept, after a short wait). When Master is ready, land(a) says where the
   real island is: the outline glides onto it if it is somewhere else. Pieces fly in from the side facing the island
   (from: x -1 from the left to 1 from the right, y 1 from below, -1 from above: Sources/IslandStartCore.swift approach).
 -->
@@ -112,7 +112,7 @@ body{opacity:0}
 .bB .b-l{opacity:0}
 .b-l{white-space:pre}
 .b-sub{left:0;right:0;top:calc(var(--ky) + var(--kf) * .6);text-align:center;font:calc(var(--kf) * .17)/1 Menlo,monospace;letter-spacing:.42em;padding-left:.42em;color:#7fe9ff;text-shadow:0 0 8px rgba(60,230,255,.6);opacity:0;z-index:6}
-/* the island being built (round PS's real island: the notch shape at the top edge, a pill when it is moved) */
+/* the island being built (round Master's real island: the notch shape at the top edge, a pill when it is moved) */
 .nisl{position:absolute;border-radius:0 0 21px 21px;border:2px solid #ff5cae;box-shadow:0 0 10px 2px rgba(255,79,163,.85),0 0 28px 6px rgba(150,80,255,.45),inset 0 0 8px rgba(255,79,163,.7);opacity:0;will-change:transform,opacity}
 .nisl.cy{border-color:#5fe6ff;box-shadow:0 0 10px 2px rgba(60,230,255,.85),0 0 28px 6px rgba(150,80,255,.45),inset 0 0 8px rgba(60,230,255,.6)}
 .pill .nisl{border-radius:999px}
@@ -190,7 +190,7 @@ const stage = $('#stage'), win = $('#win'), host = $('#host'), fxL = $('#fx'), c
 const post = o => { try { window.webkit.messageHandlers.cake.postMessage(JSON.stringify(o)); } catch (e) {} };
 const SW = 1710, SH = 1112;   // the demo's Mac screen, the size everything is laid out for
 let K = 1, OX = 0, OY = 0, runId = 0, CUR = 1, MODE = 'boot', RM = false;
-let HEAD = 'PS', VER = 'PS', ISL = { x: 757, y: 0, w: 196, h: 34 }, NOTCH = true, SHOWN = true, FROM = { x: 0, y: 1 };
+let HEAD = 'Master', VER = 'Master', ISL = { x: 757, y: 0, w: 196, h: 34 }, NOTCH = true, SHOWN = true, FROM = { x: 0, y: 1 };
 
 // Animation helpers: transform and opacity only. Waits run on the animation clock, so a skip cancels them.
 const A = (el, kf, d, o = {}) => el.animate(kf, { duration: d, easing: o.e || E.out, delay: o.delay || 0, fill: 'both' });
@@ -207,7 +207,7 @@ function box(el) {
 /* The real island's place, in stage coordinates. */
 function islBox() { const { x, y, w, h } = ISL; return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 }; }
 function toStage(t) { return t && t.w > 0 ? { x: (t.x - OX) / K, y: (t.y - OY) / K, w: t.w / K, h: t.h / K } : null; }
-/* PS 1.74: the side the pieces come in from (Sources/IslandStartCore.swift approach), checked. */
+/* Master 1.74: the side the pieces come in from (Sources/IslandStartCore.swift approach), checked. */
 function cleanFrom(f) {
   const n = v => (typeof v === 'number' && isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
   return f && typeof f === 'object' ? { x: n(f.x), y: n(f.y) < 0 ? -1 : 1 } : { x: 0, y: 1 };
@@ -278,7 +278,7 @@ function sparks(x, y, n, seed, delay = 0, spread = 1) {
 const outlineBox = I => ({ x: I.x - 3, y: I.y - 3, w: I.w + 6, h: I.h + 6 });
 function islRing(I = islBox()) { const e = mk('isl-ring'); place(e, I.x - 3, I.y - 3, I.w + 6, I.h + 6); return e; }
 
-/* The neon island is built: is PS ready? The Mac answers land({real, target, signIn}) at once when it is, else when it
+/* The neon island is built: is Master ready? The Mac answers land({real, target, signIn}) at once when it is, else when it
    gets ready; meanwhile the outline glows gently and the drive slows (the calm loop). Never slower or faster than that. */
 let landRes = null;
 function land(a) { if (landRes) { const r = landRes; landRes = null; r(a || {}); } }
@@ -291,14 +291,14 @@ function askLand(outs) {
     post({ type: 'built' });
   });
 }
-// Shared ending: the neon outline flickers on like a sign, then (PS ready) a glow settles into the real island, which the
+// Shared ending: the neon outline flickers on like a sign, then (Master ready) a glow settles into the real island, which the
 // Mac grows out of it, with a neon edge round it.
 async function finishIsland(outs) {
   outs.forEach(o => A(o, [{ opacity: .35 }, { opacity: 1, offset: .12 }, { opacity: .15, offset: .24 }, { opacity: 1, offset: .4 }, { opacity: .3, offset: .52 }, { opacity: 1, offset: .7 }, { opacity: 1 }], 620, { e: 'linear' }));
   await wait(620);
   const a = await askLand(outs);
   const t = toStage(a.target), I = t ? { ...t, cx: t.x + t.w / 2, cy: t.y + t.h / 2 } : islBox();
-  // PS 1.74: the real island is somewhere else than the outline (it was moved, or its size changed): the outline glides onto it.
+  // Master 1.74: the real island is somewhere else than the outline (it was moved, or its size changed): the outline glides onto it.
   if (t && apart(t, ISL)) {
     const O0 = outlineBox(ISL), O1 = outlineBox(t);
     const to = `translate(${(O1.x - O0.x).toFixed(1)}px,${(O1.y - O0.y).toFixed(1)}px) scale(${(O1.w / O0.w).toFixed(4)},${(O1.h / O0.h).toFixed(4)})`;
@@ -435,7 +435,7 @@ async function run2(rm) {
   const aim = reaim();
   await wait(1200);
   await aim;
-  // four neon pieces fly in from the night and weld into the island, from the side facing it (PS 1.74: an island at an
+  // four neon pieces fly in from the night and weld into the island, from the side facing it (Master 1.74: an island at an
   // edge or at the bottom takes its pieces from the screen's inside, never from beyond the edge)
   const I = islBox(), O = outlineBox(I), k = 1;
   const Q = approachPieces([['inset(-30px 50% 50% -30px)', -520, -40, -120, ''], ['inset(-30px -30px 50% 50%)', 520, -30, 140, ' cy'], ['inset(50% 50% -30px -30px)', -460, 380, 80, ' cy'], ['inset(50% -30px -30px 50%)', 480, 420, -110, '']]);
@@ -563,7 +563,7 @@ async function run4(rm) {
   // the island strikes the old icon twice: it jolts and cracks (the bolts leave the real island's lower edge)
   const I = islBox(), O = box(old);
   const strike = k => {
-    // from the island's edge facing the icon (PS 1.74: an island in the lower half strikes up at its lower edge)
+    // from the island's edge facing the icon (Master 1.74: an island in the lower half strikes up at its lower edge)
     const b = FROM.y < 0 ? bolt(I.cx, I.y + 2, O.cx + (k ? 22 : -14), O.y + O.h * .9, 90 + k) : bolt(I.cx, I.y + I.h - 2, O.cx + (k ? 22 : -14), O.y + O.h * .1, 90 + k);
     A(b, [{ opacity: 0 }, { opacity: 1, offset: .1 }, { opacity: .2, offset: .3 }, { opacity: 1, offset: .45 }, { opacity: 0 }], 440, { e: 'linear' });
     A(old, [{ transform: 'none' }, { transform: 'translate(-5px,2px) rotate(-1.6deg)' }, { transform: 'translate(4px,-1px) rotate(1.1deg)' }, { transform: 'none' }], 280, { delay: 60, e: 'linear' });
@@ -624,8 +624,8 @@ async function play(o) {
   MODE = o.mode === 'reveal' ? 'reveal' : 'boot';
   CUR = MODE === 'reveal' ? 4 : ([1, 2, 3].includes(+o.scene) ? +o.scene : 1);
   RM = !!o.reduce;
-  HEAD = (typeof o.headline === 'string' && o.headline.trim()) ? o.headline.trim().slice(0, 20) : 'PS';
-  VER = typeof o.ver === 'string' && o.ver ? o.ver.slice(0, 16) : 'PS';
+  HEAD = (typeof o.headline === 'string' && o.headline.trim()) ? o.headline.trim().slice(0, 20) : 'Master';
+  VER = typeof o.ver === 'string' && o.ver ? o.ver.slice(0, 16) : 'Master';
   fit();
   SHOWN = !!o.shown || MODE === 'boot';
   const t = toStage(o.target);

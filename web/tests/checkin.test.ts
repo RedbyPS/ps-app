@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/checkin.test.ts
-// PS 1.87 progress check-in history (src/core/checkin.ts): last time, quickest and average from the Time spent finishes, every
+// Master 1.87 progress check-in history (src/core/checkin.ts): last time, quickest and average from the Time spent finishes, every
 // line hidden without data, and how it reaches the island (core/islandprogress.ts, core/islandwork.ts, src/island.ts).
 // Fictional tasks only. No vault, no clock of its own.
 import assert from "node:assert/strict";
@@ -54,7 +54,7 @@ ok("the same name on another task counts; a similar but different name never doe
   assert.deepEqual(C.taskTimes(d, "t1", "Write the pitch deck"), { last: 40, quick: 30, avg: 35, n: 2 });
 });
 
-// PS 1.88 (review finding 9): titles in other scripts
+// Master 1.88 (review finding 9): titles in other scripts
 ok("another task in another language is never taken for this one (both used to read as \"1\")", () => {
   const d = done([{ id: "letter", n: "Письмо 1", m: 33, at: T0 }]);
   assert.deepEqual(C.taskTimes(d, "train", "Тренировка 1"), C.NO_TIMES);

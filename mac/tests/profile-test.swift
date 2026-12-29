@@ -1,12 +1,12 @@
 // Offline test for Sources/Profile.swift and Sources/Features.swift (V1.58, multiple developers): the profile file, the
-// 1Password and Signal rules (PS 1.71: per BUILD, the G Squad build on for every account, the developer's build off for every
+// 1Password and Signal rules (Master 1.71: per BUILD, the G Squad build on for every account, the developer's build off for every
 // account, the per account answer only for a build that says nothing), the registry and Features.on's answers.
 // No app, no self test: tests/profile-test.sh compiles these two files with this one.
 import Foundation
 
 var fails = 0, count = 0
 func check(_ name: String, _ ok: Bool, _ info: String = "") { count += 1; print("\(name)=\(ok ? "ok" : "FAIL")\(info.isEmpty || ok ? "" : " (\(info))")"); if !ok { fails += 1 } }
-func psLog(_ s: String) {}
+func masterLog(_ s: String) {}
 func json(_ s: String) -> Any { try! JSONSerialization.jsonObject(with: s.data(using: .utf8)!) }
 
 let gsquadJSON = CommandLine.arguments.count > 1 ? try! String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8) : ""
@@ -28,7 +28,7 @@ check("display-falls-back", Profile.from(json(#"{"schema":1,"name":"jan","channe
 check("no-file-nil", Profile.load(URL(fileURLWithPath: "/nonexistent/profile.json")) == nil)
 check("ids", Profile.isFeatureId("island-menu-strip") && !Profile.isFeatureId("Island") && !Profile.isFeatureId("a--b") && !Profile.isFeatureId("-a") && !Profile.isFeatureId("a-"))
 
-// MARK: the 1Password and Signal rules, per BUILD (PS 1.71, the developer: two rules per build, never one shared switch)
+// MARK: the 1Password and Signal rules, per BUILD (Master 1.71, the developer: two rules per build, never one shared switch)
 // The layer's rules alone (Resources/build-rules.json, written by build.sh for a private tree such as the developer's).
 let redLayer = Profile.rulesFrom(json(#"{"tabOverProtectedApps":false,"islandOverProtectedApps":false}"#))
 check("layer-rules-read", redLayer == ["tabOverProtectedApps": false, "islandOverProtectedApps": false])
@@ -160,7 +160,7 @@ check("native-reads-activity-runtime-from-bundle", Features.runtimeAllowed(monit
 check("native-activity-cache-respects-bundle", Features.handle("features", ["on": [monitorID: true, "island-moments": true]])
   && Features.on(monitorID) == monitorRuntimeAllowed && Features.on("island-moments"))
 
-// BuildRules.fromProfile (protected-158's place, fed from the build: PS 1.71, the build decides when it says)
+// BuildRules.fromProfile (protected-158's place, fed from the build: Master 1.71, the build decides when it says)
 let pub = BuildRules.rules(red: false), redAcct = BuildRules.rules(red: true)
 let allOn = BuildRules.Rules(tabOverProtected: true, islandOverProtected: true)
 let allOff = BuildRules.Rules(tabOverProtected: false, islandOverProtected: false)

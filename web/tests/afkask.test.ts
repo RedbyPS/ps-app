@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/afkask.test.ts
-// The AFK timer asks once (src/core/afkask.ts, PS 1.66): the words, when it is due, what an answer saves, and that the island state
+// The AFK timer asks once (src/core/afkask.ts, Master 1.66): the words, when it is due, what an answer saves, and that the island state
 // carries the words only while it is due. FICTIONAL data only.
 import assert from "node:assert/strict";
 const A = await import("../src/core/afkask.ts");

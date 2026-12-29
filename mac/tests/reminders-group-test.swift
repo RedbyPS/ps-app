@@ -1,6 +1,6 @@
-// tests/reminders-group-test.sh: PS 1.90, Priority 1 alarms due at the same moment share one Mac card, as the phone rings them as one
+// tests/reminders-group-test.sh: Master 1.90, Priority 1 alarms due at the same moment share one Mac card, as the phone rings them as one
 // (Sources/RemMath.swift groupable, groupKey, arrange, groupAcks, reconcile), plus source reads of the real wiring in
-// Sources/Reminders.swift. Fictional fixtures only (no real task names), no window, no sound, PS never started, nothing of the developer's read.
+// Sources/Reminders.swift. Fictional fixtures only (no real task names), no window, no sound, Master never started, nothing of the developer's read.
 import Foundation
 setvbuf(stdout, nil, _IONBF, 0)
 var n = 0, bad = 0

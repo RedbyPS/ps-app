@@ -1,10 +1,10 @@
-// The top right's icons (PS 1.70, the developer 19 Nov 2026: "one clear icon each that makes sense"). One set, 24 by 24 and
+// The top right's icons (Master 1.70, the developer 19 Nov 2026: "one clear icon each that makes sense"). One set, 24 by 24 and
 // stroked, used by the menu's rows (views/TopMenu.tsx) and by the buttons themselves, so a button added back on its own
 // in Edit mode looks like its row.
 import type { ReactNode } from "react";
 import type { TopMenuId } from "../core/topmenu";
 
-/** PS 1.72: The G Squad left the menu (its own button beside it, Jan) and keeps the icon its row had. */
+/** Master 1.72: The G Squad left the menu (its own button beside it, Jan) and keeps the icon its row had. */
 type IconId = TopMenuId | "gsquad";
 const P: Record<IconId, ReactNode> = {
   // A stopwatch: the AFK timer counting.
@@ -33,11 +33,11 @@ const P: Record<IconId, ReactNode> = {
   screen: <><rect x="2.5" y="4" width="19" height="12.5" rx="1.8" /><path d="M9 20.5h6M12 16.5v4" /><path d="M10.4 7.4v6.2l1.6-1.5 1.2 2.4 1.3-.6-1.2-2.4h2.2z" fill="currentColor" stroke="none" /></>,
   // The Tab key: hold it to see your list.
   tab: <path d="M3 12h13.5M12.5 8l4 4-4 4M20.5 6v12" />,
-  // PS 1.88 Lullaby: a bed, as the Sleep button's.
+  // Master 1.88 Lullaby: a bed, as the Sleep button's.
   sleep: <><path d="M3 7v12" /><path d="M3 15h18v4" /><path d="M21 15v-2a3 3 0 0 0-3-3h-7v5" /><circle cx="7" cy="11.5" r="1.8" /></>,
   // A shield with a tick: Security (the padlock means Lock now).
   security: <><path d="M12 3l7.5 2.8v5.6c0 4.5-3.1 8.3-7.5 9.6-4.4-1.3-7.5-5.1-7.5-9.6V5.8z" /><path d="M8.9 12.1l2.2 2.2 4.1-4.3" /></>,
-  // A padlock: lock PS now.
+  // A padlock: lock Master now.
   lock: <><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.2" /><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7M12 14.6v2.4" /></>,
 };
 

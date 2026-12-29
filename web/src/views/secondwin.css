@@ -1,5 +1,5 @@
 /* Second Computer window (views/SecondWindow.tsx). A real app window: a sidebar and one pane at a time. Dark
-   glass like the rest of PS, pink accents. Animations: transform and opacity only, springy and calm. */
+   glass like the rest of Master, pink accents. Animations: transform and opacity only, springy and calm. */
 .sw { --sw-bg: var(--k-surface, #141016); --sw-side: var(--k-surface, #1B151D); --sw-card: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(5% * var(--k-ia, 1))), transparent); --sw-line: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(9% * var(--k-ia, 1))), transparent); --sw-ink: var(--k-fg, #FFFFFF);
   --sw-mute: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(55% * var(--k-ia, 1))), transparent); --sw-pink: var(--k-acc, #EC4E86); --sw-good: var(--k-ok, #3BD67A); --sw-warn: var(--k-warn, #F5A524); --sw-ease: cubic-bezier(.22, 1, .36, 1); --sw-spring: cubic-bezier(.22, 1.25, .36, 1);
   position: fixed; inset: 0; display: grid; grid-template-columns: 228px 1fr; background: var(--sw-bg); color: var(--sw-ink);

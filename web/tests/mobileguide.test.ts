@@ -42,15 +42,15 @@ ok("iPhones in Safari or another browser get steps; a laptop gets the address to
   assert.equal(detectPlatform(safari, 5), "ios-safari");
   assert.equal(detectPlatform("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15", 0), "desktop");
 });
-ok("the installed icon and name: Vogel, the pink icon, dark theme colour, the manifest and apple touch icon linked", () => {
+ok("the installed icon and name: Master, the chrome M icon, dark theme colour, the manifest and apple touch icon linked", () => {
   const m = JSON.parse(read("todolist-mobile/static/manifest.webmanifest"));
-  assert.equal(m.name, "Vogel"); assert.equal(m.short_name, "Vogel"); assert.equal(m.theme_color, "#0D0A0E"); assert.equal(m.display, "standalone");
+  assert.equal(m.name, "Master"); assert.equal(m.short_name, "Master"); assert.equal(m.theme_color, "#0D0A0E"); assert.equal(m.display, "standalone");
   const h = read("todolist-mobile/index.html");
-  assert.match(h, /apple-mobile-web-app-title" content="Vogel"/); assert.match(h, /<title>Vogel<\/title>/);
+  assert.match(h, /apple-mobile-web-app-title" content="Master"/); assert.match(h, /<title>Master<\/title>/);
   assert.match(h, /theme-color" content="#0D0A0E"/); assert.match(h, /apple-mobile-web-app-capable" content="yes"/);
   const pb = read("scripts/postbuild.mjs");
   assert.match(pb, /rel="manifest" href="\/todolist-mobile\/manifest\.webmanifest"/);
-  assert.match(pb, /rel="apple-touch-icon" href="\/todolist-mobile\/icon-vogel-180\.png"/);
+  assert.match(pb, /rel="apple-touch-icon" href="\/todolist-mobile\/icon-master-180\.png"/);
   assert.ok(!/G Squad/.test(JSON.stringify(m) + h), "no old name left on the Home Screen");
 });
 ok("the pictures stand still for people who turned motion off", () => {

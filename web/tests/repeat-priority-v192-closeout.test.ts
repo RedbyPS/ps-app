@@ -1,4 +1,4 @@
-// PS 1.92 closeout (Astra final retest, NO GO on the round 3 renumber fallback): a CRM one-off made repeating writes ONLY that record.
+// Master 1.92 closeout (Astra final retest, NO GO on the round 3 renumber fallback): a CRM one-off made repeating writes ONLY that record.
 // When an order strictly between its neighbours exists it takes it (core/prio.ts keepPlace); with exactly tied neighbours it is saved
 // as 1.91 (rel/v191-vogel-web 9c55e28e) saved it: no number, Every day. REAL app modules (tests/fakevault-bundle.ts, storage in memory,
 // its put runs the real write normaliser). FICTIONAL data, no network.

@@ -9,18 +9,18 @@
 //   that window is skipped, with no catch up; a snooze that ends after the window does not come back; a card already
 //   up when the window ends stays until answered.
 // - Only while you are at the Mac (Here.swift). Once up, it stays up while you are away: never on a timer.
-// - Never during a calendar meeting or under PS Do Not Disturb (it waits, and a card already up steps aside).
+// - Never during a calendar meeting or under Master Do Not Disturb (it waits, and a card already up steps aside).
 // - Never over 1Password or Signal (golden rule): only whether one of them is in front is checked.
 // - Never while Sleep mode or the Sentry mode cover is up (V1.55): it waits, and a card already up steps aside.
-// - PS 1.90 (the developer, 14 Dec 2026): never while a Lullaby sleep keeps PS alerts quiet, unlocked or not: it waits, and a card already
-//   up steps aside. When Lullaby says PS alerts and sounds are back, the cards the schedule still shows come up at once. The
+// - Master 1.90 (the developer, 14 Dec 2026): never while a Lullaby sleep keeps Master alerts quiet, unlocked or not: it waits, and a card already
+//   up steps aside. When Lullaby says Master alerts and sounds are back, the cards the schedule still shows come up at once. The
 //   Priority 1 alarm keeps its own rules (RemMath.wants).
 // - A reminder on a task (V1.55, core/remind.ts) says the task's name and has a third button, Open task: the Tab list
 //   opens with that task glowing; the card stays until Done or Remind me in. Done ticks the task (the page does that).
 // - Its snooze button ("Remind me in 15 mins", the length and the words are the reminder's) puts it away for its
 //   snooze. Its confirm button ("Yes", or its own words) either clears it at once (one click) or opens a box, and the
 //   card goes only when its word is typed (any case) and Enter or Done is pressed.
-// - An answer here closes this card at once, is kept in this Mac's PS settings (so it survives a restart, sleep and
+// - An answer here closes this card at once, is kept in this Mac's Master settings (so it survives a restart, sleep and
 //   lock) and goes to the page ({type:"remAct"}), which saves it in the vault: the phone's notification goes too. An
 //   answer on the phone comes back in the next plan and closes the card here.
 // - Several cards at once stack down from the top centre, in the list's order. Each has its own colours and plays
@@ -28,11 +28,11 @@
 //   share of this Mac's volume; the volume itself is never changed).
 // - The card takes the keyboard only while its box is open, then hands it back. Esc closes the box (the card stays).
 // - Test (Settings) shows a reminder right now with its sound; its buttons and Esc close it; nothing is saved.
-// - PS 1.73 (web core/duealerts.ts): the nags for tasks due today come as ordinary cards on their tasks. The Priority 1 alarm
+// - Master 1.73 (web core/duealerts.ts): the nags for tasks due today come as ordinary cards on their tasks. The Priority 1 alarm
 //   is a card with `one` (only "I acknowledge", no snooze button; it opens the box and only "yes" typed clears it, the usual
 //   typed confirm, the developer 21 Nov 2026: a click alone must not do it) and `ring`: its sound loops while it is up, for at most
 //   ringFor, and stops when it is answered, closed or answered on another device. Another card's chime never cuts it off.
-// - PS 1.90 (the developer, 15 Dec 2026): Priority 1 alarms due at the same moment share ONE card, as the phone rings them as one alarm
+// - Master 1.90 (the developer, 15 Dec 2026): Priority 1 alarms due at the same moment share ONE card, as the phone rings them as one alarm
 //   (RemMath.arrange): "N unfinished tasks", a row per task, one I acknowledge and one typed yes, then each task it showed gets
 //   its own answer (answerGroup). Its members are fixed when it opens: one answered elsewhere leaves it, one that comes later
 //   gets its own card. An older plan never brings back an alarm already answered (reconcileP1, rem.p1seen).
@@ -53,7 +53,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   static let shared = Reminders()
   static let width: CGFloat = 460
   static let testId = "__test"
-  /// PS 1.65 Checklist reminder (web core/chkremind.ts): the page hands over ONE card with three choices ("rem:chk"); it comes up like a
+  /// Master 1.65 Checklist reminder (web core/chkremind.ts): the page hands over ONE card with three choices ("rem:chk"); it comes up like a
   /// reminder (only while you are at the Mac, never in a meeting, Do Not Disturb, Sleep mode, Sentry mode or over 1Password or Signal),
   /// stays until a choice, the typed yes or its close button, and tells the page which one it was (onChk).
   static let chkId = "chk"
@@ -67,7 +67,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private var meeting = false
   private var store: UserDefaults = .standard
   private var testDir: String?
-  /// Settings changed: PS > Settings redraws.
+  /// Settings changed: Master > Settings redraws.
   var onSettings: (() -> Void)?
   /// An answer for the page (main.swift sends it to the main page, retried while that page loads).
   var onAnswer: ((String) -> Void)?
@@ -79,7 +79,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   var shieldNow: () -> Bool = { Protected.front }
   /// Sleep mode or the Sentry mode cover is up: no card opens, and one up steps aside (it comes back after).
   var coveredNow: () -> Bool = { SleepScreen.shared.isUp || Sentry.shared.isUp }
-  /// PS 1.90: a Lullaby sleep is open (PS alerts and sounds quiet, LullSystem .alerts): no card opens, the Priority 1 alarm aside
+  /// Master 1.90: a Lullaby sleep is open (Master alerts and sounds quiet, LullSystem .alerts): no card opens, the Priority 1 alarm aside
   /// (RemMath.wants). Its end reaches check() at once through DND.onChange (main.swift, dndChanged).
   var lullNow: () -> Bool = { DND.shared.lullSilences }
   /// Open task on a card (V1.55): the task's id, checked (main.swift opens the Tab list at it).
@@ -104,9 +104,9 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   /// tells the page.
   var onChk: ((String) -> Void)?
   private var timer: Timer?
-  /// PS 1.90: the shared cards up now (card id "g...", RemMath.groupId) and the Priority 1 alarms each one shows, in the list's order.
+  /// Master 1.90: the shared cards up now (card id "g...", RemMath.groupId) and the Priority 1 alarms each one shows, in the list's order.
   private(set) var groups: [String: [String]] = [:]
-  /// PS 1.90: the newest answer seen per Priority 1 alarm (RemMath.reconcile), kept in rem.p1seen (never in a test copy).
+  /// Master 1.90: the newest answer seen per Priority 1 alarm (RemMath.reconcile), kept in rem.p1seen (never in a test copy).
   private(set) var p1Seen: [String: RemMath.Mark] = [:]
   private var player: AVAudioPlayer?
   private let q = DispatchQueue(label: "ps.reminders.sound", qos: .utility)
@@ -122,7 +122,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     load()
     loadP1Seen()
     if testDir != nil { items = [] }     // a test copy stays quiet until its self test hands it a plan
-    let t = Timer(timeInterval: 5, repeats: true) { [weak self] _ in if !LowPower.shared.asleep("alarms") { self?.check() } }   // PS 1.65: rings in Low power mode while Keep reminders ringing is on
+    let t = Timer(timeInterval: 5, repeats: true) { [weak self] _ in if !LowPower.shared.asleep("alarms") { self?.check() } }   // Master 1.65: rings in Low power mode while Keep reminders ringing is on
     t.tolerance = 1
     RunLoop.main.add(t, forMode: .common)
     timer = t
@@ -153,16 +153,16 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   func check() {
     let now = clock(), here = hereNow(), quiet = meeting || DND.shared.mutes("followup") || coveredNow(), lull = lullNow()
     var want: [String] = []
-    let shown = shownIds()   // PS 1.90: a member of a shared card up counts as up
+    let shown = shownIds()   // Master 1.90: a member of a shared card up counts as up
     for i in items {
       let s = state(i)
       let st = RemMath.status(i, done: s.done, snoozeUntil: s.snoozeUntil, now: now)
       if RemMath.wants(i, st, isUp: shown.contains(i.id), here: here, quiet: quiet, lull: lull) { want.append(i.id) }
     }
-    want = arrangeCards(want)   // PS 1.90: same-time Priority 1 alarms share one card
+    want = arrangeCards(want)   // Master 1.90: same-time Priority 1 alarms share one card
     let chkQuiet = RemMath.chkQuiet(quiet: quiet, lull: lull)
     // A checklist card that is not up yet is never held for later: the person is away or a meeting, Sleep mode, Do Not Disturb or a
-    // Lullaby sleep (PS 1.90) is on. It is dropped and the page starts its count again (any quiet spell restarts it), so it never lands
+    // Lullaby sleep (Master 1.90) is on. It is dropped and the page starts its count again (any quiet spell restarts it), so it never lands
     // the moment they come back.
     if chkItem != nil, !up.contains(Reminders.chkId), chkQuiet || !here {
       chkItem = nil
@@ -171,7 +171,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     if chkItem != nil, !chkQuiet, here || up.contains(Reminders.chkId) { want.append(Reminders.chkId) }
     for id in up where !want.contains(id) { close(id) }
     for id in want where !up.contains(id) { open(id) }
-    up = want.filter { $0 != Reminders.chkId } + (want.contains(Reminders.chkId) ? [Reminders.chkId] : [])   // PS 1.90: arrangeCards keeps the list's order
+    up = want.filter { $0 != Reminders.chkId } + (want.contains(Reminders.chkId) ? [Reminders.chkId] : [])   // Master 1.90: arrangeCards keeps the list's order
     place()
   }
 
@@ -179,13 +179,13 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   func setMeeting(_ on: Bool) { if meeting != on { meeting = on; check() } }
   /// The plan: replaces the list. Answers this Mac made that the plan does not carry yet are sent again.
   func setPlan(_ plan: Any?) {
-    let next = reconcileP1(RemMath.items(plan))   // PS 1.90: an older plan never brings back an answered Priority 1 alarm
+    let next = reconcileP1(RemMath.items(plan))   // Master 1.90: an older plan never brings back an answered Priority 1 alarm
     let now = clock().timeIntervalSince1970 * 1000
     for i in next { if let l = local[i.id], l.at <= i.stateAt { local[i.id] = nil } }
     local = local.filter { id, _ in next.contains { $0.id == id } }
     if next != items {
       items = next
-      psLog("PS reminders: plan of \(items.count)")   // never the words
+      masterLog("Master reminders: plan of \(items.count)")   // never the words
     }
     save()
     for (id, l) in local where now - l.sent > 30_000 { send(id, l) }
@@ -197,7 +197,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     ["count": items.count, "up": up.count]
   }
 
-  // ---------- PS 1.90: same-time Priority 1 alarms share one card ----------
+  // ---------- Master 1.90: same-time Priority 1 alarms share one card ----------
   /// What a shared card drew last, per card: drawn again only when a member leaves or its words change.
   private var groupLook: [String: [RemMath.Item]] = [:]
   /// The ids on screen: the cards up and every member of a shared card up.
@@ -241,7 +241,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let at = (clock().timeIntervalSince1970 * 1000).rounded()
     for a in acks { local[a.id] = Local(done: a.day, at: at) }
     save()
-    psLog("PS reminders: \(acks.count) Priority 1 alarms acknowledged on one card")
+    masterLog("Master reminders: \(acks.count) Priority 1 alarms acknowledged on one card")
     for a in acks { if let l = local[a.id] { send(a.id, l) } }
     groups[c.id] = nil; groupLook[c.id] = nil
     close(c.id)
@@ -276,7 +276,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
     local[id] = l
     save()
-    psLog("PS reminders: \(done ? "done" : "remind in \(i.snooze) min")")
+    masterLog("Master reminders: \(done ? "done" : "remind in \(i.snooze) min")")
     send(id, l)
     close(id)
     up.removeAll { $0 == id }
@@ -321,7 +321,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     guard let c = card(id) else { return }
     if let i = item(id) { c.item = i }
     c.boxOpen = false
-    psLog("PS reminders: card")
+    masterLog("Master reminders: card")
     if c.ready { show(c, fresh: true) }
     if PrivateCore.cardSound(privateOn: PrivateHold.shared.on) { play(c.item) }   // V1.57: no sound in private mode
   }
@@ -338,7 +338,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let wasKey = c.panel.isKeyWindow
     c.panel.keyable = false
     if wasKey { c.panel.resignKey(); handBack(c) }
-    // PS 1.60: out of the island, a dismissed reminder shrinks back into it (IslandColumn.retire), and the next pop up
+    // Master 1.60: out of the island, a dismissed reminder shrinks back into it (IslandColumn.retire), and the next pop up
     // comes after. Anywhere else (or with the moments off): the short fade as before, a new card is a new panel.
     let gone = {
       c.panel.orderOut(nil)
@@ -351,7 +351,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       c.web.evaluateJavaScript("window.__fu && window.__fu.out()", completionHandler: nil)
       NSAnimationContext.runAnimationGroup({ ctx in ctx.duration = 0.18; c.panel.animator().alphaValue = 0 }, completionHandler: gone)
     }
-    if ringId == id || (!cards.keys.contains(where: { $0 != Reminders.testId }) && testItem == nil) { stopSound() }   // PS 1.73: a ringing card's sound goes with it
+    if ringId == id || (!cards.keys.contains(where: { $0 != Reminders.testId }) && testItem == nil) { stopSound() }   // Master 1.73: a ringing card's sound goes with it
   }
   /// Shown while up, except over 1Password or Signal (then hidden, and never holding the keyboard). Stacked from the
   /// top centre: the test card first, then the list's order.
@@ -403,7 +403,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let id = (w as? FuPanel)?.remId ?? cards.values.first(where: { $0.panel.isKeyWindow })?.id ?? ""
     if id == Reminders.testId { stopTest(); return }
     if let c = cards[id] {
-      // The checklist card: Esc backs out of the typed yes first, and then closes the card (PS rule: Esc closes everything).
+      // The checklist card: Esc backs out of the typed yes first, and then closes the card (Master rule: Esc closes everything).
       if id == Reminders.chkId, !c.boxOpen { finishChk("esc"); return }
       closeBox(c); c.web.evaluateJavaScript("window.__fu && window.__fu.unbox()", completionHandler: nil)
     }
@@ -433,7 +433,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     case "snooze": if test { stopTest() } else { answer(c.id, done: false) }
     case "open":   // Open task (a reminder on a task): the list opens at it; the card stays until answered
       if test { stopTest() } else if c.item.task.range(of: RemMath.taskPattern, options: .regularExpression) != nil, testDir == nil {
-        psLog("PS reminders: open task")
+        masterLog("Master reminders: open task")
         onOpenTask?(c.item.task)
       }
     case "box": if (msg["open"] as? Bool) == true { openBox(c) } else { closeBox(c) }
@@ -445,14 +445,14 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     case "confirm":
       let typed = String((msg["text"] as? String ?? "").prefix(60))
       if c.id == Reminders.chkId { if RemMath.confirms(c.item, typed) { finishChk("sure") } else { c.web.evaluateJavaScript("window.__fu && window.__fu.wrong()", completionHandler: nil) }; return }
-      if groups[c.id] != nil { answerGroup(c, typed: typed, posted: msg["ids"]); return }   // PS 1.90: a shared card
+      if groups[c.id] != nil { answerGroup(c, typed: typed, posted: msg["ids"]); return }   // Master 1.90: a shared card
       if RemMath.confirms(c.item, typed) { if test { stopTest() } else { answer(c.id, done: true) } }
       else { c.web.evaluateJavaScript("window.__fu && window.__fu.wrong()", completionHandler: nil) }
     default: break
     }
   }
 
-  // ---------- the checklist card (PS 1.65) ----------
+  // ---------- the checklist card (Master 1.65) ----------
   private func showChk(_ v: Any?) {
     guard var i = RemMath.item(v), i.choices.count == 3 else { return }
     i.id = Reminders.chkId
@@ -472,18 +472,18 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     up.removeAll { $0 == Reminders.chkId }
     close(Reminders.chkId)
     place()
-    psLog("PS checklist reminder: \(outcome)")   // never the words
+    masterLog("Master checklist reminder: \(outcome)")   // never the words
     if testDir == nil { onChk?(outcome) }
   }
 
   // ---------- sound ----------
   var soundDir: URL {
-    testDir != nil ? FileManager.default.temporaryDirectory.appendingPathComponent("ps-test-rem-sounds", isDirectory: true)
+    testDir != nil ? FileManager.default.temporaryDirectory.appendingPathComponent("master-test-rem-sounds", isDirectory: true)
       : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("PS/reminder-sounds", isDirectory: true)
   }
   private func ownURL(_ id: String) -> URL { soundDir.appendingPathComponent("\(id).wav") }
   private func metaURL(_ id: String) -> URL { soundDir.appendingPathComponent("\(id).json") }
-  /// PS 1.73: how long a `ring` card's sound loops at most (the phone's ring, web core/remind.ts ALARM_RING_MIN).
+  /// Master 1.73: how long a `ring` card's sound loops at most (the phone's ring, web core/remind.ts ALARM_RING_MIN).
   static let ringFor: TimeInterval = 10 * 60
   /// The card whose sound is ringing now (a `ring` card), nil when none.
   private var ringId: String?
@@ -509,7 +509,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
           ringId = i.id
           let end = DispatchWorkItem { [weak self] in
             guard let self, self.ringId == i.id else { return }
-            psLog("PS reminders: ring stopped after \(Int(Reminders.ringFor / 60)) min")
+            masterLog("Master reminders: ring stopped after \(Int(Reminders.ringFor / 60)) min")
             self.stopSound()
           }
           ringEnd = end
@@ -554,7 +554,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     case "rem:sound:get": sendOwn()
     case "rem:sound:pick": if let id { pick(id) }
     case "rem:sound:remove":
-      if let id { try? FileManager.default.removeItem(at: ownURL(id)); try? FileManager.default.removeItem(at: metaURL(id)); psLog("PS reminders: own sound removed") }
+      if let id { try? FileManager.default.removeItem(at: ownURL(id)); try? FileManager.default.removeItem(at: metaURL(id)); masterLog("Master reminders: own sound removed") }
       sendOwn()
     case "rem:test": test(msg["item"])
     case "rem:chk": showChk(msg["item"])
@@ -591,7 +591,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       let dir = self.soundDir, wav = self.ownURL(id), meta = self.metaURL(id)
       self.q.async {
         let why = SleepSound.makeSound(from: url, dir: dir, wav: wav, meta: meta)
-        psLog(why == nil ? "PS reminders: own sound kept" : "PS reminders: own sound not taken (\(why!))")
+        masterLog(why == nil ? "Master reminders: own sound kept" : "Master reminders: own sound not taken (\(why!))")
         DispatchQueue.main.async { self.sendOwn(error: why, id: id) }
       }
     }
@@ -606,7 +606,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   /// As after a restart: forget the cards in memory and read everything back from the store.
   func reloadForTest() { for id in Array(cards.keys) { cards[id]?.panel.orderOut(nil); cards[id] = nil }; up = []; groups = [:]; groupLook = [:]; load() }
 
-  // The card: the same family as the other PS cards (dark glass, its accent), its words as plain text. Colours come
+  // The card: the same family as the other Master cards (dark glass, its accent), its words as plain text. Colours come
   // in as CSS custom properties; motion is transform and opacity only.
   private static let page = #"""
   <!doctype html><html><head><meta charset="utf-8"><style>
@@ -734,7 +734,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       $('p').textContent = o.pill; $('tt').textContent = o.test ? ' · test' : '';
       $('q').textContent = o.text; $('later').textContent = o.later; $('yes').textContent = o.yes;
       $('open').textContent = o.open || ''; $('open').hidden = !o.open;
-      $('later').hidden = !!o.one;   // PS 1.73: the Priority 1 alarm has one button
+      $('later').hidden = !!o.one;   // Master 1.73: the Priority 1 alarm has one button
       $('done').textContent = o.one ? o.yes : 'Done';   // and its box's confirm button keeps its words (I acknowledge): it works only with the word typed
       const many = Array.isArray(o.choices) && o.choices.length > 0;
       document.body.classList.toggle('multi', many);
@@ -749,7 +749,7 @@ final class Reminders: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       $('lb').textContent = o.ask || ('Type ' + o.word + ' and press Enter to confirm');
       $('t').placeholder = 'Type ' + o.word; $('hint').textContent = 'Only ' + o.word + ' closes this.';
       click = !!o.click;
-      // PS 1.90: a shared card of Priority 1 alarms: its headline, a row per task (plain text), and the ids it shows go back with yes.
+      // Master 1.90: a shared card of Priority 1 alarms: its headline, a row per task (plain text), and the ids it shows go back with yes.
       ids = Array.isArray(o.ids) ? o.ids.filter((x) => typeof x === 'string') : [];
       const grp = Array.isArray(o.list) && o.list.length > 1;
       document.body.classList.toggle('grp', grp);

@@ -6,8 +6,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-// One fingerprint of the source code, the same for the website build and the PS Mac app build.
-// Written to version.json so PS can tell when the website runs newer code than it does.
+// One fingerprint of the source code, the same for the website build and the Master Mac app build.
+// Written to version.json so Master can tell when the website runs newer code than it does.
 function srcStamp(): string {
   const h = createHash("sha256");
   const walk = (dir: string) => {
@@ -45,7 +45,7 @@ function versionFile(): Plugin {
 
 // The G Squad hub (V1.40, src/squad/hub.ts): the phone app's page reaches its one function over https too.
 const SQUAD_HUB = "https://zxhvchchfrkfqxuyorqo.supabase.co";
-// PS GOS (the GrapheneOS phone app, ~/Projects/ps/phone): same page, its own entry (src/gos/main.tsx)
+// Master GOS (the GrapheneOS phone app, ~/Projects/ps/phone): same page, its own entry (src/gos/main.tsx)
 // and the same strict CSP as a meta tag (the app also sends it as a header).
 function gosEntry(): Plugin {
   return {
@@ -60,7 +60,7 @@ function gosEntry(): Plugin {
   };
 }
 
-// PS 1.80 Gym scan on the iPhone web app (src/fitness/webocr.ts): the label reader's files, from this site only, at
+// Master 1.80 Gym scan on the iPhone web app (src/fitness/webocr.ts): the label reader's files, from this site only, at
 // /client/ocr/. The engine is tesseract.js (pinned in package.json) and its WebAssembly cores; the models are the SAME
 // German and English tessdata_fast files the GOS phone app bundles (vendor/tessdata, SHA-256 pinned as in ps-gos
 // app/build.gradle.kts), gzipped here. The website build only: the Mac app and the GOS app never carry them. A tree
@@ -106,10 +106,10 @@ function ocrFiles(): Plugin {
 }
 
 // Served at cincee.com/client (proxied) and at <site>.netlify.app/client.
-// `vite build --mode ps` builds the same code for the PS Mac app (To-do page only) into dist-ps.
-// The one PS version for the Mac and the phone and its keyword (ps-version.json), shown at the top
+// `vite build --mode ps` builds the same code for the Master Mac app (To-do page only) into dist-ps.
+// The one Master version for the Mac and the phone and its keyword (ps-version.json), shown at the top
 // of the gear menu, for example "V1.07 · Wisdom".
-function psVersion(): { name: string; keyword: string } {
+function masterVersion(): { name: string; keyword: string } {
   try {
     const d = JSON.parse(readFileSync("ps-version.json", "utf8"));
     return { name: `V${d.version}`, keyword: d.names?.[d.version] || "" };
@@ -144,8 +144,8 @@ function psWhatsNew(): { version: string; keyword: string; notes: string[]; code
 // (ps-layer/profile.json), and nothing else of it. The page uses them ONLY on that person's own account
 // (core/features.ts whoFor), so everyone else keeps core's defaults. An assembled build has its full profile instead,
 // and core (no ps-layer/) has none, so there it is null.
-type PsBuild = { flavour: string | null; core: string | null; layer: { name: string; owner: string } | null; profile: Record<string, unknown> | null; features: unknown[]; version: Record<string, unknown> | null; own: { othersShared: unknown; features: unknown } | null };
-function psBuild(): PsBuild {
+type MasterBuild = { flavour: string | null; core: string | null; layer: { name: string; owner: string } | null; profile: Record<string, unknown> | null; features: unknown[]; version: Record<string, unknown> | null; own: { othersShared: unknown; features: unknown } | null };
+function masterBuild(): MasterBuild {
   const read = (f: string): Record<string, unknown> | null => { try { return JSON.parse(readFileSync(f, "utf8")); } catch { return null; } };
   const list = (j: unknown): unknown[] => (Array.isArray(j) ? j : j && typeof j === "object" && Array.isArray((j as { features?: unknown }).features) ? (j as { features: unknown[] }).features : []);
   const b = read("ps-build.json"), v = read("ps-version.json");
@@ -160,21 +160,21 @@ function psBuild(): PsBuild {
     own: !b && existsSync("ps-layer/profile.json") ? ownOf(read("ps-layer/profile.json")) : null,
   };
 }
-function ownOf(p: Record<string, unknown> | null): PsBuild["own"] {
+function ownOf(p: Record<string, unknown> | null): MasterBuild["own"] {
   return p ? { othersShared: p.othersShared ?? null, features: p.features ?? null } : null;
 }
 
-// `vite build --mode gos` builds it for PS GOS into dist-gos (bundled inside the phone app).
+// `vite build --mode gos` builds it for Master GOS into dist-gos (bundled inside the phone app).
 export default defineConfig(({ mode, command }) => ({
   base: "/client/",
   plugins: [react(), versionFile(), ...(mode === "gos" ? [gosEntry()] : []), ...(mode === "ps" || mode === "gos" ? [] : [ocrFiles()])],
-  define: { __PS_VERSION__: JSON.stringify(psVersion()), __PS_BUILD__: JSON.stringify(psBuild()), __PS_WHATSNEW__: JSON.stringify(psWhatsNew()), __WEB_SRC__: JSON.stringify(command === "build" ? stamp() : ""), __WEB_BUILT__: JSON.stringify(command === "build" ? built() : "") },
+  define: { __MASTER_VERSION__: JSON.stringify(masterVersion()), __MASTER_BUILD__: JSON.stringify(masterBuild()), __MASTER_WHATSNEW__: JSON.stringify(psWhatsNew()), __WEB_SRC__: JSON.stringify(command === "build" ? stamp() : ""), __WEB_BUILT__: JSON.stringify(command === "build" ? built() : "") },
   build: { outDir: mode === "ps" ? "dist-ps" : mode === "gos" ? "dist-gos" : "dist/client", emptyOutDir: true, sourcemap: false, assetsInlineLimit: 0,
     // The website build also builds G Squad, the mobile web app (todolist-mobile/index.html, src/mobile/), from the same
     // code in the same run, so the two can never drift apart. scripts/postbuild.mjs moves it to cincee.com/todolist-mobile/.
     // Not in the Mac app or the phone APK.
     // V1.44 (src/pages.ts): the website loads its own pages when opened. The Mac app keeps one file with everything in it.
-    // PS 1.80 (gos-perf, the developer: the phone app "a bit slow", "logs in a bit slow"): the phone app splits like the website.
+    // Master 1.80 (gos-perf, the developer: the phone app "a bit slow", "logs in a bit slow"): the phone app splits like the website.
     // One file meant the phone compiled and ran every screen's code before the sign in could even start; now the pages
     // that load when opened (src/pages.ts) stay out of the start, and come from the APK's own files when opened. Only
     // index.html: the mobile web app is never built into the APK.

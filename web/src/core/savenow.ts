@@ -1,4 +1,4 @@
-// PS 1.74: an edit made just before PS updates, reloads or quits is saved first (the developer, 22 Nov 2026: "when I make
+// Master 1.74: an edit made just before Master updates, reloads or quits is saved first (the developer, 22 Nov 2026: "when I make
 // updates to my checklist, on update it sometimes deletes the updates I made recently"). Three things could still be lost
 // when the page went away: text typed in an open box that was never left (most boxes save when you leave them), a save
 // still waiting a moment to group fast typing (Notes), and a save on its way to storage (encrypting, then written).
@@ -11,7 +11,7 @@
 
 type Flush = () => unknown;
 /** "always": a save that waits (a debounce), run when the page hides too. "leave": something typed that is only saved
- *  when PS really goes away (a new mini task not yet added with Enter), never when the page merely hides. */
+ *  when Master really goes away (a new mini task not yet added with Enter), never when the page merely hides. */
 type When = "always" | "leave";
 const waiting = new Map<Flush, When>();
 

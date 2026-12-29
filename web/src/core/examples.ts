@@ -2,7 +2,7 @@
 // because there's nothing actually set up... make everything filled out with example information just so someone
 // can see what it looks like... a button that says delete all example tasks").
 //
-// A new account in PS starts with a few clearly made up tasks (each one also teaches a move: drag, tick, right
+// A new account in Master starts with a few clearly made up tasks (each one also teaches a move: drag, tick, right
 // click), a person on the time zone clocks, an Urgent note and a countdown, so the list, the welcome tour's
 // Appearance step and every screen look alive. Each record is FOUND AGAIN BY ITS ID, never by its words: the ids
 // are kept in the settings (settings.examples.ids, .aware, .timelines) and every example task also carries
@@ -46,7 +46,7 @@ export const EXAMPLE_WORDS = {
   settingsNote: "Made up tasks that show how the list works. Your own tasks are never touched.",
 } as const;
 
-/** Add the examples? Only to a brand new owner account in PS: nothing on the list, never had examples, and no
+/** Add the examples? Only to a brand new owner account in Master: nothing on the list, never had examples, and no
  *  record older than this build (an account that ran an earlier version is never new). Never the developer's. */
 export function shouldSeed(o: { ps: boolean; owner: boolean; red: boolean; synced: boolean; todoCount: number; examples: unknown; accountOlder: boolean }): boolean {
   return o.ps && o.owner && !o.red && o.synced && o.todoCount === 0 && !o.examples && !o.accountOlder;

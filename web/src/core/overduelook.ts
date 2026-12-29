@@ -56,7 +56,7 @@ export const OVERDUE_FX: { id: OverdueFx; label: string; note: string; moving: b
 const FX_IDS = new Set<string>(OVERDUE_FX.map((f) => f.id));
 export const overdueFx = (v: unknown): OverdueFx => (typeof v === "string" && FX_IDS.has(v) ? v as OverdueFx : "none");
 
-/** One saved value, cleaned: colours as "#rrggbb" or null, an effect we know (an unknown one, say from a newer PS,
+/** One saved value, cleaned: colours as "#rrggbb" or null, an effect we know (an unknown one, say from a newer Master,
  *  shows as None here without being written over: saving only ever sends what changed). Anything else is the default. */
 export function cleanOverdue(v: unknown): OverdueLook {
   if (!v || typeof v !== "object" || Array.isArray(v)) return { ...OVERDUE_DEFAULT };
@@ -70,7 +70,7 @@ export const sameOverdue = (a: OverdueLook, b: OverdueLook) => a.bg === b.bg && 
 /** What is saved for a look: null when it is the default (so the settings record stays as small as before). */
 export const overdueSaved = (l: OverdueLook): OverdueLook | null => (isDefaultOverdue(l) ? null : { bg: l.bg, text: l.text, fx: l.fx });
 
-/** The Overdue part of a settings patch, checked (ps.ts cleanLooks). null or the default puts it back to as before. */
+/** The Overdue part of a settings patch, checked (master.ts cleanLooks). null or the default puts it back to as before. */
 export function cleanOverdueLook(p: Record<string, unknown>): Partial<Settings> {
   if (!("tmOverdue" in p)) return {};
   if (p.tmOverdue === null) return { tmOverdue: null };

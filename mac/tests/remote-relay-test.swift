@@ -1,4 +1,4 @@
-// Unit and end to end tests for Remote screen from anywhere (PS 1.77): Sources/RemoteScreenRelayCore.swift and
+// Unit and end to end tests for Remote screen from anywhere (Master 1.77): Sources/RemoteScreenRelayCore.swift and
 // RemoteScreenRelay.swift, with the real link (RemoteScreenNet.swift), encoder and decoder.
 // The relay is a STAND-IN made here (a small TURN server on 127.0.0.1 with the same long term passwords, permissions,
 // channels and indications as RFC 8656); Cloudflare is never contacted, nothing is signed up for, no key is used.
@@ -11,7 +11,7 @@ import CryptoKit
 import Foundation
 import Network
 
-func psLog(_ s: String) {}
+func masterLog(_ s: String) {}
 setvbuf(stdout, nil, _IONBF, 0)
 var fails = 0
 func check(_ name: String, _ ok: Bool) { print("\(name)=\(ok ? "ok" : "FAIL")"); if !ok { fails += 1 } }

@@ -1,4 +1,4 @@
-// G Squad Fitness (V1.40) on the page that holds the vault (PS's main page on the Mac, the phone app's page). It
+// G Squad Fitness (V1.40) on the page that holds the vault (Master's main page on the Mac, the phone app's page). It
 // shares your Fitness and Sleep cards with the squad and reads everyone else's, through the hub's `gym` function.
 //
 // The opt-outs are enforced where the squad key is used: every row is sealed by core/squadshare.ts sealForSquad
@@ -26,7 +26,7 @@ import { fitnessNow, savePrefs } from "../fitness/store";
 import { activitiesNow } from "../fitness/activity-store";
 import { sleepNow } from "../fitness/sleep-store";
 import { GYM_EMPTY, type GymOp, type GymSquadView, type GymPostV } from "./gymview";
-import { lpClear, lpInterval } from "../core/lowpower.ts";   // PS 1.65 Low power mode: these timers stop while asleep
+import { lpClear, lpInterval } from "../core/lowpower.ts";   // Master 1.65 Low power mode: these timers stop while asleep
 
 const PUSH_DELAY_MS = 15_000, OPEN_PULL_MS = 45_000, LEASE_MS = 100_000, BATCH_BYTES = 300_000;
 
@@ -140,7 +140,7 @@ async function openRow(r: SquadRec, row: RowIn): Promise<unknown | null> {
 async function pull() {
   const r = rec, w = who();
   if (!r || !w || !navigator.onLine) return;
-  // PS 1.68: a pull asked for while one runs (Fitness opened, or an exercise picked, during a pull) runs right after it,
+  // Master 1.68: a pull asked for while one runs (Fitness opened, or an exercise picked, during a pull) runs right after it,
   // instead of being dropped until the next 45 second pull.
   if (pulling) { pullAgain = true; return; }
   pulling = true;
@@ -151,7 +151,7 @@ async function pull() {
     const cards = !ins.length || ins.some((id) => !names.has(id));
     const p = await gymCall<PullOut>(w, "gym_pull", { r: since.r, p: since.p, ...(cards ? { cards: true } : {}), ...(key ? { tags: await tagsFor(r, key), x: ex!.since } : {}) });
     ins = p.members.map((m) => m.id);
-    // PS 1.68 (Jan 18 Nov: "Fitness takes long to load"): every sealed card, row and post of a pull is opened at once, not one
+    // Master 1.68 (Jan 18 Nov: "Fitness takes long to load"): every sealed card, row and post of a pull is opened at once, not one
     // after another (each open is a separate trip to the browser's crypto), then applied in the hub's order, exactly as before.
     const cardsOpen = await Promise.all(p.members.map((m) => (m.card_ct ? openCard(r, m.id, m.card_ct, m.card_gen).catch(() => null) : Promise.resolve(null))));
     p.members.forEach((m, i) => { const c = cardsOpen[i]; if (c) names.set(m.id, c.n); });
@@ -194,10 +194,10 @@ function keepPulling() {
   if (pullTimer !== undefined) return;
   pullTimer = lpInterval("squad-gym", () => {
     if (!open()) { lpClear(pullTimer); pullTimer = undefined; exKeyOn = null; return; }
-    if (document.visibilityState !== "hidden" || PS_PAGE) void pull();
+    if (document.visibilityState !== "hidden" || MASTER_PAGE) void pull();
   }, OPEN_PULL_MS);
 }
-const PS_PAGE = import.meta.env.MODE === "ps";   // PS's main page is never on screen, yet it is the one that runs this
+const MASTER_PAGE = import.meta.env.MODE === "ps";   // Master's main page is never on screen, yet it is the one that runs this
 
 // ---------- posts ----------
 async function post(id: string, value: GymPost) {
@@ -269,7 +269,7 @@ export async function runGymOp(o: GymOp): Promise<void> {
 }
 
 // ---------- start (once, on the page that holds the vault) ----------
-/** Main page of PS (Mac) and the phone app only: the website never talks to the hub. */
+/** Main page of Master (Mac) and the phone app only: the website never talks to the hub. */
 export function startGymSquad() {
   if (started) return;
   started = true;

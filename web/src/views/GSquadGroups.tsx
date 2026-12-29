@@ -1,4 +1,4 @@
-// G Squad v3 (PS 1.65, feature "gsquad-v3"): group chats. A card to make a new group (name, pick two or more people) and a card
+// G Squad v3 (Master 1.65, feature "gsquad-v3"): group chats. A card to make a new group (name, pick two or more people) and a card
 // for the open group (who is in it, add, remove, leave). Only shown while the hub has direct messages (ChatView.dm). The rules
 // and the checks are the data side's (squad/dmview.ts, squad/dmflows.ts): this only sends newGroup, groupAdd, groupRemove and
 // leaveConv and shows the note the engine answers with (chat error). Esc closes a card (squad/back.ts).

@@ -1,9 +1,9 @@
 import CryptoKit
 import Foundation
 
-// PS 1.88 carry187, the Mac's part (rules and why: CarryCore.swift). The developer's private build only (CarryCore.allowed): every
+// Master 1.88 carry187, the Mac's part (rules and why: CarryCore.swift). The developer's private build only (CarryCore.allowed): every
 // other build never lists, reads or moves anything in Downloads, and never writes its keys. After an owner's unlock that
-// reached the server, the main page asks once ({type:"carry:look"}); PS lists Downloads (only there, and only "PS backup
+// reached the server, the main page asks once ({type:"carry:look"}); Master lists Downloads (only there, and only "Master backup
 // YYYY-MM-DD.psbackup" files saved in the two weeks before this Mac first ran 1.88), and sends the newest one it has not
 // offered before to the Tab list. When the page says the import of that file finished ({type:"carry:done", hash}), the
 // same file, unchanged, goes to the Trash (never deleted). Off the main thread; a test copy never looks and keeps nothing.
@@ -13,7 +13,7 @@ final class Carry {
     defaults: .standard,
     downloads: { FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first },
     trash: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) },
-    log: { psLog($0) })
+    log: { masterLog($0) })
 
   /// The developer's private build, not a test copy. Off: every call below returns at once.
   let enabled: Bool
@@ -38,7 +38,7 @@ final class Carry {
   }
 
   /// The page's ask, from the unlock `sid`. `send` gets the file's hash and the Tab list's message (naming `sid`), on the
-  /// main thread. PS 1.89 keep189 (Astra r5 7): the file counts as offered only once `delivered(hash, sid:)` says the main
+  /// main thread. Master 1.89 keep189 (Astra r5 7): the file counts as offered only once `delivered(hash, sid:)` says the main
   /// page, still in that same unlock, opened the import screen with it; until then every look offers it again.
   func look(sid: String, _ send: @escaping (String, String) -> Void) {
     guard enabled, CarryCore.validSid(sid) else { return }
@@ -61,10 +61,10 @@ final class Carry {
         guard let data = try? Data(contentsOf: url), data.count <= CarryCore.maxBytes, let text = String(data: data, encoding: .utf8) else { continue }
         let hash = CarryCore.hex(SHA256.hash(data: data))
         if offered.contains(hash) { continue }
-        if CarryCore.madeBy(text) != nil { continue }   // review fix 2 (Astra Low 1): made by a later PS, not 1.87
+        if CarryCore.madeBy(text) != nil { continue }   // review fix 2 (Astra Low 1): made by a later Master, not 1.87
         guard let json = CarryCore.message(hash: hash, text: text, sid: sid) else { continue }
         found[hash] = (url, sid)
-        log("PS carry: a 1.87 backup in Downloads is offered for import")
+        log("Master carry: a 1.87 backup in Downloads is offered for import")
         DispatchQueue.main.async { send(hash, json) }
         return
       }
@@ -90,8 +90,8 @@ final class Carry {
       found.removeValue(forKey: hash)
       let url = f.url
       guard let data = try? Data(contentsOf: url), CarryCore.hex(SHA256.hash(data: data)) == hash else { return }
-      do { try trash(url); log("PS carry: the imported backup went to the Trash") }
-      catch { log("PS carry: the imported backup could not go to the Trash") }
+      do { try trash(url); log("Master carry: the imported backup went to the Trash") }
+      catch { log("Master carry: the imported backup could not go to the Trash") }
     }
   }
 

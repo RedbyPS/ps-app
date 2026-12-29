@@ -1,4 +1,4 @@
-// PS GOS touch layer: the Mac and website code expects a mouse, so this file teaches it fingers
+// Master GOS touch layer: the Mac and website code expects a mouse, so this file teaches it fingers
 // without changing the shared views.
 //  - Long press drag: hold a task (or an Urgent item, a New tasks card, a Dimension X card, a mini
 //    task, a section header) for 0.35 s and it lifts with a haptic; then drag. A quick
@@ -102,7 +102,7 @@ function onClick(e: MouseEvent) {
 
 // ---------- back gesture ----------
 let backBusy = false;
-function back() {
+export function back() {
   if (backBusy) return;
   backBusy = true;
   // Our own layers first (the GOS settings sheet and the vault pages listen for this).
@@ -118,7 +118,7 @@ function back() {
   window.setTimeout(() => {
     mo.disconnect();
     backBusy = false;
-    if (!handled && !changed) gosPost({ type: "back:none" });   // nothing was open: the shell sends PS to the background
+    if (!handled && !changed) gosPost({ type: "back:none" });   // nothing was open: the shell sends Master to the background
   }, 380);
 }
 
@@ -134,5 +134,5 @@ export function startTouch() {
   window.addEventListener("contextmenu", (e) => { if (hold || document.querySelector(".gos-lifted")) e.preventDefault(); }, { capture: true });
   window.addEventListener("click", onClick, { capture: true });
   onShell((m) => { if (m.type === "back") back(); });
-  startEdgeGuard();   // PS 1.73: the side edges over PS's own swipeable pages stay PS's (gos/edgeguard.ts)
+  startEdgeGuard();   // Master 1.73: the side edges over Master's own swipeable pages stay Master's (gos/edgeguard.ts)
 }

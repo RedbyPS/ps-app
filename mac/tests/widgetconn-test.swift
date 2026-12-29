@@ -1,8 +1,8 @@
 // Unit tests for the Claude widget connector's Mac side (Sources/WidgetConnCore.swift, Sources/WidgetConnSocket.swift),
-// PS 1.91. Keys, hashes and the relay signature (the same vectors as web workers/widget-relay), every frame, the
+// Master 1.91. Keys, hashes and the relay signature (the same vectors as web workers/widget-relay), every frame, the
 // relay address, the page's answer, and the real Unix socket in a scratch folder (private folder, 0600 socket, one line in,
 // one out, refuses to replace anything that is not its own socket). Then source checks: the task API's listener stays
-// 127.0.0.1 only and its key is never touched by the widget code. No network, no Keychain, no PS, no page.
+// 127.0.0.1 only and its key is never touched by the widget code. No network, no Keychain, no Master, no page.
 import Darwin
 import Foundation
 

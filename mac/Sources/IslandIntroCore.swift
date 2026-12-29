@@ -1,4 +1,4 @@
-// The Mac's side of the "Did you know?" feature intros (PS 1.60, web/src/core/featureintro.ts has the list and the clock rules).
+// The Mac's side of the "Did you know?" feature intros (Master 1.60, web/src/core/featureintro.ts has the list and the clock rules).
 // The page decides WHEN an intro is due (a minute of active use, not linked yet, a day apart, Later once more after 3 days). The Mac
 // only answers the part it alone knows: is the island free right now (the shared queue, IslandQueueCore.swift), and is this a moment
 // that must stay quiet: Sentry mode, Sleep mode, screen sharing, a full screen app. Pure values here: no windows, no sounds, no clock.
@@ -40,7 +40,7 @@ enum IslandIntroCore {
 
   /// The island's turn: the card is on screen only after the island's squeeze and chime, so Reduce Motion, the island being off or not on
   /// screen means a plain card (no place to hang from), never no intro.
-  /// PS 1.69: also not when the island is kept in the lower half of the screen (V1.58): the card hangs from the island's lower
+  /// Master 1.69: also not when the island is kept in the lower half of the screen (V1.58): the card hangs from the island's lower
   /// edge, which would put it off the bottom. It is the plain card in the middle then (the same as What's new).
   static func hangsFromIsland(islandOff: Bool, reduceMotion: Bool, momentsOn: Bool, islandOnScreen: Bool, islandLow: Bool = false) -> Bool {
     !islandOff && !reduceMotion && momentsOn && islandOnScreen && !islandLow

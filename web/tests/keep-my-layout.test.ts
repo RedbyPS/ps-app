@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/keep-my-layout.test.ts
-// PS 1.68 (18 Nov 2026): "On every single update it resets my things ... the layout ... the time zones, I have multiple
+// Master 1.68 (18 Nov 2026): "On every single update it resets my things ... the layout ... the time zones, I have multiple
 // screens, multiple checklists, multiple pages. It deletes all of it and moves it all on the main page", and "sometimes
 // it's resetting my settings". The reset is reproduced first with a realistic saved setup, then shown fixed:
 // - the pages live in the ONE settings record (tmPages), which every device writes whole from its own copy. A device

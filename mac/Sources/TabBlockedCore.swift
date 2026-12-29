@@ -1,21 +1,21 @@
 import Foundation
 
-// Tab blocked alert (PS 1.70, the developer 19 Nov 2026: "When PS sees Tab being held but the Tab overlay can't open, the island
+// Tab blocked alert (Master 1.70, the developer 19 Nov 2026: "When Master sees Tab being held but the Tab overlay can't open, the island
 // pops out with a fancy animation. It names the app that has taken over the Tab key and shows a few short steps to fix
 // it."). The rules and the words only, with no macOS calls, so tests/tab-blocked-test.swift runs them offline.
 // TabBlocked.swift asks macOS, watches for the hold and draws the card.
 //
-// When PS is blind to Tab (the keyboard tap hears nothing):
-//  - Secure Input: an app has macOS Secure Input on (a password box), so macOS hands PS no keys. On 19 Nov it was
-//    DuckDuckGo with a password box in front: PS said nothing, because a password box in the app in front was taken as
+// When Master is blind to Tab (the keyboard tap hears nothing):
+//  - Secure Input: an app has macOS Secure Input on (a password box), so macOS hands Master no keys. On 19 Nov it was
+//    DuckDuckGo with a password box in front: Master said nothing, because a password box in the app in front was taken as
 //    normal (SecureInputCore.stuck). The holder is named; 1Password and Signal never are ("a password app", no icon).
-//  - Permission: PS lost its keyboard permission (not trusted), or macOS passes it no keys although it is (deaf).
+//  - Permission: Master lost its keyboard permission (not trusted), or macOS passes it no keys although it is (deaf).
 // Never while: the switch is off, the Tab overlay is off, plain Tab is not one of the hold keys, the list is up or kept,
-// Sleep mode or Sentry mode is up, PS's own window is in front, the app in front is on the ignore list, 1Password or
-// Signal is in front (golden rule: PS reads nothing there, not even whether Tab is down), or PS itself holds Secure Input.
+// Sleep mode or Sentry mode is up, Master's own window is in front, the app in front is on the ignore list, 1Password or
+// Signal is in front (golden rule: Master reads nothing there, not even whether Tab is down), or Master itself holds Secure Input.
 //
 // How the hold is seen (TabBlocked.swift has the reasons):
-//  - hotkey: SafePeek's plain Tab hotkey (a Carbon hotkey: macOS does the matching in the window server and tells PS only
+//  - hotkey: SafePeek's plain Tab hotkey (a Carbon hotkey: macOS does the matching in the window server and tells Master only
 //    "Tab went down" and "Tab came up"). Armed now also while the app in front holds Secure Input.
 //  - keyState: the existing fallback for permission trouble while Secure Input is off.
 // The first signal to see Tab held for `holdFor` fires the card, once per hold, rate limited.
@@ -25,22 +25,22 @@ enum TabBlockedCause: String, Equatable {
   case permission
 }
 
-/// What PS knows right now (plain values).
+/// What Master knows right now (plain values).
 struct TabBlockedFacts: Equatable {
   var on = true               // Settings: "Tell me when Tab is blocked"
   var enabled = true          // the Tab overlay is on
   var holdsTab = true         // plain Tab is one of the hold keys
-  var trusted = true          // macOS lets PS see keys (AXIsProcessTrusted)
+  var trusted = true          // macOS lets Master see keys (AXIsProcessTrusted)
   var canPost = true          // macOS permits handing a quick Tab back to this app
   var deaf = false            // trusted, yet a fresh keyboard tap gets no keys while you type (TabWatch.deafCheck)
   var secureOn = false        // some app has Secure Input on
-  var holderIsMe = false      // PS's own Sign in window holds it (you are typing the passphrase)
+  var holderIsMe = false      // Master's own Sign in window holds it (you are typing the passphrase)
   var protectedFront = false  // 1Password or Signal is in front
   var shown = false           // the list is up
   var kept = false            // Keep overlay
   var sleepUp = false         // Sleep mode or Sentry mode
-  var appActive = false       // PS's own Sign in window is in front
-  var frontIgnored = false    // the app in front is on PS's "leave the key alone" list
+  var appActive = false       // Master's own Sign in window is in front
+  var frontIgnored = false    // the app in front is on Master's "leave the key alone" list
   var testCopy = false
 }
 
@@ -54,17 +54,17 @@ struct TabBlockedText: Equatable {
 
 enum TabBlockedAction: String, Equatable {
   case settings = "Open Settings"
-  case useTab = "Use Tab with Vogel"
+  case useTab = "Use Tab with Master"
 }
 
-/// PS 1.90 (the developer, 13 Dec 2026): the card after PS restored Hold Tab by itself in an app approved before, which turned
+/// Master 1.90 (the developer, 13 Dec 2026): the card after Master restored Hold Tab by itself in an app approved before, which turned
 /// Secure Input on again. Once per episode (SafePeekCore.FrontConsents). Two choices, plus its x and Esc (Keep).
 struct TabRestoredText: Equatable {
   var title: String
   var line: String
   var steps: [String]
-  var give: String        // "Give Tab to {app}": PS leaves Tab to that app
-  var keep: String        // "Keep Tab with PS": the card goes, Hold Tab keeps working
+  var give: String        // "Give Tab to {app}": Master leaves Tab to that app
+  var keep: String        // "Keep Tab with Master": the card goes, Hold Tab keeps working
   var giveHint: String    // VoiceOver hints
   var keepHint: String
   var label: String       // VoiceOver: the card as a whole
@@ -76,7 +76,7 @@ enum TabRestoredAction: String, Equatable {
 
 /// Who holds Secure Input, as the card says it.
 enum TabBlockedHolder: Equatable {
-  case app(String)            // a name PS may say
+  case app(String)            // a name Master may say
   case secureEntry(String)    // a terminal with Secure Keyboard Entry switched on in its own menu (it stays on)
   case lockScreen
   case passwordApp            // 1Password or Signal: never named, no icon
@@ -93,7 +93,7 @@ struct TabBlockedMemo: Equatable {
 enum TabBlockedCore {
   /// Tab held this long (seconds) with the list not up: the card. The list itself opens after 0.18 s (HOLD_SECONDS).
   static let holdFor: Double = 0.5
-  /// The key state poll's beat while PS is blind (seconds). Only while blind, so a Mac where nothing is wrong never polls.
+  /// The key state poll's beat while Master is blind (seconds). Only while blind, so a Mac where nothing is wrong never polls.
   static let pollEvery: Double = 0.08
   /// No two cards closer than this (seconds).
   static let gap: Double = 3
@@ -109,7 +109,7 @@ enum TabBlockedCore {
   /// macOS 27.3 splits that pane into System & App Protection Override and Accessibility (Apple's 27.3 release notes,
   /// 192585326; support article 149699). On a 27.3 Mac (26C62) the same ACCESSIBILITY string now reads "System & App
   /// Protection Override", and the assistive apps list is a new key (ACCESSIBILITY_APPS, "Accessibility", anchor
-  /// Privacy_AccessibilityApps), so PS's pane is the override one (DRAFT words, pending the developer; v191/macos273-report.md).
+  /// Privacy_AccessibilityApps), so Master's pane is the override one (DRAFT words, pending the developer; v191/macos273-report.md).
   static func paneName(macOSMajor: Int, minor: Int = 0) -> String {
     if macOSMajor > 27 || (macOSMajor == 27 && minor >= 3) { return splitPanes }
     return macOSMajor >= 27 ? "Device Control and Data Access" : "Accessibility"
@@ -121,7 +121,7 @@ enum TabBlockedCore {
   /// Recording" from macOS 14 (Apple's Mac User Guide, Change Privacy & Security settings, versions 13, 14, 15, 26, 27).
   static func audioPaneName(macOSMajor: Int) -> String { macOSMajor >= 14 ? "Screen & System Audio Recording" : "Screen Recording" }
 
-  /// Why PS is blind to Tab right now, or nil when it is not (or the card must stay out of the way).
+  /// Why Master is blind to Tab right now, or nil when it is not (or the card must stay out of the way).
   static func blind(_ f: TabBlockedFacts) -> TabBlockedCause? {
     guard f.on, f.enabled, f.holdsTab, !f.testCopy else { return nil }
     if f.protectedFront || f.shown || f.kept || f.sleepUp || f.appActive || f.frontIgnored { return nil }
@@ -215,8 +215,8 @@ enum TabBlockedCore {
   static let closeHelp = "Close (Esc)"
   static let closeLabel = "Close"
 
-  /// PS 1.90: the restored card's words. `app` is the approved app's own name (never 1Password or Signal: they are
-  /// never approved), `appName` PS's short name. A long app name reads "this app" on the buttons so they fit.
+  /// Master 1.90: the restored card's words. `app` is the approved app's own name (never 1Password or Signal: they are
+  /// never approved), `appName` Master's short name. A long app name reads "this app" on the buttons so they fit.
   static func restoredText(app: String, appName: String) -> TabRestoredText {
     let name = app.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "this app" : String(app.prefix(40))
     let short = name.count <= 18 ? name : "this app"
@@ -240,7 +240,7 @@ enum TabBlockedCore {
     case .passwordApp?: who = "a password app"
     default: who = cause == .permission ? "no permission" : "an unknown app"
     }
-    return "PS tab blocked: Tab held \(holdFor) s and the list could not open (\(cause.rawValue), \(who), seen by \(signal)), showing the card"
+    return "Master tab blocked: Tab held \(holdFor) s and the list could not open (\(cause.rawValue), \(who), seen by \(signal)), showing the card"
   }
 }
 

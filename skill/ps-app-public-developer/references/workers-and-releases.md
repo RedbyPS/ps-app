@@ -15,7 +15,7 @@ To develop faster, the chat the person talks to is the **manager**. It does not 
 
 A piece is independent when it does not need another piece's result, touches different files, and can be tested
 on its own. Good splits: one piece per area (web logic and its tests, the Mac shell, the phone shell, docs), or
-one per feature. Bad splits: two pieces that both edit `web/src/ps.ts` or `mac/Sources/main.swift`. Then either
+one per feature. Bad splits: two pieces that both edit `web/src/master.ts` or `mac/Sources/main.swift`. Then either
 give one worker both, or let one worker finish and merge before the next starts.
 
 Keep it small: 2 to 4 workers is plenty. Every worker uses the person's own AI usage, and parallel work costs more

@@ -1,6 +1,6 @@
 import Foundation
 import CoreGraphics
-// Run: bash tests/island-clock-test.sh. The island's timer and stopwatch (Sources/IslandClockCore.swift, PS 1.80). The page's copy
+// Run: bash tests/island-clock-test.sh. The island's timer and stopwatch (Sources/IslandClockCore.swift, Master 1.80). The page's copy
 // of the same rules is web src/core/islandclock.ts (tests/islandclock.test.ts).
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool) { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)") } }

@@ -4,9 +4,9 @@ import Foundation
 import SystemConfiguration
 import UniformTypeIdentifiers
 
-// PS Second Computer, the native side (the developer, 31 Oct 2026; protocol v1 in the lead's notes). The developer's spare
+// Master Second Computer, the native side (the developer, 31 Oct 2026; protocol v1 in the lead's notes). The developer's spare
 // Mac (the M1, "Secondary") runs allowlisted jobs his travelling Mac (the M4, "Primary") sends through
-// his end to end encrypted vault: the PS self test, builds, a project's tests, headless Claude tasks,
+// his end to end encrypted vault: the Master self test, builds, a project's tests, headless Claude tasks,
 // files and messages. The page does the vault (records, crypto, upload, download); native holds the
 // device key, the trust store, the pairing alerts, signing and every check before anything runs, the
 // runner (SecondProc.swift), file landing, git bundles, the heartbeat and staying awake (SecondHost.swift),
@@ -20,13 +20,13 @@ final class Second {
   static let shared = Second()
   /// Posted (main thread) when the role, the switch or the key changes: the remote screen (RemoteScreen.swift) starts or
   /// stops its listener to match.
-  static let changed = Notification.Name("PSSecondChanged")
+  static let changed = Notification.Name("MasterSecondChanged")
   /// The device key and pairing list once loaded (the remote screen's handshake signs and checks with them). Main thread.
   var identity: SecondIdentity? { id }
   /// The secondary's remote screen addresses for its heartbeat (RemoteScreen.hint), and what the primary last heard.
   var screenHint: (() -> [String: Any]?)?
   var peerScreen: [String: Any]? { peerStat?["scr"] as? [String: Any] }
-  /// A machine command through the vault (PS 1.69, the remote screen's menus when the direct link is not up): the page signs
+  /// A machine command through the vault (Master 1.69, the remote screen's menus when the direct link is not up): the page signs
   /// it through this Mac exactly like its own Lock or Restart button (second/store.ts machineCmd), so the other Mac checks it
   /// the same way. Primary only. False when Second Computer cannot send it now.
   @discardableResult
@@ -74,7 +74,7 @@ final class Second {
   private var peerStat: [String: Any]?           // the secondary's newest stat, as the primary heard it
   private var peerStatAt: Date?
   private var unlocked = false
-  /// PS 1.65: Second Computer is everyone's, behind its switch (Settings, Second Computer; feature "second-computer").
+  /// Master 1.65: Second Computer is everyone's, behind its switch (Settings, Second Computer; feature "second-computer").
   /// start() runs only through setOn(true) (main.swift); until then nothing here answers the page, opens a window, writes
   /// a file or asks for a key. The developer's alone V1.42 to V1.64 (Owner.whenRed).
   private(set) var started = false
@@ -96,9 +96,9 @@ final class Second {
   var machine: (() -> [String: Any])?
   /// Opens or raises the Second Computer window (main.swift, SecondWindow.swift).
   var openWindow: (String?) -> Void = { _ in }
-  /// Runs before PS's own Open panel shows (main.swift puts the Tab list away, which floats above it).
+  /// Runs before Master's own Open panel shows (main.swift puts the Tab list away, which floats above it).
   var beforePanel: () -> Void = {}
-  /// What this Mac's PS can do with files (drag and drop, protocol v1.2): the page reads it from second, and the
+  /// What this Mac's Master can do with files (drag and drop, protocol v1.2): the page reads it from second, and the
   /// hello carries the file part (ncaps) so the other Mac knows what it may send here.
   static let caps = ["outbox", "stream", "pack", "drop", "outsource"]
   /// Outsourcing (protocol v1.3, SecondSeal.swift, SecondOutsource.swift): this Mac's sealing and job keys, the
@@ -147,10 +147,10 @@ final class Second {
     if !test {
       let d = UserDefaults.standard
       // The starting role from the chip (M1 secondary, M4 primary) is the developer's own two Macs (Owner.red): anyone
-      // else's Mac starts as neither and they pick (PS 1.65), so no friend's Mac stays awake or runs work by surprise.
+      // else's Mac starts as neither and they pick (Master 1.65), so no friend's Mac stays awake or runs work by surprise.
       let r = Second.startRole(stored: d.string(forKey: "second.role"), chosen: d.bool(forKey: "second.roleChosen"), chip: Owner.red ? Second.chip() : "")
       role = r.role; roleChosen = r.chosen; chipName = Second.chip()
-      if !r.chosen && r.role != "none" { psLog("PS second: no role chosen yet, \(r.role) from this Mac's chip") }
+      if !r.chosen && r.role != "none" { masterLog("Master second: no role chosen yet, \(r.role) from this Mac's chip") }
     }
     if test {   // a made up chip and saved choice (the self test plays an M4 and an M1 with a stale saved role)
       let e = ProcessInfo.processInfo.environment
@@ -193,7 +193,7 @@ final class Second {
       // list had been saved by a build of 1 Nov, so every update since handed over only 2 of 6 and came up off).
       if allowUI && ident.ready, let k = keychain {
         let (moved, of) = k.reownAllowed()
-        if of > 0 { psLog("PS second: \(moved) of \(of) Second Computer items saved as this build's own (one Keychain item)") }
+        if of > 0 { masterLog("Master second: \(moved) of \(of) Second Computer items saved as this build's own (one Keychain item)") }
       }
       let (n, m) = test ? (ProcessInfo.processInfo.environment["PS_SELFTEST_SECOND_NAME"] ?? "Test Mac", "TestMac1,1") : (Second.computerName(), Second.hwModel())
       DispatchQueue.main.async { [weak self] in
@@ -202,33 +202,33 @@ final class Second {
         self.allowing = false
         guard ident.ready else {
           if let b = ident.blocked { self.keyBlocked(b, retried: allowUI); return }
-          psLog("PS second: no device key (Keychain), Second Computer is off")
+          masterLog("Master second: no device key (Keychain), Second Computer is off")
           self.offReason = "its Second Computer key could not be saved in the Keychain"
-          self.offHere = "Vogel could not save its Second Computer key in the Keychain. Click Try again; if it keeps failing, quit Vogel and open it again."
+          self.offHere = "Master could not save its Second Computer key in the Keychain. Click Try again; if it keeps failing, quit Master and open it again."
           self.offRetried = allowUI
           self.sendState()
           self.answerPending()
           return
         }
-        if self.offReason != nil { psLog("PS second: the Second Computer key is readable again (still paired)") }
-        if let k = keychain { psLog("PS second: Keychain read once (\(k.source == SecondKeychain.bundle ? "one item" : k.source == "items" ? "one by one, now one item" : k.source))") }
+        if self.offReason != nil { masterLog("Master second: the Second Computer key is readable again (still paired)") }
+        if let k = keychain { masterLog("Master second: Keychain read once (\(k.source == SecondKeychain.bundle ? "one item" : k.source == "items" ? "one by one, now one item" : k.source))") }
         self.offReason = nil; self.offHere = nil; self.offRetried = false
         self.keyCard(nil)
         self.id = ident; self.have = have; self.idxSent = idx
-        if okeys.ready { self.okeys = okeys; self.ojobs = ojobs; psLog("PS second: outsourcing keys ready (\(SecondSeal.xwingHere ? "X-Wing" : "P-256"), job key in \(okeys.signStore))") }
+        if okeys.ready { self.okeys = okeys; self.ojobs = ojobs; masterLog("Master second: outsourcing keys ready (\(SecondSeal.xwingHere ? "X-Wing" : "P-256"), job key in \(okeys.signStore))") }
         self.seeks = Second.loadSeeks(places.root)
         self.shares = self.loadShares()
         self.apply(role: self.role)
         let p = self.pending; self.pending = []; p.forEach { $0() }
         self.sendStat(force: true)
-        self.publish()   // a shared folder that changed while PS was closed
-        psLog("PS second: ready, this Mac is \(self.role)")
+        self.publish()   // a shared folder that changed while Master was closed
+        masterLog("Master second: ready, this Mac is \(self.role)")
       }
     }
   }
   var testPower = SecondAwake.Power(ac: true, charging: false, battery: nil)
 
-  /// The role PS starts in (the developer, 1 Nov 2026: "set the Second Computer role from the chip by default", he has
+  /// The role Master starts in (the developer, 1 Nov 2026: "set the Second Computer role from the chip by default", he has
   /// two Macs). A role the developer picked always wins: primary or secondary as saved, or none once he chose it (V1.23
   /// saved "none" by itself at every launch, so a bare "none" is not a choice). Otherwise an Apple M1 starts as
   /// the secondary (the AFK timer off there, as before) and an Apple M4 as the primary; any other chip stays
@@ -255,7 +255,7 @@ final class Second {
   /// written for (Owner.red: the developer's account in a test copy), so the self test area "second" runs as before.
   static var switchedOn: Bool { IS_TEST_COPY ? Owner.red : Features.on("second-computer") }
 
-  /// Settings, Second Computer On or Off (PS 1.65, main.swift calls it at launch and on every change of the answer).
+  /// Settings, Second Computer On or Off (Master 1.65, main.swift calls it at launch and on every change of the answer).
   /// On: starts it the first time, or picks up again with the role it had. Off: the running work stops, this Mac may sleep
   /// again, the heartbeat and the CLI folder stop, and nothing goes to or comes from the page until it is on again. The
   /// role, keys and pairing are kept, so On again is exactly where it was. Main thread.
@@ -264,23 +264,23 @@ final class Second {
       if !started { off = false; start(); return }
       guard off else { return }
       off = false
-      psLog("PS second: switched on")
+      masterLog("Master second: switched on")
       if id != nil { apply(role: role) }   // the same role again: runner, heartbeat, CLI folder and stay awake as it says
       sendState(); sendStat(force: true)
       return
     }
     guard started, !off else { return }
     off = true
-    psLog("PS second: switched off")
+    masterLog("Master second: switched off")
     NotificationCenter.default.post(name: Second.changed, object: nil)
     runner?.stopAll("Second Computer was switched off"); orunner?.stopAll()
     awake.set(secondary: false)
     statTimer?.invalidate(); statTimer = nil
     cliSource?.cancel(); cliSource = nil; cliTimer?.invalidate(); cliTimer = nil
-    if !test { try? FileManager.default.removeItem(atPath: cliDir + "/state.json") }   // the CLI then says PS cannot take it
+    if !test { try? FileManager.default.removeItem(atPath: cliDir + "/state.json") }   // the CLI then says Master cannot take it
   }
 
-  /// PS is quitting (main thread, applicationWillTerminate): the running job is stopped first.
+  /// Master is quitting (main thread, applicationWillTerminate): the running job is stopped first.
   func quit() {
     runner?.quit()
     awake.set(secondary: false)
@@ -299,7 +299,7 @@ final class Second {
 
   /// A message from the main window page (main thread).
   func handle(_ type: String, _ msg: [String: Any]) {
-    guard started, !off else { return }   // not switched on here (PS 1.65): Second Computer does not exist
+    guard started, !off else { return }   // not switched on here (Master 1.65): Second Computer does not exist
     if offReason != nil { handleOff(type, msg); return }
     guard let id else { if pending.count < 50 { pending.append { [weak self] in self?.handle(type, msg) } }; return }
     switch type {
@@ -310,7 +310,7 @@ final class Second {
     case "second:role":
       guard let r = msg["role"] as? String, ["primary", "secondary", "none"].contains(r) else { return }
       if r == "secondary" && role != "secondary" {
-        confirm("Let your primary Mac run jobs here?", "Your primary Mac will be able to run the Vogel self test, builds, project tests and Claude tasks on this Mac, only from its allowlist and only once you trust it. This Mac stays awake while it is plugged in.", "Allow") { [weak self] yes in
+        confirm("Let your primary Mac run jobs here?", "Your primary Mac will be able to run the Master self test, builds, project tests and Claude tasks on this Mac, only from its allowlist and only once you trust it. This Mac stays awake while it is plugged in.", "Allow") { [weak self] yes in
           if yes { self?.apply(role: r, chosen: true) } else { self?.post(["type": "second:cancelled", "req": "role"]) }
           self?.sendState()
         }
@@ -350,7 +350,7 @@ final class Second {
     case "second:read": readOut(msg)
     case "second:outboxDone", "second:outboxDrop":
       guard let oid = msg["id"] as? String, SecondJobs.isId(oid) else { return }
-      if type == "second:outboxDrop", let why = msg["why"] as? String { psLog("PS second: a file did not go (\(String(why.prefix(80))))") }
+      if type == "second:outboxDrop", let why = msg["why"] as? String { masterLog("Master second: a file did not go (\(String(why.prefix(80))))") }
       let places = self.places
       work.async { [weak self] in SecondOutbox.remove(places, oid); DispatchQueue.main.async { self?.postOutbox() } }
     case "second:outboxRetry":
@@ -377,7 +377,7 @@ final class Second {
     }
   }
 
-  /// chosen: the developer picked it (saved, and it then always wins over the chip); false for the role PS started in.
+  /// chosen: the developer picked it (saved, and it then always wins over the chip); false for the role Master started in.
   private func apply(role r: String, chosen: Bool = false) {
     let was = role
     role = r
@@ -415,7 +415,7 @@ final class Second {
     // The heartbeat: every 5 minutes (the protocol's rule), and at once on a change.
     statTimer?.invalidate(); statTimer = nil
     if r != "none" {
-      let t = Timer(timeInterval: test ? (Double(ProcessInfo.processInfo.environment["PS_SELFTEST_SECOND_STATEVERY"] ?? "") ?? 300) : 300, repeats: true) { [weak self] _ in if !LowPower.shared.asleep("second") { self?.sendStat(force: true) } }   // PS 1.65 Low power mode: no heartbeat while asleep, one on wake
+      let t = Timer(timeInterval: test ? (Double(ProcessInfo.processInfo.environment["PS_SELFTEST_SECOND_STATEVERY"] ?? "") ?? 300) : 300, repeats: true) { [weak self] _ in if !LowPower.shared.asleep("second") { self?.sendStat(force: true) } }   // Master 1.65 Low power mode: no heartbeat while asleep, one on wake
       LowPower.shared.onWake("second") { [weak self] in self?.sendStat(force: true) }
       t.tolerance = test ? 0.5 : 30
       RunLoop.main.add(t, forMode: .common)
@@ -423,7 +423,7 @@ final class Second {
     }
     startCli()
     watchShares()
-    if was != r { psLog("PS second: this Mac is now \(r)"); sendStat(force: true); publish() }
+    if was != r { masterLog("Master second: this Mac is now \(r)"); sendStat(force: true); publish() }
     NotificationCenter.default.post(name: Second.changed, object: nil)
   }
 
@@ -449,7 +449,7 @@ final class Second {
     }
     guard let id else { return }
     writeCliState()   // the trusted list may have changed (pair, trust, unpair)
-    if okeys?.rotateIfDue() == true { psLog("PS second: new outsourcing keys (weekly)") }
+    if okeys?.rotateIfDue() == true { masterLog("Master second: new outsourcing keys (weekly)") }
     var me: [String: Any] = ["device": id.device, "name": name, "model": model, "pub": id.pub, "role": role, "chip": chipName, "chosen": roleChosen, "app": Second.appVersion]
     if let k = okeys?.pub?.kid { me["okid"] = k }
     var m: [String: Any] = ["type": "second", "me": me, "trusted": id.peers.map { $0.json }, "seeks": Array(freshSeeks().keys),
@@ -475,7 +475,7 @@ final class Second {
 
   // MARK: one click pairing (V1.26)
   // The developer, 1 Nov 2026: "I just click pair, it scans to see if my M1 is online and connects for me." The main Mac
-  // signs a "looking for my other Mac" record (seek) into the vault. Any other Mac of the developer's with PS running and
+  // signs a "looking for my other Mac" record (seek) into the vault. Any other Mac of the developer's with Master running and
   // signed in answers it by itself: it becomes the second Mac if it was not, trusts the main Mac's key from that
   // record and signs its answer (pairok, naming the seek). The main Mac then checks that answer against its own
   // seek and trusts that Mac. Only someone holding the developer's vault key can put either record there, and each is
@@ -500,13 +500,13 @@ final class Second {
     saveSeeks()
     signed(b, req: req)
     sendState()
-    psLog("PS second: looking for your other Mac (Pair clicked)")
-    RSLinkPanel.shared.looking()   // PS 1.69: the link animation (RemoteScreenLink.swift)
+    masterLog("Master second: looking for your other Mac (Pair clicked)")
+    RSLinkPanel.shared.looking()   // Master 1.69: the link animation (RemoteScreenLink.swift)
   }
 
   /// The second Mac's half: a seek from the developer's main Mac, answered without a question.
   private func autoTrust(_ msg: [String: Any], _ id: SecondIdentity) {
-    func no(_ why: String) { psLog("PS second: did not answer a Pair from another Mac (\(why))"); post(["type": "second:cancelled", "req": "pairok:auto", "why": why]) }
+    func no(_ why: String) { masterLog("Master second: did not answer a Pair from another Mac (\(why))"); post(["type": "second:cancelled", "req": "pairok:auto", "why": why]) }
     guard let env = SecondEnv(msg["env"]), env.by != id.device,
           let peek = try? JSONSerialization.jsonObject(with: Data(env.body.utf8)) as? [String: Any], peek["t"] as? String == "seek", let ppub = peek["primaryPub"] as? String else { no("Bad arguments"); return }
     guard freshSeeks().isEmpty else { no("this Mac is looking for its other Mac itself"); return }
@@ -527,9 +527,9 @@ final class Second {
             ok["names"] = ["p": pname, "s": self.name]; ok["seek"] = b["id"] ?? ""; ok["auto"] = true
             self.signed(ok, req: "pairok:auto")
             self.sendState()
-            psLog("PS second: paired with the main Mac by itself (Pair was clicked there)")
+            masterLog("Master second: paired with the main Mac by itself (Pair was clicked there)")
             self.notice("Paired with \(pname)", "This Mac is now your second Mac. \(pname) can send it files, notes and work.")
-            RSLinkPanel.shared.linked(code: SecondIdentity.pairCode(primaryPub: ppub, secondaryPub: id.pub), with: pname, focus: false)   // PS 1.69
+            RSLinkPanel.shared.linked(code: SecondIdentity.pairCode(primaryPub: ppub, secondaryPub: id.pub), with: pname, focus: false)   // Master 1.69
           }
         }
       }
@@ -538,7 +538,7 @@ final class Second {
 
   /// The main Mac's half: the other Mac's answer to one of this Mac's own seeks.
   private func autoPair(_ msg: [String: Any], _ id: SecondIdentity) {
-    func no(_ why: String) { psLog("PS second: an answer to Pair did not check out (\(why))") }
+    func no(_ why: String) { masterLog("Master second: an answer to Pair did not check out (\(why))") }
     guard role == "primary", let env = SecondEnv(msg["env"]), env.by != id.device,
           let peek = try? JSONSerialization.jsonObject(with: Data(env.body.utf8)) as? [String: Any], peek["t"] as? String == "pairok", let spub = peek["secondaryPub"] as? String else { no("Bad arguments"); return }
     work.async { [weak self] in
@@ -554,8 +554,8 @@ final class Second {
           DispatchQueue.main.async {
             self.seeks[sk] = nil; self.saveSeeks()
             self.sendState()
-            psLog("PS second: paired with the other Mac (one click)")
-            RSLinkPanel.shared.linked(code: SecondIdentity.pairCode(primaryPub: id.pub, secondaryPub: spub), with: sname, focus: true)   // PS 1.69
+            masterLog("Master second: paired with the other Mac (one click)")
+            RSLinkPanel.shared.linked(code: SecondIdentity.pairCode(primaryPub: id.pub, secondaryPub: spub), with: sname, focus: true)   // Master 1.69
           }
         }
       }
@@ -597,7 +597,7 @@ final class Second {
       DispatchQueue.main.async {
         guard case .success(let b) = r, b["secondary"] as? String == id.device, b["secondaryPub"] as? String == id.pub,
               let pdev = b["primary"] as? String, pdev == env.by, id.peer(pdev)?.role != "phone" else {   // a phone never pairs
-          psLog("PS second: a pairing request did not check out"); self.post(["type": "second:cancelled", "req": "pairok"]); return
+          masterLog("Master second: a pairing request did not check out"); self.post(["type": "second:cancelled", "req": "pairok"]); return
         }
         let pname = String((((b["names"] as? [String: Any])?["p"] as? String) ?? "your primary Mac").prefix(60))
         let code = SecondIdentity.pairCode(primaryPub: ppub, secondaryPub: id.pub)
@@ -632,7 +632,7 @@ final class Second {
       guard yes else { self.post(["type": "second:cancelled", "req": "trustPhone"]); return }
       self.work.async {
         id.trust(SecondPeer(device: dev, name: phoneName, pub: pub, role: "phone", at: self.nowMs()))
-        DispatchQueue.main.async { psLog("PS second: a phone is trusted for restart, shut down and lock"); self.sendState() }
+        DispatchQueue.main.async { masterLog("Master second: a phone is trusted for restart, shut down and lock"); self.sendState() }
       }
     }
   }
@@ -645,7 +645,7 @@ final class Second {
     let raw = msg["body"]
     let parsed = raw as? [String: Any] ?? (raw as? String).flatMap { $0.count <= 64_000 ? (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] : nil }
     guard let req = msg["req"] as? String, req.count <= 80 else { return }
-    guard var b = parsed, let t = b["t"] as? String else { psLog("PS second: did not sign a record (Bad arguments)"); post(["type": "second:cancelled", "req": req, "why": "Bad arguments"]); return }
+    guard var b = parsed, let t = b["t"] as? String else { masterLog("Master second: did not sign a record (Bad arguments)"); post(["type": "second:cancelled", "req": req, "why": "Bad arguments"]); return }
     var allowed: Set<String> = ["msg", "file", "ack", "dev", "stat", "get"]
     if role == "primary" { allowed.formUnion(["job", "cmd"]) }
     guard allowed.contains(t) else { post(["type": "second:cancelled", "req": req, "why": "not signed: \(t)"]); return }
@@ -708,7 +708,7 @@ final class Second {
     let b = try? JSONSerialization.jsonObject(with: Data(env.body.utf8)) as? [String: Any]
     let jid = (b?["id"] as? String).map { String($0.prefix(64)) } ?? ""
     jobFrom[jid] = (b?["from"] as? String) ?? env.by
-    psLog("PS second: refused a job (\(why))")
+    masterLog("Master second: refused a job (\(why))")
     status(.init(job: jid, state: "refused", reason: why, endedAt: Date()))
   }
 
@@ -794,14 +794,14 @@ final class Second {
         if let req, !done.ok || i < n - 1 { self.post(["type": "second:chunkOk", "req": req, "error": done.reason ?? "Refused"]) }
         self.ack(env, ref: done.ref, ok: done.ok, reason: done.reason, path: done.path.map { $0.hasPrefix(downloads) ? "Downloads/From PS/" + ($0 as NSString).lastPathComponent : $0 })
         if let g = done.get, self.dests.finish(g, done.ok ? nil : SecondDragOut.err(done.reason ?? "Did not arrive")) {
-          psLog(done.ok ? "PS second: a file dragged out of the window landed where it was dropped" : "PS second: a file dragged out of the window did not arrive")
+          masterLog(done.ok ? "Master second: a file dragged out of the window landed where it was dropped" : "Master second: a file dragged out of the window did not arrive")
           return
         }
         if done.ok && done.purpose != "bundle" {
           let from = id.peer(env.by)?.name ?? "your other Mac"
           let inDownloads = done.path?.hasPrefix(downloads) ?? true
           Toast.shared.show(title: "\(from) sent you a file", sub: done.name, body: inDownloads ? "In Downloads, From PS" : "In your shared folder")
-          psLog(inDownloads ? "PS second: a file landed in Downloads/From PS" : "PS second: a file landed in a shared folder")
+          masterLog(inDownloads ? "Master second: a file landed in Downloads/From PS" : "Master second: a file landed in a shared folder")
         }
       }
     }
@@ -835,7 +835,7 @@ final class Second {
     b["have"] = have
     b["app"] = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     if let m = machine?() { b["machine"] = m }
-    if role == "secondary", let h = screenHint?() { b["scr"] = h }   // the remote screen's port and local addresses (PS 1.69)
+    if role == "secondary", let h = screenHint?() { b["scr"] = h }   // the remote screen's port and local addresses (Master 1.69)
     let key = "\(b["power"]!) \(b["busy"]!) \(b["queue"]!) \(have) \(b["machine"].map { "\($0)" } ?? "")"
     guard force || key != lastStatKey else { return }
     lastStatKey = key
@@ -874,11 +874,11 @@ final class Second {
         let r = CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
         return r.width > 2 && r.height > 2 && NSScreen.screens.contains { $0.frame.intersects(r) }
       }
-      if shown { psLog("PS second: a window from a job showed on screen") }
+      if shown { masterLog("Master second: a window from a job showed on screen") }
       DispatchQueue.main.async {
         guard let self, let front = NSWorkspace.shared.frontmostApplication else { return }
         if pids.contains(front.processIdentifier) {
-          psLog("PS second: a job took the focus, handing it back")
+          masterLog("Master second: a job took the focus, handing it back")
           if let b = self.frontBefore, !Protected.matches(b), !b.isTerminated { b.activate() }
         } else if !Protected.matches(front) { self.frontBefore = front }
       }
@@ -888,7 +888,7 @@ final class Second {
   }
   private func stopWatch() { watchTimer?.cancel(); watchTimer = nil; tailTimer?.cancel(); tailTimer = nil }
 
-  /// One plain line for the "PS is active" pop-up (main thread, no I/O): what this Mac is and how its partner is.
+  /// One plain line for the "Master is active" pop-up (main thread, no I/O): what this Mac is and how its partner is.
   var statusLine: String {
     guard started, unlocked else { return "" }
     switch role {
@@ -992,8 +992,8 @@ final class Second {
       }
       let ref = (try? JSONSerialization.jsonObject(with: Data(env.body.utf8)) as? [String: Any])?["id"] as? String ?? ""
       DispatchQueue.main.async {
-        if let up { self.post(up); psLog("PS second: served a shared file") }
-        else { psLog("PS second: refused a shared file request (\(reason ?? "?"))"); self.ack(env, ref: ref, ok: false, reason: reason, path: nil) }
+        if let up { self.post(up); masterLog("Master second: served a shared file") }
+        else { masterLog("Master second: refused a shared file request (\(reason ?? "?"))"); self.ack(env, ref: ref, ok: false, reason: reason, path: nil) }
       }
     }
   }
@@ -1013,7 +1013,7 @@ final class Second {
         if let why = SecondIdentity.checkCmd(b, signerRole: signer?.role) { self.ack(env, ref: ref, ok: false, reason: why, path: nil); return }
         guard let signer, let a = b["action"] as? String, let at = (b["at"] as? NSNumber)?.doubleValue else { return }
         guard let run = self.cmdRunner else { self.ack(env, ref: ref, ok: false, reason: "Not set up on this Mac", path: nil); return }
-        psLog("PS second: a \(a) command from \(signer.role == "phone" ? "the phone" : "the primary")")
+        masterLog("Master second: a \(a) command from \(signer.role == "phone" ? "the phone" : "the primary")")
         run(a, ref, signer.name, at) { ok, why in self.ack(env, ref: ref, ok: ok, reason: why, path: nil) }
       }
     }
@@ -1090,7 +1090,7 @@ final class Second {
       try? fm.removeItem(atPath: path)
       guard let data, data.count < 1 << 20, let r = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             let rid = r["id"] as? String, SecondJobs.isId(rid), let type = r["type"] as? String else { continue }
-      if type == "screen" {   // the remote screen (RemoteScreen.swift, PS 1.69): open, close or status; nothing goes through the page
+      if type == "screen" {   // the remote screen (RemoteScreen.swift, Master 1.69): open, close or status; nothing goes through the page
         let a = (r["args"] as? [String: Any])?["action"] as? String ?? "open"
         DispatchQueue.main.async { [weak self] in
           switch a { case "close": RemoteScreen.shared.disconnect(); case "status": break; default: RemoteScreen.shared.connect() }
@@ -1120,7 +1120,7 @@ final class Second {
       DispatchQueue.main.async { [weak self] in
         guard let self else { return }
         if let bad { self.cliResult(rid, ["id": rid, "state": "failed", "status": ["reason": bad]]); return }
-        if !self.unlocked { self.cliResult(rid, ["id": rid, "state": "failed", "status": ["reason": "Vogel is locked"]]); return }
+        if !self.unlocked { self.cliResult(rid, ["id": rid, "state": "failed", "status": ["reason": "Master is locked"]]); return }
         self.post(["type": "second:cli", "req": ["id": rid, "type": type, "args": r["args"] ?? [:]], "bundles": bundles])
       }
     }
@@ -1169,8 +1169,8 @@ final class Second {
     return String(cString: buf)
   }
 
-  /// PS's own question (SecondConfirm.swift), never while 1Password or Signal is in front (it waits until
-  /// they are not). Not an app modal NSAlert: that opened hidden under the Tab list and froze PS (1 Nov).
+  /// Master's own question (SecondConfirm.swift), never while 1Password or Signal is in front (it waits until
+  /// they are not). Not an app modal NSAlert: that opened hidden under the Tab list and froze Master (1 Nov).
   static func alert(_ title: String, _ text: String, _ ok: String, _ done: @escaping (Bool) -> Void) {
     if Protected.front { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { alert(title, text, ok, done) }; return }
     DispatchQueue.main.async { SecondConfirm.shared.ask(title, text, ok, done) }
@@ -1210,7 +1210,7 @@ extension Second {
     }
   }
 
-  /// The developer's own click on Send files (or Attach): PS's Open panel, files and folders.
+  /// The developer's own click on Send files (or Attach): Master's Open panel, files and folders.
   func pick(_ target: [String: Any]) {
     guard isOn, !test, id != nil, SecondDropZone.targetOk(target) else { return }
     guard !Protected.front else { return }
@@ -1276,7 +1276,7 @@ extension Second {
   }
 
   private func staged(_ st: SecondOutbox.Staged) {
-    if !st.items.isEmpty { psLog("PS second: \(st.items.count) dropped item(s) staged to send") }
+    if !st.items.isEmpty { masterLog("Master second: \(st.items.count) dropped item(s) staged to send") }
     if !st.problems.isEmpty { post(["type": "second:dropProblems", "list": Array(st.problems.prefix(20))]) }
     postOutbox()
   }
@@ -1287,10 +1287,10 @@ extension Second {
     return p
   }
 
-  /// Finder wants a file of the other Mac where the developer dropped it: the page signs the request, PS lands it there.
+  /// Finder wants a file of the other Mac where the developer dropped it: the page signs the request, Master lands it there.
   func fetchTo(_ item: [String: Any], dest: URL, done: @escaping (Error?) -> Void) {
     guard !off, id != nil, unlocked || test, SecondDragOut.itemOk(item), let device = item["device"] as? String, let root = item["root"] as? String, let path = item["path"] as? String else {
-      done(SecondDragOut.err("Vogel is locked")); return
+      done(SecondDragOut.err("Master is locked")); return
     }
     let req = "fetch-" + UUID().uuidString.lowercased()
     let size = (item["size"] as? NSNumber)?.int64Value ?? 0
@@ -1301,7 +1301,7 @@ extension Second {
     post(["type": "second:fetchTo", "req": req, "device": device, "root": root, "path": path])
     // The other Mac may be asleep: Finder is told it failed after an hour (the file still lands in Downloads, From PS).
     DispatchQueue.main.asyncAfter(deadline: .now() + 3600) { [weak self] in
-      if self?.dests.finish(req, SecondDragOut.err("The other Mac did not send it in time")) == true { psLog("PS second: a dragged out file timed out") }
+      if self?.dests.finish(req, SecondDragOut.err("The other Mac did not send it in time")) == true { masterLog("Master second: a dragged out file timed out") }
     }
   }
 
@@ -1353,7 +1353,7 @@ extension Second {
       let k = SecondKeys.Public(b["okeys"])
       if k != okeys.peer(env.by) {
         okeys.setPeer(env.by, k)
-        psLog(k == nil ? "PS second: the other Mac has no outsourcing keys yet (older PS)" : "PS second: the other Mac's outsourcing keys (\(k!.xwing != nil ? "X-Wing" : "P-256"), its job key in \(k!.store))")
+        masterLog(k == nil ? "Master second: the other Mac has no outsourcing keys yet (older Master)" : "Master second: the other Mac's outsourcing keys (\(k!.xwing != nil ? "X-Wing" : "P-256"), its job key in \(k!.store))")
         DispatchQueue.main.async { self?.writeCliState() }
       }
     }
@@ -1362,13 +1362,13 @@ extension Second {
   /// The main Mac: a task from a chat (`second.ts outsource`) or the window, sealed and signed here, and sent.
   func outsource(rid: String?, _ plain: [String: Any]) {
     func no(_ why: String) {
-      psLog("PS second: did not send an outsourced task (\(why))")
+      masterLog("Master second: did not send an outsourced task (\(why))")
       if let rid { cliResultO(rid, ["state": "refused", "reason": why]) } else { post(["type": "second:dropProblems", "list": [why]]) }
     }
     guard let id, let okeys, role == "primary" else { no("this Mac is not the main Mac"); return }
-    guard unlocked else { no("Vogel is locked"); return }
+    guard unlocked else { no("Master is locked"); return }
     guard let p = id.peers.first(where: { $0.role == "secondary" }) else { no("no second Mac is paired"); return }
-    guard let pk = okeys.peer(p.device) else { no("Vogel on \(p.name) needs the update that takes sealed research"); return }
+    guard let pk = okeys.peer(p.device) else { no("Master on \(p.name) needs the update that takes sealed research"); return }
     var clean = plain.filter { !($0.value is NSNull) }
     if clean["kind"] as? String == "research", (clean["title"] as? String).map(SecondJobs.isTitle) != true { clean["title"] = SecondOJob.title(clean["prompt"] as? String ?? "") }
     let j: SecondOJob.Job
@@ -1386,11 +1386,11 @@ extension Second {
         self.ojobs[job] = ["job": job, "title": j.title, "state": "sent", "suite": suite, "at": self.nowMs(), "mine": true, "to": p.device, "rid": rid ?? ""]
         self.saveOJobs()
         if let rid { self.cliResultO(rid, ["state": "sent", "job": job, "suite": suite, "title": j.title]) }
-        psLog("PS second: sent a sealed research task (\(suite == "xwing" ? "X-Wing" : "P-256"))")
-        // Never a silent hang: nobody opened it in 10 minutes (offline, asleep, PS closed there) and the chat is told.
+        masterLog("Master second: sent a sealed research task (\(suite == "xwing" ? "X-Wing" : "P-256"))")
+        // Never a silent hang: nobody opened it in 10 minutes (offline, asleep, Master closed there) and the chat is told.
         DispatchQueue.main.asyncAfter(deadline: .now() + 11 * 60) { [weak self] in
           guard let self, self.ojobs[job]?["state"] as? String == "sent" else { return }
-          self.oapply(job, ["state": "expired", "reason": "\(p.name) never opened it (offline, asleep or Vogel closed there)"])
+          self.oapply(job, ["state": "expired", "reason": "\(p.name) never opened it (offline, asleep or Master closed there)"])
         }
       }
     }
@@ -1406,7 +1406,7 @@ extension Second {
         guard let self else { return }
         switch r {
         case .failure(let w):
-          psLog("PS second: refused a sealed task (\(w.why))")
+          masterLog("Master second: refused a sealed task (\(w.why))")
           // Told back sealed when it can be (the job id from the header), so the chat hears it at once.
           if w.why != "Seen before", let b = try? JSONSerialization.jsonObject(with: Data(env.body.utf8)) as? [String: Any], let job = b["id"] as? String, SecondJobs.isUUID(job) {
             self.ostatus(.init(job: job, title: "", state: "refused", reason: w.why, endedAt: Date(), suite: "", from: env.by))
@@ -1414,10 +1414,10 @@ extension Second {
         case .success(let o):
           switch SecondOJob.check(o.plain) {
           case .failure(let w):
-            psLog("PS second: refused a sealed task (\(w.why))")
+            masterLog("Master second: refused a sealed task (\(w.why))")
             self.ostatus(.init(job: o.body["id"] as? String ?? "", title: o.plain["title"] as? String ?? "", state: "refused", reason: w.why, endedAt: Date(), suite: o.suite, from: env.by))
           case .success(let j):
-            psLog("PS second: a sealed \(j.kind) task (\(o.suite == "xwing" ? "X-Wing" : "P-256"))")
+            masterLog("Master second: a sealed \(j.kind) task (\(o.suite == "xwing" ? "X-Wing" : "P-256"))")
             orunner.submit(j, id: o.body["id"] as! String, from: env.by, suite: o.suite)
           }
         }
@@ -1453,7 +1453,7 @@ extension Second {
       DispatchQueue.main.async {
         guard let self else { return }
         switch r {
-        case .failure(let w): if w.why != "Seen before" { psLog("PS second: refused a sealed result (\(w.why))") }
+        case .failure(let w): if w.why != "Seen before" { masterLog("Master second: refused a sealed result (\(w.why))") }
         case .success(let o):
           guard let job = o.body["job"] as? String, let at = (o.body["at"] as? NSNumber)?.doubleValue else { return }
           if let last = self.ojobs[job]?["resAt"] as? Double, last >= at { return }   // an older status after a newer one
@@ -1467,7 +1467,7 @@ extension Second {
   }
 
   /// The main Mac records a job's news: the chat's result file, the window, and at the end the copy in
-  /// Downloads, From your other Mac, a PS card and the ack that lets the second Mac delete the job's folder.
+  /// Downloads, From your other Mac, a Master card and the ack that lets the second Mac delete the job's folder.
   fileprivate func oapply(_ job: String, _ p: [String: Any]) {
     var row = ojobs[job] ?? ["job": job, "at": nowMs(), "mine": true, "title": p["title"] ?? "Research"]
     let was = row["state"] as? String
@@ -1483,7 +1483,7 @@ extension Second {
       if state == "done" { oCard("Your other Mac finished: \(String(title.prefix(60)))", (p["summary"] as? String).map { String($0.prefix(140)) }, "In Downloads, From your other Mac") }
       else { oCard("Your other Mac could not finish: \(String(title.prefix(60)))", (row["reason"] as? String).map { String($0.prefix(140)) }, nil) }
       if state != "expired" { post(["type": "second:oack", "job": job, "to": from]) }
-      psLog("PS second: an outsourced task \(state)")
+      masterLog("Master second: an outsourced task \(state)")
     }
     ojobs[job] = row
     saveOJobs(); postOJobs()
@@ -1553,14 +1553,14 @@ extension Second {
   /// nothing is made new and nothing is unpaired, and a card asks the developer to Allow, which reads again on his click.
   fileprivate func keyBlocked(_ st: OSStatus, retried: Bool) {
     let why = Second.keyWhy(st, retried: retried)
-    psLog("PS second: the Second Computer key could not be read (\(st)); off until it is allowed, nothing changed")
-    offReason = "its Second Computer key needs your OK in Vogel there"
-    // PS's own card comes FIRST (V1.44, the developer: the macOS screen alone "is confusing people"): it says what macOS is about
+    masterLog("Master second: the Second Computer key could not be read (\(st)); off until it is allowed, nothing changed")
+    offReason = "its Second Computer key needs your OK in Master there"
+    // Master's own card comes FIRST (V1.44, the developer: the macOS screen alone "is confusing people"): it says what macOS is about
     // to show and what to click. macOS asks only after the click on Allow, once (one Keychain item since V1.44).
     let sub = retried ? "Not allowed yet: \(why). Click Allow, type your Mac login password, then click Always Allow."
       : "Click Allow. macOS then asks for your Mac login password: type it and click Always Allow, so it does not ask again. Your Macs stay paired."
     offHere = retried ? "Not allowed yet: \(why). Click Allow again. When macOS asks, type your Mac login password and click Always Allow (not Allow or Deny)."
-      : "After an update macOS wants your OK once before Vogel can use its Second Computer key. Click Allow. macOS then asks for your Mac login password: type it and click Always Allow, so it does not ask again. Your Macs stay paired; nothing is lost."
+      : "After an update macOS wants your OK once before Master can use its Second Computer key. Click Allow. macOS then asks for your Mac login password: type it and click Always Allow, so it does not ask again. Your Macs stay paired; nothing is lost."
     offRetried = retried
     sendState()
     answerPending()
@@ -1571,8 +1571,8 @@ extension Second {
   /// fails with -25308 or -25293: that is macOS waiting for the developer's OK, not a Deny.
   static func keyWhy(_ st: OSStatus, retried: Bool) -> String {
     switch st {
-    case errSecInteractionNotAllowed: return retried ? "the Mac was locked" : "the key was saved by an earlier PS app, or the Mac was locked"
-    case errSecAuthFailed: return retried ? "the Keychain did not get its OK (wrong password or Deny)" : "the key was saved by an earlier PS app"
+    case errSecInteractionNotAllowed: return retried ? "the Mac was locked" : "the key was saved by an earlier Master app, or the Mac was locked"
+    case errSecAuthFailed: return retried ? "the Keychain did not get its OK (wrong password or Deny)" : "the key was saved by an earlier Master app"
     case errSecUserCanceled: return "the Keychain question was closed with Deny or Cancel"
     case errSecDecode: return "the saved key is incomplete"
     default: return "the Keychain said \(st)"
@@ -1588,7 +1588,7 @@ extension Second {
     case "second:allow": allowKey()
     case "second:role", "second:pair", "second:seek", "second:run", "second:outsource", "second:cmd", "second:trustPhone",
          "second:unpair", "second:pick", "second:reveal", "second:projects", "second:get":
-      psLog("PS second: \(type) while Second Computer is off here, told the page")
+      masterLog("Master second: \(type) while Second Computer is off here, told the page")
       post(["type": "second:off", "op": String(type.dropFirst(7).prefix(20)), "why": offHere ?? offReason ?? "Second Computer is off on this Mac"])
       sendState()
     default: break   // background traffic (signing, outbox, status): the page already shows the off state
@@ -1608,7 +1608,7 @@ extension Second {
     allowing = true
     keyCard(nil)
     sendState()
-    psLog("PS second: Allow clicked, reading the Second Computer key again")
+    masterLog("Master second: Allow clicked, reading the Second Computer key again")
     work.async { [weak self] in self?.load(allowUI: true) }
   }
 
@@ -1616,7 +1616,7 @@ extension Second {
   func keyCard(_ sub: String?) {
     if test { keyCardShown = sub; return }
     if let sub {
-      Toast.shared.showCard(["id": "sk:allow", "sticky": true, "title": "Vogel needs your Mac password once", "sub": sub,
+      Toast.shared.showCard(["id": "sk:allow", "sticky": true, "title": "Master needs your Mac password once", "sub": sub,
                              "actions": [["id": "allow", "label": "Allow"]]])
     } else { Toast.shared.hideCard("sk:allow") }
   }

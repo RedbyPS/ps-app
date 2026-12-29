@@ -189,7 +189,8 @@ ok("the drawing code: one frame loop that stops by itself, the list's own swipes
   assert.match(em, /camGlide\(0, leave, 0\.72\)/);
   // The room's click goes back to the start page; a drag eats its click.
   assert.match(em, /clickPick\(hit, start\.current, api\.current\.ids\)/);
-  assert.match(em, /if \(p\.moved\) eatClick = performance\.now\(\);/);
+  assert.match(em, /if \(p\.moved\) eatClick = e\.timeStamp;/);
+  assert.match(em, /if \(eatClick && e\.timeStamp - eatClick < 60\)/);   // 24 Dec 2026: only the drag's own click, never a quick one after it
   // A carried panel: the drop target is checked again as the row slides under it.
   assert.match(em, /cam\.onPan = \(\) => \{ if \(live\.current\?\.moved && lastPt\.current\) moveNow\.current\(lastPt\.current\); \};/);
   // The list's own wheel, finger and arrow swipes leave the overview alone.

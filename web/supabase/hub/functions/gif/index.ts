@@ -1,4 +1,4 @@
-// G Squad GIF hub function (PS 1.63), project zxhvchchfrkfqxuyorqo only. Its own function next to `squad` and `chat`, so
+// G Squad GIF hub function (Master 1.63), project zxhvchchfrkfqxuyorqo only. Its own function next to `squad` and `chat`, so
 // deploying it touches nothing else. Same door rules as `chat`: every request is signed on the member's device with their
 // own ECDSA P-256 key (core/squadcrypto.ts signRequest), checked against the public key the hub holds for that member,
 // refused when older than 2 minutes and when its nonce was seen before (the shared squad_nonces table). Only then does it

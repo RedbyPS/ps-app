@@ -48,14 +48,14 @@ ok("merge: a gone file is dropped, an unknown one added with a fresh id, others 
    && m.items[1].id == "f000000000000001" && m.items[1].name == "new" && m.items[1].added == 99 && m.items[0].id == "3123456789abcdef")
 ok("merge: nothing new, nothing changed", !SbMath.merge(m.items, files: ["new.m4a", "Beats/k.wav"], now: 1).changed)
 
-// ---------- own and adopted (PS only ever deletes files PS put there) ----------
-ok("merge: a file PS did not put there is adopted (own false); PS's entries stay own", !m.items[1].own && m.items[0].own)
+// ---------- own and adopted (Master only ever deletes files Master put there) ----------
+ok("merge: a file Master did not put there is adopted (own false); Master's entries stay own", !m.items[1].own && m.items[0].own)
 let oldRaw: [String: Any] = ["v": 1, "items": [["id": "4123456789abcdef", "path": "old.mp3"], ["id": "5123456789abcdef", "path": "mine.mp3", "own": true],
                                                ["id": "6123456789abcdef", "path": "theirs.mp3", "own": false]]]
 let inDef = SbMath.items(oldRaw, inDefault: true), elsewhere = SbMath.items(oldRaw, inDefault: false)
-ok("old entries without own: PS's in the default folder, adopted anywhere else; a written own is kept",
+ok("old entries without own: Master's in the default folder, adopted anywhere else; a written own is kept",
    inDef.map(\.own) == [true, true, false] && elsewhere.map(\.own) == [false, true, false])
-ok("remove: PS's own file is deleted, an adopted one only leaves the list (ignored)",
+ok("remove: Master's own file is deleted, an adopted one only leaves the list (ignored)",
    SbMath.removal(inDef[1]) == (true, nil) && SbMath.removal(inDef[2]) == (false, "theirs.mp3"))
 let ig = SbMath.merge([inDef[1]], files: ["mine.mp3", "theirs.mp3", "song.mp3"], ignored: ["theirs.mp3", "gone.mp3"], now: 5, newId: fake)
 ok("ignored: not added back by the next look; an ignored path whose file is gone is forgotten",
@@ -68,10 +68,10 @@ let ours = [SbMath.Item(id: "aaaaaaaaaaaaaaaa", path: "x 2.mp3", name: "x", adde
 seq = 0
 let both = SbMath.mergeIndexes(theirs: theirs, ours: ours, newId: fake)
 ok("two indexes into one: both sets, an id clash gets a fresh id", both.map(\.path) == ["x.mp3", "x 2.mp3", "y.mp3"] && both[1].id == "f000000000000001" && both[2].id == "bbbbbbbbbbbbbbbb")
-ok("move: every copy PS made is PS's own in the new folder; what was there keeps its own", both.map(\.own) == [false, true, true])
+ok("move: every copy Master made is Master's own in the new folder; what was there keeps its own", both.map(\.own) == [false, true, true])
 let moving = [SbMath.Item(id: "aaaaaaaaaaaaaaaa", path: "a.mp3", name: "a", added: 1, own: true), SbMath.Item(id: "bbbbbbbbbbbbbbbb", path: "My Song.mp3", name: "s", added: 1, own: false),
               SbMath.Item(id: "cccccccccccccccc", path: "c.mp3", name: "c", added: 1, own: true)]
-ok("move: only PS's own copies leave the old folder, and only ones that were copied; adopted files stay",
+ok("move: only Master's own copies leave the old folder, and only ones that were copied; adopted files stay",
    SbMath.oldToDelete(moving, copied: ["a.mp3", "My Song.mp3"]) == ["a.mp3"])
 
 // ---------- moving the storage ----------

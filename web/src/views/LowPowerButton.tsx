@@ -1,4 +1,4 @@
-// Low power mode (PS 1.65, feature "low-power"): the Tab list's on/off button (top right, next to Network; a Slot, so
+// Low power mode (Master 1.65, feature "low-power"): the Tab list's on/off button (top right, next to Network; a Slot, so
 // Edit mode can move it) and its rows in Settings, Low power mode. The logic: core/lowpower.ts; the app half: src/lowpower.ts.
 // One click turns it on or off. On, the leaf fills in and the button turns a calm green, so it shows clearly.
 import { useState, type ReactNode } from "react";
@@ -7,7 +7,7 @@ import { feature } from "../core/features";
 import { setLowPower, useLowPower } from "../lowpower";
 import { sfx } from "../ui/sfx";
 
-const PS = import.meta.env.MODE === "ps";
+const MASTER_MAC = import.meta.env.MODE === "ps";
 import "./lowpower.css";
 
 export const LP_WORDS = {
@@ -30,7 +30,7 @@ export function LowPowerButton() {
   };
   return (
     <button type="button" className={`tm-pill-btn icon lp-btn${st.on ? " lp-on" : ""}`} onClick={(e) => { if (e.button === 0) click(); }}
-      aria-pressed={st.on} aria-label={st.on ? LP_WORDS.on : LP_WORDS.off} title={st.on ? `${LP_WORDS.on}. ${asleepLine(asleepNames(st, lowPower.feeds(), PS))}` : LP_WORDS.off} data-lp-keep="">
+      aria-pressed={st.on} aria-label={st.on ? LP_WORDS.on : LP_WORDS.off} title={st.on ? `${LP_WORDS.on}. ${asleepLine(asleepNames(st, lowPower.feeds(), MASTER_MAC))}` : LP_WORDS.off} data-lp-keep="">
       <svg key={bump} className="lp-leaf" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path className="lp-fill" d={LEAF} />
       </svg>
@@ -46,7 +46,7 @@ export function LowPowerMain({ OnOff }: { OnOff: (p: { on: boolean; set: (v: boo
 export function LowPowerStatus() {
   const st = useLowPower();
   if (!st.on) return null;
-  const names = asleepNames(st, lowPower.feeds(), PS);
+  const names = asleepNames(st, lowPower.feeds(), MASTER_MAC);
   return (
     <div className="lp-status" role="status">
       <div className="lp-status-line">{st.why ? `${LP_WORDS.why[st.why]}. ` : ""}{asleepLine(names, 6)}</div>

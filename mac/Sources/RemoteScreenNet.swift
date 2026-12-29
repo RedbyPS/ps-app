@@ -4,7 +4,7 @@ import Foundation
 import Network
 
 // Second Computer remote screen: the direct link (Network.framework). Same Wi-Fi, Ethernet or a Thunderbolt or USB-C cable
-// (Thunderbolt Bridge); the direct listener never takes a call from the internet. (PS 1.77: when the direct link cannot be made,
+// (Thunderbolt Bridge); the direct listener never takes a call from the internet. (Master 1.77: when the direct link cannot be made,
 // the same link runs through a relay both Macs dial out to, RemoteScreenRelay.swift; the listener here stays local only.) The secondary listens only while it is a secondary
 // with a paired primary and the feature is on; it advertises a name only a paired primary can recognise (RSName), accepts only
 // local addresses, and answers nothing until a signed hello from its paired primary checks out (RSHandshake). The primary looks
@@ -121,7 +121,7 @@ final class RSLink {
   /// The direct link's TCP connection (nil through the relay).
   var tcp: NWConnection? { (stream as? RSTCPStream)?.c }
   private(set) var udp: NWConnection?
-  /// PS 1.77: through the relay, the sealed UDP packets go out here (the relay pipe), not on a UDP connection of their own.
+  /// Master 1.77: through the relay, the sealed UDP packets go out here (the relay pipe), not on a UDP connection of their own.
   private(set) var relayOut: RSDatagramOut?
   /// True when the link goes through the relay (the 8 Mbps cap and the 1920 picture then apply).
   var relayed: Bool { relayOut != nil }
@@ -305,14 +305,14 @@ final class RSServer {
       func st(_ s: NWListener.State) {
         switch s {
         case .ready: up += 1; if up == 2 { ready(true) }
-        case .failed(let e): log("PS screen: the listener failed (\(RSLink.code(e)))"); ready(false)
+        case .failed(let e): log("Master screen: the listener failed (\(RSLink.code(e)))"); ready(false)
         default: break
         }
       }
       t.stateUpdateHandler = st; u.stateUpdateHandler = st
       tcpL = t; udpL = u
       t.start(queue: q); u.start(queue: q)
-    } catch { log("PS screen: could not listen"); ready(false) }
+    } catch { log("Master screen: could not listen"); ready(false) }
   }
 
   func stop() {
@@ -327,7 +327,7 @@ final class RSServer {
     accept(stream: RSTCPStream(c))
   }
 
-  /// A session over any stream: the direct link's TCP connection, or the relay's pipe (PS 1.77: the second Mac dialled out to
+  /// A session over any stream: the direct link's TCP connection, or the relay's pipe (Master 1.77: the second Mac dialled out to
   /// the relay address in a signed offer from its own main Mac). The same signed hello, the same checks, the same silence
   /// to anyone who does not prove they are the paired primary.
   func accept(stream c: RSStream, relay: RSDatagramOut? = nil) {
@@ -336,7 +336,7 @@ final class RSServer {
       guard let f, let o = try? JSONSerialization.jsonObject(with: f), let env = SecondEnv(o) else { c.cancel(); return }
       switch RSHandshake.checkHello(env, identity: self.identity, nowMs: self.now()) {
       case .failure(let w):
-        self.log("PS screen: refused a connection (\(w.why))")   // no answer at all to the caller
+        self.log("Master screen: refused a connection (\(w.why))")   // no answer at all to the caller
         c.cancel()
       case .success(let (peer, theirs)):
         let mine = Curve25519.KeyAgreement.PrivateKey()
@@ -444,7 +444,7 @@ final class RSClient {
           attempt(r.endpoint, wired: wired)
         }
       }
-      b.stateUpdateHandler = { [weak self] st in if case .failed = st { self?.log("PS screen: looking for the other Mac failed") } }
+      b.stateUpdateHandler = { [weak self] st in if case .failed = st { self?.log("Master screen: looking for the other Mac failed") } }
       browser = b
       b.start(queue: q)
     }
@@ -488,7 +488,7 @@ final class RSClient {
     c.send(RSFrame.frame(d)) {}
     RSNet.readFrames(c, buf: Data(), max: RSHandshake.maxHelloBytes, timeout: relay == nil ? 3 : 8, q: q) { [weak self] f, rest in
       guard let self else { c.cancel(); return }
-      // No answer: the secondary refused us (it never says why) or it is not PS.
+      // No answer: the secondary refused us (it never says why) or it is not Master.
       guard let f, let o = try? JSONSerialization.jsonObject(with: f), let env = SecondEnv(o) else { c.cancel(); done(.failure(.refused("no answer"))); return }
       switch RSHandshake.checkAnswer(env, identity: self.identity, expected: self.secondary.device, hello: hello, nowMs: self.now()) {
       case .failure(let w): c.cancel(); done(.failure(.refused(w.why)))
@@ -519,7 +519,7 @@ final class RSClient {
   }
 }
 
-/// How the link goes, for the state and the log (no names, no addresses). (Moved here from RemoteScreen.swift in PS 1.77,
+/// How the link goes, for the state and the log (no names, no addresses). (Moved here from RemoteScreen.swift in Master 1.77,
 /// so the tests build with the link alone.)
 enum RSLinkKind {
   static func of(_ c: NWConnection) -> String {

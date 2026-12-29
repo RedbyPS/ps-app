@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/pulse-done.test.ts
-// PS 1.89 (gospush): the page tells the phone's shell which vault probe its background check synced against, so a change
+// Master 1.89 (gospush): the page tells the phone's shell which vault probe its background check synced against, so a change
 // that lands on the server in the 3.5 seconds between that sync and "done" is not taken for seen (gos/pulsedone.ts; the
 // shell's side is ps-gos ProbeMark.kt and PulseCoreTest). FICTIONAL values only.
 import assert from "node:assert/strict";
@@ -114,7 +114,7 @@ ok("L5: the vault says retry only for an account that reads the inbox", () => {
 
 ok("the phone settings row says what the permission does now", () => {
   const p = read("src/gos/PhoneRows.tsx");
-  assert.match(p, /which="battery" title="Run while the phone sleeps" desc="Notifications within seconds while the phone sleeps\. Without it Vogel looks every 10 minutes\." \/>/);
+  assert.match(p, /which="battery" title="Run while the phone sleeps" desc="Notifications within seconds while the phone sleeps\. Without it Master looks every 10 minutes\." \/>/);
   assert.equal(p.includes("just later when the phone is idle"), false);
 });
 

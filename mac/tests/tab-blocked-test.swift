@@ -1,4 +1,4 @@
-// Offline test for Sources/TabBlockedCore.swift (PS 1.70, the Tab blocked card): when PS counts as blind to Tab, the
+// Offline test for Sources/TabBlockedCore.swift (Master 1.70, the Tab blocked card): when Master counts as blind to Tab, the
 // half second hold, the rate limit, who is named (1Password and Signal never), the words (no em or en dashes) and the
 // log lines. Also SecureInputCore.frontHolder and SafePeekCore's new .secureFront case. Asks macOS nothing, registers no
 // hotkey, sends no key, opens no window. Run: tests/tab-blocked-test.sh (safe while someone uses the Mac).
@@ -9,7 +9,7 @@ func check(_ name: String, _ ok: Bool) { print("\(name)=\(ok ? "ok" : "FAIL")");
 typealias T = TabBlockedCore
 func blind(_ f: (inout TabBlockedFacts) -> Void) -> TabBlockedCause? { var x = TabBlockedFacts(); f(&x); return T.blind(x) }
 
-// ---------- When PS is blind to Tab ----------
+// ---------- When Master is blind to Tab ----------
 check("nothing-wrong", blind { _ in } == nil)
 check("secure-input", blind { $0.secureOn = true } == .secureInput)
 check("no-permission", blind { $0.trusted = false } == .permission)
@@ -17,8 +17,8 @@ check("deaf-is-permission", blind { $0.deaf = true } == .permission)
 check("permission-before-secure", blind { $0.trusted = false; $0.secureOn = true } == .permission)
 check("post-permission-required", blind { $0.canPost = false; $0.secureOn = true } == .permission)
 check("secure-input-explains-deaf-tap", blind { $0.deaf = true; $0.secureOn = true } == .secureInput)
-check("ps-own-passphrase-box", blind { $0.secureOn = true; $0.holderIsMe = true } == nil)
-check("ps-own-passphrase-box-no-permission-card", blind { $0.secureOn = true; $0.holderIsMe = true; $0.trusted = false } == nil)
+check("master-own-passphrase-box", blind { $0.secureOn = true; $0.holderIsMe = true } == nil)
+check("master-own-passphrase-box-no-permission-card", blind { $0.secureOn = true; $0.holderIsMe = true; $0.trusted = false } == nil)
 var pollFacts = TabBlockedFacts(); pollFacts.trusted = false
 check("permission-poll-works-outside-secure-input", T.pollForHold(pollFacts))
 pollFacts.secureOn = true
@@ -26,11 +26,11 @@ check("no-key-state-poll-in-secure-input-even-without-permission", !T.pollForHol
 // Golden rule: never anything while 1Password or Signal is in front, whatever else is wrong.
 check("protected-front-secure", blind { $0.secureOn = true; $0.protectedFront = true } == nil)
 check("protected-front-permission", blind { $0.trusted = false; $0.protectedFront = true } == nil)
-// Never while the list is up or kept, Sleep or Sentry mode, PS's own window, an ignored app.
+// Never while the list is up or kept, Sleep or Sentry mode, Master's own window, an ignored app.
 check("list-up", blind { $0.secureOn = true; $0.shown = true } == nil)
 check("kept", blind { $0.secureOn = true; $0.kept = true } == nil)
 check("sleep-or-sentry", blind { $0.secureOn = true; $0.sleepUp = true } == nil)
-check("ps-window-in-front", blind { $0.secureOn = true; $0.appActive = true } == nil)
+check("master-window-in-front", blind { $0.secureOn = true; $0.appActive = true } == nil)
 check("ignored-app", blind { $0.secureOn = true; $0.frontIgnored = true } == nil)
 // Switches.
 check("switch-off", blind { $0.secureOn = true; $0.on = false } == nil)
@@ -67,7 +67,7 @@ check("closed-quiet-ends", T.allow(key: "secure:DuckDuckGo", now: 110 + T.quietA
 
 // ---------- Who is named ----------
 let me: Int32 = 500
-func holder(_ h: SecureHolder?) -> TabBlockedHolder { T.holder(label: SecureInputCore.label(h, me: me, appName: "PS"), appName: "PS") }
+func holder(_ h: SecureHolder?) -> TabBlockedHolder { T.holder(label: SecureInputCore.label(h, me: me, appName: "Master"), appName: "Master") }
 let ddg = SecureHolder(pid: 801, bundleId: "com.duckduckgo.macos.browser", name: "DuckDuckGo")
 let onePw = SecureHolder(pid: 700, bundleId: "com.1password.1password", name: nil)
 let onePwNamed = SecureHolder(pid: 701, bundleId: nil, name: "1Password Browser Helper")
@@ -79,10 +79,10 @@ check("1password-helper-neutral", holder(onePwNamed) == .passwordApp)
 check("signal-neutral", holder(signal) == .passwordApp)
 check("lock-screen", holder(lock) == .lockScreen)
 check("unknown", holder(nil) == .unknown)
-check("terminal-secure-entry", T.holder(label: "Terminal", appName: "PS", bundleId: "com.apple.Terminal") == .secureEntry("Terminal"))
-check("iterm-secure-entry", T.holder(label: "iTerm2", appName: "PS", bundleId: "com.googlecode.iterm2") == .secureEntry("iTerm2"))
-check("browser-not-secure-entry", T.holder(label: "DuckDuckGo", appName: "PS", bundleId: "com.duckduckgo.macos.browser") == .app("DuckDuckGo"))
-check("ps-itself-unknown", holder(SecureHolder(pid: me, bundleId: "com.cincee.ps", name: "PS")) == .unknown)
+check("terminal-secure-entry", T.holder(label: "Terminal", appName: "Master", bundleId: "com.apple.Terminal") == .secureEntry("Terminal"))
+check("iterm-secure-entry", T.holder(label: "iTerm2", appName: "Master", bundleId: "com.googlecode.iterm2") == .secureEntry("iTerm2"))
+check("browser-not-secure-entry", T.holder(label: "DuckDuckGo", appName: "Master", bundleId: "com.duckduckgo.macos.browser") == .app("DuckDuckGo"))
+check("master-itself-unknown", holder(SecureHolder(pid: me, bundleId: "com.cincee.ps", name: "Master")) == .unknown)
 
 // ---------- The words ----------
 let pane27 = T.paneName(macOSMajor: 27), pane26 = T.paneName(macOSMajor: 26)
@@ -98,16 +98,16 @@ check("pane-from-version", T.paneName(OperatingSystemVersion(majorVersion: 27, m
       && T.paneName(OperatingSystemVersion(majorVersion: 13, minorVersion: 0, patchVersion: 0)) == "Accessibility")
 check("audio-pane-by-macos", T.audioPaneName(macOSMajor: 13) == "Screen Recording" && T.audioPaneName(macOSMajor: 14) == "Screen & System Audio Recording"
       && T.audioPaneName(macOSMajor: 27) == "Screen & System Audio Recording")
-check("permission-words-27.3", { let w = T.text(.permission, holder: nil, appName: "PS", pane: T.splitPanes); return (w.line + w.steps.joined(separator: " ")).contains(T.splitPanes) }())
+check("permission-words-27.3", { let w = T.text(.permission, holder: nil, appName: "Master", pane: T.splitPanes); return (w.line + w.steps.joined(separator: " ")).contains(T.splitPanes) }())
 let all: [TabBlockedText] = [
-  T.text(.secureInput, holder: .app("DuckDuckGo"), appName: "PS", pane: pane27),
-  T.text(.secureInput, holder: .passwordApp, appName: "PS", pane: pane27),
-  T.text(.secureInput, holder: .lockScreen, appName: "PS", pane: pane27),
-  T.text(.secureInput, holder: .unknown, appName: "PS", pane: pane27),
-  T.text(.secureInput, holder: nil, appName: "PS app", pane: pane27),
-  T.text(.permission, holder: nil, appName: "PS", pane: pane27),
-  T.text(.permission, holder: nil, appName: "PS", pane: pane26),
-  T.text(.secureInput, holder: .secureEntry("Terminal"), appName: "PS", pane: pane27),
+  T.text(.secureInput, holder: .app("DuckDuckGo"), appName: "Master", pane: pane27),
+  T.text(.secureInput, holder: .passwordApp, appName: "Master", pane: pane27),
+  T.text(.secureInput, holder: .lockScreen, appName: "Master", pane: pane27),
+  T.text(.secureInput, holder: .unknown, appName: "Master", pane: pane27),
+  T.text(.secureInput, holder: nil, appName: "Master app", pane: pane27),
+  T.text(.permission, holder: nil, appName: "Master", pane: pane27),
+  T.text(.permission, holder: nil, appName: "Master", pane: pane26),
+  T.text(.secureInput, holder: .secureEntry("Terminal"), appName: "Master", pane: pane27),
 ]
 let ddgText = all[0]
 check("ddg-title", ddgText.title == "DuckDuckGo is blocking Tab")
@@ -115,19 +115,19 @@ check("ddg-steps", ddgText.steps == ["Click outside the password box in DuckDuck
 check("ddg-no-settings-button", ddgText.button == nil)
 check("permission-button", all[5].button?.rawValue == "Open Settings")
 check("terminal-steps", all[7].steps == ["Switch to another app.", "Then hold Tab again."])
-let prompt = T.text(.secureInput, holder: .app("Orca"), appName: "PS", pane: pane27, offer: true)
-let failed = T.text(.secureInput, holder: .app("Orca"), appName: "PS", pane: pane27, offer: true, unavailable: true)
-let denied = T.text(.permission, holder: .app("Orca"), appName: "PS", pane: pane27, offer: true)
-check("named-consent-card", prompt.title == "Orca is blocking Tab" && prompt.button?.rawValue == "Use Tab with Vogel" && prompt.steps.contains("Then hold Tab to open PS."))
-check("registration-failure-explains-and-allows-retry", failed.title == prompt.title && failed.steps.contains("PS couldn't register the Tab shortcut.") && failed.button == .useTab)
+let prompt = T.text(.secureInput, holder: .app("Orca"), appName: "Master", pane: pane27, offer: true)
+let failed = T.text(.secureInput, holder: .app("Orca"), appName: "Master", pane: pane27, offer: true, unavailable: true)
+let denied = T.text(.permission, holder: .app("Orca"), appName: "Master", pane: pane27, offer: true)
+check("named-consent-card", prompt.title == "Orca is blocking Tab" && prompt.button?.rawValue == "Use Tab with Master" && prompt.steps.contains("Then hold Tab to open Master."))
+check("registration-failure-explains-and-allows-retry", failed.title == prompt.title && failed.steps.contains("Master couldn't register the Tab shortcut.") && failed.button == .useTab)
 check("permissions-card-keeps-the-name-and-settings-action", denied.title == prompt.title && denied.button == .settings)
 for holder in [TabBlockedHolder.passwordApp, .lockScreen, .unknown] {
-  check("ineligible-holder-has-no-consent-\(holder)", T.text(.secureInput, holder: holder, appName: "PS", pane: pane27, offer: true).button == nil)
+  check("ineligible-holder-has-no-consent-\(holder)", T.text(.secureInput, holder: holder, appName: "Master", pane: pane27, offer: true).button == nil)
 }
-check("permission-pane-27", all[5].steps.contains("Find PS in Device Control and Data Access."))
-check("permission-pane-older", all[6].steps.contains("Find PS in Accessibility."))
+check("permission-pane-27", all[5].steps.contains("Find Master in Device Control and Data Access."))
+check("permission-pane-older", all[6].steps.contains("Find Master in Accessibility."))
 check("permission-off-on", all[5].steps.last == "Turn it off, then on again.")
-check("unknown-default", all[4] == all[3].with(app: "PS app"))
+check("unknown-default", all[4] == all[3].with(app: "Master app"))
 var words = (all + [prompt, failed, denied]).flatMap { [$0.title, $0.line] + $0.steps + [$0.button?.rawValue ?? ""] } + [T.ok, T.fixed, T.closeHelp]
 for cause in [TabBlockedCause.secureInput, .permission] {
   for h in [TabBlockedHolder.app("DuckDuckGo"), .secureEntry("Terminal"), .passwordApp, .lockScreen, .unknown] {
@@ -154,7 +154,7 @@ check("front-holder-ddg", SecureInputCore.frontHolder(on: true, holders: [ddg], 
 check("front-holder-off", SecureInputCore.frontHolder(on: false, holders: [ddg], frontPid: 801, me: me, protectedFront: false) == nil)
 check("front-holder-background-only", SecureInputCore.frontHolder(on: true, holders: [ddg], frontPid: 800, me: me, protectedFront: false) == nil)
 check("front-holder-picks-front", SecureInputCore.frontHolder(on: true, holders: [safari, ddg], frontPid: 801, me: me, protectedFront: false) == ddg)
-check("front-holder-never-ps", SecureInputCore.frontHolder(on: true, holders: [SecureHolder(pid: me, bundleId: "com.cincee.ps", name: "PS")], frontPid: me, me: me, protectedFront: false) == nil)
+check("front-holder-never-master", SecureInputCore.frontHolder(on: true, holders: [SecureHolder(pid: me, bundleId: "com.cincee.ps", name: "Master")], frontPid: me, me: me, protectedFront: false) == nil)
 check("front-holder-never-protected-front", SecureInputCore.frontHolder(on: true, holders: [onePw], frontPid: 700, me: me, protectedFront: true) == nil)
 check("front-holder-never-protected-id", SecureInputCore.frontHolder(on: true, holders: [onePw], frontPid: 700, me: me, protectedFront: false) == nil)
 check("front-holder-never-protected-name", SecureInputCore.frontHolder(on: true, holders: [onePwNamed], frontPid: 701, me: me, protectedFront: false) == nil)
@@ -177,7 +177,7 @@ check("sp-front-off-no-tab-shortcut", !want { $0.secureFront = true; $0.frontHol
 check("sp-front-off-while-asleep", !want { $0.secureFront = true; $0.sleepUp = true })
 check("sp-front-off-tab-off", !want { $0.secureFront = true; $0.enabled = false })
 check("sp-front-off-kept", !want { $0.secureFront = true; $0.kept = true })
-check("sp-front-off-ps-window", !want { $0.secureFront = true; $0.appActive = true })
+check("sp-front-off-master-window", !want { $0.secureFront = true; $0.appActive = true })
 check("sp-front-off-ignored", !want { $0.secureFront = true; $0.frontIgnored = true })
 check("sp-front-off-passing-on", !want { $0.secureFront = true; $0.passingOn = true })
 check("sp-front-off-typing-in-list", !want { $0.secureFront = true; $0.editing = true; $0.shown = true })
@@ -205,12 +205,12 @@ check("overlay-hold-cannot-finish-on-app-change", !S.canFinish(.overlay, target:
 check("prompt-hold-cannot-turn-into-overlay-hold", !S.canFinish(.prompt, target: target, current: target, inputs: front))
 check("approved-hold-must-still-be-eligible", S.canFinish(.overlay, target: target, current: target, inputs: front))
 front.appActive = true
-check("focus-on-ps-sign-in-cancels-hold", !S.canFinish(.overlay, target: target, current: target, inputs: front))
+check("focus-on-master-sign-in-cancels-hold", !S.canFinish(.overlay, target: target, current: target, inputs: front))
 check("quick-tab-targets-original-eligible-app", S.canReturnTap(to: target, current: target, canPost: true, excluded: false))
 check("quick-tab-never-redirects-on-focus-change", !S.canReturnTap(to: target, current: other, canPost: true, excluded: false))
 check("quick-tab-honors-protected-ignore-and-permissions", !S.canReturnTap(to: target, current: target, canPost: true, excluded: true) && !S.canReturnTap(to: target, current: target, canPost: false, excluded: false))
 
-// ---------- PS 1.71: per BUILD (Profile.allows, BuildRules.now) ----------
+// ---------- Master 1.71: per BUILD (Profile.allows, BuildRules.now) ----------
 // The 1.70 changes against the developer's rule (Tab and the island over 1Password and Signal: on in the G Squad build, off in
 // his own build, whoever is signed in). Over 1Password or Signal the Tab blocked card never shows on either build (the
 // golden rule), Secure Input held by them never arms .secureFront, and the hold follows the build's rule to the list.

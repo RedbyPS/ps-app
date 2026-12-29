@@ -4,14 +4,14 @@
 //
 // While engaged:
 //  - The Mac stays awake with power assertions (no idle system sleep, also on battery; the display too in Very dim).
-//    Network, Claude Code and every other process keep running. PS changes no setting and no network.
-//  - PS covers every screen (and screens plugged in later) with its own window above everything PS has, in kiosk
+//    Network, Claude Code and every other process keep running. Master changes no setting and no network.
+//  - Master covers every screen (and screens plugged in later) with its own window above everything Master has, in kiosk
 //    presentation (no Dock, no menu bar, no app switching, no Force Quit window, no Apple menu). It always shows
-//    "Protected by PS" (a fixed literal, never the app's name or a rename) and "Sentry mode engaged".
+//    "Protected by Master" (a fixed literal, never the app's name or a rename) and "Sentry mode engaged".
 //  - V1.49 (the developer, 12 Nov 2026): it no longer dims by itself. The Dim Screen button at the bottom middle dims every
-//    screen smoothly while the pointer rests on it (the backlight down on screens PS can set, the words faded on all)
+//    screen smoothly while the pointer rests on it (the backlight down on screens Master can set, the words faded on all)
 //    and fades them back the moment the pointer leaves. Keys never dim. The person's own brightness comes back
-//    exactly on leaving the button, on Unlock, on Esc, at the end, and if PS dies (the guard, from the flag).
+//    exactly on leaving the button, on Unlock, on Esc, at the end, and if Master dies (the guard, from the flag).
 //    sentry-real-lock (the developer): dark means completely black: the words, shield, Unlock, the button itself and the pointer
 //    all go, every pixel black. Leaving the button's (still live) area, or any key, click or scroll, brings it back.
 //  - The only way out is Touch ID or the Mac password, through the REAL macOS lock screen: Unlock (and Esc, the developer's Esc
@@ -19,8 +19,8 @@
 //    locked, the keep awake stays on, and unlocking macOS ends Sentry mode. Why not a Touch ID sheet over the cover, as
 //    Sleep mode's Wake up does: the sheet comes from another process and sat under Sleep mode's clock (V1.41), so Wake
 //    up takes the clock away while it asks, which here would show the desktop. The lock screen is above every app by
-//    design, cannot be dismissed into an open desktop and does not depend on PS staying alive.
-//  - Any other app coming to the front (something got past the kiosk), or PS losing the front, locks the Mac too.
+//    design, cannot be dismissed into an open desktop and does not depend on Master staying alive.
+//  - Any other app coming to the front (something got past the kiosk), or Master losing the front, locks the Mac too.
 //    No app's name is read or logged for it (golden rule: 1Password and Signal included).
 //  - Battery at the stop level (Settings): the Mac locks, then the keep awake is let go so it can sleep.
 //  - Lid closed (Settings, opt in): SentryLid.shared (the sentry-lid branch) keeps a closed lid Mac awake; when it stops by
@@ -31,7 +31,7 @@
 //    screens. Everything else is the same (keep awake on battery with Sentry's battery stop, the lid, the restart if
 //    not unlocked, the guard and the flag, leaving only through the real lock screen). Sleep mode hears what happens
 //    (startUnderSleep's host): the lock done, the end, and stepping aside for the Touch ID fallback.
-// Crash safety (PS quits, crashes or is killed while engaged): see SentryGuard below.
+// Crash safety (Master quits, crashes or is killed while engaged): see SentryGuard below.
 // Bridge (from the Tab list page):
 //   sentry:start {plan}   engages (the page already showed the heat and bag warning the first time)
 //   sentry:get            asks for the state
@@ -72,13 +72,13 @@ struct SentrySystem {
     holdSystem: {
       var id: IOPMAssertionID = 0
       let ok = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                           "PS Sentry mode is on (keeping background jobs running)" as CFString, &id)
+                                           "Master Sentry mode is on (keeping background jobs running)" as CFString, &id)
       return ok == kIOReturnSuccess ? id : nil
     },
     holdDisplay: {
       var id: IOPMAssertionID = 0
       let ok = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                           "PS Sentry mode is on (the Sentry screen stays on)" as CFString, &id)
+                                           "Master Sentry mode is on (the Sentry screen stays on)" as CFString, &id)
       return ok == kIOReturnSuccess ? id : nil
     },
     release: { IOPMAssertionRelease($0) },
@@ -413,7 +413,7 @@ final class SentryCover {
 
 final class Sentry: NSObject {
   static let shared = Sentry()
-  /// Above every other PS window (Sleep mode and the torch sit at screen saver level and one above).
+  /// Above every other Master window (Sleep mode and the torch sit at screen saver level and one above).
   static let level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 2)
   var sys: SentrySystem = UpdatePaths.test ? .test : .real
   private let test = UpdatePaths.test
@@ -450,7 +450,7 @@ final class Sentry: NSObject {
   /// Dim Screen: dark while the pointer rests on a cover's button, unless a key or click woke it (SentryRules.dimNext).
   /// Main thread.
   private var dim = SentryRules.DimState()
-  /// PS hid the pointer for Dim Screen (NSCursor hide and unhide must pair). Main thread.
+  /// Master hid the pointer for Dim Screen (NSCursor hide and unhide must pair). Main thread.
   private var cursorHidden = false
   private var guardProc: Process?
   /// Restart if not unlocked is armed with the helper (SentryLid). Stays armed after Sentry mode ends without a real
@@ -490,7 +490,7 @@ final class Sentry: NSObject {
   /// From main.swift's message switch. True when the message was Sentry mode's.
   @discardableResult func handle(_ type: String, _ msg: [String: Any]) -> Bool {
     guard type.hasPrefix("sentry:") else { return false }
-    psLog("PS sentry: got \(type) (phase \(phase.rawValue))")
+    masterLog("Master sentry: got \(type) (phase \(phase.rawValue))")
     switch type {
     case "sentry:start": start(SentryPlanN.parse(msg["plan"]))
     case "sentry:get": send()
@@ -524,12 +524,12 @@ final class Sentry: NSObject {
   }
 
   /// sentry-real-lock: the pre engage check's "Open FileVault settings". Only opens System Settings, Privacy and Security,
-  /// FileVault (the Tab list steps aside first so the pane is not under it). PS never switches FileVault on or off.
+  /// FileVault (the Tab list steps aside first so the pane is not under it). Master never switches FileVault on or off.
   static let fileVaultPane = "x-apple.systempreferences:com.apple.preference.security?FileVault"
   private func openFileVault() {
     dispatchPrecondition(condition: .onQueue(.main))
     guard !engaged else { return }
-    psLog("PS sentry: opening System Settings at FileVault (read only check said off)")
+    masterLog("Master sentry: opening System Settings at FileVault (read only check said off)")
     onOpen?()
     if !test, let u = URL(string: Sentry.fileVaultPane) { NSWorkspace.shared.open(u) }
   }
@@ -548,18 +548,18 @@ final class Sentry: NSObject {
   /// read on the Sentry queue), `done` comes back on the main thread.
   func startUnderSleep(_ p: SentryPlanN, host h: SleepHost) {
     dispatchPrecondition(condition: .onQueue(.main))
-    psLog("PS sentry: asked from Sleep mode")
+    masterLog("Master sentry: asked from Sleep mode")
     start(p, sleep: h)
   }
-  /// PS 1.88 Lullaby (LullSystem.swift): an AI Yes sleep lost mains power and no Sleep mode screen is up. The usual engage
+  /// Master 1.88 Lullaby (LullSystem.swift): an AI Yes sleep lost mains power and no Sleep mode screen is up. The usual engage
   /// (every refusal as from the AI button), with the plan LullSystem made: the person's lid setting, no battery stop and
   /// the stretched restart. Main thread; whether it engaged shows in `engaged`.
   func startForLull(_ p: SentryPlanN) {
     dispatchPrecondition(condition: .onQueue(.main))
-    psLog("PS sentry: asked by a Lullaby sleep (AI Yes, on battery)")
+    masterLog("Master sentry: asked by a Lullaby sleep (AI Yes, on battery)")
     start(p)
   }
-  /// PS 1.88 Gate 2 finding 6: the Lullaby sleep this Sentry mode was engaged for has ended (its wake time, Wake up on any
+  /// Master 1.88 Gate 2 finding 6: the Lullaby sleep this Sentry mode was engaged for has ended (its wake time, Wake up on any
   /// device, or AI no longer Yes). The no battery stop exception ends with it: the person's own battery stop is back and is
   /// checked at once (at or under it, the usual battery stop: the real lock screen, then the end). The cover, the lock,
   /// the lid and the restart if not unlocked stay exactly as they are. A Sentry mode the person started is not touched.
@@ -568,7 +568,7 @@ final class Sentry: NSObject {
     dispatchPrecondition(condition: .onQueue(.main))
     guard engaged, let p = SentryRules.afterLull(plan) else { return nil }
     plan = p
-    psLog("PS sentry: the Lullaby sleep it was engaged for has ended, the battery stop is back (\(p.lowStop ? "\(p.lowPct)%" : "never"))")
+    masterLog("Master sentry: the Lullaby sleep it was engaged for has ended, the battery stop is back (\(p.lowStop ? "\(p.lowPct)%" : "never"))")
     checkPower()
     return p
   }
@@ -576,14 +576,14 @@ final class Sentry: NSObject {
   func leaveFromSleep(_ sleepWhy: String) {
     dispatchPrecondition(condition: .onQueue(.main))
     guard underSleep, phase == .covered else { return }
-    psLog("PS sentry: Sleep mode asked to leave (\(sleepWhy)), locking the Mac")
+    masterLog("Master sentry: Sleep mode asked to leave (\(sleepWhy)), locking the Mac")
     lockMac(SleepSentryRules.lockWhy(sleepWhy))
   }
 
   private func start(_ p: SentryPlanN, sleep: SleepHost? = nil) {
     dispatchPrecondition(condition: .onQueue(.main))
     if engaged { send(); sleep?.done("engaged"); return }
-    if sleep == nil, SleepScreen.shared.isUp { psLog("PS sentry: not engaged, Sleep mode is up"); send(); return }
+    if sleep == nil, SleepScreen.shared.isUp { masterLog("Master sentry: not engaged, Sleep mode is up"); send(); return }
     let protectedNow = sys.protectedFront()
     let canLock = sys.canLock(), screens = NSScreen.screens.count
     let sys = self.sys
@@ -593,11 +593,11 @@ final class Sentry: NSObject {
         guard let self, !self.engaged else { return }
         self.onBattery = pw.onBattery; self.pct = pw.pct
         if let r = SentryRules.refusal(protectedFront: protectedNow || self.sys.protectedFront(), canLock: canLock, screens: screens, plan: p, onBattery: pw.onBattery, pct: pw.pct) {
-          psLog("PS sentry: not engaged (\(r))")
+          masterLog("Master sentry: not engaged (\(r))")
           self.send(refused: r); sleep?.done(r); return
         }
         // From Sleep mode: it must still be up (Esc or Wake up may have come while the power was read).
-        if let sleep, !sleep.current() { psLog("PS sentry: not engaged, Sleep mode went"); sleep.done("gone"); return }
+        if let sleep, !sleep.current() { masterLog("Master sentry: not engaged, Sleep mode went"); sleep.done("gone"); return }
         self.engage(p, sleep: sleep)
         sleep?.done(nil)
       }
@@ -614,13 +614,13 @@ final class Sentry: NSObject {
     // Restart if not unlocked (opt out, default 8 h): the helper restarts the Mac unless a real unlock comes first.
     stopRestartWatch()
     restartArmed = false
-    // PS 1.88: an AI Yes Lullaby sleep gives its own stretched seconds (LullSystem.swift); else the hours as always.
+    // Master 1.88: an AI Yes Lullaby sleep gives its own stretched seconds (LullSystem.swift); else the hours as always.
     let restartAfter = plan.restartSecs ?? TimeInterval(plan.restartH) * 3600
     if restartAfter <= 0 { SentryLid.shared.cancelRestart() }   // engaged from an unlocked Mac: nothing older stays armed
     if restartAfter > 0 {
       restartArmed = true
       SentryLid.shared.armRestart(after: restartAfter)
-      psLog("PS sentry: restart if not unlocked armed (\(Int(restartAfter / 60)) min, helper deadline \(SentryLid.shared.restartDeadline == nil ? "none" : "set"))")
+      masterLog("Master sentry: restart if not unlocked armed (\(Int(restartAfter / 60)) min, helper deadline \(SentryLid.shared.restartDeadline == nil ? "none" : "set"))")
     }
     let flag = currentFlag()
     let url = Sentry.flagURL, sys = self.sys
@@ -653,7 +653,7 @@ final class Sentry: NSObject {
     tick?.tolerance = 0.1
     RunLoop.main.add(tick!, forMode: .common)
     DispatchQueue.main.asyncAfter(deadline: .now() + SentryRules.settle) { [weak self] in self?.checkFront(again: true) }
-    psLog("PS sentry: engaged\(underSleep ? " under Sleep mode" : "") (stop at \(plan.lowStop ? "\(plan.lowPct)%" : "never"), lid \(plan.lid ? "on" : "off"), \(covers.count) cover\(covers.count == 1 ? "" : "s"))")
+    masterLog("Master sentry: engaged\(underSleep ? " under Sleep mode" : "") (stop at \(plan.lowStop ? "\(plan.lowPct)%" : "never"), lid \(plan.lid ? "on" : "off"), \(covers.count) cover\(covers.count == 1 ? "" : "s"))")
     refreshStatus()
     for c in covers { c.appear(reduceMotion: reduceMotion) }
     send()
@@ -735,7 +735,7 @@ final class Sentry: NSObject {
     let was = dim.dark
     dim = next
     guard next.dark != was else { return }
-    psLog("PS sentry: \(next.dark ? "Dim Screen, every screen goes black" : next.woke ? "a key or click, screens back to normal" : "the pointer left Dim Screen, screens back to normal")")
+    masterLog("Master sentry: \(next.dark ? "Dim Screen, every screen goes black" : next.woke ? "a key or click, screens back to normal" : "the pointer left Dim Screen, screens back to normal")")
     for c in covers { c.setDim(next.dark, reduceMotion: reduceMotion) }
     setCursorHidden(next.dark)
     fadeBacklight(dim: next.dark, covers.map(\.display).filter { $0 != 0 })
@@ -762,7 +762,7 @@ final class Sentry: NSObject {
 
   /// The backlight fades down (dim) or back to the person's own brightness, in small steps on the Sentry queue (never
   /// the main thread, never a sleep on the queue). Before the first dim each screen's own brightness is saved, and put
-  /// in the flag so the guard gives it back if PS dies. It is kept until a fade back lands exactly on it, so dimming
+  /// in the flag so the guard gives it back if Master dies. It is kept until a fade back lands exactly on it, so dimming
   /// again halfway back never saves a dimmed value.
   private func fadeBacklight(dim on: Bool, _ displays: [CGDirectDisplayID]) {
     let sys = self.sys, url = Sentry.flagURL, flag = currentFlag()
@@ -819,7 +819,7 @@ final class Sentry: NSObject {
         guard let self, self.engaged else { return }
         self.onBattery = pw.onBattery; self.pct = pw.pct
         if SentryRules.batteryStops(self.plan, onBattery: pw.onBattery, pct: pw.pct), self.phase == .covered || self.phase == .locked {
-          psLog("PS sentry: battery at \(pw.pct ?? -1)%, stopping and locking the Mac")
+          masterLog("Master sentry: battery at \(pw.pct ?? -1)%, stopping and locking the Mac")
           if self.phase == .locked { self.end(why: "battery") } else { self.lockMac("battery", final: true) }
         }
       }
@@ -832,19 +832,19 @@ final class Sentry: NSObject {
     SentryLid.shared.set(enabled: false)
     let code = SentryRules.lidCode(r)
     lidStopCode = code   // no text on the cover (V1.54): the Tab list says it after the unlock
-    psLog("PS sentry: lid closed keep awake stopped by itself (\(code)); Sentry mode keeps running")
+    masterLog("Master sentry: lid closed keep awake stopped by itself (\(code)); Sentry mode keeps running")
   }
 
-  /// PS must be the app in front while the cover is up; after the settle time, anything else means a way past it.
+  /// Master must be the app in front while the cover is up; after the settle time, anything else means a way past it.
   private func checkFront(again: Bool) {
     guard phase == .covered, !asking, !test, !sleepCoverage.pending else { return }
     if sys.isActive() { return }
-    if underSleep, SleepScreen.shared.dimmingDisplays { frontLost("Vogel could not stay in front"); return }
+    if underSleep, SleepScreen.shared.dimmingDisplays { frontLost("Master could not stay in front"); return }
     if again {
-      psLog("PS sentry: PS is not in front yet, asking once more")
+      masterLog("Master sentry: Master is not in front yet, asking once more")
       sys.kiosk(true)
       DispatchQueue.main.asyncAfter(deadline: .now() + SentryRules.settle) { [weak self] in self?.checkFront(again: false) }
-    } else { lockMac("Vogel could not stay in front") }
+    } else { lockMac("Master could not stay in front") }
   }
 
   func armSleepCoverage() {
@@ -892,18 +892,18 @@ final class Sentry: NSObject {
     guard observers.isEmpty else { return }
     let ws = NSWorkspace.shared.notificationCenter, nc = NotificationCenter.default, dn = DistributedNotificationCenter.default()
     let me = ProcessInfo.processInfo.processIdentifier
-    // Another app in front, or PS no longer in front, while the cover is up: lock the Mac (no name is read).
+    // Another app in front, or Master no longer in front, while the cover is up: lock the Mac (no name is read).
     observers.append((ws.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
       let pid = (n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier ?? 0
       guard let self, pid != me else { return }
       self.frontLost("another app came to the front")
     }, ws))
     observers.append((nc.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
-      self?.frontLost("Vogel left the front")
+      self?.frontLost("Master left the front")
     }, nc))
     observers.append((nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
       guard let self, self.phase == .covered else { return }
-      psLog("PS sentry: the screens changed, covering every screen again")
+      masterLog("Master sentry: the screens changed, covering every screen again")
       if self.underSleep {
         // Sleep mode fits its clock first, then the rest are covered.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
@@ -955,13 +955,13 @@ final class Sentry: NSObject {
 
   // MARK: leaving: always through the real lock screen
 
-  @objc private func unlockTapped() { psLog("PS sentry: Unlock pressed"); lockMac("unlock") }
-  /// The developer's Esc rule: Esc leaves the PS cover and locks the Mac at once (the keep awake stays on).
+  @objc private func unlockTapped() { masterLog("Master sentry: Unlock pressed"); lockMac("unlock") }
+  /// The developer's Esc rule: Esc leaves the Master cover and locks the Mac at once (the keep awake stays on).
   func escape() {
     dispatchPrecondition(condition: .onQueue(.main))
     if underSleep, SleepScreen.shared.isUp { SleepScreen.shared.escape(); return }
     guard phase == .covered else { return }
-    psLog("PS sentry: Esc, locking the Mac")
+    masterLog("Master sentry: Esc, locking the Mac")
     lockMac("esc")
   }
 
@@ -972,7 +972,7 @@ final class Sentry: NSObject {
     sleepCoverage.cancel()
     undimNow()
     phase = .locking; lockFinal = final; lockWhy = why
-    psLog("PS sentry: locking the Mac (\(why))")
+    masterLog("Master sentry: locking the Mac (\(why))")
     let sys = self.sys
     q.async { [weak self] in
       let ok = sys.lockScreen()
@@ -1002,7 +1002,7 @@ final class Sentry: NSObject {
     sys.kiosk(false)
     if let a = dispAssertion { sys.release(a); dispAssertion = nil }
     restoreBacklight()
-    psLog("PS sentry: the Mac is locked (\(lockWhy)); still awake until it is unlocked")
+    masterLog("Master sentry: the Mac is locked (\(lockWhy)); still awake until it is unlocked")
     send()
     host?(.locked(lockWhy))   // V1.52: Sleep mode's window goes now too (behind the lock screen)
   }
@@ -1012,7 +1012,7 @@ final class Sentry: NSObject {
     guard phase == .locking else { return }
     phase = .covered
     lockFails += 1
-    psLog("PS sentry: the lock failed (\(why)), try \(lockFails)")
+    masterLog("Master sentry: the lock failed (\(why)), try \(lockFails)")
     if lockFinal {
       // The battery: let the Mac sleep anyway (macOS asks for the password when it wakes); the cover stays.
       if let a = sysAssertion { sys.release(a); sysAssertion = nil }
@@ -1058,7 +1058,7 @@ final class Sentry: NSObject {
     SentryLid.shared.onAutoStop = nil
     // Only a real unlock (Touch ID or the password) cancels the restart; anything else leaves it for the next unlock.
     if restartArmed {
-      if SentryRules.endCancelsRestart(why) { restartArmed = false; SentryLid.shared.cancelRestart(); psLog("PS sentry: restart if not unlocked cancelled (unlocked)") }
+      if SentryRules.endCancelsRestart(why) { restartArmed = false; SentryLid.shared.cancelRestart(); masterLog("Master sentry: restart if not unlocked cancelled (unlocked)") }
       else { watchUnlockToCancelRestart() }
     }
     restoreBacklight()
@@ -1066,7 +1066,7 @@ final class Sentry: NSObject {
     q.async { try? FileManager.default.removeItem(at: Sentry.flagURL); g?.terminate() }
     closeCovers(fade: true)
     sys.kiosk(false)
-    psLog("PS sentry: ended (\(why))\(underSleep ? ", it was under Sleep mode" : "")")
+    masterLog("Master sentry: ended (\(why))\(underSleep ? ", it was under Sleep mode" : "")")
     let h = host
     host = nil; hostDisplay = nil; underSleep = false
     send(stopped: why, lid: lidStopCode)
@@ -1074,7 +1074,7 @@ final class Sentry: NSObject {
     h?(.ended(why))   // V1.52: Sleep mode's window goes too if it is still up
   }
 
-  /// The restart stays armed after Sentry mode ended without an unlock (the battery stop) or after PS stopped while
+  /// The restart stays armed after Sentry mode ended without an unlock (the battery stop) or after Master stopped while
   /// engaged: the next real unlock of the Mac cancels it.
   func watchUnlockToCancelRestart() {
     restartArmed = true
@@ -1083,7 +1083,7 @@ final class Sentry: NSObject {
       guard let self, !self.engaged else { return }
       self.restartArmed = false
       SentryLid.shared.cancelRestart()
-      psLog("PS sentry: restart if not unlocked cancelled (the Mac was unlocked)")
+      masterLog("Master sentry: restart if not unlocked cancelled (the Mac was unlocked)")
       self.stopRestartWatch()
     }
   }
@@ -1091,11 +1091,11 @@ final class Sentry: NSObject {
     if let o = restartWatch { DistributedNotificationCenter.default().removeObserver(o); restartWatch = nil }
   }
 
-  /// PS is quitting while engaged (applicationWillTerminate): lock the Mac now; the guard locks it too if this does not
+  /// Master is quitting while engaged (applicationWillTerminate): lock the Mac now; the guard locks it too if this does not
   /// get through, and the flag stays so the next launch checks.
   func quitting() {
     guard engaged, !test else { return }
-    psLog("PS sentry: PS is quitting while engaged, locking the Mac")
+    masterLog("Master sentry: Master is quitting while engaged, locking the Mac")
     _ = sys.lockScreen()
   }
 
@@ -1106,7 +1106,7 @@ final class Sentry: NSObject {
     try? f.json().write(to: url, options: [.atomic])
     chmod(url.path, 0o600)
   }
-  /// At launch (main.swift, before anything shows): a flag left behind means PS stopped while engaged. Lock the Mac at
+  /// At launch (main.swift, before anything shows): a flag left behind means Master stopped while engaged. Lock the Mac at
   /// once unless it is already locked or restarted since, give the brightness back, tell the lid helper, then remove
   /// the flag. On a background queue; a test copy never does any of it.
   static func recoverAtLaunch() {
@@ -1116,7 +1116,7 @@ final class Sentry: NSObject {
       guard let data = try? Data(contentsOf: url) else { return }
       let flag = SentryRules.Flag.parse(data)
       let r = SentryRules.recovery(flag: flag, bootNow: RemoteCommand.bootedAt(), screenLocked: RemoteCommand.screenLocked())
-      psLog("PS sentry: a flag was left behind (PS stopped while engaged): \(r)")
+      masterLog("Master sentry: a flag was left behind (Master stopped while engaged): \(r)")
       if r == .lockNow { _ = RemoteCommand.lockScreen() }
       // Restart if not unlocked was armed: a restart since means a login (a real password unlock), so cancel; else the
       // next real unlock cancels it. Sentry mode itself never comes back on by itself (no re-engage, no boot loop).
@@ -1133,32 +1133,32 @@ final class Sentry: NSObject {
 
 // MARK: the guard process
 
-/// Crash safety (the developer: "If PS quits or crashes during Sentry, the Mac must end up locked, never open").
+/// Crash safety (the developer: "If Master quits or crashes during Sentry, the Mac must end up locked, never open").
 /// Three layers, none of them in Helper/ (no new approval on any Mac):
-///  1. The guard: when Sentry mode engages, PS starts its own binary again as `--ps-sentry-guard <pid> <flag>`. It has
-///     no window, no Dock icon and does nothing but wait for that PS to exit (a kernel process exit event, plus a poll
-///     of the parent every half second). If PS goes while the flag file is still there (it did not end Sentry mode
+///  1. The guard: when Sentry mode engages, Master starts its own binary again as `--ps-sentry-guard <pid> <flag>`. It has
+///     no window, no Dock icon and does nothing but wait for that Master to exit (a kernel process exit event, plus a poll
+///     of the parent every half second). If Master goes while the flag file is still there (it did not end Sentry mode
 ///     itself: a crash, a force quit, a kill), the guard locks the Mac at once with the real lock screen, gives the
-///     brightness back and removes the flag. When PS ends Sentry mode normally it removes the flag and the guard
-///     leaves by itself (it checks every half second, and PS also stops it).
-///  2. The flag: PS checks it at every launch (Sentry.recoverAtLaunch): still there and the Mac unlocked means the guard
-///     could not act, so PS locks the Mac first thing (unless the Mac restarted since: macOS asked for the password).
-///  3. A normal quit while engaged (applicationWillTerminate) locks the Mac itself before PS goes.
-/// The cover's window dies with PS, so after a crash the desktop can show for the moment it takes the guard to hear
+///     brightness back and removes the flag. When Master ends Sentry mode normally it removes the flag and the guard
+///     leaves by itself (it checks every half second, and Master also stops it).
+///  2. The flag: Master checks it at every launch (Sentry.recoverAtLaunch): still there and the Mac unlocked means the guard
+///     could not act, so Master locks the Mac first thing (unless the Mac restarted since: macOS asked for the password).
+///  3. A normal quit while engaged (applicationWillTerminate) locks the Mac itself before Master goes.
+/// The cover's window dies with Master, so after a crash the desktop can show for the moment it takes the guard to hear
 /// the exit and macOS to put the lock screen up (well under a second). While engaged the kiosk keeps Force Quit,
 /// app switching, the Dock and the menu bar away, so nothing can be reached in that moment.
 enum SentryGuard {
   static let arg = "--ps-sentry-guard"
 
-  /// Started from PS on the Sentry queue. Nil when it could not start (Sentry mode still runs: layers 2 and 3 remain).
+  /// Started from Master on the Sentry queue. Nil when it could not start (Sentry mode still runs: layers 2 and 3 remain).
   static func spawn(flag: URL) -> Process? {
     guard let exe = Bundle.main.executableURL else { return nil }
     let p = Process()
     p.executableURL = exe
     p.arguments = [arg, String(getpid()), flag.path]
     p.standardInput = FileHandle.nullDevice; p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
-    do { try p.run(); psLog("PS sentry: guard started (pid \(p.processIdentifier))"); return p }
-    catch { psLog("PS sentry: the guard did not start (\(error.localizedDescription.prefix(80)))"); return nil }
+    do { try p.run(); masterLog("Master sentry: guard started (pid \(p.processIdentifier))"); return p }
+    catch { masterLog("Master sentry: the guard did not start (\(error.localizedDescription.prefix(80)))"); return nil }
   }
 
   /// main.swift calls this first thing. Not the guard: returns at once. The guard: never returns.
@@ -1167,16 +1167,16 @@ enum SentryGuard {
     guard let i = a.firstIndex(of: arg) else { return }
     guard a.count > i + 2, let parent = Int32(a[i + 1]), parent > 1 else { exit(2) }
     let flag = URL(fileURLWithPath: a[i + 2])
-    // Its own session: a signal to PS's group, or the terminal PS was started from closing, does not reach it.
+    // Its own session: a signal to Master's group, or the terminal Master was started from closing, does not reach it.
     _ = setsid()
     signal(SIGHUP, SIG_IGN); signal(SIGINT, SIG_IGN); signal(SIGPIPE, SIG_IGN)
     let gone: () -> Void = {
       let there = FileManager.default.fileExists(atPath: flag.path)
       if SentryRules.guardActs(flagExists: there) {
-        psLog("PS sentry guard: PS (pid \(parent)) stopped while Sentry mode was engaged, locking the Mac")
+        masterLog("Master sentry guard: Master (pid \(parent)) stopped while Sentry mode was engaged, locking the Mac")
         _ = RemoteCommand.lockScreen()
         if let f = SentryRules.Flag.parse(try? Data(contentsOf: flag)) { for (d, b) in f.bright { _ = TorchLightBrightness.write(d, b) } }
-        // Keep the flag until macOS says locked, so a lock that did not happen is caught at PS's next launch.
+        // Keep the flag until macOS says locked, so a lock that did not happen is caught at Master's next launch.
         for _ in 0..<50 where !RemoteCommand.screenLocked() { usleep(100_000) }
         if RemoteCommand.screenLocked() { try? FileManager.default.removeItem(at: flag) }
       }
@@ -1188,7 +1188,7 @@ enum SentryGuard {
     let t = DispatchSource.makeTimerSource(queue: .main)
     t.schedule(deadline: .now() + 0.5, repeating: 0.5, leeway: .milliseconds(100))
     t.setEventHandler {
-      if kill(parent, 0) != 0 && errno == ESRCH { gone(); return }   // PS is gone (the exit event already missed)
+      if kill(parent, 0) != 0 && errno == ESRCH { gone(); return }   // Master is gone (the exit event already missed)
       if getppid() != parent && getppid() == 1 && kill(parent, 0) != 0 { gone(); return }
       if !FileManager.default.fileExists(atPath: flag.path) { exit(0) }   // Sentry mode ended normally
     }

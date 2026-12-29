@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-gym.test.ts
-// PS Fitness, the gym screen's helpers (src/fitness/gym-logic.ts): which exercises show, the progress
+// Master Fitness, the gym screen's helpers (src/fitness/gym-logic.ts): which exercises show, the progress
 // line, "Last 52.5 x 8 · RIR 2", stepper maths, typed numbers, the hint pills and the finish summary.
 // FICTIONAL data.
 import assert from "node:assert/strict";

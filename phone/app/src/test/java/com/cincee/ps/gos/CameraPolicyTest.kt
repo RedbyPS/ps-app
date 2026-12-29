@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** PS 1.60: the camera path. The header lets the page's own origin use the camera and nothing else. */
+/** Master 1.60: the camera path. The header lets the page's own origin use the camera and nothing else. */
 class CameraPolicyTest {
     private val v = listOf(CameraPolicy.VIDEO)
 

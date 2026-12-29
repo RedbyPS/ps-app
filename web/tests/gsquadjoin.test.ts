@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/gsquadjoin.test.ts
-// Join The G Squad ask (src/core/gsquadjoin.ts, PS 1.66): who gets the card, that it never shows for the developer's account or anyone in or
+// Join The G Squad ask (src/core/gsquadjoin.ts, Master 1.66): who gets the card, that it never shows for the developer's account or anyone in or
 // waiting, and that it is a two answer intro from the island (core/featureintro.ts INTROS). FICTIONAL data only.
 import assert from "node:assert/strict";
 const J = await import("../src/core/gsquadjoin.ts");
@@ -12,7 +12,7 @@ const probe = (o: Partial<Parameters<typeof J.joinAskProbe>[0]> = {}) => J.joinA
 
 ok("the words", () => {
   assert.equal(J.JOIN_ASK_WORDS.headline, "Join The G Squad?");
-  assert.equal(J.JOIN_ASK_WORDS.ask, "Share your progress with friends on Vogel. The admin lets you in.");
+  assert.equal(J.JOIN_ASK_WORDS.ask, "Share your progress with friends on Master. The admin lets you in.");
   assert.equal(J.JOIN_ASK_WORDS.join, "Join");
   assert.equal(J.JOIN_ASK_WORDS.notNow, "Not now");
   for (const w of Object.values(J.JOIN_ASK_WORDS)) assert.ok(!/[\u2013\u2014]/.test(w), "no em or en dashes");

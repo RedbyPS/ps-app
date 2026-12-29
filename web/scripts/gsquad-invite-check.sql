@@ -28,7 +28,7 @@ select pg_temp.check((select count(*) = 3 from squad_members where left_at is nu
 select pg_temp.check((select count(*) = 3 from squad_keydrops), 'their key drops untouched');
 select pg_temp.check((select created_by = (select id from squad_members where who = pg_temp.who('red')) from squads), 'The developer still the admin');
 
--- ---------- a stranger with PS app: a waiting row, nothing more ----------
+-- ---------- a stranger with Master app: a waiting row, nothing more ----------
 select pg_temp.check((select (auto_join(pg_temp.pub('s1'), pg_temp.pub('s1b'), pg_temp.who('s1')) ->> 'admitted') = 'false'), 'stranger joins: waiting, not admitted');
 select pg_temp.check((select auto_join(pg_temp.pub('s1'), pg_temp.pub('s1b'), pg_temp.who('s1')) ->> 'start' = 'false'), 'stranger is never told to make a key');
 select pg_temp.check((select not has_key and not admitted and card_ct is null from squad_members where who = pg_temp.who('s1')), 'stranger row: no key, no card');
@@ -36,7 +36,7 @@ select pg_temp.check((select jsonb_array_length(auto_waiting((select id from squ
   'members are not told anyone is waiting for the key');
 select pg_temp.check((select (auto_drop((select id from squad_members where who = pg_temp.who('red')), (select gen from squads),
   jsonb_build_array(jsonb_build_object('member', (select id from squad_members where who = pg_temp.who('s1')), 'sealed', 'xx')))) ->> 'added') = '0',
-  'a member PS handing the key to the stranger anyway: nothing added');
+  'a member Master handing the key to the stranger anyway: nothing added');
 select pg_temp.check(pg_temp.err(format('insert into squad_keydrops (member_id, gen, squad_id, sealed) values (%L, (select gen from squads), (select id from squads), %L)',
   (select id from squad_members where who = pg_temp.who('s1')), 'xx')) like '%admitted%', 'database refuses a key drop for the stranger');
 select pg_temp.check(pg_temp.err(format('update squad_members set has_key = true where id = %L', (select id from squad_members where who = pg_temp.who('s1'))))
@@ -109,7 +109,7 @@ update squad_members set admitted = true where who = pg_temp.who('s1');
 select pg_temp.check(pg_temp.err(format('select dir_ask(gen_random_uuid(), (select id from squads), %L, %L, %L, %L)', pg_temp.pub('old'), pg_temp.pub('oldb'),
   (select box_pub from squad_members where who = pg_temp.who('red')), 'x')) like '%unlisted%', 'old Ask to join: refused');
 select pg_temp.check(pg_temp.err(format('select dir_approve(%L, gen_random_uuid(), gen_random_uuid(), 1, %L, %L)', (select id from squad_members where who = pg_temp.who('red')), 'x', 'eA=='))
-  like '%admin%', 'old Approve (V1.49+ admin PS did it by itself): refused');
+  like '%admin%', 'old Approve (V1.49+ admin Master did it by itself): refused');
 
 -- ---------- asking: the sealed name, giving up, limits ----------
 select from auto_join(pg_temp.pub('s3'), pg_temp.pub('s3b'), pg_temp.who('s3'));

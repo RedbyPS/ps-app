@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/workoutsummary.test.ts
-// Workout summary on the Mac (core/workoutsummary.ts, PS 1.60): best set, up, same or down, days ago, total time, once per workout.
+// Workout summary on the Mac (core/workoutsummary.ts, Master 1.60): best set, up, same or down, days ago, total time, once per workout.
 import { SUMMARY_MAX_ROWS, SUMMARY_WINDOW_MS, agoWords, bestLine, bestSet, daysBetween, gymMinutes, pendingSummary, summarize, summaryPrefs, trendOf, withShown } from "../src/core/workoutsummary.ts";
 import { mergeWorkout, type FitLogEx, type FitSet, type FitWorkout } from "../src/core/fitness.ts";
 

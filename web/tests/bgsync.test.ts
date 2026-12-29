@@ -87,8 +87,8 @@ ok("one card per problem: a Dismiss holds until the problem changes", () => {
 ok("the copied error code: code, device, time, details; nothing secret", () => {
   const p = B.problem("BG-DOWNLOAD", "Clip two", "downloading \"Clip two\" stopped 2 times in a row: Failed to fetch");
   const t = B.report(p, { device: "Phone", version: "V1.31", at: new Date("2026-11-04T02:30:00.123Z"), videos: 2, here: 1, lastOk: "2026-11-03T20:00:00Z" });
-  assert.match(t, /^PS error code BG-DOWNLOAD\n/);
-  assert.match(t, /Device: Phone, PS V1\.31/);
+  assert.match(t, /^Master error code BG-DOWNLOAD\n/);
+  assert.match(t, /Device: Phone, Master V1\.31/);
   assert.match(t, /When: 2026-11-04T02:30:00Z/);
   assert.match(t, /Videos in the vault: 2, on this device: 1/);
   assert.ok(!/key|token|password|@|\/Users\/|YOUR_SYNC_FOLDER/i.test(t), "nothing secret or private: " + t);

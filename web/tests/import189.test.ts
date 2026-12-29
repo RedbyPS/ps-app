@@ -1,9 +1,9 @@
-// PS 1.89 import189: a backup import adds only what the server never had, and nothing it does can drop, overwrite or
+// Master 1.89 import189: a backup import adds only what the server never had, and nothing it does can drop, overwrite or
 // bring back anything (src/localfirst.ts importBackup, src/core/vault.ts importCheck, addFromBackup, settleImport).
 // Every backup import finding of the 1.88 Gate 2 review (Astra rounds 2 to 7) is a check here, plus the manager's list:
 // a deletion marker on the server, a newer server edit, another owner, an edit during the import's wait, a refusal while
 // an edit waits, and a second page importing at the same time.
-// Real vault, localfirst, actions and REAL supabase-js in the PS (Mac) build, on two devices (each its own disk, network
+// Real vault, localfirst, actions and REAL supabase-js in the Master (Mac) build, on two devices (each its own disk, network
 // and pages) against one fictional PostgREST and GoTrue in this process. FICTIONAL data only. Needs no other tree (Astra
 // r2 12): the backups are made here with the build's own backup code.
 // Silent: no audio, no browser, no window, nothing left running.
@@ -33,9 +33,9 @@ const { outputFiles } = await build({ absWorkingDir: root, nodePaths: [here + "n
   ` }, bundle: true, format: "cjs", platform: "browser", write: false, logLevel: "silent", jsx: "automatic",
   loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ MODE: "ps", DEV: false, BASE_URL: "/client/", VITE_SUPABASE_URL: RED_PROJECT_URL, VITE_SUPABASE_KEY: KEY }),
-    __PS_VERSION__: JSON.stringify({ name: "V1.89", build: "fixture" }),
-    __PS_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
-    __PS_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
+    __MASTER_VERSION__: JSON.stringify({ name: "V1.89", build: "fixture" }),
+    __MASTER_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
+    __MASTER_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
 });
 const code = new vm.Script(outputFiles[0].text, { filename: "import189.cjs" });
 
@@ -117,7 +117,7 @@ function fakeServer() {
     if (table.startsWith("rpc/")) return json(200, null);
     if (table === "user_keys") return out(method === "GET" ? [s.keys] : []);
     if (table === "records") {
-      // PostgREST: an update with filters (PS 1.89 review 2 High 1, core/vault.ts flush: a copy is replaced only while the
+      // PostgREST: an update with filters (Master 1.89 review 2 High 1, core/vault.ts flush: a copy is replaced only while the
       // server still holds the copy it was merged with). Only a row matching every filter changes; the answer lists it.
       if (method === "PATCH") {
         const id = (url.searchParams.get("id") || "").replace(/^eq\./, ""), at = (url.searchParams.get("updated_at") || "").replace(/^eq\./, "");
@@ -193,7 +193,7 @@ function device() {
 }
 type Device = ReturnType<typeof device>;
 const pages: { stop: () => void }[] = [];
-/** A page of PS on that device. `enc`: its encryption waits there (a change still sealing). */
+/** A page of Master on that device. `enc`: its encryption waits there (a change still sealing). */
 function open(dev: Device) {
   const ev = new EventTarget();
   const el = () => ({ style: {}, classList: { add() {}, remove() {}, contains: () => false, toggle() {} }, dataset: {}, setAttribute() {}, appendChild() {}, remove() {}, addEventListener() {}, click() {} });
@@ -714,7 +714,7 @@ await check("review 2 M3: the rule itself: untrusted times never win, an older b
   assert.equal(newerInBackup({ ...file, times: { t: { title: 50_000 }, ok: true } }, { data: { title: "S", notes: "n" }, times: { t: { title: 20_000 }, ok: true }, at: 30_000 }, 10_000), null, "a time past now counts as now");
 });
 
-/** A save by PS 1.89 (no change times) of the server's copy: it spreads the record, so the three keys stay as they
+/** A save by Master 1.89 (no change times) of the server's copy: it spreads the record, so the three keys stay as they
  *  were, but it cannot update the check value, so none of the copy's times is trusted any more. */
 async function edit189(id: string, patch: Record<string, unknown>) {
   const r = srv.s.records.get(id)!;

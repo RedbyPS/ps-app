@@ -15,7 +15,7 @@ import WebKit
 // of the island as it swells, a dismissed one shrinks back up into it, and the stack follows the island wherever it is
 // moved. Same window, level, page and buttons as the corner, so Do Not Disturb, Sentry, Sleep mode, full screen apps,
 // 1Password and Signal all work exactly as they always did. Island off, hidden, or the setting off: the corner.
-// The panel never activates PS. It takes the keyboard only while the developer types a time into a card's
+// The panel never activates Master. It takes the keyboard only while the developer types a time into a card's
 // Remind me in (never over 1Password or Signal, never in a test copy), then hands it back. Its page
 // is built in here: no network, no vault, it only ever holds the cards it was handed.
 final class NotePanel: NSPanel {
@@ -24,7 +24,7 @@ final class NotePanel: NSPanel {
   override var canBecomeMain: Bool { false }
 }
 
-/// Holds the cards' page and tells it where the pointer is, even while PS is not the front app (the page
+/// Holds the cards' page and tells it where the pointer is, even while Master is not the front app (the page
 /// gets no hover then): "Remind me in" lights up while it would take the wheel. One call to the page at
 /// a time, the last position never lost (as the Tab list's MouseFeed).
 final class NoteView: NSView {
@@ -79,7 +79,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   /// V1.55: the Tab list's window while it is up (main.swift): a stack under the island that comes up then stays
   /// behind it, so it never covers the list's buttons that island clearance keeps clear.
   var listWindow: () -> NSWindow? = { nil }
-  /// PS 1.73 swipe leak (SwipeLeakCore.swift): hands one scroll event to the Tab list's page (main.swift handToList).
+  /// Master 1.73 swipe leak (SwipeLeakCore.swift): hands one scroll event to the Tab list's page (main.swift handToList).
   static var handToList: ((NSEvent) -> Void)?
   /// While the Tab list is up, a sideways two finger swipe that lands on a card goes to the list (its page moves) and
   /// no longer dismisses the card. Up or down first stays with the cards. The list hidden: the cards keep every gesture.
@@ -121,11 +121,11 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private var seq = 0
   /// Cards that ran out their own time (an AI chat card's line, V1.55): id and when it finished. The same card sent
   /// again (a sync, a restart) stays away; a new finish of that chat has a new time and shows. Kept 4 hours (a chat
-  /// card lives 3), in this Mac's PS settings so a restart does not bring them back (never in a test copy).
+  /// card lives 3), in this Mac's Master settings so a restart does not bring them back (never in a test copy).
   private var expired: [String: Double] = [:]
   private static let expiredKey = "notes.expired"
   private var expiredLoaded = false
-  /// PS 1.90: one finished chat, one presentation (DoneOnceCore.swift). Its marks share `expired` (key "done:<id>|<rev>").
+  /// Master 1.90: one finished chat, one presentation (DoneOnceCore.swift). Its marks share `expired` (key "done:<id>|<rev>").
   private var doneOnce = DoneOnce()
 
   /// Where the cards are now: the corner, or hanging from the island (the island stack only).
@@ -141,7 +141,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     if stackOn { return Int(NoteStackCore.cap(visibleHeight: NSScreen.main?.visibleFrame.height ?? 800, on: true)) }
     return Toast.cap()
   }
-  // ---------- stacked notifications (PS 1.65, NoteStackCore.swift) ----------
+  // ---------- stacked notifications (Master 1.65, NoteStackCore.swift) ----------
   // Switch on (Settings, From the squad, "Stacked notifications", on by default): with more than one card waiting the page shows
   // only the newest with a "+N" badge, the list opens on hover and may use the whole screen height. Switch off: today's list.
   private var stackOn: Bool { Features.on(NoteStackCore.feature) }
@@ -221,6 +221,8 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     if !Toast.testCopy { UserDefaults.standard.set(expired, forKey: Toast.expiredKey) }
   }
 
+  /// 2.00: do cards hang from the island now (IslandHoldCore.swift)?
+  var islandCardsUp: Bool { islandMade && islandStack.panel?.isVisible == true && islandStack.lastH > 0 }
   /// The island moved, grew, shrank, hid or came back, or a setting changed (Island.swift): the island stack follows
   /// it, and cards whose place changed move across (oldest first, so the newest ends on top).
   func islandChanged() {
@@ -236,7 +238,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       stack(!k.inIsland).enqueue(k.json)
     }
   }
-  // PS 1.90 (DoneOnceCore.swift): what the island did with a finished chat's event (Island.swift update, popOrGlow).
+  // Master 1.90 (DoneOnceCore.swift): what the island did with a finished chat's event (Island.swift update, popOrGlow).
   private func markDone(_ occ: String) { loadExpired(); expired[occ] = Date().timeIntervalSince1970; saveExpired() }
   /// The island got a chat event it may open for. A done card with its id drawn a moment ago goes back quietly (true: the
   /// island opens at once instead of waiting for a card).
@@ -356,7 +358,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     // A self test copy never shows anything on the developer's screen and never catches his clicks
     // (the pictures still render from the invisible panel, like the Tab list's).
     if ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil { panel.alphaValue = 0; panel.ignoresMouseEvents = true }
-    watchSwipes()   // PS 1.73 swipe leak
+    watchSwipes()   // Master 1.73 swipe leak
     web.loadHTMLString(Toast.page, baseURL: nil)
   }
 
@@ -445,7 +447,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     // V1.60 G Squad message card (SquadMessageCard.swift): not while Sentry mode or Sleep mode covers the screen.
     if tone == SquadMessageCard.tone, SquadMessageCore.held(sentry: Sentry.shared.isUp, sleep: SleepScreen.shared.isUp) { return }
     if hold(c, meet: true) { return }   // Do Not Disturb holds it (for the island card too)
-    // PS 1.63 (SquadIsland.swift): with the island on and the person's switch on, the message comes out of the island instead.
+    // Master 1.63 (SquadIsland.swift): with the island on and the person's switch on, the message comes out of the island instead.
     if tone == SquadMessageCard.tone, SquadIsland.shared.take(c) { return }
     setUp()
     var card: [String: Any] = ["id": id, "kind": "meet", "tone": tone, "title": String(title.prefix(160)),
@@ -460,9 +462,9 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     if let j = Toast.openable(c["join"] as? String) { card["join"] = j }
     // V1.55: a card that goes by itself after this many seconds (AI chat cards, Settings), with a line that runs down.
     if let l = NoteDrop.life(c["life"]) { card["life"] = l }
-    // Reply from PS (V1.44, MailSend.swift): a client email or a lead's reply can be answered from its card.
+    // Reply from Master (V1.44, MailSend.swift): a client email or a lead's reply can be answered from its card.
     if (c["reply"] as? Bool) == true && (tone == "mail" || tone == "lead" || tone == SquadMessageCard.tone) { card["reply"] = true }   // a WhatsApp card (icon whatsapp, tone mail) too: its Reply opens the Tab list's reply box
-    if AiMessageCard.markDone(tone: tone, c["markDone"]) { card["markDone"] = true }   // PS 1.74: an AI message's Mark done (AiMessageCard.swift)
+    if AiMessageCard.markDone(tone: tone, c["markDone"]) { card["markDone"] = true }   // Master 1.74: an AI message's Mark done (AiMessageCard.swift)
     // Remind me in: where it starts and how far one wheel step moves it (chat cards 2 and 1, emails 15 and 5).
     if let r = c["remind"] as? [String: Any], let st = r["start"] as? Int, let sp = r["step"] as? Int, let lo = r["min"] as? Int, let hi = r["max"] as? Int {
       let f = { (v: Int) in max(1, min(240, v)) }
@@ -470,7 +472,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       card["remind"] = ["start": max(mn, min(mx, f(st))), "step": f(sp), "min": mn, "max": mx]
     }
     guard let data = try? JSONSerialization.data(withJSONObject: card), let json = String(data: data, encoding: .utf8) else { return }
-    // PS 1.90 (DoneOnceCore.swift): a finished chat the island opened for is not drawn as a card too, now or on a resend.
+    // Master 1.90 (DoneOnceCore.swift): a finished chat the island opened for is not drawn as a card too, now or on a resend.
     if tone == "done" {
       loadExpired()
       let occ = DoneOnce.occ(id: id, rev: (c["rev"] as? String).map { String($0.prefix(120)) }, at: card["at"] as? String)
@@ -531,7 +533,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   /// 29 Oct 2026): cards already showing hide or show their details, new ones arrive to match.
   func meetPrivacy(_ on: Bool) {
     privacyNow = on
-    SquadIsland.shared.privacy = on   // PS 1.63: a meeting's privacy: G Squad messages use the corner card, which knows how to be discreet
+    SquadIsland.shared.privacy = on   // Master 1.63: a meeting's privacy: G Squad messages use the corner card, which knows how to be discreet
     if role == .corner { PrivateHold.shared.set(on) }   // V1.57: pop ups with windows of their own wait behind pills
     if ready { web.evaluateJavaScript("window.__note.privacy(\(on))", completionHandler: nil) }
     if role == .corner, islandMade { islandStack.meetPrivacy(on) }
@@ -586,7 +588,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
   /// Self test: links a card asked to open (never opened in a test copy).
   private(set) var testOpened: [String] = []
-  /// Self test: a fresh page, as after a PS restart (every card gone until the main window sends them again).
+  /// Self test: a fresh page, as after a Master restart (every card gone until the main window sends them again).
   func reloadForTest(_ done: @escaping () -> Void) {
     guard panel != nil else { return done() }
     ready = false; waiting = []
@@ -624,7 +626,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   /// Takes a card away without an answer (eg the developer pressed Reset somewhere else).
   func hideCard(_ id: String) {
     held.removeAll { $0.id == id }
-    if id.hasPrefix(SquadMessageCore.prefix) { SquadIsland.shared.retract(id) }   // PS 1.63: the island's card for it goes too (a reply being sent keeps it)
+    if id.hasPrefix(SquadMessageCore.prefix) { SquadIsland.shared.retract(id) }   // Master 1.63: the island's card for it goes too (a reply being sent keeps it)
     if id.hasPrefix("nc:") { NotesCard.shared.hide(id); return }
     if role == .corner { kept[id] = nil; if islandMade { islandStack.hideCard(id) } }
     guard panel != nil else { return }
@@ -633,8 +635,15 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     web.evaluateJavaScript("window.__note.drop(\(json)[0])", completionHandler: nil)
   }
 
+  /// 2.00: the person switched between the two Mac designs: both stacks' cards change where they are (MacLookCards.swift).
+  func designChanged(_ on: Bool) {
+    if ready { web.evaluateJavaScript(MacLookCards.js(on: on, play: true, lay: "window.__note.reveal(\(Toast.shared.revealNow))"), completionHandler: nil) }
+    if role == .corner, islandMade { islandStack.designChanged(on) }
+  }
+
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
     ready = true
+    if MacDesign.shared.on { web.evaluateJavaScript(MacLookCards.js(on: true, play: false, lay: ""), completionHandler: nil) }   // before the first card
     pageMode()
     if role == .island {   // the island stack's page opens later: it starts with what the corner's already has
       let main = Toast.shared
@@ -673,7 +682,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       }
     case "gone":   // V1.55: a card left for good (timedOut: an AI chat card's line ran out)
       if let id = msg["id"] as? String { gone(String(id.prefix(40)), timedOut: (msg["timedOut"] as? Bool) == true) }
-    case "stack":   // PS 1.65: a click is keeping the opened list open, or it is not any more
+    case "stack":   // Master 1.65: a click is keeping the opened list open, or it is not any more
       stackPinned = NoteStackCore.pinned(from: msg)
       stackOpen = NoteStackCore.open(from: msg)
       NoteStackCore.watch.set(ObjectIdentifier(self), stackOpen)
@@ -732,7 +741,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 self.web.evaluateJavaScript(drag(260)) { _, _ in
                   DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
                     self.web.evaluateJavaScript(count) { n2, _ in
-                      print("NOTES CHECK: all-shown=\(shown ? "ok" : "FAIL") short-drag-springs-back=\((n1 as? Int) == 3 ? "ok" : "FAIL") swipe-dismisses=\((n2 as? Int) == 2 ? "ok" : "FAIL") counts=\(n1 ?? "?")/\(n2 ?? "?") boxes=\(s) height=\(Int(self.panel.frame.height)) visible=\(self.panel.isVisible) key=\(self.panel.isKeyWindow) activePS=\(NSApp.isActive)")
+                      print("NOTES CHECK: all-shown=\(shown ? "ok" : "FAIL") short-drag-springs-back=\((n1 as? Int) == 3 ? "ok" : "FAIL") swipe-dismisses=\((n2 as? Int) == 2 ? "ok" : "FAIL") counts=\(n1 ?? "?")/\(n2 ?? "?") boxes=\(s) height=\(Int(self.panel.frame.height)) visible=\(self.panel.isVisible) key=\(self.panel.isKeyWindow) activeMaster=\(NSApp.isActive)")
                       self.web.evaluateJavaScript("document.getElementById('clear').click()", completionHandler: nil)
                       DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { print("NOTES CLEARED: \(self.panel.isVisible ? "FAIL" : "ok") visible=\(self.panel.isVisible)"); self.cardTest(dir, done) }
                     }
@@ -765,7 +774,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
               self.web.evaluateJavaScript("[].filter.call(document.querySelectorAll('.acts button'),function(b){return b.dataset.act==='end'})[0].click()") { _, _ in
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                   let ok = (n as? Int) == 2 && (q as? Int) == 1 && (tagged as? Int) == 1 && got == ["eod:end"] && !self.panel.isKeyWindow
-                  print("CARD CHECK: \(ok ? "ok" : "FAIL") cards=\(n ?? "?") questions=\(q ?? "?") data-id=\(tagged ?? "?") answered=\(got.joined(separator: ",")) key=\(self.panel.isKeyWindow) activePS=\(NSApp.isActive)")
+                  print("CARD CHECK: \(ok ? "ok" : "FAIL") cards=\(n ?? "?") questions=\(q ?? "?") data-id=\(tagged ?? "?") answered=\(got.joined(separator: ",")) key=\(self.panel.isKeyWindow) activeMaster=\(NSApp.isActive)")
                   self.onAction = keep
                   self.web.evaluateJavaScript("document.getElementById('clear').click()", completionHandler: nil)
                   DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { self.leadTest(dir, done) }
@@ -934,7 +943,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   .meet.discreet .hid{display:block;margin:4px 0 0 33px;font-size:11.5px;font-weight:650;color:rgba(255,255,255,.55)}
   .meet.discreet{animation:none;background:rgba(24,16,21,.96);border-color:rgba(255,255,255,.22)}
   .meet.discreet .ic{background:rgba(255,255,255,.12);color:rgba(255,255,255,.8)}
-  /* V1.57 private mode (a friend of the developer's: "In private mode, PS still shows the full cards with their sounds, covering the
+  /* V1.57 private mode (a friend of the developer's: "In private mode, Master still shows the full cards with their sounds, covering the
      screen"): while it is on, EVERY card is a small pill that says only "New notification" and "Private mode is on",
      nothing of what it is about, until it is clicked (or private mode goes off, or Tab is held). */
   .pv{display:none}
@@ -1001,7 +1010,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   body.up .x{top:auto;bottom:6px}
   body.up .card{box-shadow:0 -12px 30px rgba(0,0,0,.34),0 -2px 8px rgba(0,0,0,.22)}
   body.up #bar b,body.up #bar button{box-shadow:0 -4px 14px rgba(0,0,0,.3)}
-  /* PS 1.65 stacked notifications: with more than one card waiting only the newest shows, and a small "+N" pill sits under
+  /* Master 1.65 stacked notifications: with more than one card waiting only the newest shows, and a small "+N" pill sits under
      it, the island's own black. The cards behind it wait right under the newest one (still, unseen, unclickable) and spring
      out from there when the pointer comes to the pill or the card. */
   #badge{position:absolute;z-index:3002;left:50%;top:0;height:26px;min-width:44px;padding:0 13px;box-sizing:border-box;border:1px solid rgba(255,255,255,.16);border-radius:99px;
@@ -1200,7 +1209,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       post({type:'typing',on:false});
     }
 
-    // ---------- stacked notifications (PS 1.65) ----------
+    // ---------- stacked notifications (Master 1.65) ----------
     // >>> stack model: pure, no page. tests/notestack-test.mjs runs this block on its own, with the same cases as
     // tests/notestack-test.swift runs on NoteStackCore. Time is always passed in (ms), so a test never waits.
     // With the switch on and 2 or more cards: shut (the newest card and a "+N" badge, N = the others) or open (every card).
@@ -1529,7 +1538,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       // Above the island the stack is mirrored (V1.55): the scroll is turned round so it still follows the fingers.
       if(isl.up){e.preventDefault();list.scrollTop-=e.deltaY}
     },{passive:false});
-    // Where the pointer is (Swift sends it, the page gets no hover while PS is in the back): "Remind me in"
+    // Where the pointer is (Swift sends it, the page gets no hover while Master is in the back): "Remind me in"
     // lights up while it is the one that would take the wheel.
     function light(x,y){
       var t=x<0?null:document.elementFromPoint(x,y),b=t&&t.closest?t.closest('button.rem'):null;
@@ -1595,7 +1604,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       privacy:function(on){privacyOn=!!on;if(on)SquadMsg.esc();cards.forEach(function(c){if(c.data.kind==='meet'||c.group)c.data.discreet=!!on;if(on){c.shown=false;if(c.editing)endEdit(c,false)}paint(c)});layout()},
       reveal:function(on){revealAll=!!on;cards.forEach(paint);layout()},
       max:function(h){if((h||700)!==maxH){maxH=h||700;layout()}},
-      // PS 1.65: the switch (Toast.pageMode), and Esc closing a list a click is keeping open. Checks: what the stack shows.
+      // Master 1.65: the switch (Toast.pageMode), and Esc closing a list a click is keeping open. Checks: what the stack shows.
       stack:function(on){if(!!on===stk.on)return;Stack.setOn(stk,on);stkSync();layout()},
       esc:function(){var r=Stack.esc(stk,stkNow());stkSync();return r},
       stk:function(){return {on:stk.on,n:cards.length,shut:stkCol,badge:badge.classList.contains('on')?badge.textContent:'',pinned:stk.pinned,hover:stk.hover,
@@ -1608,7 +1617,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       },
       ptr:function(x,y){
         ptrAt=x<0?null:[x,y];light(x,y);stkPtr(x,y);
-        // V1.55: the card under the pointer holds its line (Swift sends the pointer even while PS is in the back).
+        // V1.55: the card under the pointer holds its line (Swift sends the pointer even while Master is in the back).
         var on=x<0?null:cardOf(document.elementFromPoint(x,y));
         cards.forEach(function(c){c.el.classList.toggle('held',c===on)});
         var t=x<0?null:document.elementFromPoint(x,y),row=t&&t.closest?t.closest('.row'):null;
@@ -1639,7 +1648,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       },
       add:function(d){
         if(d.kind==='meet'&&d.tone==='done'){addChat(d);return}   // V1.56: a finished AI chat is a row of the one bubble
-        // The same card sent again (PS restarted, a sync) changes nothing on screen.
+        // The same card sent again (Master restarted, a sync) changes nothing on screen.
         if(d.id&&cards.some(function(c){return c.data.id===d.id&&c.json===JSON.stringify(d)}))return;
         var json=JSON.stringify(d);
         if(d.id)cards.filter(function(c){return c.data.id===d.id}).forEach(function(c){c.swap=true;remove(c)});   // one card per id
@@ -1663,7 +1672,7 @@ final class Toast: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
           if(ma.length||d.dismiss||d.reply){var mb=el('div','acts');ma.forEach(function(a,i){var b=el('button',i===0?'main':'',a.label);b.dataset.link=a.id;mb.appendChild(b)});
             if(d.tone==='squad')SquadMsg.buttons(c,mb);
             else{
-            if(d.tone==='ai')AiMsg.buttons(c,mb);   // PS 1.74 Mark done (AiMessageCard.swift)
+            if(d.tone==='ai')AiMsg.buttons(c,mb);   // Master 1.74 Mark done (AiMessageCard.swift)
             if(d.reply){var rp=el('button','rep','Reply');rp.dataset.reply='1';mb.appendChild(rp)}
             if(d.dismiss){mb.appendChild(remind(c));var db=el('button','dis','Dismiss');db.dataset.act='dismiss';mb.appendChild(db)}}
             full.appendChild(mb)}

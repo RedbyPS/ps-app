@@ -1,4 +1,4 @@
-// Screen recorder, the screens (PS 1.60, pull request 12a): the Record button below the email panel in the Tab overlay (with a
+// Screen recorder, the screens (Master 1.60, pull request 12a): the Record button below the email panel in the Tab overlay (with a
 // gear, a right click menu, a red dot and a timer), the "What to record" picker, and the Screen recording group in Settings.
 // All the rules are in core/screenrec.ts, the bridge in src/screenrec.ts, the recording itself in the Mac app (ScreenRec.swift).
 //
@@ -7,7 +7,7 @@
 // Private mode (settings.privateMode) hides the red dot, the timer and the button's name for a screen reader; the recording itself keeps going.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { PS } from "../ps";
+import { MASTER_MAC } from "../master";
 import { sfx } from "../ui/sfx";
 import { vaultStore } from "../core/vault";
 import { settingsData } from "../core/select";
@@ -91,7 +91,7 @@ export function ScreenRecButton() {
   useEsc(pop !== null, close);
   useAway(pop !== null, wrap, close);
   useEffect(() => { if (!rec && pop === "controls") setPop(null); }, [rec, pop]);
-  if (!buttonShows({ ps: PS, docked: false, st })) return null;
+  if (!buttonShows({ ps: MASTER_MAC, docked: false, st })) return null;
   const sg = signs(st, now, priv);
   const act = () => {
     sfx.click();
@@ -194,7 +194,7 @@ export function SrPerm({ kind, st }: { kind: "screen" | "mic"; st: ScreenRecStat
   const [pressed, setPressed] = useState(false);
   const p = st.perms[kind];
   const app = appName();
-  const f = (t: string) => t.split(DEFAULT_APP_NAME).join(app);   // 1.91: the words say Vogel; a renamed app shows its own name
+  const f = (t: string) => t.split(DEFAULT_APP_NAME).join(app);   // 1.91: the words say Master; a renamed app shows its own name
   const title = kind === "screen" ? SR_WORDS.permScreenTitle : SR_WORDS.permMicTitle;
   const why = kind === "screen" ? SR_WORDS.permScreenWhy : SR_WORDS.permMicWhy;
   const go = kind === "screen" ? SR_WORDS.permScreenGo : SR_WORDS.permMicGo;
@@ -298,7 +298,7 @@ export function ScreenRecPicker({ st }: { st: ScreenRecState }) {
     if (!open || !section) return;
     window.setTimeout(() => ref.current?.querySelector(`[data-sec="${section}"]`)?.scrollIntoView({ block: "start" }), 30);
   }, [open, section]);
-  if (!open || !buttonShows({ ps: PS, docked: false, st })) return null;
+  if (!open || !buttonShows({ ps: MASTER_MAC, docked: false, st })) return null;
   const s = st.settings;
   const need = missingPermission(st);
   const audioOnly = s.mode === "audioOnly";
@@ -366,9 +366,9 @@ export function ScreenRecPicker({ st }: { st: ScreenRecState }) {
 export function ScreenRecSettings() {
   const st = useScreenRec();
   useEffect(() => { askScreenRec(); }, []);
-  if (!PS) return null;
+  if (!MASTER_MAC) return null;
   if (!st) return <div className="sr-set"><span className="sr-hint">{SR_WORDS.noList}</span></div>;
-  if (!settingsShows({ ps: PS, st }) && !feature(SR_FEATURE)) return null;
+  if (!settingsShows({ ps: MASTER_MAC, st }) && !feature(SR_FEATURE)) return null;
   const s = st.settings;
   const on = st.enabled;
   return (

@@ -3,7 +3,7 @@
 // synced. The FILES stay on the device they were added on, like your own sound (V1.44): never uploaded by this module,
 // never in the vault, so the free Supabase egress does not move. A file's id is the start of its SHA-256, so the same
 // talk added on the Mac and on the phone is one entry, and each device says which files it has.
-//  - Mac: PS's own Open panel (several at once) and drag and drop onto the playlist (ps-mac SecondDrop.swift takes the
+//  - Mac: Master's own Open panel (several at once) and drag and drop onto the playlist (ps-mac SecondDrop.swift takes the
 //    drop natively, AlarmList.swift copies each file as it is into Application Support/PS/alarm-list). A file the page
 //    already holds (from the Soundboard, a starter pack, the squad) is handed over in 512 KB pieces like on the phone.
 //    Answers come back through window.__psAlarmList({have, added?, saved?, failed?, chunk?, error?, busy?}).
@@ -11,7 +11,7 @@
 //    ({type:"sleep:list:put", id, ext, i, n, b64}); ps-gos AlarmList.kt writes it to filesDir/alarm-list, checks the
 //    SHA-256 matches the id, and answers {type:"sleep:list", have, saved?, failed?, chunk?, error?}.
 //  - Browser: IndexedDB "ps-alarm-list", this browser only.
-// Libraries to add from: the PS starter packs (public/alarm-packs in the build itself) and the G Squad's shared sounds.
+// Libraries to add from: the Master starter packs (public/alarm-packs in the build itself) and the G Squad's shared sounds.
 // Sharing in the squad goes through the Soundboard's own share (one upload path, sealed with the squad key, its limits),
 // by window events so neither module imports the other (the Soundboard's listeners: its branch src/squad/sbshare.ts):
 //   "ps-alarm-file" {file, name}            the Soundboard's "Use as my alarm sound": this module adds it (preventDefault)
@@ -21,7 +21,7 @@
 // A file is played straight from its own bytes (never decoded whole), so a long talk costs its own size on the device
 // and nothing else. Up to MAX_MB per file, MAX_TRACKS files.
 import { useSyncExternalStore } from "react";
-import { PS, psPost } from "../ps";
+import { masterPost } from "../master";
 import { GOS, gosPost, onShell } from "../gos/bridge";
 import { BASE, vaultStore } from "../core/vault";
 import { settingsData } from "../core/select";
@@ -31,13 +31,13 @@ import { MAX_MB, MAX_TRACKS, SHARE_MAX_MB, addTracks, checkFile, cleanPacks, cle
 import { taskMapActions } from "../views/TaskMap";
 import type { Settings } from "../core/model";
 
-const WHERE: "mac" | "phone" | "web" = PS ? "mac" : GOS ? "phone" : "web";
+const WHERE: "mac" | "phone" | "web" = import.meta.env.MODE === "ps" ? "mac" : GOS ? "phone" : "web";
 export interface SquadSound { id: string; name: string; ext: string; size: number; by: string; pack: string; until: string }
 export interface ListState {
   have: Set<string>;        // the ids whose files are on this device
   busy: string | null;      // "Adding Les Brown (2 of 5)..."
   note: string | null;      // a plain sentence after something did not work (or a share went through)
-  starter: Pack[] | null;   // the PS starter packs in this build (null: not read yet)
+  starter: Pack[] | null;   // the Master starter packs in this build (null: not read yet)
   squad: { files: SquadSound[]; loaded: boolean; can: boolean };   // can: the Soundboard answered (sharing works here)
 }
 let st: ListState = { have: new Set(), busy: null, note: null, starter: null, squad: { files: [], loaded: false, can: false } };
@@ -95,7 +95,7 @@ function start() {
   started = true;
   if (WHERE === "mac") {
     (window as Window & { __psAlarmList?: (m: Record<string, unknown>) => void }).__psAlarmList = (m) => { if (m && typeof m === "object") fromShell(m); };
-    psPost({ type: "sleep:list:get" });
+    masterPost({ type: "sleep:list:get" });
   } else if (WHERE === "phone") {
     onShell((m) => { if (m.type === "sleep:list") fromShell(m); });
     gosPost({ type: "sleep:list:get" });
@@ -108,14 +108,14 @@ export function tidyFiles() {
   const s = vaultStore.get();
   if (s.status !== "unlocked" || !settingsData(s)?.sleepMode) return;
   const ids = currentList().tracks.map((t) => t.id);
-  if (WHERE === "mac") psPost({ type: "sleep:list:keep", ids });
+  if (WHERE === "mac") masterPost({ type: "sleep:list:keep", ids });
   else if (WHERE === "phone") gosPost({ type: "sleep:list:keep", ids });
   else void webKeep(ids);
 }
 
 // ---------- adding ----------
 export const clearListNote = () => { if (st.note) set({ note: null }); };
-export function pickOnMac() { set({ note: null }); psPost({ type: "sleep:list:pick" }); }
+export function pickOnMac() { set({ note: null }); masterPost({ type: "sleep:list:pick" }); }
 /** How long a file plays, read by the device's own player (cheap: only the start of the file is read). -1: it cannot
  *  play it; 0: unknown. */
 function lengthOf(f: Blob): Promise<number> {
@@ -153,19 +153,19 @@ export async function importFiles(files: File[], o: { play?: boolean; names?: (s
       const t: Track = { id, name: shown, secs: Math.round(secs), bytes: f.size, ext: ok.ext };
       if (!st.have.has(id)) {
         const kept = WHERE === "web" ? await webSave(id, f) : await sendToShell(id, ok.ext, buf);
-        if (!kept) { bad.push(`${t.name}: Vogel could not keep it on this device.`); continue; }
+        if (!kept) { bad.push(`${t.name}: Master could not keep it on this device.`); continue; }
         set({ have: new Set([...st.have, id]) });
       }
       added.push(t);
     } catch {
-      bad.push(`${shown}: Vogel could not read that file.`);
+      bad.push(`${shown}: Master could not read that file.`);
     }
   }
   set({ busy: null, note: bad.length ? bad.slice(0, 4).join(" ") : null });
   if (added.length) adopt(added, o.play !== false);
 }
 async function sendToShell(id: string, ext: string, buf: Uint8Array): Promise<boolean> {
-  const post = WHERE === "mac" ? psPost : gosPost;
+  const post = WHERE === "mac" ? masterPost : gosPost;
   const n = Math.max(1, Math.ceil(buf.length / PIECE));
   const done = new Promise<boolean>((ok) => { waiters.set(id, ok); window.setTimeout(() => { if (waiters.delete(id)) ok(false); }, 180_000); });
   for (let i = 0; i < n; i++) {
@@ -190,7 +190,7 @@ if (typeof window !== "undefined") {
 /** Deletes a file from the library (every device) and its copy from this device. */
 export function removeFile(id: string) {
   saveList(removeTrack(currentList(), id, today()));
-  if (WHERE === "mac") psPost({ type: "sleep:list:remove", id });
+  if (WHERE === "mac") masterPost({ type: "sleep:list:remove", id });
   else if (WHERE === "phone") gosPost({ type: "sleep:list:remove", id });
   else void webDelete(id);
   const have = new Set(st.have); have.delete(id);
@@ -200,7 +200,7 @@ export function removeFile(id: string) {
 // ---------- reading a file back (to share it) ----------
 async function readFile(t: Track): Promise<File | null> {
   if (WHERE === "web") { const b = await webBlob(t.id); return b ? new File([b], `${t.name}.${t.ext}`) : null; }
-  const post = WHERE === "mac" ? psPost : gosPost;
+  const post = WHERE === "mac" ? masterPost : gosPost;
   const parts: Uint8Array[] = [];
   let off = 0, size = Infinity;
   while (off < size) {
@@ -219,7 +219,7 @@ async function readFile(t: Track): Promise<File | null> {
   return new File(parts as BlobPart[], `${t.name}.${t.ext}`);
 }
 
-// ---------- the PS starter packs (in the build itself) ----------
+// ---------- the Master starter packs (in the build itself) ----------
 export async function loadStarter() {
   if (st.starter) return;
   try {
@@ -240,12 +240,12 @@ export async function addFromPack(p: Pack, which?: string[]) {
     } catch { /* that one is missing from this build */ }
   }
   set({ busy: null });
-  if (!files.length) { set({ note: `${p.name}: its files are not in this version of Vogel.` }); return; }
+  if (!files.length) { set({ note: `${p.name}: its files are not in this version of Master.` }); return; }
   await importFiles(files, { names });
 }
 
 // ---------- the G Squad (through the Soundboard's share) ----------
-const SQUAD_OFF = "Sharing in the G Squad comes with the Soundboard, which is not in this version of Vogel yet.";
+const SQUAD_OFF = "Sharing in the G Squad comes with the Soundboard, which is not in this version of Master yet.";
 /** Asks the Soundboard for the squad's shared sounds. Nobody answering: sharing is not here (yet). */
 export function loadSquad() {
   // The website never talks to the hub (the Soundboard answers there with an empty list): say where it works instead.
@@ -290,7 +290,7 @@ export async function shareToSquad(t: Track, pack: string) {
   set({ busy: `Reading ${t.name}...`, note: null });
   const file = await readFile(t);
   set({ busy: null });
-  if (!file) { set({ note: `${t.name}: Vogel could not read it on this device.` }); return; }
+  if (!file) { set({ note: `${t.name}: Master could not read it on this device.` }); return; }
   const ev = new CustomEvent("ps-sound-share", { cancelable: true, detail: { file, name: t.name, pack: pack.trim().slice(0, 60),
     done: (text: unknown) => { if (typeof text === "string") set({ note: text.slice(0, 300) }); if (st.squad.can) loadSquad(); } } });
   if (window.dispatchEvent(ev)) set({ note: SQUAD_OFF });

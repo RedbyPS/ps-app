@@ -83,7 +83,7 @@ enum UpdateWebUndo {
 }
 
 /// What putting an app update back does, in order, for what it had done so far (Updater.undoAll): the helper is stopped
-/// first (it would SIGTERM this PS 15 s later), then the journal is put back, then the app is swapped back, then the web
+/// first (it would SIGTERM this Master 15 s later), then the journal is put back, then the app is swapped back, then the web
 /// files are restored. Pure, so each refusal point is tested.
 enum UpdateUndoPlan {
   enum Action: Equatable { case stopHelper, restoreJournal, swapBack, restoreWeb }

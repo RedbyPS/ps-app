@@ -1,11 +1,11 @@
-// Self test for V1.23, PS without its main window (NoWindow.swift, Popup.swift). Area "nowindow"
+// Self test for V1.23, Master without its main window (NoWindow.swift, Popup.swift). Area "nowindow"
 // (PS_SELFTEST_ONLY=nowindow), and part of the full run. Test copies only: FICTIONAL status, no Keychain,
 // nothing on the developer's screen (every window parked and invisible), never a real click on his apps.
 // NO MAIN WINDOW: from launch to the end of the run the main page's window is never on screen, except
 // while the Sign in window was asked for. ENGINE: the hidden page is loaded, answers at once, keeps its
-// bridge and sends PS its status. POPUP: every state drawn (pictures), never key, fades by itself,
+// bridge and sends Master its status. POPUP: every state drawn (pictures), never key, fades by itself,
 // held by the pointer, a click elsewhere puts it away, Quit needs two clicks, never over 1Password or
-// Signal, a Dock click and Show PS bring it (never a window), holding Tab while signed out brings it.
+// Signal, a Dock click and Show Master bring it (never a window), holding Tab while signed out brings it.
 // SIGN IN: the small window shows the engine page's own sign in, then goes once signed in.
 import AppKit
 import SwiftUI
@@ -13,7 +13,7 @@ import WebKit
 
 enum NoWindowWatch {
   static var seen = 0          // ticks with the main window on screen while nobody asked to sign in
-  static var titled = 0        // ticks with any other titled PS window on screen
+  static var titled = 0        // ticks with any other titled Master window on screen
   static var ticks = 0
   private static var timer: Timer?
   static func start(_ a: App) {
@@ -36,7 +36,7 @@ extension SelfTest {
     let p = Popup.shared
     let later = { (s: Double, f: @escaping () -> Void) in DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: f) }
 
-    // ENGINE: the hidden page is the real page, loaded, with its bridge, and it talks to PS.
+    // ENGINE: the hidden page is the real page, loaded, with its bridge, and it talks to Master.
     let probe = "return JSON.stringify({ ready: document.readyState, bridge: !!(window.__ps && window.__ps.apply), href: location.href, scripts: document.scripts.length, root: !!document.getElementById('root') && document.getElementById('root').children.length > 0, html: (document.getElementById('root') || {}).innerHTML ? document.getElementById('root').innerHTML.slice(0, 120) : '', hidden: document.hidden, vis: document.visibilityState })"
     let deep = "const mc = await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r('ok'); c.port2.postMessage(1); setTimeout(() => r('stuck'), 1500); }); const raf = await new Promise((r) => { requestAnimationFrame(() => r('ok')); setTimeout(() => r('stuck'), 1500); }); const res = performance.getEntriesByType('resource').map((e) => e.name.split('/').pop()).join(','); return JSON.stringify({ mc, raf, res, errs: window.__errs || [] });"
     a.main.callAsyncJavaScript(deep, arguments: [:], in: nil, in: .page) { d in print("ENGINE DEEP:", (try? d.get()) as? String ?? "error \(d)") }
@@ -47,7 +47,7 @@ extension SelfTest {
       ok("engine-bridge", text.contains("\"bridge\":true"))
       ok("engine-in-hidden-window", a.main.window === a.window && !a.window.isVisible)
       ok("engine-sent-status", a.testStatusSeen > 0)
-      // The hidden page posts a status (as src/psstatus.ts does) and the pop-up takes it.
+      // The hidden page posts a status (as src/masterstatus.ts does) and the pop-up takes it.
       let iso = ISO8601DateFormatter()
       let st: [String: Any] = ["open": true, "online": true, "lastSync": iso.string(from: Date().addingTimeInterval(-20)), "pending": 0, "error": false, "private": false,
                                "next": ["start": iso.string(from: Date().addingTimeInterval(95 * 60)), "end": iso.string(from: Date().addingTimeInterval(155 * 60)), "title": "Call with Northwind Silk", "now": false]]
@@ -71,8 +71,8 @@ extension SelfTest {
       ok("popup-never-key", p.panel?.canBecomeKey == false && p.panel?.isKeyWindow == false && p.panel?.styleMask.contains(.nonactivatingPanel) == true)
       print("POPUP KEY:", "canBecomeKey=\(p.panel?.canBecomeKey ?? true) isKey=\(p.panel?.isKeyWindow ?? true) appActive=\(NSApp.isActive)")
       _ = reopen
-      a.showMain()   // Show PS (Cmd+0)
-      ok("show-ps-no-window", !a.window.isVisible && p.isShown)
+      a.showMain()   // Show Master (Cmd+0)
+      ok("show-master-no-window", !a.window.isVisible && p.isShown)
       // Pictures of every state (drawn from a copy of the model at a fixed moment).
       pictures(dir)
       // Fades by itself (shortened here), held while the pointer is on it, gone after it leaves.
@@ -129,7 +129,7 @@ extension SelfTest {
       }
     }
 
-    // The pop-up's Settings: the Tab list opens with its Mac settings window (PS > Settings until V1.23).
+    // The pop-up's Settings: the Tab list opens with its Mac settings window (Master > Settings until V1.23).
     func macSettings() {
       let keepState = a.lastState, wasUnlocked = a.vaultUnlocked
       let st: [String: Any] = ["type": "state", "unlocked": true, "red": true, "lastSync": NSNull(), "docs": [
@@ -215,7 +215,7 @@ extension SelfTest {
       p.hide()
       a.showSignIn()
       ok("signin-window-shows", a.window.isVisible && a.signInOpen)
-      ok("signin-tab-follows-window", TabWatch.shared.appActive == NSApp.isActive)   // Tab is PS's own only while this window is up and PS active
+      ok("signin-tab-follows-window", TabWatch.shared.appActive == NSApp.isActive)   // Tab is Master's own only while this window is up and Master active
       later(1.2) { cleanSignIn {
         snap(a.main, "\(dir)/signin-window.png") {
           a.main.evaluateJavaScript("window.webkit.messageHandlers.ps.postMessage(JSON.stringify({ type: 'signin:done' }))", completionHandler: nil)
@@ -234,16 +234,16 @@ extension SelfTest {
       } }
     }
 
-    // V1.26 (the developer, 1 Nov 2026: "make that screen look cleaner"): the Sign in window is PS's own page, not the
+    // V1.26 (the developer, 1 Nov 2026: "make that screen look cleaner"): the Sign in window is Master's own page, not the
     // website's lock card cut down. Sized to the page (no scrollbar), only what the developer needs on his Mac, drawn in
     // dark and light, the recovery key screen and the Touch ID locked screen in the same window.
     func cleanSignIn(_ next: @escaping () -> Void) {
-      let read = "JSON.stringify({ text: document.body.innerText, sh: document.documentElement.scrollHeight, ih: innerHeight, card: !!document.querySelector('.lock-card'), si: !!document.querySelector('.ps-si') })"
+      let read = "JSON.stringify({ text: document.body.innerText, sh: document.documentElement.scrollHeight, ih: innerHeight, card: !!document.querySelector('.lock-card'), si: !!document.querySelector('.master-si') })"
       func page(_ f: @escaping ([String: Any]) -> Void) {
         a.main.evaluateJavaScript(read) { v, _ in f((v as? String).flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] } ?? [:]) }
       }
       func fits() -> Bool { a.signInHeight.map { abs(a.window.frame.height - $0) <= 1 } ?? false }
-      func click(_ re: String) { a.main.evaluateJavaScript("(function(){var b=[].find.call(document.querySelectorAll('.ps-si-link'),function(x){return /\(re)/.test(x.textContent)});if(b)b.click();return !!b})()", completionHandler: nil) }
+      func click(_ re: String) { a.main.evaluateJavaScript("(function(){var b=[].find.call(document.querySelectorAll('.master-si-link'),function(x){return /\(re)/.test(x.textContent)});if(b)b.click();return !!b})()", completionHandler: nil) }
       page { pg in
         let t = pg["text"] as? String ?? ""
         ok("signin-own-page", pg["si"] as? Bool == true && pg["card"] as? Bool == false)

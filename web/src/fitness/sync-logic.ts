@@ -1,4 +1,4 @@
-// PS Fitness, near live backup (V1.29, the developer: every set, edit, extra set, drop set and finish saved on the device at
+// Master Fitness, near live backup (V1.29, the developer: every set, edit, extra set, drop set and finish saved on the device at
 // once and in the vault within a few seconds). Pure, so the order is unit tested (tests/fitness-sync.test.ts):
 //   1. save: the change is written on this device first (the vault's encrypted outbox, kept in IndexedDB), so a
 //      phone killed mid workout loses nothing;

@@ -2,7 +2,7 @@
 // next meeting bubble (Notifications, under Meetings, core/meetbubble.ts). Pomodoro's own are views/Pomodoro.tsx.
 // Each is saved for every device; Try it now shows a stand-up on this Mac's island 15 seconds later (never saved).
 import { useState } from "react";
-import { PS } from "../ps";
+import { MASTER_MAC } from "../master";
 import { sfx } from "../ui/sfx";
 import { useVault } from "../ui/kit";
 import { settingsData } from "../core/select";
@@ -52,7 +52,7 @@ export function StandSetting({ k }: { k: "on" | "every" | "len" | "sound" | "hou
   if (k === "sound") return <OnOff on={p.sound} ready={ready} label="Stand-up sound" set={(sound) => set({ sound })} play={() => sfx.island("done")} />;
   if (k === "test") {
     return (
-      <button type="button" className="pm-btn pm-try" disabled={!PS || !p.on || tried}
+      <button type="button" className="pm-btn pm-try" disabled={!MASTER_MAC || !p.on || tried}
         onClick={() => { sfx.click(); setTried(true); save({ standTest: true } as Partial<Settings>); window.setTimeout(() => setTried(false), 15_000); }}>
         {tried ? STAND_WORDS.testing : STAND_WORDS.test}
       </button>
@@ -90,7 +90,7 @@ export function MeetBubbleSetting({ k }: { k: "on" | "lead" | "style" }) {
   return <OnOff on={p.on} ready={ready} label="Next meeting on the island" set={(on) => save({ meetBubble: { ...p, on } })} />;
 }
 
-/** Welcome back after being away (PS 1.60): the switch and how many minutes away it takes. */
+/** Welcome back after being away (Master 1.60): the switch and how many minutes away it takes. */
 export function WelcomeBackSetting({ k }: { k: "on" | "minutes" }) {
   const v = useVault();
   const p = welcomePrefs(settingsData(v).welcomeBack);
@@ -99,7 +99,7 @@ export function WelcomeBackSetting({ k }: { k: "on" | "minutes" }) {
   return <OnOff on={p.on} ready={ready} label="Welcome back on the island" set={(on) => save({ welcomeBack: { ...p, on } })} />;
 }
 
-/** The workout summary on the Mac after a workout on the phone (PS 1.60). */
+/** The workout summary on the Mac after a workout on the phone (Master 1.60). */
 export function WorkoutMacSetting() {
   const v = useVault();
   const p = summaryPrefs(settingsData(v).workoutMac);

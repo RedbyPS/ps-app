@@ -1,7 +1,7 @@
 #!/bin/bash
-# Unit tests for PS 1.88 Lullaby on the Mac island (Sources/LullIslandCore.swift): the page's rules copied from web
+# Unit tests for Master 1.88 Lullaby on the Mac island (Sources/LullIslandCore.swift): the page's rules copied from web
 # src/core/lullaby.ts, the card from the page, the chooser's steps, the go message and the wake card. Pure values only: no
-# window opens, no sound plays, PS is never started. When the web tree is beside this one (../web, or
+# window opens, no sound plays, Master is never started. When the web tree is beside this one (../web, or
 # LULL_WEB=<web>) and has src/core/lullaby.ts, the page's own answers are made with node and compared case by case.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

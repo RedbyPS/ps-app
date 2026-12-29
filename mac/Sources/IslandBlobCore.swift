@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 import AppKit   // NSFont only, to measure words the way the island draws them (no window)
 
-// PS 1.60 (item 24 and 25). Pure rules and numbers, no window, no sound: tests/island-blob-test.sh checks every size.
+// Master 1.60 (item 24 and 25). Pure rules and numbers, no window, no sound: tests/island-blob-test.sh checks every size.
 //
 // 1. The meeting countdown as a small blob on the end of the island, blended into it. Since 1.61 the blue camera is on
 //    the left and the name and a big time are on its right (see BlobFit). It is the island's height, or a little taller
@@ -15,7 +15,7 @@ import AppKit   // NSFont only, to measure words the way the island draws them (
 //    into the words again.
 
 enum BlobFit {
-  // PS 1.61 (the developer: "the meeting time is TINY I can't read that"). The 1.60 blob stacked three lines (camera, name, time)
+  // Master 1.61 (the developer: "the meeting time is TINY I can't read that"). The 1.60 blob stacked three lines (camera, name, time)
   // at 7 to 8 points inside the island's height. Now the camera sits on the left and two lines sit on its right: the
   // meeting's name at 12 points over the time, big and bold at 14 points (the island's own timer size). The type never
   // shrinks to fit: when the island is too short for the two lines, the blob is a little taller than the island, with

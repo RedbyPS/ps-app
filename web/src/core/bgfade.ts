@@ -1,6 +1,6 @@
 // List transparency (V1.43). Until V1.42 this was the glass slider at the top middle of the Tab list (V1.34, the developer 5 Nov
 // 2026: "when I slide it down, like I want to see my desktop... I want the background or whatever background I have
-// on my PS app to disappear"). The developer, 8 Nov 2026: it "doesn't really work... when I slide it to the left on most of the
+// on my Master app to disappear"). The developer, 8 Nov 2026: it "doesn't really work... when I slide it to the left on most of the
 // backgrounds it doesn't actually work". Why:
 //  1. Its right half (more solid than the default) only thickened the tint UNDER the chosen background, so with any
 //     background (a colour, a video, a scene, a storm) that half did nothing at all.

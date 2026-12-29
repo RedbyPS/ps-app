@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/travel.test.ts
-// PS 1.80 Travel mode, the page's rules (core/travel.ts): the approved words, where the button lives (the row, the 1.80
+// Master 1.80 Travel mode, the page's rules (core/travel.ts): the approved words, where the button lives (the row, the 1.80
 // card for a layout moved before 1.80, placed, removed), written once, kept by older builds, and the Mac's state.
 // FICTIONAL data only. The Mac's own rules and the restart helper's timer are tested in ps-mac tests/travel-test.sh.
 import assert from "node:assert/strict";
@@ -48,7 +48,7 @@ ok("the button is the first thing in the bottom left row (before Campaign stats,
 ok("Mac only: offered by Edit mode's gallery on a Mac, never on the website or the phone", () => {
   assert.ok(gallery(emptyLayout(), MAIN_PAGE, false, true).some((g) => g.kind === "travel"));
   assert.ok(!gallery(emptyLayout(), MAIN_PAGE, false, false).some((g) => g.kind === "travel"));
-  assert.ok(src("views/Travel.tsx").includes("if (!PS || docked || travelPlace(layout) === \"card\") return null;"));
+  assert.ok(src("views/Travel.tsx").includes("if (!MASTER_MAC || docked || travelPlace(layout) === \"card\") return null;"));
 });
 ok("not the developer only: every account gets it", () => {
   assert.ok(!SLOTS.find((s) => s.id === "travel")!.red);

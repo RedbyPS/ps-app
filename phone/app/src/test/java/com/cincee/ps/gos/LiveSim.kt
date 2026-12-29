@@ -19,7 +19,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /*
- * PS 1.89 (gospush): a model phone and fake servers for the live link's latency tests (LiveLatencyTest). No real
+ * Master 1.89 (gospush): a model phone and fake servers for the live link's latency tests (LiveLatencyTest). No real
  * network: everything is on 127.0.0.1, and nothing here is in the APK.
  *
  * What is real: the link's engine (LiveCore, LiveSocket, LiveClock, LivePace: the code the phone runs), its websocket
@@ -41,9 +41,9 @@ import javax.crypto.spec.SecretKeySpec
  *  - Doze. Light: idle 5, 10, then 15 minutes with a 1 minute window between. Deep (not moving): after 64.5 minutes,
  *    idle 1, 2, 4, then 6 hours with a 5 then 10 minute window between (AOSP DeviceIdleController).
  *  - The background check (WorkManager): about every 15 minutes, held back while the phone dozes until the next window
- *    unless PS is excluded from battery optimisation (then Doze lets its jobs run).
+ *    unless Master is excluded from battery optimisation (then Doze lets its jobs run).
  *  - A foreground service may start from the background only with the battery exception, from an exact alarm, at boot
- *    or with PS on screen (Android 12 and later).
+ *    or with Master on screen (Android 12 and later).
  *  - The server: closes a socket it received nothing on for 60 s (Phoenix), closes the channels when the token ends,
  *    and keeps no signal for a link that is away.
  *  - The page (a WebView on the phone, not available here): PAGE_COLD_MS to start headless and open the vault,
@@ -455,7 +455,7 @@ class SimPhone(val sim: Sim, val rt: FakeRealtime, val vault: FakeVault, val cod
     companion object {
         const val UID = "3f1c2b6e-1a2b-4c3d-8e9f-0123456789ab"
         const val PAGE_COLD_MS = 1_500L     // a headless page: the WebView, the bundle, opening the vault with the kept keys
-        const val PAGE_WARM_MS = 150L       // the page is still in memory (PS was open in this process)
+        const val PAGE_WARM_MS = 150L       // the page is still in memory (Master was open in this process)
         const val NET_MS = 120L             // one request and its answer through the VPN
         const val CARD_MS = 400L            // the page waits this long before it posts a mail card
         const val PAGE_TAIL_MS = 3_500L     // and this long before it reports the check done
@@ -564,7 +564,7 @@ class SimPhone(val sim: Sim, val rt: FakeRealtime, val vault: FakeVault, val cod
     }
 
     // ---------- the process and its service ----------
-    /** PS is opened by hand, or the phone boots: the service may start. */
+    /** Master is opened by hand, or the phone boots: the service may start. */
     fun open() { if (!alive) { alive = true }; syncService(true) }
     /** LiveService.sync. [allowed]: the start comes from the screen, boot or an exact alarm. Else only the battery exception lets it. */
     private fun syncService(allowed: Boolean): Boolean {
@@ -588,9 +588,9 @@ class SimPhone(val sim: Sim, val rt: FakeRealtime, val vault: FakeVault, val cod
         sim.log("live service: trying again from an alarm in ${(at - now) / 1000} s")
         setAlarm(at)
     }
-    /** GrapheneOS ends the PS process (memory, a WebView update, a crash). The alarm and the background check survive. */
+    /** GrapheneOS ends the Master process (memory, a WebView update, a crash). The alarm and the background check survive. */
     fun kill() {
-        sim.note("the PS process is ended")
+        sim.note("the Master process is ended")
         alive = false; service = false; link = null; core = null; lastRescue = 0L; pageWarm = false
         pulseBusy = false; pulseAgain = false
         socks.forEach { it.close() }; socks.clear()
@@ -634,7 +634,7 @@ class SimPhone(val sim: Sim, val rt: FakeRealtime, val vault: FakeVault, val cod
         if (!ok2 && liveOn && backgroundOn) pulse(false, "wake")
         link?.wake()
     }
-    /** One of PS's own timed alarms (a meeting reminder, the gym, a reminder) due at [at]: how late does it fire? */
+    /** One of Master's own timed alarms (a meeting reminder, the gym, a reminder) due at [at]: how late does it fire? */
     fun timedAlarm(at: Long, late: (Long) -> Unit) {
         sim.at(at) { val ok = quotaAt(); if (ok > sim.now()) sim.at(ok) { whileIdle.addLast(sim.now()); late(sim.now() - at) } else { whileIdle.addLast(sim.now()); late(0) } }
     }
@@ -706,7 +706,7 @@ class SimPhone(val sim: Sim, val rt: FakeRealtime, val vault: FakeVault, val cod
             val before = tok?.let { probe(it) }
             val stale = sim.wall() - lastFull > 6 * 3_600_000L
             if (!PulseCore.wake(before, kept, stale, force)) { done(); return@step }
-            // WebHost.pulse: the page wakes, headless when PS is closed.
+            // WebHost.pulse: the page wakes, headless when Master is closed.
             pageWakes++
             step(if (pageWarm) PAGE_WARM_MS else PAGE_COLD_MS) {
                 // The page's Supabase client: a token in its last 90 seconds (or ended) is renewed, and handed to the shell.

@@ -1,7 +1,7 @@
 // Goals timeline: the developer's goals on three lanes that share one time line.
 //   Macro: the big ones, across months (the year).   Meso: month by month.   Micro: week by week.
 // Click an empty spot in a lane and a light ghost shows where a goal would go, with a "+ New goal" button: only that
-// button, or Enter, adds it (Jan, PS 1.72: "right now when you just click once it already creates a task"). Drag the
+// button, or Enter, adds it (Jan, Master 1.72: "right now when you just click once it already creates a task"). Drag the
 // ghost's ends to change its days first; Esc or a click anywhere else puts it away. A goal closed with no name and no
 // notes is not kept. Drag a goal to move it, drag its ends to stretch it; click it to rename, recolour or delete.
 // Swipe (or drag the background) to move through time, pinch or use the slider to zoom from a few weeks to whole years.

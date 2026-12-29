@@ -1,4 +1,4 @@
-// A pop-up that leaves softly (PS 1.65 quality pass): keeps the last open value on screen for a short fade after it closed, the same
+// A pop-up that leaves softly (Master 1.65 quality pass): keeps the last open value on screen for a short fade after it closed, the same
 // way the Mac's cards fade out (Sources/Posture.swift, Reminders.swift), instead of vanishing in one frame. Reduced motion: gone at once.
 import { useEffect, useState } from "react";
 

@@ -2,7 +2,7 @@
 # Unit tests for the Dynamic Orb's rules and motion (Sources/OrbitCore.swift, Sources/OrbitEngine.swift): the choices and what an
 # update keeps, the spring, the six layouts on made up screens (never over the notch, the island, the menu bar, the Dock or an
 # edge), the throw, the 1 second hold, the first appearance, tucking into the island and coming out, History's list, the sounds
-# and the words. Pure values only: no window opens, no sound plays, PS is never started.
+# and the words. Pure values only: no window opens, no sound plays, Master is never started.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

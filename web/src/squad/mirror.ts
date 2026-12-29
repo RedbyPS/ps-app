@@ -8,7 +8,7 @@ import { runBoardOp } from "./board";
 import { cleanBoardView } from "./boardmirror";
 import type { BoardOp } from "../core/squadboard";
 
-const PS = import.meta.env.MODE === "ps";
+const MASTER_MAC = import.meta.env.MODE === "ps";
 let mirror: SquadView = EMPTY_VIEW;
 const subs = new Set<() => void>();
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -42,7 +42,7 @@ function cleanP1Rows(v: unknown): SquadView["p1"] {
     return { id: str(x.id, 60), member: str(x.member, 40), t: str(x.t, 300), s: str(x.s, 40), x: x.x === true, ...(typeof x.xa === "string" ? { xa: x.xa.slice(0, 40) } : {}) }; })
     .filter((r) => r.id && r.member && r.t && Number.isFinite(Date.parse(r.s)));
 }
-/** PS 1.68 the Squad Priority 1 board (core/squadp1board.ts P1Person), shape and length checked. */
+/** Master 1.68 the Squad Priority 1 board (core/squadp1board.ts P1Person), shape and length checked. */
 function cleanP1Board(v: unknown): SquadView["p1b"] {
   if (!Array.isArray(v)) return undefined;
   const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? Math.min(1e13, Math.round(x)) : 0);
@@ -52,7 +52,7 @@ function cleanP1Board(v: unknown): SquadView["p1b"] {
       rows: (cleanP1Rows(arr(x.rows, 12)) ?? []).slice(0, 12), stats: { hits: n(s.hits), total: n(s.total), rate, streak: n(s.streak), from: n(s.from) } }; })
     .filter((p) => p.member);
 }
-/** From the state PS hands the Tab list (null while locked). Checked lightly: shapes and lengths only. */
+/** From the state Master hands the Tab list (null while locked). Checked lightly: shapes and lengths only. */
 export function setSquadMirror(v: unknown) {
   const o = (v && typeof v === "object" ? v : null) as Record<string, unknown> | null;
   const next: SquadView = !o ? EMPTY_VIEW : {
@@ -77,8 +77,8 @@ export function setSquadMirror(v: unknown) {
   subs.forEach((l) => l());
 }
 const mirrorStore = { subscribe: (l: () => void) => { subs.add(l); return () => { subs.delete(l); }; }, get: () => mirror };
-/** The website reads the engine in its own page; PS's Tab list (and the dev pictures, which fill the mirror) the copy. */
-const local = () => !PS && !mirrorSet;
+/** The website reads the engine in its own page; Master's Tab list (and the dev pictures, which fill the mirror) the copy. */
+const local = () => !MASTER_MAC && !mirrorSet;
 let mirrorSet = false;
 export function useSquad(): SquadView {
   const st = local() ? squadStore : mirrorStore;
@@ -90,10 +90,10 @@ type W = Window & { webkit?: { messageHandlers?: { ps?: { postMessage(m: string)
 /** A button in the Tab list: to the main page, which checks it again (squad/view.ts cleanSquadOp) and runs it. */
 export function squadOp(o: SquadOp) {
   if (local()) { const c = cleanSquadOp(o); if (c) void runSquadOp(c); return; }
-  try { (window as W).webkit?.messageHandlers?.ps?.postMessage(JSON.stringify({ type: "looks", patch: { squadOp: o } })); } catch { /* not inside PS */ }
+  try { (window as W).webkit?.messageHandlers?.ps?.postMessage(JSON.stringify({ type: "looks", patch: { squadOp: o } })); } catch { /* not inside Master */ }
 }
 /** A Leaderboard button in the Tab list: to the main page (squad/board.ts checks it again). */
 export function boardOp(o: BoardOp) {
   if (local()) { void runBoardOp(o).catch(() => {}); return; }
-  try { (window as W).webkit?.messageHandlers?.ps?.postMessage(JSON.stringify({ type: "looks", patch: { boardOp: o } })); } catch { /* not inside PS */ }
+  try { (window as W).webkit?.messageHandlers?.ps?.postMessage(JSON.stringify({ type: "looks", patch: { boardOp: o } })); } catch { /* not inside Master */ }
 }

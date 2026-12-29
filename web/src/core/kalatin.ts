@@ -2,7 +2,7 @@
 // carriers text it ("gaiaqtiure Sakvirveli Dgheebis shetavazebebi!", "100 tsuti - 4 lari") and the way people
 // chat ("gaumarjos", "madloba"). It is lossy: t can be თ or ტ, k can be კ, ქ or ყ, p can be პ or ფ, ts can be
 // ც or წ, ch can be ჩ or ჭ. So every word is read by trying the possible spellings and keeping the one a
-// Georgian word list (300,000 forms, ships inside PS) and a small letter model built from it like best.
+// Georgian word list (300,000 forms, ships inside Master) and a small letter model built from it like best.
 // Pure functions only: the page loads the word lists, this reads and writes the text. Offline, no network.
 
 /** The 33 letters of the modern Georgian alphabet (Mkhedruli), U+10D0 to U+10F0. */

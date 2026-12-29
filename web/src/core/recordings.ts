@@ -1,4 +1,4 @@
-// Screen recorder, the recordings list and the cloud settings as the page sees them (PS 1.60, pull request 12c). Pure: no React, no DOM,
+// Screen recorder, the recordings list and the cloud settings as the page sees them (Master 1.60, pull request 12c). Pure: no React, no DOM,
 // no bridge. The Mac does the uploading, checking, deleting and playing (ps-mac ScreenRecCloud.swift, rules tested in
 // mac/tests/screenrec-cloud-test.sh); this file holds what the page decides on its own:
 //  - cleaning every message from the Mac (a recording row, the cloud state, the delete question);
@@ -180,7 +180,7 @@ export function forClient(items: RecItem[], clientId: string, clients: ClientLik
 export type PlayDevice = "mac" | "phone" | "web";
 export type PlayAction = { kind: "play"; label: string } | { kind: "open"; label: string; url: string } | { kind: "macOnly"; label: string };
 /** Honest rules (no server of ours ever sits between a person and their cloud):
- *  - This Mac: Play in PS (local file, or streamed or downloaded from the cloud with this Mac's own login, or opened from the Mac's sealed copy).
+ *  - This Mac: Play in Master (local file, or streamed or downloaded from the cloud with this Mac's own login, or opened from the Mac's sealed copy).
  *  - Phone and website: only an unsealed copy in Google Drive, Dropbox or OneDrive that gave a link opens, in that cloud's own player. Sealed
  *    recordings, iCloud Drive, folders and Mac only files say "Play on your Mac". */
 export function playAction(it: RecItem, device: PlayDevice): PlayAction {
@@ -232,9 +232,9 @@ export const REC_WORDS = {
   audioOnly: "Audio only",
   clientSection: "Recordings",
   clientEmpty: "No recordings of calls with this client yet.",
-  lowered: "Vogel made this recording lighter because the Mac was struggling.",
+  lowered: "Master made this recording lighter because the Mac was struggling.",
   save: "Save", cancel: "Cancel",
-  sealedNote: "Sealed. Plays only in Vogel on a Mac where your vault is unlocked.",
+  sealedNote: "Sealed. Plays only in Master on a Mac where your vault is unlocked.",
 };
 export const UP_LABEL: Record<RecUpload["state"], string> = {
   waiting: "Waiting to upload", uploading: "Uploading", verifying: "Checking the copy", done: "Uploaded", unsure: "Uploaded, not confirmed. Kept on this Mac.", failed: "Upload stopped. Kept on this Mac.", needsSignIn: "Sign in to upload",
@@ -242,17 +242,17 @@ export const UP_LABEL: Record<RecUpload["state"], string> = {
 
 export const CLOUD_WORDS = {
   title: "Cloud",
-  line: "Where finished recordings go. Vogel uploads after the recording ends, never during one.",
+  line: "Where finished recordings go. Master uploads after the recording ends, never during one.",
   provider: "Where recordings go",
   signIn: "Sign in", signOut: "Sign out", signedInAs: "Signed in", notSignedIn: "Not signed in",
   googleFile: "Pick your Google client file", dropboxKey: "Dropbox app key", msId: "Microsoft application (client) ID", saveKey: "Save",
-  chooseFolder: "Choose folder", folderNone: "No folder chosen yet.", iCloudFound: "Vogel will use a folder called PS Recordings in your iCloud Drive.", iCloudMissing: "iCloud Drive was not found on this Mac. Choose a folder inside it.",
-  removeAfter: "Remove from this Mac after upload", removeAfterLine: "Only after Vogel has checked the cloud copy. If anything is unsure, the file stays.",
+  chooseFolder: "Choose folder", folderNone: "No folder chosen yet.", iCloudFound: "Master will use a folder called PS Recordings in your iCloud Drive.", iCloudMissing: "iCloud Drive was not found on this Mac. Choose a folder inside it.",
+  removeAfter: "Remove from this Mac after upload", removeAfterLine: "Only after Master has checked the cloud copy. If anything is unsure, the file stays.",
   keepDays: "Keep the last", days: "days on this Mac", keepLine: "A checked upload is removed from this Mac after this many days. 0 means right away.",
-  encrypt: "Encrypt uploads so only Vogel can play them", encryptLine: "Off by default, so recordings still play in the cloud itself. On: Vogel seals each file with a recording key before it uploads, and opens it again to play. The key is kept in your Vogel vault, encrypted like the rest of your data, so any Mac where you unlock your vault can open a sealed recording. It plays only in Vogel on a Mac, not in the cloud, on the phone or on the website. Turn on sync first: without sync the key lives only on this device, and Vogel keeps the Mac copy of every sealed recording until it is saved safely.",
+  encrypt: "Encrypt uploads so only Master can play them", encryptLine: "Off by default, so recordings still play in the cloud itself. On: Master seals each file with a recording key before it uploads, and opens it again to play. The key is kept in your Master vault, encrypted like the rest of your data, so any Mac where you unlock your vault can open a sealed recording. It plays only in Master on a Mac, not in the cloud, on the phone or on the website. Turn on sync first: without sync the key lives only on this device, and Master keeps the Mac copy of every sealed recording until it is saved safely.",
   syncNote: "Your list of recordings syncs through your encrypted vault: title, time, length, the other people's addresses and a tiny picture of the screen. Never the recording itself.",
   dropboxRedirect: "http://127.0.0.1:53682/cb",
-  testingNote: "A Google project left in Testing mode signs Vogel out every 7 days. Publish the project (OAuth consent screen, Publish app) to stop that.",
+  testingNote: "A Google project left in Testing mode signs Master out every 7 days. Publish the project (OAuth consent screen, Publish app) to stop that.",
   howTitle: "How to make your own app",
   howLine: "Each person uses their own app registration, so your recordings never touch anyone else's account or server. It takes about five minutes, once.",
   nothing: "Recordings stay on this Mac.",
@@ -263,12 +263,12 @@ export const CLOUD_WORDS = {
       { text: "Switch on the Google Drive API.", href: "https://console.cloud.google.com/apis/library/drive.googleapis.com" },
       { text: "Set up the consent screen, then publish it (see the note about Testing mode).", href: "https://console.cloud.google.com/apis/credentials/consent" },
       { text: "Make an OAuth client ID of type Desktop app, then download its JSON file.", href: "https://console.cloud.google.com/apis/credentials" },
-      { text: "Pick that file here and press Sign in. Vogel only asks for the drive.file permission: it sees only the files it makes." },
+      { text: "Pick that file here and press Sign in. Master only asks for the drive.file permission: it sees only the files it makes." },
     ],
     dropbox: [
       { text: "Open the Dropbox app console and make an app with Scoped access.", href: "https://www.dropbox.com/developers/apps" },
       { text: "Under Permissions switch on files.content.write, files.content.read and files.metadata.read, then Submit." },
-      { text: "Under Settings add this redirect address exactly: http://127.0.0.1:53682/cb (Vogel uses that port only for the Dropbox sign in, so close any program that uses it). Then copy the App key." },
+      { text: "Under Settings add this redirect address exactly: http://127.0.0.1:53682/cb (Master uses that port only for the Dropbox sign in, so close any program that uses it). Then copy the App key." },
       { text: "Paste the App key here and press Sign in." },
     ],
     oneDrive: [

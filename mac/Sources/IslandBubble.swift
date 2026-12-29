@@ -9,7 +9,7 @@ import SwiftUI
 final class BubbleModel: ObservableObject {
   @Published var b: TBubble = .none
   @Published var size = BubbleFit.Size(width: 0)
-  /// PS 1.60: the meeting as a small blob on the island's end (IslandBlobCore.swift BlobFit); nil: the long pill.
+  /// Master 1.60: the meeting as a small blob on the island's end (IslandBlobCore.swift BlobFit); nil: the long pill.
   @Published var blob: BlobFit.Layout?
   @Published var side: BubbleFit.Side = .right
   @Published var shown = false
@@ -64,7 +64,7 @@ struct BubbleView: View {
   private var key: String {
     switch m.b { case .none: return "none"; case .standSoon: return "stand"; case .meet(let mode, let mt): return "meet-\(mt.id)-\(mode)" }
   }
-  /// The blob (PS 1.61): the blue camera on the left, the meeting's name over the time, big and bold, on its right.
+  /// The blob (Master 1.61): the blue camera on the left, the meeting's name over the time, big and bold, on its right.
   @ViewBuilder private func blobContent(_ l: BlobFit.Layout, _ mode: String, _ mt: TMeet) -> some View {
     HStack(spacing: BlobFit.iconGap) {
       Image(systemName: "video.fill").font(.system(size: l.sizes.icon, weight: .bold)).foregroundColor(blue)
@@ -156,7 +156,7 @@ final class BubbleWindow {
     p.collectionBehavior = IslandPlace.spaces
     p.ignoresMouseEvents = false
     p.contentView = IslandHost(rootView: BubbleView(m: m, tap: { IslandTimers.shared.tapBubble($0) }))
-    // PS 1.66: a right click on the meeting gives "Hide this meeting" (that meeting only; the next one shows as usual).
+    // Master 1.66: a right click on the meeting gives "Hide this meeting" (that meeting only; the next one shows as usual).
     p.dragHook = { [weak self] e in
       guard e.type == .rightMouseDown, let self else { return false }
       return self.rightClick(e)
@@ -169,7 +169,7 @@ final class BubbleWindow {
   /// Show it beside the island, or put it away (it shrinks back into the island first).
   func sync(_ b: TBubble, want: Bool, anchor: (shape: NSRect, bubbleY: CGFloat, screen: CGRect, panel: NSWindow)?, opacity: Double) {
     let nowMs = Date().timeIntervalSince1970 * 1000
-    // PS 1.60: a meeting is a small blob, exactly the island's height, on its end (Settings can bring the long pill back).
+    // Master 1.60: a meeting is a small blob, exactly the island's height, on its end (Settings can bring the long pill back).
     let blobFit = anchor.flatMap { want && !b.isNone ? BlobFit.fit(b, now: nowMs, island: $0.shape, screen: $0.screen, measure: BlobFit.measure) : nil }
     guard want, !b.isNone, let a = anchor,
           let fit = blobFit.map({ (BubbleFit.Size(width: $0.0.width), BubbleFit.Spot(frame: $0.1.frame, side: $0.1.side)) })
@@ -306,7 +306,7 @@ private struct AskButton: View {
   }
 }
 
-/// The question's window, just below the island, centred on it (kept on the screen). Esc closes it, in PS's own windows
+/// The question's window, just below the island, centred on it (kept on the screen). Esc closes it, in Master's own windows
 /// at once and in any app once Accessibility is on (like the setup island's hints).
 final class StandAskWindow {
   static let shared = StandAskWindow()
@@ -345,6 +345,8 @@ final class StandAskWindow {
       win = p
     }
     guard let w = win else { return }
+    Island.shared.settle()   // 2.00: it hangs from the island at rest
+    let a = Island.shared.timerAnchor() ?? a
     w.level = a.panel.level
     w.setFrame(StandAskWindow.frame(shape: a.shape, screen: a.screen), display: true)
     w.orderFrontRegardless()
@@ -361,7 +363,7 @@ final class StandAskWindow {
     guard m.open, let w = win else { return }
     guard let a else { close(); return }                 // the island went (hidden, switched off, 1Password in front)
     let f = StandAskWindow.frame(shape: a.shape, screen: a.screen)
-    if w.frame != f { w.setFrame(f, display: true) }
+    if w.frame != f, Island.shared.mayMove(w, inset: StandAskView.pad, shown: true, again: { [weak self] in self?.follow(Island.shared.timerAnchor()) }) { w.setFrame(f, display: true) }
   }
   private func answered(_ a: StandAsk.Answer) {
     guard m.open else { return }
@@ -385,12 +387,12 @@ final class StandAskWindow {
   private func startEsc() {
     guard monitors.isEmpty else { return }
     if let l = NSEvent.addLocalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
-      guard !Protected.front else { return e }   // PS 1.88: 1Password or Signal in front: passed on, never read
+      guard !Protected.front else { return e }   // Master 1.88: 1Password or Signal in front: passed on, never read
       if e.keyCode == 53, self?.m.open == true { self?.answered(.keep) }
       return e   // never swallowed: the same Esc still backs out of the Tab list (EscAlways.swift)
     }) { monitors.append(l) }
     if let g = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
-      guard !Protected.front else { return }   // PS 1.88: 1Password or Signal in front: dropped at once, never read
+      guard !Protected.front else { return }   // Master 1.88: 1Password or Signal in front: dropped at once, never read
       if e.keyCode == 53 { DispatchQueue.main.async { self?.answered(.keep) } }
     }) { monitors.append(g) }
   }

@@ -1,7 +1,7 @@
-// Screen recorder, the page's rules (PS 1.60, pull request 12a). Pure: no React, no DOM, no bridge. The Mac does the recording
+// Screen recorder, the page's rules (Master 1.60, pull request 12a). Pure: no React, no DOM, no bridge. The Mac does the recording
 // and keeps every choice (ps-mac ScreenRec.swift, ScreenRecCore.swift, tested in mac/tests/screenrec-test.sh); this file holds
 // what the page has to decide on its own:
-//  - whether the Record button shows at all (feature on, PS on the Mac, the person's own yes: OFF until then);
+//  - whether the Record button shows at all (feature on, Master on the Mac, the person's own yes: OFF until then);
 //  - what a click does (first time: the picker; ready: start; recording: the small controls; macOS permission missing:
 //    the explanation first), and the right click menu;
 //  - the red dot and the timer, and private mode hiding both while the recording keeps going. The timer is worked out from the
@@ -126,11 +126,11 @@ export function cleanList(v: unknown): PickList | null {
 
 
 // ---------- the gate and the button ----------
-/** The Record button shows only in PS on the Mac's floating list, with the feature on in this build AND the person's own yes. */
+/** The Record button shows only in Master on the Mac's floating list, with the feature on in this build AND the person's own yes. */
 export function buttonShows(o: { ps: boolean; docked: boolean; st: ScreenRecState | null }): boolean {
   return o.ps && !o.docked && !!o.st && o.st.featureOn && o.st.enabled;
 }
-/** Is Screen recording in Settings offered (so a person can say yes)? PS on the Mac with the feature on. */
+/** Is Screen recording in Settings offered (so a person can say yes)? Master on the Mac with the feature on. */
 export function settingsShows(o: { ps: boolean; st: ScreenRecState | null }): boolean { return o.ps && !!o.st && o.st.featureOn; }
 
 /** What a click on the button does. */
@@ -228,25 +228,25 @@ export const SR_WORDS = {
   remind: "Let everyone on the call know you are recording.",
   remindSwitch: "Show a reminder before each recording",
   // opt in
-  askTitle: "Do you want Vogel to be able to record sales meetings and client calls?",
-  askLine: "Vogel records only when you say so. Recordings stay on your Mac and in the cloud storage you pick.",
+  askTitle: "Do you want Master to be able to record sales meetings and client calls?",
+  askLine: "Master records only when you say so. Recordings stay on your Mac and in the cloud storage you pick.",
   yes: "Yes", no: "No",
   on: "Record sales meetings and client calls",
-  onLine: "Off until you switch it on. While it is off, Vogel never asks macOS for screen or microphone access.",
+  onLine: "Off until you switch it on. While it is off, Master never asks macOS for screen or microphone access.",
   // off switch and privacy
   offTitle: "Switching it off",
-  offLine: "Switching it off stops any recording and saves it first. To remove Vogel from macOS completely, open the Privacy settings and take Vogel out of the list.",
+  offLine: "Switching it off stops any recording and saves it first. To remove Master from macOS completely, open the Privacy settings and take Master out of the list.",
   openScreen: "Open Screen and System Audio Recording",
   openMic: "Open Microphone",
-  menuBarNote: "macOS shows its own recording icon in the menu bar while this runs. Vogel cannot hide it, and neither can private mode.",
-  privateNote: "While private mode is on, Vogel hides the red dot and the timer. The recording keeps going.",
+  menuBarNote: "macOS shows its own recording icon in the menu bar while this runs. Master cannot hide it, and neither can private mode.",
+  privateNote: "While private mode is on, Master hides the red dot and the timer. The recording keeps going.",
   // permissions, explained before each macOS prompt
-  permScreenTitle: "Let Vogel see your screen",
-  permScreenWhy: "To record your screen and the sound of the call, macOS needs you to allow Vogel under Screen and System Audio Recording. Vogel only records when you press Record.",
+  permScreenTitle: "Let Master see your screen",
+  permScreenWhy: "To record your screen and the sound of the call, macOS needs you to allow Master under Screen and System Audio Recording. Master only records when you press Record.",
   permScreenGo: "Allow screen recording",
-  permScreenWait: "Waiting for you in System Settings. Switch Vogel on there, then come back. macOS may ask you to restart Vogel.",
-  permMicTitle: "Let Vogel hear your microphone",
-  permMicWhy: "So your voice is saved too, on its own sound track. macOS asks once. Vogel only listens when you press Record.",
+  permScreenWait: "Waiting for you in System Settings. Switch Master on there, then come back. macOS may ask you to restart Master.",
+  permMicTitle: "Let Master hear your microphone",
+  permMicWhy: "So your voice is saved too, on its own sound track. macOS asks once. Master only listens when you press Record.",
   permMicGo: "Allow the microphone",
   permDone: "Done. macOS says yes.",
   permDenied: "macOS says no for now. You can switch it on in System Settings, Privacy and Security.",
@@ -258,7 +258,7 @@ export const SR_WORDS = {
   micTitle: "Microphone", micDefault: "The Mac's own microphone", micOff: "No microphone",
   computerSound: "Computer sound",
   computerSoundLine: "The other people on the call are heard through this.",
-  leaveTitle: "Leave out these apps", leaveLine: "Their sound and their windows are not recorded. Vogel itself is always left out.",
+  leaveTitle: "Leave out these apps", leaveLine: "Their sound and their windows are not recorded. Master itself is always left out.",
   start: "Start recording", cancel: "Cancel", noList: "Loading screens and windows",
   allowFirst: "Allow screen recording first, then pick what to record.",
   audioOnlyLine: "Audio only saves the mic and the computer sound to a small .m4a file.",
@@ -268,12 +268,12 @@ export const SR_WORDS = {
   tracksLine: "The mic (Me) and the computer sound (Them) are saved as two separate sound tracks in one file.",
   // folder
   folderTitle: "Save folder", folderDefault: "Movies, PS Recordings", choose: "Choose folder", useDefault: "Use the default folder", show: "Show in Finder",
-  folderMissing: "That folder is not there (is the drive plugged in?). Vogel will save to the default folder until it is back.",
+  folderMissing: "That folder is not there (is the drive plugged in?). Master will save to the default folder until it is back.",
   namesLine: "Files are named by date and meeting, like 2026-11-14 Call with Sam.mov.",
   // settings extras
   soundsLabel: "Sounds", soundsLine: "A soft sound when recording starts and stops.",
   askMeetingsLabel: "Ask to record meetings", askMeetingsLine: "When a meeting starts, the island asks if you want to record it.",
-  perfLabel: "Performance watch", perfLine: "While recording, Vogel watches the Mac and makes the recording lighter before it struggles.",
+  perfLabel: "Performance watch", perfLine: "While recording, Master watches the Mac and makes the recording lighter before it struggles.",
   test: "Test recording", testLine: "Records 5 seconds and shows you the file.",
   defaultsTitle: "What it records",
   // errors

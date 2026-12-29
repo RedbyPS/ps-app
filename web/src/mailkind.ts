@@ -1,6 +1,6 @@
-// PS 1.89 human or automated, the part that touches the page (the rules and the words are in core/mailkind.ts):
+// Master 1.89 human or automated, the part that touches the page (the rules and the words are in core/mailkind.ts):
 //  - on the Mac's main window, each new email that can raise a card is checked once: the sender, the subject and the opening
-//    already in the vault go to PS on this Mac ({type:"mailkind:check"}, ps-mac Sources/MailKind.swift), which asks Apple
+//    already in the vault go to Master on this Mac ({type:"mailkind:check"}, ps-mac Sources/MailKind.swift), which asks Apple
 //    Intelligence on the Mac (or Claude or Codex when the person connected one, never for a client's email) off the main
 //    thread with a time limit, and answers {type:"mailkind:result"};
 //  - the card's pop up and sound wait for that answer, at most HOLD_MS, so a machine's email never notifies first and
@@ -18,7 +18,7 @@ import { KEEP_DAYS, MAX_RESULTS, RESULT, addResults, checkMsg, cleanBy, cleanKin
 import type { Checkable } from "./core/mailkindscan";
 
 type Post = (m: object) => void;
-/** Only PS on the Mac has a model to ask. */
+/** Only Master on the Mac has a model to ask. */
 const MAC = import.meta.env.MODE === "ps";
 export const CHECKS = MAC;
 
@@ -99,7 +99,7 @@ const askedNow = (r: { gen: number }, key: string) => [...asked.values()].some((
 const firstSeen = new Map<string, number>();
 let look: () => void = () => {};
 let lookTimer = 0;
-/** No answer to a check for this long (the Mac's slowest way takes about half of it): this PS has no checker (an older Mac
+/** No answer to a check for this long (the Mac's slowest way takes about half of it): this Master has no checker (an older Mac
  *  app under a newer page). No more waiting; an answer that does come switches it back. */
 const SILENT_MS = 60_000;
 let silent = false;
@@ -225,7 +225,7 @@ export function saveKinds() {
     void Promise.all(writes).then(() => { inFlight.delete(`${o}|${key}`); saved(o, [key], new Map([[key, mark]])); }, () => { inFlight.delete(`${o}|${key}`); });
   }
 }
-/** PS on the Mac answered a check. True when the message was one (src/mailcards.ts mailCardMessage hands it over). */
+/** Master on the Mac answered a check. True when the message was one (src/mailcards.ts mailCardMessage hands it over). */
 export function kindMessage(m: { type?: string }): boolean {
   if (m.type !== RESULT) return false;
   const res = cleanResult(m);

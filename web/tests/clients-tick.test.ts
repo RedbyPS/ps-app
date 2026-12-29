@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/clients-tick.test.ts
-// PS 1.74 check: a tick on a client task or a checklist step in the Tab list went to the main window as a TOGGLE. The Tab
+// Master 1.74 check: a tick on a client task or a checklist step in the Tab list went to the main window as a TOGGLE. The Tab
 // list shows nothing new until the main window's copy comes back (a debounce plus the trip), so a second tap in that time, or
 // a tap on a copy that is already out of date (ticked on the phone a moment ago), flipped it back. The op now says which way.
 // FICTIONAL data only.
@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const root = new URL("..", import.meta.url).pathname;
-const dir = realpathSync(mkdtempSync(join(tmpdir(), "ps-zzb-tick-")));
+const dir = realpathSync(mkdtempSync(join(tmpdir(), "master-zzb-tick-")));
 const vaultShim = join(dir, "vault.ts"), actShim = join(dir, "actions.ts"), servicesShim = join(dir, "services.ts"), entry = join(dir, "entry.ts"), out = join(dir, "out.mjs");
 writeFileSync(vaultShim, `
 export const DB = new Map();
@@ -67,7 +67,7 @@ const reset = (taskDone: boolean, stepDone: boolean) => {
   M.DB.set(P, { id: P, kind: "project", data: { title: "Website", stages: [] } });
   M.DB.set("pp1", { id: "pp1", kind: "pprivate", data: { projectId: P, checklist: [{ id: "abcd1234ef56", text: "Logo", done: stepDone, at: null }] } });
 };
-/** What the Tab list sends, through psPost and the main window's check, then run there. */
+/** What the Tab list sends, through masterPost and the main window's check, then run there. */
 async function tabList(fn: () => unknown) {
   const sent: unknown[] = [];
   M.setClientsRelay((op: unknown) => sent.push(JSON.parse(JSON.stringify(op))));

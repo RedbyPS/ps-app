@@ -1,24 +1,24 @@
 // Writes Netlify routing and security headers at the deploy root (dist/).
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { approved as psDownloadApproved, files as psDownloadFiles } from "./ps-download.mjs";
+import { approved as masterDownloadApproved, files as masterDownloadFiles } from "./ps-download.mjs";
 import { ownChannelOf, phoneNote, PHONE_NOTE } from "./own-channel.mjs";
 
 const SB = "https://mxusokxekkecebwqgeru.supabase.co";
 // G Squad hub (V1.40): the website reaches only its chat (src/squad/chathub.ts); every call is signed, nothing secret.
 const SQUAD_HUB = "https://zxhvchchfrkfqxuyorqo.supabase.co";
-// V1.57: the website's "New version" look reads web-version.json from the public PS repo on GitHub, not cincee.com
+// V1.57: the website's "New version" look reads web-version.json from the public Master repo on GitHub, not cincee.com
 // (src/core/webupdate.ts WEB_CHANNEL). Only that host, nothing else on GitHub runs or loads.
 const GH_RAW = "https://raw.githubusercontent.com";
 const csp = [
   "default-src 'self'",
-  // PS 1.80: 'wasm-unsafe-eval' lets this site's own WebAssembly run (the Gym scan label reader on the iPhone web app,
+  // Master 1.80: 'wasm-unsafe-eval' lets this site's own WebAssembly run (the Gym scan label reader on the iPhone web app,
   // src/fitness/webocr.ts, from /client/ocr/). It allows compiling WebAssembly only: script eval stays blocked, and
   // scripts still come from this site alone.
   "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
-  // G Squad GIFs (PS 1.63): pictures only, from GIPHY's media servers (media*.giphy.com, i.giphy.com); no script, no frame, no connection.
+  // G Squad GIFs (Master 1.63): pictures only, from GIPHY's media servers (media*.giphy.com, i.giphy.com); no script, no frame, no connection.
   "img-src 'self' data: blob: https://*.giphy.com",
   `connect-src 'self' ${SB} ${SB.replace("https", "wss")} ${SQUAD_HUB} ${GH_RAW}`,
   "worker-src 'self'",
@@ -123,7 +123,7 @@ if (existsSync(legacyPhoneDir)) {
   }
 }
 
-// Public PS for the Mac (27 Oct 2026): PS.dmg, the signed update channel PS reads
+// Public Master for the Mac (27 Oct 2026): PS.dmg, the signed update channel Master reads
 // (ps-update.json + updates/*.zip) and release.json for the download pages, all at the unlisted
 // cincee.com/client/ps/. ps-mac/release/publish.sh (PS_RELEASE_OUT) and scripts/ps-public.mjs stage
 // them in ps-release/ (gitignored), after release/audit.py found nothing of the developer's in them.
@@ -131,7 +131,7 @@ if (existsSync("ps-release/ps-update.json")) {
   mkdirSync("dist/client/ps/updates", { recursive: true });
   for (const f of readdirSync("ps-release")) if (/^(ps-update\.json|release\.json|PS\.dmg)$/.test(f)) copyFileSync(`ps-release/${f}`, `dist/client/ps/${f}`);
   if (existsSync("ps-release/updates")) for (const f of readdirSync("ps-release/updates")) if (/^PS-(app|web)-[0-9]+\.zip$/.test(f)) copyFileSync(`ps-release/updates/${f}`, `dist/client/ps/updates/${f}`);
-  console.log("postbuild: public PS files copied to client/ps/");
+  console.log("postbuild: public Master files copied to client/ps/");
 }
 
 // V1.69: the maker's own update channel (the developer's: the unlisted folder in ps-layer/profile.json, scripts/own-channel.mjs).
@@ -145,7 +145,7 @@ if (existsSync("ps-release/ps-update.json")) {
     mkdirSync(`${to}updates`, { recursive: true });
     for (const f of readdirSync("ps-own-release")) if (/^(ps-update\.json|PS\.dmg)$/.test(f)) copyFileSync(`ps-own-release/${f}`, `${to}${f}`);
     if (existsSync("ps-own-release/updates")) for (const f of readdirSync("ps-own-release/updates")) if (/^PS-(app|web)-[0-9]+\.zip$/.test(f)) copyFileSync(`ps-own-release/updates/${f}`, `${to}updates/${f}`);
-    console.log(`postbuild: ${own.name}'s own PS update channel copied to its unlisted folder`);
+    console.log(`postbuild: ${own.name}'s own Master update channel copied to its unlisted folder`);
   }
   // V1.71: the phone of the same person asks the same folder (its APK carries the layer profile): the staged phone
   // build goes there as gos-version.json with its APK, but only when it was made for this channel (else it stays
@@ -167,12 +167,12 @@ if (existsSync("ps-release/ps-update.json")) {
 // signed channel above, no Gatekeeper stop) and the download page cincee.com/client/ps/download/
 // (the DMG, the Open Anyway steps). Both live in ps-download/ and are unlisted and noindex like the rest.
 // Public copy: deployed ONLY when the developer approved these exact files (scripts/ps-download.mjs); off by default.
-if (psDownloadApproved()) {
+if (masterDownloadApproved()) {
   mkdirSync("dist/client/ps/download", { recursive: true });
-  for (const f of psDownloadFiles()) copyFileSync(`ps-download/${f}`, `dist/client/ps/${f}`);
-  console.log("postbuild: PS install script and download page copied to client/ps/ (approved by the developer)");
+  for (const f of masterDownloadFiles()) copyFileSync(`ps-download/${f}`, `dist/client/ps/${f}`);
+  console.log("postbuild: Master install script and download page copied to client/ps/ (approved by the developer)");
 } else {
-  console.log("postbuild: PS download page and install.sh NOT deployed: the developer has not approved these exact words (node scripts/ps-download.mjs show)");
+  console.log("postbuild: Master download page and install.sh NOT deployed: the developer has not approved these exact words (node scripts/ps-download.mjs show)");
 }
 
 // The build prompt page (2 Nov 2026): an encrypted, unlisted page at cincee.com/client/build/<path>/.
@@ -194,8 +194,9 @@ if (existsSync("dist/client/todolist-mobile/index.html")) {
   mkdirSync("dist/todolist-mobile", { recursive: true });
   const head = [
     `<link rel="manifest" href="/todolist-mobile/manifest.webmanifest" />`,
-    `<link rel="icon" href="/todolist-mobile/icon-vogel-192.png" type="image/png" />`,   // PS 1.72: new names with each new icon, so no cache serves the old one
-    `<link rel="apple-touch-icon" href="/todolist-mobile/icon-vogel-180.png" />`,
+    `<link rel="icon" href="/todolist-mobile/icon-master-32.png" sizes="32x32" type="image/png" />`,
+    `<link rel="icon" href="/todolist-mobile/icon-master-192.png" sizes="192x192" type="image/png" />`,   // Master 1.72: new names with each new icon, so no cache serves the old one
+    `<link rel="apple-touch-icon" href="/todolist-mobile/icon-master-180.png" />`,
   ].join("\n    ");
   let html = readFileSync("dist/client/todolist-mobile/index.html", "utf8").replace(/\s*<!--psm-head:[\s\S]*?-->/, "").replace("</head>", `  ${head}\n  </head>`);
   if (!html.includes('rel="manifest"')) throw new Error("postbuild: the mobile page has no manifest");

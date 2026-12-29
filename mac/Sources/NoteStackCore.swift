@@ -1,4 +1,4 @@
-// Stacked notifications (PS 1.65, the developer 17 Nov 2026: "instead of just bombarding the user, it gives you one notification
+// Stacked notifications (Master 1.65, the developer 17 Nov 2026: "instead of just bombarding the user, it gives you one notification
 // and a little plus four symbol ... if you hover over that with your mouse then it will expand out with the other
 // notifications, still from the Dynamic Island ... and change the scrolling behaviour when you have multiple notifications
 // to go down the whole screen, don't just stop halfway up the screen").

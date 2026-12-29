@@ -1,6 +1,6 @@
 /* G Squad, the New look (PR 11): a calm messenger layout on top of gswin.css and gschat.css. Every rule starts with
-   .gsw.lk-new, so the Classic look (Settings, G Squad, Appearance, "G Squad look") is exactly what it was. PS's own
-   colours (the --k-* tokens, light and dark), PS's own icons, no borrowed brand marks. Layout and feel only:
+   .gsw.lk-new, so the Classic look (Settings, G Squad, Appearance, "G Squad look") is exactly what it was. Master's own
+   colours (the --k-* tokens, light and dark), Master's own icons, no borrowed brand marks. Layout and feel only:
    - the list: round pictures, a name, the last line, the time, an unread count; the open row is a soft grey, not a colour block
    - the chat: flat bubbles (yours in the accent, others quiet grey), no tails, small names, day lines as plain text
    - the box: one rounded field with a round send button

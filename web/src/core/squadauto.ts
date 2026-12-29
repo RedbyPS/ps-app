@@ -1,11 +1,11 @@
 // One squad, with explicit enrollment. Pure crypto and rules used by the engine and offline tests.
 //
-// Joining: your PS makes your two key pairs for The G Squad and the hub gives you a member id at once. Then you need
+// Joining: your Master makes your two key pairs for The G Squad and the hub gives you a member id at once. Then you need
 // the squad key, which only members' devices ever hold:
-//   * nobody has it yet (the squad is brand new, or everyone left): your PS makes the first one (start)
-//   * otherwise the next PS in the squad that is running seals it to your box key (a key drop, as after someone
-//     leaves), and your PS opens it with your box key
-// Once you hold it, your PS posts your card (your name and your public keys, sealed with the squad key). Until then
+//   * nobody has it yet (the squad is brand new, or everyone left): your Master makes the first one (start)
+//   * otherwise the next Master in the squad that is running seals it to your box key (a key drop, as after someone
+//     leaves), and your Master opens it with your box key
+// Once you hold it, your Master posts your card (your name and your public keys, sealed with the squad key). Until then
 // the others do not list you, and you do not hold up their re-keys or their chat.
 //
 // Who you are to the hub: a hash of your project and account id, the same on your Mac and your phone. The hub
@@ -15,7 +15,7 @@ import { b64, sha256hex } from "./crypto.ts";
 import { cleanName, openCard, type Card, type SquadRec } from "./squadrec.ts";
 import type { KeyPairB64 } from "./squadcrypto.ts";
 
-/** The one squad's name everywhere in PS. */
+/** The one squad's name everywhere in Master. */
 export const THE_SQUAD = "The G Squad";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,8 +26,8 @@ const PUB = /^[A-Za-z0-9+/]{86}[A-Za-z0-9+/=]{2}$/;
 export interface JoinRec {
   v: 1;
   gs?: string;               // The G Squad's id, once known
-  left?: boolean;            // you left on purpose: PS does not join again by itself (Join again does)
-  removed?: boolean;         // the admin took you out: PS does not try again by itself
+  left?: boolean;            // you left on purpose: Master does not join again by itself (Join again does)
+  removed?: boolean;         // the admin took you out: Master does not try again by itself
   pending?: Pending | null;  // joined, waiting for the squad key
 }
 export interface Pending {
@@ -79,7 +79,7 @@ export function pickJoinRec<T extends { id: string; data: unknown }>(docs: T[]):
 export function whoHash(project: string, userId: string): Promise<string> {
   return sha256hex(`${S.V}|who|${project.trim().replace(/\/+$/, "")}|${userId}`);
 }
-/** The name PS joins with when Settings has none (V1.49: sign up asks for no name). G Squad's Members tab asks for one. */
+/** The name Master joins with when Settings has none (V1.49: sign up asks for no name). G Squad's Members tab asks for one. */
 export const NO_NAME = "New member";
 /** Names that older builds could fill in for an unrelated account must be entered again. */
 export function squadNameFromSettings(name: unknown, red: boolean): string {
@@ -96,7 +96,7 @@ export async function newPending(name: string): Promise<Pending> {
 /** joining: on the way in (the squad key is coming) / asked (V1.57 invite only): waiting for the admin to let you in,
  *  with the check code / left: you left on purpose (Join again) / removed: the admin took you out or said no / full:
  *  200 people (V1.55, was 30) / error: the hub could not be reached (Try again) / off: Settings, "Join The G Squad
- *  automatically" is Off, so PS does nothing by itself (Join switches it back on). */
+ *  automatically" is Off, so Master does nothing by itself (Join switches it back on). */
 export type AutoStage = "joining" | "asked" | "left" | "removed" | "full" | "error" | "off";
 export interface AutoView { stage: AutoStage; error?: string | null; /** asked: the check code the admin sees too */ code?: string | null }
 /** The screen's one step from the join record and the last problem (null: no record yet, so joining). `auto`: the
@@ -155,7 +155,7 @@ export async function dropsFor(rec: SquadRec, waiting: Waiting[]): Promise<{ gen
 }
 
 // ---------- who counts ----------
-/** A member without a card has joined but is not in yet (their PS has not posted their name): not on the members
+/** A member without a card has joined but is not in yet (their Master has not posted their name): not on the members
  *  list, and not needed for a re-key or a chat period. */
 export const hasCard = (m: { card_ct?: string | null }): boolean => typeof m.card_ct === "string" && m.card_ct.length > 0;
 
@@ -170,7 +170,7 @@ export async function cardChecks(rec: SquadRec, m: { id: string; sign_pub: strin
 export function sayAuto(status: number, word: string): { problem: "full" | "removed" | "error"; text: string } {
   if (status === 403 && /removed/.test(word)) return { problem: "removed", text: `The admin took you out of ${THE_SQUAD}.` };
   if (status === 409 && /full/.test(word)) return { problem: "full", text: `${THE_SQUAD} is full (200 people).` };
-  if (status === 429) return { problem: "error", text: "Lots of people are joining right now. Vogel tries again by itself in a while." };
+  if (status === 429) return { problem: "error", text: "Lots of people are joining right now. Master tries again by itself in a while." };
   if (status === 401 && /clock/.test(word)) return { problem: "error", text: "This device's clock is off. Set the date and time to automatic and try again." };
   if (status >= 500) return { problem: "error", text: `The ${THE_SQUAD} server had a problem. Try again in a moment.` };
   return { problem: "error", text: `${THE_SQUAD} could not be reached. Try again in a moment.` };

@@ -1,9 +1,9 @@
-// Minecraft mode, power out stopwatch: the pure part (no React, no PS), so tests/power.test.ts can run it.
-// The state comes from PS (ps-mac Sources/PowerWatch.swift) through power-bridge.ts. Times are ms since 1970.
+// Minecraft mode, power out stopwatch: the pure part (no React, no Master), so tests/power.test.ts can run it.
+// The state comes from Master (ps-mac Sources/PowerWatch.swift) through power-bridge.ts. Times are ms since 1970.
 
 export type Outage = { start: number; end: number; duration: number; approx?: boolean };
 export type PowerState = {
-  known: boolean;              // PS has read the power source at least once
+  known: boolean;              // Master has read the power source at least once
   hasBattery: boolean;
   onBattery: boolean;          // mains is out
   since: number | null;        // when mains went (only while onBattery)
@@ -110,8 +110,8 @@ export type PowerView =
 
 /** What the big panel says right now. */
 export function powerView(s: PowerState, now: number, ps = true): PowerView {
-  if (!ps) return { mode: "waiting", title: "Only in Vogel on the Mac" };
-  if (!s.known) return { mode: "waiting", title: "Waiting for Vogel..." };
+  if (!ps) return { mode: "waiting", title: "Only in Master on the Mac" };
+  if (!s.known) return { mode: "waiting", title: "Waiting for Master..." };
   if (s.onBattery && s.since !== null) {
     const parts = [`Since ${hm(s.since)}`];
     if (s.batteryPct !== null) parts.push(`battery ${s.batteryPct}%`);

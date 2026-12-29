@@ -116,7 +116,7 @@ ok("the looks patch: on, minutes, a click checked against the newest settings; u
 });
 
 ok("wired in: cleanLooks takes the badge patch, the row draws the badge, the settings show it", () => {
-  assert.match(readFileSync("src/ps.ts", "utf8"), /Object\.assign\(o, newLooks\(p\)\)/);
+  assert.match(readFileSync("src/master.ts", "utf8"), /Object\.assign\(o, newLooks\(p\)\)/);
   const tm = readFileSync("src/views/TaskMap.tsx", "utf8");
   assert.match(tm, /<NewBadge d=\{d\} \/>/);
   // V1.43: one row in Settings, Your list (views/SettingsGroups.tsx), on the Mac, the website and the phone alike.

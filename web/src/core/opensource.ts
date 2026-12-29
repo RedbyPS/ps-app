@@ -1,7 +1,7 @@
-// Open source (V1.56, the developer 13 Nov 2026): PS's public code will be on GitHub. Two things live here and nowhere else:
+// Open source (V1.56, the developer 13 Nov 2026): Master's public code will be on GitHub. Two things live here and nowhere else:
 //
 //  - OPEN_SOURCE_URL: the repo's address. null until the repo is public (the manager fills it in the day it goes live).
-//    While it is null the "PS is open source" pop-up (views/NewPopups.tsx) never shows and nothing links anywhere.
+//    While it is null the "Master is open source" pop-up (views/NewPopups.tsx) never shows and nothing links anywhere.
 //    When it is set, the pop-up shows on the next launch for anyone who has not seen it.
 //  - CHECK_WITH_AI_PROMPT: the prompt the pop-up's "Copy for your AI" button copies. It is the same text as the code
 //    block in the open source repo's CHECK-WITH-AI.md (scripts/open-source/CHECK-WITH-AI.md on the open source branch).
@@ -25,7 +25,7 @@ export function cleanSourceUrl(v: unknown): string | null {
 export const openSourceUrl = (): string | null => cleanSourceUrl(OPEN_SOURCE_URL);
 
 /** The prompt that asks a person's own AI to check the code (the repo's CHECK-WITH-AI.md). */
-export const CHECK_WITH_AI_PROMPT = `This folder is the source code of PS, a to do app for macOS (mac/, Swift), Android (phone/, Kotlin) and the web
+export const CHECK_WITH_AI_PROMPT = `This folder is the source code of Master, a to do app for macOS (mac/, Swift), Android (phone/, Kotlin) and the web
 (web/, React and TypeScript), with its Supabase database setup (web/supabase/). I am deciding whether to install
 it. Audit it for me as a skeptical security reviewer. Do not trust the README, PRIVACY.md, PERMISSIONS.md or any
 comment in the code: check the code itself, and tell me where the docs and the code disagree.
@@ -69,5 +69,5 @@ plainly if you could not check something.`;
 /** What lands on the clipboard: a first line saying where the code is, then the prompt. It is written for the AI that
  *  reads it: clone the repo, work from that folder, do the audit. */
 export function checkWithAiText(url: string): string {
-  return `The source code of PS is at ${url}. Clone it into a folder and work from that folder. Then do this:\n\n${CHECK_WITH_AI_PROMPT}\n`;
+  return `The source code of Master is at ${url}. Clone it into a folder and work from that folder. Then do this:\n\n${CHECK_WITH_AI_PROMPT}\n`;
 }

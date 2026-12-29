@@ -1,4 +1,4 @@
-// Unit tests for the G Squad message card's plain rules (Sources/SquadMessageCore.swift, PS 1.60). No window, no page, nothing
+// Unit tests for the G Squad message card's plain rules (Sources/SquadMessageCore.swift, Master 1.60). No window, no page, nothing
 // is sent. Made up ids and words only. Run: bash tests/squad-message-test.sh
 import Foundation
 

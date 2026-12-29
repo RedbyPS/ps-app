@@ -4,7 +4,7 @@
 //
 // What this window does:
 //  - One borderless window over the whole display under the mouse (menu bar and Dock hidden), near black, warm and
-//    dim, the clock drifting a few pixels every 90 s against burn in. PS comes to the front while it is up, the Dock
+//    dim, the clock drifting a few pixels every 90 s against burn in. Master comes to the front while it is up, the Dock
 //    and menu bar hide and app switching is off, so the Mac shows only the clock.
 //  - The Mac is kept awake with a power assertion (the display stays on, like a video player). Lid open only: a
 //    closed lid still sleeps the Mac as always.
@@ -14,8 +14,8 @@
 //    does not count down while it is unlocked. Safe defaults (the page sends them in the plan): the screen shows
 //    counts only, never a task title, a client's name or a message, unless "Show full details" is switched on, and
 //    leaving needs Touch ID or the Mac password (TouchLock.evaluate). Any key or click only brightens the controls.
-//  - Alarms: the times come in the plan (ms). At one, a soft chime rings from PS itself (this Mac's volume) and
-//    "Stop alarm" shows; it stops by itself after 10 minutes. It is PS's own window, so it rings through PS Do
+//  - Alarms: the times come in the plan (ms). At one, a soft chime rings from Master itself (this Mac's volume) and
+//    "Stop alarm" shows; it stops by itself after 10 minutes. It is Master's own window, so it rings through Master Do
 //    Not Disturb. No Touch ID is needed to stop the sound, only to leave.
 //  - Golden rule: never opens while 1Password or Signal is in front, and steps aside (orders out) at once if either
 //    comes to the front; it comes back when they leave. It never reads anything about them.
@@ -25,7 +25,7 @@
 //    which pieces show. A stopwatch (Start, Pause, Reset) sits under the clock, kept as times. The pointer hides
 //    after the chosen seconds still (NSCursor.setHiddenUntilMouseMoves) and comes back on any move, only while this
 //    screen is up and in front. Customise on the clock asks like Wake up, then the sleep stays open and Customise
-//    opens in the Tab list. Esc still always leaves (and locks PS).
+//    opens in the Tab list. Esc still always leaves (and locks Master).
 //  - V1.43 (the developer, 8 Nov 2026: more fonts, a colour wheel, "Wake me up in", creative wake ups): twelve fonts (the same
 //    files the page bundles), weight, letter spacing, the other words' own colour and a countdown; "Wake me up in"
 //    on the clock (the sleep cycle suggestions or your own time, told to the page so every device rings it); and a
@@ -83,7 +83,7 @@ struct SleepPlanN {
   /// V1.52: the AI Sentry mode button's part of the plan, as the page sent it (SleepSentryN.parse reads it). Nil: an
   /// older page, or an alarm with Sleep mode off.
   var sentry: [String: Any]?
-  /// PS 1.65 "Just tomorrow" (SleepOnceCore.swift): the line under the alarm and its words. Nil: the feature is off, or
+  /// Master 1.65 "Just tomorrow" (SleepOnceCore.swift): the line under the alarm and its words. Nil: the feature is off, or
   /// there is no alarm, or an alarm with Sleep mode off (only Stop shows there): nothing is drawn.
   var once: SleepOnce.Plan?
 
@@ -197,10 +197,10 @@ enum SleepRules {
     p.rings.first { !done.contains("\($0.id)@\(Int64($0.at))") && now >= $0.at && now < $0.at + ringGrace }
   }
   static func key(_ r: SleepPlanN.Ring) -> String { "\(r.id)@\(Int64(r.at))" }
-  /// PS 1.88 Gate 2 round 2 finding 7: the screen's own quiet audio (mixer taps, PS sounds, the pages' media). `wanted`:
+  /// Master 1.88 Gate 2 round 2 finding 7: the screen's own quiet audio (mixer taps, Master sounds, the pages' media). `wanted`:
   /// Sleep mode is up (not an alarm with Sleep mode off). Once a Lullaby sleep's wake time has passed while this screen
   /// is up (an unattended Night light screen), the Mac's sound is back for the rest of that screen, also after the page
-  /// closes the sleep 4 hours later; PS's other alerts keep their own 4 hour hold (DND's lull switch). A new screen
+  /// closes the sleep 4 hours later; Master's other alerts keep their own 4 hour hold (DND's lull switch). A new screen
   /// (`generation`) starts quiet again; Sleep mode with no Lullaby sleep is quiet until it closes, as before.
   struct QuietGate {
     private(set) var backFor: Int?
@@ -221,7 +221,7 @@ enum SleepRules {
     return h > 0 ? (mi > 0 ? "Asleep for \(h) h \(String(format: "%02d", mi))" : "Asleep for \(h) h") : "Asleep for \(mi) min"
   }
   /// After Wake up authentication: only success may open the list. Cancel/wrong password retries.
-  /// Other failures use the Esc path, locking PS without logging a wake. Codes, not localized words.
+  /// Other failures use the Esc path, locking Master without logging a wake. Codes, not localized words.
   static func authOutcome(ok: Bool, code: Int?) -> String {
     if ok { return "passed" }
     guard let code, let e = LAError.Code(rawValue: code) else { return "letGo" }
@@ -236,11 +236,11 @@ enum SleepRules {
     return ("\(hh):\(String(format: "%02d", m))\(secs ? String(format: ":%02d", sec) : "")", h12 ? (h < 12 ? "AM" : "PM") : nil)
   }
   /// The clock's point size: the usual size times the chosen percent, never wider than the screen.
-  /// PS 1.65 (the developer's friend, 17 Nov 2026, a 15 inch MacBook Air): the AI Sentry mode button sits at the left or right edge,
+  /// Master 1.65 (the developer's friend, 17 Nov 2026, a 15 inch MacBook Air): the AI Sentry mode button sits at the left or right edge,
   /// half way up, where a big clock reaches. Its room (margin, button, a gap) is kept free on BOTH sides, so the clock stays
   /// centred and never touches it, whatever the screen or the size slider. `sides` is that room, 0 with no button.
   static let sentrySide: Double = 28 + 210 + 24
-  /// The clock's text as the label shows it. PS 1.65: an attributed string with no paragraph style loses the label's centring (the
+  /// The clock's text as the label shows it. Master 1.65: an attributed string with no paragraph style loses the label's centring (the
   /// clock sat at the left edge on a wide screen: measured on a 1710 point wide screen, the digits started at the left), so the
   /// centring is carried by the string itself.
   static func clockString(time: String, ampm: String?, font f: NSFont, ink: NSColor, kern: CGFloat) -> NSAttributedString {
@@ -353,13 +353,13 @@ struct SleepSystem {
     holdAwake: {
       var id: IOPMAssertionID = 0
       let ok = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                           "PS Sleep mode is on (a bedside clock)" as CFString, &id)
+                                           "Master Sleep mode is on (a bedside clock)" as CFString, &id)
       return ok == kIOReturnSuccess ? id : nil
     },
     holdSystemAwake: {
       var id: IOPMAssertionID = 0
       let ok = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                         "PS Sleep mode is on (scheduled alarms)" as CFString, &id)
+                                         "Master Sleep mode is on (scheduled alarms)" as CFString, &id)
       return ok == kIOReturnSuccess ? id : nil
     },
     releaseAwake: { IOPMAssertionRelease($0) },
@@ -416,7 +416,7 @@ final class SleepView: NSView {
   var onPoke: (() -> Void)?
   /// V1.41: Esc always leaves (SleepScreen.escape), with no Touch ID.
   var onEsc: (() -> Void)?
-  /// PS 1.65: true while the "Just tomorrow" time field has the keyboard: its digits and arrows reach it (Esc never does).
+  /// Master 1.65: true while the "Just tomorrow" time field has the keyboard: its digits and arrows reach it (Esc never does).
   var typing: (() -> Bool)?
   override var acceptsFirstResponder: Bool { true }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -481,7 +481,7 @@ protocol SleepGuard: AnyObject {
   func authorizeOnce(_ done: @escaping (Bool) -> Void)
   /// The battery line and the hint while protected (nil: Sleep mode's own).
   func lines(onBattery: Bool) -> (battery: String, hint: String)?
-  /// PS 1.65: the room (points, each side) the button needs at the edges, 0 when it is hidden or not there (SleepRules.sentrySide).
+  /// Master 1.65: the room (points, each side) the button needs at the edges, 0 when it is hidden or not there (SleepRules.sentrySide).
   func sideReserve(plan: SleepPlanN) -> Double
 }
 
@@ -489,10 +489,10 @@ final class SleepScreen: NSObject {
   static let shared = SleepScreen()
   /// V1.52: set by main.swift (SleepSentry.shared).
   weak var guardian: SleepGuard?
-  /// PS 1.88 Lullaby: true while a Lullaby sleep answered Yes to "Is AI working in the background?" is open; then the
+  /// Master 1.88 Lullaby: true while a Lullaby sleep answered Yes to "Is AI working in the background?" is open; then the
   /// 20 percent stop never ends the sleep (contract D8). Set by main.swift (LullSystem); false everywhere else.
   var lullKeepsOn: () -> Bool = { false }
-  /// PS 1.88 Gate 2 round 2 finding 7: true once a Lullaby sleep's wake time has passed (the Mac's sound is back then,
+  /// Master 1.88 Gate 2 round 2 finding 7: true once a Lullaby sleep's wake time has passed (the Mac's sound is back then,
   /// LullCore soundBack). Set by LullSystem.start; false everywhere else.
   var lullSoundBack: () -> Bool = { false }
   private var guardClosing = false
@@ -604,7 +604,7 @@ final class SleepScreen: NSObject {
   /// Set by main.swift: the Tab list goes away when Sleep mode opens.
   var onOpen: (() -> Void)?
   var onAudioQuiet: ((Bool) -> Void)?
-  /// Set by main.swift: Esc left Sleep mode, so PS locks (the padlock's lock: Touch ID or the password opens it again).
+  /// Set by main.swift: Esc left Sleep mode, so Master locks (the padlock's lock: Touch ID or the password opens it again).
   var onEscaped: (() -> Void)?
 
   // Warm, dim colours (the same as the web screen, core/sleepmode.ts look): never a bright light in a bedroom.
@@ -666,7 +666,7 @@ final class SleepScreen: NSObject {
   private var dialV = SleepDial()
   // V1.47: the gear, and the alarms that ring with Sleep mode off (their plan, the timer for the next one, the rung)
   private var gearBtn: SleepButton?
-  // PS 1.65 "Just tomorrow": the line under the alarm, its row of pills, and the one Touch ID sheet at a time
+  // Master 1.65 "Just tomorrow": the line under the alarm, its row of pills, and the one Touch ID sheet at a time
   private var onceL = SleepButton(frame: .zero)
   private var onceBox: NSView?
   private var onceText: String?
@@ -714,17 +714,17 @@ final class SleepScreen: NSObject {
     guard type.hasPrefix("sleep:") else { return false }
     // V1.41 (the developer, 7 Nov 2026: "The wake up button doesn't work"): every sleep message is in ps.log, so the next time
     // the log says whether the page asked at all. Only the type and the state, never the plan's words.
-    psLog("PS sleep: got \(type) (up=\(isUp ? 1 : 0), asking=\(asking ? 1 : 0))")
+    masterLog("Master sleep: got \(type) (up=\(isUp ? 1 : 0), asking=\(asking ? 1 : 0))")
     switch type {
     case "sleep:start":
-      guard let p = SleepPlanN.parse(msg["plan"]) else { psLog("PS sleep: start without a usable plan"); send(); return true }
+      guard let p = SleepPlanN.parse(msg["plan"]) else { masterLog("Master sleep: start without a usable plan"); send(); return true }
       if isUp { plan = p; setQuietAudio(!p.alarmOnly); draw(); send(); return true }
       start(p)
     case "sleep:plan":
       if isUp, let p = SleepPlanN.parse(msg["plan"]) { plan = p; setQuietAudio(!p.alarmOnly); draw() }
     case "sleep:stop":
       // V1.52: while Sentry mode protects it, the page (a Wake up on another device) never leaves the Mac open.
-      if protected { psLog("PS sleep: the page asked to stop while protected, the lock screen opens"); guardian?.leave("page") } else { close(why: "page") }
+      if protected { masterLog("Master sleep: the page asked to stop while protected, the lock screen opens"); guardian?.leave("page") } else { close(why: "page") }
     case "sleep:get": send(); replayResults()
     // V1.43 breaks: "Go back to sleep?" needs the Tab list up (pinned, like after Wake up), and the page asks how long
     // the Mac has been idle to end an unanswered break at the last moment of activity.
@@ -732,14 +732,14 @@ final class SleepScreen: NSObject {
     // V1.47 "Alarms ring even when Sleep mode is off": the next alarms (nil: off); this Mac rings them on its own.
     case "sleep:alarms":
       alarmPlan = SleepPlanN.parse(msg["plan"]).map { var p = $0; p.alarmOnly = true; return p }
-      psLog("PS sleep: alarms with Sleep mode off \(alarmPlan.map { "\($0.rings.count)" } ?? "off")")
+      masterLog("Master sleep: alarms with Sleep mode off \(alarmPlan.map { "\($0.rings.count)" } ?? "off")")
       scheduleAlarm()
-    // PS 1.65: the page (Settings) asks for Touch ID or the Mac password and gets authOk back.
+    // Master 1.65: the page (Settings) asks for Touch ID or the Mac password and gets authOk back.
     case "sleep:editOnce":
       guard let id = SleepOnce.okAuthId(msg["id"]), let act = SleepOnce.parseAct(msg["once"]) else { return true }
       pageEditOnce(id, act: act)
     case "sleep:auth":
-      guard let id = SleepOnce.okAuthId(msg["id"]) else { psLog("PS sleep: sleep:auth with a bad id"); return true }
+      guard let id = SleepOnce.okAuthId(msg["id"]) else { masterLog("Master sleep: sleep:auth with a bad id"); return true }
       pageAuth(id: id, reason: SleepOnce.cleanReason((msg["reason"] as? String) ?? ""))
     case "sleep:idle":
       let idle = SleepScreen.idleMs()
@@ -772,7 +772,7 @@ final class SleepScreen: NSObject {
     guard let account = currentAccount else { send(refused: "vault"); return }
     SleepSound.shared.stopTest()   // V1.44: a Test still playing stops (and gives the volume back) before the night starts
     dispatchPrecondition(condition: .onQueue(.main))
-    if sys.protectedFront() { psLog("PS sleep: not opened, a protected app is in front"); send(refused: "protected"); return }
+    if sys.protectedFront() { masterLog("Master sleep: not opened, a protected app is in front"); send(refused: "protected"); return }
     let sys = self.sys
     q.async { [weak self] in
       let pw = sys.power()
@@ -780,7 +780,7 @@ final class SleepScreen: NSObject {
         guard let self, !self.isUp, self.pendingStart == request, self.currentAccount == account else { return }
         self.onBattery = pw.onBattery; self.pct = pw.pct
         if SleepRules.batteryStops(onBattery: pw.onBattery, pct: pw.pct) && !self.lullKeepsOn() {
-          psLog("PS sleep: not opened, on battery at \(pw.pct ?? -1)%")
+          masterLog("Master sleep: not opened, on battery at \(pw.pct ?? -1)%")
           self.send(refused: "battery"); return
         }
         if self.sys.protectedFront() { self.send(refused: "protected"); return }
@@ -790,7 +790,7 @@ final class SleepScreen: NSObject {
   }
 
   private func open(_ p: SleepPlanN) {
-    guard let screen = sys.mouseScreen() else { psLog("PS sleep: no screen"); send(); return }
+    guard let screen = sys.mouseScreen() else { masterLog("Master sleep: no screen"); send(); return }
     screenGeneration &+= 1; pendingStart &+= 1
     if !p.alarmOnly, wakeResult.entry?.value.durable == true { wakeResult.clear() }
     if !p.alarmOnly { sessionAccount = currentAccount }
@@ -830,7 +830,7 @@ final class SleepScreen: NSObject {
     // screen is up and in front: never anywhere else.
     if moveMon == nil {
       moveMon = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .rightMouseDown, .leftMouseDragged, .scrollWheel, .keyDown]) { [weak self] e in
-        if Protected.front, e.type == .keyDown { return e }   // PS 1.88: a key with 1Password or Signal in front is never read
+        if Protected.front, e.type == .keyDown { return e }   // Master 1.88: a key with 1Password or Signal in front is never read
         guard let self, e.window === self.window else { return e }
         self.lastMove = Date().timeIntervalSince1970 * 1000
         if e.type == .mouseMoved || e.type == .leftMouseDragged { self.cursorHidden = false }
@@ -852,7 +852,7 @@ final class SleepScreen: NSObject {
     watch()
     draw()
     tick = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.second() }
-    psLog("PS sleep: on (\(p.rings.count) alarm\(p.rings.count == 1 ? "" : "s"), \(p.details ? "full details" : "counts only"), look \(p.look.font) \(Int(p.look.size))%, stopwatch \(p.look.watch), pointer \(p.look.pointer) s)")
+    masterLog("Master sleep: on (\(p.rings.count) alarm\(p.rings.count == 1 ? "" : "s"), \(p.details ? "full details" : "counts only"), look \(p.look.font) \(Int(p.look.size))%, stopwatch \(p.look.watch), pointer \(p.look.pointer) s)")
     send()
   }
 
@@ -860,10 +860,10 @@ final class SleepScreen: NSObject {
   func close(why: String, woke: Double? = nil) {
     dispatchPrecondition(condition: .onQueue(.main))
     pendingStart &+= 1
-    guard isUp, let w = window else { psLog("PS sleep: close (\(why)) with nothing up"); return }
+    guard isUp, let w = window else { masterLog("Master sleep: close (\(why)) with nothing up"); return }
     // V1.52: never closes over an unlocked Mac while Sentry mode protects it: the lock screen first (SleepSentry.swift
     // closes it once macOS says locked).
-    if protected && !guardClosing { psLog("PS sleep: close (\(why)) while protected, the lock screen opens first"); guardian?.leave(why); return }
+    if protected && !guardClosing { masterLog("Master sleep: close (\(why)) while protected, the lock screen opens first"); guardian?.leave(why); return }
     isUp = false
     screenGeneration &+= 1; authTry &+= 1
     if why != "once" { cancelOnceAuth() }
@@ -882,7 +882,7 @@ final class SleepScreen: NSObject {
     displayAssertion(hold: false)
     setQuietAudio(false)
     sys.kiosk(false)
-    psLog("PS sleep: off (\(why))")
+    masterLog("Master sleep: off (\(why))")
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.scheduleAlarm() }
     send(stopped: why == "page" || why == "wake" || (guardClosing && ["customise", "settings", "security", "once"].contains(why)) ? nil : why)
     if !guardClosing, why == "wake", let woke { rememberWake(woke, since: plan?.since, account: sessionAccount) }
@@ -908,7 +908,7 @@ final class SleepScreen: NSObject {
     if wanted != quietWanted { quietWanted = wanted; systemSleepAssertion(hold: wanted && keepDisplayAwake) }
     let quiet = quietGate.quiet(wanted: wanted, generation: screenGeneration, lullSoundBack: wanted && lullSoundBack())
     guard quiet != quietActive else { return }
-    if wanted && !quiet { psLog("PS sleep: the Lullaby wake time passed, the Mac's sound is back (the screen stays)") }
+    if wanted && !quiet { masterLog("Master sleep: the Lullaby wake time passed, the Mac's sound is back (the screen stays)") }
     quietActive = quiet; quietAvailable = nil
     onAudioQuiet?(quiet)
     let generation = screenGeneration
@@ -927,7 +927,7 @@ final class SleepScreen: NSObject {
 
   // MARK: Wake up (Touch ID or the Mac password) and Stop alarm
 
-  /// How long Wake up waits for authentication. On timeout take the Esc path, locking the PS vault and logging no wake.
+  /// How long Wake up waits for authentication. On timeout take the Esc path, locking the Master vault and logging no wake.
   static let authTimeout: TimeInterval = 60
   private var authTry = 0
   @objc private func wakeTapped() { ask("wake") }
@@ -940,13 +940,13 @@ final class SleepScreen: NSObject {
   private func ask(_ why: String) {
     let name = why == "customise" ? "Customise" : why == "settings" ? "Settings" : "Wake up"
     let leave = { [weak self] in self?.close(why: why, woke: why == "wake" ? Date().timeIntervalSince1970 * 1000 : nil) }
-    psLog("PS sleep: \(name) pressed (asking=\(asking ? 1 : 0))")
+    masterLog("Master sleep: \(name) pressed (asking=\(asking ? 1 : 0))")
     guard isUp, !asking, !onceLatch.busy else { return }
     // V1.52: protected by Sentry mode: only the real lock screen (Touch ID or the password there ends both modes).
     if protected { stopRing(); guardian?.leave(why); return }
-    if guardian?.isBusy == true { psLog("PS sleep: \(name) waits, Sentry mode is engaging"); return }
-    // V1.43: "Ask for Touch ID to leave Sleep mode" switched off: leave at once (Esc still locks PS).
-    if plan?.lock == false { psLog("PS sleep: \(name) without Touch ID (switched off)"); leave(); return }
+    if guardian?.isBusy == true { masterLog("Master sleep: \(name) waits, Sentry mode is engaging"); return }
+    // V1.43: "Ask for Touch ID to leave Sleep mode" switched off: leave at once (Esc still locks Master).
+    if plan?.lock == false { masterLog("Master sleep: \(name) without Touch ID (switched off)"); leave(); return }
     asking = true
     authTry += 1
     let me = authTry
@@ -957,7 +957,7 @@ final class SleepScreen: NSObject {
     DispatchQueue.main.asyncAfter(deadline: .now() + SleepScreen.authTimeout) { [weak self] in
       guard let self, self.asking, self.authTry == me else { return }
       // No answer at all: leave rather than put the clock back over a prompt nobody can see (never a trap).
-      psLog("PS sleep: \(name) got no answer from Touch ID in \(Int(SleepScreen.authTimeout)) s, leaving")
+      masterLog("Master sleep: \(name) got no answer from Touch ID in \(Int(SleepScreen.authTimeout)) s, leaving")
       self.asking = false
       self.escape()
     }
@@ -967,7 +967,7 @@ final class SleepScreen: NSObject {
         guard self.authTry == me, self.asking, self.isUp else { return }
         self.asking = false
         let out = SleepRules.authOutcome(ok: ok, code: code)
-        psLog("PS sleep: \(name) \(out) (code \(code.map(String.init) ?? "none"))")
+        masterLog("Master sleep: \(name) \(out) (code \(code.map(String.init) ?? "none"))")
         if ok { leave(); return }
         if out == "letGo" { self.escape(); return }
         self.behind(false)
@@ -992,23 +992,23 @@ final class SleepScreen: NSObject {
   @objc private func swGoTapped() {
     let now = Date().timeIntervalSince1970 * 1000
     sw = sw.toggled(now)
-    psLog("PS sleep: stopwatch \(sw.run ? "started" : "paused") at \(SleepRules.watchText(sw.ms(now)))")
+    masterLog("Master sleep: stopwatch \(sw.run ? "started" : "paused") at \(SleepRules.watchText(sw.ms(now)))")
     draw()
   }
-  @objc private func swResetTapped() { sw = SleepRules.Watch(); psLog("PS sleep: stopwatch reset"); draw() }
+  @objc private func swResetTapped() { sw = SleepRules.Watch(); masterLog("Master sleep: stopwatch reset"); draw() }
   private func showPointer() { if cursorHidden { NSCursor.setHiddenUntilMouseMoves(false); cursorHidden = false } }
 
-  /// V1.41 (the developer, 8 Nov 2026: Esc must "always work to back you out of the PS app, no matter what"): Esc leaves at
+  /// V1.41 (the developer, 8 Nov 2026: Esc must "always work to back you out of the Master app, no matter what"): Esc leaves at
   /// once and never waits for Touch ID, so a failed or stuck Wake up can never trap anyone here. To keep the Mac
-  /// safe, leaving this way locks PS like the padlock (onEscaped), so the list asks for Touch ID or the password.
+  /// safe, leaving this way locks Master like the padlock (onEscaped), so the list asks for Touch ID or the password.
   /// No wake time is sent, so the page logs nothing for this sleep until it is confirmed.
   func escape() {
     dispatchPrecondition(condition: .onQueue(.main))
     guard isUp else { return }
-    if plan?.alarmOnly == true { psLog("PS sleep: Esc, the alarm stops"); close(why: "alarmStop"); return }   // not Sleep mode: nothing to lock
+    if plan?.alarmOnly == true { masterLog("Master sleep: Esc, the alarm stops"); close(why: "alarmStop"); return }   // not Sleep mode: nothing to lock
     // V1.52: Esc closes the AI Sentry mode panel first; while protected, Esc locks the Mac (Sentry's Esc rule).
     if guardian?.escape() == true { return }
-    psLog("PS sleep: Esc, leaving and locking PS")
+    masterLog("Master sleep: Esc, leaving and locking Master")
     asking = false
     cancelOnceAuth()
     close(why: "esc")
@@ -1032,8 +1032,8 @@ final class SleepScreen: NSObject {
     if isUp { return }   // the open clock owns ringing; its close restores the timer
     let due = SleepRules.ringDue(p, now: now, done: alarmFired) ?? SleepRules.dawnDue(p, now: now, done: alarmFired)
     guard due != nil else { scheduleAlarm(); return }
-    if sys.protectedFront() { psLog("PS sleep: an alarm with Sleep mode off waits, a protected app is in front"); alarmTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self] _ in self?.alarmFire() }; return }
-    psLog("PS sleep: an alarm rings with Sleep mode off")
+    if sys.protectedFront() { masterLog("Master sleep: an alarm with Sleep mode off waits, a protected app is in front"); alarmTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self] _ in self?.alarmFire() }; return }
+    masterLog("Master sleep: an alarm rings with Sleep mode off")
     var q = p; q.since = now - 60_000
     open(q)
   }
@@ -1053,7 +1053,7 @@ final class SleepScreen: NSObject {
     let dw = ring == nil ? SleepRules.dawnDue(p, now: now, done: done) : nil
     if dw?.id != dawn?.id || dw?.at != dawn?.at {
       dawn = dw
-      if let dw { psLog("PS sleep: sunrise starts (\(dw.label))"); poke() }
+      if let dw { masterLog("Master sleep: sunrise starts (\(dw.label))"); poke() }
       lightNow()
     }
     if let r = ring, !test {
@@ -1079,7 +1079,7 @@ final class SleepScreen: NSObject {
         let changed = self.onBattery != pw.onBattery || self.pct != pw.pct
         self.onBattery = pw.onBattery; self.pct = pw.pct
         // V1.52: while Sentry mode protects it, its own battery stop applies instead (Sentry.swift).
-        // PS 1.88: never in a Lullaby sleep answered Yes to the AI question (contract D8; LullSystem.swift).
+        // Master 1.88: never in a Lullaby sleep answered Yes to the AI question (contract D8; LullSystem.swift).
         if !self.protected, SleepRules.batteryStops(onBattery: pw.onBattery, pct: pw.pct), !self.lullKeepsOn() { self.close(why: "battery"); return }
         if changed { self.send(); self.draw() }
       }
@@ -1094,7 +1094,7 @@ final class SleepScreen: NSObject {
     ringStyle = r.style
     dawn = nil
     let spec = WakeRules.spec(r.style)
-    psLog("PS sleep: alarm \(r.label) (\(r.style))")
+    masterLog("Master sleep: alarm \(r.label) (\(r.style))")
     poke()
     lightNow()
     if spec.bright { holdBrightness() }
@@ -1246,7 +1246,7 @@ final class SleepScreen: NSObject {
     wiPanel = box
     wiMins = p.timer?.mins ?? wiMins
     wakeInOwnText()
-    psLog("PS sleep: Wake me up in opened")
+    masterLog("Master sleep: Wake me up in opened")
   }
   private func wakeInOwnText() {
     let at = WakeRules.wakeInAt(Date().timeIntervalSince1970 * 1000, wiMins)
@@ -1269,13 +1269,13 @@ final class SleepScreen: NSObject {
       p.rings.sort { $0.at < $1.at }
     } else { p.timer = nil }
     plan = p
-    psLog("PS sleep: Wake me up in \(mins > 0 ? "\(mins) min" : "off")")
+    masterLog("Master sleep: Wake me up in \(mins > 0 ? "\(mins) min" : "off")")
     deliver?("window.__psSleep && window.__psSleep({\"wakeIn\":\(max(0, mins)),\"wakeFrom\":\(Int64(now))})")
     laidFor = ""
     draw()
   }
 
-  // MARK: "Just tomorrow" (PS 1.65): one calm line under the alarm; a click opens thin pills. Every choice asks for
+  // MARK: "Just tomorrow" (Master 1.65): one calm line under the alarm; a click opens thin pills. Every choice asks for
   // Touch ID or the Mac password first, and only a passed answer reaches the page (SleepOnce.gate). The words are all
   // the page's own (plan.once.words).
 
@@ -1325,7 +1325,7 @@ final class SleepScreen: NSObject {
           self.resultOnce(id: id, account: account, note: note, expected: expected, resumeSince: nil)
         }
       } else {
-        psLog("PS sleep: Just tomorrow, not passed, nothing sent")
+        masterLog("Master sleep: Just tomorrow, not passed, nothing sent")
         if let b = self.onceBox, !self.sys.reduceMotion() {
           let k = CAKeyframeAnimation(keyPath: "transform.translation.x")
           k.values = [0, -7, 7, -5, 5, -2, 0]; k.duration = 0.34
@@ -1359,7 +1359,7 @@ final class SleepScreen: NSObject {
   }
   private func onceAuth(reason: String, _ done: @escaping (_ ok: Bool, _ none: Bool) -> Void) {
     dispatchPrecondition(condition: .onQueue(.main))
-    guard !protected, !asking, onceLatch.begin() else { psLog("PS sleep: a Touch ID request was refused, one is already open"); done(false, false); return }
+    guard !protected, !asking, onceLatch.begin() else { masterLog("Master sleep: a Touch ID request was refused, one is already open"); done(false, false); return }
     onceTry &+= 1
     let me = onceTry
     onceCompletion = done
@@ -1530,7 +1530,7 @@ final class SleepScreen: NSObject {
     v.addSubview(lightV)
     for l in [clock, dateL, sub, alarm, countL, swL] { label(l, size: 15, weight: .regular); l.autoresizingMask = [.width]; face.addSubview(l) }
     dialV = SleepDial(frame: .zero); dialV.isHidden = true; face.addSubview(dialV)
-    // PS 1.65: "Just tomorrow", a calm line (plain text, no pill) that opens the row.
+    // Master 1.65: "Just tomorrow", a calm line (plain text, no pill) that opens the row.
     onceL.title = ""; onceL.target = self; onceL.action = #selector(onceTapped)
     onceL.isBordered = false; onceL.bezelStyle = .regularSquare; onceL.wantsLayer = true; onceL.focusRingType = .none
     onceL.font = NSFont.systemFont(ofSize: 14, weight: .regular); onceL.isHidden = true
@@ -1625,7 +1625,7 @@ final class SleepScreen: NSObject {
       swL.frame = NSRect(x: 0, y: y, width: W, height: lh); swL.alignment = .center
       y += lh + 8
     }
-    // PS 1.65: the "Just tomorrow" line sits right under the alarm line, as wide as its words (so only they are a click).
+    // Master 1.65: the "Just tomorrow" line sits right under the alarm line, as wide as its words (so only they are a click).
     let onceW = onceText.map { ceil(($0 as NSString).size(withAttributes: [.font: onceL.font as Any]).width) + 28 } ?? 0
     for (l, h, on) in [(countL as NSView, CGFloat(26), L.shows("count")), (onceL as NSView, CGFloat(22), onceText != nil), (alarm as NSView, CGFloat(22), L.shows("alarm")), (sub as NSView, CGFloat(36), L.shows("asleep") || ringing), (dateL as NSView, CGFloat(30), L.shows("date"))] {
       l.isHidden = !on
@@ -1662,7 +1662,7 @@ final class SleepScreen: NSObject {
     face.setFrameOrigin(NSPoint(x: 0, y: faceBase))
     window?.backgroundColor = SleepScreen.color(L.bg, 1)
     v.layer?.backgroundColor = SleepScreen.color(L.bg, 1).cgColor
-    psLog("PS sleep: look laid out (\(L.font) \(L.weight == 0 ? "usual" : String(L.weight)) \(Int(L.size))%, spacing \(Int(L.spacing)), clock \(Int(big)) pt, \(L.pos), stopwatch \(L.watch))")
+    masterLog("Master sleep: look laid out (\(L.font) \(L.weight == 0 ? "usual" : String(L.weight)) \(Int(L.size))%, spacing \(Int(L.spacing)), clock \(Int(big)) pt, \(L.pos), stopwatch \(L.watch))")
   }
 
   private func draw() {
@@ -1694,7 +1694,7 @@ final class SleepScreen: NSObject {
     sub.textColor = ringing ? SleepScreen.glow(0.86) : ink(b * 0.744)
     alarm.stringValue = p.word("alarm", p.rings.isEmpty ? "No alarm, silent all night" : "Alarm \(p.rings[0].label)")
     alarm.textColor = ink(b * 0.46)
-    // PS 1.65: the line is a little dimmer than the alarm line, and brightens with the controls (a key or a click).
+    // Master 1.65: the line is a little dimmer than the alarm line, and brightens with the controls (a key or a click).
     if let t = onceText {
       let a = ink(((ring != nil || peek || dawn != nil) ? 0.5 : 0.36) * b / 0.78)
       if onceL.title != t {
@@ -1803,7 +1803,7 @@ final class SleepScreen: NSObject {
           guard let self, self.isUp, self.dimRequestID == request else { return }
           self.dimRequest = nil
           if !ok {
-            psLog("PS sleep: macOS declined display sleep")
+            masterLog("Master sleep: macOS declined display sleep")
             self.resumeClock()
           }
         }
@@ -1977,7 +1977,7 @@ final class SleepScreen: NSObject {
       displayAssertion(hold: false)
       sys.kiosk(false)
       w.orderOut(nil)
-      psLog("PS sleep: stepped aside for a protected app")
+      masterLog("Master sleep: stepped aside for a protected app")
     } else if stepAside {
       stepAside = false
       resumeClock()

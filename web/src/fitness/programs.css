@@ -1,4 +1,4 @@
-/* PS Fitness, the Program screen (Programs.tsx, ImportExport.tsx). Tokens only (fitness.css), so volt, chalk
+/* Master Fitness, the Program screen (Programs.tsx, ImportExport.tsx). Tokens only (fitness.css), so volt, chalk
    and pulse all work; chalk's thick black lines come from --f-line-w. Only transform and opacity animate.
    Panels and the yes or no question are portaled into the .fit root, so they carry the look too. */
 

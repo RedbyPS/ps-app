@@ -1,6 +1,6 @@
 // G Squad Fitness (V1.40): the plain view the Fitness screens draw from (no keys, already opened), the ops they send
-// back, and the one way a screen reaches either: on PS's Tab list (which holds no keys) through the main page, on the
-// phone app's page and PS's main page straight to the engine (squad/gym.ts). The website never talks to the hub.
+// back, and the one way a screen reaches either: on Master's Tab list (which holds no keys) through the main page, on the
+// phone app's page and Master's main page straight to the engine (squad/gym.ts). The website never talks to the hub.
 import { useSyncExternalStore } from "react";
 import { cleanEx, cleanPost, cleanSleepCard, cleanSum, CH_LENGTHS, REACTIONS, COMMENT_MAX, type ChMetric, type GymEx, type GymPost, type GymSleep, type GymSum } from "../core/gymsquad.ts";
 
@@ -9,7 +9,7 @@ export interface GymCard { id: string; sum: GymSum | null; sleep: GymSleep | nul
 export interface GymPostV { id: string; by: string; at: string; post: GymPost }
 export interface GymExView { key: string; rows: { member: string; ex: GymEx }[]; loading: boolean }
 export interface GymSquadView {
-  on: boolean;                               // this page can reach G Squad (PS on the Mac or the phone, signed in)
+  on: boolean;                               // this page can reach G Squad (Master on the Mac or the phone, signed in)
   in: boolean;                               // you are in a squad
   me: string;
   share: { fitness: boolean; sleep: boolean };
@@ -63,7 +63,7 @@ let mirror: GymSquadView = GYM_EMPTY;
 const subs = new Set<() => void>();
 const arr = (v: unknown, max: number) => (Array.isArray(v) ? v.slice(0, max).filter((x) => x && typeof x === "object") as Record<string, unknown>[] : []);
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
-/** From the state PS hands the Tab list (null while locked). Checked again, like anything that crosses pages. */
+/** From the state Master hands the Tab list (null while locked). Checked again, like anything that crosses pages. */
 export function setGymMirror(v: unknown) {
   const o = (v && typeof v === "object" ? v : null) as Record<string, unknown> | null;
   const next: GymSquadView = !o ? GYM_EMPTY : {

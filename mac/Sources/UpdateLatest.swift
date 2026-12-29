@@ -1,6 +1,6 @@
 // One update always installs the NEWEST release, never one in between (V1.51, the developer, 12 Nov 2026: "when you're
 // updating, for some reason it updates you to 1.49 and then you have to update again to 1.5").
-// The cause: Update now installed the update the last look had found. PS looked 45 s after launch, every 30 minutes
+// The cause: Update now installed the update the last look had found. Master looked 45 s after launch, every 30 minutes
 // (since V1.54 every 5, see UpdateCadence) and a minute after a wake, so a Mac that saw V1.49 at 20:55 and was clicked at 21:15 installed V1.49 although
 // V1.50 had been live since 21:10; the next look then offered V1.50. Now the click reads the note fresh (no ETag,
 // no cache, Updater.freshLook), installs what that note names, and these rules refuse a package older than it.
@@ -20,7 +20,7 @@ enum UpdateLatest {
   static func newer(_ a: UpdatePlan, than b: UpdatePlan) -> Bool { rank(a) > rank(b) }
 
   /// What the click installs: the fresh note's plan (the channel is the truth, even when it says "nothing"). Only when
-  /// the fresh look failed (offline, the channel not answering) the one on the card goes in: it is the newest PS could
+  /// the fresh look failed (offline, the channel not answering) the one on the card goes in: it is the newest Master could
   /// see, and its files were already checked here.
   static func choose(card: UpdatePlan, fresh: UpdatePlan?) -> UpdatePlan { fresh ?? card }
 
@@ -39,9 +39,9 @@ enum UpdateLatest {
       if b < want { return "the new app is build \(b), older than the newest release's \(want)" }
     }
     if let v = newest.version {
-      let want = PSVersion.hundredths(String(v.dropFirst()))
+      let want = MasterVersion.hundredths(String(v.dropFirst()))
       // A package that names no version at all (older web builds) is pinned by its build and signed hash alone.
-      let got = [appVersion, webVersion].compactMap { $0 }.map(PSVersion.hundredths).max() ?? 0
+      let got = [appVersion, webVersion].compactMap { $0 }.map(MasterVersion.hundredths).max() ?? 0
       if want > 0, got > 0, got < want { return "the download is V\(dotted(got)), older than the newest release \(v)" }
     }
     return nil
@@ -58,7 +58,7 @@ enum UpdateLatest {
   static func dotted(_ h: Int) -> String { "\(h / 100).\(String(format: "%02d", h % 100))" }
 }
 
-/// How often PS looks for an update by itself (V1.54, the developer, 12 Nov 2026: "can you not change it to every five minutes
+/// How often Master looks for an update by itself (V1.54, the developer, 12 Nov 2026: "can you not change it to every five minutes
 /// the update instead of every 30 minutes?"). 45 s after launch, then every 5 minutes from the end of the last look,
 /// and a minute after a wake (Updater.start). A look that could not reach the channel doubles the wait: 5, 10, 20,
 /// then 30 minutes at most; the next look that works goes back to 5. Plain rules, unit tested by tests/update-cadence-test.swift.

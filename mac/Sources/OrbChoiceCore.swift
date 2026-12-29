@@ -1,10 +1,10 @@
 import Foundation
 
-// PS 1.90 the Dynamic Orb's one time choice (the developer, 15 Dec 2026: 1.90 turns the Dynamic Orb on once, on the first launch of every
+// Master 1.90 the Dynamic Orb's one time choice (the developer, 15 Dec 2026: 1.90 turns the Dynamic Orb on once, on the first launch of every
 // Mac installation, also where its switch was Off, then asks whether to leave it on or turn it off). Pure values only:
 // tests/orb-choice-test.sh checks them on any Mac. OrbChoice.swift reads the Mac and carries them out.
 //
-//  - Which build: exactly 1.90, by the Nebula start scene's own rule (CakeCore.isNebula on PSVersion.name: the version number
+//  - Which build: exactly 1.90, by the Nebula start scene's own rule (CakeCore.isNebula on MasterVersion.name: the version number
 //    decides alone, the release name only when there is no valid number). 1.89, 1.91 and 2.00 never run it.
 //  - The switch: the stored one (OrbitFeed's orbit.prefs "enabled", written only by OrbitFeed.setEnabled, the same path as
 //    Settings), never the orb's passing on screen state.
@@ -15,11 +15,11 @@ import Foundation
 //  - The card waits, still pending, while it cannot safely show (see Gate) and comes back later; nothing about it is a new
 //    animation or sound (the 1.87 check-in stage's own way out of the island, closed silently).
 enum OrbChoiceCore {
-  /// The record (UserDefaults, PS's own domain). Versioned: a later one time question never reads this one as its own.
+  /// The record (UserDefaults, Master's own domain). Versioned: a later one time question never reads this one as its own.
   static let key = "orbit.choice.1.90"
 
-  /// Runs on this build: PS 1.90 by the Nebula rule (`name` is PSVersion.name, "V1.90 · Nebula").
-  static func applies(psVersionName name: String) -> Bool {
+  /// Runs on this build: Master 1.90 by the Nebula rule (`name` is MasterVersion.name, "V1.90 · Nebula").
+  static func applies(masterVersionName name: String) -> Bool {
     CakeCore.isNebula(releaseName: CakeCore.headline(name), version: HatchCore.versionText(name))
   }
 
@@ -95,7 +95,7 @@ enum OrbChoiceCore {
   /// The wait's diagnostics (Gate 2 round 2, finding 6; BuildRules.swift: no log line when 1Password or Signal comes to the
   /// front). One line when the reason it waits changes, and nothing at all while 1Password or Signal is in front: that wait
   /// writes nothing and never counts as a change, so the line before it is not written again when they leave (no timestamp
-  /// marks when one was used). `log` is psLog in OrbChoice.swift; the tests pass their own.
+  /// marks when one was used). `log` is masterLog in OrbChoice.swift; the tests pass their own.
   struct Diagnostics {
     var log: (String) -> Void
     private(set) var lastGate: String?
@@ -104,7 +104,7 @@ enum OrbChoiceCore {
     mutating func look(_ g: Gate) {
       guard let why = blocked(g) else { lastGate = nil; return }
       if g.protectedFront { return }
-      if why != lastGate { lastGate = why; log("PS orb choice: waiting (\(why))") }
+      if why != lastGate { lastGate = why; log("Master orb choice: waiting (\(why))") }
     }
   }
 

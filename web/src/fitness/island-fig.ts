@@ -1,4 +1,4 @@
-// PS Fitness: the little stick figure for the phone's island (V1.60). The exercise picture's own rig (pic-rig.ts) solved for
+// Master Fitness: the little stick figure for the phone's island (V1.60). The exercise picture's own rig (pic-rig.ts) solved for
 // the start and the end of a rep, flattened to 17 points each (head, neck, hip, shoulders, elbows, wrists, hips, knees,
 // ankles, toes: x,y pairs) in a 0 to 100 box, so the shell can draw it with a few lines and play the rep. Only for an
 // exercise that is in the exercise list. Pure; tested in tests/fitisland.test.ts.

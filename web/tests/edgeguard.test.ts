@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types tests/edgeguard.test.ts
-// PS 1.73 swipe leak on the phone (core/edgeguard.ts, gos/edgeguard.ts): while PS's own pages can be swiped, the side edges over
-// them are PS's, not Android's Back. Checks the rule, and that every swipe, scroll and Back path from before is untouched.
+// Master 1.73 swipe leak on the phone (core/edgeguard.ts, gos/edgeguard.ts): while Master's own pages can be swiped, the side edges over
+// them are Master's, not Android's Back. Checks the rule, and that every swipe, scroll and Back path from before is untouched.
 // Reads sources with comments taken out; no DOM.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -20,7 +20,7 @@ ok("home pages, nothing over them: their area is guarded", () => {
 ok("any panel, sheet, menu, pop-up or dialog open: no strips, Back owns every edge", () => {
   assert.equal(G.guardArea({ ...home, over: true }), null);
 });
-ok("not on the home pages (Vault, signed out, PS in the background): no strips", () => {
+ok("not on the home pages (Vault, signed out, Master in the background): no strips", () => {
   assert.equal(G.guardArea({ ...home, home: false }), null);
 });
 ok("clamped to the page, and nothing for a sliver or nonsense", () => {
@@ -66,7 +66,7 @@ ok("Back is unchanged: the top layer first, then background with nothing open", 
   assert.ok(t.includes("onShell((m) => { if (m.type === \"back\") back(); });"));
   assert.ok(t.includes("startEdgeGuard();"));
 });
-ok("PS's own swipes are unchanged: every pager still leaves the gesture alone with a panel open", () => {
+ok("Master's own swipes are unchanged: every pager still leaves the gesture alone with a panel open", () => {
   assert.ok(src("gos/GosLayer.tsx").includes("if (panelOpen()) { mode = null; return; }"));
   assert.ok(src("gos/PhonePages.tsx").includes("panelOpen()"));
   assert.ok(src("views/ListPager.tsx").includes("panelOpen"));

@@ -33,7 +33,7 @@ ok("migration: settings from before V1.44 (no tmOverdue) and every odd saved val
   // colours in any case, "#rgb" and no "#", cleaned; anything that is not a colour dropped
   assert.deepEqual(cleanOverdue({ bg: "abc", text: "#FFF", fx: "glow" }), { bg: "#aabbcc", text: "#ffffff", fx: "glow" });
   assert.deepEqual(cleanOverdue({ bg: "url(x)", text: "red;}", fx: "glow" }), { bg: null, text: null, fx: "glow" });
-  // an effect this build does not know (say from a newer PS on the other Mac) shows as None, never breaks the card
+  // an effect this build does not know (say from a newer Master on the other Mac) shows as None, never breaks the card
   assert.equal(cleanOverdue({ fx: "tornado" }).fx, "none");
   assert.equal(overdueFx(7), "none");
   // unknown keys are not kept
@@ -52,8 +52,8 @@ ok("saving: only what is needed, the default saves as null, and a bad patch save
   assert.ok(!sameOverdue(OVERDUE_DEFAULT, { ...OVERDUE_DEFAULT, fx: "glow" }));
 });
 
-ok("the main window's save path cleans it (ps.ts cleanLooks), and the setting is in the settings record type", () => {
-  const ps = src("src/ps.ts");
+ok("the main window's save path cleans it (master.ts cleanLooks), and the setting is in the settings record type", () => {
+  const ps = src("src/master.ts");
   assert.ok(/Object\.assign\(o, cleanOverdueLook\(p\)\)/.test(ps));
   assert.ok(/tmOverdue\?: import\("\.\/overduelook"\)\.OverdueLook \| null/.test(src("src/core/model.ts")));
 });

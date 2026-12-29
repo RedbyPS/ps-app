@@ -1,4 +1,4 @@
-/* Receipts (PS 1.65, views/ReceiptScan.tsx): the check screen and the phone camera. Thin and calm, like Purchases. */
+/* Receipts (Master 1.65, views/ReceiptScan.tsx): the check screen and the phone camera. Thin and calm, like Purchases. */
 .rs-layer { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; color: var(--k-fg, #FFFFFF); font-size: calc(13px * var(--k-fs, 1)); animation: rs-in .16s ease-out; }
 .rs-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); }
 .rs-sheet { position: relative; width: min(860px, calc(100vw - 24px)); max-height: calc(100vh - 24px); display: flex; flex-direction: column; border-radius: calc(18px * var(--k-rd, 1)); background: var(--k-surface, #17121A); border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 14%, transparent); overflow: hidden; }

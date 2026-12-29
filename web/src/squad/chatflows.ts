@@ -21,8 +21,8 @@ export class ChatSession {
   rows = new Map<string, HubMemberRow>();
   people = new Map<string, ChatPerson>();
   msgs = new Map<string, ChatMsg>();
-  reacts = new Map<string, ReactEvent>();   // reaction rows (PS 1.63), by row id: they are chat rows with no words
-  gone = new Set<string>();           // PS 1.64: messages seen deleted (or looked for and not found): a reply's quote says so
+  reacts = new Map<string, ReactEvent>();   // reaction rows (Master 1.63), by row id: they are chat rows with no words
+  gone = new Set<string>();           // Master 1.64: messages seen deleted (or looked for and not found): a reply's quote says so
   locked = 0;                         // rows the hub sent that we could not open (should stay 0)
   status: ChatStatus | null = null;
   votes: VoteInfo[] = [];
@@ -165,7 +165,7 @@ export class ChatSession {
     this.msgs.delete(id);
     this.gone.add(id);
   }
-  /** PS 1.64: a reply's original, wherever it is: older pages are loaded until it comes in or the history ends (at most
+  /** Master 1.64: a reply's original, wherever it is: older pages are loaded until it comes in or the history ends (at most
    *  `maxPages` pages, each one request). True when it is here now; false when it was deleted or is not on the hub for
    *  you (then it is remembered as gone, so the quote says "not available"). */
   async seek(id: string, maxPages = 60): Promise<boolean> {
@@ -180,7 +180,7 @@ export class ChatSession {
     if (!this.more) this.gone.add(id);
     return false;
   }
-  /** Your reaction on a message (PS 1.63): the emoji if you have not put it there yet, taken back if you have. The screen
+  /** Your reaction on a message (Master 1.63): the emoji if you have not put it there yet, taken back if you have. The screen
    *  hears at once through `onLocal` (before the hub answers); a refusal puts everything back and throws. */
   async react(to: string, e: string, onLocal: () => void = () => {}): Promise<void> {
     if (!this.msgs.has(to)) return;

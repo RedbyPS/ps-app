@@ -1,5 +1,5 @@
 /* The website's To-do page in web form (V1.44, views/WebTodo.tsx): the Tab list filling the browser window under the
-   site's bar, laid out like PS's floating list (taskmap.css), not like the old docked board. The list is `.tm-docked`
+   site's bar, laid out like Master's floating list (taskmap.css), not like the old docked board. The list is `.tm-docked`
    for who owns the windows; `.tm-web` puts back the floating layout over the docked one.
    Wide (1100 px and up): clocks top left, Timelines and Coming up bottom left, the buttons top right, Overdue and the
    notes bottom right, the list in the middle scrolling in its own layer, exactly as on the Mac.

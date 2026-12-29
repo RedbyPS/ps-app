@@ -3,7 +3,7 @@ import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
 
-// PS 1.90 Nebula: the audio recording editor, the part that draws. After a stop the person chose (SRStopIntent) of an audio only take
+// Master 1.90 Nebula: the audio recording editor, the part that draws. After a stop the person chose (SRStopIntent) of an audio only take
 // that saved well, the island stretches into this panel: the waveform, trim handles, removed parts, zoom, volume, Undo, playback that
 // jumps over removed parts, and Save as new file through macOS's own Save dialog. The rules are AudioEditCore.swift; the media work is
 // AudioEditEngine.swift, always off the main thread. The original recording is only read. Words: AEWords (private draft, Rule Zero).
@@ -152,7 +152,7 @@ final class AEEditorModel: ObservableObject {
     panel.allowedContentTypes = [UTType.mpeg4Audio]
     panel.canCreateDirectories = true
     panel.isExtensionHidden = false
-    NSApp.activate(ignoringOtherApps: true)   // the person pressed Save: the dialog needs PS in front to type a name
+    NSApp.activate(ignoringOtherApps: true)   // the person pressed Save: the dialog needs Master in front to type a name
     let done: (NSApplication.ModalResponse) -> Void = { [weak self] r in
       guard let self, r == .OK, let chosen = panel.url else { return }   // Cancel: nothing written, the edits stay
       let target = AEDest.capture(chosen)   // what is at that name as the dialog returned: a taken name is refused, nothing is replaced

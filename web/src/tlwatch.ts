@@ -1,4 +1,4 @@
-// PS 1.90 Timeline widgets, the main window half (the rules are core/timelinewidgets.ts; the contract is
+// Master 1.90 Timeline widgets, the main window half (the rules are core/timelinewidgets.ts; the contract is
 // ps-handover-notes/v190/timeline-widgets/interface.md). Runs in the page that holds the vault, on the Mac only, so reminders
 // and desktop cards work with the Tab list closed.
 // - Sends {type:"tlw:next", sid, items} (each widget's due reminder, else its next one) and {type:"tlw:desk", sid, cards} (the Keep
@@ -61,7 +61,7 @@ export function tlwIslandAction(id: unknown) {
 }
 
 let started = false;
-/** Starts once, from src/ps.ts (PS on a Mac only). */
+/** Starts once, from src/master.ts (Master on a Mac only). */
 export function startTlWatch(p: Post) {
   if (started) return;
   started = true;

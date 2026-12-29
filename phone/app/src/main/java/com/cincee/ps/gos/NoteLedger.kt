@@ -3,7 +3,7 @@ package com.cincee.ps.gos
 /**
  * The phone's memory of which card notifications it has already shown (the developer, 2 Nov 2026: the same
  * Instantly email arrived several times, and after a restart notifications he had already seen came
- * straight back). The page re-sends every card the developer has not dismissed: once a minute while PS is open,
+ * straight back). The page re-sends every card the developer has not dismissed: once a minute while Master is open,
  * on every background check (a fresh headless page each time) and after every restart, because its own
  * "already sent" list lives only as long as that page. The shell used to post whatever it was told, so
  * a notification the developer had swiped away, or seen before the restart, came back with sound.
@@ -16,7 +16,7 @@ package com.cincee.ps.gos
  *  - UPDATE: shown before and still in the shade: replace it in place, silently (same tag).
  *  - SKIP: shown before and since swiped, opened or dismissed: leave it gone.
  * A newer email in the thread or a remind coming due is a new revision, so it does show again. Entries
- * older than [keepMs] go, and at most [max] are kept. Ids and dates only, never names or text, in PS's
+ * older than [keepMs] go, and at most [max] are kept. Ids and dates only, never names or text, in Master's
  * private storage on this phone (nothing synced, so no Supabase egress). Plain JVM, unit tested.
  */
 class NoteLedger(

@@ -5,7 +5,7 @@
 //   Meetings panel can link one more calendar's secret iCal address. calendar-inbox keeps it in Supabase Vault under a
 //   feed id (calendar_ics_feeds), reads it every minute like the usual one, and seals a copy to the developer only when an event
 //   changed (Supabase egress rule: change only), as inbox source "calendar:<feed>" with account "feed:<feed>".
-// - Anyone else (the public PS, the Mac's Calendar app): every event carries the account it comes from (ps-mac
+// - Anyone else (the public Master, the Mac's Calendar app): every event carries the account it comes from (ps-mac
 //   LocalCalendar.swift "acct"), so a panel can show one account, or all of them (the usual).
 // A panel's choice lives in the Edit mode layout record (core/tablayout.ts cfg.cal): "" the usual, "g:<feed>" one
 // more Google calendar, "m:<account>" one account of the Mac's Calendar. Pure.

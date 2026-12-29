@@ -1,4 +1,4 @@
-// PS Fitness, Gym scan (V1.59): the words on gym machine labels, German first (the developer trains in Germany), and a few in
+// Master Fitness, Gym scan (V1.59): the words on gym machine labels, German first (the developer trains in Germany), and a few in
 // French, Spanish, Italian and Dutch. A word list beats a full translator here: the labels use a small set of words,
 // the list is a few kilobytes, it works with no signal, and it is tuned to what the exercise matcher needs.
 // Pure data, no React. Keys are lower case with umlauts folded (ä a, ö o, ü u, ß ss): see scan-logic.ts fold().

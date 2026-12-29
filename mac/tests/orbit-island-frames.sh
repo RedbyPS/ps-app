@@ -1,6 +1,6 @@
 #!/bin/bash
 # Frame proofs for the Dynamic Orb's island side (tests/orbit-island-frames.swift), drawn OFFSCREEN only: no window is made,
-# nothing goes on a screen, no sound is played, PS is never started. Usage: bash tests/orbit-island-frames.sh <out folder> [notch|pill]
+# nothing goes on a screen, no sound is played, Master is never started. Usage: bash tests/orbit-island-frames.sh <out folder> [notch|pill]
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

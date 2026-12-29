@@ -49,7 +49,7 @@ const ALL_ICON = (
 
 /** The end of the list (V1.34, V1.47): one row with Resurrect (whenever something can come back: `back`), Clear (while
  *  Completed shows tasks), Complete all (while the list has open tasks: `open`) and Sleep (`extra`), then Completed. */
-/** ranked (PS 1.92 r2): the Tab list's ranked tasks, so Edit can change a ticked repeating task's priority as on the list (views/TaskMap.tsx
+/** ranked (Master 1.92 r2): the Tab list's ranked tasks, so Edit can change a ticked repeating task's priority as on the list (views/TaskMap.tsx
  *  Editor). One-offs keep the 1.91 editor here (r3): with no number it would show a false one, and a grouped one cannot take one. */
 export function Completed({ list, back, history, open, keep, editing, onEdit, clients, extra, title, ranked }: { list: Doc<Todo>[]; back: Doc<Todo>[]; history: Doc<Todo>[]; open: string[]; keep: KeepFor; editing: string | null; onEdit: (id: string | null) => void; clients: ClientOpt[]; extra?: ReactNode; title?: ReactNode; ranked?: Doc<Todo>[] }) {
   const [expanded, setExpanded] = useState(false);   // "More": everything the keep setting holds (V1.59)

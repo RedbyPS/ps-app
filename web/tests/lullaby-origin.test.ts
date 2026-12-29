@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/lullaby-origin.test.ts
-// PS 1.88 Lullaby, Gate 2 round 2 (Astra 5, worker r2card): a Mac chooser or wake card is shown only when its CONTENTS come
+// Master 1.88 Lullaby, Gate 2 round 2 (Astra 5, worker r2card): a Mac chooser or wake card is shown only when its CONTENTS come
 // from the current unlock. Both pages name the unlock their card was built from (the main page its own session; the Tab
 // list the session the main page named in the same mirror state its meetings, settings and nights came from), and the
 // island drops a card from any other unlock before it draws anything.
@@ -66,8 +66,8 @@ await ok("Astra 5: the Go answer of a stale card is refused (it carries the card
 
 await ok("the page: both Mac posts carry the origin unlock, the main page's own, the Tab list's from the mirror", () => {
   const flow = src("src/sleepmode/lullaby.ts");
-  assert.doesNotMatch(flow, /psPost\(\{ type: "lull:open"/, "no lull:open without its unlock");
-  assert.doesNotMatch(flow, /psPost\(\{ type: "lull:woke"/, "no lull:woke without its unlock");
+  assert.doesNotMatch(flow, /masterPost\(\{ type: "lull:open"/, "no lull:open without its unlock");
+  assert.doesNotMatch(flow, /masterPost\(\{ type: "lull:woke"/, "no lull:woke without its unlock");
   const press = fnBody(flow, "export function sleepPressed(");
   assert.match(press, /lullOpenMsg\(card, sid\)/);
   assert.match(press, /originSid\(\)/);
@@ -76,20 +76,20 @@ await ok("the page: both Mac posts carry the origin unlock, the main page's own,
   assert.match(woke, /originSid\(\)/);
   const origin = fnBody(flow, "function originSid(");
   assert.match(origin, /applyPost/, "the main page: its own session");
-  assert.match(origin, /psLullSidNow\(\)/, "the Tab list: the session named in the mirror state");
+  assert.match(origin, /masterLullSidNow\(\)/, "the Tab list: the session named in the mirror state");
   // The card and its unlock are read together, synchronously: no await between building the card and naming the unlock.
   assert.doesNotMatch(press, /await/);
   assert.doesNotMatch(woke, /await/);
 });
 
-await ok("ps.ts: the mirror state names the main page's session; the Tab list keeps it with the same load as the docs", () => {
-  const ps = src("src/ps.ts");
+await ok("master.ts: the mirror state names the main page's session; the Tab list keeps it with the same load as the docs", () => {
+  const ps = src("src/master.ts");
   assert.match(ps, /lullSid: unlocked \? lullSidNow\(\) : null/, "the mirror state carries the main page's session");
   const at = ps.indexOf("mirrorSleepAccount = st.unlocked ? sleepAccount(st.sleepAccount)");
   assert.ok(at > 0);
   const load = ps.slice(at, ps.indexOf("__mirrorLoad(st.unlocked", at));
   assert.match(load, /mirrorLullSid = st\.unlocked \? lullOriginSid\(st\.lullSid\) : null;/, "kept before the mirrored docs land, in the same call");
-  assert.match(ps, /export const psLullSidNow = \(\) => mirrorLullSid;/);
+  assert.match(ps, /export const masterLullSidNow = \(\) => mirrorLullSid;/);
 });
 
 console.log(`\n${n} passed`);

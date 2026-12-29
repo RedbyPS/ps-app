@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/voicecapture.test.ts
-// Voice capture (core/voicecapture.ts, PS 1.65): splitting a spoken ramble into tasks (with and without the model), the review
+// Voice capture (core/voicecapture.ts, Master 1.65): splitting a spoken ramble into tasks (with and without the model), the review
 // list (nothing is added without the Add all click), the capture flow with a fake Mac shell (permissions, hold or click, the
 // 1Password and Signal stop, late answers), with a fake model.
 import assert from "node:assert/strict";

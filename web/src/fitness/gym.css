@@ -1,4 +1,4 @@
-/* PS Fitness, the gym screen (Gym.tsx). Phone first: one full height column that scrolls inside itself,
+/* Master Fitness, the gym screen (Gym.tsx). Phone first: one full height column that scrolls inside itself,
    the main actions (Start, Done, the rest timer, "How hard was that?") in the bottom half.
    Colours come only from the Fitness tokens (fitness.css), so volt, chalk and pulse all work.
    Only transform and opacity animate. Every class starts with fg-. */

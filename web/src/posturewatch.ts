@@ -1,10 +1,10 @@
-// The Posture reminder at work (PS 1.65, rules in core/posture.ts). Runs in the page that holds the vault.
-//  - On a Mac (PS main page): tells the Mac to show its own card ({type:"posture:show"}), and the Mac tells back how long
+// The Posture reminder at work (Master 1.65, rules in core/posture.ts). Runs in the page that holds the vault.
+//  - On a Mac (Master main page): tells the Mac to show its own card ({type:"posture:show"}), and the Mac tells back how long
 //    the keyboard and mouse have been still and whether Sleep mode or Sentry mode covers the screen ({type:"postureEnv"}),
 //    and when the card was answered ({type:"postureAct"}). The Mac only reads the time since the last input, never keys.
 //  - On the website: the page draws the pop-up itself (views/PosturePopup.tsx) and works out "away" from its own clicks,
 //    key presses and mouse moves (only WHEN, never which key) and from the tab being hidden.
-//  - Not on the phone. Nothing here polls while PS is closed, nothing is saved (a slot already dealt with is kept in
+//  - Not on the phone. Nothing here polls while Master is closed, nothing is saved (a slot already dealt with is kept in
 //    memory only) and nothing is sent anywhere.
 import { vaultStore } from "./core/vault";
 import { settingsData } from "./core/select";
@@ -37,7 +37,7 @@ let lastInput = Date.now();
 let macOn: boolean | null = null;
 /** The setting the watch last started from (core/posture.ts postureKey). Empty: not started yet, so the next look primes. */
 let primedKey = "";
-/** Sleep mode or Sentry mode on this page (the website: or the Checklist reminder card). Loaded after start (a plain import would make a loop with ps.ts). */
+/** Sleep mode or Sentry mode on this page (the website: or the Checklist reminder card). Loaded after start (a plain import would make a loop with master.ts). */
 let pageCovered: () => boolean = () => false;
 
 // ---------- what the website draws ----------
@@ -161,7 +161,7 @@ export function startPostureWatch(p: Post) {
     for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) window.addEventListener(ev, seen, { passive: true, capture: true });
     document.addEventListener("visibilitychange", seen);
   }
-  lpInterval("alarms", tick, TICK_MS);   // PS 1.65: rings in Low power mode while Keep reminders ringing is on (core/lowpower.ts)
+  lpInterval("alarms", tick, TICK_MS);   // Master 1.65: rings in Low power mode while Keep reminders ringing is on (core/lowpower.ts)
   vaultStore.subscribe(() => { if (!primedKey) tick(); });
   tick();
 }

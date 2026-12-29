@@ -1,4 +1,4 @@
-// Travel mode (PS 1.80 "Altitude", the developer 1 Dec 2026), the page's pure rules. The Mac does the work (ps-mac Travel.swift,
+// Travel mode (Master 1.80 "Altitude", the developer 1 Dec 2026), the page's pure rules. The Mac does the work (ps-mac Travel.swift,
 // TravelCore.swift, TravelScene.swift); views/Travel.tsx draws the button, its menu, the 1.80 card and the settings.
 // macOS only, every build. Nothing here is the developer only.
 //

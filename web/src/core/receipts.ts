@@ -1,4 +1,4 @@
-// Receipts (PS 1.65): what one saved receipt is, and the rules around the feature. Pure (no vault, no DOM), tested in
+// Receipts (Master 1.65): what one saved receipt is, and the rules around the feature. Pure (no vault, no DOM), tested in
 // tests/purchases.test.ts. The reading of the text is core/receiptparse.ts, the sums and the table are core/purchases.ts.
 //
 // One owner only vault record per receipt (kind "rcpt"): sealed with the person's own vault key like every owner record, so the

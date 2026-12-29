@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/wa-server.test.ts
-// PS 1.60 WhatsApp, the server part: the webhook signature check and handshake, parsing every message type, dedupe keys,
+// Master 1.60 WhatsApp, the server part: the webhook signature check and handshake, parsing every message type, dedupe keys,
 // sealing, the 24 hour window rule, phone number cleaning, and the Graph API calls against a FAKE local server (never Meta,
 // never a real number or message). Plus structural checks on the two functions and the migration.
 import assert from "node:assert/strict";
@@ -67,7 +67,7 @@ await ok("parse: every message type", () => {
 
 await ok("parse: username only senders, bad bodies, other fields, statuses", () => {
   const u = one({ id: "wamid.U", timestamp: "1763100000", type: "text", from_user_id: "US.123", text: { body: "hi" } });
-  assert.deepEqual([u.from, u.userId], [null, "US.123"], "no phone number: PS cannot reply by number");
+  assert.deepEqual([u.from, u.userId], [null, "US.123"], "no phone number: Master cannot reply by number");
   assert.equal(H.opensWindow(u), false);
   assert.deepEqual(H.parsePayload(null).messages, []);
   assert.deepEqual(H.parsePayload({ object: "page", entry: [] }).messages, [], "not a WhatsApp body");

@@ -1,4 +1,4 @@
-// The Posture reminder's pop-up on the website (PS 1.65; the Mac draws its own card, Sources/Posture.swift, from the same
+// The Posture reminder's pop-up on the website (Master 1.65; the Mac draws its own card, Sources/Posture.swift, from the same
 // picture in core/posturefigure.ts). The card is the Annoying 15 min reminder's look (views/remind.css). A stick figure
 // slouches, then sits up straight, and one button appears: "Sitting straight". Esc closes it too. Never takes the keyboard:
 // nothing is focused, so typing in another box carries on.

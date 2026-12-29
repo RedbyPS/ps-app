@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/sleep.test.ts
-// PS Fitness Sleep (V1.40, src/core/sleep.ts): the across midnight maths, day sleepers, clock changes, the streak,
+// Master Fitness Sleep (V1.40, src/core/sleep.ts): the across midnight maths, day sleepers, clock changes, the streak,
 // the week, steadiness, the once a day question, the private notes and the G Squad summary. FICTIONAL data.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -291,14 +291,14 @@ ok("fsleep is an owner private kind that syncs and mirrors like Fitness", () => 
   const vault = read("src/core/vault.ts");
   assert.match(vault.slice(vault.indexOf("const OWNER_KINDS"), vault.indexOf("const OWNER_KINDS") + 700), /"fsleep"/, "the vault key, never a workspace");
   assert.match(vault, /pokeKinds = new Set<string>\(\["fprog", "fwork", "fit", "fsleep"[^\]]*\]\)/);
-  assert.match(read("src/ps.ts"), /FIT_KINDS = new Set<string>\(\["fprog", "fwork", "fit", "fsleep"[^\]]*\]\)/);
+  assert.match(read("src/master.ts"), /FIT_KINDS = new Set<string>\(\["fprog", "fwork", "fit", "fsleep"[^\]]*\]\)/);
   assert.match(read("src/fitness/sync.ts"), /FIT = new Set\(\["fprog", "fwork", "fit", "fsleep"[^\]]*\]\)/);
   // V1.40 other activities (kind "fact", core/activity.ts) are wired the same way.
-  for (const f of ["src/core/vault.ts", "src/ps.ts", "src/fitness/sync.ts"]) assert.match(read(f), /"fsleep", "fact"\]/, f);
+  for (const f of ["src/core/vault.ts", "src/master.ts", "src/fitness/sync.ts"]) assert.match(read(f), /"fsleep", "fact"\]/, f);
 });
 ok("nothing in Sleep sends to the squad", () => {
   const src = read2("src/fitness/sleep-store.ts") + read2("src/fitness/Sleep.tsx");
-  assert.doesNotMatch(src, /zxhvchchfrkfqxuyorqo|fetch\(|sb\.from|\.channel\(|psPost/);
+  assert.doesNotMatch(src, /zxhvchchfrkfqxuyorqo|fetch\(|sb\.from|\.channel\(|masterPost/);
 });
 function read2(p: string) { return readFileSync(new URL(`../${p}`, import.meta.url), "utf8"); }
 

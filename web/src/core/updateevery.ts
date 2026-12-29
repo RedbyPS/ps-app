@@ -1,7 +1,7 @@
-// How often PS looks for an update (V1.54, the developer, 12 Nov 2026: "In the settings options have the option to have the
+// How often Master looks for an update (V1.54, the developer, 12 Nov 2026: "In the settings options have the option to have the
 // different time delays between checking for updates. Have it by default as five minutes, but you can have up to 30
 // minutes as well."). One setting for every device, synced in the vault's settings as `updateEvery` (minutes).
-// The Mac timer, the website's "New version, Reload" pill and the phone's timer while PS is open all read it; the
+// The Mac timer, the website's "New version, Reload" pill and the phone's timer while Master is open all read it; the
 // back off after failed looks (5, 10, 20, 30 minutes) stays on top of it, and only ever makes the wait longer.
 // Pure (no imports), so tests/updateevery.test.ts can run it.
 // Off (0, open source build): no automatic looks anywhere, only a click on Check now (older builds read 0 as 5).

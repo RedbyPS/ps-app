@@ -1,11 +1,11 @@
-// PS 1.80 the Do Not Disturb moon (the developer, 1 Dec 2026: "so you KNOW you're in DND"; core/dndisland.ts). While Do Not Disturb is
+// Master 1.80 the Do Not Disturb moon (the developer, 1 Dec 2026: "so you KNOW you're in DND"; core/dndisland.ts). While Do Not Disturb is
 // on, a purple crescent floats at the top right of the Tab list, just left of Screen time: a slow levitation with a soft glow
 // and a shadow under it that breathes with it. It rises in with a little settle when Do Not Disturb turns on and sinks away
 // when it turns off, each with a soft sound (only while the list is on screen, the Tab list's volume, never in a test copy's
 // silence). A click opens the Do Not Disturb settings (views/DndSettings.tsx), the same card the cog opens.
 // Reduced motion: no float, no settle; it fades in and out.
-// Also here: the "Moon on the island" switch for the Do Not Disturb settings (PS on a Mac), which saves through the main
-// window like every Tab list setting (ps.ts cleanLooks, dndIslandOp).
+// Also here: the "Moon on the island" switch for the Do Not Disturb settings (Master on a Mac), which saves through the main
+// window like every Tab list setting (master.ts cleanLooks, dndIslandOp).
 import { useEffect, useRef, useState } from "react";
 import type { Settings } from "../core/model";
 import type { Snapshot } from "../core/vault";
@@ -13,7 +13,7 @@ import { activeMode, type DndOp } from "../core/dnd";
 import { DND_ISLAND_SWITCH, DND_TONES, dndIslandPrefs, moonCue } from "../core/dndisland";
 import { DndSettings } from "./DndSettings";
 import { useDndNow } from "./Dnd";
-import { psOverlayShown } from "../ps";
+import { masterOverlayShown } from "../master";
 import { taskMapActions } from "./TaskMap";
 import { sfx, toneSfx } from "../ui/sfx";
 import "./dndmoon.css";
@@ -47,7 +47,7 @@ export function DndFloatMoon({ st, s, act, homeTz }: { st: Partial<Settings>; s:
     was.current = on;
     if (cue === null) return;
     setPhase(on ? "in" : "out");
-    if (psOverlayShown()) toneSfx(cue, DND_TONES[cue]);   // the list is on screen: a soft sound with it
+    if (masterOverlayShown()) toneSfx(cue, DND_TONES[cue]);   // the list is on screen: a soft sound with it
     // Safety net: the animation's end moves it on, but a hidden list may never run it.
     const t = window.setTimeout(() => setPhase((p) => (p === "in" ? "on" : p === "out" ? "off" : p)), 900);
     return () => clearTimeout(t);
@@ -78,7 +78,7 @@ export function DndFloatMoon({ st, s, act, homeTz }: { st: Partial<Settings>; s:
   );
 }
 
-/** "Moon on the island" in the Do Not Disturb settings (PS on a Mac). On unless the person said No or switched it off. */
+/** "Moon on the island" in the Do Not Disturb settings (Master on a Mac). On unless the person said No or switched it off. */
 export function DndIslandSwitch({ st }: { st: Partial<Settings> }) {
   const show = dndIslandPrefs(st.dndIsland).show;
   return (

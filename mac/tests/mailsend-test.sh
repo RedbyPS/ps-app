@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for Reply from PS (Sources/MailSendCore.swift) with fake Gmail and Instantly clients. Never sends anything.
+# Unit tests for Reply from Master (Sources/MailSendCore.swift) with fake Gmail and Instantly clients. Never sends anything.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

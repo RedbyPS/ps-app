@@ -1,4 +1,4 @@
-// PS 1.88 Lullaby, the page's flow (rules, words and shapes: core/lullaby.ts; contract: ps-handover-notes/v188/contract.md).
+// Master 1.88 Lullaby, the page's flow (rules, words and shapes: core/lullaby.ts; contract: ps-handover-notes/v188/contract.md).
 // - Sleep pressed (SleepRow, the Mac top menu, the phone and iOS hamburger): the chooser. On a Mac the island draws it
 //   ({type:"lull:open", card}); the website, the iOS web app and the phone's web layer draw their own centred card
 //   (views/Lullaby.tsx) from the same card.
@@ -25,8 +25,8 @@ import { fitnessNow } from "../fitness/store";
 import { fitLane } from "../fitness/lane";
 import { sleepNow } from "../fitness/sleep-store";
 import type { OpenSleep } from "../core/fitness";
-import { WHERE, currentPlan, goToSleep, lullBegin, lullEnd, onLullWoke, openSleep, phoneStartBusy, sleepLog, sleepPsBase, wokeUp } from "./engine";
-import { psLullSidNow, psPost } from "../ps";
+import { WHERE, currentPlan, goToSleep, lullBegin, lullEnd, onLullWoke, openSleep, phoneStartBusy, sleepLog, sleepMasterBase, wokeUp } from "./engine";
+import { masterLullSidNow, masterPost } from "../master";
 import { meetingEventsFor } from "../meetingreminders";
 import { lpInterval } from "../core/lowpower.ts";
 import "./hush";
@@ -35,7 +35,7 @@ import { supabasePushDb } from "./pushhold-db";
 import { DEVICE_TZ } from "../core/tz";
 
 const localTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || homeTz(); } catch { return homeTz(); } };
-// Never read an imported binding at load: ps.ts, island.ts and engine.ts import each other and this file, so WHERE may
+// Never read an imported binding at load: master.ts, island.ts and engine.ts import each other and this file, so WHERE may
 // not be set yet while this module loads (found by the frame captures: a ReferenceError that left the page blank).
 
 // ---------- the page's own cards (website, iOS web app, phone web layer) ----------
@@ -73,19 +73,19 @@ function sessionTick() {
 }
 /** Gate 2 round 2 (Astra 5): the unlock a Mac card's contents come from, read in the same moment as the card is built.
  *  The main page (it holds the vault): its own session. The Tab list (a mirror, maybe a moment behind): the main page's
- *  session named in the same mirror state its meetings, settings and nights came from (ps.ts lullSid). Null: no card. */
+ *  session named in the same mirror state its meetings, settings and nights came from (master.ts lullSid). Null: no card. */
 function originSid(): string | null {
   if (applyPost) { sessionTick(); return ses?.sid ?? null; }
-  return psLullSidNow();
+  return masterLullSidNow();
 }
 /** Gate 2 round 3 (Astra 2): the unlock this page works in now, for sleep work that waits (sleepmode/engine.ts originNow).
  *  The Mac's Tab list: the main page's session named in its mirror. Every page that holds the vault (the Mac's main page,
  *  the phone, the website, iOS): its own owner session. Null: no unlocked owner. */
 export function lullUnlockSid(): string | null {
-  if (WHERE === "mac" && !applyPost) return psLullSidNow();
+  if (WHERE === "mac" && !applyPost) return masterLullSidNow();
   sessionTick(); return ses?.sid ?? null;
 }
-/** Gate 2 round 3 (Astra 2): a Fitness write the Tab list sent the main page (ps.ts fitOp) names the unlock it was made in
+/** Gate 2 round 3 (Astra 2): a Fitness write the Tab list sent the main page (master.ts fitOp) names the unlock it was made in
  *  (the session in the Tab list's mirror); the main page saves it only while that is still its own session. No session on
  *  either side (no unlocked owner) matches only no session. */
 export function fitOpInUnlock(sid: unknown): boolean {
@@ -95,7 +95,7 @@ export function fitOpInUnlock(sid: unknown): boolean {
 // Only the functions are handed over here; they read WHERE and the vault when a write is queued, never at load.
 fitLane.session = () => lullUnlockSid();
 fitLane.log = (text) => sleepLog(text);
-/** The main page's session for its mirror state (ps.ts), so the Tab list can name it on the cards it builds. */
+/** The main page's session for its mirror state (master.ts), so the Tab list can name it on the cards it builds. */
 export function lullSidNow(): string | null { sessionTick(); return ses?.sid ?? null; }
 /** lull:close for the island, naming this session. */
 const closeMsg = () => (ses ? { type: "lull:close", sid: ses.sid } : { type: "lull:close", drop: true });
@@ -125,7 +125,7 @@ export const lullNow = (now = Date.now()) => lullOpen(openSleep(), now);
 export function buildCard(now = Date.now()): LullCard {
   const s = vaultStore.get(), st = settingsData(s);
   const prefs = sleepModeOf(st);
-  return lullCard({ id: cardId(now, Math.random()), look: prefs.look, psBase: sleepPsBase(), last: lastNow(), events: meetingEventsFor(s, WHERE), st, now, tz: localTz() });
+  return lullCard({ id: cardId(now, Math.random()), look: prefs.look, masterBase: sleepMasterBase(), last: lastNow(), events: meetingEventsFor(s, WHERE), st, now, tz: localTz() });
 }
 /** Sleep (or Wake up) pressed on any of the buttons. `el`: the button, so the card grows out of it. */
 export function sleepPressed(el?: Element | null) {
@@ -142,7 +142,7 @@ export function sleepPressed(el?: Element | null) {
   if (WHERE === "mac") {
     const sid = originSid();
     if (!sid) { sleepLog("chooser not opened: no unlocked owner"); return; }
-    psPost(lullOpenMsg(card, sid)); return;
+    masterPost(lullOpenMsg(card, sid)); return;
   }
   sessionTick();
   if (!ses) return;   // no owner in the vault: no chooser
@@ -180,12 +180,12 @@ export async function lullGo(go: LullGo, pick: LullPick | null, by: LullFrom = W
   // Gate 2 round 3 (Astra 2): false when the vault locked or opened for someone else while last night was being saved.
   if (!(await lullBegin(lull, timer, now))) return;
   sendApply(true);
-  if (WHERE === "mac") psPost(closeMsg());
+  if (WHERE === "mac") masterPost(closeMsg());
   if (lull.mode !== "night") return;
   // The existing full screen with the timer. The island's answer lands in the Mac's main page, which has no sleep screen
   // state of its own (the Tab list's engine hears the screen come up and keeps the sleep): it asks the Mac directly.
   const o = openSleep();
-  if (WHERE === "mac") { if (o) psPost({ type: "sleep:start", plan: currentPlan(Date.parse(o.at)) }); }
+  if (WHERE === "mac") { if (o) masterPost({ type: "sleep:start", plan: currentPlan(Date.parse(o.at)) }); }
   else await goToSleep();
 }
 /** The island's answer ({type:"islandAction", action:"lull", id}). */
@@ -245,7 +245,7 @@ function onWoke(o: OpenSleep, origin?: string) {
   if (p?.log && !sleepNow().days.has(p.log.day)) logs.push(p.log);   // the card counts this sleep even before its Save
   const card = wokeCard({ id: `w${woke.toString(36)}`, mins, woke, tz: o.tz || localTz(), logs, target: fitnessNow().prefs.sleepTarget ?? 420 });
   sleepLog("wake card");
-  if (WHERE === "mac") psPost(lullWokeMsg(card, sid));
+  if (WHERE === "mac") masterPost(lullWokeMsg(card, sid));
   else set({ woke: card, wokeOrigin });
   wokeOrigin = null;
 }
@@ -284,7 +284,7 @@ function tickQuiet() {
 }
 
 let started = false;
-/** Once per page that may talk to a shell or end a sleep: the Mac's main page (post: psPost), the phone (gosPost), the
+/** Once per page that may talk to a shell or end a sleep: the Mac's main page (post: masterPost), the phone (gosPost), the
  *  website and iOS (post: null, only the wake time and the card). */
 export function startLullaby(post: ((m: object) => void) | null) {
   if (post) applyPost = post;

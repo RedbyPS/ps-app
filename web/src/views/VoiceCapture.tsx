@@ -1,11 +1,11 @@
-// Voice capture in the Add task window (PS 1.65, rules in core/voicecapture.ts, the Mac's half in VoiceCapture.swift).
+// Voice capture in the Add task window (Master 1.65, rules in core/voicecapture.ts, the Mac's half in VoiceCapture.swift).
 // The microphone button sits beside the task's name, on the Mac only (the shell says it can, voice:status). Hold it and talk,
 // or click it and click Stop. While it listens a slim bar shows a red dot, a calm level meter, the time and the words so far.
 // Then Apple's on device model (or the plain split) makes tasks, each through the dates parser, and a review list shows them:
 // each row editable, removable, its date chip visible. Only the Add all click adds anything. Esc closes the voice part first.
 // Switch: Settings, Your list, "Speak your tasks" (feature voice-capture, on by default).
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { PS, psPost } from "../ps";
+import { MASTER_MAC, masterPost } from "../master";
 import { feature } from "../core/features";
 import { settingsData } from "../core/select";
 import { useVault } from "../ui/kit";
@@ -22,8 +22,8 @@ export const voiceOn = () => feature("voice-capture");
 // ---------- the bridge: the Mac calls window.__psVoice(message) ----------
 type Msg = Record<string, unknown>;
 const listeners = new Set<(m: Msg) => void>();
-if (PS && typeof window !== "undefined") (window as Window & { __psVoice?: (m: Msg) => void }).__psVoice = (m) => { listeners.forEach((l) => l(m)); };
-const post = (o: VoiceOut) => psPost(o);
+if (MASTER_MAC && typeof window !== "undefined") (window as Window & { __psVoice?: (m: Msg) => void }).__psVoice = (m) => { listeners.forEach((l) => l(m)); };
+const post = (o: VoiceOut) => masterPost(o);
 
 /** A message from the Mac, as a flow event (null: not ours or not usable). */
 function eventOf(m: Msg, featureOn: boolean): VoiceEvent | null {
@@ -72,7 +72,7 @@ export type VoiceCtl = {
 export function useVoiceCapture(onAdd: (rows: ReviewRow[]) => void): VoiceCtl {
   const st0 = settingsData(useVault());
   const featureOn = voiceOn();
-  const on = PS && featureOn;
+  const on = MASTER_MAC && featureOn;
   const dates = nlDatesOn();
   const { tz, opts } = nlParseCtx(st0);
   const ref = useRef<VoiceState>(voiceStart());
@@ -89,7 +89,7 @@ export function useVoiceCapture(onAdd: (rows: ReviewRow[]) => void): VoiceCtl {
     const r = voiceStep(before, e, { now: Date.now(), tz: c.tz, opts: c.opts, dates: c.dates });
     ref.current = r.st;
     for (const o of r.out) post(o);
-    // Soft sounds, following the PS sound settings (sfx: the volume, off at 0).
+    // Soft sounds, following the Master sound settings (sfx: the volume, off at 0).
     if (before.phase !== "starting" && r.st.phase === "starting") sfx.voice("start");
     if ((before.phase === "recording" || before.phase === "starting") && r.st.phase === "thinking") sfx.voice("stop");
     if (r.add.length) { sfx.drop(); addRef.current(r.add); }
@@ -144,7 +144,7 @@ export function useVoiceCapture(onAdd: (rows: ReviewRow[]) => void): VoiceCtl {
 const MIC = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>;
 
 /** The microphone button. Pointer down starts; a long press stops when let go, a click keeps listening until Stop. It never
- *  takes the keyboard from the name field (and never from another app: it only works on a click in PS). */
+ *  takes the keyboard from the name field (and never from another app: it only works on a click in Master). */
 export function VoiceMic({ v }: { v: VoiceCtl }) {
   if (!v.on) return null;
   const live = v.st.phase === "recording" || v.st.phase === "starting";

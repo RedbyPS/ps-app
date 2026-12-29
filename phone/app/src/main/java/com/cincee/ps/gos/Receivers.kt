@@ -18,7 +18,7 @@ object Receivers {
     fun alarm(c: Context, id: String): PendingIntent = PendingIntent.getBroadcast(c, Notifier.nid("alarm$id"),
         Intent(c, Alarm::class.java).putExtra("id", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    /** PS 1.89 taps189: a card's action carries the account whose vault posted the card (its owner, captured when the
+    /** Master 1.89 taps189: a card's action carries the account whose vault posted the card (its owner, captured when the
      *  notification is made) in its identity and its extras, so the tap is kept for that account only (Taps.kt). A G Squad
      *  card also carries its time, so a Dismiss replayed after a restart still knows what it saw. */
     /** fix2 (Astra M5): and the card's revision (the email it showed), in the identity and the tap, so a tap answers that
@@ -28,7 +28,7 @@ object Receivers {
             .putExtra("id", id).putExtra("action", action).putExtra("owner", owner).putExtra("cardAt", cardAt).putExtra("rev", rev),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    // PS 1.89 taps189: flushPending is gone. Taps wait in Taps.kt (one file, a checked durable write, each with its owner)
+    // Master 1.89 taps189: flushPending is gone. Taps wait in Taps.kt (one file, a checked durable write, each with its owner)
     // and go to the page only for their own account. What a build before this one left in the "pending" prefs ("dismiss",
     // "remind", "gym", "rem", "day", "done") names no account: it stays there and is never sent to whoever opens next
     // (the 1.88 Gate 2 decision).
@@ -62,14 +62,14 @@ object Receivers {
             val rev = i.getStringExtra("rev")?.takeIf { it.length in 1..400 }
             val app = c.applicationContext
             val pending = goAsync()
-            // PS 1.89 taps189: on disk first, off the main thread, whether the vault is open or not; the notification goes
+            // Master 1.89 taps189: on disk first, off the main thread, whether the vault is open or not; the notification goes
             // only once the tap is kept (not kept: it stays up, to be answered again).
             Taps.work({ pending.finish() }) {
                 val card = { a: String -> JSONObject().put("type", "cardAction").put("id", id).put("action", a).apply { if (cardAt != null) put("cardAt", cardAt); if (rev != null) put("rev", rev) } }
                 when (action) {
                     // Dismissed here = dismissed everywhere (the vault keeps it), once the page can save it.
                     "dismiss" -> if (Taps.keep(app, owner, card("dismiss"))) Notifier.cancelCard(app, id)
-                    // PS 1.74 Mark done on an AI message (MarkDone.kt): the page ticks the task and dismisses the message everywhere.
+                    // Master 1.74 Mark done on an AI message (MarkDone.kt): the page ticks the task and dismisses the message everywhere.
                     MarkDone.ACTION -> if (Taps.keep(app, owner, card(MarkDone.ACTION))) Notifier.cancelCard(app, id)
                     // Remind me in 15 mins: saved in the vault (so the Mac hides it too) and back here on time. It travels as the
                     // time it ends, so a tap sent again later still ends then.
@@ -115,7 +115,7 @@ object Receivers {
             Pulse.schedule(c); Quiet.sync(c); WatchService.sync(c); LiveService.sync(c); Reminds.restore(c); Fitness.restore(c); Sleep.restore(c); Remind.restore(c); Soundboard.restore(c); DayEnd.restore(c)
             if (updated) {
                 Notifier.updated(c, BuildConfig.VERSION_NAME)
-                // PS 1.72 (the developer: a new icon must show everywhere at once): the notifications still showing, the Quick
+                // Master 1.72 (the developer: a new icon must show everywhere at once): the notifications still showing, the Quick
                 // Settings tile and the home screen widget are all drawn again by this build (RepostCore.kt).
                 Notifier.repostAfterUpdate(app)
                 runCatching { TileService.requestListeningState(c, ComponentName(c, PsTileService::class.java)) }
@@ -139,7 +139,7 @@ object Reminds {
     private const val NOW = "ps-remind-now"
     private fun sp(c: Context) = c.getSharedPreferences("remind", Context.MODE_PRIVATE)
     // No network rule: a reminded card is already in the phone's encrypted copy, so it comes back
-    // even offline (or with PS's Network permission off); the sync in the check just waits for later.
+    // even offline (or with Master's Network permission off); the sync in the check just waits for later.
     private fun work(delay: Long) = OneTimeWorkRequestBuilder<PulseWorker>()
         .setInitialDelay(delay.coerceAtLeast(0), TimeUnit.MILLISECONDS).setInputData(workDataOf("force" to true)).build()
 

@@ -1,4 +1,4 @@
-// PS Fitness navigation (V1.43, the developer: "The Fitness tab on mobile and desktop is just very complicated to look at. I never
+// Master Fitness navigation (V1.43, the developer: "The Fitness tab on mobile and desktop is just very complicated to look at. I never
 // know how to navigate it."). One home, one round menu button, every section one tap from the menu, and a back that
 // always goes one step. This file holds the pure parts (tested in tests/fitness-nav.test.ts): the sections and their
 // one line descriptions, the screen stack, the personal bests list and the home summary numbers.

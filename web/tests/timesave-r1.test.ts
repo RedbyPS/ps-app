@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/timesave-r1.test.ts
-// PS 1.91 Gate 2 round 1 fixes (review items 1, 2 and 3), through the production wiring: the REAL core/timesave.ts lane, the REAL
+// Master 1.91 Gate 2 round 1 fixes (review items 1, 2 and 3), through the production wiring: the REAL core/timesave.ts lane, the REAL
 // core/actions.ts focus write (swapWorkingOn, setWorkingOn, the settings queue), the REAL core/intelpage.ts with core/intelflow.ts,
 // core/intelsave.ts and core/intelrec.ts, bundled with esbuild; only the vault's storage is an in memory stand in
 // (tests/fakevault-bundle.ts: no keys, no network) and the clock is fixed. Mixed versions: a 1.90 device writes Time spent only
@@ -75,14 +75,14 @@ const reset = () => { FX.hold = null; FX.beforePut = null; FX.failPuts = false; 
 /** An untick the way core/actions.ts tickTodoNow makes it: the task's doneAt read, the tick cleared, then the clock's untick for
  *  that completion. */
 function untick(id: string) {
-  // PS 1.91 r3: as core/actions.ts tickTodoNow: the untick and its journal (the completion taken back, the untick's own time) in
+  // Master 1.91 r3: as core/actions.ts tickTodoNow: the untick and its journal (the completion taken back, the untick's own time) in
   // one todo write, then the timing lane's untick.
   const d = snapDocs().get(id)!.data as { done?: boolean; doneAt?: string | null; tu?: unknown };
   const was = d.done && d.doneAt ? Date.parse(d.doneAt) : Number.NaN;
   setTodo(id, { done: false, doneAt: null, ...(Number.isFinite(was) ? { tu: T.addUntick(d.tu, was, NOW) } : {}) });
   return M.clockUntick(id);
 }
-/** A task timed for `mins` minutes by a click in PS and ticked by a click, the way the app does it. */
+/** A task timed for `mins` minutes by a click in Master and ticked by a click, the way the app does it. */
 async function timedTick(id: string, mins: number, account = A) {
   await M.clockStart(id, undefined, account, undefined, "t");
   NOW += mins * MIN;

@@ -6,17 +6,17 @@ import WebKit
 // A friend's bigger screen with macOS scaling set to a larger size ("looks like" 1152 x 720 and smaller) had the
 // glass bar over the top right buttons, pop-ups clipped and panels on top of each other: the page was laid out for
 // The developer's MacBook. Now, each time the list opens (and when the screen's size or arrangement changes while it is up):
-//  - PS reads the screen the list is on: its frame and visible frame in points, the menu bar or notch and the Dock,
+//  - Master reads the screen the list is on: its frame and visible frame in points, the menu bar or notch and the Dock,
 //    and its backing scale;
 //  - picks a page zoom: 1 on any screen of at least 1440 x 860 points (the developer's 1710 x 1112 MacBook, a 1440 x 900 one,
 //    every big display), smaller on a smaller screen, never under 0.8. It is the web view's own zoom
 //    (WKWebView.pageZoom), so the page simply lays out on a 1440 x 900 sized page and every click, hover and
-//    measurement stays right. Points <-> page pixels are converted where PS and the page swap positions:
+//    measurement stays right. Points <-> page pixels are converted where Master and the page swap positions:
 //    MouseFeed (pointer moves), the Keep overlay click-through rectangles, and Second Computer drops (SecondDrop.swift);
 //  - tells the page (web src/core/screenfit.ts, window.__psScreen), which takes it from there with fluid
 //    rules: narrower side columns, pop-ups kept on screen, the glass bar placed clear of the buttons.
 // The same rule lives in web src/core/screenfit.ts fitZoom; tests/screenfit.test.ts holds them together.
-// V1.47: PS also tells the page the panel's own pixel width (the native mode), how much bigger macOS draws than
+// V1.47: Master also tells the page the panel's own pixel width (the native mode), how much bigger macOS draws than
 // that (uiScale: 1.25 for a 2880 px panel set to "looks like 1152 x 720") and whether Accessibility Zoom is on.
 // The friend's broken clocks were not this file: WebKit scaled the clock hands' px pivot by pageZoom
 // (web src/core/clockface.ts); the hands now turn around 0,0, which no zoom moves.
@@ -35,7 +35,7 @@ enum ScreenFit {
     var frame: NSRect, visible: NSRect, scale: CGFloat, safeTop: CGFloat
     /// V1.47: the panel's own (native) width in pixels, when macOS says which mode is native; nil when unknown.
     var nativeW: CGFloat? = nil
-    /// V1.47: Accessibility, Zoom is magnifying the screen right now (it magnifies PS like everything else).
+    /// V1.47: Accessibility, Zoom is magnifying the screen right now (it magnifies Master like everything else).
     var axZoom = false
     init(frame: NSRect, visible: NSRect, scale: CGFloat, safeTop: CGFloat, nativeW: CGFloat? = nil, axZoom: Bool = false) {
       self.frame = frame; self.visible = visible; self.scale = scale; self.safeTop = safeTop; self.nativeW = nativeW; self.axZoom = axZoom
@@ -73,7 +73,7 @@ enum ScreenFit {
     let top = CGFloat(Int(i.safeTop))
     func n(_ x: CGFloat) -> String { String(format: "%.3f", Double(x)).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression) }
     // V1.47: what the display scaling does (native panel width, how much bigger macOS draws, Accessibility Zoom),
-    // only when PS read it from a real screen, so the page can say why it zoomed.
+    // only when Master read it from a real screen, so the page can say why it zoomed.
     var extra = ""
     if let nw = i.nativeW { extra += ",native:\(n(nw)),ui:\(n(i.uiScale))" }
     if i.axZoom { extra += ",ax:1" }

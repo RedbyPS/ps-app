@@ -1,5 +1,5 @@
-// The per person "Client emails" switch (PS 1.60). It replaces the old developer only check for everything to do with
-// client emails and Instantly replies: cards, the email panel, Reply from PS, the email notifications.
+// The per person "Client emails" switch (Master 1.60). It replaces the old developer only check for everything to do with
+// client emails and Instantly replies: cards, the email panel, Reply from Master, the email notifications.
 //
 // Client emails are ON only when ALL of these are true, and any doubt means OFF (fails closed):
 //   1. the vault is unlocked and the account is an owner (never a client member of someone's workspace);

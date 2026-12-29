@@ -20,7 +20,7 @@ struct TStand: Equatable { var at: Double; var len: Double; var sound: Bool; var
   /// V1.59: the person has never seen the first stand-up's question (IslandBubbleCore.swift StandAsk).
   var ask = false
 }
-/// blob: the small blob on the island's end (PS 1.60, settings meetBubble.style, the default), false: the old long pill.
+/// blob: the small blob on the island's end (Master 1.60, settings meetBubble.style, the default), false: the old long pill.
 struct TMeet: Equatable { var id: String; var title: String; var start: Double; var end: Double; var from: Double; var link: String?; var blob = true }
 struct TimersIn: Equatable {
   var pomo: TPomo?

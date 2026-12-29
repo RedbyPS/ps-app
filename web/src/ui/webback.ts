@@ -1,13 +1,13 @@
 // The browser's Back button on the website's To-do page (V1.44): it steps back out of a window, the way Esc does,
 // before it ever leaves the page. Opening a window (Settings, G Squad, Fitness, Add task, Dimension X, Sleep...) adds
-// one history entry with the same address; Back takes it off and the page's Esc (ui/escape.ts psEscape) closes the
+// one history entry with the same address; Back takes it off and the page's Esc (ui/escape.ts masterEscape) closes the
 // top window. A window closed some other way (Esc, its x, a click outside) takes its entry off again quietly, so the
 // next Back is a real Back. Plans are core/webtodo.ts backPlan. Only while the To-do page shows (views/WebTodo.tsx).
 import { backPlan } from "../core/webtodo";
 import { isLayer } from "../core/escape";
-import { psEscape } from "./escape";
+import { masterEscape } from "./escape";
 
-const MARK = "psLayer";
+const MARK = "masterLayer";
 /** Windows open now: the layers on document.body (windows open over the page) and dialogs inside the list. */
 export function openLayers(): number {
   let n = 0;
@@ -43,7 +43,7 @@ export function startWebBack(): () => void {
     if (ignore) { ignore--; return; }
     if (pushed <= 0) return;           // a real Back: the page's own history
     pushed--;
-    void psEscape().then((closed) => {
+    void masterEscape().then((closed) => {
       if (!closed) pushed = Math.min(pushed, openLayers());   // nothing would close: never trap Back
       later();
     });

@@ -1,5 +1,5 @@
 #!/bin/bash
-# PS 1.88 (review finding 15): every email address written in Sources (each one ends up in the app's binary) passes the
+# Master 1.88 (review finding 15): every email address written in Sources (each one ends up in the app's binary) passes the
 # release audit's build mode, which checks shipped files strictly (release/audit.py, unchanged). A self test or demo address
 # must use a reserved domain (example.com, .example, .test). The open source export turns an address at a real mail provider
 # into a numbered placeholder at that provider (person20@gmail.com), which the archive audit then blocks.

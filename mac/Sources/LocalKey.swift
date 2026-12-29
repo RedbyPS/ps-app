@@ -1,9 +1,9 @@
 // Local first (V1.44): the key that opens a new person's local vault (web src/core/localstore.ts) lives here,
 // in this Mac's Keychain (this Mac only, never iCloud). It is 32 random bytes; the page uses it to unwrap the vault key
 // and never stores it. There is no password in local mode, so this item IS the way into the data: it is never deleted
-// or replaced by PS, except "Remove the copy on this Mac" after a verified move to sync (the page's forget).
+// or replaced by Master, except "Remove the copy on this Mac" after a verified move to sync (the page's forget).
 //
-// The same trap as Remember.swift and Second Computer: PS is signed without an Apple team, so macOS ties each item to
+// The same trap as Remember.swift and Second Computer: Master is signed without an Apple team, so macOS ties each item to
 // the build that made it. A newer build cannot read an older build's item without a Keychain question. So:
 //  - every build saves its own copy under its own account name (vault-key.<code hash>), and never deletes an older one;
 //  - a read tries every copy quietly (prompts switched off), this build's own first;
@@ -93,16 +93,16 @@ enum LocalKey {
     var cur: CFTypeRef?
     if withUI(false, { SecItemCopyMatching(rq as CFDictionary, &cur) }) == errSecSuccess, let c = cur as? Data {
       if c == d { return true }
-      psLog("PS local key: this build's copy differs, kept as it is")   // never overwritten; the page opens with whichever works
+      masterLog("Master local key: this build's copy differs, kept as it is")   // never overwritten; the page opens with whichever works
       return false
     }
     var q = base(ownAccount)
     q[kSecValueData as String] = d
     q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
     q[kSecAttrSynchronizable as String] = false
-    q[kSecAttrLabel as String] = "PS local data key (this Mac only)"
+    q[kSecAttrLabel as String] = "Master local data key (this Mac only)"
     let st = withUI(false) { SecItemAdd(q as CFDictionary, nil) }
-    psLog("PS local key: saved=\(st == errSecSuccess ? 1 : 0)")
+    masterLog("Master local key: saved=\(st == errSecSuccess ? 1 : 0)")
     return st == errSecSuccess
   }
 
@@ -115,7 +115,7 @@ enum LocalKey {
       if ok { testKey = b }
       return ok ? b : nil
     }
-    guard case .missing = read() else { psLog("PS local key: create refused, a key is already there"); return nil }
+    guard case .missing = read() else { masterLog("Master local key: create refused, a key is already there"); return nil }
     var b = Data(count: 32)
     guard b.withUnsafeMutableBytes({ SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }) == errSecSuccess else { return nil }
     guard saveOwn(b), case .ok(let back) = read(), back == b else { return nil }
@@ -126,7 +126,7 @@ enum LocalKey {
   static func forget() {
     if test { lock.lock(); testKey = nil; lock.unlock(); return }
     for a in accounts() { _ = withUI(false) { SecItemDelete(base(a) as CFDictionary) } }
-    psLog("PS local key: removed")
+    masterLog("Master local key: removed")
   }
 
   /// The page's request (`localkey:get|create|allow|forget`): the answer for it, never logged.

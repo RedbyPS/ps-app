@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import AVFoundation
 
-// PS 1.80 island timers (the developer, 1 Dec 2026). The rules and numbers are IslandClockCore.swift (tested); this draws them.
+// Master 1.80 island timers (the developer, 1 Dec 2026). The rules and numbers are IslandClockCore.swift (tested); this draws them.
 //
 //  - IslandClockSlot: on the closed island, the clock sits on the far right while a task is being worked on.
 //  - IslandClockHover: the open island's bottom right: the clock (its grey bar above it on hover, to pull it out), or "Turn on
@@ -319,7 +319,7 @@ struct ClockMouse: NSViewRepresentable {
   var onRight: ((NSEvent, NSView) -> Void)? = nil
   var onPress: ((NSEvent) -> Void)? = nil
   var onHover: ((Bool) -> Void)? = nil
-  /// PS 1.91: the wheel or two fingers over it (the End day card's snooze length). Without it, scrolling passes on as before.
+  /// Master 1.91: the wheel or two fingers over it (the End day card's snooze length). Without it, scrolling passes on as before.
   var onScroll: ((NSEvent) -> Void)? = nil
   final class V: NSView {
     var owner: ClockMouse?
@@ -369,12 +369,12 @@ final class IslandTimerDock: ObservableObject {
   /** The island state's `clock` (nil: no task being worked on, the island off, or the feature off). */
   func update(_ raw: Any?, islandOn: Bool) {
     self.islandOn = islandOn
-    var next = islandOn && Features.on("island-progress") ? IslandClockCore.from(raw) : nil   // PS 1.80, the same feature as the check-ins
+    var next = islandOn && Features.on("island-progress") ? IslandClockCore.from(raw) : nil   // Master 1.80, the same feature as the check-ins
     // This Mac's own change shows at once and holds until the page has had time to save it and send it back.
     if let p = pending, Date().timeIntervalSince(pendingAt) < 4, var n = next { apply(p, to: &n); next = n } else { pending = nil }
     if next != clock { clock = next }
     let showing = clock?.shows != nil
-    if showing != lastWasShowing { psLog("PS island timer: \(showing ? "showing" : "not showing")\(clock?.dock != nil ? ", off the island" : "")"); lastWasShowing = showing }
+    if showing != lastWasShowing { masterLog("Master island timer: \(showing ? "showing" : "not showing")\(clock?.dock != nil ? ", off the island" : "")"); lastWasShowing = showing }
     ClockDockWindow.shared.sync()
   }
   /** The clock beside the island's own task, on the island (not off it, not being dragged out). */
@@ -895,11 +895,11 @@ final class ClockMenu {
   private func watch() {
     guard monitors.isEmpty else { return }
     if let g = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown], handler: { [weak self] e in
-      if Protected.front, e.type == .keyDown { return }   // PS 1.88: a key with 1Password or Signal in front is never read or kept
+      if Protected.front, e.type == .keyDown { return }   // Master 1.88: a key with 1Password or Signal in front is never read or kept
       DispatchQueue.main.async { if e.type != .keyDown || e.keyCode == 53 { self?.close() } }
     }) { monitors.append(g) }
     if let l = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown], handler: { [weak self] e in
-      if Protected.front, e.type == .keyDown { return e }   // PS 1.88: a key with 1Password or Signal in front is never read
+      if Protected.front, e.type == .keyDown { return e }   // Master 1.88: a key with 1Password or Signal in front is never read
       if e.type == .keyDown { if e.keyCode == 53 { self?.close() }; return e }
       if e.window !== self?.win { DispatchQueue.main.async { self?.close() } }
       return e

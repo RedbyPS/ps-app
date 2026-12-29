@@ -1,4 +1,4 @@
-// Screen recorder, cloud and library rules (PS 1.60, pull request 12c). Pure values, Foundation and CryptoKit only: no AppKit, no
+// Screen recorder, cloud and library rules (Master 1.60, pull request 12c). Pure values, Foundation and CryptoKit only: no AppKit, no
 // network, no Keychain, no windows, so mac/tests/screenrec-cloud-test.sh checks every rule with fake files and a fake cloud.
 //
 // What lives here:
@@ -38,7 +38,7 @@ struct SRCloudSettings: Equatable, Codable {
   var removeAfter = true
   /// "Keep the last X days on this Mac": a checked upload is removed from the Mac only after this many days.
   var keepDays = 7
-  /// "Encrypt uploads so only PS can play them": off by default so recordings still play in the cloud itself.
+  /// "Encrypt uploads so only Master can play them": off by default so recordings still play in the cloud itself.
   var encrypt = false
   var folderName: String? = nil
   init() {}
@@ -152,7 +152,7 @@ enum SRFileHash {
 }
 
 // ---------- sealing a recording to the person's key (streamed, never the whole file in memory) ----------
-// The key is a recording key that lives in the person's PS vault (the page makes it and keeps it there, encrypted with the vault key, so
+// The key is a recording key that lives in the person's Master vault (the page makes it and keeps it there, encrypted with the vault key, so
 // every device that unlocks the vault has it) and is handed to the Mac in memory only. The file names which key sealed it (key id).
 // File: "PSRC", 1 byte version (2), 4 bytes chunk size (big endian), 16 bytes salt, 8 bytes key id, then chunks. Each chunk is AES-GCM
 // sealed with a key worked out from the recording key and the salt, a nonce from the chunk number, and the header, the chunk number and a
@@ -419,7 +419,7 @@ enum SRDeleteDecision: Equatable { case delete, keep(SRKeep) }
 struct SRDeleteFacts: Equatable {
   var verdict: SRVerdict?              // nil: never checked
   var remoteSize: Int64?               // what the cloud says it holds (the uploaded bytes, so the sealed size when encrypted)
-  var uploadedSize: Int64              // what PS sent
+  var uploadedSize: Int64              // what Master sent
   var localSizeNow: Int64?             // nil: the file is gone
   var localSizeAtUpload: Int64         // the recording's size when the upload started
   var verifiedAt: Date?
@@ -470,7 +470,7 @@ struct SRRec: Equatable, Codable {
   var startedAt: Date
   var duration: TimeInterval
   var meeting: String?
-  var attendees: [String] = []    // email addresses of the other people, for matching to a client (never sent anywhere but PS's own vault)
+  var attendees: [String] = []    // email addresses of the other people, for matching to a client (never sent anywhere but Master's own vault)
   var audioOnly = false
   var size: Int64 = 0
   var sizeAtUpload: Int64 = 0

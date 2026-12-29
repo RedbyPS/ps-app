@@ -1,6 +1,6 @@
 // G Squad (V1.40): the only code that talks to the hub's `board` function (Leaderboard and Screen time cards). The same
 // signed request format as squad/hub.ts; no vault and no screen here, so the live check (scripts/gsquad-board-hub-check.ts)
-// runs the very same calls PS makes. It never seals anything: rows come from core/squadboard.ts planBoardSync (the gate).
+// runs the very same calls Master makes. It never seals anything: rows come from core/squadboard.ts planBoardSync (the gate).
 import * as S from "../core/squadcrypto.ts";
 import { signRequest } from "../core/squadcrypto.ts";
 import { keyFor, type SquadRec } from "../core/squadrec.ts";
@@ -12,7 +12,7 @@ type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 
 /** One signed call to the board function (the same request format and checks as the core's squad function). */
 export async function boardCall<T = unknown>(rec: Pick<SquadRec, "memberId" | "sign">, act: string, args: unknown, fetcher: Fetcher = (u, i) => fetch(u, i)): Promise<T> {
-  hubAwake();   // PS 1.65 Low power mode: no hub call at all while G Squad sleeps
+  hubAwake();   // Master 1.65 Low power mode: no hub call at all while G Squad sleeps
   const body = JSON.stringify(await signRequest(rec.sign.priv, act, rec.memberId, args));
   const init: RequestInit = { method: "POST", headers: { "Content-Type": "application/json" }, body };
   if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") init.signal = AbortSignal.timeout(20_000);
@@ -33,7 +33,7 @@ export function boardApi(rec: Pick<SquadRec, "memberId" | "sign">, fetcher?: Fet
     put: (rows: BoardRow[]) => boardCall<{ ok: true }>(rec, "board_put", { rows }, fetcher),
     del: (kinds: BoardKind[]) => boardCall<{ ok: true }>(rec, "board_del", { kinds }, fetcher),
     pull: (since: string | null) => boardCall<{ now: string; rows: BoardPullRow[] }>(rec, "board_pull", { since }, fetcher),
-    // PS 1.64 Past boards (core/squadpast.ts): every member reads; only the squad's owner writes (the hub checks).
+    // Master 1.64 Past boards (core/squadpast.ts): every member reads; only the squad's owner writes (the hub checks).
     past: (since: string | null) => boardCall<{ now: string; rows: PastPullRow[] }>(rec, "board_past", { since }, fetcher),
     pastPut: (rows: PastRow[], del: string[]) => boardCall<{ ok: true }>(rec, "board_pastput", { rows, del }, fetcher),
   };

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Record Audio and Record Video beside Join (PS 1.90). Unit tests of the pure rule and the brain's start path with a fake controller, fake
+# Record Audio and Record Video beside Join (Master 1.90). Unit tests of the pure rule and the brain's start path with a fake controller, fake
 # permissions and a fake capture (nothing records, no permission is asked, no window opens, no sound plays), then source wiring checks.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -34,8 +34,8 @@ for f in ScreenRecMeeting.swift ScreenRecMeetingCore.swift; do
   check "$f never posts input events or plays a sound directly" '! grep -nE "CGEvent|Sfx\.|NSSound|AVAudioPlayer" "$S/$f"'
 done
 check "the folder Change reuses the existing chooseFolder op (a click only)" 'printf "%s" "$big" | grep -q "ScreenRec.shared.handle(\[\"op\": \"chooseFolder\"\])"'
-# PS 1.90 integration: other 1.90 features (Tab consent, Timeline widgets, middle click) edit main.swift, so the check
-# pins what this feature promised: Toast.swift's and main.swift's recorder lines exactly as at c82aa29. PS 1.90 one finished chat,
+# Master 1.90 integration: other 1.90 features (Tab consent, Timeline widgets, middle click) edit main.swift, so the check
+# pins what this feature promised: Toast.swift's and main.swift's recorder lines exactly as at c82aa29. Master 1.90 one finished chat,
 # one presentation (DoneOnceCore.swift) edits Toast.swift elsewhere, so Toast is pinned by its recorder lines, not as a whole.
 check "Toast.swift and main.swift's recorder lines are untouched" '[ "$(git -C "$HERE" show c82aa29:Sources/Toast.swift | grep -E "sr:|onCardGone|func retractCard")" = "$(grep -E "sr:|onCardGone|func retractCard" "$S/Toast.swift")" ] && [ "$(git -C "$HERE" show c82aa29:Sources/main.swift | grep ScreenRec)" = "$(grep ScreenRec "$S/main.swift")" ]'
 check "SRWords.all is untouched" '[ "$(git -C "$HERE" show c82aa29:Sources/ScreenRecIslandCore.swift | grep "static let all: \[String\] = \[askTitle")" = "$(grep "static let all: \[String\] = \[askTitle" "$S/ScreenRecIslandCore.swift")" ]'

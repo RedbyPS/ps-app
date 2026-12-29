@@ -1,4 +1,4 @@
-// Am I free then? (V1.57, the developer 13 Nov 2026: "When you're converting a time, check your calendar and the PS app tasks
+// Am I free then? (V1.57, the developer 13 Nov 2026: "When you're converting a time, check your calendar and the Master app tasks
 // as well, and tell you if you're available at that time for, let's say, a one hour meeting; and if you're not
 // available, say what task or what meeting is in the way.")
 //
@@ -6,7 +6,7 @@
 // 2 hours long, is checked against
 // - the meetings: the same calendar copies the Meetings panel reads (Mac Calendar or the linked Google calendar,
 //   and any calendar linked to one Meetings panel), less the meetings taken off the panel and the ones declined;
-// - PS tasks with a time: an open task due at a time ("2026-11-14T15:00", read in your own zone like the Overdue
+// - Master tasks with a time: an open task due at a time ("2026-11-14T15:00", read in your own zone like the Overdue
 //   rule), and an open task with a reminder on it (core/remind.ts task reminders: once on a date, or on the days
 //   picked, at its start time in its own zone). A task counts as TASK_MIN minutes from its time.
 // All day events never make you busy (a holiday or a birthday is not a meeting); they are listed as "That day" so
@@ -98,7 +98,7 @@ export function dueMoment(due: string | null | undefined, tz: string): number | 
 
 export type TaskLike = { id: string; title: string; due?: string | null; done?: boolean; clearedAt?: string | null };
 
-/** The PS tasks with a time that touch [from, to): due at a time, or a reminder on the task (once on its date, or
+/** The Master tasks with a time that touch [from, to): due at a time, or a reminder on the task (once on its date, or
  *  each day picked). tz: your own zone; deviceTz: the zone a reminder with no zone of its own uses. */
 export function taskBlocks(tasks: TaskLike[], reminders: Reminder[], from: number, to: number, tz: string, deviceTz = tz): Busy[] {
   const open = new Map(tasks.filter((t) => t && !t.done && !t.clearedAt).map((t) => [t.id, t]));

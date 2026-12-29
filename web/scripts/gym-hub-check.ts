@@ -1,6 +1,6 @@
 // Live check of G Squad Fitness on the hub (V1.40): node --experimental-strip-types scripts/gym-hub-check.ts
 // Talks ONLY to the hub project (zxhvchchfrkfqxuyorqo), with three fictional members ("Alex", "Sam", "Kit") and
-// fictional workouts. Runs the same code PS runs (src/squad/gymplan.ts: what is shared, sealing, the change only plan,
+// fictional workouts. Runs the same code Master runs (src/squad/gymplan.ts: what is shared, sealing, the change only plan,
 // opening), checks the hub refuses what it must, then everyone leaves, which deletes the test squad and with it every
 // gym row and post. Never touches any vault project. Prints the bytes each act moved (the egress estimate).
 import assert from "node:assert/strict";

@@ -11,10 +11,10 @@
 //    No music app running: "Open Spotify first" (nothing is launched). Each step is one AppleScript
 //    line that only talks to an app that is already running; macOS asks once for Automation
 //    permission, on that first click.
-// 2) Optional, off by default (PS > Settings): when a media command to a browser times out (read only
-//    from mediaremoted's log, one "log stream" on its own queue, only while switched on), PS gives the
+// 2) Optional, off by default (Master > Settings): when a media command to a browser times out (read only
+//    from mediaremoted's log, one "log stream" on its own queue, only while switched on), Master gives the
 //    button back to the music app by itself, once (at most every 10 minutes per browser), the same silent
-//    way as the button, and says so in a short card ("Your AirPods button went to Brave, so PS gave it
+//    way as the button, and says so in a short card ("Your AirPods button went to Brave, so Master gave it
 //    back to Spotify"). Only when that fails does the card carry the button. A browser simply taking
 //    Now Playing (a video the developer is watching) never raises anything.
 // Never: 1Password or Signal (dropped at the first parse, never shown or counted), killing a daemon,
@@ -43,7 +43,7 @@ final class MediaGuard {
   /// The optional card for a press nobody answered. Off unless the developer switches it on.
   private(set) var on = false
   private var testDir: String?
-  private let q = DispatchQueue(label: "PS media guard", qos: .utility)
+  private let q = DispatchQueue(label: "Master media guard", qos: .utility)
   private var proc: Process?
   private var buffer = Data()
   private var lastShown: [String: Date] = [:]
@@ -86,8 +86,8 @@ final class MediaGuard {
     NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { [weak self] _ in self?.q.sync { self?.stopStream() } }
     q.async { self.reapOrphans(); if self.on { self.startStream() } }
   }
-  /// A PS that was replaced without quitting (an update) leaves its "log stream" child behind, now
-  /// owned by launchd. Only PS's own reader of mediaremoted's log is ended here, nothing else.
+  /// A Master that was replaced without quitting (an update) leaves its "log stream" child behind, now
+  /// owned by launchd. Only Master's own reader of mediaremoted's log is ended here, nothing else.
   private func reapOrphans() {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/bin/ps")
@@ -100,7 +100,7 @@ final class MediaGuard {
       guard f.count == 3, let pid = Int32(f[0]), f[1] == "1", f[2].hasPrefix("/usr/bin/log stream --style ndjson"), f[2].contains("process == \"mediaremoted\"") else { continue }
       // Only if that pid still runs /usr/bin/log (SafeSignal checks it right before).
       if SafeSignal.signal(pid, SIGTERM, expected: ["/usr/bin/log"], why: "log reader left behind") {
-        psLog("PS media: ended a log reader left behind by an earlier PS")
+        masterLog("Master media: ended a log reader left behind by an earlier Master")
       }
     }
   }
@@ -129,7 +129,7 @@ final class MediaGuard {
         self.q.asyncAfter(deadline: .now() + 30) { self.startStream() }
       }
     }
-    do { try p.run(); proc = p } catch { psLog("PS media: log stream did not start (\(error.localizedDescription))") }
+    do { try p.run(); proc = p } catch { masterLog("Master media: log stream did not start (\(error.localizedDescription))") }
   }
   private func stopStream() {
     proc?.terminationHandler = nil
@@ -186,13 +186,13 @@ final class MediaGuard {
       lastShown[b.id] = t
       shownCount += 1
       let id = "ma:" + b.name.lowercased()
-      psLog("PS media: \(b.name) did not answer a media command")
+      masterLog("Master media: \(b.name) did not answer a media command")
       // Give the button back by itself first, the same silent way as the button (no sound, no output change).
       DispatchQueue.main.async { [self] in
         let player = MediaGuard.players.first { musicRunning().contains($0.id) }?.name ?? "Spotify"
         reconfigure(auto: true) { [self] _, ok in
           if ok {
-            present(["id": id, "title": "Your AirPods button went to \(b.name), so Vogel gave it back to \(player)"])
+            present(["id": id, "title": "Your AirPods button went to \(b.name), so Master gave it back to \(player)"])
             return
           }
           q.async { [self] in showing.insert(id) }
@@ -220,7 +220,7 @@ final class MediaGuard {
   // ---------- Give AirPods button back to Spotify (once "Reconfigure AirPods Max") ----------
   /// Hands the AirPods button back to the music app (see the top of this file). Off the main thread;
   /// the answer ("Your AirPods button now goes to Spotify", or why not) comes back on the main thread.
-  /// auto: PS doing it by itself after a browser timeout, which never touches the sound output.
+  /// auto: Master doing it by itself after a browser timeout, which never touches the sound output.
   func reconfigure(auto: Bool = false, _ done: @escaping (String, Bool) -> Void) {
     let running = musicRunning()
     q.async { [self] in
@@ -228,7 +228,7 @@ final class MediaGuard {
       // First the sound itself goes to the AirPods, as a lasting pick (macOS's own switch on connect is only
       // temporary and falls back to the speakers, AutoRoute.swift); nil when it was already there.
       let out = auto ? nil : AutoRoute.shared.restoreOutput()
-      func answer(_ s: String, _ ok: Bool) { let t = out.map { "\($0) \(s)" } ?? s; psLog("PS media: reconfigure, \(t)"); DispatchQueue.main.async { done(t, ok) } }
+      func answer(_ s: String, _ ok: Bool) { let t = out.map { "\($0) \(s)" } ?? s; masterLog("Master media: reconfigure, \(t)"); DispatchQueue.main.async { done(t, ok) } }
       // Then the AirPods leave hands-free (call) mode: with the AirPods as the Mac's microphone, any
       // app listening to it holds them there, and then the crown goes to Siri, not to play and pause.
       let mic = AutoRoute.shared.restoreHomeMic()
@@ -237,11 +237,11 @@ final class MediaGuard {
       busy = true
       defer { busy = false }
       guard let state = tell(p.id, "get player state") else {
-        answer("Vogel could not reach \(p.name). If macOS asked, allow Vogel to control \(p.name) in System Settings, Privacy and Security, Automation.", false); return
+        answer("Master could not reach \(p.name). If macOS asked, allow Master to control \(p.name) in System Settings, Privacy and Security, Automation.", false); return
       }
       if state.contains("playing") { answer(toldTo(p.name), true); return }   // playing: it already holds Now Playing, left as it is
       guard let vs = tell(p.id, "get sound volume"), let vol = Int(vs.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-        answer("Vogel could not read \(p.name)'s volume, nothing was changed", false); return
+        answer("Master could not read \(p.name)'s volume, nothing was changed", false); return
       }
       // Silent the whole time: its own volume to 0, play, pause, volume back (the volume always comes back).
       var ok = tell(p.id, "set sound volume to 0") != nil
@@ -350,9 +350,9 @@ extension SelfTest {
                 fake.log = []
                 g.feed(braveFail)
                 later(1.2) {
-                  // A browser timed out: PS gave the button back by itself (silently) and says so, no button on the card.
+                  // A browser timed out: Master gave the button back by itself (silently) and says so, no button on the card.
                   let first = cards.last
-                  r.append(("timeout-gives-it-back-by-itself", cards.count == 1 && (first?["title"] as? String) == "Your AirPods button went to Brave, so Vogel gave it back to Spotify"
+                  r.append(("timeout-gives-it-back-by-itself", cards.count == 1 && (first?["title"] as? String) == "Your AirPods button went to Brave, so Master gave it back to Spotify"
                             && first?["actions"] == nil && fake.log.contains("play") && fake.state == "paused" && fake.volume == 70 && fake.minVolume == 0))
                   snap(Toast.shared.web, "\(dir)/media-card.png") {
                     clock = clock.addingTimeInterval(300); g.feed(braveFail)

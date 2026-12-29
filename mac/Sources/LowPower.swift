@@ -1,6 +1,6 @@
 import AppKit
 
-// Low power mode, the Mac's live copy (PS 1.65, feature "low-power"). The page decides (web/src/core/lowpower.ts) and
+// Low power mode, the Mac's live copy (Master 1.65, feature "low-power"). The page decides (web/src/core/lowpower.ts) and
 // sends its answer; LowPowerCore.swift checks it. This file:
 //  - keeps the answer and tells each Mac feed when it changes (onChange), on the main thread;
 //  - runs timers that really stop while their feed is asleep (every), with one catch up call on wake, staggered
@@ -60,7 +60,7 @@ final class LowPower {
     guard next != state else { return }
     let before = state
     lock.lock(); current = next; lock.unlock()
-    psLog("PS low power: \(next.on ? "on (\(next.why)), \(next.asleep.count) asleep" : "off")")
+    masterLog("Master low power: \(next.on ? "on (\(next.why)), \(next.asleep.count) asleep" : "off")")
     // Before 17 Nov (quality pass): every new answer cancelled the catch ups still waiting, so a second answer inside the stagger
     // (a feed registering, the alarms switch) lost the wake's catch ups for good. Now only falling asleep again drops them.
     let up = ProcessInfo.processInfo.systemUptime

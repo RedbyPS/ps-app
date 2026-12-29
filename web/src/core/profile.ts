@@ -4,7 +4,7 @@
 // follows (channel), whether other people's shared features start on (othersShared), per build feature overrides
 // (features) and the rules that differ per person (rules: the Tab list and the island over 1Password and Signal).
 //
-// Where it comes from: vite.config.ts (the flip) puts the bundled build file into __PS_BUILD__. A build made without
+// Where it comes from: vite.config.ts (the flip) puts the bundled build file into __MASTER_BUILD__. A build made without
 // one (the private tree as in V1.57, the dev server, an open-source.mjs build) has no profile: profile() is null and
 // every rule keeps its per account answer exactly as in V1.57. Never a gsquad default there.
 // Pure: no React, no DOM, so the unit tests (tests/profile.test.ts) load it as it is.
@@ -66,11 +66,11 @@ function cleanChannel(v: unknown): Channel | null {
 type Build = { profile?: unknown; features?: unknown; own?: unknown } | null;
 let testBuild: { b: Build } | null = null;
 
-/** The bundled build file (__PS_BUILD__, written by vite.config.ts), or null when this build has none. */
+/** The bundled build file (__MASTER_BUILD__, written by vite.config.ts), or null when this build has none. */
 export function buildFile(): Build {
   if (testBuild) return testBuild.b;
-  // @ts-ignore: __PS_BUILD__ is defined by vite.config.ts and declared in src/vite-env.d.ts (the flip's files)
-  const b: unknown = typeof __PS_BUILD__ !== "undefined" ? __PS_BUILD__ : null;
+  // @ts-ignore: __MASTER_BUILD__ is defined by vite.config.ts and declared in src/vite-env.d.ts (the flip's files)
+  const b: unknown = typeof __MASTER_BUILD__ !== "undefined" ? __MASTER_BUILD__ : null;
   return b && typeof b === "object" ? (b as Build) : null;
 }
 /** Tests only: pretend this is the bundled build file (null: a build without one). Pass undefined to stop. */
@@ -116,7 +116,7 @@ export function profileRule(rule: Rule, p: Profile | null = profile()): boolean 
   return typeof v === "boolean" ? v : null;
 }
 
-/** A rule's answer for this build. PS 1.71 (the developer, 13 Nov 2026, again 19 Nov: "it's just turned off again"): the Tab
+/** A rule's answer for this build. Master 1.71 (the developer, 13 Nov 2026, again 19 Nov: "it's just turned off again"): the Tab
  *  list and the island over 1Password and Signal are two rules per BUILD, never one shared switch: on in the G Squad
  *  build, off in the developer's own build, whoever is signed in. So the profile decides whenever it says. Before 1.71 it was
  *  ANDed with the per account answer, so the G Squad build signed in with the developer's account was off.

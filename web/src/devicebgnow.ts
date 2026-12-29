@@ -1,4 +1,4 @@
-// Backgrounds per device (PS 1.65, feature "device-backgrounds"): what THIS device knows about itself and whether the
+// Backgrounds per device (Master 1.65, feature "device-backgrounds"): what THIS device knows about itself and whether the
 // feature is on. The rules are in core/devicebg.ts (tested); this only reads the device's own storage and the switch.
 import { feature } from "./core/features";
 import { deviceId, deviceKind, effective, hasPicks, type DevKind } from "./core/devicebg";

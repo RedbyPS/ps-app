@@ -1,7 +1,7 @@
 /* V1.43 No stray highlighting. The developer, 8 Nov 2026: "occasionally I accidentally select a lot of text, highlight a lot
-   of text in the PS app. Stop that and fix it so I can't do that again."
+   of text in the Master app. Stop that and fix it so I can't do that again."
 
-   ONE rule for every screen (the Tab overlay, the website, PS GOS and the mobile web app all load styles.css,
+   ONE rule for every screen (the Tab overlay, the website, Master GOS and the mobile web app all load styles.css,
    which imports this file first): nothing highlights by drag, double click or triple click, so a new screen gets it
    by itself. Text boxes keep selecting as usual. Anything else that people need to copy opts in with the class
    "selectable" (its children follow it). Cmd A outside a text box: src/ui/noselect.ts.

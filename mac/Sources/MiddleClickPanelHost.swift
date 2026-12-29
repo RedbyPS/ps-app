@@ -1,6 +1,6 @@
 import CoreGraphics
 
-// PS 1.90: vendored unchanged from the engine (~/Projects/middle-click 167969a, Sources/PanelHost.swift), renamed.
+// Master 1.90: vendored unchanged from the engine (~/Projects/middle-click 167969a, Sources/PanelHost.swift), renamed.
 
 // A browser window that only holds one of Apple's own panels: its presses pass straight through.
 //

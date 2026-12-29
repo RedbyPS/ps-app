@@ -1,4 +1,4 @@
-// G Squad v3 (PS 1.65, feature "gsquad-v3"): rules for one message bubble. No DOM here, so tests can run them.
+// G Squad v3 (Master 1.65, feature "gsquad-v3"): rules for one message bubble. No DOM here, so tests can run them.
 
 /** Read more, the way a messenger does it: the cut is by characters, not lines. Only text longer than SHOW + BUFFER is cut
  *  (a message just over the line is shown whole, a link that says "Read more" for three words is silly), the cut lands on a

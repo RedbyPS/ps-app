@@ -1,4 +1,4 @@
-/* Posture reminder (PS 1.65). The card is the Annoying 15 min reminder's (remind.css .rm-card), so the pop-up looks the
+/* Posture reminder (Master 1.65). The card is the Annoying 15 min reminder's (remind.css .rm-card), so the pop-up looks the
    same; this file only adds the stick figure's room and the one button. The figure's own CSS comes from core/posturefigure.ts. */
 .pf-card { text-align: center; }
 .pf-card .rm-card-pill { margin: 0 auto; }

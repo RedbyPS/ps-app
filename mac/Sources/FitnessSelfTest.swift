@@ -1,7 +1,7 @@
 import AppKit
 import WebKit
 
-// Self test for PS Fitness (web src/fitness, src/core/fitness.ts). FICTIONAL data only: a 4 day
+// Self test for Master Fitness (web src/fitness, src/core/fitness.ts). FICTIONAL data only: a 4 day
 // program and two weeks of workouts from web tests/fixtures/fitness-selftest.json (made fresh by
 // scripts/fitness-fixture.ts at the start). Each picture is its own hidden web view (alpha 0, parked off
 // screen, never clickable) on ps://app/client/fitview, the test only page that draws Fitness over data the
@@ -73,7 +73,7 @@ extension SelfTest {
       let win = FitTestPanel(contentRect: NSRect(origin: NSPoint(x: -30000, y: -30000), size: s.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
       win.alphaValue = 0; win.ignoresMouseEvents = true; win.isReleasedWhenClosed = false; win.hasShadow = false
       win.animationBehavior = .none   // no open or close animation: macOS drew it small, on screen, for a moment
-      // The same flags as PS's own hidden windows (Reminders.swift): never in Stage Manager, Mission Control or the window cycle.
+      // The same flags as Master's own hidden windows (Reminders.swift): never in Stage Manager, Mission Control or the window cycle.
       win.level = .statusBar; win.hidesOnDeactivate = false; win.becomesKeyOnlyIfNeeded = true
       win.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle, .transient]
       win.contentView = w

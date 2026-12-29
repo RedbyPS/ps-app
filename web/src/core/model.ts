@@ -15,15 +15,15 @@ import type { CrmActivity, CrmAppearance } from "./crmdata";
 
 export type Kind =
   | "meetfire" | "meetdismiss"  // expiring, owner-private occurrence signals (meetingreminders.ts)
-  | "client" | "pprivate" | "todo" | "meeting" | "draft" | "settings" | "reply" | "brief" | "calendar" | "iemail" | "ithread" | "agenda" | "journal" | "quote" | "note" | "daylog" | "screentime" | "stline" | "cstats" | "cpage" | "fup" | "irep" | "msender" | "fprog" | "fwork" | "fit" | "psnote" | "tzperson" | "tzzones" | "tablayout" | "remind" | "fsleep" | "squad" | "squadask" | "squadjoin" | "fact" | "phonelayout" | "phonedev" | "rout" | "wachat" | "srec" | "srkey" | "sqpast" | "bgdev"   // owner private (vault key); bgdev: a device that opened PS, for backgrounds per device (core/devicebg.ts, PS 1.65); sqpast: one G Squad Past boards month, the owner publishes it to the squad (core/squadpast.ts, PS 1.64); srkey: the key that seals uploaded screen recordings, kept in the vault so every device can open them (core/recordings.ts, PS 1.60); srec: one screen recording's small details, never the media (core/recordings.ts, PS 1.60);  f*: Fitness (core/fitness.ts, fsleep: core/sleep.ts, fact: core/activity.ts); psnote: the developer's private release notes (core/privatenotes.ts); tzperson: Time zones people (core/tzpeople.ts); tzzones: your list of clocks (core/tzzones.ts); tablayout: the Tab list's Edit mode places (core/tablayout.ts); remind: the Annoying 15 min reminders and their answers (core/remind.ts); squad: your G Squad keys (core/squadrec.ts); squadask: your request to join a listed squad (core/squaddir.ts, older PS); squadjoin: your automatic join into The G Squad (core/squadauto.ts); phonelayout: a phone kind's own layout (core/phonelayout.ts); phonedev: a phone that opened PS (core/phonedevices.ts); wachat: one WhatsApp conversation per number, owner private (core/whatsapp.ts, PS 1.60); rout: a reply typed in the email panel on its way to a Mac that sends it (core/inlinereply.ts, V1.59)
-  | "linkdev"  // PS 1.89 link: this Mac or phone was last seen syncing (kind, name, time), one tiny record per device, owner private (vault key) (core/linkhealth.ts)
-  | "rcpt"  // A receipt (PS 1.65): one per receipt, owner private (vault key), the photo is a separate sealed file (core/receipts.ts)
-  | "ttime"   // Time spent (PS 1.65): the task clocks now and, one per month, what each finished task really took, owner private (vault key), never sent to the squad (core/timeest.ts)
-  | "mhist"   // Month history (PS 1.65): your own earnings and the leaderboards as you saw them, one record per month, owner private (vault key), never sent to the squad (core/monthhist.ts)
-  | "rwd"   // Rewind (PS 1.64): the private yearly recap history, one record per day and per year, owner private (vault key), never read back before 1 January (core/rewind.ts)
+  | "client" | "pprivate" | "todo" | "meeting" | "draft" | "settings" | "reply" | "brief" | "calendar" | "iemail" | "ithread" | "agenda" | "journal" | "quote" | "note" | "daylog" | "screentime" | "stline" | "cstats" | "cpage" | "fup" | "irep" | "msender" | "fprog" | "fwork" | "fit" | "psnote" | "tzperson" | "tzzones" | "tablayout" | "remind" | "fsleep" | "squad" | "squadask" | "squadjoin" | "fact" | "phonelayout" | "phonedev" | "rout" | "wachat" | "srec" | "srkey" | "sqpast" | "bgdev"   // owner private (vault key); bgdev: a device that opened Master, for backgrounds per device (core/devicebg.ts, Master 1.65); sqpast: one G Squad Past boards month, the owner publishes it to the squad (core/squadpast.ts, Master 1.64); srkey: the key that seals uploaded screen recordings, kept in the vault so every device can open them (core/recordings.ts, Master 1.60); srec: one screen recording's small details, never the media (core/recordings.ts, Master 1.60);  f*: Fitness (core/fitness.ts, fsleep: core/sleep.ts, fact: core/activity.ts); psnote: the developer's private release notes (core/privatenotes.ts); tzperson: Time zones people (core/tzpeople.ts); tzzones: your list of clocks (core/tzzones.ts); tablayout: the Tab list's Edit mode places (core/tablayout.ts); remind: the Annoying 15 min reminders and their answers (core/remind.ts); squad: your G Squad keys (core/squadrec.ts); squadask: your request to join a listed squad (core/squaddir.ts, older Master); squadjoin: your automatic join into The G Squad (core/squadauto.ts); phonelayout: a phone kind's own layout (core/phonelayout.ts); phonedev: a phone that opened Master (core/phonedevices.ts); wachat: one WhatsApp conversation per number, owner private (core/whatsapp.ts, Master 1.60); rout: a reply typed in the email panel on its way to a Mac that sends it (core/inlinereply.ts, V1.59)
+  | "linkdev"  // Master 1.89 link: this Mac or phone was last seen syncing (kind, name, time), one tiny record per device, owner private (vault key) (core/linkhealth.ts)
+  | "rcpt"  // A receipt (Master 1.65): one per receipt, owner private (vault key), the photo is a separate sealed file (core/receipts.ts)
+  | "ttime"   // Time spent (Master 1.65): the task clocks now and, one per month, what each finished task really took, owner private (vault key), never sent to the squad (core/timeest.ts)
+  | "mhist"   // Month history (Master 1.65): your own earnings and the leaderboards as you saw them, one record per month, owner private (vault key), never sent to the squad (core/monthhist.ts)
+  | "rwd"   // Rewind (Master 1.64): the private yearly recap history, one record per day and per year, owner private (vault key), never read back before 1 January (core/rewind.ts)
   | "sdev" | "spair" | "sjob" | "sjobst" | "smsg" | "sfile" | "sack" | "sstat" | "scmd" | "sidx" | "sget" | "sgot" | "sbudget" | "sojob" | "sores"   // Second Computer (core/second.ts), owner private (vault key)
   | "wsmeta" | "project" | "ctask" | "tick" | "update" | "approval"     // shared with one client (workspace key)
-  | "ptpl"    // Clients (PS 1.73): one saved project template, owner private (vault key), core/clientwork.ts ProjectTpl
+  | "ptpl"    // Clients (Master 1.73): one saved project template, owner private (vault key), core/clientwork.ts ProjectTpl
   | "doc";                                                               // a file attached to a project (same scope as the project)
 
 export interface Doc<T = any> {
@@ -152,7 +152,7 @@ export interface ProjectPrivate {
   notes?: string | null;
   history: { date: string; text: string }[];
   activity?: CrmActivity[];       // Private CRM notes, DMs and agreement history
-  checklist?: ChecklistItem[];   // Clients (PS 1.73): the project's checklist, owner only (the client never sees it)
+  checklist?: ChecklistItem[];   // Clients (Master 1.73): the project's checklist, owner only (the client never sees it)
 }
 export interface ChecklistItem { id: string; text: string; done: boolean; at: string | null }
 
@@ -198,7 +198,7 @@ export interface ClientRec {
   // Their login (door button): the link plus three set words. Kept here, in the developer's private records,
   // so he can always look them up again; the client never has to change them.
   portal?: { link: string; words: string; user: string; createdAt: string; expiresAt: string } | null;
-  colour?: string | null;        // Clients (PS 1.73): the tab's colour (#rrggbb); none = one from core/clientwork.ts CLIENT_COLOURS by place
+  colour?: string | null;        // Clients (Master 1.73): the tab's colour (#rrggbb); none = one from core/clientwork.ts CLIENT_COLOURS by place
 }
 
 export interface WsMeta { clientName: string; greetingName?: string | null; ownerName?: string | null } // ownerName: set only by owners other than the developer
@@ -249,7 +249,7 @@ export interface Todo {
   bestStreak?: number;
   done: boolean;
   doneAt?: string | null;
-  /** PS 1.91 r3 (core/timeest.ts Untick): the untick's journal, written with the untick itself: [the completion taken back (its
+  /** Master 1.91 r3 (core/timeest.ts Untick): the untick's journal, written with the untick itself: [the completion taken back (its
    *  doneAt, ms), the untick's own event time (ms)], at most 8, each within 12 hours; Time spent applies it (core/timesave.ts). */
   tu?: [number, number][];
   due?: string | null;
@@ -264,26 +264,26 @@ export interface Todo {
   pushes?: number;               // how many times the date was pushed back
   p1?: boolean;                  // in the Priority 1 group at the top of the Tab list (optional: none is fine), see core/prio.ts
   dailyP1?: true;                // survives an older client clearing p1 during an unrelated daily task edit
-  dailyRank?: true | null;       // PS 1.92: a repeating task given a priority number (P2 and on) on purpose; with its prioGroup it shows in Priorities on its days (core/repeatp1.ts isRepeatRanked)
+  dailyRank?: true | null;       // Master 1.92: a repeating task given a priority number (P2 and on) on purpose; with its prioGroup it shows in Priorities on its days (core/repeatp1.ts isRepeatRanked)
   unranked?: boolean;            // no priority yet: shows no P number and sits below the numbered tasks until dragged among them (core/prio.ts)
-  prioGroup?: string | null;     // PS 1.73: the priority level it shares with its neighbours (core/prio.ts levelTag): numbered tasks next to each other with the same tag show one P number in one box
+  prioGroup?: string | null;     // Master 1.73: the priority level it shares with its neighbours (core/prio.ts levelTag): numbered tasks next to each other with the same tag show one P number in one box
   subtasks?: Subtask[];          // mini tasks under it, in order (the developer, 24 Oct 2026), see core/subtasks.ts
   example?: boolean;             // one of the made up example tasks a new account starts with (core/examples.ts): "Delete all example tasks" removes it
   group?: string | null;         // in one of the developer's task groups (settings.tmGroups) instead of Priorities or Every day (the developer, 29 Oct 2026), see core/groups.ts
   sqOff?: boolean;               // G Squad (V1.40): Not shared, the squad never gets a copy (core/squadshare.ts)
   sqOn?: boolean;                // G Squad (V1.43): Share with G Squad, the only way a task is shared (needs the Tasks switch on too)
-  p1At?: string | null;          // G Squad Priority 1 (PS 1.63): when it became Priority 1 (ISO), the 24 hour clock starts here; set by core/squadp1.ts p1Stamps, cleared when it leaves P1
-  p1Since?: string | null;       // PS 1.73: your own Priority 1 clock (ISO), set whether or not P1 is shared with a squad (core/duealerts.ts p1OwnStamps); never leaves this vault. The P1 alarm and the P1 timer use p1At first, then this
+  p1At?: string | null;          // G Squad Priority 1 (Master 1.63): when it became Priority 1 (ISO), the 24 hour clock starts here; set by core/squadp1.ts p1Stamps, cleared when it leaves P1
+  p1Since?: string | null;       // Master 1.73: your own Priority 1 clock (ISO), set whether or not P1 is shared with a squad (core/duealerts.ts p1OwnStamps); never leaves this vault. The P1 alarm and the P1 timer use p1At first, then this
   sqAnon?: boolean | null;       // G Squad: true = the squad sees "Client task", false = the real title; unset = not asked yet (core/squadanon.ts)
   ai?: boolean;                  // Task API: an AI on this Mac added it (the small AI marker, kept wherever it goes), core/aiinbox.ts
-  widgetReq?: string;            // PS 1.91: the Claude widget's "Add to AI Inbox" request id and title stamp ("<id>:<16 hex>"), saved with the task in the same write, so a retry never adds it twice (core/widgetconn.ts)
+  widgetReq?: string;            // Master 1.91: the Claude widget's "Add to AI Inbox" request id and title stamp ("<id>:<16 hex>"), saved with the task in the same write, so a retry never adds it twice (core/widgetconn.ts)
   aiInbox?: boolean;             // Task API: still in the AI Inbox (Dimension X), on no list yet; moving it anywhere clears it
-  est?: number | null;           // Time estimate (PS 1.65, core/timeest.ts): minutes, 1 to 1440; none = no estimate
-  estBy?: "past" | "off" | null; // past: the estimate came from the past times of tasks with this name ("Usually takes about"), not typed or picked; off (PS 1.77): No time set picked, so PS never learns one for it
-  checkEvery?: number | null;    // PS 1.77 island check-ins on this task (core/islandprogress.ts): minutes, 0 = none on this task, none = the Settings interval
-  doOn?: string | null;          // Clients (PS 1.73): a one day task stays out of the list until this day starts at the day end (core/clientwork.ts)
-  sentTo?: string | null;        // PS 1.90 Send to (core/sendto.ts): the day the task was sent to. While it equals `due` the task waits for that day even with "Hide tasks until their day" off (core/scheduled.ts sentMarked); any other date makes it inert and the next edit clears it (tidySent)
-  deadline?: import("./clientwork").Deadline | null;   // Clients (PS 1.73): when it is due, maybe a calendar call; apart from `due` so overdue and pushes keep their meaning
+  est?: number | null;           // Time estimate (Master 1.65, core/timeest.ts): minutes, 1 to 1440; none = no estimate
+  estBy?: "past" | "off" | null; // past: the estimate came from the past times of tasks with this name ("Usually takes about"), not typed or picked; off (Master 1.77): No time set picked, so Master never learns one for it
+  checkEvery?: number | null;    // Master 1.77 island check-ins on this task (core/islandprogress.ts): minutes, 0 = none on this task, none = the Settings interval
+  doOn?: string | null;          // Clients (Master 1.73): a one day task stays out of the list until this day starts at the day end (core/clientwork.ts)
+  sentTo?: string | null;        // Master 1.90 Send to (core/sendto.ts): the day the task was sent to. While it equals `due` the task waits for that day even with "Hide tasks until their day" off (core/scheduled.ts sentMarked); any other date makes it inert and the next edit clears it (tidySent)
+  deadline?: import("./clientwork").Deadline | null;   // Clients (Master 1.73): when it is due, maybe a calendar call; apart from `due` so overdue and pushes keep their meaning
 }
 
 export interface Meeting {
@@ -381,7 +381,7 @@ export interface Reply {
   seenAt?: string | null;        // the email (its date) whose pop-up card the developer dismissed; a newer one shows a card again
   remindAt?: string | null;      // "Remind me in": the card stays away until then (core/mailcards.ts)
   remindFor?: string | null;     // the email (its date) that remind was set on; a newer one shows the card at once
-  // PS 1.89 human or automated (core/mailkind.ts): the newest email's header marks, and the Mac's result for that email.
+  // Master 1.89 human or automated (core/mailkind.ts): the newest email's header marks, and the Mac's result for that email.
   hints?: import("./mailkind").MailHints | null;   // Auto-Submitted, Precedence, List-Unsubscribe, X-Autoreply: marks only, never a header's text
   hintsFor?: string;                               // the email those marks are for (its lastKey)
   kind?: import("./mailkind").MailKind;            // "human" or "auto", as the Mac decided
@@ -409,7 +409,7 @@ export interface LeadCardState { since: string; seen?: Record<string, string>; r
 
 export interface ChatDone {
   id: string; chat: string; at: string; seen?: boolean; remindAt?: string; tool?: AiTool;
-  /** V1.57: the person's last real prompt in that chat (PS on the Mac reads it from a Claude Code transcript). The same
+  /** V1.57: the person's last real prompt in that chat (Master on the Mac reads it from a Claude Code transcript). The same
    *  chat ending another turn with the same prompt is the same finish: no new card (core/chatdone.ts sameFinish). */
   turn?: string;
   /** V1.57: the newest finish of this chat that was folded into this card (a repeat within CHAT_DONE.repeat). */
@@ -423,7 +423,7 @@ export interface AiMsg {
   id: string; from: string; text: string; detail?: string;
   /** The chat it came from, as the AI tool names it (Claude Code's session id): its plain finished card is then not shown. */
   chat?: string;
-  /** PS 1.74: the task the card's Mark done ticks (kept only while the Task API's "Tick tasks done" switch was on). */
+  /** Master 1.74: the task the card's Mark done ticks (kept only while the Task API's "Tick tasks done" switch was on). */
   task?: string;
   at: string; seen?: boolean; remindAt?: string;
 }
@@ -437,29 +437,29 @@ export interface Settings {
   [key: `smartView-${string}`]: unknown; // One encrypted field per pin, validated by savedViews.
   crmAppearance?: Partial<CrmAppearance>;
   squadShare?: import("./squadshare").ShareOpts;   // G Squad (V1.40): what you share, one switch per piece (missing = on, except Tasks: missing = off since V1.43)
-  receipts?: boolean;   // Settings, "Receipts and Purchases": false = off (core/receipts.ts receiptsOn; missing = on, PS 1.65)
+  receipts?: boolean;   // Settings, "Receipts and Purchases": false = off (core/receipts.ts receiptsOn; missing = on, Master 1.65)
   receiptCur?: string;   // the currency a new receipt starts with (missing = GEL)
-  rewind?: import("./rewind").RwPrefs;   // Settings, Privacy and sharing, "Rewind (yearly recap)": missing = on; since = nothing before it is collected (core/rewind.ts, src/rewind.ts, PS 1.64)
+  rewind?: import("./rewind").RwPrefs;   // Settings, Privacy and sharing, "Rewind (yearly recap)": missing = on; since = nothing before it is collected (core/rewind.ts, src/rewind.ts, Master 1.64)
   squadMoney?: import("./squadboard").SquadMoney;   // G Squad Leaderboard (V1.40): your monthly money answers, their time zone and snooze (core/squadboard.ts)
-  squadP1Show?: boolean;         // G Squad Priority 1 (PS 1.63): show the squad's Priority 1 tasks in the Tab list's side panel (missing = on)
-  squadNotify?: boolean;         // G Squad message notifications (PS 1.60, core/squadnotify.ts): pop up card with Reply (missing = on)
+  squadP1Show?: boolean;         // G Squad Priority 1 (Master 1.63): show the squad's Priority 1 tasks in the Tab list's side panel (missing = on)
+  squadNotify?: boolean;         // G Squad message notifications (Master 1.60, core/squadnotify.ts): pop up card with Reply (missing = on)
   squadNotifySound?: boolean;    // the sound with that card (missing = on)
-  squadNoteIsland?: boolean;     // PS 1.63: on the Mac the message comes out of the Dynamic Island (core/squadnotify.ts noteIsland, missing = on)
+  squadNoteIsland?: boolean;     // Master 1.63: on the Mac the message comes out of the Dynamic Island (core/squadnotify.ts noteIsland, missing = on)
   squadNoteSeen?: string;        // dismissed or replied up to this message time (ISO): the other devices drop their cards too
   squadChatSound?: boolean;      // G Squad chat (V1.40): a short sound for new messages, Mac only (missing = off, the developer)
   radar?: { handled?: Record<string, string>; snoozed?: Record<string, string> };   // Follow-up Radar marks (core/radar.ts)
   ownerName: string;
   updateEvery?: number;            // minutes between looks for a new version: 5, 10, 15 or 30, 0 = Off (no automatic looks), missing = 5 (V1.54, core/updateevery.ts)
-  squadAutoJoin?: boolean;         // Settings, G Squad, "Join The G Squad automatically": false = PS never joins by itself (open source build; missing = on)
-  taskHistory?: boolean;           // Settings, Privacy and sharing, "Fuller task history": false = no new missed, added, deleted or Dimension X notes in the day log, and the Map hides them (core/taskhist.ts; missing = on, PS 1.65)
-  psPresence?: boolean;            // Settings, Privacy and sharing, "Tell the website PS app is open": false = no ps-presence channel (src/ps.ts; missing = on)
+  squadAutoJoin?: boolean;         // Settings, G Squad, "Join The G Squad automatically": false = Master never joins by itself (open source build; missing = on)
+  taskHistory?: boolean;           // Settings, Privacy and sharing, "Fuller task history": false = no new missed, added, deleted or Dimension X notes in the day log, and the Map hides them (core/taskhist.ts; missing = on, Master 1.65)
+  psPresence?: boolean;            // Settings, Privacy and sharing, "Tell the website Master app is open": false = no ps-presence channel (src/master.ts; missing = on)
   tipsShow?: boolean;              // Settings, About and updates, "Show first use tips": false = no tip cards (views/Tips.tsx; missing = on)
   replyInPanel?: boolean;          // Settings, Notifications, "Reply in the email panel" (V1.59, core/inlinereply.ts; missing = on)
-  assistant?: { on?: boolean; pop?: boolean };   // Settings, Settings assistant (PS 1.65, core/assist.ts): the bot on (missing = on) and pop out when Settings opens (missing = on)
-  intel?: { on?: boolean };      // PS 1.91 Vogel Intelligence (core/intelrec.ts, core/intel.ts): Settings, Your list, Next task suggestions. Missing = on (the developer, 17 Dec 2026); only { on: false } is off
-  timeEst?: Partial<import("./timeest").TePrefs>;   // Settings, Your list (PS 1.65, core/timeest.ts): Time estimates, Time spent, Too much planned (each missing = on) and the working hours (missing = 09:00 to 17:00)
+  assistant?: { on?: boolean; pop?: boolean };   // The Settings assistant's two switches (Master 1.65). The bot is gone (23 Dec 2026); the saved value stays, only `on: false` still keeps the Connect offer away (core/assist.ts offerAllowed)
+  intel?: { on?: boolean };      // Master 1.91 Master Intelligence (core/intelrec.ts, core/intel.ts): Settings, Your list, Next task suggestions. Missing = on (the developer, 17 Dec 2026); only { on: false } is off
+  timeEst?: Partial<import("./timeest").TePrefs>;   // Settings, Your list (Master 1.65, core/timeest.ts): Time estimates, Time spent, Too much planned (each missing = on) and the working hours (missing = 09:00 to 17:00)
   estWarnDay?: string | null;      // the day ("YYYY-MM-DD") the "You've planned 9 h with 5 h free" line was closed, used or went by itself, so it never comes twice that day
-  chkRemind?: { on: boolean; every: number; sound: boolean };   // Settings, Checklist Reminder (PS 1.65, core/chkremind.ts): on (missing = on), minutes between pop-ups (30 to 720, missing = 120), a soft chime (missing = on)
+  chkRemind?: { on: boolean; every: number; sound: boolean };   // Settings, Checklist Reminder (Master 1.65, core/chkremind.ts): on (missing = on), minutes between pop-ups (30 to 720, missing = 120), a soft chime (missing = on)
   swipeInvert?: boolean;           // Settings, Controls, "Invert swipe" (V1.57): true flips every page swipe (core/lists.ts swipeSign; missing = off)
   autoLockMin: number;
   autoReset: "off" | "midnight";   // "midnight" = the automatic Reset is on, at autoResetAt (the name stays for older builds)
@@ -490,39 +490,40 @@ export interface Settings {
   tgBot?: import("./tgbot").TgBotPrefs;   // Add Telegram Bot (V1.47, core/tgbot.ts): the start word and the linked chat, never the bot's key
   mailRules?: import("./mailrules").MailRules;   // Gmail: Always notify me and Muted, beside client emails (core/mailrules.ts)
   mailCardsSince?: string | null;  // client email cards that stay until dismissed: only mail newer than this (set once)
-  wa?: import("./whatsapp").WaPrefs;   // WhatsApp settings: on, notify, sound, mark as read, muted and always lists (core/whatsapp.ts, PS 1.60)
-  mailReply?: import("./mailreply").MailReplyPrefs;   // Reply from PS: signatures and saved responses (core/mailreply.ts, V1.44)
-  leadCards?: LeadCardState;      // Instantly reply cards in PS: when they started, dismissed and reminded (core/leadcards.ts)
-  // PS 1.89 human or automated (core/mailkind.ts): "This is a person" per sender and the Mac's results for Instantly replies.
+  wa?: import("./whatsapp").WaPrefs;   // WhatsApp settings: on, notify, sound, mark as read, muted and always lists (core/whatsapp.ts, Master 1.60)
+  mailReply?: import("./mailreply").MailReplyPrefs;   // Reply from Master: signatures and saved responses (core/mailreply.ts, V1.44)
+  leadCards?: LeadCardState;      // Instantly reply cards in Master: when they started, dismissed and reminded (core/leadcards.ts)
+  // Master 1.89 human or automated (core/mailkind.ts): "This is a person" per sender and the Mac's results for Instantly replies.
   mailKind?: import("./mailkind").MailKindState;
   mailKindOff?: boolean;          // Settings, "Sort automated emails" switched off (missing = on)
   mailKindCloud?: boolean;        // Settings, "Let Claude or Codex check emails" (missing = on; a client's email never goes to one)
   chatFade?: number;               // V1.55: seconds an AI chat card stays before it goes by itself (core/chatdone.ts chatFade: 10 unless set, 0 = it stays)
   chatDone?: ChatDone[];           // Claude Code chats that just finished a turn (core/chatdone.ts): a card each until dismissed
   aiMsgs?: AiMsg[];                // V1.58: messages AIs sent to the island (core/aimessage.ts): a card each until dismissed
-  widgetConn?: unknown;            // PS 1.91: the Claude widget connector's settings (core/widgetconn.ts cleanWidgetConf): off, nothing chosen, unless set
-  widgetLedger?: unknown;          // PS 1.91: request ids the widget's "Add to AI Inbox" already used (core/widgetconn.ts), 7 days
+  widgetConn?: unknown;            // Master 1.91: the Claude widget connector's settings (core/widgetconn.ts cleanWidgetConf): off, nothing chosen, unless set
+  widgetLedger?: unknown;          // Master 1.91: request ids the widget's "Add to AI Inbox" already used (core/widgetconn.ts), 7 days
   aiNotes?: AiNotes;               // V1.58: AI messages (default), plain finished cards only, or neither (core/aimessage.ts)
   meetAlerts?: { booked: boolean; msg: boolean; soon: boolean; privacy: boolean; sBooked: boolean; sMsg: boolean; sSoon: boolean;
-    notes?: boolean; notesAfter?: number; notesSnooze?: number[]; notesBlur?: boolean };  // PS meeting alert cards (gear menu)
+    notes?: boolean; notesAfter?: number; notesSnooze?: number[]; notesBlur?: boolean };  // Master meeting alert cards (gear menu)
   tmInboxMinAt?: string | null;  // when the developer last minimized the New tasks pop-up; newer suggestions open it big again
   tmWorkStyle?: string;          // the Working on look (core/looks.ts WORK_STYLES), default "white"
-  gosLayout?: "compact" | "cards" | "focus" | "simple";   // PS GOS only: how the phone draws the list (src/gos/layout.ts), picked in the phone settings
+  gosLayout?: "compact" | "cards" | "focus" | "simple";   // Master GOS only: how the phone draws the list (src/gos/layout.ts), picked in the phone settings
   tmP1Style?: string;            // the look of the Priority 1 group's outline (core/prio.ts P1_DESIGNS), default red glisten
   p1Color?: string | null;       // one colour for every Priority 1 task, "#rrggbb" (core/prio.ts p1Tones, the developer 2 Nov 2026). Unset = the look as before
-  dueP1Timing?: "24h" | "dayend";   // PS 1.90 (core/duealerts.ts p1TimingOf): when the Priority 1 alarm rings. Unset = "24h" for the developer's account, "dayend" (as before) for everyone else
-  dueP1Lead?: number;            // PS 1.90: minutes before a Priority 1 task's 24 hours run out that it rings, "24h" timing only (unset = core/duealerts.ts p1LeadOf, 50 suggested)
-  tmLvLook?: Record<string, { style?: string; color?: string | null; bubble?: boolean }>;   // PS 1.73: the look of each Priority 2, 3... group box, keyed by level (core/prio.ts lvLook). Unset = plain: no glow, no effects
+  dueP1Timing?: "24h" | "dayend";   // Master 1.90 (core/duealerts.ts p1TimingOf): when the Priority 1 alarm rings. Unset = "24h" for the developer's account, "dayend" (as before) for everyone else
+  dueP1Lead?: number;            // Master 1.90: minutes before a Priority 1 task's 24 hours run out that it rings, "24h" timing only (unset = core/duealerts.ts p1LeadOf, 50 suggested)
+  tmLvLook?: Record<string, { style?: string; color?: string | null; bubble?: boolean }>;   // Master 1.73: the look of each Priority 2, 3... group box, keyed by level (core/prio.ts lvLook). Unset = plain: no glow, no effects
   tmBg?: string;                 // the screen wide background behind the Tab list (core/prio.ts BG_DESIGNS), default none
   tmBgIntensity?: number;        // lightning backgrounds: how bright and branchy (0 to 100, default 60)
   tmBgFrequency?: number;        // lightning backgrounds: how often (0 to 100, default 40)
   tmBgSound?: boolean;           // thunder and crackle with the lightning (default off)
   tmBgVolume?: number;           // their volume (0 to 100, default 40)
   tmBgVideoBright?: number;      // The developer's own background video: how bright (0 to 100, default 100), core/bgbright.ts
-  tmBgPhone?: string | null;     // the phone's own background (PS GOS and the iPhone web app); unset or null = Same as my Mac (tmBg), core/bgcrop.ts
-  tmBgDev?: Record<string, { b: string | null; t: number }>;   // a background for each device (device id -> pick; null = removed), PS 1.65, core/devicebg.ts. A device with no pick shows tmBg as before
+  tmBgPhone?: string | null;     // the phone's own background (Master GOS and the iPhone web app); unset or null = Same as my Mac (tmBg), core/bgcrop.ts
+  tmBgDev?: Record<string, { b: string | null; t: number }>;   // a background for each device (device id -> pick; null = removed), Master 1.65, core/devicebg.ts. A device with no pick shows tmBg as before
+  designs?: Record<string, { v: "new" | "old"; t: number }>;   // which design each kind of device shows ("mac", "gos", "ios"), core/designs.ts. The device's own switch is what it starts with
   tmBgCrop?: Record<string, BgCrop>;   // how each background fits a phone (Fill or Fit, focus point, zoom, bars), core/bgcrop.ts
-  // PS 1.80 panel colours and videos (core/panellook.ts): each panel's look on the Mac and on phones, and the main background
+  // Master 1.80 panel colours and videos (core/panellook.ts): each panel's look on the Mac and on phones, and the main background
   // video's trim and crop on the Mac and its trim on phones. Unset = as before.
   tmPanelLook?: Record<string, Record<string, unknown>> | null;
   tmPanelLookPhone?: Record<string, Record<string, unknown>> | null;
@@ -531,12 +532,12 @@ export interface Settings {
   tmRain?: string;               // rain over the Tab list (core/rain.ts RAIN_KINDS): off (default), drizzle, steady, windy, storm, glass (V1.40)
   tmRainAmount?: number;         // how much rain falls, 0 to 100 (default 50)
   tmTrail?: TrailPrefs;          // the Mouse trail over the tasks (core/trail.ts, V1.43): the effect, Burst on click, each effect's colour, size, intensity. Unset = Glow
-  tmSubOpen?: string[];          // tasks whose mini tasks are shown expanded (PS and the website), see core/subtasks.ts
+  tmSubOpen?: string[];          // tasks whose mini tasks are shown expanded (Master and the website), see core/subtasks.ts
   tmDailyFirst?: boolean;        // the Tab list: "Every day" dragged above the main tasks (the developer, 23 Oct 2026). Default below
-  island?: { mode: "notch" | "pill" | "off"; idle: "next" | "none"; pill?: PillLook; notch?: NotchLook; hide?: number; cards?: boolean; top?: string[]; progress?: { on?: boolean | null; every?: number; look?: string } };   // hide: seconds a click on the grab line hides it (V1.40, 60 unless set); cards: the Mac's notification cards come out of the island (V1.55, on unless false)| "pill" | "off"; idle: "next" | "none"; pill?: PillLook; notch?: NotchLook };   // pill, notch: their looks (core/islandlook.ts)   // PS Dynamic Island (core/island.ts): around the notch, a pill below it, or off; what shows when nothing is in progress
+  island?: { mode: "notch" | "pill" | "off"; idle: "next" | "none"; pill?: PillLook; notch?: NotchLook; hide?: number; cards?: boolean; top?: string[]; progress?: { on?: boolean | null; every?: number; look?: string } };   // hide: seconds a click on the grab line hides it (V1.40, 60 unless set); cards: the Mac's notification cards come out of the island (V1.55, on unless false)| "pill" | "off"; idle: "next" | "none"; pill?: PillLook; notch?: NotchLook };   // pill, notch: their looks (core/islandlook.ts)   // Master Dynamic Island (core/island.ts): around the notch, a pill below it, or off; what shows when nothing is in progress
   pomodoro?: Partial<import("./pomodoro").PomoPrefs>;   // Pomodoro (core/pomodoro.ts, V1.58): the button on or off, work and break lengths, sessions before a long break, auto start, sound, time left on the island
   pomoRun?: import("./pomodoro").PomoRun | null;         // the Pomodoro running now, by wall clock end times (survives a restart, sleep and a lock); null when stopped
-  posture?: Partial<import("./posture").PosturePrefs>;   // Posture Reminder (core/posture.ts, PS 1.65): on, how often, from and to times (missing = on, every 45 minutes, 09:00 to 18:00)
+  posture?: Partial<import("./posture").PosturePrefs>;   // Posture Reminder (core/posture.ts, Master 1.65): on, how often, from and to times (missing = on, every 45 minutes, 09:00 to 18:00)
   standup?: Partial<import("./standup").StandPrefs>;   // Stand-up reminders (core/standup.ts, V1.58): on, how often, how long, sound, active hours
   meetBubble?: Partial<import("./meetbubble").MeetBubblePrefs>;   // the next meeting bubble on the island (core/meetbubble.ts, V1.58): on, minutes before
   meetingIdleMinutes?: number;
@@ -548,27 +549,27 @@ export interface Settings {
   routineBlocks?: import("./routines").RoutineBlocks;
   mapTimeBlocks?: import("./routines").RoutineBlocks;
   productivity?: import("./productivity").ProductivityChoices;
-  productivitySet?: import("./productivity").ProductivityStamps;   // PS 1.87: which build recorded each choice (core/productivity.ts)
+  productivitySet?: import("./productivity").ProductivityStamps;   // Master 1.87: which build recorded each choice (core/productivity.ts)
   routineLessons?: import("./routines").RoutineLessons;
   routineWidgetColour?: string | null;
   routineWidgetEffect?: import("./routineappearance").RoutineWidgetEffect;
-  routineWidgetText?: string | null;   // PS 1.87: the Routines widget's text colour (null: the theme's)
-  routineWidgetBolt?: string;          // PS 1.87: the Routines widget's lightning colour
-  lookFx?: Record<string, unknown>;    // PS 1.87: saved colours and the island's text colour and effect (core/lookfx.ts), kept as stored
+  routineWidgetText?: string | null;   // Master 1.87: the Routines widget's text colour (null: the theme's)
+  routineWidgetBolt?: string;          // Master 1.87: the Routines widget's lightning colour
+  lookFx?: Record<string, unknown>;    // Master 1.87: saved colours and the island's text colour and effect (core/lookfx.ts), kept as stored
   pomoIntro?: boolean;           // the first Pomodoro card (it recommends the Dynamic Island) was answered
-  welcomeBack?: Partial<import("./welcomeback").WelcomePrefs>;   // Welcome back on the Mac island after being away (core/welcomeback.ts, PS 1.60): on, minutes
-  workoutMac?: Partial<import("./workoutsummary").SummaryPrefs>;   // Workout summary on the Mac after a workout on the phone (core/workoutsummary.ts, PS 1.60): on
-  postureAsk?: boolean;          // PS 1.65: the first posture pop-up's question ("Do you want to turn the posture reminder off?") was seen; asked once per person
-  afkAsk?: boolean;              // PS 1.66: the AFK timer's question ("Do you want to turn the AFK timer off?") was answered; asked once per person
+  welcomeBack?: Partial<import("./welcomeback").WelcomePrefs>;   // Welcome back on the Mac island after being away (core/welcomeback.ts, Master 1.60): on, minutes
+  workoutMac?: Partial<import("./workoutsummary").SummaryPrefs>;   // Workout summary on the Mac after a workout on the phone (core/workoutsummary.ts, Master 1.60): on
+  postureAsk?: boolean;          // Master 1.65: the first posture pop-up's question ("Do you want to turn the posture reminder off?") was seen; asked once per person
+  afkAsk?: boolean;              // Master 1.66: the AFK timer's question ("Do you want to turn the AFK timer off?") was answered; asked once per person
   standAsk?: boolean;            // V1.59: the first stand-up's question ("Do you want to turn stand-up reminders off?") was seen; asked once per person
-  countdown?: Partial<import("./daycount").CdPrefs>;   // PS 1.70 the day countdown (core/daycount.ts): Settings, Countdown text; only what differs from the defaults
-  islandClock?: Record<string, unknown>;              // PS 1.80 the island's timer or stopwatch: design, on, its spot off the island, check-ins through DND (core/islandclock.ts; unknown fields carried)
-  cdAns?: import("./daycount").CdAns;                  // PS 1.70 the countdown's answers: End day now? (Yes or 15 more mins) and the last reminder acknowledged, so every device clears its card
-  bedLog?: import("./bedcheck").BedLog;               // PS 1.87 the bedtime check-in: per end of day, when it was ended, its snoozes and whether the check-in showed (core/bedcheck.ts)
-  dndIsland?: { show?: boolean; answer?: "seen" | "yes" | "no" | "closed" | "settings"; [k: string]: unknown };   // PS 1.80 the moon on the island (core/dndisland.ts): on unless No; its own top level key
-  dnd?: Dnd;                     // PS Do Not Disturb (core/dnd.ts, the developer 30 Oct 2026): the moon top right of the Tab list; muted cards are held, never lost
+  countdown?: Partial<import("./daycount").CdPrefs>;   // Master 1.70 the day countdown (core/daycount.ts): Settings, Countdown text; only what differs from the defaults
+  islandClock?: Record<string, unknown>;              // Master 1.80 the island's timer or stopwatch: design, on, its spot off the island, check-ins through DND (core/islandclock.ts; unknown fields carried)
+  cdAns?: import("./daycount").CdAns;                  // Master 1.70 the countdown's answers: End day now? (Yes or 15 more mins) and the last reminder acknowledged, so every device clears its card
+  bedLog?: import("./bedcheck").BedLog;               // Master 1.87 the bedtime check-in: per end of day, when it was ended, its snoozes and whether the check-in showed (core/bedcheck.ts)
+  dndIsland?: { show?: boolean; answer?: "seen" | "yes" | "no" | "closed" | "settings"; [k: string]: unknown };   // Master 1.80 the moon on the island (core/dndisland.ts): on unless No; its own top level key
+  dnd?: Dnd;                     // Master Do Not Disturb (core/dnd.ts, the developer 30 Oct 2026): the moon top right of the Tab list; muted cards are held, never lost
   calChoices?: import("./calpick").CalChoices;   // which of the Mac's calendars are Show only or Off (core/calpick.ts, 15 Nov 2026); unlisted = Meetings
-  meetHidden?: MeetHide[];       // meetings the developer took off the Meetings panel (core/meethide.ts, the developer 2 Nov 2026): PS only, his calendar is never touched
+  meetHidden?: MeetHide[];       // meetings the developer took off the Meetings panel (core/meethide.ts, the developer 2 Nov 2026): Master only, his calendar is never touched
   sentry?: import("./sentry").SentryPrefs;   // Sentry mode (core/sentry.ts, V1.48): screen dim or off, stop at low battery, lid closed, the warning seen
   sleepMode?: SleepModePrefs;    // Sleep mode (core/sleepmode.ts, V1.40): the button, alarms, counts only or full details, the panel, asking to log
   gym?: GymPrefs;                // the gym reminder (core/gym.ts): time, days, on/off, set in Fitness settings. Default every day at 08:00
@@ -577,7 +578,7 @@ export interface Settings {
   newBadgeMin?: number;          // how long a task shows NEW, minutes (5 to 240, default 30)
   newGone?: Record<string, number>;   // badges the developer clicked away: task id to its created time in seconds (pruned after 240 minutes)
   tmTickMode?: "completed" | "vanish";   // To do list behaviour (core/completed.ts, V1.34): a ticked one-off moves to Completed (default) or just leaves the list
-  tmAudio?: import("./audiomode").AudioPrefs;   // Headphones mode (core/audiomode.ts, V1.40 to 1.64), no longer used: PS 1.65 Audio priority keeps its order on each Mac (Sources/AudioPriority.swift, moved over from that Mac's copy). Kept so an older PS still reads it
+  tmAudio?: import("./audiomode").AudioPrefs;   // Headphones mode (core/audiomode.ts, V1.40 to 1.64), no longer used: Master 1.65 Audio priority keeps its order on each Mac (Sources/AudioPriority.swift, moved over from that Mac's copy). Kept so an older Master still reads it
   tmShowDone?: boolean;          // the Completed section at the bottom of the Tab list: false hides it. Default shown
   tmTickSound?: "classic" | "pop" | "sparkle" | "marimba" | "rise" | "bell" | "off";   // the sound a tick makes (core/ticksound.ts, V1.34). Default classic
   tmAddColor?: string | null;    // the Add task button's colour, #rrggbb (core/addbutton.ts, V1.34). Unset = Mint
@@ -585,15 +586,15 @@ export interface Settings {
   tmAddAnim?: "spin" | "pop" | "bounce" | "pulse" | "none";   // its click animation. Default spin (a 360)
   tmOverdue?: import("./overduelook").OverdueLook | null;   // the Overdue card: background and text colour (#rrggbb or null) and an effect (core/overduelook.ts, V1.44). Unset = as before
   tmTypedPrio?: boolean;         // P1, P2 or P3 typed in a new task sets its priority (core/typedprio.ts, V1.40). false = off. Default on
-  tmNlRemind?: boolean;          // PS 1.65 dates in plain words (core/nldates.ts): a typed time ("tomorrow 9am") also puts a reminder on the task. false = off. Default on
+  tmNlRemind?: boolean;          // Master 1.65 dates in plain words (core/nldates.ts): a typed time ("tomorrow 9am") also puts a reminder on the task. false = off. Default on
   noteLook?: import("./notelook").NoteLookPrefs | null;   // notification cards per kind: colour, sound on, which sound (core/notelook.ts, V1.36). Unset = as before
   tmDoneKeep?: "today" | "7d" | "30d";   // how long Completed keeps ticks: since the start of today in the developer's zone (default), 7 or 30 days
-  privateMode?: boolean;         // PS (V1.57: every Mac pop up is a small pill with no sound, ps-mac PrivateCore.swift): notification cards hide names and words (the mask on the Meetings panel, or Yes to "Start private mode?"), until the developer turns it off (the developer, 29 Oct 2026)
-  privateAt?: string | null;    // PS 1.68: when private mode last came on (ISO), so it ends with the meeting (core/privateends.ts)
+  privateMode?: boolean;         // Master (V1.57: every Mac pop up is a small pill with no sound, ps-mac PrivateCore.swift): notification cards hide names and words (the mask on the Meetings panel, or Yes to "Start private mode?"), until the developer turns it off (the developer, 29 Oct 2026)
+  privateAt?: string | null;    // Master 1.68: when private mode last came on (ISO), so it ends with the meeting (core/privateends.ts)
   tmSecOrder?: string[];         // the Tab list's sections top to bottom: "p1", "prio", "daily" and "g:<group id>" (the developer, 29 Oct 2026), see core/groups.ts
   tmGroups?: TaskGroup[];        // The developer's own task groups in the Tab list, made by dragging Cmd-selected tasks out (the developer, 29 Oct 2026)
   tmPages?: import("./lists").ListPage[];   // V1.55: the developer's extra to-do lists, each a page of sections he swipes to (core/lists.ts). Unset = the main list only
-  tmPagesGone?: string[];        // PS 1.71: pages the person deleted (newest last, core/keepunknown.ts), so a lost page brought back is never one of them
+  tmPagesGone?: string[];        // Master 1.71: pages the person deleted (newest last, core/keepunknown.ts), so a lost page brought back is never one of them
   tmPageOrder?: string[];        // V1.55: the pages left to right, "main" among them (lists on both sides of home), core/lists.ts
   tmNames?: import("./lists").ListNames;    // V1.55: the main list's and the built-in sections' own names (Priorities and the rest). Unset = as before
   tmSwipeDir?: import("./lists").SwipeDir;  // V1.55: a two finger swipe to the right goes to the list on the right (push, default) or brings the left one (drag)
@@ -601,17 +602,17 @@ export interface Settings {
   editSounds?: boolean;          // V1.56 "Edit mode sounds" (core/editsounds.ts): false = the Edit overview makes no sounds. Missing = on
   tmTheme?: "dark" | "light";    // the Tab list's theme (More settings; light for bright sun). Default dark
   tmNotebook?: string;           // a paper Notebook look for the Tab list (core/notebook.ts NB_DESIGNS, More settings), "off" or unset = the normal look
-  look?: string;                 // the PS look (core/looks.ts LOOKS, V1.31): the whole app, Mac and phone. Unset = from tmTheme / tmNotebook
+  look?: string;                 // the Master look (core/looks.ts LOOKS, V1.31): the whole app, Mac and phone. Unset = from tmTheme / tmNotebook
   lookAccent?: Record<string, string>;   // The developer's accent per look, "#RRGGBB" (made readable automatically)
   lookDensity?: string;          // "dense" | "comfortable" | "focus"
   lookText?: number;             // text size in percent (80 to 150, default 100)
   lookFont?: string | null;      // a core/looks.ts FONTS id, null = the look's own
   netMonitor?: boolean;
-  activityMonitor?: boolean;     // PS 1.65: the Activity monitor's chart button (core/activitymon.ts), on unless switched off. Mac only
-  activitySpeed?: 0.5 | 1 | 2;   // PS 1.65: how often the Activity monitor reads the Mac while it is open, in seconds (default 1)
-  activityCols?: string[];       // PS 1.65: the Processes columns shown (core/activity.ts cleanCols)
-  briefSeen?: string | null;     // the morning brief (its record id) the developer last opened, in PS or on the website: newer ones show NEW          // PS's network monitor on (default) or completely off: no polling, no leak watch
-  whatsNewSeen?: string;         // the last PS version whose What's new was handled ("1.36"), any device (core/whatsnew.ts, V1.36)
+  activityMonitor?: boolean;     // Master 1.65: the Activity monitor's chart button (core/activitymon.ts), on unless switched off. Mac only
+  activitySpeed?: 0.5 | 1 | 2;   // Master 1.65: how often the Activity monitor reads the Mac while it is open, in seconds (default 1)
+  activityCols?: string[];       // Master 1.65: the Processes columns shown (core/activity.ts cleanCols)
+  briefSeen?: string | null;     // the morning brief (its record id) the developer last opened, in Master or on the website: newer ones show NEW          // Master's network monitor on (default) or completely off: no polling, no leak watch
+  whatsNewSeen?: string;         // the last Master version whose What's new was handled ("1.36"), any device (core/whatsnew.ts, V1.36)
   syncNudgeAt?: string | null;   // local first (V1.44): "Not now" on the week old Turn on sync card (src/views/LocalFirst.tsx)
   examples?: import("./examples").ExampleState;   // the example tasks a new account starts with, found again by id (core/examples.ts, G Squad)
   macCalendar?: boolean;         // meetings from this Mac's Calendar app (not the developer): true on, false off (never read, macOS never asked), unset = read only if macOS already allows, never ask (core/localcal.ts calMode)
@@ -620,8 +621,8 @@ export interface Settings {
   popupsSeen?: import("./newpopups").PopupsSeen;   // V1.56: the "new in this version" pop-ups (AI task API, Auto approve, open source) already shown or found, per pop-up (ISO), any device (core/newpopups.ts)
   walkSeen?: import("./walkthrough").WalkSeen;   // V1.58: the "what is new" walkthrough steps already seen, per step (ISO), any device (core/walkthrough.ts)
   p1Migrated?: boolean;          // the top task became P1 once when P1 turned optional (18 Oct 2026)
-  islandOn167?: boolean;         // PS 1.67: the Dynamic Island was turned back on once for this account (core/islandon.ts); a later Off stays off
-  islandBar?: { show?: string; [k: string]: unknown };   // PS 1.80: the island's grey bar while it is off: "tab" (default), "always" (faint), "never" (core/islandbar.ts)
+  islandOn167?: boolean;         // Master 1.67: the Dynamic Island was turned back on once for this account (core/islandon.ts); a later Off stays off
+  islandBar?: { show?: string; [k: string]: unknown };   // Master 1.80: the island's grey bar while it is off: "tab" (default), "always" (faint), "never" (core/islandbar.ts)
   notifyLog?: { at: string; text: string }[];   // the last 24 hours of notification pop-ups (kept even when they are off)
   tmNotify?: boolean;
   tmStHours?: number;
@@ -632,10 +633,10 @@ export interface Settings {
   suggestMigrated?: boolean;     // the tasks Claude had added straight to the list moved into suggestions once
   timelines?: TimelineItem[];
   timelineOrder?: string[];
-  /** PS 1.90 Timeline widgets (core/timelinewidgets.ts): countdown cards on the Tab map, by widget id. Each points at a timeline
+  /** Master 1.90 Timeline widgets (core/timelinewidgets.ts): countdown cards on the Tab map, by widget id. Each points at a timeline
    *  by id only. Older builds never set it, so their writes leave it as it is. */
   timelineWidgets?: Record<string, TimelineWidget>;
-  /** PS 1.90: per widget, the last reminder occurrence a Mac really showed ("<id>@YYYY-MM-DDTHH:MM"), so it is not shown twice. */
+  /** Master 1.90: per widget, the last reminder occurrence a Mac really showed ("<id>@YYYY-MM-DDTHH:MM"), so it is not shown twice. */
   timelineWidgetSeen?: Record<string, string>;
   meetingNotes?: MeetingNote[];
   standingNotes?: StandingNote[]; // reminders shown on EVERY call with the same name (eg each Psychology lesson)  // reminders of what to say on a call, shown as a checklist while the call is on
@@ -836,13 +837,13 @@ export function workingIdsOf(st: Partial<Settings>): string[] {
   return st.workingIds ?? (st.workingOn ? [st.workingOn] : []);
 }
 
-/** Screen time for one local day on one device: PS on the Mac (bundle ids) or PS GOS on the phone
+/** Screen time for one local day on one device: Master on the Mac (bundle ids) or Master GOS on the phone
  *  ("gos:" + Android package names). App names, ids and seconds only. One record per day per device;
  *  records from before the phone have no device and are the Mac's. */
 export type ScreenTimeDevice = "mac" | "gos";
 export interface ScreenTimeApp { id: string; name: string; secs: number }
 export interface ScreenTimeDay { day: string /* YYYY-MM-DD */; device?: ScreenTimeDevice; apps: ScreenTimeApp[]; updatedAt: string;
-  /** Counted from the phone's usage events (PS GOS V1.31), cut exactly at midnight. Replaces an older count of the day once. */
+  /** Counted from the phone's usage events (Master GOS V1.31), cut exactly at midnight. Replaces an older count of the day once. */
   exact?: boolean }
 /** One hour of one device's screen time line: which app was in front and when, and the breaks, so the
  *  other device (and the website) can draw the same "last hours" timeline. 24 slots per device

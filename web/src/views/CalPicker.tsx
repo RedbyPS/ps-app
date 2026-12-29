@@ -1,4 +1,4 @@
-// Which calendars PS works with (core/calpick.ts, 15 Nov 2026). The picker: calendars grouped by account, a colour dot, the name and
+// Which calendars Master works with (core/calpick.ts, 15 Nov 2026). The picker: calendars grouped by account, a colour dot, the name and
 // one three way choice each (Meetings, Show only, Off). It is the "Calendars" row in Settings, Notifications and Do Not Disturb,
 // and CalGear (the small button in the Meetings panel) lands on that row. Click only; Esc closes Settings as always.
 import { useEffect, useRef, useState } from "react";

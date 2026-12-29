@@ -20,7 +20,7 @@ export default function ActivityDev() {
   const [cols, setCols] = useState<string[] | undefined>(undefined);
   useEffect(() => {
     if (!q.has("open")) return;
-    const t = window.setTimeout(() => window.dispatchEvent(new CustomEvent("ps-activity-open", { detail: q.get("tab") || undefined })), 300);
+    const t = window.setTimeout(() => window.dispatchEvent(new CustomEvent("master-activity-open", { detail: q.get("tab") || undefined })), 300);
     return () => clearTimeout(t);
   }, []);
   return (

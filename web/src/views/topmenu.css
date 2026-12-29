@@ -1,4 +1,4 @@
-/* The top right menu of the Tab list (PS 1.70, views/TopMenu.tsx). Only transform and opacity animate. */
+/* The top right menu of the Tab list (Master 1.70, views/TopMenu.tsx). Only transform and opacity animate. */
 .tm-menu { position: relative; display: inline-flex; }
 
 /* ---------- the button: three lines that turn into a cross ---------- */

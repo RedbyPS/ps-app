@@ -1,7 +1,7 @@
-// The top right menu of the Tab list (PS 1.70, the developer 19 Nov 2026: "all these different buttons and options everywhere,
+// The top right menu of the Tab list (Master 1.70, the developer 19 Nov 2026: "all these different buttons and options everywhere,
 // they're all very unclear... simplify it, kind of like Apple does"). Only Screen time and the Settings gear stay on the
 // page; every other button that sat in the top right is a row here, with a clear icon and a plain name.
-// PS 1.72 (Jan, 21 Nov 2026: "take the g squad out of here ... it should be the g squad ... right next to it"): The G
+// Master 1.72 (Jan, 21 Nov 2026: "take the g squad out of here ... it should be the g squad ... right next to it"): The G
 // Squad is the one other button on the page, right beside this menu's button (views/TaskMap.tsx), not a row here.
 //
 // How it opens each thing: the real buttons still render, hidden, inside the menu (views/TopMenu.tsx, the dock), so each
@@ -27,7 +27,7 @@ export interface TopMenuItem {
   id: TopMenuId;
   /** The plain name on the row. */
   label: string;
-  /** Rows are grouped, a thin line between groups: your day, this Mac, people and focus, PS itself. */
+  /** Rows are grouped, a thin line between groups: your day, this Mac, people and focus, Master itself. */
   group: 0 | 1 | 2 | 3;
   kind: TopMenuKind;
   /** The real button it presses, inside the dock. */
@@ -53,12 +53,12 @@ export const TOP_MENU: readonly TopMenuItem[] = [
   { id: "second", label: "Second Computer", group: 2, kind: "open", sel: ".sc-btn[aria-haspopup]", slot: "second", was: "Second Computer" },
   // Its click opens the other Mac's screen and the Tab list steps aside, so the menu closes too (it says On while open).
   { id: "screen", label: "Remote screen", group: 2, kind: "open", sel: ".sc-btn[aria-pressed]", slot: "second", was: "Remote screen switch" },
-  // PS 1.88 Lullaby (the developer: "the menu that holds Security and Activity monitor"): Sleep opens the chooser; it says Wake up
+  // Master 1.88 Lullaby (the developer: "the menu that holds Security and Activity monitor"): Sleep opens the chooser; it says Wake up
   // while a Lullaby sleep is open (views/Lullaby.tsx LullMenuButton, in the Tab and Lock slot that is never removed).
-  { id: "sleep", label: LULL_WORDS.button, group: 3, kind: "open", sel: ".lull-menu-btn", slot: "pskeys", was: "new in PS 1.88 (Sleep, Wake up while asleep)" },
+  { id: "sleep", label: LULL_WORDS.button, group: 3, kind: "open", sel: ".lull-menu-btn", slot: "pskeys", was: "new in Master 1.88 (Sleep, Wake up while asleep)" },
   { id: "tab", label: "Tab overlay", group: 3, kind: "toggle", sel: ".ps-tab", slot: "pskeys", was: "Tab On / Off" },
   { id: "security", label: "Security", group: 3, kind: "open", sel: ".sec-btn", slot: "security", was: "Security (the padlock)" },
-  { id: "lock", label: "Lock", group: 3, kind: "open", sel: ".ps-ovl-btn:not(.ps-tab)", slot: "pskeys", was: "Lock" },
+  { id: "lock", label: "Lock", group: 3, kind: "open", sel: ".master-ovl-btn:not(.ps-tab)", slot: "pskeys", was: "Lock" },
 ];
 
 /** The words the menu itself shows (besides the row names). */
@@ -84,7 +84,7 @@ export interface RowLive {
   value?: string;
   /** The switch on the right (toggle rows). */
   on?: boolean;
-  /** A small number badge (none since The G Squad left the menu in PS 1.72; kept for a row that needs one). */
+  /** A small number badge (none since The G Squad left the menu in Master 1.72; kept for a row that needs one). */
   badge?: string;
   /** Something needs a look (Security, a new Morning brief). */
   dot?: boolean;

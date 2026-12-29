@@ -1,5 +1,5 @@
-// PS Fitness, Gym scan (V1.59, the developer: "in a workout, a Scan button opens the camera. Point it at a machine or its
-// label. PS reads the text on the phone, translates it to English if it is German, and matches it to an exercise...
+// Master Fitness, Gym scan (V1.59, the developer: "in a workout, a Scan button opens the camera. Point it at a machine or its
+// label. Master reads the text on the phone, translates it to English if it is German, and matches it to an exercise...
 // a big green tick Yes. On Yes it logs that exercise... and plays a little animation of how to use it").
 // The camera is the page's own (getUserMedia, as the Mac code scanner in src/mobile/Scan.tsx); one still, cropped to
 // the frame, goes to the phone's reader (src/gos/gymscan.ts, ps-gos GymScan.kt) and is dropped once read. Nothing is
@@ -34,7 +34,7 @@ type Dated = { id: string; data: FitWorkout };
 export type NewEx = Parameters<typeof exAdd>[1] & { sets: FitSet[] };
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
-/** PS 1.80: soft sounds for the scan (shutter, found, nothing found, added). The list's sound volume applies (0 is off),
+/** Master 1.80: soft sounds for the scan (shutter, found, nothing found, added). The list's sound volume applies (0 is off),
  *  and muted sounds or Do Not Disturb keep them quiet. */
 function scanSound(kind: ScanSound) {
   try {
@@ -242,7 +242,7 @@ const oneLine = (t: string) => t.replace(/\s*\n\s*/g, " ").trim().slice(0, 60);
 const appWord = () => appName();
 
 // ---------- the camera ----------
-// PS 1.80, the iPhone web app: the camera is the page's own (getUserMedia) in Safari and in the Home Screen app. It stops
+// Master 1.80, the iPhone web app: the camera is the page's own (getUserMedia) in Safari and in the Home Screen app. It stops
 // whenever the page is hidden (the camera light goes off) and starts again when it is back. Where the camera cannot
 // open (no permission, an old phone), "Take a photo" opens the phone's own camera through a file input instead.
 const PHOTO_OK = MWEB && !GOS;

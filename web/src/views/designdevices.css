@@ -1,0 +1,7 @@
+/* Settings, "New design": one line for each kind of device (views/DesignDevices.tsx). The same in both designs. */
+.dz { display: grid; }
+.dz-line { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 6px 0; }
+.dz-line + .dz-line { border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.dz-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.dz-t b { font-size: calc(15px * var(--k-fs, 1)); font-weight: 600; }
+.dz-t span { font-size: calc(13px * var(--k-fs, 1)); line-height: 1.4; opacity: .72; }

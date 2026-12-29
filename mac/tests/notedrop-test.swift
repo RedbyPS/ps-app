@@ -1,6 +1,6 @@
 // Offline test for Sources/NoteDropCore.swift (V1.55, notifications out of the Dynamic Island): from the island's
 // place, width and screen to the card window's frame, the stacking sums, and the checks that the page's own numbers
-// still match. Never starts PS, never opens a window. Run: bash tests/notedrop-test.sh
+// still match. Never starts Master, never opens a window. Run: bash tests/notedrop-test.sh
 import Foundation
 import CoreGraphics
 
@@ -153,7 +153,7 @@ check("life-choices", [5, 10, 15, 30, 60].allSatisfy { NoteDrop.life($0) == $0 }
 check("life-off-stays", NoteDrop.life(0) == nil && NoteDrop.life(nil) == nil && NoteDrop.life("15") == nil && NoteDrop.life(-5) == nil && NoteDrop.life(Double.nan) == nil)
 check("life-clamped", NoteDrop.life(2) == nil && NoteDrop.life(5000) == 600)
 
-// MARK: V1.56 hang fix (the developer, 13 Nov 2026: "My PS app keeps going unresponsive")
+// MARK: V1.56 hang fix (the developer, 13 Nov 2026: "My Master app keeps going unresponsive")
 let spotA = CGRect(x: 659, y: 900, width: 460, height: 186), spotB = spotA.offsetBy(dx: 0, dy: -40)
 check("put-new-window-arrives", NoteDrop.putStep(arrived: false, visible: false, alpha: 0, current: .zero, target: nil, to: spotA) == .arrive)
 check("put-fading-in-never-arrives-again", NoteDrop.putStep(arrived: true, visible: true, alpha: 0, current: spotA.offsetBy(dx: 0, dy: 36), target: spotA, to: spotA) == .stay)

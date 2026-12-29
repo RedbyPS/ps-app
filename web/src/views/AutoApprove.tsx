@@ -1,7 +1,7 @@
 // Settings, Sentry mode, Auto approve (the developer's friend, 12 Nov 2026). Three switches: in AI mode (Sentry mode), in Sleep
-// mode, and always. PS 1.65: AI mode and Sleep mode are on until chosen (once the notice was shown on that Mac), Always is off. PS on the Mac does the work (ps-mac Sources/AutoApprove.swift) and sends
+// mode, and always. Master 1.65: AI mode and Sleep mode are on until chosen (once the notice was shown on that Mac), Always is off. Master on the Mac does the work (ps-mac Sources/AutoApprove.swift) and sends
 // its state in psSettings.autoApprove; rules and words in core/autoapprove.ts. Click only, like every setting.
-import { psPost } from "../ps";
+import { masterPost } from "../master";
 import { sfx } from "../ui/sfx";
 import { Choice } from "./TaskMap";
 import { APPROVE_ROWS, approveLogLine, approveNow, approveTime, cleanApprove, type ApproveKey } from "../core/autoapprove";
@@ -10,7 +10,7 @@ import "./autoapprove.css";
 export function AutoApproveSettings({ state }: { state: unknown }) {
   const s = cleanApprove(state);
   if (!s) return <p className="gs-set-note">Checking this Mac…</p>;
-  const set = (key: ApproveKey, on: boolean) => { sfx.hover(); psPost({ type: "autoApprove:set", key, on }); };
+  const set = (key: ApproveKey, on: boolean) => { sfx.hover(); masterPost({ type: "autoApprove:set", key, on }); };
   const log = s.log ?? [];
   return (
     <div className="aa">
@@ -36,7 +36,7 @@ export function AutoApproveSettings({ state }: { state: unknown }) {
       )}
       <div className="aa-head">
         <span className="aa-name">What it approved</span>
-        {log.length > 0 && <button type="button" className="gs-open" onClick={() => { sfx.click(); psPost({ type: "autoApprove:clearLog" }); }}>Clear</button>}
+        {log.length > 0 && <button type="button" className="gs-open" onClick={() => { sfx.click(); masterPost({ type: "autoApprove:clearLog" }); }}>Clear</button>}
       </div>
       {log.length === 0 ? <p className="gs-set-note">Nothing yet.</p> : (
         <ul className="aa-log">

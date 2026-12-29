@@ -8,8 +8,8 @@
 // version.json, so a page that is still open with a lower number knows it must be reloaded and says why.
 // It still waits for the developer's click.
 //
-// WEB_CHANNEL (V1.57, the developer, 13 Nov 2026: "Remove the IP address part so I can't see their IP address when [PS]
-// asks Cincee for updates"): the page asks the public PS repo on GitHub, not cincee.com, which version is out. A
+// WEB_CHANNEL (V1.57, the developer, 13 Nov 2026: "Remove the IP address part so I can't see their IP address when [Master]
+// asks Cincee for updates"): the page asks the public Master repo on GitHub, not cincee.com, which version is out. A
 // release writes web-version.json there (scripts/github-channel.mjs) right after the website deploy; it is the same
 // version.json the build makes. Opening the website still loads it from cincee.com (PRIVACY.md says so); only the
 // looks every few minutes go to GitHub. No fallback to cincee.com.

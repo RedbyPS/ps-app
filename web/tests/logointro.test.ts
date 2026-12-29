@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types tests/logointro.test.ts
 // V1.62 (the developer, 15 Nov 2026): "about a minute later when you download 1.62, the dynamic island expands out with the new app logo and
-// shows 'New app logo'. Don't show this to people that have just downloaded the PS app for the first time, only to people that are
+// shows 'New app logo'. Don't show this to people that have just downloaded the Master app for the first time, only to people that are
 // updating from a previous version. Then you can click 'Ok' on it."
 // One new entry in the feature intro list (core/featureintro.ts INTROS), drawn by views/FeatureIntro.tsx like every other intro.
 import assert from "node:assert/strict";
@@ -34,11 +34,11 @@ ok("the entry: 'New app logo', one button 'Ok', the logo, no question, no Later,
   assert.equal(LOGO.mark, "logo");
   assert.equal(LOGO.ack, true);
   assert.equal(LOGO.updatersOnly, true);
-  // PS 1.74: the only app icon is the Cake icon (mac/icon/hatch-1024.png); the old white PS icon is gone from the code.
+  // Master 1.74: the only app icon is the Cake icon (mac/icon/hatch-1024.png); the old white Master icon is gone from the code.
   assert.ok(existsSync(new URL("../src/assets/cake-icon.png", import.meta.url)), "the 1.72 Cake icon is kept");
-  // 1.91: the app logo is the developer's Vogel logo (src/assets/vogel-icon.png, a plain resize of it).
-  assert.ok(existsSync(new URL("../src/assets/vogel-icon.png", import.meta.url)), "the app logo (the 1.91 Vogel logo) is bundled");
-  assert.ok(!existsSync(new URL("../src/assets/ps-icon.png", import.meta.url)), "the old white PS icon is not bundled any more");
+  // Master: the app logo is the developer's chrome M (src/assets/master-icon.png, a plain resize of it).
+  assert.ok(existsSync(new URL("../src/assets/master-icon.png", import.meta.url)), "the app logo (the Master logo) is bundled");
+  assert.ok(!existsSync(new URL("../src/assets/ps-icon.png", import.meta.url)), "the old white Master icon is not bundled any more");
   assert.ok(!/[–—]/.test(JSON.stringify(LOGO)));
 });
 
@@ -104,11 +104,11 @@ ok("Ok, Esc and Back all close it for good; there is no Later button and no guid
   assert.match(v, /\{!def\.ack && def\.later && <button/);
   assert.match(v, /\{def\.ask && <p className="fi-ask">\{def\.ask\}<\/p>\}/);
   assert.match(v, /logo: \(n\) => <img src=\{logoPng\}/);
-  assert.match(v, /import logoPng from "\.\.\/assets\/vogel-icon\.png";/);
+  assert.match(v, /import logoPng from "\.\.\/assets\/master-icon\.png";/);
 });
 
 ok("where: the Mac (from the island) and the website and the phone (the same card, plain)", () => {
-  assert.match(file("src/views/PsApp.tsx"), /<FeatureIntroHost \/>/);
+  assert.match(file("src/views/MasterApp.tsx"), /<FeatureIntroHost \/>/);
   assert.match(file("src/App.tsx"), /\{WEBSITE_WN && <FeatureIntroHost \/>\}/);
 });
 

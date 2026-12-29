@@ -1,4 +1,4 @@
-// PS 1.88 Lullaby on a Mac: what the Mac does while a Lullaby sleep is open (the rules: LullCore.swift; the island's
+// Master 1.88 Lullaby on a Mac: what the Mac does while a Lullaby sleep is open (the rules: LullCore.swift; the island's
 // chooser and wake card: the lull-island stream). The page (web src/core/lullaby.ts applyMsg) sends
 //   lull:apply {lull, wakeAt, alarms, sentry?}   on every change of the open sleep's lull, at page start, each minute
 // and this answers the main page with {type:"lullStatus", muted, restart, sentry} (only for its log and lines).
@@ -8,7 +8,7 @@
 //   before anything is muted, so a crash, quit or update restart still puts them back: at the wake time by itself, on a
 //   lull:apply null, or at the next launch once the saved wake time has passed. Nothing is restored on launch just
 //   because the page has not spoken yet (unknown is not null).
-// - PS's own alerts and sounds: DND's lull switch while the page counts the sleep as open (meeting reminders, card
+// - Master's own alerts and sounds: DND's lull switch while the page counts the sleep as open (meeting reminders, card
 //   sounds, the reminder rings, Soundboard timed plays). Sleep mode's own wake alarms ring through as always.
 // - Restart timer: AutoReboot.effective lays LullEngine's minutes over the person's own (Travel mode is laid over that
 //   and wins); the helper is never changed for this, it gets ordinary settings through setConfig.
@@ -54,7 +54,7 @@ final class LullSystem {
   }
   private static func nowMs() -> Double { Date().timeIntervalSince1970 * 1000 }
 
-  // MARK: what the rest of PS reads
+  // MARK: what the rest of Master reads
 
   /// The minutes the restart helper gets for the person's own setting (AutoReboot.effective; Travel mode goes on top).
   func rebootMinutes(mode: String, minutes: Int) -> Int { engine.rebootMinutes(mode: mode, minutes: minutes) }
@@ -65,7 +65,7 @@ final class LullSystem {
 
   // MARK: start, the bridge
 
-  /// At launch, before AutoReboot.start. Picks up a sleep PS was in when it quit, crashed or restarted.
+  /// At launch, before AutoReboot.start. Picks up a sleep Master was in when it quit, crashed or restarted.
   func start() {
     guard !started else { return }
     started = true
@@ -81,7 +81,7 @@ final class LullSystem {
     NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in self?.wake("clock") }
     let s = engine.state
     if engine.busy(LullSystem.nowMs()) {
-      psLog("PS lull: launch with a saved \(s.mode ?? "none") sleep\(s.closed ? " (over)" : ""), \(s.kept.count) level\(s.kept.count == 1 ? "" : "s") kept\(s.ext.map { ", restart \($0) min" } ?? "")\(s.extEnding ? " until the next unlock" : "")")
+      masterLog("Master lull: launch with a saved \(s.mode ?? "none") sleep\(s.closed ? " (over)" : ""), \(s.kept.count) level\(s.kept.count == 1 ? "" : "s") kept\(s.ext.map { ", restart \($0) min" } ?? "")\(s.extEnding ? " until the next unlock" : "")")
       readPower()
       wake("launch")
     }
@@ -96,7 +96,7 @@ final class LullSystem {
     let before = engine.state
     let acts = engine.apply(m, facts())
     if engine.state.mode != before.mode || engine.state.until != before.until || engine.state.closed != before.closed || engine.state.ai != before.ai {
-      psLog("PS lull: \(m.lull.map { "\($0.mode) sleep until \(LullSystem.clock($0.until)), AI \($0.ai ? "yes" : "no")\(m.sentry == nil ? "" : ", Sentry settings came")" } ?? "no Lullaby sleep")")
+      masterLog("Master lull: \(m.lull.map { "\($0.mode) sleep until \(LullSystem.clock($0.until)), AI \($0.ai ? "yes" : "no")\(m.sentry == nil ? "" : ", Sentry settings came")" } ?? "no Lullaby sleep")")
     }
     run(acts)
     if m.lull?.ai == true { readPower() }
@@ -147,30 +147,30 @@ final class LullSystem {
         if !test { UserDefaults.standard.set(engine.state.encode(), forKey: LullSystem.key) }
       case .mute(let uids):
         guard !test else { continue }
-        psLog("PS lull: muting \(uids.count) output\(uids.count == 1 ? "" : "s") (levels kept first)")
+        masterLog("Master lull: muting \(uids.count) output\(uids.count == 1 ? "" : "s") (levels kept first)")
         AlarmOutputLease.shared.lullMute(uids) { [weak self] ok in
           guard let self else { return }
-          if ok.count != uids.count { psLog("PS lull: \(uids.count - ok.count) output\(uids.count - ok.count == 1 ? "" : "s") could not be muted") }
+          if ok.count != uids.count { masterLog("Master lull: \(uids.count - ok.count) output\(uids.count - ok.count == 1 ? "" : "s") could not be muted") }
           self.run(self.engine.didMute(ok))
           self.status()
         }
       case .restore(let levels):
         guard !test else { continue }
-        psLog("PS lull: putting back the level of \(levels.count) output\(levels.count == 1 ? "" : "s")")
+        masterLog("Master lull: putting back the level of \(levels.count) output\(levels.count == 1 ? "" : "s")")
         AlarmOutputLease.shared.lullRestore(levels.map { AlarmOutputLease.Kept(uid: $0.uid, volume: $0.volume, muted: $0.muted) }) { [weak self] done in
           guard let self else { return }
           let left = done.filter { !$0.volume || !$0.muted }.count
-          if left > 0 { psLog("PS lull: \(left) output\(left == 1 ? "" : "s") did not take the level back yet, kept to try again") }
+          if left > 0 { masterLog("Master lull: \(left) output\(left == 1 ? "" : "s") did not take the level back yet, kept to try again") }
           self.run(self.engine.didRestore(done.map { LullRestored(uid: $0.uid, volume: $0.volume, muted: $0.muted) }))
           self.keepTicking()
           self.status()
         }
       case .pushReboot:
-        psLog("PS lull: auto reboot for the helper now \(engine.rebootMinutes(mode: AutoReboot.shared.mode, minutes: AutoReboot.shared.minutes)) min (own \(AutoReboot.shared.mode) \(AutoReboot.shared.minutes) min)")
+        masterLog("Master lull: auto reboot for the helper now \(engine.rebootMinutes(mode: AutoReboot.shared.mode, minutes: AutoReboot.shared.minutes)) min (own \(AutoReboot.shared.mode) \(AutoReboot.shared.minutes) min)")
         AutoReboot.shared.push()
       case .renewReboot:
         // Round 2 finding 1: the helper keeps the person's own minutes; only its countdown starts again from now.
-        psLog("PS lull: the helper's countdown starts again from now for the sleep (own \(AutoReboot.shared.mode) \(AutoReboot.shared.minutes) min, kept)")
+        masterLog("Master lull: the helper's countdown starts again from now for the sleep (own \(AutoReboot.shared.mode) \(AutoReboot.shared.minutes) min, kept)")
         AutoReboot.shared.renewCountdown()
       case .hold(let on):
         hold(on)
@@ -179,10 +179,10 @@ final class LullSystem {
       case .sentryOver:
         if let p = Sentry.shared.lullEnded() { SleepSentry.shared.planChanged(p) }
       case .meetings(let on):
-        psLog("PS lull: meeting reminders \(on ? "quiet" : "back")")
+        masterLog("Master lull: meeting reminders \(on ? "quiet" : "back")")
         DND.shared.setLullMeetQuiet(on)
       case .alerts(let on):
-        psLog("PS lull: PS alerts and sounds \(on ? "quiet" : "back")")
+        masterLog("Master lull: Master alerts and sounds \(on ? "quiet" : "back")")
         DND.shared.setLullQuiet(on)
         if on {
           Sfx.shared.stopForSleep()
@@ -218,13 +218,13 @@ final class LullSystem {
       if on, assertion == nil {
         var id: IOPMAssertionID = 0
         if IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                       "PS Lullaby: AI is working (on the charger only)" as CFString, &id) == kIOReturnSuccess {
+                                       "Master Lullaby: AI is working (on the charger only)" as CFString, &id) == kIOReturnSuccess {
           assertion = id
-          psLog("PS lull: keep awake on (mains only)")
+          masterLog("Master lull: keep awake on (mains only)")
         }
       } else if !on, let a = assertion {
         IOPMAssertionRelease(a); assertion = nil
-        psLog("PS lull: keep awake off")
+        masterLog("Master lull: keep awake off")
       }
     }
   }
@@ -251,7 +251,7 @@ final class LullSystem {
       DispatchQueue.main.async { [weak self] in
         guard let self, self.onBattery != battery else { return }
         self.onBattery = battery
-        psLog("PS lull: power \(battery == true ? "battery" : battery == false ? "mains" : "unknown")")
+        masterLog("Master lull: power \(battery == true ? "battery" : battery == false ? "mains" : "unknown")")
         self.wake("power")
       }
     }
@@ -274,12 +274,12 @@ final class LullSystem {
       Sentry.shared.startForLull(p)
     }
     engageAsked = now
-    psLog("PS lull: on battery in an AI Yes sleep, Sentry mode asked (lid \(lid ? "on" : "off"), no battery stop, restart \(secs > 0 ? "after \(Int(secs / 60)) min" : "off"))")
+    masterLog("Master lull: on battery in an AI Yes sleep, Sentry mode asked (lid \(lid ? "on" : "off"), no battery stop, restart \(secs > 0 ? "after \(Int(secs / 60)) min" : "off"))")
     DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
       guard let self else { return }
       // The sleep may have ended while Sentry mode was engaging: look again at once (its exception ends then).
       if Sentry.shared.engaged { self.run(self.engine.engaged()); self.run(self.engine.step(self.facts())); self.status() }
-      else { psLog("PS lull: Sentry mode did not engage yet, trying again on the next look") }
+      else { masterLog("Master lull: Sentry mode did not engage yet, trying again on the next look") }
     }
   }
 
@@ -310,7 +310,7 @@ final class LullSystem {
     }
   }
 
-  /// PS is quitting: the keep awake goes with the process; the mute and the restart stay for the next launch (D10).
+  /// Master is quitting: the keep awake goes with the process; the mute and the restart stay for the next launch (D10).
   func quitting() {
     guard holding else { return }
     q.sync { if let a = assertion { IOPMAssertionRelease(a); assertion = nil } }

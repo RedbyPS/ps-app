@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for PS's audio queue (Sources/AudioQueueCore.swift, AudioQueue.swift; after the freeze of 21 Nov 2026):
+# Unit tests for Master's audio queue (Sources/AudioQueueCore.swift, AudioQueue.swift; after the freeze of 21 Nov 2026):
 # the page's microphone JSON, the gate that merges reads and logs a hung audio server once, and a fake microphone that
 # hangs like the audio server did while the main thread keeps going. No real microphone is read or changed, no sound
 # plays. Safe while someone uses the Mac.

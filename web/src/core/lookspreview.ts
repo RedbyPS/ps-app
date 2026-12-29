@@ -78,7 +78,7 @@ export function previewStage(part: LooksPart | null, id: string | null, c: Stage
 
 export type Layers = {
   scene: boolean; storm: boolean; video: boolean; colour: boolean;
-  /** PS 1.70: a still picture (Neon city), drawn like a video. */
+  /** Master 1.70: a still picture (Neon city), drawn like a video. */
   image: boolean;
   /** Whether any background is drawn at all. */
   drawn: boolean;

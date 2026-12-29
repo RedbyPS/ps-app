@@ -182,7 +182,7 @@ ok("someone who switched them off keeps them off", () => {
   assert.equal(standIsland(standPrefs({ on: false }), at(10, 7), true), null);
 });
 ok("the page's settings cleaner keeps standAsk only as true", () => {
-  const src = readFileSync(new URL("../src/ps.ts", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../src/master.ts", import.meta.url), "utf8");
   assert.match(src, /if \(p\.standAsk === true\) o\.standAsk = true;/);
 });
 ok("ask: due until seen, only with stand-ups on", () => {

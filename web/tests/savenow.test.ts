@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/savenow.test.ts
-// PS 1.74: an edit made just before PS updates, reloads or quits is saved first (core/savenow.ts, core/vault.ts settled,
+// Master 1.74: an edit made just before Master updates, reloads or quits is saved first (core/savenow.ts, core/vault.ts settled,
 // mac/Sources/SaveFirstCore.swift and main.swift). The developer, 22 Nov 2026: "when I make updates to my checklist, on
 // update it sometimes deletes the updates I made recently". Each loss is shown the old way first (the page simply went
 // away), then kept. FICTIONAL data only.
@@ -44,7 +44,7 @@ function page() {
 ok("a mini task renamed in a box that was never left: lost the old way, saved now", async () => {
   const old = page();
   old.doc.activeElement = old.box; old.box.value = "Stretch 5 min";
-  // the old way: PS quit or reloaded, nothing asked the page
+  // the old way: Master quit or reloaded, nothing asked the page
   assert.equal(old.stored.has("mini:s1"), false);
   const p = page();
   S.installSaveNow(p.win, p.doc, p.settle);
@@ -68,7 +68,7 @@ ok("a save on its way to storage: saveNow waits until it is written, and a save 
 });
 
 // ---------- the rules ----------
-ok("a mini task typed but not yet added ('leave') is added only when PS goes away, never when the page merely hides", async () => {
+ok("a mini task typed but not yet added ('leave') is added only when Master goes away, never when the page merely hides", async () => {
   const p = page();
   let added = 0;
   const release = S.holdEdit(() => { added++; }, "leave");
@@ -139,7 +139,7 @@ ok("installed once per page; saveBeforeLeaving never waits past its limit", asyn
   assert.ok(Date.now() - t < 1500);
 });
 
-// ---------- wiring: every way PS updates, reloads or quits ----------
+// ---------- wiring: every way Master updates, reloads or quits ----------
 ok("vault.ts: every put and remove is tracked, settled waits until none is on its way (twice, a moment apart)", () => {
   const v = src("../src/core/vault.ts");
   assert.match(v, /export function put<T>\([^)]*\): Promise<string> \{\n  return track\(putRecord\(kind, data, opts\)\);/);

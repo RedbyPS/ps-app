@@ -1,7 +1,7 @@
 // Sleep mode's engine (V1.40, rules in core/sleepmode.ts). It decides where the sleep screen is drawn and keeps it fed:
-// - In PS on a Mac: the shell's own full screen window (ps-mac Sources/SleepScreen.swift). This page sends the plan
+// - In Master on a Mac: the shell's own full screen window (ps-mac Sources/SleepScreen.swift). This page sends the plan
 //   ({type:"sleep:start"|"sleep:plan"|"sleep:stop"}) and hears back through window.__psSleep(state).
-// - In PS on the GrapheneOS phone: the shell's screen over the lock screen (ps-gos Sleep.kt), the same plan through
+// - In Master on the GrapheneOS phone: the shell's screen over the lock screen (ps-gos Sleep.kt), the same plan through
 //   gosPost, the state back as {type:"sleep:state"} and Wake up as {type:"sleep:woke", at}.
 // - Anywhere else (the iPhone web app, the website): this page draws the screen itself (views/SleepMode.tsx) and
 //   holds a screen wake lock while it is up. Alarms there ring only while the page stays open and on screen.
@@ -12,7 +12,7 @@ import { vaultStore } from "../core/vault";
 import { settingsData, todos } from "../core/select";
 import { homeTz } from "../core/tz";
 import { todayISO } from "../ui/kit";
-import { PS, onPsSettings, psInOverlay, psPost, psSettingsNow, psSleepAccountNow } from "../ps";
+import { MASTER_MAC, onMasterSettings, masterInOverlay, masterPost, masterSettingsNow, masterSleepAccountNow } from "../master";
 import { sentryOf } from "../core/sentry";
 import { GOS, gosPost, onShell } from "../gos/bridge";
 import { fitnessNow, savePrefs } from "../fitness/store";
@@ -28,8 +28,8 @@ import { lpInterval } from "../core/lowpower.ts";
 import { lullUnlockSid } from "./lullaby";
 
 export type Where = "mac" | "phone" | "web";
-// The build mode itself, not ps.ts's PS: this module can load before ps.ts finishes (they import each other), and then
-// PS is not ready yet (the dev server's ?fake page went blank, 17 Nov 2026).
+// The build mode itself, not master.ts's Master: this module can load before master.ts finishes (they import each other), and then
+// Master is not ready yet (the dev server's ?fake page went blank, 17 Nov 2026).
 export const WHERE: Where = import.meta.env.MODE === "ps" ? "mac" : import.meta.env.MODE === "gos" ? "phone" : "web";
 
 export interface SleepState {
@@ -41,7 +41,7 @@ export interface SleepState {
   since: number | null;                // went to sleep (ms)
   asking: boolean;                     // pressed, waiting for the Mac or phone to say it is up
   onBattery: boolean; pct: number | null;   // Mac only
-  note: string | null;                 // a plain sentence to show once (refused, stopped on battery, an old PS)
+  note: string | null;                 // a plain sentence to show once (refused, stopped on battery, an old Master)
   wakeLock: "on" | "off" | "none";     // web only: the screen wake lock
   customising: boolean;                // V1.42: Customise is open (from the settings, the web screen, or the Mac or phone screen)
 }
@@ -58,9 +58,9 @@ export const sleepState = () => st;
 export function sleepLog(text: string) {
   const t = `sleep: ${text}`.slice(0, 180);
   try {
-    if (WHERE === "mac") psPost({ type: "log", text: t });
+    if (WHERE === "mac") masterPost({ type: "log", text: t });
     else if (WHERE === "phone") gosPost({ type: "log", text: t });
-    else console.info(`PS ${t}`);
+    else console.info(`Master ${t}`);
   } catch { /* no log here */ }
 }
 
@@ -85,8 +85,8 @@ export function currentPlan(since: number): SleepPlan {
   const o = openSleep();
   const timer = live(o) ? o!.timer ?? null : pendingTimer;
   // V1.52: on a Mac the plan carries the AI Sentry mode button's settings and the same restart check as the AI button.
-  const sentry = WHERE === "mac" ? { prefs: sentryOf(settingsData(s)), reboot: psSettingsNow()?.reboot } : null;
-  return buildPlan({ since, tz: localTz(), prefs, usualWake, tasks: todayTasks(list, todayISO()), squad: sleepSquadNow(), psBase: sleepPsBase(), timer, now: Date.now(), sentry, onceOn: onceOn() });
+  const sentry = WHERE === "mac" ? { prefs: sentryOf(settingsData(s)), reboot: masterSettingsNow()?.reboot } : null;
+  return buildPlan({ since, tz: localTz(), prefs, usualWake, tasks: todayTasks(list, todayISO()), squad: sleepSquadNow(), masterBase: sleepMasterBase(), timer, now: Date.now(), sentry, onceOn: onceOn() });
 }
 
 // ---------- "Wake me up in" (V1.43) ----------
@@ -127,8 +127,8 @@ function bumpWeb() { webBumps++; webSubs.forEach((f) => f()); }
 /** For the web screen: redraws when the timer changes (the plan is rebuilt from it). */
 export function useWakeInBump(): number { return useSyncExternalStore((f) => { webSubs.add(f); return () => { webSubs.delete(f); }; }, () => webBumps); }
 
-/** The PS look's background colour (the "PS background" choice), as #rrggbb, or null when there is none. */
-export function sleepPsBase(): string | null {
+/** The Master look's background colour (the "Master background" choice), as #rrggbb, or null when there is none. */
+export function sleepMasterBase(): string | null {
   try {
     const v = getComputedStyle(document.documentElement).getPropertyValue("--k-base").trim();
     if (/^#[0-9a-f]{6}$/i.test(v)) return v;
@@ -184,10 +184,10 @@ export async function goToSleep(opt?: { wakeIn?: number | null; night?: { lull: 
   if (WHERE === "web") { set({ here: true, woke: null, since, note: null, customising: false }); void holdWakeLock(); }
   else {
     set({ asking: true, woke: null, note: null, customising: false });
-    if (WHERE === "mac") psPost({ type: "sleep:start", plan }); else gosPost({ type: "sleep:start", plan });
-    // An older PS without Sleep mode never answers.
+    if (WHERE === "mac") masterPost({ type: "sleep:start", plan }); else gosPost({ type: "sleep:start", plan });
+    // An older Master without Sleep mode never answers.
     // Gate 2 r11 (Astra 1): a Night light ask with no answer is over: its late success changes nothing (lateStart, below).
-    window.setTimeout(() => { if (st.asking) { sleepLog("no answer from the shell"); if (WHERE === "phone" && phoneAsk?.night) askOver("its Night light ask had no answer"); set({ asking: false, note: "Update Vogel to use Sleep mode on this device." }); } }, 2500);
+    window.setTimeout(() => { if (st.asking) { sleepLog("no answer from the shell"); if (WHERE === "phone" && phoneAsk?.night) askOver("its Night light ask had no answer"); set({ asking: false, note: "Update Master to use Sleep mode on this device." }); } }, 2500);
   }
   lastPlan = JSON.stringify(plan);
   // The website records "went to sleep" now; the Mac and the phone only once their screen is really up (a refusal
@@ -204,7 +204,7 @@ async function recordAsleepNow(since: number) {
   const g = originNow();
   if (!g) { sleepLog("went to sleep not saved: no unlocked owner"); return; }
   if (pendingTimer) timerAcked = g;   // Gate 2 r11 (Astra 2): acknowledged in this unlock
-  await logUnsaved(true, g);   // PS 1.68: last night, still waiting for its Save, goes into the Sleep log before this one starts
+  await logUnsaved(true, g);   // Master 1.68: last night, still waiting for its Save, goes into the Sleep log before this one starts
   // Gate 2 round 3 (Astra 2): that save waited; "went to sleep" goes in only while the same unlock is open.
   if (!g.current()) { sleepLog("went to sleep not saved: the vault locked or changed owner"); return; }
   // Gate 2 r9: the phone's Night light for this start, chosen in the unlock open now. Gate 2 r10 (Astra 1, 2): read after last
@@ -284,7 +284,7 @@ export async function wokeUp(at = Date.now(), sinceHint: number | null = null, p
   set({ here: false, asking: false, since: null, choose: live || since != null ? { at, since } : null, breakAsk: 0,
     woke: !live && since == null ? wakeCard(o, at, null, homeTz()) : null });
   releaseWakeLock();
-  if (was && WHERE !== "web") (WHERE === "mac" ? psPost : gosPost)({ type: "sleep:stop" });
+  if (was && WHERE !== "web") (WHERE === "mac" ? masterPost : gosPost)({ type: "sleep:stop" });
   if (!live || !persist) return;
   if (!g) { sleepLog("wake time not saved: no unlocked owner"); return; }   // the chooser still shows (st.choose)
   try { await savePrefs({ sleepOpen: pauseOpen(o!, at) }, undefined, g.current); sleepLog("wake time kept, asking: up or a break"); }
@@ -350,7 +350,7 @@ export async function breakUp() {
 }
 /** Esc on "Go back to sleep?": put away until the next ask. Never a trap. */
 export function hideBreakAsk() { set({ breakHidden: st.breakAsk }); }
-/** PS 1.88 Lullaby (sleepmode/lullaby.ts): told whenever a Lullaby sleep ends here (Wake up, I'm up, the wake time),
+/** Master 1.88 Lullaby (sleepmode/lullaby.ts): told whenever a Lullaby sleep ends here (Wake up, I'm up, the wake time),
  *  so it can show "You slept for X". */
 let lullWokeHook: ((o: OpenSleep, sid: string) => void) | null = null;
 export function onLullWoke(f: (o: OpenSleep, sid: string) => void) { lullWokeHook = f; }
@@ -407,7 +407,7 @@ let idleWait: ((ms: number | null) => void) | null = null;
 function macIdle(): Promise<number | null> {
   return new Promise((res) => {
     idleWait = res;
-    psPost({ type: "sleep:idle" });
+    masterPost({ type: "sleep:idle" });
     window.setTimeout(() => { if (idleWait === res) { idleWait = null; res(null); } }, 2500);
   });
 }
@@ -422,7 +422,7 @@ function breakTick() {
   if (b.stage === "ask" && b.ask !== st.breakAsk) {
     sleepLog(`break over, asking (${b.ask})`);
     set({ breakAsk: b.ask });
-    if (WHERE === "mac") psPost({ type: "sleep:show" });
+    if (WHERE === "mac") masterPost({ type: "sleep:show" });
   }
   if (b.stage === "end" && WHERE !== "phone") void breakTimeout();
 }
@@ -444,7 +444,7 @@ export async function discardSleep() {
   await savePrefs({ sleepOpen: null });
 }
 
-// ---------- PS 1.88 Lullaby (rules core/lullaby.ts, the flow sleepmode/lullaby.ts) ----------
+// ---------- Master 1.88 Lullaby (rules core/lullaby.ts, the flow sleepmode/lullaby.ts) ----------
 /** Sleep confirmed in the chooser: the open sleep gets its Lull (a sleep another device already started keeps its start;
  *  a Wake up waiting or a break is kept as a break), plus the Night light timer (D6). Last night's unanswered sleep is
  *  logged first, as a Sleep press does. */
@@ -487,13 +487,13 @@ export async function lullEnd(at = Date.now()) {
   if (st.here) {
     set({ here: false, asking: false, since: null });
     releaseWakeLock();
-    if (WHERE !== "web") (WHERE === "mac" ? psPost : gosPost)({ type: "sleep:stop" });
+    if (WHERE !== "web") (WHERE === "mac" ? masterPost : gosPost)({ type: "sleep:stop" });
   }
   set({ choose: null, breakAsk: 0 });
   await finishSleep(upOpen(o, at));
 }
 
-/** PS 1.88 integration: the Mac or the phone refused the Night light screen (battery, a protected app in front, a locked
+/** Master 1.88 integration: the Mac or the phone refused the Night light screen (battery, a protected app in front, a locked
  *  vault, alarms not allowed). The chooser already wrote the Lullaby sleep, so it is taken back: a sleep the chooser
  *  started just now goes (as 1.87 never records a refused sleep), a sleep another device had already started only loses
  *  its Lull and the timer the chooser put on it. The note says why, and Sleep can be pressed again. */
@@ -536,7 +536,7 @@ let deferredOnceResult: MacState | null = null;
 let lastMirrorAccount: string | null = null;
 function resetOtherAccount() {
   if (WHERE !== "mac") return;
-  const current = psSleepAccountNow();
+  const current = masterSleepAccountNow();
   if (current && lastMirrorAccount && current !== lastMirrorAccount) {
     set({ here: false, asking: false, since: null, choose: null, woke: null, note: null, breakAsk: 0, breakHidden: 0 });
     pendingMacWake = null; pendingResume = null; deferredOnceResult = null; displayedWakeId = null; cancelMacOnceEdits();
@@ -544,11 +544,11 @@ function resetOtherAccount() {
   if (current) lastMirrorAccount = current;
 }
 function fromMac(m: MacState) {
-  // PS 1.65 Just tomorrow: the Mac's answer to a Touch ID ask from Settings, or a choice made on its clock (Touch ID already passed).
+  // Master 1.65 Just tomorrow: the Mac's answer to a Touch ID ask from Settings, or a choice made on its clock (Touch ID already passed).
   if (typeof m.authId === "string") { onceAuthAnswer(m.authId, m.authOk, m.authNone); return; }
   if (typeof m.onceResultId === "string") {
-    if (!psSleepAccountNow()) { deferredOnceResult = m; return; }
-    if (!sameSleepAccount(m.account, psSleepAccountNow())) return;
+    if (!masterSleepAccountNow()) { deferredOnceResult = m; return; }
+    if (!sameSleepAccount(m.account, masterSleepAccountNow())) return;
     const id = m.onceResultId, note = typeof m.onceNote === "string" ? m.onceNote : null;
     macOnceResult(id, note);
     if (!note && typeof m.resumeSince === "number" && typeof m.onceExpected === "string") {
@@ -556,7 +556,7 @@ function fromMac(m: MacState) {
       flushOnce();
     } else {
       if (note) set({ note });
-      psPost({ type: "sleep:onceSeen", id });
+      masterPost({ type: "sleep:onceSeen", id });
     }
     return;
   }
@@ -566,7 +566,7 @@ function fromMac(m: MacState) {
     return;
   }
   // Older app's unacknowledged clock edits cannot be saved safely from the mirrored page.
-  if (m.once && typeof m.once === "object") { set({ note: "Update Vogel to save alarm changes." }); return; }
+  if (m.once && typeof m.once === "object") { set({ note: "Update Master to save alarm changes." }); return; }
   if (typeof m.idleMs === "number") { const f = idleWait; idleWait = null; f?.(m.idleMs); return; }   // V1.43: the Mac's idle time
   // V1.43: "Wake me up in" set on the Mac's clock (from the Mac's own moment, so both ring at the same minute).
   // V1.47: the Mac rang an alarm with Sleep mode off (its own screen, Stop closes it): no sleep to record or end.
@@ -579,7 +579,7 @@ function fromMac(m: MacState) {
   const patch: Partial<SleepState> = { here: running, asking: false, since: running && Number.isFinite(since) ? since : null, onBattery: m.onBattery === true, pct };
   if (m.refused) void lullRefused();
   if (m.refused === "battery") patch.note = "Plug in your Mac first. Sleep mode needs mains power below 20% battery.";
-  else if (m.refused === "vault") patch.note = "Unlock Vogel before starting Sleep mode.";
+  else if (m.refused === "vault") patch.note = "Unlock Master before starting Sleep mode.";
   else if (m.refused === "protected") patch.note = "Sleep mode did not open: a protected app is in front.";
   else if (m.stopped === "battery") patch.note = "Sleep mode stopped at 20% battery so your Mac could sleep.";
   // V1.52: Sentry mode under Sleep mode reached its own battery stop: both ended and the Mac locked.
@@ -589,7 +589,7 @@ function fromMac(m: MacState) {
   // Customise pressed on the Mac's clock (after Touch ID): the sleep stays open, Customise opens in the Tab list.
   if (m.stopped === "customise") patch.customising = true;
   // V1.47: the gear on the Mac's clock (after Touch ID): the sleep stays open, Sleep settings open in the Tab list.
-  if (m.stopped === "settings") window.setTimeout(() => window.dispatchEvent(new Event("ps-sleep-settings")), 250);
+  if (m.stopped === "settings") window.setTimeout(() => window.dispatchEvent(new Event("master-sleep-settings")), 250);
   const previousSince = st.since;
   const started = running && !st.here && patch.since != null;
   set(patch);
@@ -597,10 +597,10 @@ function fromMac(m: MacState) {
   // Wake up passed Touch ID (or the Mac password): the wake time comes with it.
   const wake = macWakeEvent(m, previousSince);
   if (wake) { pendingMacWake = { ...wake, id: null, account: null, durable: false, failed: false }; flushMacWake(); }
-  if (pendingResume?.requested && (running || m.refused)) { psPost({ type: "sleep:onceSeen", id: pendingResume.id }); pendingResume = null; }
+  if (pendingResume?.requested && (running || m.refused)) { masterPost({ type: "sleep:onceSeen", id: pendingResume.id }); pendingResume = null; }
 }
 function fromPhone(m: Record<string, unknown>) {
-  if (m.type === "sleep:auth") { onceAuthAnswer(m.id, m.ok, m.none); return; }   // PS 1.65 Just tomorrow: the phone's unlock answer
+  if (m.type === "sleep:auth") { onceAuthAnswer(m.id, m.ok, m.none); return; }   // Master 1.65 Just tomorrow: the phone's unlock answer
   if (m.type === "sleep:once") { sleepLog("Just tomorrow set on the clock"); onceFromShell(m); return; }   // chosen on the phone's clock, unlock passed
   if (m.type === "sleep:state" && m.alarmOnly === true) {
     sleepLog(`alarm with Sleep mode off: ${m.running === true ? "ringing" : "over"}`);   // V1.47: nothing to record or end
@@ -609,14 +609,14 @@ function fromPhone(m: Record<string, unknown>) {
     sleepLog("shell Sleep settings");
     gosPost({ type: "sleep:settingsSeen" });
     set({ here: false, asking: false, since: null });
-    window.setTimeout(() => window.dispatchEvent(new Event("ps-sleep-settings")), 250);
+    window.setTimeout(() => window.dispatchEvent(new Event("master-sleep-settings")), 250);
   } else if (m.type === "sleep:state") {
     const running = m.running === true, since = Number(m.since);
     if (running !== st.here || m.refused) sleepLog(`shell says ${running ? "up" : "down"}${m.refused ? `, refused ${String(m.refused).slice(0, 20)}` : ""}`);
     const started = running && !st.here && Number.isFinite(since);
     set({ here: running, asking: false, since: running && Number.isFinite(since) ? since : null });
     if (started) void recordAsleep(since);
-    if (m.refused === "exactAlarm") set({ note: "Allow Alarms and reminders for Vogel so alarms ring on time." });
+    if (m.refused === "exactAlarm") set({ note: "Allow Alarms and reminders for Master so alarms ring on time." });
   } else if (m.type === "sleep:breakAnswer" && typeof m.answer === "string" && Number.isFinite(Number(m.at))) {
     // The break's notification on the phone (it may come before the vault is open): kept until it is.
     sleepLog(`shell break answer: ${String(m.answer).slice(0, 10)}`);
@@ -668,34 +668,34 @@ let displayedWakeId: string | null = null;
 function flushMacWake() {
   if (!pendingMacWake || vaultStore.get().status !== "unlocked") return;
   const { at, since, id, account, durable, failed } = pendingMacWake;
-  if (id && !psSleepAccountNow()) return;
+  if (id && !masterSleepAccountNow()) return;
   pendingMacWake = null;
-  if (id && !sameSleepAccount(account, psSleepAccountNow())) return;
+  if (id && !sameSleepAccount(account, masterSleepAccountNow())) return;
   const o = openSleep();
   // Native keeps the wake in memory across WebKit reconstruction until the MAIN writer has durably saved it.
   const answered = o && ((since != null && Date.parse(o.at) !== since) || !!o.woke || !!o.brk);
-  if (failed && !answered) set({ note: "Wake time is not saved yet. Vogel kept it to retry on the next refresh." });
+  if (failed && !answered) set({ note: "Wake time is not saved yet. Master kept it to retry on the next refresh." });
   if (!st.here && !answered && (!id || displayedWakeId !== id)) { displayedWakeId = id; void wokeUp(at, since, !id); }
-  if (id && durable) psPost({ type: "sleep:wakeSeen", id });
+  if (id && durable) masterPost({ type: "sleep:wakeSeen", id });
 }
 let pendingResume: { id: string; account: string; since: number; expected: string; requested: boolean; until: number } | null = null;
 function flushOnce() {
   const r = pendingResume;
   if (!r || vaultStore.get().status !== "unlocked") return;
-  if (!sameSleepAccount(r.account, psSleepAccountNow())) { pendingResume = null; return; }
-  const seen = () => { psPost({ type: "sleep:onceSeen", id: r.id }); if (pendingResume === r) pendingResume = null; };
+  if (!sameSleepAccount(r.account, masterSleepAccountNow())) { pendingResume = null; return; }
+  const seen = () => { masterPost({ type: "sleep:onceSeen", id: r.id }); if (pendingResume === r) pendingResume = null; };
   if (Date.now() >= r.until && !r.requested) { set({ note: "Alarm changed. Open Sleep again when ready." }); seen(); return; }
   if (st.here && st.since === r.since) { seen(); return; }
   const o = openSleep();
   if (!live(o) || Date.parse(o!.at) !== r.since || o!.paused || o!.brk) { seen(); return; }
   // Main's actual save acknowledgement may beat the debounced snapshot by a few milliseconds.
   if (JSON.stringify(sleepModeOf(settingsData(vaultStore.get())).once) !== r.expected) {
-    if (Date.now() >= r.until) { set({ note: "Alarm changed, but the clock could not confirm the new settings. Open Sleep again." }); seen(); psPost({ type: "sleep:show" }); }
+    if (Date.now() >= r.until) { set({ note: "Alarm changed, but the clock could not confirm the new settings. Open Sleep again." }); seen(); masterPost({ type: "sleep:show" }); }
     else window.setTimeout(flushOnce, 250);
     return;
   }
   if (!r.requested) { r.requested = true; void goToSleep(); }
-  else if (Date.now() >= r.until) { seen(); psPost({ type: "sleep:show" }); }
+  else if (Date.now() >= r.until) { seen(); masterPost({ type: "sleep:show" }); }
   window.setTimeout(flushOnce, 500);
 }
 function flushWoke() {
@@ -711,7 +711,7 @@ function endIfWokeElsewhere() {
   sleepLog("woke on another device, closing here");
   set({ here: false, asking: false, since: null });
   releaseWakeLock();
-  if (WHERE !== "web") (WHERE === "mac" ? psPost : gosPost)({ type: "sleep:stop" });
+  if (WHERE !== "web") (WHERE === "mac" ? masterPost : gosPost)({ type: "sleep:stop" });
 }
 
 // ---------- keeping the shell's plan fresh (tasks, squad, settings) while it is up ----------
@@ -726,7 +726,7 @@ function refreshPlan() {
     const json = JSON.stringify(plan);
     if (json === lastPlan) return;
     lastPlan = json;
-    (WHERE === "mac" ? psPost : gosPost)({ type: "sleep:plan", plan });
+    (WHERE === "mac" ? masterPost : gosPost)({ type: "sleep:plan", plan });
   }, 1500);
 }
 
@@ -745,7 +745,7 @@ async function holdWakeLock() {
 function releaseWakeLock() { const l = lock; lock = null; if (l && !l.released) void l.release().catch(() => {}); if (st.wakeLock !== "none") set({ wakeLock: "off" }); }
 
 let started = false;
-/** PS 1.68 (core/sleepmode.ts unsavedLog): a woken sleep nobody saved or discarded is logged by itself. */
+/** Master 1.68 (core/sleepmode.ts unsavedLog): a woken sleep nobody saved or discarded is logged by itself. */
 let logging = false;
 /** `origin` (Gate 2 round 3, Astra 2): the unlock the caller started in; by default the one open now. */
 async function logUnsaved(force = false, origin?: Origin) {
@@ -768,25 +768,25 @@ async function logUnsaved(force = false, origin?: Origin) {
 }
 export function startSleepEngine() {
   if (started) return;
-  if (WHERE === "mac" && !psInOverlay()) return;   // PS: only the Tab list page runs it (the main page never draws the button)
+  if (WHERE === "mac" && !masterInOverlay()) return;   // Master: only the Tab list page runs it (the main page never draws the button)
   started = true;
   if (WHERE === "mac") {
     (window as Window & { __psSleep?: (m: MacState) => void }).__psSleep = (m) => { if (m && typeof m === "object") fromMac(m); };
-    psPost({ type: "sleep:get" });
+    masterPost({ type: "sleep:get" });
   }
   if (WHERE === "phone") { onShell((m) => { if (!lateStart(m)) fromPhone(m); }); gosPost({ type: "sleep:get" }); }
   if (WHERE === "web") {
     // The browser drops the wake lock when the page is hidden; it is asked for again when it comes back.
     document.addEventListener("visibilitychange", () => { if (st.here && document.visibilityState === "visible" && (!lock || lock.released)) void holdWakeLock(); });
   }
-  vaultStore.subscribe(() => { if (pendingLull && !pendingLull.g.current()) pendingLull = null; resetOtherAccount(); if (deferredOnceResult && psSleepAccountNow()) { const m = deferredOnceResult; deferredOnceResult = null; fromMac(m); } refreshPlan(); flushWoke(); flushMacWake(); flushOnce(); flushBreak(); flushWakeIn(); endIfWokeElsewhere(); sendAlarms(); void logUnsaved(); });
-  lpInterval("alarms", sendAlarms, 30_000);   // PS 1.65: Sleep mode alarms ring in Low power mode while Keep reminders ringing is on
+  vaultStore.subscribe(() => { if (pendingLull && !pendingLull.g.current()) pendingLull = null; resetOtherAccount(); if (deferredOnceResult && masterSleepAccountNow()) { const m = deferredOnceResult; deferredOnceResult = null; fromMac(m); } refreshPlan(); flushWoke(); flushMacWake(); flushOnce(); flushBreak(); flushWakeIn(); endIfWokeElsewhere(); sendAlarms(); void logUnsaved(); });
+  lpInterval("alarms", sendAlarms, 30_000);   // Master 1.65: Sleep mode alarms ring in Low power mode while Keep reminders ringing is on
   sendAlarms();
   // V1.43 breaks: checked every 10 seconds; a browser also notes the last touch or key (the last moment of activity).
   lpInterval("alarms", breakTick, 10_000);
   if (WHERE === "web") for (const t of ["pointerdown", "keydown", "mousemove", "touchstart"]) window.addEventListener(t, () => { pageActive = Date.now(); }, { passive: true, capture: true });
   onSleepSquad(refreshPlan);
-  if (WHERE === "mac") onPsSettings(refreshPlan);   // V1.52: the restart helper's state feeds the AI Sentry mode button's check
+  if (WHERE === "mac") onMasterSettings(refreshPlan);   // V1.52: the restart helper's state feeds the AI Sentry mode button's check
 }
 // ---------- V1.47 alarms ring even when Sleep mode is off (the developer's friend: "Have the alarm play even if I don't turn on
 // Sleep mode ... ringing no matter what should be the default") ----------
@@ -801,12 +801,12 @@ function sendAlarms() {
   const prefs = sleepModeOf(settingsData(s));
   const now = Date.now();
   const on = prefs.show && prefs.ringAlways && prefs.alarms.some((a) => a.on);
-  const plan = on ? buildPlan({ since: now, tz: localTz(), prefs, tasks: [], squad: null, psBase: sleepPsBase(), now, alarmOnly: true, onceOn: onceOn() }) : null;
-  if (WHERE !== "mac" && prefs.once) clearSpentOnce(now);   // PS 1.65: a Just tomorrow whose morning is over clears itself
+  const plan = on ? buildPlan({ since: now, tz: localTz(), prefs, tasks: [], squad: null, masterBase: sleepMasterBase(), now, alarmOnly: true, onceOn: onceOn() }) : null;
+  if (WHERE !== "mac" && prefs.once) clearSpentOnce(now);   // Master 1.65: a Just tomorrow whose morning is over clears itself
   const key = plan ? JSON.stringify({ rings: plan.rings, list: plan.list, styles: plan.styles, look: plan.look, lock: plan.lock }) : "off";
   if (key === lastAlarms) return;
   lastAlarms = key;
-  (WHERE === "mac" ? psPost : gosPost)({ type: "sleep:alarms", plan });
+  (WHERE === "mac" ? masterPost : gosPost)({ type: "sleep:alarms", plan });
   sleepLog(plan ? `alarms ring with Sleep mode off (${plan.rings.length})` : "alarms ring only in Sleep mode");
 }
 /** For the screens: clear the one time note. */

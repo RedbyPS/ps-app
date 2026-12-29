@@ -1,5 +1,5 @@
-// Screen time, counted by PS on the developer's Mac instead of macOS (PS > Settings > Screen time), and by
-// PS GOS on his phone (UsageStatsManager). Only app names, ids and seconds per local day and device;
+// Screen time, counted by Master on the developer's Mac instead of macOS (Master > Settings > Screen time), and by
+// Master GOS on his phone (UsageStatsManager). Only app names, ids and seconds per local day and device;
 // saved end-to-end encrypted like the rest.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ScreenTimeApp, ScreenTimeDevice } from "../core/model";
@@ -7,7 +7,7 @@ import { screenTimeDays } from "../core/select";
 import { belongsTo } from "../core/screentime";
 import { saveTextFile } from "../localfirst";
 import { gosPost } from "../gos/bridge";
-import { PS, askScreenTime, psPost, usePsSettings } from "../ps";
+import { MASTER_MAC, askScreenTime, masterPost, useMasterSettings } from "../master";
 import { addDays, todayISO, useVault } from "../ui/kit";
 import "./screentime.css";
 import { appName } from "../core/appname";
@@ -21,7 +21,7 @@ export function fmtDur(secs: number) {
 }
 export const totalSecs = (apps: ScreenTimeApp[]) => apps.reduce((n, a) => n + a.secs, 0);
 
-/** The device this page runs on: the phone build is PS GOS, everything else counts as the Mac. */
+/** The device this page runs on: the phone build is Master GOS, everything else counts as the Mac. */
 export const ST_HERE: ScreenTimeDevice = import.meta.env.MODE === "gos" ? "gos" : "mac";
 export const ST_LABEL: Record<ScreenTimeDevice, string> = { mac: "Mac", gos: "Phone" };
 
@@ -122,15 +122,15 @@ export function ScreenTimeBars({ apps, limit = 6, icons }: { apps: ScreenTimeApp
 /** To-do page: today's total and the top apps. */
 export function ScreenTimeCard() {
   const s = useVault();
-  const ps = usePsSettings();
+  const ps = useMasterSettings();
   const days = screenTimeDays(s, ST_HERE);
   const t = todayISO();
   const today = days.get(t)?.data.apps || [];
   const yest = days.get(addDays(t, -1))?.data.apps || [];
-  useEffect(() => { if (PS) { psPost({ type: "psSettings:get" }); askScreenTime(); } }, []);
+  useEffect(() => { if (MASTER_MAC) { masterPost({ type: "psSettings:get" }); askScreenTime(); } }, []);
 
-  // The website shows the card once PS has saved something; PS also shows how to switch it on.
-  if (!today.length && !yest.length && !(PS && ps)) return null;
+  // The website shows the card once Master has saved something; Master also shows how to switch it on.
+  if (!today.length && !yest.length && !(MASTER_MAC && ps)) return null;
   const on = ps?.screenTime;
   const total = totalSecs(today);
   const diff = yest.length ? total - totalSecs(yest) : null;
@@ -151,8 +151,8 @@ export function ScreenTimeCard() {
       </div>
       {today.length > 0 ? <ScreenTimeBars apps={today} /> : (
         <p className="muted small" style={{ margin: 0 }}>
-          {PS && on === false ? "Off. Switch it on in Settings (the gear, top right) and Vogel starts counting."
-            : PS ? "Counting. The first numbers show in a few minutes."
+          {MASTER_MAC && on === false ? "Off. Switch it on in Settings (the gear, top right) and Master starts counting."
+            : MASTER_MAC ? "Counting. The first numbers show in a few minutes."
             : `Nothing yet today. ${appName()} on your Mac sends it every few minutes.`}
         </p>
       )}

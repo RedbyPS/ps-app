@@ -1,4 +1,4 @@
-// The remote screen's switch and settings (PS 1.69): see and control your other Mac from this one, directly on the same
+// The remote screen's switch and settings (Master 1.69): see and control your other Mac from this one, directly on the same
 // network (ps-mac RemoteScreen*.swift). Part of Second Computer: it is offered only while Second Computer is on, and has its
 // own switch, the feature "remote-screen" in core's features.json, off until switched on like Second Computer itself (on for
 // the developer through his own layer). Its two settings travel with the other settings in the vault, so both Macs agree:
@@ -64,6 +64,6 @@ export const SCREEN_WORDS = {
   switchTip: "Remote screen",
   switchLine: "See and control your other Mac",
   automatic: "Automatic connection",
-  automaticLine: "Vogel tries a direct connection, then an encrypted relay.",
+  automaticLine: "Master tries a direct connection, then an encrypted relay.",
   test: "Test connection",
 };

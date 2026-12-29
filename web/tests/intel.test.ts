@@ -1,4 +1,4 @@
-// Vogel Intelligence, the engine (core/intel.ts, PS 1.91): sparse history gives nothing, every threshold at its edge, a frequent
+// Master Intelligence, the engine (core/intel.ts, Master 1.91): sparse history gives nothing, every threshold at its edge, a frequent
 // order with no time gain loses to a measured one, only comparable runs count, nothing timed in between, weekday only refines,
 // gym and breaks only from real records (never inferred), the card's Yes rules, the evidence matching the stored history, dedupe
 // and cooldowns, and the prompt identity. Synthetic data only.
@@ -194,7 +194,7 @@ ok("the evidence view shows exactly the stored history: every matched session, i
   assert.equal(ev.groups[0].rows[0].day, I.dayLabel(newest.s, TZ));
   assert.equal(I.dayLabel(D0, TZ), "Mon 2 Nov");
   assert.equal(ev.gap, `Difference: Outreach took ${I.mn(f.claim.gap)} less (${Math.round(f.claim.pct * 100)} percent) between the medians.`);
-  assert.match(ev.provenance, /^From your own timed runs in this vault, recorded by Vogel from version 1\.91 on, last 120 days\./);
+  assert.match(ev.provenance, /^From your own timed runs in this vault, recorded by Master from version 1\.91 on, last 120 days\./);
   assert.equal(ev.qualifier, "This is what happened before, not a promise. Something else may explain the difference.");
   // More than 20: the rest are counted, never dropped silently.
   const many = I.evidenceOf(I.suggestBefore(hist(orderDays(23, 20, 6, 45)), B, [A])!, TZ);

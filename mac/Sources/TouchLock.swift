@@ -1,19 +1,19 @@
 // Lock with Touch ID (the developer, 27 Oct 2026; replaces "Lock = full sign out" of 15 Oct, matching the
 // phone's fingerprint unlock).
-//  - Silent launch stays: while unlocked, the "Remember me" item (Remember.swift) opens PS silently.
+//  - Silent launch stays: while unlocked, the "Remember me" item (Remember.swift) opens Master silently.
 //  - Lock: the keys leave memory (the page locks) and the remembered item becomes a LOCKED item:
 //    the same derived keys under another name, and the silent item no longer exists. So a relaunch,
-//    a restart or an update of a locked PS stays locked: nothing silent is left to read.
+//    a restart or an update of a locked Master stays locked: nothing silent is left to read.
 //  - Unlock: Touch ID or the Mac password (LocalAuthentication, deviceOwnerAuthentication) first;
-//    only then PS reads the locked item, opens the vault with it and turns it back into the silent
+//    only then Master reads the locked item, opens the vault with it and turns it back into the silent
 //    one. Never on the main thread: the system sheet waits on its own queue.
 //  - "Sign out of this Mac" deletes both items: next time it is the passphrase.
 // Why not a Keychain item that macOS itself only hands out after Touch ID (a biometry access
-// control): that needs the data protection keychain, which needs an Apple Developer team ID. PS is
+// control): that needs the data protection keychain, which needs an Apple Developer team ID. Master is
 // self-signed, and macOS refuses it ("A required entitlement is not present", -34018, checked on
-// 27 Oct). What protects the locked item instead: only this exact PS build can read it without a
+// 27 Oct). What protects the locked item instead: only this exact Master build can read it without a
 // password prompt (the Keychain ties each item to the build), the hardened runtime stops any code
-// being injected into PS, and PS reads it only after Touch ID. Anyone else asking gets the login
+// being injected into Master, and Master reads it only after Touch ID. Anyone else asking gets the login
 // keychain password prompt. Nothing in zero knowledge changes: the keys are the same derived keys.
 // Test copies never touch the Keychain or the real Touch ID sheet: an in-memory store and a fake.
 import Foundation
@@ -53,9 +53,9 @@ enum TouchLock {
     q[kSecValueData as String] = data
     q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
     q[kSecAttrSynchronizable as String] = false
-    q[kSecAttrLabel as String] = "PS sign-in, locked (this Mac only)"
+    q[kSecAttrLabel as String] = "Master sign-in, locked (this Mac only)"
     let st = quietly { SecItemAdd(q as CFDictionary, nil) }
-    psLog("PS lock: locked item saved=\(st == errSecSuccess ? 1 : 0)")
+    masterLog("Master lock: locked item saved=\(st == errSecSuccess ? 1 : 0)")
     refresh()
   }
   static func deleteLocked() {
@@ -76,9 +76,9 @@ enum TouchLock {
   @discardableResult static func lock() -> Bool {
     guard let d = readRemembered() else { return false }
     saveLocked(d)
-    guard cachedLocked else { psLog("PS lock: could not save the locked item, the remembered one stays"); return false }
+    guard cachedLocked else { masterLog("Master lock: could not save the locked item, the remembered one stays"); return false }
     if test { memSet("remember", nil) } else { Remember.forget(keepLocked: true) }
-    psLog("PS lock: locked (silent item removed)")
+    masterLog("Master lock: locked (silent item removed)")
     return true
   }
   /// After Touch ID: the locked keys, turned back into the silent item for the next launch.
@@ -120,7 +120,7 @@ enum TouchLock {
       let keys = ok ? unlockedKeys() : nil
       DispatchQueue.main.async {
         asking = false
-        psLog("PS lock: Touch ID \(ok ? (keys == nil ? "ok, but no locked item" : "ok, unlocked") : "not passed (\(why.prefix(60)))")")
+        masterLog("Master lock: Touch ID \(ok ? (keys == nil ? "ok, but no locked item" : "ok, unlocked") : "not passed (\(why.prefix(60)))")")
         opened(keys)
       }
     }

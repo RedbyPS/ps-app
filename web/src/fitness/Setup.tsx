@@ -1,4 +1,4 @@
-// PS Fitness "Set up your training" (V1.47, the developer: "When you open the Fitness app there should be an onboarding process
+// Master Fitness "Set up your training" (V1.47, the developer: "When you open the Fitness app there should be an onboarding process
 // where you can set up your training very easily, and if you're working on it, it should get saved so you can finish
 // it later and don't have to start over every time. Very simple and flexible.")
 // Six short questions (goal, days a week, session length, experience, equipment, areas to go easy on), each with an (i)

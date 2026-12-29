@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/crm-row-menu-v180.test.ts
-// PS 1.80 (the developer, 1 Dec 2026): right click a CRM task for Edit and Delete, with a row button for keyboard and touch, and polished
+// Master 1.80 (the developer, 1 Dec 2026): right click a CRM task for Edit and Delete, with a row button for keyboard and touch, and polished
 // row animations on every CRM row with no replay on a sync or a timer tick. The saves are the real ones (core/clientsact.ts
 // editClientTodo, removeClientTodo, the Mac relay and runClientsOp, core/actions.ts), bundled with only the vault's storage in
 // memory (tests/fakevault-bundle.ts). FICTIONAL data only.
@@ -113,7 +113,7 @@ await ok("every CRM row type has its effects: tasks, project steps, stages, file
   const fx = read("src/clients/rowfx.ts");
   assert.match(fx, /prefers-reduced-motion: reduce/);
   assert.match(fx, /fxSfx\(/, "sounds go through the muted and Do Not Disturb aware helper");
-  // Every sound is one the Mac already plays by name (ps-mac Sources/Sfx.swift), so PS on a Mac is never silent.
+  // Every sound is one the Mac already plays by name (ps-mac Sources/Sfx.swift), so Master on a Mac is never silent.
   for (const name of fx.matchAll(/fxSfx\("([a-z-]+)"/g)) assert.ok(["edit-page-add", "edit-page-remove", "tz-open", "tz-back", "edit-save", "edit-tick", "island-done", "edit-fly"].includes(name[1]), name[1]);
 });
 console.log(`${n} passed`);

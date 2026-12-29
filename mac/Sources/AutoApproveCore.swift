@@ -3,29 +3,29 @@
 // Foundation only, no AppKit, so tests/autoapprove-test.sh can build it alone. AutoApprove.swift runs it.
 //
 // When it is on (ApproveCore.active): in AI mode (Sentry mode) with its switch on, in Sleep mode with its switch on, or
-// always with "Always auto approve" on. PS 1.65 (the developer's friend, 17 Nov 2026): "In AI mode" and "In Sleep mode" start ON
+// always with "Always auto approve" on. Master 1.65 (the developer's friend, 17 Nov 2026): "In AI mode" and "In Sleep mode" start ON
 // for a person who never chose them, "Always" stays off; a saved choice (on or off) is never changed (ApproveCore.resolve).
 //
 // Two routes, in this order:
-// 1. The AI tool's own hook, no keys pressed. PS keeps one line in ~/.claude/settings.json (hooks.PermissionRequest) and,
+// 1. The AI tool's own hook, no keys pressed. Master keeps one line in ~/.claude/settings.json (hooks.PermissionRequest) and,
 //    when Codex is on this Mac, in ~/.codex/hooks.json: from launch while a switch is saved On, and for a switch that is
 //    only on by its 1.65 default just while Auto approve is on (ApproveCore.hookWanted). The line runs
-//    ~/Library/PS/auto-approve/hook.sh. The script answers "allow" only while PS holds a fresh lease
-//    (~/Library/PS/auto-approve/active, an end time PS moves on every 30 seconds while Auto approve is on). No lease,
-//    or an old one (the mode ended, PS closed or crashed): the script says nothing and the prompt shows as usual.
+//    ~/Library/PS/auto-approve/hook.sh. The script answers "allow" only while Master holds a fresh lease
+//    (~/Library/PS/auto-approve/active, an end time Master moves on every 30 seconds while Auto approve is on). No lease,
+//    or an old one (the mode ended, Master closed or crashed): the script says nothing and the prompt shows as usual.
 //    Claude Code reads hook edits live, and (read in Claude Code 2.1.278's own code) runs PermissionRequest hooks for
 //    every prompt that reaches its permission dialog, including one raised by another hook's "ask" (the friend's
 //    "Hook tool.check requires confirmation" prompt). Questions (AskUserQuestion) and plan approvals (ExitPlanMode)
 //    are never answered: the script lets them through to the person, and Claude Code itself ignores an allow for a
 //    tool that needs the person.
-// 2. Keys, for prompts the hook cannot reach (a chat started before the line was added, another tool): PS reads the
+// 2. Keys, for prompts the hook cannot reach (a chat started before the line was added, another tool): Master reads the
 //    text of terminal windows, and only when it is clearly a yes or no permission prompt with Yes selected, presses
-//    Return in that window (classify below). A question, a free text answer, or text PS cannot read: nothing.
-// Off takes out exactly the lines PS added (found by the script's path), the script and the lease.
-// PS 1.65: adding and taking out edit the file's text in place (JSONEdit below): only PS's own entry changes, every other byte
+//    Return in that window (classify below). A question, a free text answer, or text Master cannot read: nothing.
+// Off takes out exactly the lines Master added (found by the script's path), the script and the lease.
+// Master 1.65: adding and taking out edit the file's text in place (JSONEdit below): only Master's own entry changes, every other byte
 // (order, spacing, escapes) stays as it was, and the result is checked against the parsed edit before it is written.
 // Before every change a copy of the file as it was is kept beside it (<file>.ps-auto-approve-backup), the write is
-// atomic, and a file PS cannot read (comments, a typo) is never rewritten.
+// atomic, and a file Master cannot read (comments, a typo) is never rewritten.
 import Foundation
 
 /// Where everything lives, from one home folder (a temp folder in the tests).
@@ -45,14 +45,14 @@ struct ApprovePaths {
 }
 
 enum ApproveCore {
-  /// What marks a line PS added: the script's place, which nothing else uses (AI chat cards use ai-done/hook.sh).
+  /// What marks a line Master added: the script's place, which nothing else uses (AI chat cards use ai-done/hook.sh).
   static let marker = "/Library/PS/auto-approve/hook.sh"
   static let backupSuffix = ".ps-auto-approve-backup"
   static let event = "PermissionRequest"
 
   // MARK: - when it is on
 
-  /// The three switches in Settings. PS 1.65: AI mode and Sleep mode are on until the person chooses, Always is off.
+  /// The three switches in Settings. Master 1.65: AI mode and Sleep mode are on until the person chooses, Always is off.
   struct Switches: Equatable {
     var ai = false, sleep = false, always = false
     var any: Bool { ai || sleep || always }
@@ -73,9 +73,9 @@ enum ApproveCore {
   static func defaulted(_ s: Saved) -> Bool { s.ai == nil || s.sleep == nil }
   /// The notice's switches the person never chose on this Mac ("ai", "sleep"), for the page (the notice and the synced Turn off).
   static func unset(_ s: Saved) -> [String] { (s.ai == nil ? ["ai"] : []) + (s.sleep == nil ? ["sleep"] : []) }
-  /// A switch the person saved On themselves. Only these keep PS's hook line in the tools' settings while no mode runs.
+  /// A switch the person saved On themselves. Only these keep Master's hook line in the tools' settings while no mode runs.
   static func savedOn(_ s: Saved) -> Bool { s.ai == true || s.sleep == true || s.always == true }
-  /// PS 1.65 (security review 17 Nov 2026): when PS's line belongs in ~/.claude/settings.json and ~/.codex/hooks.json. A saved
+  /// Master 1.65 (security review 17 Nov 2026): when Master's line belongs in ~/.claude/settings.json and ~/.codex/hooks.json. A saved
   /// On keeps it in from launch (as before 1.65). A switch that is only on by its default never writes at launch: the line goes
   /// in when Auto approve actually turns on (a mode starts) and comes out when it turns off (Claude Code reads hook edits live).
   static func hookWanted(_ s: Saved, active: Bool) -> Bool { savedOn(s) || active }
@@ -93,11 +93,11 @@ enum ApproveCore {
     return nil
   }
   static func active(_ s: Switches, _ m: Modes) -> Bool { why(s, m) != nil }
-  /// Any switch is on (saved or by default): PS picks up the hook's drops and watches for a mode. Where the hook line sits is
+  /// Any switch is on (saved or by default): Master picks up the hook's drops and watches for a mode. Where the hook line sits is
   /// hookWanted above (the lease, not the line, says yes or no).
   static func armed(_ s: Switches) -> Bool { s.any }
 
-  /// How long a lease lasts, and how often PS moves it on while Auto approve is on.
+  /// How long a lease lasts, and how often Master moves it on while Auto approve is on.
   static let leaseSeconds: TimeInterval = 120
   static let leaseEvery: TimeInterval = 30
   static func leaseText(now: Date) -> String { "\(Int(now.timeIntervalSince1970 + leaseSeconds))\n" }
@@ -118,11 +118,11 @@ enum ApproveCore {
   static func hookScript() -> String {
     #"""
     #!/bin/sh
-    # Added by PS (Settings, Sentry mode, Auto approve). Answers Yes to an AI tool's permission prompt, only while
-    # PS says Auto approve is on (a fresh time in ~/Library/PS/auto-approve/active). Otherwise it says nothing and
+    # Added by Master (Settings, Sentry mode, Auto approve). Answers Yes to an AI tool's permission prompt, only while
+    # Master says Auto approve is on (a fresh time in ~/Library/PS/auto-approve/active). Otherwise it says nothing and
     # the prompt shows as usual. Questions and plan approvals are never answered: they wait for you.
-    # For PS's log it keeps the tool's name and the command or file, in a file only you can read, which PS shortens
-    # and deletes. Nothing is sent anywhere. Switching every Auto approve setting off in PS removes this file and the
+    # For Master's log it keeps the tool's name and the command or file, in a file only you can read, which Master shortens
+    # and deletes. Nothing is sent anywhere. Switching every Auto approve setting off in Master removes this file and the
     # line that runs it.
     tool="$1"
     case "$tool" in claude|codex) ;; *) exit 0 ;; esac
@@ -156,7 +156,7 @@ enum ApproveCore {
   static func isOurs(_ v: Any) -> Bool { ((v as? [String: Any])?["command"] as? String)?.contains(marker) == true }
 
   /// Parses a settings file: nil text (no file) is an empty object; anything that is not a JSON object is nil
-  /// (comments, a typo): PS then leaves the file alone.
+  /// (comments, a typo): Master then leaves the file alone.
   static func parseObject(_ text: String?) -> [String: Any]? {
     guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [:] }
     return (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any]
@@ -166,13 +166,13 @@ enum ApproveCore {
     return String(decoding: d, as: UTF8.self) + "\n"
   }
 
-  /// True when the settings already run PS's script on PermissionRequest.
+  /// True when the settings already run Master's script on PermissionRequest.
   static func hasOurs(_ o: [String: Any]) -> Bool {
     let hooks = o["hooks"] as? [String: Any] ?? [:]
     return (hooks[event] as? [Any] ?? []).contains { (($0 as? [String: Any])?["hooks"] as? [Any] ?? []).contains(where: isOurs) }
   }
 
-  /// The settings with PS's line added at the end of PermissionRequest's list (no matcher: every tool, the script
+  /// The settings with Master's line added at the end of PermissionRequest's list (no matcher: every tool, the script
   /// itself skips the questions). Everything else stays as it was.
   static func adding(_ o: [String: Any], tool: String, _ p: ApprovePaths) -> [String: Any] {
     if hasOurs(o) { return o }
@@ -185,9 +185,9 @@ enum ApproveCore {
     return o
   }
 
-  /// The settings with every line PS's Auto approve added taken out (only those, in any event). A group left empty by that
-  /// goes too. PS 1.65 `upTo` (what PS itself made when it added its line, Made below): an event list left empty goes only
-  /// when PS made it (1 or more), "hooks" left empty only when PS made it (2). Unknown (a line from before 1.65): 2.
+  /// The settings with every line Master's Auto approve added taken out (only those, in any event). A group left empty by that
+  /// goes too. Master 1.65 `upTo` (what Master itself made when it added its line, Made below): an event list left empty goes only
+  /// when Master made it (1 or more), "hooks" left empty only when Master made it (2). Unknown (a line from before 1.65): 2.
   static func removing(_ o: [String: Any], upTo: Int = 2) -> [String: Any] {
     guard var hooks = o["hooks"] as? [String: Any] else { return o }
     var changed = false
@@ -217,7 +217,7 @@ enum ApproveCore {
     return o
   }
 
-  /// PS 1.65: the file's new text with PS's line added, only that entry changed (JSONEdit). A missing or empty file gets a
+  /// Master 1.65: the file's new text with Master's line added, only that entry changed (JSONEdit). A missing or empty file gets a
   /// fresh one. Nil when the text is odd or the edit would not give exactly `adding`: the file is then left alone.
   static func addedText(_ text: String?, tool: String, _ p: ApprovePaths) -> String? {
     guard let o = parseObject(text) else { return nil }
@@ -227,13 +227,13 @@ enum ApproveCore {
           let got = parseObject(out), NSDictionary(dictionary: got).isEqual(to: want) else { return nil }
     return out
   }
-  /// PS 1.65: the file's new text with every line PS added taken out, only those entries changed. Nil: left alone.
+  /// Master 1.65: the file's new text with every line Master added taken out, only those entries changed. Nil: left alone.
   static func removedText(_ text: String, upTo: Int = 2) -> String? {
     guard let o = parseObject(text), let out = JSONEdit.removing(text, ours: isOurs, upTo: upTo),
           let got = parseObject(out), NSDictionary(dictionary: got).isEqual(to: removing(o, upTo: upTo)) else { return nil }
     return out
   }
-  /// PS 1.65: what adding PS's line will make besides its own group: 0 nothing (PermissionRequest was there), 1 the
+  /// Master 1.65: what adding Master's line will make besides its own group: 0 nothing (PermissionRequest was there), 1 the
   /// PermissionRequest list, 2 "hooks" too. Kept per file so taking the line out leaves the person's own empty lists.
   static func made(_ o: [String: Any]) -> Int {
     guard let hooks = o["hooks"] as? [String: Any] else { return 2 }
@@ -295,7 +295,7 @@ enum ApproveCore {
     case approve(key: String, what: String)
     /// A menu that asks the person something (AskUserQuestion, a plan, a trust prompt, any other choice): wait.
     case question
-    /// Looks like a permission prompt, but PS is not sure enough to press anything (say why, for the log).
+    /// Looks like a permission prompt, but Master is not sure enough to press anything (say why, for the log).
     case unsure(String)
     case none
   }
@@ -411,7 +411,7 @@ enum ApproveCore {
 
   /// The script's output, one piece per window or session.
   static func split(_ out: String, nonce: String) -> [(target: String, text: String)] {
-    let head = "<<PS-\(nonce) "
+    let head = "<<Master-\(nonce) "
     var res: [(String, String)] = []
     var cur: String?
     var buf: [Substring] = []
@@ -426,9 +426,9 @@ enum ApproveCore {
   }
 }
 
-/// PS 1.65 (security review 17 Nov 2026): edits a settings file's TEXT so that only PS's own entry changes. Every other byte
-/// (key order, spacing, line ends, escapes, numbers as written) stays exactly as it was. Nil: the text is not what PS expects
-/// ("hooks" not an object, an event not a list, odd JSON): PS then leaves the file alone. Callers check the result parses to the
+/// Master 1.65 (security review 17 Nov 2026): edits a settings file's TEXT so that only Master's own entry changes. Every other byte
+/// (key order, spacing, line ends, escapes, numbers as written) stays exactly as it was. Nil: the text is not what Master expects
+/// ("hooks" not an object, an event not a list, odd JSON): Master then leaves the file alone. Callers check the result parses to the
 /// same object ApproveCore.adding or removing would give.
 enum JSONEdit {
   /// One value's place in the text (byte offsets, end exclusive). An object keeps its keys and where each key starts.
@@ -594,12 +594,12 @@ enum JSONEdit {
   }
 }
 
-/// Puts PS's line into the tools' settings and takes it out again. Every change keeps a backup and is atomic.
+/// Puts Master's line into the tools' settings and takes it out again. Every change keeps a backup and is atomic.
 struct ApproveInstaller {
   let p: ApprovePaths
   private var fm: FileManager { .default }
 
-  /// What PS made itself (a file that was not there), so Off can take it away again. Kept in state.json.
+  /// What Master made itself (a file that was not there), so Off can take it away again. Kept in state.json.
   private func state() -> [String: Any] { (try? JSONSerialization.jsonObject(with: Data(contentsOf: p.state))) as? [String: Any] ?? [:] }
   private func saveState(_ s: [String: Any]) {
     if s.isEmpty { try? fm.removeItem(at: p.state); return }
@@ -615,7 +615,7 @@ struct ApproveInstaller {
     saveState(s)
   }
 
-  /// PS 1.65: what PS made in a file besides its own group when it added the line (ApproveCore.made). Unknown: 2, as before.
+  /// Master 1.65: what Master made in a file besides its own group when it added the line (ApproveCore.made). Unknown: 2, as before.
   private func made(_ url: URL) -> Int { ((state()["made"] as? [String: Any])?[url.path] as? NSNumber)?.intValue ?? 2 }
   private func setMade(_ url: URL, _ level: Int?) {
     var s = state()
@@ -656,7 +656,7 @@ struct ApproveInstaller {
   func claudeOn() -> Bool { ApproveCore.parseObject(read(p.claudeSettings)).map(ApproveCore.hasOurs) ?? false }
   func codexOn() -> Bool { ApproveCore.parseObject(read(p.codexHooks)).map(ApproveCore.hasOurs) ?? false }
 
-  /// The script and its inbox, written fresh every time (a newer PS may have a newer script).
+  /// The script and its inbox, written fresh every time (a newer Master may have a newer script).
   func ensureScript() throws {
     try fm.createDirectory(at: p.inbox, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: p.dir.path)
@@ -670,31 +670,31 @@ struct ApproveInstaller {
 
   /// On: the script, then one line in Claude Code's settings and (when Codex is on this Mac) Codex's hooks.
   func install() -> (claude: Outcome, codex: Outcome) {
-    do { try ensureScript() } catch { return (.refused("Vogel could not write its hook script."), .refused("Vogel could not write its hook script.")) }
+    do { try ensureScript() } catch { return (.refused("Master could not write its hook script."), .refused("Master could not write its hook script.")) }
     return (add(p.claudeSettings, tool: "claude", found: claudeFound()), add(p.codexHooks, tool: "codex", found: codexFound()))
   }
   private func add(_ url: URL, tool: String, found: Bool) -> Outcome {
     guard found else { return .missing }
-    guard let o = ApproveCore.parseObject(read(url)) else { return .refused("Vogel could not read \(display(url)), so it left it alone.") }
+    guard let o = ApproveCore.parseObject(read(url)) else { return .refused("Master could not read \(display(url)), so it left it alone.") }
     if ApproveCore.hasOurs(o) { return .done }
-    guard let text = ApproveCore.addedText(read(url), tool: tool, p) else { return .refused("Vogel could not read \(display(url)), so it left it alone.") }
+    guard let text = ApproveCore.addedText(read(url), tool: tool, p) else { return .refused("Master could not read \(display(url)), so it left it alone.") }
     do { try write(text, to: url); setMade(url, ApproveCore.made(o)); return .done }
-    catch { return .refused("Vogel could not change \(display(url)). Nothing was changed.") }
+    catch { return .refused("Master could not change \(display(url)). Nothing was changed.") }
   }
 
-  /// Off: exactly the lines PS added, a file PS made that is empty again, the script, the lease and the inbox.
+  /// Off: exactly the lines Master added, a file Master made that is empty again, the script, the lease and the inbox.
   @discardableResult func uninstall() -> [String] {
     var notes: [String] = []
     for url in [p.claudeSettings, p.codexHooks] {
       guard let text = read(url) else { continue }
-      guard let o = ApproveCore.parseObject(text) else { notes.append("Vogel could not read \(display(url)), so it left it alone."); continue }
+      guard let o = ApproveCore.parseObject(text) else { notes.append("Master could not read \(display(url)), so it left it alone."); continue }
       let out = ApproveCore.removing(o, upTo: made(url))
       guard !NSDictionary(dictionary: out).isEqual(to: o) else { continue }
       if created(url) && ApproveCore.removing(o).isEmpty { try? fm.removeItem(at: url); setCreated(url, false); setMade(url, nil) }
       else if let t = ApproveCore.removedText(text, upTo: made(url)) {
-        do { try write(t, to: url); setMade(url, nil) } catch { notes.append("Vogel could not change \(display(url)).") }
+        do { try write(t, to: url); setMade(url, nil) } catch { notes.append("Master could not change \(display(url)).") }
       }
-      else { notes.append("Vogel could not read \(display(url)), so it left it alone.") }
+      else { notes.append("Master could not read \(display(url)), so it left it alone.") }
     }
     try? fm.removeItem(at: p.lease)
     try? fm.removeItem(at: p.hook)

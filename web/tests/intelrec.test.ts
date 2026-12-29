@@ -1,4 +1,4 @@
-// Vogel Intelligence, the recorder (core/intelrec.ts, PS 1.91): the setting (off by default), who started a span, a run built at the
+// Master Intelligence, the recorder (core/intelrec.ts, Master 1.91): the setting (off by default), who started a span, a run built at the
 // tick (overlap, schedule, carry, catch up, Pomodoro), untick, two devices merging, the 120 day bound, Pomodoro breaks with their set
 // length, older builds never reading or stripping the new record, and nothing recorded while the setting is off. Synthetic data only.
 import assert from "node:assert/strict";
@@ -46,7 +46,7 @@ ok("the Time spent switch both ways: off records nothing whatever this setting s
 });
 
 ok("mixed sync with an older app that does not know the setting: its saves and merges never drop a saved Off (or On)", () => {
-  // The same settings write and merge every PS since 1.68 and 1.71 uses (core/cardsync.ts, core/keepunknown.ts).
+  // The same settings write and merge every Master since 1.68 and 1.71 uses (core/cardsync.ts, core/keepunknown.ts).
   for (const saved of [{ on: false }, { on: true }]) {
     const stored = { ...DEFAULT_SETTINGS, theme: "dark", intel: saved } as unknown as Settings;
     // An older app changes something else: the record it writes keeps the stored key as it was.
@@ -204,7 +204,7 @@ ok("off means off: every recorder write in the page code goes through a capture 
   // Finish, untick and break: a capture before any wait, the recorder only with it, after Time Spent's own write.
   assert.equal((src.match(/const tickCap = IS\.capture\(intelDeps\);/g) || []).length, 2);
   assert.equal((src.match(/const cap = tickCap && IS\.isCurrent\(intelDeps, tickCap\) \? tickCap : null;/g) || []).length, 2);
-  // PS 1.91 r3: Pomodoro breaks, and the correction of a recalculated finish's run (settleFin), each under a fresh capture.
+  // Master 1.91 r3: Pomodoro breaks, and the correction of a recalculated finish's run (settleFin), each under a fresh capture.
   assert.equal((src.match(/const cap = IS\.capture\(intelDeps\);/g) || []).length, 2);
   assert.match(src, /if \(cap && after\) await IS\.correctRun\(intelDeps, cap, key, after\.d\.m\)/);
   assert.match(src, /cap \? \(\) => recordConsumed\(cap, consumed, /);

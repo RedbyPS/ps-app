@@ -1,4 +1,4 @@
-// PS Fitness, Health history and export (V1.44, a friend's request passed on by the developer: "be able to export the data and
+// Master Fitness, Health history and export (V1.44, a friend's request passed on by the developer: "be able to export the data and
 // see history, like the sleep data, fitness data ... some people note everything down and then tell that to claude and
 // use him as personal trainer ... to be able to see it nicely, day by day and export it").
 // Pure (no React, no vault), tested in tests/fitness-health.test.ts: the day by day view of sleep, workouts and other
@@ -494,9 +494,9 @@ export function healthJson(d: HealthData, from: string, to: string, inc: Include
   return { app: "PS", format: HEALTH_FORMAT, v: 1, exportedAt: now.toISOString(), range: { from, to }, units: { weight: "kg", distance: "km", time: "minutes" }, sleepTargetMins: target, weekGoal: d.weekGoal ?? 3, summary, days, records };
 }
 
-/** File names: "PS sleep 2026-11-03 to 2026-11-09.csv". */
+/** File names: "Master sleep 2026-11-03 to 2026-11-09.csv". */
 export const exportName = (what: "sets" | "sleep" | "activities" | "health", from: string, to: string) =>
-  `PS ${what === "sets" ? "workout sets" : what === "health" ? "health" : what} ${from === to ? from : `${from} to ${to}`}.${what === "health" ? "json" : "csv"}`;
+  `Master ${what === "sets" ? "workout sets" : what === "health" ? "health" : what} ${from === to ? from : `${from} to ${to}`}.${what === "health" ? "json" : "csv"}`;
 /** How much a range holds, for the export sheet: "14 workouts, 24 nights, 3 runs and walks". */
 export function rangeCount(d: HealthData, from: string, to: string, inc: Include = ALL): string {
   const w = inc.fitness ? d.workouts.filter((x) => inRange(x.data.date, from, to) && liveWorkout(x)).length : 0;

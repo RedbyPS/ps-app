@@ -1,4 +1,4 @@
-/* Screen recorder (PS 1.60, views/ScreenRec.tsx): the Record button below the email panel, its menu, the picker and Settings. */
+/* Screen recorder (Master 1.60, views/ScreenRec.tsx): the Record button below the email panel, its menu, the picker and Settings. */
 .sr-wrap { position: relative; align-self: flex-end; flex: none; }
 /* directly below the email panel: the panel stops pushing the rest to the bottom, the button does it instead */
 .tm-right .tm-mail:has(~ .sr-wrap) { margin-bottom: 0; }
@@ -79,7 +79,7 @@
   .sr-dot.pulse { animation: none; }
   .sr-dialog { animation: none; }
 }
-/* PS 1.60 (12c): the Cloud part of the settings */
+/* Master 1.60 (12c): the Cloud part of the settings */
 .sr-help { display: grid; gap: 6px; font-size: calc(12px * var(--k-fs, 1)); }
 .sr-help ol { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .sr-help a { color: inherit; text-decoration: underline; }

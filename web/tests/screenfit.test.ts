@@ -27,7 +27,7 @@ if (swiftAt) ok("the Swift rule and this one are the same numbers", () => {
 });
 else console.log("skip - ScreenFit.swift not found (set PS_MAC_DIR to the ps-mac checkout)");
 
-ok("what PS sends is checked; nonsense is refused", () => {
+ok("what Master sends is checked; nonsense is refused", () => {
   assert.equal(cleanScreen(null), null);
   assert.equal(cleanScreen({ w: "1440", h: 900 }), null);
   assert.equal(cleanScreen({ w: 0, h: 900 }), null);
@@ -36,17 +36,17 @@ ok("what PS sends is checked; nonsense is refused", () => {
   assert.equal(cleanScreen({ w: 1440, h: 900, zoom: 99 })!.zoom, 2, "clamped");
 });
 
-ok("V1.47: the display scaling PS reads (native panel, how much bigger macOS draws, Accessibility Zoom)", () => {
+ok("V1.47: the display scaling Master reads (native panel, how much bigger macOS draws, Accessibility Zoom)", () => {
   const s = cleanScreen({ w: 1152, h: 720, scale: 2, zoom: 0.8, top: 25, native: 2880, ui: 1.25, ax: 1 })!;
   assert.equal(s.native, 2880); assert.equal(s.ui, 1.25); assert.equal(s.ax, true);
   assert.equal(screenVars(s)["--scr-ui"], "1.25");
-  const old = cleanScreen({ w: 1710, h: 1112, zoom: 1 })!;   // an older PS: nothing about the scaling
+  const old = cleanScreen({ w: 1710, h: 1112, zoom: 1 })!;   // an older Master: nothing about the scaling
   assert.deepEqual([old.native, old.ui, old.ax], [0, 1, false]);
   assert.equal(cleanScreen({ w: 1440, h: 900, ui: 99, native: -5, ax: "yes" })!.ui, 4, "clamped");
   assert.equal(cleanScreen({ w: 1440, h: 900, native: -5, ax: "yes" })!.ax, false, "only 1 or true is on");
 });
 
-ok("--safe-top is the menu bar in page pixels (points divided by the zoom), as PS set it before at zoom 1", () => {
+ok("--safe-top is the menu bar in page pixels (points divided by the zoom), as Master set it before at zoom 1", () => {
   assert.equal(screenVars(cleanScreen({ w: 1710, h: 1112, zoom: 1, top: 37.5 })!)["--safe-top"], "37px");
   assert.equal(screenVars(cleanScreen({ w: 1152, h: 720, zoom: 0.8, top: 25 })!)["--safe-top"], "31.25px");
   assert.equal(screenVars(cleanScreen({ w: 1152, h: 720, zoom: 0.8, top: 25, bottom: 66 })!)["--safe-bottom"], "82.5px");

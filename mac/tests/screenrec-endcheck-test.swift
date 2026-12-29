@@ -1,5 +1,5 @@
 import Foundation
-// Run: bash tests/screenrec-endcheck-test.sh. The meeting end check (Sources/ScreenRecEndCheckCore.swift, PS 1.90). Pure values, the
+// Run: bash tests/screenrec-endcheck-test.sh. The meeting end check (Sources/ScreenRecEndCheckCore.swift, Master 1.90). Pure values, the
 // real SRController with a fake capture (nothing records), the real island queue core. No window, no sound, no clock of its own.
 setvbuf(stdout, nil, _IOLBF, 0)
 var n = 0, bad = 0

@@ -1,5 +1,5 @@
 // The mobile web app: the on-screen keyboard's height, from the browser's visual viewport, fed to the same
-// handler PS GOS uses (src/gos/keyboard.ts gets it from its shell), so sheets rise with the keyboard there too.
+// handler Master GOS uses (src/gos/keyboard.ts gets it from its shell), so sheets rise with the keyboard there too.
 import { shellSays } from "../gos/bridge";
 
 export function startWebKeyboard() {

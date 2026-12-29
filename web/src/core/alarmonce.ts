@@ -1,4 +1,4 @@
-// Just tomorrow (PS 1.65). The developer's friend, 17 Nov 2026: "Add a feature in Sleep mode that allows changing the time of the
+// Just tomorrow (Master 1.65). The developer's friend, 17 Nov 2026: "Add a feature in Sleep mode that allows changing the time of the
 // alarm for just the next alarm ... You need your Touch ID to do this, so that somebody does not just change it while you are
 // asleep ... when you go to bed too late, you can skip the alarm just that morning and set it for later, but don't have to turn
 // off and on the main alarm."
@@ -221,7 +221,7 @@ export function onceLine(v: OnceView): string {
 export const ONCE_NOTES = {
   no: "Not changed. Touch ID did not pass.",
   none: "Change it on your Mac or phone. It needs Touch ID or the phone's unlock.",
-  old: "Not changed. Update Vogel on this device to use this.",
+  old: "Not changed. Update Master on this device to use this.",
   past: "That time has already gone. Pick a later one.",
   far: "Pick a time within 12 hours of your usual alarm.",
   noAlarm: "No alarm is on, so there is nothing to change.",

@@ -21,7 +21,7 @@ export interface KeptVersion {
   src: KeptSrc;
   /** When it was kept (ms, this device's clock). */
   at: number;
-  /** Fable review 7: a waiting row of a kind Vogel writes by itself (read only on the screen): of these only the first and
+  /** Fable review 7: a waiting row of a kind Master writes by itself (read only on the screen): of these only the first and
    *  the latest version of a record are kept. Never set for anything a person typed. */
   machine?: boolean;
 }

@@ -3,7 +3,7 @@ import CoreGraphics
 // Run: bash tests/orbit-core-test.sh. The Dynamic Orb's rules and motion (Sources/OrbitCore.swift, Sources/OrbitEngine.swift):
 // the choices and what an update keeps, the spring, the six layouts on made up screens (never over the notch, the island, the
 // menu bar, the Dock or an edge), the throw, the 1 second hold, the first appearance, tucking into the island and coming out,
-// the cards, History's list, the sounds and the words. Pure values only: no window opens, no sound plays, PS is never started.
+// the cards, History's list, the sounds and the words. Pure values only: no window opens, no sound plays, Master is never started.
 setvbuf(stdout, nil, _IONBF, 0)
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool, _ why: @autoclosure () -> String = "") {
@@ -36,7 +36,7 @@ do {
   let suite = "com.cincee.ps.orbit-core-test.\(ProcessInfo.processInfo.processIdentifier)"
   let ud = UserDefaults(suiteName: suite)!
   ud.removePersistentDomain(forName: suite)
-  ok("an update from a PS without the orb (nothing kept): the defaults", OrbitPrefs.load(ud) == OrbitPrefs())
+  ok("an update from a Master without the orb (nothing kept): the defaults", OrbitPrefs.load(ud) == OrbitPrefs())
   var p = OrbitPrefs()
   p.enabled = false; p.working = "#8AB4FF"; p.size = 72; p.branch = 180; p.docked = false; p.lastSpot = CGPoint(x: 0.91, y: 0.8); p.firstRunDone = true
   p.dockHintSeen = true; p.whatsNewSeen = true; p.layout = .ring; p.sound = true
@@ -539,7 +539,7 @@ do {
   ok("the blob comes on when the island says it has it", h.blobs.last?.0 == true && h.e.mode == .docked)
 }
 
-// ---------- 8b. the island hidden ON PURPOSE takes its orb with it (PS 1.90 follow-up, OrbIslandHide) ----------
+// ---------- 8b. the island hidden ON PURPOSE takes its orb with it (Master 1.90 follow-up, OrbIslandHide) ----------
 // The developer hid the island and the orb stayed over his tabs. The island itself says when the user hid it (its grab line, or
 // Disappear for a time or for this meeting); a dock rect that is missing for any other reason keeps the Q2 behaviour.
 do {
@@ -890,8 +890,8 @@ do {
   ok("no word the person reads says Orbit, and none has a long dash", words.allSatisfy { w in !w.lowercased().contains("orbit") && !w.unicodeScalars.contains { $0.value == 0x2014 || $0.value == 0x2013 } })
   ok("the name is Dynamic Orb everywhere it is named", OrbWords.name == "Dynamic Orb" && OrbWords.card(.new).title == "Meet Dynamic Orb" && OrbWords.menuHead(2) == "Dynamic Orb · 2 chats" && OrbWords.menuHead(1) == "Dynamic Orb · 1 chat")
   ok("the words say 1 second wherever they name the hold", words.filter { $0.contains("second") }.allSatisfy { $0.contains("1 second") && !$0.contains("seconds") } && words.filter { $0.contains("second") }.count == 5)
-  ok("the What's New card: three short lines; the dock tip: two", OrbWords.card(.new).body.count == 3 && OrbWords.card(.dock).body.count == 2 && OrbWords.card(.new).tag == "New in Vogel" && OrbWords.card(.dock).tag == "Tip")
-  ok("the What's New card's spoken label is the approved one (Gate 2, Fable 6)", OrbWords.card(.new).aria == "New in Vogel")
+  ok("the What's New card: three short lines; the dock tip: two", OrbWords.card(.new).body.count == 3 && OrbWords.card(.dock).body.count == 2 && OrbWords.card(.new).tag == "New in Master" && OrbWords.card(.dock).tag == "Tip")
+  ok("the What's New card's spoken label is the approved one (Gate 2, Fable 6)", OrbWords.card(.new).aria == "New in Master")
   ok("what each state is called on a chat", OrbWords.meta(.work) == "Working" && OrbWords.meta(.done) == "Done, your turn" && OrbWords.meta(.need) == "Needs an answer")
 }
 
@@ -1208,8 +1208,8 @@ do {
   ]
   for (what, text) in wrong { ok("bad data: \(what) falls back to the layout", j(text) == nil) }
   ok("bad data: no data at all is nothing kept", OrbFreeSaved.decode(nil) == nil)
-  // --- UserDefaults (a throwaway suite, removed at the end; never PS's own domain) ---
-  let suite = "ps-orbpersist-test-\(UUID().uuidString)"
+  // --- UserDefaults (a throwaway suite, removed at the end; never Master's own domain) ---
+  let suite = "master-orbpersist-test-\(UUID().uuidString)"
   let ud = UserDefaults(suiteName: suite)!
   ok("defaults: nothing kept on a fresh install", OrbFreeSaved.load(ud) == nil)
   OrbFreeSaved.save(sv, ud)
@@ -1239,7 +1239,7 @@ do {
   ok("engine: what is written is each chat's offset from the circle", abs(kept1.place("c1")!.x - Double(off1.0)) < 0.2 && abs(kept1.place("c1")!.y - Double(off1.1)) < 0.2)
   r1.run(2); r1.set(4); r1.settle()
   ok("engine: change only (a frame, the same chats again: nothing more written)", k1.writes.count == 1)
-  // PS restarts: a new engine with what was kept
+  // Master restarts: a new engine with what was kept
   let k2 = Keep(), r2 = rig(k2)
   r2.e.restoreFree(kept1)
   r2.set(4); r2.settle()
@@ -1302,10 +1302,10 @@ do {
   ok("prune: once the wait is over and none came back, the key is removed", r8.e.kept == nil && k8.writes.count == 1 && k8.writes[0] == nil)
   // the wiring, read from the source
   let orbitSrc = src("Orbit.swift"), freeSrc = src("OrbitFree.swift")
-  ok("source: PS reads what was kept at start and writes it only through the engine's change only call; a test copy keeps nothing",
+  ok("source: Master reads what was kept at start and writes it only through the engine's change only call; a test copy keeps nothing",
      orbitSrc.contains("e.restoreFree(test ? (OrbitTest.on ? OrbFreeSaved.load(OrbitTest.defaults) : nil) : OrbFreeSaved.load())")
      && orbitSrc.contains("if self.test { if OrbitTest.on { OrbFreeSaved.save(s, OrbitTest.defaults) }; return }   // never the real defaults in a test copy\n      OrbFreeSaved.save(s)\n")
-     && src("OrbitSelfTest.swift").contains("static let suite = \"ps-selftest-orbit\"") && src("OrbitSelfTest.swift").contains("UserDefaults(suiteName: suite)"))
+     && src("OrbitSelfTest.swift").contains("static let suite = \"master-selftest-orbit\"") && src("OrbitSelfTest.swift").contains("UserDefaults(suiteName: suite)"))
   ok("source: local only (UserDefaults), no window, no file, no network, nothing synced", freeSrc.contains("static let key = \"orbit.free\"") && !freeSrc.contains("import AppKit") && !freeSrc.contains("FileManager")
      && !freeSrc.contains("URLSession") && !freeSrc.contains("vault") && orbitSrc.components(separatedBy: "OrbFreeSaved.save(").count == 3)
 }
@@ -1319,7 +1319,7 @@ do {
   ok("the sources are there to read", mine.allSatisfy { !$0.1.isEmpty } && !main.isEmpty)
   ok("the rules and the motion are plain values: no AppKit, no window, no sound, no file, no network", [core, eng].allSatisfy { !$0.contains("import AppKit") && !$0.contains("NSWindow") && !$0.contains("AVFoundation") && !$0.contains("URLSession") && !$0.contains("FileManager") })
   ok("no orb file reaches the network, a file or another app's windows", mine.allSatisfy { !$0.1.contains("URLSession") && !$0.1.contains("URLRequest") && !$0.1.contains("FileManager") && !$0.1.contains("CGWindowListCopyWindowInfo") && !$0.1.contains("Process()") })
-  ok("the panel: borderless, never activates PS, never key or main, the island's level, every desktop", orbit.contains("styleMask: [.borderless, .nonactivatingPanel]") && orbit.contains("override var canBecomeKey: Bool { false }")
+  ok("the panel: borderless, never activates Master, never key or main, the island's level, every desktop", orbit.contains("styleMask: [.borderless, .nonactivatingPanel]") && orbit.contains("override var canBecomeKey: Bool { false }")
      && orbit.contains("override var canBecomeMain: Bool { false }") && orbit.contains("NSWindow.Level.mainMenu.rawValue + 2") && orbit.contains("p.collectionBehavior = IslandPlace.spaces"))
   ok("hidden means ordered out and tucked to 1x1 (ScreenGuard, Mission Control): the orb, its note and History", orbit.components(separatedBy: "orderOut(nil)").count >= 3 && orbit.components(separatedBy: "width: 1, height: 1").count >= 4
      && hist.contains("p.orderOut(nil)") && hist.contains("width: 1, height: 1"))
@@ -1339,8 +1339,8 @@ do {
   ok("every key and mouse monitor of the orb, of History and of the dark menus checks 1Password and Signal first (\(monitors) monitors)", monitors == 8 && guarded == monitors, "\(guarded) of \(monitors)")
   ok("only History and the dark menus take the keyboard, and never over 1Password or Signal", hist.contains("override var canBecomeKey: Bool { !Protected.front }") && orbit.components(separatedBy: "makeKey()").count == 1 && hist.contains("guard !Protected.front, !test")
      && menu.contains("override var canBecomeKey: Bool { !Protected.front }") && menu.contains("guard !Protected.front, !test || OrbitTest.on, let s = screen") && menu.contains("if !test { w.makeKey() }") && hist.contains("if !test { p.makeKey() }") && menu.contains("view.mayKey = { !Protected.front }") && mview.contains("guard mayKey() else { return }"))
-  // Q8 (1.88 orbfix): the Mac's own menus are gone from the orb; the dark menus are borderless, never activate PS, closed to 1x1
-  ok("Q8: no NSMenu in the orb any more; the dark menu panel never activates PS and is tucked to 1x1 when closed", !orbit.contains("NSMenu") && !orbit.contains("IslandMenuTarget")
+  // Q8 (1.88 orbfix): the Mac's own menus are gone from the orb; the dark menus are borderless, never activate Master, closed to 1x1
+  ok("Q8: no NSMenu in the orb any more; the dark menu panel never activates Master and is tucked to 1x1 when closed", !orbit.contains("NSMenu") && !orbit.contains("IslandMenuTarget")
      && menu.contains("styleMask: [.borderless, .nonactivatingPanel]") && menu.contains("override var canBecomeMain: Bool { false }") && menu.contains("w.orderOut(nil)") && menu.contains("width: 1, height: 1")
      && menu.contains("NSWindow.Level.mainMenu.rawValue + 2") && menu.contains("collectionBehavior = IslandPlace.spaces"))
   ok("Q8: 1Password or Signal in front: the menu closes at once (Orbit's fan out and its own)", orbit.contains("func protectedChanged() { OrbMenu.shared.protectedChanged(); OrbitLaunchCard.shared.protectedChanged(); contextChanged() }")
@@ -1349,7 +1349,7 @@ do {
   ok("Q8: History's Back goes to the circle's menu where History was opened", orbit.contains("back: menuAt.map { m in { [weak self] in self?.showOrbMenu(at: m, swap: true) } }") && hist.contains("view.onBack = { [weak self] in self?.goBack() }")
      && hview.contains("setAccessibilityLabel(OrbWords.historyBack)") && hview.contains("field.nextKeyView = back"))
   ok("History drops everything it found when it closes, and stops the search", hist.contains("token?.cancel(); token = nil") && hist.contains("view.clear()") && hist.contains("func protectedChanged() { if Protected.front { close() } }"))
-  ok("History writes nothing: no defaults, no file, no log of what was typed or found", !hist.contains("UserDefaults") && !hist.contains("write(") && !hist.contains("psLog(\"PS orb: History \\(") && !hview.contains("UserDefaults"))
+  ok("History writes nothing: no defaults, no file, no log of what was typed or found", !hist.contains("UserDefaults") && !hist.contains("write(") && !hist.contains("masterLog(\"Master orb: History \\(") && !hview.contains("UserDefaults"))
   ok("the display link is stopped the moment everything rests, and a waiting step wakes it", orbit.contains("if !moving {") && orbit.contains("ticker.stop()") && orbit.contains("if let at = e.nextTimer {"))
   ok("gone and deaf while it steps aside: the panel hidden, the monitors removed, History and the note closed, the blob off", orbit.contains("private var privacyBlocked: Bool { Protected.front || coverUp() || saverUp || locked }")
      && orbit.contains("private func isBlocked() -> Bool { OrbIslandHide.blocked(privacy: privacyBlocked, hiddenByUser: OrbitIsland.hiddenByUser()) }")
@@ -1372,7 +1372,7 @@ do {
   ok("main.swift tells it when 1Password or Signal comes or goes, with History", main.contains("Orbit.shared.protectedChanged(); OrbitHistory.shared.protectedChanged()"))
   ok("main.swift hides it under Sleep, Lullaby and Sentry", main.contains("Orbit.shared.coverUp = { [weak self] in self?.sleepUp == true || DND.shared.lullSilences }")
      && main.components(separatedBy: "Orbit.shared.contextChanged() }").count == 3)
-  // PS 1.90 follow-up: the island hidden on purpose takes its orb with it (section 8b)
+  // Master 1.90 follow-up: the island hidden on purpose takes its orb with it (section 8b)
   let island = src("Island.swift"), oisl = src("OrbitIsland.swift")
   ok("hide wiring: the island tells the orb from hiddenUntil itself, on the next main loop turn, only when it flips",
      island.contains("didSet { if (oldValue == nil) != (hiddenUntil == nil) { DispatchQueue.main.async { OrbitIsland.onHiddenChange?() } } }")

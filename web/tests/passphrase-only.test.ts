@@ -1,5 +1,5 @@
 // Run: node tests/passphrase-only.test.ts  (Node 22.6+ strips types)
-// V1.49 (the developer, 12 Nov 2026): PS sign up asks for a passphrase only. Proves:
+// V1.49 (the developer, 12 Nov 2026): Master sign up asks for a passphrase only. Proves:
 //  1. accounts made with a username derive EXACTLY the same login id and keys as before V1.49 (golden values were
 //     computed from the unchanged code at 6ad42fd, before crypto.ts was touched),
 //  2. a passphrase only account derives the same keys on two devices that link the same project,

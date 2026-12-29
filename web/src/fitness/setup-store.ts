@@ -1,4 +1,4 @@
-// PS Fitness setup: where the draft lives (V1.47). Every tap is written to this device at once (localStorage, so closing
+// Master Fitness setup: where the draft lives (V1.47). Every tap is written to this device at once (localStorage, so closing
 // Fitness, the app or the phone mid answer loses nothing, even before the vault has opened) and to the synced Fitness
 // settings a moment later (prefs.setup, encrypted like the rest, so the Mac and the phone carry on from each other).
 // Which copy wins is setup-logic.ts pickDraft: the newer one.

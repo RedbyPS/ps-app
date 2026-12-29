@@ -1,6 +1,6 @@
 // Feature switches: one constant per feature that is switched off but kept, so it can come back with one line.
 
-/** Cincee Campaigns in the PS app (the pink envelope left of Dimension X and its stats panel): OFF since V1.55
+/** Cincee Campaigns in the Master app (the pink envelope left of Dimension X and its stats panel): OFF since V1.55
  *  (the developer, 12 Nov 2026: "It doesn't work and barely updates ... remove it in a way that is VERY easy to add back").
  *
  *  Off means: no button and no panel in the Tab list (Mac and phone), no "Campaign stats" in Edit mode's tray, no
@@ -33,7 +33,7 @@ export const NOTEBOOK_ON = false;
 // ---------- the feature registry (V1.58, multiple developers; design: ps-handover-notes/v158-multidev-design.md section 3) ----------
 // Core's features.json lists every SHARED feature (code in core); a person's layer lists their PRIVATE ones (code only in
 // their layer; the developer's: ps-layer/features.json, never exported). vite.config.ts (the flip) hands both to the page in
-// __PS_BUILD__.features. Each entry: id (lowercase words with hyphens), a short plain name, owner (the profile name of who
+// __MASTER_BUILD__.features. Each entry: id (lowercase words with hyphens), a short plain name, owner (the profile name of who
 // made it; "core" for everything already there at the flip), scope (shared or private), since (the version it came in),
 // parts (web, mac, phone) and default (on or off). "gate" says, in words, where the switch lives in the code today.
 //

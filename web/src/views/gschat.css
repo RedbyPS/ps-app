@@ -103,7 +103,7 @@
 .gc-modal-card { width: min(460px, 100%); padding: calc(8px * var(--k-dn, 1)); border-radius: calc(22px * var(--k-rd, 1)); background: var(--k-surface, #161016); color: var(--k-fg, #FFFFFF);
   font: calc(13px * var(--k-fs, 1))/1.35 var(--k-font, -apple-system, BlinkMacSystemFont, "Inter", sans-serif); box-shadow: 0 18px 50px rgba(0, 0, 0, .5); }
 
-/* PS 1.64 replies (Signal style): the Reply button beside a bubble on hover, the quote above a reply (a click goes to
+/* Master 1.64 replies (Signal style): the Reply button beside a bubble on hover, the quote above a reply (a click goes to
    the original and lights it up), the strip above the box while you write one, the right click menu and a short note. */
 .gc { position: relative; }
 .gc-col { position: relative; }

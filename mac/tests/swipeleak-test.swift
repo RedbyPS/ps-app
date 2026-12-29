@@ -1,4 +1,4 @@
-// Unit tests for the PS 1.73 swipe leak (Sources/SwipeLeakCore.swift), plus source checks that the wiring keeps every
+// Unit tests for the Master 1.73 swipe leak (Sources/SwipeLeakCore.swift), plus source checks that the wiring keeps every
 // old behaviour when the Tab list is not up or no sideways gesture runs. Run: bash tests/swipeleak-test.sh
 import Foundation
 

@@ -102,7 +102,7 @@ class IslandShowTest {
         assertTrue(!IslandShow.page(JSONObject("""{"mode":"off"}"""), T).on)
     }
 
-    /** PS 1.72: a tap on a reminder's pop opens PS on the island's card for that reminder (web GosLayer "rem:"). */
+    /** Master 1.72: a tap on a reminder's pop opens Master on the island's card for that reminder (web GosLayer "rem:"). */
     @Test fun aReminderPopOpensItsCard() {
         assertEquals("rem:ab12", IslandShow.remOpen("ab12"))
         val pop = IslandShow.Pop("rem:ab12", IslandShow.Tone.AMBER, "Daily reminder", "Drink water", IslandShow.remOpen("ab12"), T + 10_000)

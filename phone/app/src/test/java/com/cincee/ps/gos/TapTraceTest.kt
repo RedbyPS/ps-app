@@ -6,7 +6,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * PS 1.89 taps189, the source trace of every kept tap path (Receivers, Gym, Remind, DayEnd, WebHost, Notifier). The
+ * Master 1.89 taps189, the source trace of every kept tap path (Receivers, Gym, Remind, DayEnd, WebHost, Notifier). The
  * behaviour on a real disk is TapBoxTest. Fails on the 1.89 base (d3a24cd), which is the 1.88 revert: taps posted
  * straight to an open page, kept with apply() only while locked, removed as soon as posted, and with no account at all.
  */

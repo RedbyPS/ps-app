@@ -1,7 +1,7 @@
 // Live check of the G Squad directory (V1.42): GSQUAD_TEST_CLAIM=<file> node --experimental-strip-types scripts/gsquad-dir-hub-check.ts
 // Talks ONLY to the hub project (zxhvchchfrkfqxuyorqo), with fictional members ("Alex" the admin, "Sam", "Kit", "Eve").
 // Needs a TEST claim code whose hash was put on the hub just for this run (never the developer's real code): it lists a test
-// squad, runs Ask to join, Approve, Decline, Cancel and the key handover with the same code PS runs
+// squad, runs Ask to join, Approve, Decline, Cancel and the key handover with the same code Master runs
 // (src/squad/dirflows.ts), checks the hub refuses what it must, then everyone leaves (the test squad is deleted).
 // Afterwards the slot must be reset by hand on the hub (see the notes), because the lock never frees itself.
 import assert from "node:assert/strict";

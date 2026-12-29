@@ -1,7 +1,7 @@
-// The PS appearance engine (V1.31, the developer 4 Nov 2026: "when I change the appearance, the entire PS app should change",
+// The Master appearance engine (V1.31, the developer 4 Nov 2026: "when I change the appearance, the entire Master app should change",
 // "be careful when you change a colour not to make the text a colour I can't read").
 //
-// One set of design tokens drives every PS surface: the Tab list, its panels and cards, every screen inside the Tab
+// One set of design tokens drives every Master surface: the Tab list, its panels and cards, every screen inside the Tab
 // overlay, the gear menu and settings windows, pop ups, toasts, scrollbars and the phone. The CSS never names a colour
 // on its own any more: every colour is `var(--k-<token>, <the old colour>)` (scripts/looks-codemod.mjs did that), so
 // with no token set the page is exactly the old dark glass, and a look only has to set tokens.
@@ -90,7 +90,7 @@ export type LookSpec = {
 
 /** The current dark glass. Sets no colour token at all, so every colour is the one in the CSS. */
 const DARK: LookSpec = {
-  id: "dark", group: "classic", label: "Dark glass", note: "The Vogel you know: dark glass over your screen, pink and purple.",
+  id: "dark", group: "classic", label: "Dark glass", note: "The Master you know: dark glass over your screen, pink and purple.",
   fg: "#FFFFFF", base: "#0B0709", surface: "#17121A", acc: "#EC4E86", acc2: "#8B5CF6",
   ok: "#34D399", warn: "#FBBF24", bad: "#FF5A5A", info: "#60A5FA", font: "inter", swatch: ["#17121A", "#EC4E86", "#8B5CF6"],
 };
@@ -139,20 +139,20 @@ export const offeredLooks = (): LookSpec[] => LOOKS.filter((l) => lookOffered(l.
 
 // ---------- type, size and density ----------
 export const FONTS: { id: string; label: string; css: string; note: string }[] = [
-  { id: "inter", label: "Inter", css: "\"Inter Variable\", Inter, system-ui, -apple-system, sans-serif", note: "The Vogel font: tall letters made for screens." },
+  { id: "inter", label: "Inter", css: "\"Inter Variable\", Inter, system-ui, -apple-system, sans-serif", note: "The Master font: tall letters made for screens." },
   { id: "system", label: "System", css: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", Roboto, system-ui, sans-serif", note: "San Francisco on the Mac, Roboto on the phone." },
-  { id: "plex", label: "IBM Plex", css: "\"PS Plex\", \"Inter Variable\", system-ui, sans-serif", note: "A little narrower than Inter, so more fits on a row (bundled)." },
-  { id: "atkinson", label: "Atkinson", css: "\"PS Atkinson\", \"Inter Variable\", system-ui, sans-serif", note: "Made for low vision: letters you could mix up look different (bundled)." },
-  { id: "rounded", label: "Rounded", css: "ui-rounded, \"SF Pro Rounded\", \"PS Atkinson\", system-ui, sans-serif", note: "Soft rounded letters (SF Rounded on the Mac)." },
-  { id: "serif", label: "Serif", css: "\"PS Source Serif\", ui-serif, Georgia, serif", note: "Source Serif, a book face tuned for screens (bundled)." },
-  { id: "mono", label: "Mono", css: "\"PS JetBrains Mono\", ui-monospace, Menlo, monospace", note: "Every letter the same width, like code (bundled)." },
-  { id: "patrick", label: "Hand", css: "\"PS Patrick Hand\", \"Marker Felt\", cursive", note: "Neat handwriting (bundled)." },
-  { id: "architects", label: "Drafting", css: "\"PS Architects Daughter\", \"PS Patrick Hand\", cursive", note: "An architect's hand (bundled)." },
+  { id: "plex", label: "IBM Plex", css: "\"Master Plex\", \"Inter Variable\", system-ui, sans-serif", note: "A little narrower than Inter, so more fits on a row (bundled)." },
+  { id: "atkinson", label: "Atkinson", css: "\"Master Atkinson\", \"Inter Variable\", system-ui, sans-serif", note: "Made for low vision: letters you could mix up look different (bundled)." },
+  { id: "rounded", label: "Rounded", css: "ui-rounded, \"SF Pro Rounded\", \"Master Atkinson\", system-ui, sans-serif", note: "Soft rounded letters (SF Rounded on the Mac)." },
+  { id: "serif", label: "Serif", css: "\"Master Source Serif\", ui-serif, Georgia, serif", note: "Source Serif, a book face tuned for screens (bundled)." },
+  { id: "mono", label: "Mono", css: "\"Master JetBrains Mono\", ui-monospace, Menlo, monospace", note: "Every letter the same width, like code (bundled)." },
+  { id: "patrick", label: "Hand", css: "\"Master Patrick Hand\", \"Marker Felt\", cursive", note: "Neat handwriting (bundled)." },
+  { id: "architects", label: "Drafting", css: "\"Master Architects Daughter\", \"Master Patrick Hand\", cursive", note: "An architect's hand (bundled)." },
 ];
 export const MONOS: Record<string, string> = {
-  jetbrains: "\"PS JetBrains Mono\", ui-monospace, Menlo, monospace",
-  plex: "\"PS Plex Mono\", ui-monospace, Menlo, monospace",
-  atkinson: "\"PS Atkinson Mono\", ui-monospace, Menlo, monospace",
+  jetbrains: "\"Master JetBrains Mono\", ui-monospace, Menlo, monospace",
+  plex: "\"Master Plex Mono\", ui-monospace, Menlo, monospace",
+  atkinson: "\"Master Atkinson Mono\", ui-monospace, Menlo, monospace",
 };
 export function fontCss(id: unknown): string {
   return (FONTS.find((f) => f.id === id) ?? FONTS[0]).css;
@@ -162,7 +162,7 @@ export type Density = "dense" | "comfortable" | "focus";
 /** Spacing scale (padding and gaps) and a small text nudge per density. Dense is for the developer ("I like a lot of information"). */
 export const DENSITIES: { id: Density; label: string; note: string; space: number; text: number }[] = [
   { id: "dense", label: "Information dense", note: "Tighter rows and gaps, slightly smaller type: the most on screen.", space: 0.8, text: 0.94 },
-  { id: "comfortable", label: "Comfortable", note: "The spacing Vogel always had.", space: 1, text: 1 },
+  { id: "comfortable", label: "Comfortable", note: "The spacing Master always had.", space: 1, text: 1 },
   { id: "focus", label: "Focus", note: "More air and bigger type, fewer things at once.", space: 1.2, text: 1.08 },
 ];
 export const TEXT_SIZES: { v: number; label: string }[] = [
@@ -171,7 +171,7 @@ export const TEXT_SIZES: { v: number; label: string }[] = [
 
 // ---------- the Working on look (the task you are working on, the developer 4 Nov 2026: "add a few more so I can decide") ----------
 export const WORK_STYLES: { id: string; label: string; note: string }[] = [
-  { id: "white", label: "White glow", note: "The task turns solid white with a soft white halo. The Vogel original." },
+  { id: "white", label: "White glow", note: "The task turns solid white with a soft white halo. The Master original." },
   { id: "glow", label: "Accent glow", note: "A soft wash and halo in the look's accent; the text stays in the page colours." },
   { id: "pulse", label: "Pulse", note: "An accent border that slowly breathes, about once every three seconds." },
   { id: "orbit", label: "Orbit", note: "A gradient edge in the accent that travels slowly round the task." },
@@ -227,7 +227,7 @@ export function resolveAppearance(s: AppearanceSettings): Appearance {
   const font = typeof s.lookFont === "string" && FONTS.some((f) => f.id === s.lookFont) ? s.lookFont : null;
   return { look, accent: validHex(s.lookAccent?.[look]), density, text, font };
 }
-/** A looks patch from the Tab list or the phone, checked before it is saved (ps.ts cleanLooks calls this). */
+/** A looks patch from the Tab list or the phone, checked before it is saved (master.ts cleanLooks calls this). */
 export function cleanAppearance(p: Record<string, unknown>): AppearanceSettings {
   const o: AppearanceSettings = {};
   if (typeof p.look === "string" && LOOKS.some((l) => l.id === p.look)) o.look = p.look;

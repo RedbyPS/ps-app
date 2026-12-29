@@ -1,12 +1,12 @@
-// The squad's Priority 1 panel (PS 1.63, feature "squad-p1"): in the Tab list's right column, under the client emails and above Sleep.
-// PS 1.68 (feature "squad-p1-board", Jan 18 Nov 2026): one row per PERSON, ranked like a competition, instead of one row per task:
+// The squad's Priority 1 panel (Master 1.63, feature "squad-p1"): in the Tab list's right column, under the client emails and above Sleep.
+// Master 1.68 (feature "squad-p1-board", Jan 18 Nov 2026): one row per PERSON, ranked like a competition, instead of one row per task:
 // place, name, their open P1 with the time left (green, amber under 8 hours, red only in the last 2 hours), hit rate and streak.
 // Every number says what it is on hover. Click a person to see their P1s; click a P1 to open G Squad on Tasks. The line at the foot
 // drags to show more or fewer people (saved with the panel, like its other settings). With the board switched off it is the 1.63
 // panel: one row per task. Hidden when the feature is off, when you are not in a squad, or when you switched "Show the squad's
 // Priority 1 tasks" off (Squad settings, What you share).
 // The rules and the words are in core/squadp1.ts and core/squadp1board.ts (tests). The rows come from the plain view (no keys).
-// PS 1.72 (Jan, 21 Nov 2026: "there should be a ... button to open the G squad ... or maybe if you just double click"): the
+// Master 1.72 (Jan, 21 Nov 2026: "there should be a ... button to open the G squad ... or maybe if you just double click"): the
 // two people beside the heading open The G Squad (the same as its button in the top right), and a double click on a person
 // opens it on the leaderboard (G Squad has no screen of one person's own). A single click still shows their Priority 1s.
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";

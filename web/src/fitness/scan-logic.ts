@@ -1,4 +1,4 @@
-// PS Fitness, Gym scan (V1.59, the developer: "a text scan for the gym... point it at a machine or its label, PS reads the text,
+// Master Fitness, Gym scan (V1.59, the developer: "a text scan for the gym... point it at a machine or its label, Master reads the text,
 // translates it to English if it is German, and matches it to an exercise in my plan"). Pure: the phone reads the text
 // (ps-gos GymScan.kt, Tesseract on the phone), and everything after that happens here. Tested in
 // tests/fitness-scan.test.ts.

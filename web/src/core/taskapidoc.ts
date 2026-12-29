@@ -1,8 +1,8 @@
 // "Copy for AI" (Settings, AI task API). The developer: "a copy to clipboard button to copy a bunch of text to just paste to AI
 // like Claude Code or GPT Codex so an AI can just read through it all and understand everything and carry it out."
-// One plain text an AI that has never seen PS can work from alone: where the API is, the key, every endpoint with a
+// One plain text an AI that has never seen Master can work from alone: where the API is, the key, every endpoint with a
 // curl example and its JSON, what each switch allows (and which are on now), the errors, and how the AI Inbox works.
-// The key is never in this page: the text carries KEY_SLOT and PS on the Mac puts the key in as it copies
+// The key is never in this page: the text carries KEY_SLOT and Master on the Mac puts the key in as it copies
 // (ps-mac TaskApi.swift). Pure: no React, no DOM.
 import { API_PORT, BATCH_MAX, LIST_LIMIT_DEF, LIST_LIMIT_MAX, NOTES_MAX, SCOPES, TITLE_MAX, type Scopes } from "./taskapi.ts";
 import { INBOX_MAX } from "./aiinbox.ts";
@@ -23,15 +23,15 @@ export function aiGuide(o: { scopes: Scopes; port?: number; today: string }): st
   const L: string[] = [];
   const p = (...x: string[]) => L.push(...x);
   p(
-    "# PS task API: instructions for an AI assistant",
+    "# Master task API: instructions for an AI assistant",
     "",
-    "You can manage tasks, goals, reminders and the private CRM in the person's PS app on their Mac,",
+    "You can manage tasks, goals, reminders and the private CRM in the person's Master app on their Mac,",
     "through a small local HTTP API.",
     "Read all of this once, then do what the person asks. Use only what is described here.",
     "",
     "## Connection",
     `- Base URL: ${base} (this Mac only; it is not reachable from other computers or from web pages).`,
-    "- It works while the PS app is open and unlocked on this Mac.",
+    "- It works while the Master app is open and unlocked on this Mac.",
     `- Key: ${KEY_SLOT}`,
     "- Send the key on every request: Authorization: Bearer <key>  (or the header X-PS-Key: <key>).",
     "- Send JSON bodies with Content-Type: application/json. Answers are JSON.",
@@ -41,7 +41,7 @@ export function aiGuide(o: { scopes: Scopes; port?: number; today: string }): st
     `    export PS_KEY='${KEY_SLOT}'`,
     `    curl -s ${base}/v1 ${H}`,
     "",
-    "## How PS organises tasks",
+    "## How Master organises tasks",
     "- Lists: the person has a main list (id \"main\") and may have more lists as pages beside it. GET /v1/lists shows them.",
     "- Sections: each list holds sections. Built in: \"p1\" (Priority 1), \"prio\" (Priorities, the main ranked tasks), \"daily\" (Every day,",
     "  repeating tasks). Task groups the person made have keys like \"g:abc123\". A section key is on exactly one list.",
@@ -53,12 +53,12 @@ export function aiGuide(o: { scopes: Scopes; port?: number; today: string }): st
         "  Every day takes only \"daily\" tasks; task groups take both. A repeating Priority 1 task shows in Priority 1 from its day",
         "  and leaves it when ticked."]
       : ["  Priority 1 and Priorities take only \"once\" tasks; Every day takes only \"daily\" tasks; task groups take both."]),
-    "- The AI Inbox (list and section id \"inbox\") is a separate area for tasks you add. It shows in PS under Dimension X,",
+    "- The AI Inbox (list and section id \"inbox\") is a separate area for tasks you add. It shows in Master under Dimension X,",
     "  not on the person's lists, so you never clutter them. The person moves what they want onto their lists.",
     "- Every task you add carries a small AI marker (addedByAi: true), wherever it is moved later.",
     "",
     "## What you are allowed to do right now",
-    "The person decides this with switches in PS (Settings, AI task API). A request a switch does not allow gets 403 scope_off.",
+    "The person decides this with switches in Master (Settings, AI task API). A request a switch does not allow gets 403 scope_off.",
   );
   for (const s of SCOPES) p(`- ${s.id}: ${on(s.id)}. ${s.label}: ${s.line}`);
   p(
@@ -89,14 +89,14 @@ export function aiGuide(o: { scopes: Scopes; port?: number; today: string }): st
     `  \"reminder\": null, or {\"date\": \"${ex(1)}\", \"time\": \"09:30\", \"until\": \"12:30\", \"on\": true, \"message\": null}`,
     `  \"repeat\": null, or {\"every\": 1, \"unit\": \"month\", \"from\": \"${ex(2)}\"}   the rule of a repeating task (null: one-off or every day)`,
     `  \"waitsUntil\": null, or \"${ex(2)}\"   not in their list until that day (a client task's do date, a repeating task's next day)`,
-    "  \"overdue\": false, or true         48 hours past its due: PS shows it on the Overdue card, not in its list",
+    "  \"overdue\": false, or true         48 hours past its due: Master shows it on the Overdue card, not in its list",
     ...(scheduledOn() ? [`  \"scheduled\": false, or true            scheduled for a later day (waitsUntil): not in any list until that day`] : []),
     "}",
     "",
     "## Endpoints",
     "",
     "### GET /v1  (always allowed with the key)",
-    "Checks the connection: app version, whether PS is unlocked (vault \"open\" or \"locked\"), the switches, the endpoint list.",
+    "Checks the connection: app version, whether Master is unlocked (vault \"open\" or \"locked\"), the switches, the endpoint list.",
     `  curl -s ${base}/v1 ${H}`,
     "",
     "### GET /v1/lists  (read; shows the AI Inbox if inbox is ON, the person's lists if lists is ON)",
@@ -169,7 +169,7 @@ export function aiGuide(o: { scopes: Scopes; port?: number; today: string }): st
     "",
     "### GET /v1/focus  and  PUT /v1/focus  (focus; GET needs read too)",
     "The task the person is working on right now: the one their Dynamic Island shows (the bar at the top of their Mac's",
-    "screen), the same as clicking a task in their PS list. Setting it also starts that task's clock (how long it takes).",
+    "screen), the same as clicking a task in their Master list. Setting it also starts that task's clock (how long it takes).",
     "GET answers {\"focus\": {\"task\": task or null, \"tasks\": [ task, ... ], \"hidden\": 0}}: task is the first one, the",
     "one the island shows; tasks is every task they are working on (they may mark several); hidden counts the ones in places",
     "your inbox and lists switches do not reach. Only open tasks count.",
@@ -183,10 +183,10 @@ export function aiGuide(o: { scopes: Scopes; port?: number; today: string }): st
     "Change it only when the person asked you to, or agreed to a plan with you.",
     "",
     "### POST /v1/sentry/start  (sentry)",
-    "Starts Sentry mode, exactly as the person's own AI button in PS does: the Mac locks behind PS's cover and stays awake,",
-    "so AI jobs (you included) keep running. Send no body. PS first checks its restart helper and, if the person keeps the",
+    "Starts Sentry mode, exactly as the person's own AI button in Master does: the Mac locks behind Master's cover and stays awake,",
+    "so AI jobs (you included) keep running. Send no body. Master first checks its restart helper and, if the person keeps the",
     "Mac awake with the lid closed, that this works; if a check finds a problem it does NOT start and answers 409",
-    "sentry_checks with what to fix. Tell the person; they can fix it or start Sentry mode in PS themselves.",
+    "sentry_checks with what to fix. Tell the person; they can fix it or start Sentry mode in Master themselves.",
     "It cannot be turned off through the API: there is no stop, pause or change. Leaving needs the person's password or Touch ID.",
     `  curl -s -X POST ${base}/v1/sentry/start ${H}`,
     "Answer: {\"sentry\": {\"started\": true, \"phase\": \"covered\"}}, or {\"sentry\": {\"started\": false, \"alreadyOn\": true, ...}} when it was on already.",
@@ -198,7 +198,7 @@ export function aiGuide(o: { scopes: Scopes; port?: number; today: string }): st
     "after time), days (a list of \"sun\" to \"sat\"), nag (true: a reminder every nagEvery minutes from nagStart until the person",
     "says Yes), nagStart (HH:MM), nagEvery (minutes, 5 to 120), ringTime (HH:MM, when the phone rings like an alarm; null = 16",
     "minutes before time). The answer also has saidYesToday (read only).",
-    "PATCH changes only the fields you send. You can NEVER say Yes (that the person is going) for them: only they can, in PS.",
+    "PATCH changes only the fields you send. You can NEVER say Yes (that the person is going) for them: only they can, in Master.",
     `  curl -s ${base}/v1/gym ${H}`,
     `  curl -s -X PATCH ${base}/v1/gym ${H} ${J} -d '{"time": "23:00", "endTime": "01:00", "ringTime": "22:55", "nag": true, "nagStart": "10:00", "nagEvery": 15}'`,
     "Answer: {\"gym\": {\"on\": true, \"time\": \"23:00\", \"endTime\": \"01:00\", \"days\": [\"mon\", ...], \"nag\": true, \"nagStart\": \"10:00\",",
@@ -206,15 +206,15 @@ export function aiGuide(o: { scopes: Scopes; port?: number; today: string }): st
     "Change it only when the person asked you to.",
     "",
     "### GET /v1/settings  and  PATCH /v1/settings  (settings)",
-    "A few of the person's PS settings. PATCH changes only the fields you send; one bad field changes nothing.",
+    "A few of the person's Master settings. PATCH changes only the fields you send; one bad field changes nothing.",
     "- invertSwipe (true or false): swiping between the person's list pages goes the other way (on the Mac trackpad, the",
     "  phone and the website). It is the Invert swipe switch in Settings, Controls.",
-    "- autoReset (true or false): PS resets their list by itself once a day at autoResetAt (false: only when they press Reset).",
+    "- autoReset (true or false): Master resets their list by itself once a day at autoResetAt (false: only when they press Reset).",
     "- autoResetAt (\"HH:MM\", 24 hour, their own time, \"00:00\" is midnight): when the automatic Reset runs. Their day starts",
     "  then too: with \"04:00\", a task ticked at 02:00 counts for the day before.",
     "- dayEnds: when the countdown to the end of their day reaches zero (Day ends, next to the reset time in Settings).",
     "  \"reset\" means it follows autoResetAt. A time like \"23:00\" is every day at that time. \"week\" means a time for each",
-    "  day, which only the person can set in PS: you can read it, not send it. While the countdown is on it is",
+    "  day, which only the person can set in Master: you can read it, not send it. While the countdown is on it is",
     "  also when their day turns over for client tasks (a task with waitsUntil comes into the list then) and for the",
     "  alerts about tasks due today.",
     `  curl -s ${base}/v1/settings ${H}`,
@@ -228,7 +228,7 @@ export function aiGuide(o: { scopes: Scopes; port?: number; today: string }): st
     "phone, like what you just finished. Fields: text (required, the message, up to " + AI_MSG.textMax + " characters, one or two plain",
     "sentences), from (your name, like \"Claude Code\", up to " + AI_MSG.fromMax + "), detail (optional longer text, up to " + AI_MSG.detailMax + ", shown when",
     "they click the message), chat (optional, this chat's id: Claude Code's CLAUDE_CODE_SESSION_ID or Codex's CODEX_THREAD_ID;",
-    "with it PS shows your message instead of its plain \"chat finished\" card), task (optional, a task id: the message then has",
+    "with it Master shows your message instead of its plain \"chat finished\" card), task (optional, a task id: the message then has",
     "a Mark done button that ticks that task with one click; only when done is ON and the task is open and one you can",
     "reach, else the message shows without it and the answer says why in \"note\"). Plain text only: HTML and markdown show as typed.",
     `  curl -s -X POST ${base}/v1/island/message ${H} ${J} -d '{"from": "Claude Code", "text": "Fixed the login bug, tests pass", "chat": "'"$CLAUDE_CODE_SESSION_ID"'"}'`,
@@ -239,7 +239,7 @@ export function aiGuide(o: { scopes: Scopes; port?: number; today: string }): st
     "never one per step. 429 rate_limited means too many.",
     "",
     "### The goals timeline  (goals, with read, add, edit, done and delete)",
-    "PS has a goals Timeline (Your goals, Timeline) with three lanes that share one time line: macro (the big goals),",
+    "Master has a goals Timeline (Your goals, Timeline) with three lanes that share one time line: macro (the big goals),",
     "meso (month by month) and micro (week by week). Each goal is a coloured bar from one day to another. The \"goals\"",
     "switch lets you reach them; the read, add, edit, done and delete switches say what you may do there, as for tasks.",
     "The goal object:",
@@ -293,16 +293,16 @@ export function aiGuide(o: { scopes: Scopes; port?: number; today: string }): st
     "- 409 task_done: that task is done, so it cannot be the one they are working on.",
     "- 409 not_landed: that task is not in their list yet (waitsUntil), so it cannot be the one they are working on.",
     "- 413 too_large: the body is over 64 KB.",
-    "- 423 locked: PS is open but signed out or locked. Ask the person to unlock PS.",
+    "- 423 locked: Master is open but signed out or locked. Ask the person to unlock Master.",
     "- 429 rate_limited: too many requests (or messages). Wait the seconds in the Retry-After header. Keep to about 1 request a second.",
-    "- 500 internal or 503 not_ready: PS could not answer just now (it may be starting). Wait a few seconds and try once more.",
-    "- Connection refused: PS is not running, or the API is switched off in PS Settings. Ask the person.",
+    "- 500 internal or 503 not_ready: Master could not answer just now (it may be starting). Wait a few seconds and try once more.",
+    "- Connection refused: Master is not running, or the API is switched off in Master Settings. Ask the person.",
     "",
     "## Annoying 15 min reminders",
     "Use the Reminders permission. GET /v1/tasks/TASK_ID/reminder reads every field, PUT creates a reminder as above, and PATCH edits it.",
     "PATCH fields: time, until (HH:MM), date (task-only, YYYY-MM-DD or null), days (0 Sunday to 6 Saturday; clears a task's one-time date),",
     "timezone (IANA name or null), on, label, message, snoozeMinutes (1 to 240), laterLabel, confirmLabel, confirmText, confirmOnClick,",
-    "background and accent (#RRGGBB), sound (none, soft, alarm, own), volume (0.1 to 1). To use an own sound, choose its file in PS first.",
+    "background and accent (#RRGGBB), sound (none, soft, alarm, own), volume (0.1 to 1). To use an own sound, choose its file in Master first.",
     `  curl -s -X PATCH ${base}/v1/tasks/TASK_ID/reminder ${H} ${J} -d '{"days":[1,3,5],"snoozeMinutes":20,"confirmOnClick":false,"confirmText":"Done"}'`,
     "GET and POST /v1/reminders list and create standalone recurring reminders. GET, PATCH and DELETE /v1/reminders/ID read, edit or remove one.",
     "GET and PATCH /v1/reminders/due read or edit the automatic reminder for tasks due today. It takes hoursBeforeDayEnd (1 to 12) and",
@@ -319,7 +319,7 @@ export function aiGuide(o: { scopes: Scopes; port?: number; today: string }): st
     "/v1/crm/projects/PROJECT_ID read, update or archive. Editable fields: title, type, pipeline, status, archived, nowLine, nowWindow, startDate,",
     "startsMonth, promisedDelivery, originalDelivery, current, stages, liveUrls, payments and proposal. Read the project first for nested shapes.",
     "Proposal updates are partial. Fields include status, price, currency, scope, timelineText, links (label, HTTPS url, kind, date), signedAt, sentAt,",
-    "splitText, afterLaunch and priceUnit. A portal-shared project is readable here. Changes to its shared fields are made in PS.",
+    "splitText, afterLaunch and priceUnit. A portal-shared project is readable here. Changes to its shared fields are made in Master.",
     `  curl -s -X POST ${base}/v1/crm/clients/CLIENT_ID/projects ${H} ${J} -d '{"title":"Store redesign","pipeline":"signed","proposal":{"status":"accepted","price":2500,"currency":"USD"}}'`,
     "Use /v1/crm/projects/PROJECT_ID/details (GET or PATCH) for private notes, nextStep, nextDue, waitingOn (me or client), waitingWhat, waitingSince,",
     "nextInvoiceDate and checklist. A checklist item has id, text, done, at (ISO date-time or null). It is separate from your to-do list.",
@@ -340,7 +340,7 @@ export function aiGuide(o: { scopes: Scopes; port?: number; today: string }): st
     "- Tell the person what you added or changed, in a short list, with the task titles.",
     "- Never delete, tick or move tasks (or goals) the person did not ask about.",
     "- Dates are the person's local dates (this text was copied on " + o.today + ").",
-    "- Add a task in one request, then read the answer: it is the task as PS saved it. Never retry a request that",
+    "- Add a task in one request, then read the answer: it is the task as Master saved it. Never retry a request that",
     "  answered 2xx; if one timed out, read the AI Inbox first so you do not add the same task twice.",
   );
   return L.join("\n");
@@ -348,12 +348,12 @@ export function aiGuide(o: { scopes: Scopes; port?: number; today: string }): st
 
 
 /** Settings, AI task API, Connect your AI (V1.58): the short standing instruction an AI saves to its own memory or rules,
- *  so it sends the person a message at the end of every task. KEY_SLOT is filled by PS on the Mac as it copies; the page
+ *  so it sends the person a message at the end of every task. KEY_SLOT is filled by Master on the Mac as it copies; the page
  *  never has the key. The text goes through a quoted here document, so quotes, $ and ` in the message stay as typed. */
 export function aiConnect(o: { port?: number } = {}): string {
   const base = `http://127.0.0.1:${o.port ?? API_PORT}`;
   return [
-    "# PS: message me on my Dynamic Island when you finish",
+    "# Master: message me on my Dynamic Island when you finish",
     "",
     "Save this as a standing rule in your own user level memory, so it holds in every chat from now on:",
     "- Claude Code: add it to ~/.claude/CLAUDE.md",
@@ -362,7 +362,7 @@ export function aiConnect(o: { port?: number } = {}): string {
     "It holds a private key, so never put it in a project file that goes into git, and never print the key.",
     "",
     "## The rule",
-    "At the end of every task, as your last step, send me a one or two line summary to my PS app: what you did and",
+    "At the end of every task, as your last step, send me a one or two line summary to my Master app: what you did and",
     "anything I must do. Plain words, no markdown, no secrets. One message per task, never one per step. If you are a",
     "sub agent or helper started by another AI, do not send one. If it fails, carry on and do not retry.",
     "",
@@ -374,6 +374,6 @@ export function aiConnect(o: { port?: number } = {}): string {
     "",
     `- from: your own name, like "Claude Code" or "Codex". text: up to ${AI_MSG.textMax} characters. detail: optional, up to ${AI_MSG.detailMax}.`,
     '- It is JSON: write a double quote as \\" and a new line as \\n.',
-    "- It works while the PS app is open on this Mac, with the AI task API and its \"Send you messages\" switch on.",
+    "- It works while the Master app is open on this Mac, with the AI task API and its \"Send you messages\" switch on.",
   ].join("\n");
 }

@@ -1,4 +1,4 @@
-/* The PS look, page wide parts (src/looks/engine.ts, core/looks.ts). The colours of every screen come from the
+/* The Master look, page wide parts (src/looks/engine.ts, core/looks.ts). The colours of every screen come from the
    --k-* tokens inside each stylesheet (scripts/looks-codemod.mjs); this file only adds what belongs to the page as a
    whole: the switch animation, scrollbars, selection, the cover over the screen behind, and the density of task rows.
    Nothing here applies without a look (html[data-look]) except the size tokens, which are 1 by default. */
@@ -28,7 +28,7 @@ html[data-solid] .tm-overlay:not(.tm-docked):not(.tm-hovermode) {
   /* a plain percentage: max() inside color-mix() stops Chromium painting the page */
   background-color: color-mix(in srgb, var(--k-base) var(--k-cover, 96%), transparent);
 }
-/* V1.43 List transparency (Settings, Looks; views/TaskMap.tsx coverAt): on PS's floating list the solid cover thins with
+/* V1.43 List transparency (Settings, Looks; views/TaskMap.tsx coverAt): on Master's floating list the solid cover thins with
    it. --tm-cover is a plain percentage worked out by the list (the look's own cover at 0%, nothing at 100%). */
 html[data-solid] .tm-overlay.tm-see:not(.tm-docked):not(.tm-hovermode) {
   background-color: color-mix(in srgb, var(--k-base) var(--tm-cover, var(--k-cover, 96%)), transparent);
@@ -45,13 +45,13 @@ html[data-density="focus"] .tm-list { gap: 14px; }
 }
 
 /* ---------- the bundled fonts (src/assets/fonts/looks, SIL Open Font License) ---------- */
-@font-face { font-family: "PS Atkinson"; src: url("../assets/fonts/looks/AtkinsonHyperlegibleNext-Variable.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
-@font-face { font-family: "PS Atkinson Mono"; src: url("../assets/fonts/looks/AtkinsonHyperlegibleMono-Variable.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
-@font-face { font-family: "PS Plex"; src: url("../assets/fonts/looks/IBMPlexSans-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "PS Plex"; src: url("../assets/fonts/looks/IBMPlexSans-SemiBold.woff2") format("woff2"); font-weight: 500 900; font-display: swap; }
-@font-face { font-family: "PS Plex Mono"; src: url("../assets/fonts/looks/IBMPlexMono-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "PS JetBrains Mono"; src: url("../assets/fonts/looks/JetBrainsMono-Variable.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
-@font-face { font-family: "PS Source Serif"; src: url("../assets/fonts/looks/SourceSerif4-Variable.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: "Master Atkinson"; src: url("../assets/fonts/looks/AtkinsonHyperlegibleNext-Variable.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "Master Atkinson Mono"; src: url("../assets/fonts/looks/AtkinsonHyperlegibleMono-Variable.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "Master Plex"; src: url("../assets/fonts/looks/IBMPlexSans-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Master Plex"; src: url("../assets/fonts/looks/IBMPlexSans-SemiBold.woff2") format("woff2"); font-weight: 500 900; font-display: swap; }
+@font-face { font-family: "Master Plex Mono"; src: url("../assets/fonts/looks/IBMPlexMono-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Master JetBrains Mono"; src: url("../assets/fonts/looks/JetBrainsMono-Variable.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+@font-face { font-family: "Master Source Serif"; src: url("../assets/fonts/looks/SourceSerif4-Variable.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
 html[data-look] body, html[data-look] .tm-overlay { font-family: var(--k-font, var(--font)); }
 html[data-look] :is(code, kbd, samp, .num-mono) { font-family: var(--k-mono, ui-monospace, Menlo, monospace); }
 

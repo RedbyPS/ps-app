@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/setuplooks.test.ts
-// V1.62 the setup menu's last step, Make PS yours (core/setuplooks.ts, views/SetupLooks.tsx, views/Welcome.tsx). The developer: "right at
+// V1.62 the setup menu's last step, Make Master yours (core/setuplooks.ts, views/SetupLooks.tsx, views/Welcome.tsx). The developer: "right at
 // the very end, it's a requirement before you get to use the app to pick a colour background and also click on a rain effect",
 // "Just click a background colour that isn't just blank basically", with More for the other backgrounds and effects.
 import assert from "node:assert/strict";
@@ -17,7 +17,7 @@ const { TRAIL_KINDS } = await import("../src/core/trail.ts");
 
 ok("The developer's approved words, exactly, with no dashes", () => {
   assert.deepEqual(L.SETUP_LOOKS_WORDS, {
-    title: "Make PS yours",
+    title: "Make Master yours",
     line: "Pick a background colour and a rain effect. You can change both any time in Settings, Looks.",
     bg: "Background colour", fx: "Rain effect", more: "More", done: "Done",
   });

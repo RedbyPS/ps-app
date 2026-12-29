@@ -3,7 +3,7 @@
 // pop up as a checklist at the top left of the screen. Ticking an item saves it and it disappears;
 // when all are ticked the card closes. "Remind me in" (mouse wheel to pick, click to confirm) hides
 // it for that long while the meeting lasts; "Don't remind me" closes it for that meeting. No open
-// notes, no card. Pure: the PS main window (src/notescard.ts) feeds it and shows what it returns.
+// notes, no card. Pure: the Master main window (src/notescard.ts) feeds it and shows what it returns.
 import type { CalEvent, MeetingNote, StandingNote } from "./model";
 
 export interface NotesPrefs { on: boolean; after: number; snooze: number[] }

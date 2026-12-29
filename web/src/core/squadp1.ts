@@ -1,4 +1,4 @@
-// G Squad Priority 1 (PS 1.63, feature "squad-p1"; the developer's friend, 15 Nov 2026: "Priority one tasks are shared by default ...
+// G Squad Priority 1 (Master 1.63, feature "squad-p1"; the developer's friend, 15 Nov 2026: "Priority one tasks are shared by default ...
 // you have 24 hours to complete a P1 task; if you don't, each person in the G Squad gets a message saying who did not complete
 // their task"). Pure rules only, no screen, no network, no clock of its own, so tests/squadp1.test.ts checks every one.
 //
@@ -8,8 +8,8 @@
 // rule when it names a client, the same hub rows. A task marked Hide from the squad (Todo.sqOff) is never sealed. The copy holds the
 // title, the date, done, and one extra field: `s`, the moment the task became Priority 1 (the 24 hour clock starts there).
 //
-// The "did not complete" message is never sent by PS to anyone (rule 9: PS never messages another person by itself). Every viewer's
-// own PS works it out from the shared copies it already holds and shows a card on its own screen, once per task per device.
+// The "did not complete" message is never sent by Master to anyone (rule 9: Master never messages another person by itself). Every viewer's
+// own Master works it out from the shared copies it already holds and shows a card on its own screen, once per task per device.
 
 import type { Doc, Todo } from "./model.ts";
 import type { TaskCopy } from "./squadshare.ts";
@@ -46,7 +46,7 @@ export const p1Answered = (opts: { p1?: unknown } | null | undefined): boolean =
 /** Does the person see the squad's P1 tasks in the side panel? (missing = on) */
 export const p1PanelOn = (featureOn: boolean, st: { squadP1Show?: boolean } | null | undefined): boolean => featureOn && st?.squadP1Show !== false;
 
-/** Is Priority 1 sharing on for this person? On unless they turned it off (shared by default, opt out, PS 1.63). */
+/** Is Priority 1 sharing on for this person? On unless they turned it off (shared by default, opt out, Master 1.63). */
 export const p1On = (opts: { p1?: unknown } | null | undefined): boolean => opts?.p1 !== false;
 /** What to do about the P1 notice for this person. Everyone (new or existing) gets the same one notice, once they are in a squad.
  *  keep: they already answered. tell: show the notice now (Keep it on / Turn off). wait: not in a squad yet, nothing shown.
@@ -172,7 +172,7 @@ export function stateText(st: P1State): string {
   return st.kind === "done" ? "Done" : st.kind === "missed" ? "Missed" : leftText(st.left);
 }
 
-// ---------- the alerts, worked out on each person's own PS ----------
+// ---------- the alerts, worked out on each person's own Master ----------
 export const ALERT_PREFIX = "sp:";
 export const alertKey = (member: string, id: string) => `p1:${member}:${id}`;
 export const remindKey = (todoId: string, start: string) => `p1r:${todoId}:${start}`;

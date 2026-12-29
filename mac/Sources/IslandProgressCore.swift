@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// PS 1.77 progress check-ins and task timers on the Dynamic Island (the developer, 23 Nov 2026). The SAME rules as the page's
+// Master 1.77 progress check-ins and task timers on the Dynamic Island (the developer, 23 Nov 2026). The SAME rules as the page's
 // web src/core/islandprogress.ts (its own test, tests/islandprogress.test.ts); this copy is what the Mac runs, because the
 // Mac counts by itself from wall clock times the page sends (never a ticking number). Pure values only: no windows, no clock of
 // its own, no sound (tests/island-progress-test.sh). IslandProgress.swift draws it.
@@ -9,14 +9,14 @@ import CoreGraphics
 //  - Check-ins: every 30 minutes of work on a task (Settings, and per task), even with no time set on it, the island buzzes:
 //    it shakes, comes to the middle of the screen, opens into a card and goes back. Reduce motion: a calm card in the middle of
 //    the screen, with no flying or shaking. Esc closes it at once.
-//    PS 1.87 (the developer, 9 Dec 2026): the island itself morphs into a centred card (IslandCheckIn.swift, no separate black box), the
+//    Master 1.87 (the developer, 9 Dec 2026): the island itself morphs into a centred card (IslandCheckIn.swift, no separate black box), the
 //    card names the task and shows Last time, Quickest and Average when there are earlier times, and Escape or a double click
 //    anywhere sends it back into the island with a bounce and a soft sound (the only sound: coming out stays silent).
 //  - Timers: a set or learned expected time gets a countdown next to the task. The island buzzes when time is up.
-//  - Check-ins are on by default. The first card asks "Keep check-ins on?" with Yes and No (PS 1.80). The page remembers that it
+//  - Check-ins are on by default. The first card asks "Keep check-ins on?" with Yes and No (Master 1.80). The page remembers that it
 //    appeared, so closing it without an answer keeps them on; No turns them off.
-//  - PS 1.80: a check-in names the total at its step (30 minutes, 1 hour, 1 hour 30 minutes), even when it gets through late.
-//    PS 1.80 (the developer, 1 Dec 2026): check-ins and the island timer stay on in Do Not Disturb; under DND they come calmly (no shake,
+//  - Master 1.80: a check-in names the total at its step (30 minutes, 1 hour, 1 hour 30 minutes), even when it gets through late.
+//    Master 1.80 (the developer, 1 Dec 2026): check-ins and the island timer stay on in Do Not Disturb; under DND they come calmly (no shake,
 //    no flight, as with Reduce motion; no sound ever). The only automatic holds are a meeting on now and private mode. Do Not
 //    Disturb holds them only when the person switched "Hold island check-ins" on in the Do Not Disturb settings: the page then
 //    sends quiet (while it mutes the island pop) and through false (so the Mac's own DND state holds them too).
@@ -27,7 +27,7 @@ import CoreGraphics
 
 /** The page's words ({t} is a length of time). The defaults are the page's own, for an older page that sends none. */
 struct ProgressWords: Equatable {
-  /// PS 1.87: {task} is the task's name ("You've been working on <task> for <time>", the developer 9 Dec 2026).
+  /// Master 1.87: {task} is the task's name ("You've been working on <task> for <time>", the developer 9 Dec 2026).
   var working = "You've been working on {task} for {t}"
   var left = "{t} left"
   var up = "Time's up"
@@ -36,12 +36,12 @@ struct ProgressWords: Equatable {
   var turnOn = "Yes"
   var notNow = "No"
   var askNote = "You can change this any time in Settings, Dynamic Island."
-  /// PS 1.87: the history lines' labels (web src/core/checkin.ts TIMES_WORDS).
+  /// Master 1.87: the history lines' labels (web src/core/checkin.ts TIMES_WORDS).
   var last = "Last time"
   var quick = "Quickest"
   var avg = "Average"
 }
-/** PS 1.87: how long the task took before, whole minutes (src/core/checkin.ts taskTimes): each nil without data. */
+/** Master 1.87: how long the task took before, whole minutes (src/core/checkin.ts taskTimes): each nil without data. */
 struct ProgressHist: Equatable { var last: Int?; var quick: Int?; var avg: Int? }
 
 /** What the page sends as the island state's `progress` (src/island.ts progressPart). Times in seconds since 1970. */
@@ -57,12 +57,12 @@ struct ProgressIn: Equatable {
   var on: Bool
   var ask: Bool
   var quiet: Bool
-  /** PS 1.80: check-ins come through Do Not Disturb (calmly), the default; false only with "Hold island check-ins" on. The Mac's
+  /** Master 1.80: check-ins come through Do Not Disturb (calmly), the default; false only with "Hold island check-ins" on. The Mac's
    *  own DND check is skipped while true. A page that sends no `through` gets the default (true). */
   var through = true
-  /** PS 1.80: private mode is on (the page's settings.privateMode): no check-in shows. */
+  /** Master 1.80: private mode is on (the page's settings.privateMode): no check-in shows. */
   var priv = false
-  /// PS 1.87: nil when the task has no earlier finish.
+  /// Master 1.87: nil when the task has no earlier finish.
   var hist: ProgressHist? = nil
   var words = ProgressWords()
 }
@@ -94,7 +94,7 @@ enum IslandProgressCore {
                         ask: s("ask", w.ask), turnOn: s("turnOn", w.turnOn), notNow: s("notNow", w.notNow), askNote: s("askNote", w.askNote),
                         last: s("last", w.last), quick: s("quick", w.quick), avg: s("avg", w.avg))
     }
-    // PS 1.87: whole minutes from 1 to 24 hours; anything else is no data (that line hides).
+    // Master 1.87: whole minutes from 1 to 24 hours; anything else is no data (that line hides).
     func mins(_ x: Any?) -> Int? { guard let n = (x as? NSNumber)?.doubleValue, n.isFinite, n >= 1, n <= 1440 else { return nil }; return Int(n.rounded()) }
     var hist: ProgressHist?
     if let h = d["hist"] as? [String: Any] {
@@ -127,7 +127,7 @@ enum IslandProgressCore {
     }
     guard !keys.isEmpty else { return nil }
     let left: Double? = p.est > 0 ? Double(p.est) * 60 - el : nil
-    // PS 1.80: the total at this step (30 minutes, 1 hour), not the moment it got through.
+    // Master 1.80: the total at this step (30 minutes, 1 hour), not the moment it got through.
     let mins = up ? p.est : p.every > 0 ? Int((el / (Double(p.every) * 60)).rounded(.down)) * p.every : Int((el / 60).rounded(.down))
     if !p.on { return p.ask ? Buzz(kind: .offer, keys: keys, minutes: mins, left: left) : nil }
     return Buzz(kind: up ? .up : .check, keys: keys, minutes: mins, left: left)
@@ -145,7 +145,7 @@ enum IslandProgressCore {
   /** One line for the log when the reason a due check-in waits changes (never a title or an id). */
   static func gateLine(_ reason: String?, kind: Kind, late: Double) -> String {
     let l = Int(late.rounded())
-    return reason.map { "PS island check-in: due (\(kind.rawValue)), waiting: \($0), \(l) s late" } ?? "PS island check-in: due (\(kind.rawValue)), showing, \(l) s late"
+    return reason.map { "Master island check-in: due (\(kind.rawValue)), waiting: \($0), \(l) s late" } ?? "Master island check-in: due (\(kind.rawValue)), showing, \(l) s late"
   }
   static func blocked(_ b: Block) -> String? {
     let order: [(String, Bool)] = [("islandOff", b.islandOff), ("away", b.away), ("hidden", b.hidden), ("meeting", b.meeting),
@@ -186,13 +186,13 @@ enum IslandProgressCore {
     if let r = out.range(of: "{task}") { out = out.replacingCharacters(in: r, with: task.map { $0.isEmpty ? "this" : $0 } ?? "this") }
     return out
   }
-  /** PS 1.87: one history line, its label and its time ("Last time", "42 minutes"). */
+  /** Master 1.87: one history line, its label and its time ("Last time", "42 minutes"). */
   struct Row: Equatable { var label: String; var value: String }
   /** The main line split around the task's name, so the card can set the name in bold: before, the name, after. A page's older
    *  words with no {task} give no name (the card then shows the name as its headline, as before 1.87). */
   struct Parts: Equatable { var before: String; var task: String?; var after: String }
   struct Lines: Equatable { var main: String; var sub: String?; var ask: String?; var parts: Parts? = nil; var hist: [Row] = [] }
-  /** PS 1.87: the history lines in order, the empty ones left out. */
+  /** Master 1.87: the history lines in order, the empty ones left out. */
   static func rows(_ p: ProgressIn) -> [Row] {
     guard let h = p.hist else { return [] }
     var out: [Row] = []
@@ -221,7 +221,7 @@ enum IslandProgressCore {
   }
 
   // ---------- the card's size (the motion itself is IslandCheckInCore's morph) ----------
-  /** PS 1.87: the card with the task's name in the sentence (about 38 letters a line at 17 points in 356 points, up to 4 lines),
+  /** Master 1.87: the card with the task's name in the sentence (about 38 letters a line at 17 points in 356 points, up to 4 lines),
    *  its time left line, its history lines (22 points each, under a hairline) and the question. */
   static func cardSize(_ l: Lines) -> CGSize {
     let text = l.parts == nil ? l.main.count + 38 : l.main.count

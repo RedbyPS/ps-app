@@ -77,7 +77,7 @@ ok("switching keeps the setup before as Before switching, and Undo puts it back"
   const undone = undoTo(r.store, "gos", r.backup, true, T)!;
   assert.ok(samePhoneLayout(undone, before, true), "Undo is the setup from before");
 });
-ok("Reset goes to PS's own layout and keeps Before reset; only one of each automatic look", () => {
+ok("Reset goes to Master's own layout and keeps Before reset; only one of each automatic look", () => {
   const l = custom();
   const r1 = resetPhone({}, l, true, T);
   assert.ok(isDefaultPhone(r1.layout, true));
@@ -117,8 +117,8 @@ ok("the Looks panel asks before Reset, says Before reset, and offers Undo on swi
   assert.match(src, /say\(`Now showing \$\{name\}`, backTo\(r\.backup\)\)/);
   assert.match(src, /deleted`, \(\) => \{ void savePhoneLooks\(restoreLook/);
   assert.match(src, /Replace \$\{clash\.name\}\?/);
-  // PS on a Mac holds no keys in the Tab list: there the save goes to the main page as a settings patch.
-  assert.match(src, /if \(PS\) \{ psPost\(\{ type: "looks", patch: \{ looksSaved: onlyKind\(next, kind\) \} \}\)/);
+  // Master on a Mac holds no keys in the Tab list: there the save goes to the main page as a settings patch.
+  assert.match(src, /if \(MASTER_MAC\) \{ masterPost\(\{ type: "looks", patch: \{ looksSaved: onlyKind\(next, kind\) \} \}\)/);
 });
 ok("no em or en dashes in the new files", () => {
   for (const f of ["src/core/phonelooks.ts", "src/views/PhoneLooks.tsx", "src/views/phonelooks.css", "src/gos/PhoneEditMode.tsx", "src/gos/phoneeditmode.css", "src/gos/editsfx.ts", "src/gos/phoneedit.ts"])

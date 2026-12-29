@@ -1,4 +1,4 @@
-// PS Fitness, History and Settings: pure helpers (no React, no vault), tested in tests/fitness-hist.test.ts.
+// Master Fitness, History and Settings: pure helpers (no React, no vault), tested in tests/fitness-hist.test.ts.
 // Dates and week groups, durations, numbers with thousands separators, the chart's scale and path, and
 // "was this a new best at the time" for an old workout. The rules themselves live in core/fitness.ts.
 import { bestsInWorkout, exKey, fmtKg, plusDaysF, weekOf, type BestKind, type FitLogEx, type FitWorkout } from "../core/fitness.ts";

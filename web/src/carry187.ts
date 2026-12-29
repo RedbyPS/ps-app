@@ -1,7 +1,7 @@
-// PS 1.88 carry187, the main page's part (the why: core/carry.ts). The developer's own build and the developer's own account only (coordinator,
-// 11 Dec 2026: looking in Downloads can make macOS ask for Downloads access, so nobody else's PS ever asks; the Mac checks
+// Master 1.88 carry187, the main page's part (the why: core/carry.ts). The developer's own build and the developer's own account only (coordinator,
+// 11 Dec 2026: looking in Downloads can make macOS ask for Downloads access, so nobody else's Master ever asks; the Mac checks
 // its build again, ps-mac CarryCore.allowed). Once per unlock, after a download from the server worked (so the sign in is
-// there and the safe import can ask the server), it asks PS on the Mac to look for a 1.87 backup in Downloads
+// there and the safe import can ask the server), it asks Master on the Mac to look for a 1.87 backup in Downloads
 // ({type:"carry:look"}). Nothing else: the Mac answers the Tab list, never here.
 import { isRedAccount } from "./core/account";
 import { CARRY_LOOK } from "./core/carry";
@@ -25,7 +25,7 @@ export function startCarryLook(post: (m: object) => void, now: () => number = Da
   const look = async () => {
     const s = vaultStore.get();
     if (busy || s.status !== "unlocked" || s.role !== "owner" || s.local || !carryHere(s) || asked?.()) return;
-    // PS 1.89 merge (round 7): this unlock, by keep189's unlock id (1.88's unlockGuard went with the import revert).
+    // Master 1.89 merge (round 7): this unlock, by keep189's unlock id (1.88's unlockGuard went with the import revert).
     const sid0 = unlockToken();
     if (!sid0) return;
     const g = { current: () => unlockToken() === sid0 };
@@ -33,7 +33,7 @@ export function startCarryLook(post: (m: object) => void, now: () => number = Da
     if (now() - triedAt < RETRY_MS) return;
     busy = true; triedAt = now(); triedFor = g.current;
     try {
-      // PS 1.89 keep189 (Astra r5 7): the ask names this unlock; the Mac's offer carries it back (core/carry.ts).
+      // Master 1.89 keep189 (Astra r5 7): the ask names this unlock; the Mac's offer carries it back (core/carry.ts).
       const sid = g.current() ? unlockToken() : null;
       // Egress r3 (review r2 blocker 3): an automatic check, so it sends nothing while the background loops are paused.
       if (await freshCopy(30_000, 15_000, { background: true }) && g.current() && sid && unlockToken() === sid) { asked = g.current; post({ type: CARRY_LOOK, sid }); return; }

@@ -1,4 +1,4 @@
-// PS 1.90 Nebula: the audio editor's media work, AVFoundation only (no new audio library). Everything here runs off the main thread
+// Master 1.90 Nebula: the audio editor's media work, AVFoundation only (no new audio library). Everything here runs off the main thread
 // and can be cancelled: reading the waveform, exporting, and feeding playback. The original file is only ever READ.
 //
 // Playback and export are built from the SAME pieces, so they agree on the offsets, the order and the volume:
@@ -144,8 +144,8 @@ struct AEExportEnv {
   var canWrite: (URL) -> Bool = { FileManager.default.isWritableFile(atPath: $0.path) }
   /// Test only: fail after this many buffers, to prove a partial export never reaches the destination.
   var failAfterBuffers: Int? = nil
-  /// The one install (Gate 2 round 4 recheck 2): fclonefileat makes the new name in the destination folder PS holds open, as a clone
-  /// of the checked render PS holds open, and fails with EEXIST if the name exists. It never replaces anything and needs no name in
+  /// The one install (Gate 2 round 4 recheck 2): fclonefileat makes the new name in the destination folder Master holds open, as a clone
+  /// of the checked render Master holds open, and fails with EEXIST if the name exists. It never replaces anything and needs no name in
   /// the workspace. 0 when done, else its errno. Tests stand in a volume without clones (ENOTSUP).
   var publishNoReplace: (Int32, Int32, String) -> Int32 = { src, toDir, name in fclonefileat(src, toDir, name, 0) == 0 ? 0 : errno }
   /// Where the export's workspace is made: a new folder macOS gives for this purpose on the same volume as `folder`, outside it
@@ -162,7 +162,7 @@ struct AEExportEnv {
 }
 
 /// Where the Save dialog said to save, fixed the moment it returned: the path, and what was there then. The export never replaces
-/// anything (Gate 2 round 3, fail closed): a taken name (a file, a folder, a link) is refused before anything is written, a name PS
+/// anything (Gate 2 round 3, fail closed): a taken name (a file, a folder, a link) is refused before anything is written, a name Master
 /// cannot look at is refused too, and a new name is installed only while it is still free.
 struct AEDest: Equatable {
   enum Name: Equatable { case free, taken, unknown }
@@ -182,10 +182,10 @@ struct AEDest: Equatable {
 /// may write to). macOS gives a new folder for this purpose on the destination's volume (itemReplacementDirectory); inside it the export
 /// makes its own folder with mkdtemp (a name nothing had, mode 0700) and holds it open. It is made only once the original has opened,
 /// just before the writer, and a workspace on another volume (or none at all) is refused with the existing words, never replaced by
-/// the chosen folder. The render is written inside it. The checks and the install go through what PS holds open, never a path looked
+/// the chosen folder. The render is written inside it. The checks and the install go through what Master holds open, never a path looked
 /// up again: the render opened through its folder must be the file this export's writer made, the media check reads it with the path
 /// confirmed to lead to that same file before and after, and the install publishes a clone of that open file under the new name in
-/// the held destination folder (fclonefileat, never replacing). Once published, PS never touches the destination again. Cleanup stays
+/// the held destination folder (fclonefileat, never replacing). Once published, Master never touches the destination again. Cleanup stays
 /// inside the workspace and removes only what this export made: the render while it is still the writer's file, then its own folders
 /// if empty. A file that is not ours is never removed and never installed.
 final class AEWork {
@@ -206,7 +206,7 @@ final class AEWork {
     let folder = dest.deletingLastPathComponent()
     guard let b = try? env.workspaceBase(folder) else { throw AEError.failed(.other("workspace")) }   // no workspace: refused, no fallback
     base = b
-    var tpl = Array(base.appendingPathComponent("ps-export-XXXXXXXX").path.utf8CString)
+    var tpl = Array(base.appendingPathComponent("master-export-XXXXXXXX").path.utf8CString)
     let made = tpl.withUnsafeMutableBufferPointer { mkdtemp($0.baseAddress!) != nil ? 0 : errno }
     let path = tpl.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
     dir = URL(fileURLWithPath: path, isDirectory: true)

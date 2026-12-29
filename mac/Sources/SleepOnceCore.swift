@@ -1,4 +1,4 @@
-// PS 1.65 "Just tomorrow" on the Sleep screen: the pure rules (SleepScreen.swift draws the line and the pills).
+// Master 1.65 "Just tomorrow" on the Sleep screen: the pure rules (SleepScreen.swift draws the line and the pills).
 // The page sends `once` inside the sleep plan: the line to show ("Just tomorrow: 09:00"), the usual wake time and every
 // word to show (nothing is written here in English). A choice goes back to the page only after Touch ID or the Mac
 // password passed (gate). The page can also ask for Touch ID itself (Settings): sleep:auth, answered with authOk.
@@ -136,7 +136,7 @@ enum SleepOnce {
   /// Short text for the system sheet: at most 80 characters, never empty (the sheet needs something).
   static func cleanReason(_ s: String) -> String {
     let t = String(s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
-    return t.isEmpty ? "Vogel" : t
+    return t.isEmpty ? "Master" : t
   }
   /// The answer to the page: authOk, and authNone when this Mac cannot ask at all.
   static func authReply(id: String, ok: Bool, none: Bool) -> String? {

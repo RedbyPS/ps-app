@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 import ImageIO
 import UniformTypeIdentifiers
-// Run: bash tests/restart-notice-frames.sh <out folder>. Frame proofs for the PS 1.89 restart notice, drawn OFFSCREEN only:
-// no window is ever made, nothing is put on a screen, no sound is played, PS is never started, no helper is asked.
+// Run: bash tests/restart-notice-frames.sh <out folder>. Frame proofs for the Master 1.89 restart notice, drawn OFFSCREEN only:
+// no window is ever made, nothing is put on a screen, no sound is played, Master is never started, no helper is asked.
 // What is drawn is the app's own code: the card (Sources/RestartNoticeView.swift), the check-in stage's morph and surface
 // and the island's shape (lifted as they are from Sources/IslandCheckIn.swift and Sources/Island.swift by the .sh), and the
 // numbers they run on (Sources/IslandCheckInCore.swift, Sources/RestartNoticeCore.swift), stepped 60 times a second on a
@@ -59,7 +59,7 @@ struct Desk: View {
       RoundedRectangle(cornerRadius: 12).fill(Color(red: 0.15, green: 0.17, blue: 0.2)).frame(width: 460, height: 360).offset(x: 960, y: 240)
       VStack(alignment: .leading, spacing: 12) { ForEach(0..<9, id: \.self) { i in Capsule().fill(Color.black.opacity(0.16)).frame(width: CGFloat([420, 380, 500, 300, 460, 340, 520, 260, 400][i]), height: 9) } }.offset(x: 150, y: 190)
       Color.black.opacity(0.42).frame(width: W, height: p.bar)
-      Text("PS    File    Edit    View    Window    Help").font(.system(size: 13, weight: .medium)).foregroundColor(.white.opacity(0.9)).offset(x: 18, y: (p.bar - 16) / 2)
+      Text("Master    File    Edit    View    Window    Help").font(.system(size: 13, weight: .medium)).foregroundColor(.white.opacity(0.9)).offset(x: 18, y: (p.bar - 16) / 2)
       if p.notch { IslandShape(top: 0, bottom: 11).fill(Color.black).frame(width: 186, height: p.bar).offset(x: W / 2 - 93) }
     }
     .frame(width: W, height: H, alignment: .topLeading)
@@ -102,7 +102,7 @@ final class Rig {
     cardRect = CGRect(x: cardScreen.minX, y: H - cardScreen.maxY, width: cardScreen.width, height: cardScreen.height)
     stage.size = st.size; stage.morph = morph; stage.t = 0; stage.shown = 0
     stage.content = AnyView(RestartNoticeView(m: model, longer: {}, shorter: {}, close: {}))
-    model.line = C.line(app: "PS", locked: 64_804)
+    model.line = C.line(app: "Master", locked: 64_804)
     model.when = "It happened at 03:12"
     model.valueFrom = C.plain(minutes: 1080); model.valueTo = C.plain(minutes: 1080); model.valueT = 1
     model.statusFrom = .hint; model.statusTo = .hint; model.statusT = 1
@@ -326,12 +326,12 @@ func easeOut(_ x: Double) -> Double { let c = min(1, max(0, x)); return 1 - (1 -
     still("6-held-by-travel-mode")
     m.valueTo = C.plain(minutes: 1080); m.statusTo = .helperOff; m.canLonger = false; m.canShorter = false
     still("7-helper-not-running")
-    m.statusTo = .locked("PS")
-    still("7b-ps-locked")
+    m.statusTo = .locked("Master")
+    still("7b-master-locked")
     m.statusTo = .hint; m.canLonger = true
-    m.line = C.line(app: "PS", locked: 45_000); m.when = "It happened yesterday at 23:48"
+    m.line = C.line(app: "Master", locked: 45_000); m.when = "It happened yesterday at 23:48"
     still("8-twelve-and-a-half-hours-yesterday")
-    m.line = C.line(app: "PS", locked: nil); m.when = "It happened on Tuesday at 03:12"
+    m.line = C.line(app: "Master", locked: nil); m.when = "It happened on Tuesday at 03:12"
     still("9-length-not-known")
     m.line = C.line(app: "To Do List by Cincee", locked: 64_800); m.when = "It happened on 8 December at 03:12"
     still("10-renamed-app")

@@ -1,4 +1,4 @@
-// Tests for Sources/SaveFirstCore.swift (PS 1.74). Pure values only: no window, no page, no sound.
+// Tests for Sources/SaveFirstCore.swift (Master 1.74). Pure values only: no window, no page, no sound.
 import Foundation
 
 var failed = 0, passed = 0
@@ -27,7 +27,7 @@ do {
   let all = SaveFirstAll(["pages", "recording"]) { n += 1 }
   all.finished("pages")
   all.giveUp()
-  check(n == 1, "the time limit runs it with a part still left (a page that never answers never keeps PS open)")
+  check(n == 1, "the time limit runs it with a part still left (a page that never answers never keeps Master open)")
   all.finished("recording")
   check(n == 1, "a late answer after the limit changes nothing")
 }
@@ -325,7 +325,7 @@ do {
   guard case .decide(let q2) = desk.request(reply: { replies.append($0) }) else { fatalError() }
   q2.onTeardown = { torn += 1 }
   q2.decided(.go)
-  check(torn == 1 && replies == [false], "Cmd+Q again (after Keep Vogel open, cancel): saved now, teardown, no reply yet")
+  check(torn == 1 && replies == [false], "Cmd+Q again (after Keep Master open, cancel): saved now, teardown, no reply yet")
   q2.tornDown(); q2.tornDown()
   check(replies == [false, true], "one reply, true")
   desk.grant = .discard
@@ -355,7 +355,7 @@ do {
   q2.decided(.go); q2.decisionTimedOut()
   check(replies == [false], "the safety net does nothing once the teardown started")
   q2.tornDown()
-  check(replies == [false, true], "the teardown's six second give up then lets PS go")
+  check(replies == [false, true], "the teardown's six second give up then lets Master go")
 }
 do {
   var r = SaveFirstRetry()
@@ -371,7 +371,7 @@ check(SaveFirstAlertRule.action(visible: false, protectedFront: false) == .show,
 check(SaveFirstAlertRule.action(visible: true, protectedFront: false) == .none, "left alone otherwise")
 check(SaveFirstWords.quitTitle == "Some changes may not be saved"
       && SaveFirstWords.quitText == "If you quit now, changes that are not saved on this Mac yet can be lost."
-      && SaveFirstWords.keepOpen == "Keep Vogel open" && SaveFirstWords.quitAnyway == "Quit anyway"
+      && SaveFirstWords.keepOpen == "Keep Master open" && SaveFirstWords.quitAnyway == "Quit anyway"
       && SaveFirstWords.couldNotSave == "Could not save. Try again.", "the approved words, byte for byte")
 
 // Source checks: the wiring (read only; nothing is built or run).
@@ -439,7 +439,7 @@ if let dir = ProcessInfo.processInfo.environment["PS_MAC_DIR"],
         "a fresh round before the web files and before the swap; the web files backed up first; no app delegate refuses")
   let local = section(upd, "private func installLocalRequest()", "\n}\n")
   check(local.contains("runAppInstall(") && !local.contains("swapIn(") && !local.contains("UpdateFiles.installWeb"), "this Mac's own release: the same guarded steps")
-  check(!upd.contains("NSApp.terminate(nil)") && upd.contains("self?.app?.quitForUpdate()"), "the updater never quits PS itself: the restart is a quit granted .update")
+  check(!upd.contains("NSApp.terminate(nil)") && upd.contains("self?.app?.quitForUpdate()"), "the updater never quits Master itself: the restart is a quit granted .update")
   check(section(upd, "func launchHelper(", "func quitVetoed(").contains("try h.run()") && !section(upd, "private func swapStep(", "private func restart(").contains("Process()"),
         "the helper starts only from the restart's passed round, never in the swap")
   check(!upd.contains("private func swapIn("), "the old swap and helper in one step is gone")

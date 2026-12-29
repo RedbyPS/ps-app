@@ -92,7 +92,7 @@ async function handle(body: Record<string, unknown>) {
       q = since ? q.gt("updated_at", since) : q.eq("deleted", false);
       return { now, rows: must(await q) };
     }
-    // PS 1.64 Past boards (migration board_002_past.sql): the monthly boards from before PS, one sealed record per month.
+    // Master 1.64 Past boards (migration board_002_past.sql): the monthly boards from before Master, one sealed record per month.
     // Every member reads them (all the first time, then only what changed; only when the Leaderboard opens).
     case "board_past": {
       const since = typeof args.since === "string" && !Number.isNaN(Date.parse(args.since)) ? args.since : null;

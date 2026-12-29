@@ -1,4 +1,4 @@
-// Dates in plain words (PS 1.65, the developer's request for 1.65: "In every place a task is added (Quick add, the Add task window,
+// Dates in plain words (Master 1.65, the developer's request for 1.65: "In every place a task is added (Quick add, the Add task window,
 // the phone, the website), typing a date or repeat in plain words sets it ... The recognised words light up as a small chip
 // while typing, the date and repeat fill in, and the words come out of the title. Clicking the chip undoes it, so a title
 // like 'Friday deck' can stay as typed. Parsed offline on the device, in the person's own time zone. English first.")
@@ -13,8 +13,8 @@
 //
 //   text  what was typed or said, for example "call the bank tomorrow at 10" or "gym every weekday 7am".
 //   now   the moment to read it from: a Date or epoch ms (Date.now()).
-//   tz    the person's IANA time zone, for example "Asia/Dubai" (PS: core/overdue.ts overdueZone(settings.tmHomeTz)).
-//   opts  { dayEndsHour?: number   PS settings.dayEndsHour. A night owl's "tomorrow" typed before min(dayEndsHour, 5)
+//   tz    the person's IANA time zone, for example "Asia/Dubai" (Master: core/overdue.ts overdueZone(settings.tmHomeTz)).
+//   opts  { dayEndsHour?: number   Master settings.dayEndsHour. A night owl's "tomorrow" typed before min(dayEndsHour, 5)
 //                                  o'clock means the day that is starting, not the one after it. 0 or left out: midnight.
 //           dayFirst?: boolean     "4/12" is 4 December (true) or 12 April (false, the default). Only after on, by or due,
 //                                  or with a year ("4/12/2027"), so "1/2 cup" stays text.
@@ -24,12 +24,12 @@
 //   Returns null when nothing in the text is a date, time or repeat. Otherwise:
 //     title   the text with the recognised words taken out and the spacing tidied ("call the bank").
 //     hits    where each recognised phrase sits in `text` ([start, end), `raw` as typed), to paint it.
-//     kind    "once" (a one-off task), "daily" (PS's Every day task) or "repeat" (a longer repeat).
+//     kind    "once" (a one-off task), "daily" (Master's Every day task) or "repeat" (a longer repeat).
 //     due     "YYYY-MM-DD" the day it is due: a one-off's date, a repeat's first round. Null for "daily", and for a
 //             one-off with no date. Dates are wall dates in `tz`, so a daylight saving change never moves them.
-//     time    "HH:MM" (24 hour, in `tz`) when a time was given, else null. PS keeps a task's time as a reminder on the
+//     time    "HH:MM" (24 hour, in `tz`) when a time was given, else null. Master keeps a task's time as a reminder on the
 //             task (core/remind.ts): reminderOf(result) says when it pops up.
-//     repeat  PS's rule (core/repeat.ts Repeat: every, unit, from, and days for a weekly rule on several days) when kind
+//     repeat  Master's rule (core/repeat.ts Repeat: every, unit, from, and days for a weekly rule on several days) when kind
 //             is "repeat", else null. Ready to save: due is its first round.
 //     label   the chip's words: "Tomorrow, 10:00", "Fri 21 Nov", "Every other Fri, 15:00", "Every weekday, 07:00".
 //     key     names this suggestion; it stays the same while the rest of the title is typed around it.
@@ -66,7 +66,7 @@
 //   "every quarter", "every year", "yearly", "every March 3", "every morning" (and the rest with a time). "starting
 //   Monday" or another date sets when a repeat starts.
 // - Not taken, left as text: "every first Monday of the month", "every last Friday", "every hour", "last Friday",
-//   "every now and then", a bare number, a bare month name, "may", "1/2". PS stores recurring tasks by whole days,
+//   "every now and then", a bare number, a bare month name, "may", "1/2". Master stores recurring tasks by whole days,
 //   weeks, months or years, with a start date and optional weekdays. It cannot store a repeat end date, monthly nth
 //   weekday recurrence, or hourly recurrence. Its Every day tasks have no start date. These are not modeled here.
 import { DEVICE_TZ, validTz, wall } from "./tz.ts";
@@ -87,7 +87,7 @@ export interface ParsedTask {
   label: string;
   key: string;
 }
-/** `numDates` (PS 1.75, only while "scheduled-tasks" is on, views/NlDates.tsx): also read dates typed in numbers with nothing
+/** `numDates` (Master 1.75, only while "scheduled-tasks" is on, views/NlDates.tsx): also read dates typed in numbers with nothing
  *  around them ("25.11", "25/11", "25 11", "the 25th"). Off: these bare numeric forms are not read. */
 export interface NlOpts { dayEndsHour?: number; dayFirst?: boolean; hour12?: boolean; keep?: readonly string[]; today?: string; numDates?: boolean }
 
@@ -225,7 +225,7 @@ function gather(lower: string, c: Ctx, source: string): Cand[] {
   const out: Cand[] = [];
   const t = c.today;
 
-  // ----- blockers: things PS cannot keep, left as text (and nothing inside them is taken) -----
+  // ----- blockers: things Master cannot keep, left as text (and nothing inside them is taken) -----
   scan(lower, rx(String.raw`(?:(?:every|each)\s+)?(?:first|1st|second|2nd|third|3rd|fourth|4th|last)\s+(?:${WD_RE})s?\s+(?:of|in)\s+(?:the|each|every|this|next|a)\s+month`), () => ({ part: "block" }), out);
   scan(lower, rx(String.raw`(?:every|each)\s+(?:first|1st|third|3rd|fourth|4th|last)\s+(?:${WD_RE})s?`), () => ({ part: "block" }), out);
   scan(lower, rx(String.raw`(?:every|each)\s+(?:\d+\s+|other\s+|few\s+|couple\s+of\s+)?(?:hours?|hrs?|minutes?|mins?|seconds|secs|now|time|one\s+of)`), () => ({ part: "block" }), out);
@@ -394,7 +394,7 @@ function gather(lower: string, c: Ctx, source: string): Cand[] {
   scan(lower, num ? rx(String.raw`(?<![$\u20ac\u00a3\u00a5])${NOT_COUNT}(?:(on|by|due|for|until)\s+)?(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?${NOT_UNIT}${NOT_RANGE}`)
     : rx(String.raw`(?:(on|by|due|for|until)\s+)?(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?`), (m) => {
     const a = Number(m[2]), b = Number(m[3]);
-    // PS 1.75 (numDates): "25/11" alone is a date when one number is over 12 (so it cannot be a fraction like 1/2), never "24/7".
+    // Master 1.75 (numDates): "25/11" alone is a date when one number is over 12 (so it cannot be a fraction like 1/2), never "24/7".
     if (!m[1] && !m[4] && !(num && (a > 12 || b > 12) && a <= 31 && b <= 31 && !(a === 24 && b === 7))) return null;
     let mo = c.opts.dayFirst ? b : a, d = c.opts.dayFirst ? a : b;
     if (mo > 12 && d <= 12) [mo, d] = [d, mo];
@@ -404,7 +404,7 @@ function gather(lower: string, c: Ctx, source: string): Cand[] {
     return date ? { part: "date", date } : null;
   }, out);
 
-  // PS 1.75 (Jan, 22 Nov 2026: "if we just type some number like a date, it should work as well"): day first with dots,
+  // Master 1.75 (Jan, 22 Nov 2026: "if we just type some number like a date, it should work as well"): day first with dots,
   // "25.11", "25.11.", "25.11.2026", and "25 11". Alone (no on, by or year, no closing dot) only when it cannot be a time or a
   // decimal: the day is 24 or more and the month has two digits ("25.11"; "22.15", "10.30", "9.30", "2.5" stay as they are).
   if (num) scan(lower, rx(String.raw`(?<![$\u20ac\u00a3\u00a5])${NOT_COUNT}(?:(on|by|due|for|until|before|starting|from)\s+)?(\d{1,2})\.(\d{1,2})(?:(\.)(\d{4})?)?${NOT_UNIT}${NOT_RANGE}`), (m) => {
@@ -584,7 +584,7 @@ const gapOnly = (lower: string, a: number, b: number) => a <= b && /^\s*$/.test(
 function pick(lower: string, all: Cand[], keep: readonly string[]): { date?: Cand; time?: Cand; rep?: Cand; extra: Cand[] } {
   const blocks = all.filter((x) => x.part === "block");
   const keepSet = new Set(keep.map((k) => k.trim().toLowerCase()));
-  // PS 1.75: words said no to stay text whole: nothing inside them is taken either (refusing "every Friday" never leaves "Friday").
+  // Master 1.75: words said no to stay text whole: nothing inside them is taken either (refusing "every Friday" never leaves "Friday").
   const kept: { start: number; end: number }[] = [];
   for (const k of keepSet) { if (!k) continue; for (let i = lower.indexOf(k); i >= 0; i = lower.indexOf(k, i + 1)) kept.push({ start: i, end: i + k.length }); }
   const live = all.filter((x) => x.part !== "block" && !blocks.some((b) => x.start < b.end && b.start < x.end) && !keepSet.has(lower.slice(x.start, x.end).trim())
@@ -685,7 +685,7 @@ export function parseTaskText(text: string, now: number | Date = Date.now(), tz 
   const nowMs = typeof now === "number" ? now : now.getTime();
   const w = wall(nowMs, tz);
   const wallToday = iso(w.y, w.mo, w.d);
-  // PS 1.75: `today` is the person's own day when the caller knows it (core/clientwork.ts landDayAt, their Day ends), so
+  // Master 1.75: `today` is the person's own day when the caller knows it (core/clientwork.ts landDayAt, their Day ends), so
   // "today" and "tomorrow" typed after midnight by a night owl mean the day they are in and the next. A time with no day
   // still counts from the clock (below).
   const own = typeof opts.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(opts.today) ? opts.today : null;
@@ -698,7 +698,7 @@ export function parseTaskText(text: string, now: number | Date = Date.now(), tz 
   if (rep && date?.noDate) date = undefined;
   // A task explicitly without a date cannot have a scheduled time either. Keep those time words in its name.
   if (date?.noDate) { time = undefined; p.extra = []; }
-  // An every day task has no start day in PS: a date beside it stays in the title.
+  // An every day task has no start day in Master: a date beside it stays in the title.
   if (rep?.rep?.daily && date && !date.dt) date = undefined;
   if (!date && !time && !rep) return null;
 
@@ -828,7 +828,7 @@ export function nlRule(p: Pick<ParsedTask, "kind" | "repeat">): RepeatDraft | nu
 export type NlState = { key: string; kept: string[]; typedAt: number; pickedAt: number; tick: number };
 export const nlStart = (): NlState => ({ key: "", kept: [], typedAt: 0, pickedAt: 0, tick: 0 });
 
-/** Editing a task (PS 1.75): the date words already in its name were written before, not typed now, so they start as said no
+/** Editing a task (Master 1.75): the date words already in its name were written before, not typed now, so they start as said no
  *  to ("Friday deck" stays a title); a date typed while editing is offered as in an add box. `p` is the old name's parse. */
 export function nlStartFor(p: ParsedTask | null): NlState {
   return p ? { ...nlStart(), kept: [...new Set(p.hits.map((h) => lowerSame(h.raw).trim()))] } : nlStart();
@@ -887,7 +887,7 @@ export function settled(p: ParsedTask | null, text: string, idleMs: number): boo
   return idleMs >= SETTLE_MS || text.length > endAt || !p.hits.some((h) => h.end >= endAt);
 }
 
-/** A name edited in place (a Dimension X card, PS 1.75): the one-off date that is new in it, or null when there is none, the
+/** A name edited in place (a Dimension X card, Master 1.75): the one-off date that is new in it, or null when there is none, the
  *  name had those words before ("Friday deck" stays as it is) or nothing would be left to call the task. */
 export function renamedDate(before: string, after: string, now: number, tz: string, opts: NlOpts = {}): ParsedTask | null {
   const keep = nlPhrasesIn(before, now, tz, opts);   // P1 vanish: every phrase the old name had, not only the one a parse picks

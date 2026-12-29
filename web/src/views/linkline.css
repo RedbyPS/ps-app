@@ -1,4 +1,4 @@
-/* PS 1.89 link (views/LinkLine.tsx): one quiet line under the day bar. Healthy it stays out of the way; it never
+/* Master 1.89 link (views/LinkLine.tsx): one quiet line under the day bar. Healthy it stays out of the way; it never
    moves the list when the minutes tick, only when it opens to say something is wrong (and that opening is eased). */
 .lnk-wrap {
   --lnk-c: var(--good, #1F8A5B);

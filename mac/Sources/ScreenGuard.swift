@@ -1,13 +1,13 @@
-// Keeping PS's invisible windows off the developer's screen (the developer, 18 Oct 2026).
+// Keeping Master's invisible windows off the developer's screen (the developer, 18 Oct 2026).
 // An invisible window that still covers the screen hides every desktop preview in Mission Control
 // (fixed for the live list on 16 Oct by tucking it to one pixel; it came back through the self test
 // copies, whose list window sat full screen at alpha 0 for minutes). Three parts:
 //  - Self test copies put every window far off to the left of every screen before it is ever shown
 //    (setFrame and ordering are redirected), so a test can never touch the developer's screen, Mission Control,
-//    or the saved place of his real PS window. Pages still draw: occlusion detection is off for them.
+//    or the saved place of his real Master window. Pages still draw: occlusion detection is off for them.
 //  - The live app checks every 2 s: the list window is never left larger than 1x1 while hidden, and
-//    any PS window that is invisible but on screen for over 3 s is logged.
-//  - The self test watches every PS window on screen (its own and the live app's, through the
+//    any Master window that is invisible but on screen for over 3 s is logged.
+//  - The self test watches every Master window on screen (its own and the live app's, through the
 //    window server) and fails if one bigger than 2x2 sits on screen invisibly for over 3 s, or if a
 //    test copy window shows up on a screen at all.
 import Cocoa
@@ -19,7 +19,7 @@ enum ScreenGuard {
   static func parked(_ r: NSRect) -> NSRect { r.minX < parkX / 2 ? r : r.offsetBy(dx: parkX, dy: 0) }
   private static var installed = false
 
-  /// Self test copies only: from now on no PS window can be placed on (or shown on) a real screen.
+  /// Self test copies only: from now on no Master window can be placed on (or shown on) a real screen.
   static func installTestParking() {
     guard !installed else { return }
     installed = true
@@ -33,13 +33,13 @@ enum ScreenGuard {
       NSApp.deactivate()
     }
     let pairs: [(Selector, Selector)] = [
-      (#selector(NSWindow.setFrame(_:display:)), #selector(NSWindow.ps_parkSetFrame(_:display:))),
-      (#selector(NSWindow.setFrame(_:display:animate:)), #selector(NSWindow.ps_parkSetFrame(_:display:animate:))),
-      (#selector(NSWindow.setFrameOrigin(_:)), #selector(NSWindow.ps_parkSetFrameOrigin(_:))),
-      (#selector(NSWindow.setFrameTopLeftPoint(_:)), #selector(NSWindow.ps_parkSetFrameTopLeftPoint(_:))),
-      (#selector(NSWindow.order(_:relativeTo:)), #selector(NSWindow.ps_parkOrder(_:relativeTo:))),
+      (#selector(NSWindow.setFrame(_:display:)), #selector(NSWindow.master_parkSetFrame(_:display:))),
+      (#selector(NSWindow.setFrame(_:display:animate:)), #selector(NSWindow.master_parkSetFrame(_:display:animate:))),
+      (#selector(NSWindow.setFrameOrigin(_:)), #selector(NSWindow.master_parkSetFrameOrigin(_:))),
+      (#selector(NSWindow.setFrameTopLeftPoint(_:)), #selector(NSWindow.master_parkSetFrameTopLeftPoint(_:))),
+      (#selector(NSWindow.order(_:relativeTo:)), #selector(NSWindow.master_parkOrder(_:relativeTo:))),
       // macOS pulls a titled window back until part of it is on a screen: not for a test copy.
-      (#selector(NSWindow.constrainFrameRect(_:to:)), #selector(NSWindow.ps_parkConstrain(_:to:))),
+      (#selector(NSWindow.constrainFrameRect(_:to:)), #selector(NSWindow.master_parkConstrain(_:to:))),
     ]
     for (a, b) in pairs {
       if let m1 = class_getInstanceMethod(NSWindow.self, a), let m2 = class_getInstanceMethod(NSWindow.self, b) { method_exchangeImplementations(m1, m2) }
@@ -80,7 +80,7 @@ enum ScreenGuard {
   static func startLiveGuard(overlay: @escaping () -> NSWindow?, listShown: @escaping () -> Bool, tuck: @escaping () -> Void) {
     Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
       if let p = overlay(), !listShown(), p.frame.width * p.frame.height > 4 {
-        psLog("PS screen guard: hidden list window was \(Int(p.frame.width))x\(Int(p.frame.height)), tucked back to one pixel")
+        masterLog("Master screen guard: hidden list window was \(Int(p.frame.width))x\(Int(p.frame.height)), tucked back to one pixel")
         tuck()
       }
       let now = CACurrentMediaTime()
@@ -89,7 +89,7 @@ enum ScreenGuard {
         if !bad { since[w.windowNumber] = nil; continue }
         let t0 = since[w.windowNumber] ?? now
         since[w.windowNumber] = t0
-        if now - t0 > 3, now - t0 < 5 { psLog("PS screen guard: an invisible window (\(Int(w.frame.width))x\(Int(w.frame.height))) has been on screen for 3 s") }
+        if now - t0 > 3, now - t0 < 5 { masterLog("Master screen guard: an invisible window (\(Int(w.frame.width))x\(Int(w.frame.height))) has been on screen for 3 s") }
       }
     }.tolerance = 0.5
   }
@@ -98,7 +98,7 @@ enum ScreenGuard {
   struct Seen { var first: Double; var last: Double; var size: String; var who: String; var what = "" }
   private static var seen: [String: Seen] = [:]
   private static var watchTimer: Timer?
-  /// Watches this test copy's windows and the live PS's: what is on a screen, how big, how see-through.
+  /// Watches this test copy's windows and the live Master's: what is on a screen, how big, how see-through.
   static func startTestWatch() {
     let me = ProcessInfo.processInfo.processIdentifier
     watchTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
@@ -118,7 +118,7 @@ enum ScreenGuard {
         // A test copy window on a screen counts whatever its alpha; a live one only while invisible.
         guard mine || alpha < 0.05 else { continue }
         let id = "\(pid)-\(w[kCGWindowNumber as String] as? Int ?? 0)"
-        var s = seen[id] ?? Seen(first: now, last: now, size: "\(Int(r.width))x\(Int(r.height))", who: mine ? "test copy" : "live PS", what: describe(w, mine: mine))
+        var s = seen[id] ?? Seen(first: now, last: now, size: "\(Int(r.width))x\(Int(r.height))", who: mine ? "test copy" : "live Master", what: describe(w, mine: mine))
         s.last = now
         seen[id] = s
       }
@@ -135,11 +135,11 @@ enum ScreenGuard {
     let layer = w[kCGWindowLayer as String] as? Int ?? 0
     return "\(cls) title=\"\(title)\" layer=\(layer) (not an NSApp window)"
   }
-  /// One line for the self test log. Fails on any test copy window seen on a screen, or a live PS
+  /// One line for the self test log. Fails on any test copy window seen on a screen, or a live Master
   /// window left invisible on screen for over 3 s.
   static func report() -> String {
     let test = seen.values.filter { $0.who == "test copy" }
-    let live = seen.values.filter { $0.who == "live PS" && $0.last - $0.first > 3 }
+    let live = seen.values.filter { $0.who == "live Master" && $0.last - $0.first > 3 }
     let ok = test.isEmpty && live.isEmpty && activations == 0
     let detail = (test + live).map { "\($0.who) \($0.size) [\($0.what)] for \(String(format: "%.1f", $0.last - $0.first)) s" }
     return "SCREEN CHECK: \(ok ? "ok" : "FAIL") test-copy-windows-on-screen=\(test.count) live-invisible-over-3s=\(live.count) late-parks=\(lateParks) test-copy-became-active=\(activations)" + (detail.isEmpty ? "" : " " + detail.joined(separator: ", "))
@@ -147,17 +147,17 @@ enum ScreenGuard {
 }
 
 extension NSWindow {
-  @objc func ps_parkSetFrame(_ r: NSRect, display: Bool) { ps_parkSetFrame(ScreenGuard.parked(r), display: display) }
-  @objc func ps_parkSetFrame(_ r: NSRect, display: Bool, animate: Bool) { ps_parkSetFrame(ScreenGuard.parked(r), display: display, animate: animate) }
-  @objc func ps_parkSetFrameOrigin(_ p: NSPoint) { ps_parkSetFrameOrigin(ScreenGuard.parked(NSRect(origin: p, size: frame.size)).origin) }
-  @objc func ps_parkSetFrameTopLeftPoint(_ p: NSPoint) {
+  @objc func master_parkSetFrame(_ r: NSRect, display: Bool) { master_parkSetFrame(ScreenGuard.parked(r), display: display) }
+  @objc func master_parkSetFrame(_ r: NSRect, display: Bool, animate: Bool) { master_parkSetFrame(ScreenGuard.parked(r), display: display, animate: animate) }
+  @objc func master_parkSetFrameOrigin(_ p: NSPoint) { master_parkSetFrameOrigin(ScreenGuard.parked(NSRect(origin: p, size: frame.size)).origin) }
+  @objc func master_parkSetFrameTopLeftPoint(_ p: NSPoint) {
     let r = ScreenGuard.parked(NSRect(x: p.x, y: p.y - frame.height, width: frame.width, height: frame.height))
-    ps_parkSetFrameTopLeftPoint(NSPoint(x: r.minX, y: r.maxY))
+    master_parkSetFrameTopLeftPoint(NSPoint(x: r.minX, y: r.maxY))
   }
-  @objc func ps_parkConstrain(_ r: NSRect, to screen: NSScreen?) -> NSRect { ScreenGuard.parked(r) }
-  @objc func ps_parkOrder(_ place: NSWindow.OrderingMode, relativeTo other: Int) {
+  @objc func master_parkConstrain(_ r: NSRect, to screen: NSScreen?) -> NSRect { ScreenGuard.parked(r) }
+  @objc func master_parkOrder(_ place: NSWindow.OrderingMode, relativeTo other: Int) {
     if place != .out, frame.minX >= ScreenGuard.parkX / 2 { setFrame(ScreenGuard.parked(frame), display: false) }
-    ps_parkOrder(place, relativeTo: other)
+    master_parkOrder(place, relativeTo: other)
   }
 }
 

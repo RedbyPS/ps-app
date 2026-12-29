@@ -1,7 +1,7 @@
 import SwiftUI
 
-// PS 1.89 the restart notice's face (RestartNotice.swift opens it out of the island on the 1.87 check-in stage, in the same
-// card style as the Sleep chooser and the wake card). Three things: what happened ("PS restarted your Mac after X of it
+// Master 1.89 the restart notice's face (RestartNotice.swift opens it out of the island on the 1.87 check-in stage, in the same
+// card style as the Sleep chooser and the wake card). Three things: what happened ("Master restarted your Mac after X of it
 // being locked" and when), the timer with one press to make it longer (the same lengths and limits as Security), and Close.
 // Nothing here knows the app: it draws what RestartNoticeModel holds and calls back, so tests/restart-notice-frames.sh draws
 // these very views offscreen. Every move inside the card (the length changing, the line under it, the tick drawing in) is a

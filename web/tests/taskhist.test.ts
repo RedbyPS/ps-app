@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types tests/taskhist.test.ts
-// Fuller task history (PS 1.65, core/taskhist.ts): what a Reset records as missed, the added, deleted and Dimension X notes,
-// the totals, and that a log from an older PS still reads and still takes new ticks.
+// Fuller task history (Master 1.65, core/taskhist.ts): what a Reset records as missed, the added, deleted and Dimension X notes,
+// the totals, and that a log from an older Master still reads and still takes new ticks.
 process.env.TZ = "Asia/Dubai";
 import assert from "node:assert/strict";
 import { addToLog, type DayLog } from "../src/core/daylog.ts";
@@ -100,7 +100,7 @@ ok("the automatic Reset closes the day before today, by the reset time", () => {
   const p = planReset([task("a", { due: "2026-11-09" })], { at: "2026-11-10T00:30:00Z", tz: TB, atMin: 240, auto: true });   // 04:30 Dubai
   assert.equal(p.today, "2026-11-10"); assert.equal(p.missedDay, "2026-11-09"); assert.equal(p.missed.length, 1);
 });
-ok("a day with no Reset (PS closed): the catch up files ticks into their own days and closes only the day before today", () => {
+ok("a day with no Reset (Master closed): the catch up files ticks into their own days and closes only the day before today", () => {
   const list = [task("a", { done: true, doneAt: "2026-11-07T08:00:00Z", due: "2026-11-07" }), task("open", { due: "2026-11-09" })];
   const p = planReset(list, { at: "2026-11-10T08:00:00Z", tz: TB, atMin: 0, auto: true });
   assert.deepEqual([...p.logs.keys()], ["2026-11-07"]);
@@ -223,7 +223,7 @@ ok("old logs without the new fields merge fine, and counts past the cap keep the
   const z = mergeDayLog(x, y);
   assert.equal(z.added!.length, TH.max); assert.equal(z.totals!.added, 70);
 });
-ok("done totals come from the ticks when read (an older PS adds ticks without totals)", () => {
+ok("done totals come from the ticks when read (an older Master adds ticks without totals)", () => {
   const log: any = addToLog(undefined, DAY, [tick("a", at1, true)], at1, [])!;
   log.items.push(tick("b", at1));
   const r = readDay(log);

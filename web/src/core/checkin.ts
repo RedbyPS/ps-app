@@ -1,4 +1,4 @@
-// PS 1.87 progress check-in history (the developer, 9 Dec 2026: "Below that, when there is history for that task: how long it took the last
+// Master 1.87 progress check-in history (the developer, 9 Dec 2026: "Below that, when there is history for that task: how long it took the last
 // time it was completed, the quickest time and the average time. Hide any line without data.").
 //
 // How it is measured: the Time spent clock (core/timeest.ts), the same one that learns a task's expected time. A task's time runs
@@ -7,7 +7,7 @@
 // synced here: the island reads the records the page already holds.
 //
 // Which finishes count: the same task's earlier rounds (a repeating task keeps its id) and tasks with exactly the same name
-// (core/timeest.ts nameKeyAll: case, punctuation and small words aside, letters of every script kept; PS 1.88). A name with no letter
+// (core/timeest.ts nameKeyAll: case, punctuation and small words aside, letters of every script kept; Master 1.88). A name with no letter
 // at all ("1", "2026") matches only its own task. A finish under 2 minutes is a quick tick, not real work, and
 // one unticked again is not counted (as learning does, LEARN.quickMin). A similar but different name never counts here.
 //  - last: the newest finish.
@@ -26,7 +26,7 @@ export const TIMES_WORDS = { last: "Last time", quick: "Quickest", avg: "Average
 /** The finishes of this task (newest first, as core/timeest.ts allDone gives them) in whole minutes. */
 export function finishesOf(done: readonly (TDone & { id: string })[], id: string, title: string): number[] {
   const own = nameKeyAll(title);
-  const key = /\p{L}/u.test(own) ? own : "";   // PS 1.88: digits or symbols alone never stand for the same task
+  const key = /\p{L}/u.test(own) ? own : "";   // Master 1.88: digits or symbols alone never stand for the same task
   const memo = new Map<string, string>();
   const k = (n: string) => { let v = memo.get(n); if (v === undefined) { v = nameKeyAll(n); memo.set(n, v); } return v; };
   const out: number[] = [];

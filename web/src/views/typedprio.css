@@ -16,7 +16,7 @@
 .tp-mark.lose { opacity: .45; background: transparent; box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--tp-c) 60%, transparent); }
 @keyframes tp-mark-in { from { opacity: 0; } }
 
-/* The chips sit together at the right end (PS 1.65: the date chip, then the priority one). */
+/* The chips sit together at the right end (Master 1.65: the date chip, then the priority one). */
 .tp-chips { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 6px; max-width: min(60%, calc(100% - 64px)); pointer-events: none; }
 .tp-chips > * { pointer-events: auto; }
 .tp-chip {
@@ -52,7 +52,7 @@ html.gos .tp-wrap.dx-addw { flex: 1 1 100%; max-width: none; min-width: 0; }
 /* Light themes: the chip on a light surface. */
 .tm-light .tp-chip, html[data-nb] .tp-chip { box-shadow: 0 3px 10px rgba(0, 0, 0, .12); }
 
-/* Dates in plain words (PS 1.65, views/NlDates.tsx): the words get a quiet dotted underline in the accent, and the chip is a
+/* Dates in plain words (Master 1.65, views/NlDates.tsx): the words get a quiet dotted underline in the accent, and the chip is a
    button: one click keeps the words as typed. */
 .tp-nl { --tp-c: var(--k-acc, #EC4E86); --tp-a: 14%; }
 .tp-mark.tp-nl { box-shadow: none; background: color-mix(in srgb, var(--tp-c) var(--tp-a), transparent);
@@ -73,6 +73,6 @@ html.gos .tp-wrap.dx-addw { flex: 1 1 100%; max-width: none; min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
   .tp-mark, .tp-chip, .tp-chip.leaving { animation: none; transition: none; }
 }
-/* PS 1.75: the priority chip is one button, like the date chip: a click anywhere on it keeps the word as text. */
+/* Master 1.75: the priority chip is one button, like the date chip: a click anywhere on it keeps the word as text. */
 button.tp-chip { font-family: inherit; cursor: pointer; }
 button.tp-chip:hover .tp-chip-x { color: var(--k-fg, #FFFFFF); background: color-mix(in srgb, var(--k-fg, #FFFFFF) 22%, transparent); }

@@ -1,4 +1,4 @@
-// PS 1.89 link tests: a LOCAL stand in for the Supabase project, in this process. No real server, no socket on any
+// Master 1.89 link tests: a LOCAL stand in for the Supabase project, in this process. No real server, no socket on any
 // network interface, no data of anyone: the two vault clients of tests/link-two-devices.test.ts get its `fetch` and its
 // `WebSocket` class instead of the real ones. It answers as PostgREST, GoTrue and Realtime (Phoenix protocol 2.0.0,
 // the wire format of @supabase/realtime-js) answer for the calls core/vault.ts makes, with a small delay on every hop
@@ -6,7 +6,7 @@
 //
 // What it can do wrong on purpose (the failure cases): be unreachable, end every login (an expired or revoked
 // session), drop every socket, leave a socket open and silent, and refuse a login for good.
-// Presence (the "PS is open" topic of src/ps.ts) is kept as the server keeps it: per tracked key, dropped with its socket.
+// Presence (the "Master is open" topic of src/master.ts) is kept as the server keeps it: per tracked key, dropped with its socket.
 
 export interface FakeNet { onLine: boolean; frozen: boolean; thaw: Promise<void> | null }
 export interface FakeOpts { user: string; keys: unknown; now: () => number; restMs?: number; wsMs?: number; role?: string }
@@ -31,7 +31,7 @@ export function fakeSupabase(o: FakeOpts) {
     records: new Map<string, Row>(),
     stamp: 0,                       // keeps updated_at strictly rising
     sockets: new Set<FakeSocketCore>(),
-    /** Presence on the "PS is open" topics (src/ps.ts): topic -> key -> what that socket tracked. */
+    /** Presence on the "Master is open" topics (src/master.ts): topic -> key -> what that socket tracked. */
     presence: new Map<string, Map<string, { core: FakeSocketCore; meta: Record<string, unknown> }>>(),
     log: [] as { path: string; method: string; withLogin: boolean; status: number; bytes: number; who: string }[],
     wsLog: [] as { dir: "in" | "out"; who: string; event: string; topic: string; bytes: number; user?: string; t?: string }[],

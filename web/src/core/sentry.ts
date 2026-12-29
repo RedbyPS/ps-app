@@ -1,7 +1,7 @@
 // Sentry mode (V1.48, the developer 11 Nov 2026: lock the Mac but keep it fully awake so AI jobs keep running in the background,
 // even unplugged). The big AI button in the Tab list engages it; the small gear on it opens three simple settings.
-// What the Mac does (ps-mac Sentry.swift): PS covers every screen, keeps the Mac awake (on battery too), always shows
-// "Protected by PS", and the only way out is Touch ID or the Mac password through the real macOS lock screen. V1.49
+// What the Mac does (ps-mac Sentry.swift): Master covers every screen, keeps the Mac awake (on battery too), always shows
+// "Protected by Master", and the only way out is Touch ID or the Mac password through the real macOS lock screen. V1.49
 // (the developer, 12 Nov 2026): it no longer dims by itself; the pointer resting on its Dim Screen button dims the screens. Esc locks the Mac at once (the keep awake stays on); unlocking it ends
 // Sentry mode. The phone (GOS) has no Sentry mode.
 // Pure rules only (no React, no DOM), so tests/sentry.test.ts checks them. The Mac copies the numbers in SentryRules.
@@ -22,7 +22,7 @@ export interface SentryPrefs {
   /** V1.52 (the developer, 12 Nov 2026): the same restart, for Sentry mode turned on from Sleep mode's AI Sentry mode button. Its
    *  own time, default 18 h (a night's sleep and the morning); plain Sentry mode keeps restartH. */
   restartSleepH: number;
-  /** PS 1.65 (the developer's friend, 17 Nov 2026): AI Sentry mode starts by itself whenever Sleep mode starts. On until the person
+  /** Master 1.65 (the developer's friend, 17 Nov 2026): AI Sentry mode starts by itself whenever Sleep mode starts. On until the person
    *  turns it off (Sleep settings). Nobody pressed anything, so the stricter rule wins (the Mac's SleepSentryRules.autoPlan):
    *  Sleep mode's 20 percent battery stop always holds, a closed lid stays awake only if the person switched the lid on
    *  themselves, and the restart if not unlocked is not armed. Pressing the button keeps the person's own settings. */
@@ -79,11 +79,11 @@ export const WORDS = {
   gear: "Sentry mode settings",
   restartOff: "Off",
   setUpHelper: "Set up the helper",
-  helperNeeded: "Restarting needs the Vogel helper. Set it up in Security.",
-  lidHelperNeeded: "Keeping awake with the lid closed needs the Vogel helper. Set it up in Security.",
+  helperNeeded: "Restarting needs the Master helper. Set it up in Security.",
+  lidHelperNeeded: "Keeping awake with the lid closed needs the Master helper. Set it up in Security.",
   // The Sentry screen (the Mac draws these, SentryRules; the test checks they match). The headline is always exactly
-  // "Protected by PS": a fixed literal, never the app's name or the person's rename.
-  coverTitle: "Protected by Vogel",
+  // "Protected by Master": a fixed literal, never the app's name or the person's rename.
+  coverTitle: "Protected by Master",
   coverSub: "Sentry mode engaged",
   dimButton: "Dim Screen",
   dimLine: "Battery saver, dims screen to save on battery life",
@@ -91,15 +91,15 @@ export const WORDS = {
 /** "1 h", "8 h", "Off": the restart choices' labels. */
 export const restartLabel = (h: number) => h === 0 ? WORDS.restartOff : `${h} h`;
 // V1.52 (the developer): the Sentry screen never shows the restart time or a countdown, in any state. The restart itself is
-// unchanged (the PS app helper holds the deadline); only the gear row "Restart if not unlocked" names the hours.
+// unchanged (the Master app helper holds the deadline); only the gear row "Restart if not unlocked" names the hours.
 
 // ---------- V1.52 (the developer, 12 Nov 2026): check the restart to BFU before engaging ----------
 // Pressing the AI button first checks that Sentry mode's restart would really happen: the restart helper is set up,
 // switched on and answering, and "Restart if not unlocked" is not Off. If not, a warning shows BEFORE engaging, with the
 // fix and Engage anyway. Esc cancels. When all is well it engages at once with no extra step. The facts come from the
-// Mac's own helper status (ps.ts RebootSettings, what Security shows); nothing new is asked of the helper.
+// Mac's own helper status (master.ts RebootSettings, what Security shows); nothing new is asked of the helper.
 
-/** What the page knows about the restart helper (a slice of ps.ts RebootSettings; undefined: not known yet). fileVault
+/** What the page knows about the restart helper (a slice of master.ts RebootSettings; undefined: not known yet). fileVault
  *  is the Mac's own read only `fdesetup status` (ps-mac AutoReboot.swift), "on", "off" or "unknown". */
 export interface RestartFacts {
   helper?: string; error?: string; helperOld?: boolean; mode?: string; fileVault?: string;
@@ -109,7 +109,7 @@ export interface RestartFacts {
   checked?: string;
 }
 /** Why the helper cannot hold the restart: not set up, switched off in System Settings (or waiting for the yes), not
- *  answering, from an older PS app (proto before Sentry mode), or this build has none. */
+ *  answering, from an older Master app (proto before Sentry mode), or this build has none. */
 export type HelperGap = "notSetUp" | "needsOk" | "notAnswering" | "older" | "missing";
 export interface RestartCheck {
   /** The helper cannot hold the restart (null: it can, or this is not known yet). */
@@ -120,7 +120,7 @@ export interface RestartCheck {
   autoRebootOff: boolean;
   /** FileVault is off on this Mac (sentry-real-lock, the developer 12 Nov 2026: "unbruteforcible, like encryption"). Without it
    *  the restart to BFU protects nothing: the disk can be read from Recovery or another Mac without the password. Only
-   *  a definite "off" counts; "unknown" never warns. PS only reads it and links to System Settings, never changes it. */
+   *  a definite "off" counts; "unknown" never warns. Master only reads it and links to System Settings, never changes it. */
   fileVaultOff: boolean;
 }
 /** The warning is about the restart (the helper or the restart setting), not only FileVault. */
@@ -143,7 +143,7 @@ export function restartCheck(reboot: RestartFacts | null | undefined, restartH: 
 export const helperFixable = (g: HelperGap | null): boolean => g === "notSetUp" || g === "needsOk" || g === "notAnswering";
 
 // V1.54 (helper-check-154). The developer, 12 Nov 2026: "despite just allowing the restart helper in settings, when I went into
-// Sentry mode, it popped up saying I have no restart helper enabled, then went to PS app settings and it was active..
+// Sentry mode, it popped up saying I have no restart helper enabled, then went to Master app settings and it was active..
 // Then went back to the Sentry and it suddenly worked again??" The button read what the Mac remembered, not the helper
 // at that moment (a miss from while it was off outlived the switch on; opening Security asked fresh, so that "fixed"
 // it). Now the button first asks the Mac to check the helper fresh (ps-mac HelperCheckCore.swift: macOS and the helper
@@ -154,7 +154,7 @@ export const HELPER_CHECK = {
   /** The button's small line while it checks. */
   words: "Checking the restart helper",
 } as const;
-/** This Mac can check the helper fresh. An older PS app on the Mac: the button decides as before. */
+/** This Mac can check the helper fresh. An older Master app on the Mac: the button decides as before. */
 export const checksFresh = (r: RestartFacts | null | undefined): boolean => r?.checks === 1;
 /** A fresh check id (only has to differ from the last one on this page). */
 export const checkId = (now: number, rnd: number): string => `c${now.toString(36)}${Math.floor(rnd * 1e6).toString(36)}`;
@@ -186,8 +186,8 @@ export const RESTART_WARN = {
     notSetUp: "The restart helper is not set up on this Mac.",
     needsOk: "The restart helper is switched off in System Settings.",
     notAnswering: "The restart helper is on, but it is not answering.",
-    older: "The restart helper on this Mac is from an older PS app. It updates the next time this Mac restarts.",
-    missing: "This copy of Vogel has no restart helper.",
+    older: "The restart helper on this Mac is from an older Master app. It updates the next time this Mac restarts.",
+    missing: "This copy of Master has no restart helper.",
   } satisfies Record<HelperGap, string>,
   restartOff: "Restart if not unlocked is set to Off.",
   restartSleepOff: "Restart if not unlocked during Sleep mode is set to Off.",
@@ -216,7 +216,7 @@ export function restartWarnLines(c: RestartCheck): string[] {
   if (c.fileVaultOff) out.push(RESTART_WARN.fileVault);
   return out;
 }
-/** System Settings, Privacy and Security, FileVault (the Mac opens it; PS never switches FileVault on or off). */
+/** System Settings, Privacy and Security, FileVault (the Mac opens it; Master never switches FileVault on or off). */
 export const FILEVAULT_PANE = "x-apple.systempreferences:com.apple.preference.security?FileVault";
 
 // ---------- V1.54 (the developer, 12 Nov 2026; lid-notice-154): the lid row of the pop up before engaging ----------
@@ -259,7 +259,7 @@ export const preEngageSetUp = (w: PreEngage): boolean => (w.restart ? helperFixa
 
 // ---------- V1.52 (the developer, 12 Nov 2026): AI Sentry mode from Sleep mode ----------
 // "when you've engaged the sleep mode ... there's a little AI Sentry mode button ... that button will turn into the
-// Protected by PS shield symbol as well and then activate the AI Sentry mode with sleep mode engaged."
+// Protected by Master shield symbol as well and then activate the AI Sentry mode with sleep mode engaged."
 // The Mac's sleep screen (ps-mac SleepScreen.swift, SleepSentry.swift) draws a small button (where: the Sleep look's
 // `sentry`, core/sleepmode.ts). Pressing it puts Sentry mode's protection UNDER Sleep mode: the clock, alarms and
 // Wake up stay as they are; the Mac stays awake (on battery too, with Sentry's own battery stop), the lid option, the
@@ -273,7 +273,7 @@ export const SENTRY_SPOTS: SentrySpot[] = ["left", "right", "bottomLeft", "botto
 export const SENTRY_SPOT_NAMES: Record<SentrySpot, string> = { left: "Left centre", right: "Right centre", bottomLeft: "Bottom left", bottomRight: "Bottom right", hidden: "Hidden" };
 export const SENTRY_SPOT_DEF: SentrySpot = "left";
 export const okSpot = (v: unknown): v is SentrySpot => (SENTRY_SPOTS as unknown[]).includes(v);
-/** PS 1.65: the room (points, each side) the Mac's sleep screen keeps free for the AI Sentry mode button at the screen's edge: margin,
+/** Master 1.65: the room (points, each side) the Mac's sleep screen keeps free for the AI Sentry mode button at the screen's edge: margin,
  *  button, a gap (the Mac's SleepRules.sentrySide). The Customise preview sizes a big clock with the same rule. */
 export const SENTRY_SIDE = 28 + 210 + 24;
 /** The widest the clock (share 94) or the analogue face (92) may be, in percent of the screen's width: the share, less the
@@ -282,7 +282,7 @@ export function clockRoomPct(widthPx: number, sidesPx: number, share: number): n
   if (!(widthPx > 0)) return share;
   return Math.max(40, Math.min(share, 100 * (widthPx - 2 * Math.max(0, sidesPx)) / widthPx));
 }
-/** PS 1.65: the Sleep settings row that opts out of starting AI Sentry mode with Sleep mode (core/sleepsettings.ts has the same words). */
+/** Master 1.65: the Sleep settings row that opts out of starting AI Sentry mode with Sleep mode (core/sleepsettings.ts has the same words). */
 export const SLEEP_AUTO_NAME = "Start AI mode with Sleep mode";
 export const SLEEP_AUTO_LINE = "AI Sentry mode turns on with Sleep mode. It stops at 20 percent battery and never restarts your Mac.";
 /** The setting's one line (Customise and Sleep mode's settings). */
@@ -291,14 +291,14 @@ export const SENTRY_SPOT_LINE = "On your Mac's sleep screen. Pressing it turns o
 /** Every sentence the sleep screen says about it (the Mac has the same as fallbacks; the test checks they match). */
 export const SLEEP_SENTRY_WORDS = {
   button: "AI Sentry mode",
-  on: "Protected by Vogel",
+  on: "Protected by Master",
   tip: "AI Sentry mode: keeps your Mac awake and protected while you sleep. Leaving opens your Mac's lock screen.",
   hint: "Wake up and Esc open your Mac's lock screen. Touch ID or your password there ends Sleep mode and Sentry mode.",
   batteryStop: "On battery. Sentry mode keeps your Mac awake and locks it at {pct}%.",
   batteryOn: "On battery. Sentry mode keeps your Mac awake.",
   refusedProtected: "Sentry mode did not start: a protected app is in front.",
   refusedBattery: "Sentry mode did not start: the battery is under your stop level. Plug in first.",
-  refusedNolock: "Sentry mode did not start: this macOS has no way for Vogel to lock it.",
+  refusedNolock: "Sentry mode did not start: this macOS has no way for Master to lock it.",
   refusedOther: "Sentry mode did not start.",
   // V1.54: the lid row (LID_WARN; the Mac checks the lid itself when the button is pressed)
   lidTitle: LID_WARN.title,
@@ -325,9 +325,9 @@ export interface SleepSentry {
   words: typeof SLEEP_SENTRY_WORDS;
   /** "Turn on restart" sets the Sleep mode time to this many hours (RESTART_ON_SLEEP_HOURS). */
   restartOn: number;
-  /** PS 1.65: the Mac starts Sentry mode by itself when the sleep screen comes up (false: only the button does). */
+  /** Master 1.65: the Mac starts Sentry mode by itself when the sleep screen comes up (false: only the button does). */
   auto: boolean;
-  /** PS 1.65: the person switched the lid on themselves (lidSet), so a Sentry mode that started by itself may keep a closed Mac
+  /** Master 1.65: the person switched the lid on themselves (lidSet), so a Sentry mode that started by itself may keep a closed Mac
    *  awake. False: the default lid never does on an automatic start. */
   autoLid: boolean;
 }
@@ -359,8 +359,8 @@ export const sleepCheckLines = (c: SleepSentryCheck): string[] => [c.helper, c.r
 export function noteFor(m: { refused?: unknown; stopped?: unknown; lid?: unknown }): string | null {
   if (m.refused === "protected") return "Sentry mode did not start: a protected app is in front.";
   if (m.refused === "battery") return "Sentry mode did not start: the battery is under your stop level. Plug in first.";
-  if (m.refused === "screen") return "Sentry mode did not start: Vogel could not find a screen to cover.";
-  if (m.refused === "nolock") return "Sentry mode did not start: this macOS has no way for Vogel to lock it.";
+  if (m.refused === "screen") return "Sentry mode did not start: Master could not find a screen to cover.";
+  if (m.refused === "nolock") return "Sentry mode did not start: this macOS has no way for Master to lock it.";
   if (m.stopped === "battery") return "Sentry mode stopped at your battery level, and your Mac locked.";
   // V1.54: the Mac sends the lid code with the end of Sentry mode (never text on the Sentry screen), so this is read
   // after the unlock. lidNote has the words.
@@ -380,7 +380,7 @@ export function lidNote(code: unknown): string | null {
   return null;
 }
 
-/** The Mac's state, checked (window.__psSentry). phase: off, covered (the PS cover is up), locked (the Mac is on its
+/** The Mac's state, checked (window.__psSentry). phase: off, covered (the Master cover is up), locked (the Mac is on its
  *  lock screen with the keep awake still on; unlocking ends it). */
 export type SentryPhase = "off" | "covered" | "locked";
 export interface SentryState { phase: SentryPhase; since: number | null; note: string | null }

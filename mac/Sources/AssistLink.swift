@@ -1,4 +1,4 @@
-// Connect Claude or Codex on the Dynamic Island (PS 1.87). The rules are in AssistLinkCore.swift (tests/assist-link-test.sh);
+// Connect Claude or Codex on the Dynamic Island (Master 1.87). The rules are in AssistLinkCore.swift (tests/assist-link-test.sh);
 // this is the part on screen: one small black card that grows out of the island's own shape, steps through the key, and goes
 // back into the island. The Tab list's Connect sends {type:"assist:link", away:true}; main.swift lets the list animate out
 // first (web src/core/assistlink.ts), then opens this.
@@ -11,7 +11,7 @@
 //    with frame captures at the notch and the pill);
 //  - the key is typed only into this Mac's own secure field, kept in memory just until the pick, saved only in the Keychain
 //    (AssistService.connect), never logged, and shown only as its kind and last four;
-//  - the window never activates PS, takes the keyboard only because the person clicked Connect in PS, gives it back on close,
+//  - the window never activates Master, takes the keyboard only because the person clicked Connect in Master, gives it back on close,
 //    and is gone at once when 1Password or Signal comes to the front (Protected.swift), in Private hold or when the Mac locks.
 import AppKit
 import SwiftUI
@@ -20,7 +20,7 @@ import SwiftUI
 
 protocol AssistLinkBackend: AnyObject {
   /// Which of Claude and Codex are signed in on this Mac (the person's own claude and codex programs), off the main thread.
-  /// `each`: a sign in the moment it is found (PS 1.88), before the slower check of the other one ends.
+  /// `each`: a sign in the moment it is found (Master 1.88), before the slower check of the other one ends.
   func checkLogins(each: @escaping (AssistPick) -> Void, _ done: @escaping ([AssistPick]) -> Void)
   /// The key into this Mac's Keychain. Only a Boolean comes back.
   func store(_ p: AssistPick, key: String, _ done: @escaping (Bool) -> Void)
@@ -78,7 +78,7 @@ struct AssistLinkActions {
 // MARK: - the secure field
 
 /// The key box. A real secure field: what is typed shows as dots, and macOS keeps it out of other apps' reach while it has
-/// the keyboard. Cmd+V, Cmd+A and Cmd+Z work here even though PS is never the active app (the panel never activates it).
+/// the keyboard. Cmd+V, Cmd+A and Cmd+Z work here even though Master is never the active app (the panel never activates it).
 final class AssistKeyTextField: NSSecureTextField {
   override func performKeyEquivalent(with e: NSEvent) -> Bool {
     guard e.type == .keyDown, e.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
@@ -342,7 +342,7 @@ struct AssistLinkRoot: View {
   }
 }
 
-// MARK: - the window (never activates PS; key only when the card may take the keyboard)
+// MARK: - the window (never activates Master; key only when the card may take the keyboard)
 
 final class AssistLinkPanel: NSPanel {
   var keyable = false
@@ -365,7 +365,7 @@ final class AssistLink {
   private var pending: String?
   private var volume: Double = 0
   private var unlocked: () -> Bool = { false }
-  /// A PS window that had the keyboard before (Settings inside the list): it gets it back.
+  /// A Master window that had the keyboard before (Settings inside the list): it gets it back.
   private var keyBack: (() -> Bool)?
   private var returnTo: pid_t = 0
   private var watcher: Timer?
@@ -389,7 +389,7 @@ final class AssistLink {
                       close: { [weak self] in _ = self?.escape() })
   }
 
-  /// From the Tab list's Connect (after the list went) or Settings' Link button. `keyBack`: hand the keyboard back to that PS window.
+  /// From the Tab list's Connect (after the list went) or Settings' Link button. `keyBack`: hand the keyboard back to that Master window.
   func open(_ pick: AssistPick?, volume: Double, pageReduce: Bool = false, keyBack: (() -> Bool)? = nil, unlocked: @escaping () -> Bool) {
     guard AssistLinkRules.mayOpen(unlocked: unlocked(), protectedFront: Protected.front, privateHold: PrivateHold.shared.on,
                                   screenLocked: !test && AutoApprove.screenLocked()) else { note("not opened"); return }
@@ -406,7 +406,7 @@ final class AssistLink {
   /// At once, no animation: 1Password or Signal came to the front, Private hold, the Mac or the vault locked.
   func close() { event(.blocked) }
 
-  /// Esc from the field, the panel, PS's own key monitor or the keyboard tap. True when the card used it.
+  /// Esc from the field, the panel, Master's own key monitor or the keyboard tap. True when the card used it.
   func escape() -> Bool {
     guard flow.visible else { return false }
     event(.escape)
@@ -585,7 +585,7 @@ final class AssistLink {
     p.keyable = true
     p.makeKey()
   }
-  /// The keyboard goes back: to the PS window it came from (Settings in the list), else to the app that was in front.
+  /// The keyboard goes back: to the Master window it came from (Settings in the list), else to the app that was in front.
   private func giveBack() {
     defer { returnTo = 0 }
     guard let p = panel else { return }
@@ -641,7 +641,7 @@ final class AssistLink {
     if let m = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged], handler: { [weak self] _ in self?.pointer() }) { monitors.append(m) }
     if let m = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved], handler: { [weak self] e in self?.pointer(); return e }) { monitors.append(m) }
     // Esc while another app has the keyboard (the card gave it back on the done step): only Esc is looked at, never kept.
-    // PS 1.88: 1Password or Signal in front is checked first, so a key typed there is never looked at, not even its code.
+    // Master 1.88: 1Password or Signal in front is checked first, so a key typed there is never looked at, not even its code.
     if let m = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
       guard !Protected.front, e.keyCode == 53 else { return }
       _ = self?.escape()
@@ -671,7 +671,7 @@ final class AssistLink {
   }
   private func note(_ s: String) {
     log.append(s)
-    if !test { psLog("PS link: \(s)") }
+    if !test { masterLog("Master link: \(s)") }
   }
 
   // MARK: self test access (AssistLinkSelfTest.swift)
@@ -679,4 +679,23 @@ final class AssistLink {
   var testPending: Bool { pending != nil }
   var testTearing: Bool { tearing }
   func testReset() { finishHide(); flow = AssistLinkFlow(); log = [] }
+}
+
+// The three dots of a check under way (they were the Settings assistant's; its card is gone).
+struct AssistDots: View {
+  var slow: Bool
+  var body: some View {
+    TimelineView(.animation) { t in
+      let now = t.date.timeIntervalSinceReferenceDate
+      HStack(spacing: 5) {
+        ForEach(0..<3, id: \.self) { i in
+          let ph = (now * (slow ? 0.6 : 1.5) - Double(i) * 0.18).truncatingRemainder(dividingBy: 1)
+          let v = 0.5 + 0.5 * sin(ph * 2 * .pi)
+          Circle().fill(Color.white).frame(width: 6, height: 6)
+            .opacity(0.35 + 0.65 * v)
+            .offset(y: slow ? 0 : CGFloat(-3 * v))
+        }
+      }
+    }
+  }
 }

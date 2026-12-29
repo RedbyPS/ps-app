@@ -1,4 +1,4 @@
-# Receipt scan (PS 1.65)
+# Receipt scan (Master 1.65)
 
 The Purchases screen's Scan receipt button (phone only): the page (web `src/views/ReceiptScan.tsx`) takes one still from its
 own camera view, as a colour copy (the photo that is saved) and a grey, contrast stretched copy (for the reader), and sends the

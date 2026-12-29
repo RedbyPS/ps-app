@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-setup.test.ts
-// PS Fitness "Set up your training" (src/fitness/setup-logic.ts, V1.47): the draft saved after every answer and resumed
+// Master Fitness "Set up your training" (src/fitness/setup-logic.ts, V1.47): the draft saved after every answer and resumed
 // on any device, when setup opens by itself, and the rules that build the suggested program. FICTIONAL data.
 import assert from "node:assert/strict";
 const S = await import("../src/fitness/setup-logic.ts");

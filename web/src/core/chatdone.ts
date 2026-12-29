@@ -1,16 +1,16 @@
 // Claude Code chats that just finished (the developer, 28 Oct 2026: "auto sends completion notifications to my
-// PS app ... saving me having to say to a chat to message me on Telegram"). A Stop hook on the Mac
+// Master app ... saving me having to say to a chat to message me on Telegram"). A Stop hook on the Mac
 // (~/.claude/hooks/ps-chat-done.mts) seals {op:"chatDone"} to the developer's vault key, the same way as every
 // other Claude package, so the server never sees a chat's name. Whichever device opens the package
-// keeps it in settings.chatDone (encrypted with the rest of the settings); PS on the Mac shows a card
+// keeps it in settings.chatDone (encrypted with the rest of the settings); Master on the Mac shows a card
 // in the top right stack and the phone a notification (src/mailcards.ts sends both). The chat's name
 // only, never what it did (the developer's choice). One card per chat: the same chat finishing again replaces
 // its card. A Dismiss on either device clears both; a card goes by itself after CHAT_DONE.stay.
 // "Remind me in 2 mins" (the developer, 30 Oct 2026): the card goes away on every device and comes back then
 // (ChatDone.remindAt), one minute per wheel step, or a time he types. It chimes again when it does.
-// Every PS user and other AI tools too (V1.53, the developer 12 Nov 2026: "my friends ... the Claude Code notification feature
+// Every Master user and other AI tools too (V1.53, the developer 12 Nov 2026: "my friends ... the Claude Code notification feature
 // or any AI, like ChatGPT as well"): Settings, AI chat finished cards puts a small hook into Claude Code, Codex,
-// Gemini CLI or Cursor on the Mac (ps-mac Sources/AiDone.swift). It never goes through a server: PS on the Mac hands
+// Gemini CLI or Cursor on the Mac (ps-mac Sources/AiDone.swift). It never goes through a server: Master on the Mac hands
 // the finished chat to this page ({type:"aiDone"}, src/aidone.ts), which keeps it here like a package from the developer's own
 // hook. ChatDone.tool says which tool finished, so the card reads "Codex finished"; none means Claude Code.
 import type { AiTool, ChatDone } from "./model";
@@ -20,7 +20,7 @@ import { dndHeldMs, type Dnd } from "./dnd.ts";
 // chat that finished"): a chat ending turn after turn by itself (woken by its own background work, another session's
 // message, a timer) is one finish, not a new card each time. See sameFinish.
 export const CHAT_DONE = { keep: 20, stay: 3 * 3600_000, repeat: 3 * 60_000 } as const;
-/** The AI tools PS can hear from, with the name each card shows. */
+/** The AI tools Master can hear from, with the name each card shows. */
 export const AI_TOOLS: Record<AiTool, string> = { claude: "Claude", codex: "Codex", gemini: "Gemini", cursor: "Cursor" };
 const aiTool = (v: unknown): AiTool | undefined => typeof v === "string" && v !== "claude" && Object.hasOwn(AI_TOOLS, v) ? v as AiTool : undefined;
 /** The card's small line: "Claude finished", "Codex finished". */
@@ -67,7 +67,7 @@ export function chatDoneFrom(o: { id?: unknown; chat?: unknown; at?: unknown; to
  *  every few seconds while a chat kept waking up by itself (13 Nov 2026).
  *  - The same time: the same package opened again (it is kept until applied everywhere), or the Mac sending it again.
  *  - An older time: a package that arrived late never replaces a newer card.
- *  - Both know the person's last prompt (Claude Code through PS's own hook): the same prompt is the same finish, however
+ *  - Both know the person's last prompt (Claude Code through Master's own hook): the same prompt is the same finish, however
  *    long the chat kept going by itself; a new prompt is a new card at once.
  *  - Otherwise (the developer's own hook, Codex, Gemini, Cursor): within CHAT_DONE.repeat of the last finish folded into it. */
 export function sameFinish(x: ChatDone, d: ChatDone): boolean {
@@ -89,7 +89,7 @@ export function addChatDone(list: ChatDone[] | undefined, d: ChatDone, now = Dat
 }
 
 /** The cards to show now: not dismissed, not reminded for later, not older than CHAT_DONE.stay.
- *  fresh: it finished, or came back from a remind, in the last 3 minutes (so PS chimes for it). */
+ *  fresh: it finished, or came back from a remind, in the last 3 minutes (so Master chimes for it). */
 export function chatDoneCards(list: ChatDone[] | undefined, now = Date.now(), dnd?: Dnd) {
   return (list || []).filter((x) => !x.seen && !reminding(x, now) && upFor(x, now, dnd) < CHAT_DONE.stay)
     // rev: the phone shows a card once per revision (ps-gos NoteLedger.kt); a remind coming due is a new one.
@@ -129,7 +129,7 @@ export function nextChatRemind(list: ChatDone[] | undefined, now = Date.now()): 
   return next;
 }
 
-/** The items PS on the Mac sends (src/aidone.ts, ps-mac Sources/AiDone.swift); anything malformed is dropped, but still
+/** The items Master on the Mac sends (src/aidone.ts, ps-mac Sources/AiDone.swift); anything malformed is dropped, but still
  *  taken, so it never comes back. */
 export function aiDoneItems(v: unknown): { keys: string[]; done: ChatDone[] } {
   const keys: string[] = [], done: ChatDone[] = [];

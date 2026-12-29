@@ -10,18 +10,18 @@
 #                                                           signedoutupdate (V1.37, the card when signed out)
 #                                                           updatepopup (V1.40, the pop-up signed in; PS_SELFTEST_RED=0 or 1)
 # nohandover  a healthy new build that never takes the sign in is kept (never rolled back).
-# lockedupdate  a PS locked with Touch ID updates and stays locked.
+# lockedupdate  a Master locked with Touch ID updates and stays locked.
 # pidminus1 macOS reporting pid -1 is "not known yet": nothing is ever signalled (stay, and roll back).
 # lslaunch  the new build started through macOS (NSWorkspace) with real launch timing, nothing remembered.
-# signals   the stop path with pids -1, 0, 1, itself and a non-PS process: no signal (send stubbed, no app launched).
-# hang      a new build that never gets healthy is stopped before the old one comes back (one PS at a time).  touchid  Lock and Touch ID unlock (fake).
+# signals   the stop path with pids -1, 0, 1, itself and a non-Master process: no signal (send stubbed, no app launched).
+# hang      a new build that never gets healthy is stopped before the old one comes back (one Master at a time).  touchid  Lock and Touch ID unlock (fake).
 # PS_TEST_OLDAPP=<PS.app built from commit cb94b5c> (the build the developer had on 27 Oct, 2610270059):
 #   oldtonew  that build installed updates to this one (its own helper, this build answers);
 #   oldbug    this build's helper, started the way a real launch reports back, with the cb94b5c
 #             build as the NEW side: must show the 27 Oct failure ("the helper sent nothing"), proving the
 #             test reproduces it.
 # Everything happens in <folder>: a fake Applications folder, a fake Drive folder, a TEST signing key,
-# FICTIONAL sign in data. Never /Applications, never the developer's Drive, never the Keychain items of PS.
+# FICTIONAL sign in data. Never /Applications, never the developer's Drive, never the Keychain items of Master.
 # Each test copy takes the shared lock /tmp/ps-selftest.lock itself; this waits while another runs.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -32,9 +32,9 @@ APP="${PS_TEST_APP:-$HERE/build/PS.app}"   # PS_TEST_APP: a test copy built else
 WEB="${PS_TEST_WEB:-$HERE/../web/dist-ps}"
 SIGN="${PS_SIGNING_DIR:-$HERE/signing}"   # a worktree reads the main checkout's signing folder where it is (never a copy)
 # V1.36, the app's name (Sources/AppName.swift). PS_TEST_NAME: what the installed copy in the fake Applications
-# folder is called (default PS). With a name, update, webupdate and rename run the INSTALLED copy itself, as on a
+# folder is called (default Master). With a name, update, webupdate and rename run the INSTALLED copy itself, as on a
 # real Mac, so the update has to follow the folder it really runs from and keep its name.
-INAME="${PS_TEST_NAME:-PS}"
+INAME="${PS_TEST_NAME:-Master}"
 RENAME_TO="${PS_TEST_RENAME_TO:-My Tasks}"
 mkdir -p "$HERE/build"
 KC="$SIGN/ps-signing.keychain-db"; ID=C0E302F2CE304D062A50D6EBDAFF97D5F7D4B6E6
@@ -88,7 +88,7 @@ prep() {   # prep <dir> <kind> [installed app] [update app]: everything one area
   local APPJSON="{\"build\":$NEW,\"file\":\"updates/PS-app-$NEW.zip\",\"size\":$(stat -f %z "$D/drive/updates/PS-app-$NEW.zip"),\"sha256\":\"$("$TOOL" sha256 "$D/drive/updates/PS-app-$NEW.zip")\"}"
   if [ "$2" = web ]; then APPJSON="{\"build\":$OLD,\"file\":\"updates/PS-app-$NEW.zip\",\"size\":$(stat -f %z "$D/drive/updates/PS-app-$NEW.zip"),\"sha256\":\"$("$TOOL" sha256 "$D/drive/updates/PS-app-$NEW.zip")\"}"; fi
   note "$D/test.key" "$D/drive/ps-update.json" "$2" "$APPJSON" "$NEWWEB" "$NEWSRC" "updates/PS-web-1.zip" "$D/drive"
-  # Things PS must refuse.
+  # Things Master must refuse.
   "$TOOL" keygen "$D/other.key" >/dev/null
   note "$D/other.key" "$D/bad/bad-sig.json" app "$APPJSON" "$NEWWEB" "$NEWSRC" "updates/PS-web-1.zip" "$D/drive"
   note "$D/test.key" "$D/bad/older.json" app "{\"build\":$((OLD - 100)),\"file\":\"updates/PS-app-$NEW.zip\",\"size\":1,\"sha256\":\"$(printf '0%.0s' {1..64})\"}" "2025-01-01T00:00:00.000Z" "older" "updates/PS-web-1.zip" "$D/drive"
@@ -115,7 +115,7 @@ run() {   # run <dir> <area> <binary> [VAR=value ...]
   grep -E "CHECK:|REFUSALS:|ANIMATIONS:|=ok|=FAIL|frame pacing|TOTAL|SCREEN CHECK|NETWORK CHECK|CHILD:|helper:" "$D/out.log" | grep -v "^BRIDGE" | sed 's/^/  /'
   grep -q "UPDATER TOTAL: 0 FAIL" "$D/out.log" && echo "  -> $AREA passed" || { echo "  -> $AREA FAILED (log: $D/out.log)"; FAILED=1; }
   # Every signal a test copy sent or refused in this area (SafeSignal logs each one).
-  { tail -n +"$logStart" "$PSLOG" 2>/dev/null; cat "$D/out.log"; } | grep -a "PS signal:" | sort -u | sed 's/^/  SIGNAL LOG: /'
+  { tail -n +"$logStart" "$PSLOG" 2>/dev/null; cat "$D/out.log"; } | grep -a "Master signal:" | sort -u | sed 's/^/  SIGNAL LOG: /'
 }
 
 # The binary an area runs: the test copy, or (PS_TEST_NAME set) the installed copy in the fake Applications folder.
@@ -135,7 +135,7 @@ for AREA in $AREAS; do
         PS_SELFTEST_MYBUILD=$OLD PS_SELFTEST_HANDOFF="$D/handoff.json" PS_SELFTEST_BAD="$D/bad" PS_SELFTEST_NEWWEB="$NEWWEB" \
         PS_SELFTEST_DRIVEWAIT=1.6 PS_SELFTEST_SLOWREAD=2500000 PS_SELFTEST_EXPECT_INSTALLED="$INAME.app" ${extra[@]+"${extra[@]}"} ;;
     channel)
-      # The cincee.com channel (27 Oct 2026, public PS): the same app update, but PS downloads the
+      # The cincee.com channel (27 Oct 2026, public Master): the same app update, but Master downloads the
       # signed note and the files from a channel (here a file:// folder, a test copy never goes
       # online) into its own mirror first, then installs from there.
       prep "$D" app
@@ -156,7 +156,7 @@ for AREA in $AREAS; do
         PS_SELFTEST_SLOWREAD=2500000
       [ -f "$D/support/update/channel/ps-update.json" ] && echo "  -> the note came through the channel mirror" || { echo "  -> no channel mirror: FAILED"; FAILED=1; } ;;
     signedoutupdate)
-      # Someone else's PS, never signed in: the card offers the update (no gear to see), and it moves to the
+      # Someone else's Master, never signed in: the card offers the update (no gear to see), and it moves to the
       # gear once the vault opens (7 Nov 2026).
       prep "$D" app
       run "$D" settingsupdate "$APP/Contents/MacOS/PS" PS_SELFTEST_APPS="$D/Applications" PS_SELFTEST_CHANNEL="file://$D/drive/" PS_SELFTEST_UPDATE_PUBKEY="$(cat "$D/test.pub")" \
@@ -165,7 +165,7 @@ for AREA in $AREAS; do
     updatepopup)
       # V1.40, signed in: the update pops up by itself once (version, notes, Update now, Later), waits for Do Not
       # Disturb, steps aside for 1Password or Signal, Later is a day then once more, then the setup offer after an
-      # update. PS_SELFTEST_RED=1 (default) is the developer's PS, =0 someone else's.
+      # update. PS_SELFTEST_RED=1 (default) is the developer's Master, =0 someone else's.
       prep "$D" app
       run "$D" updatepopup "$APP/Contents/MacOS/PS" PS_SELFTEST_APPS="$D/Applications" PS_SELFTEST_CHANNEL="file://$D/drive/" PS_SELFTEST_UPDATE_PUBKEY="$(cat "$D/test.pub")" \
         PS_SELFTEST_MYBUILD=$OLD PS_SELFTEST_HANDOFF="$D/handoff.json" PS_SELFTEST_NEWWEB="$NEWWEB" PS_SELFTEST_RED="${PS_SELFTEST_RED:-1}" ;;
@@ -179,15 +179,15 @@ for AREA in $AREAS; do
         PS_SELFTEST_MYBUILD=$OLD PS_SELFTEST_HANDOFF="$D/handoff.json" PS_SELFTEST_NEWWEB="$NEWWEB" PS_SELFTEST_LSLAUNCH=1 PS_SELFTEST_CHECKIN_DELAY=2 \
         PS_SELFTEST_DRIVEWAIT=1.6 PS_SELFTEST_SLOWREAD=2500000
       grep -aq "macOS reported pid -1\|macOS reported pid 0" "$D/out.log" && echo "  -> A: macOS reported pid -1, treated as not known" || echo "  -> A: (macOS gave a real pid this time)"
-      grep -aq "PS signal: sent" "$D/out.log" && { echo "  -> A: A SIGNAL WAS SENT"; FAILED=1; } || echo "  -> A: no signal sent"
-      [ ! -e "$D/child-restored.txt" ] && [ ! -e "$D/child-new-refused" ] && echo "  -> A: one PS, no roll back" || { echo "  -> A: roll back or second PS"; FAILED=1; }
+      grep -aq "Master signal: sent" "$D/out.log" && { echo "  -> A: A SIGNAL WAS SENT"; FAILED=1; } || echo "  -> A: no signal sent"
+      [ ! -e "$D/child-restored.txt" ] && [ ! -e "$D/child-new-refused" ] && echo "  -> A: one Master, no roll back" || { echo "  -> A: roll back or second Master"; FAILED=1; }
       D2="$D-b"; prep "$D2" app
       run "$D2" rollback "$APP/Contents/MacOS/PS" PS_SELFTEST_APPS="$D2/Applications" PS_SELFTEST_DRIVE="$D2/drive" PS_SELFTEST_UPDATE_PUBKEY="$(cat "$D2/test.pub")" \
         PS_SELFTEST_MYBUILD=$OLD PS_SELFTEST_HANDOFF="$D2/handoff.json" PS_SELFTEST_NEWWEB="$NEWWEB" PS_SELFTEST_LSLAUNCH=1 PS_SELFTEST_CHILD_FAIL=1 \
         PS_SELFTEST_DRIVEWAIT=1.6 PS_SELFTEST_SLOWREAD=2500000
-      grep -aq "PS signal: sent" "$D2/out.log" && { echo "  -> B: A SIGNAL WAS SENT"; FAILED=1; } || echo "  -> B: rolled back, no signal sent" ;;
+      grep -aq "Master signal: sent" "$D2/out.log" && { echo "  -> B: A SIGNAL WAS SENT"; FAILED=1; } || echo "  -> B: rolled back, no signal sent" ;;
     lslaunch)
-      # The developer's real timing: the new build started through macOS (NSWorkspace, like the developer's PS), which
+      # The developer's real timing: the new build started through macOS (NSWorkspace, like the developer's Master), which
       # reports it only after it finished launching (2 s here), while the hand over is done at once.
       # And the developer's state on 27 Oct: nothing remembered (remember=0). Must stay, never roll back.
       prep "$D" app
@@ -195,15 +195,15 @@ for AREA in $AREAS; do
       run "$D" update "$APP/Contents/MacOS/PS" PS_SELFTEST_APPS="$D/Applications" PS_SELFTEST_DRIVE="$D/drive" PS_SELFTEST_UPDATE_PUBKEY="$(cat "$D/test.pub")" \
         PS_SELFTEST_MYBUILD=$OLD PS_SELFTEST_HANDOFF="$D/handoff.json" PS_SELFTEST_NEWWEB="$NEWWEB" PS_SELFTEST_LSLAUNCH=1 PS_SELFTEST_CHECKIN_DELAY=2 \
         PS_SELFTEST_DRIVEWAIT=1.6 PS_SELFTEST_SLOWREAD=2500000
-      [ ! -e "$D/child-new-refused" ] && [ ! -e "$D/child-restored.txt" ] && echo "  -> one PS, no roll back" || { echo "  -> a second PS or a roll back"; FAILED=1; } ;;
+      [ ! -e "$D/child-new-refused" ] && [ ! -e "$D/child-restored.txt" ] && echo "  -> one Master, no roll back" || { echo "  -> a second Master or a roll back"; FAILED=1; } ;;
     hang)
       # A new build that starts but never gets healthy: it must be stopped BEFORE the old one comes
-      # back (never two PS at once), through macOS's launch like the developer's.
+      # back (never two Master at once), through macOS's launch like the developer's.
       prep "$D" app
       run "$D" rollback "$APP/Contents/MacOS/PS" PS_SELFTEST_APPS="$D/Applications" PS_SELFTEST_DRIVE="$D/drive" PS_SELFTEST_UPDATE_PUBKEY="$(cat "$D/test.pub")" \
         PS_SELFTEST_MYBUILD=$OLD PS_SELFTEST_HANDOFF="$D/handoff.json" PS_SELFTEST_NEWWEB="$NEWWEB" PS_SELFTEST_LSLAUNCH=1 \
         PS_SELFTEST_CHILD_HANG=1 PS_SELFTEST_HEALTHWAIT=3 PS_SELFTEST_DRIVEWAIT=1.6 PS_SELFTEST_SLOWREAD=2500000
-      if [ -e "$D/child-two-at-once" ] || [ -e "$D/child-restored-refused" ]; then echo "  -> TWO PS AT ONCE"; FAILED=1
+      if [ -e "$D/child-two-at-once" ] || [ -e "$D/child-restored-refused" ]; then echo "  -> TWO Master AT ONCE"; FAILED=1
       elif [ -e "$D/child-restored.txt" ]; then echo "  -> the hung build was stopped before the old one came back"; else echo "  -> the old build did not come back"; FAILED=1; fi
       # Still running? Only that pid, only if it runs the test copy's own executable (never anything else).
       p="$(cat "$D/child-new.pid" 2>/dev/null)"; want="$(realpath "$D/Applications/$INAME.app/Contents/MacOS/PS" 2>/dev/null)"
@@ -211,7 +211,7 @@ for AREA in $AREAS; do
         echo "  -> the hung build is still running"; kill -TERM "$p"; FAILED=1
       fi ;;
     lockedupdate)
-      # PS locked with Touch ID updates: the locked item goes over (and stays locked), never the silent one.
+      # Master locked with Touch ID updates: the locked item goes over (and stays locked), never the silent one.
       prep "$D" app
       node -e 'const c=require("crypto");process.stdout.write(JSON.stringify({locked:Buffer.from("FICTIONAL locked "+c.randomUUID()).toString("base64"),netmon:c.randomBytes(32).toString("base64")}))' > "$D/handoff.json"
       run "$D" update "$APP/Contents/MacOS/PS" PS_SELFTEST_APPS="$D/Applications" PS_SELFTEST_DRIVE="$D/drive" PS_SELFTEST_UPDATE_PUBKEY="$(cat "$D/test.pub")" \
@@ -241,12 +241,12 @@ for AREA in $AREAS; do
       run "$D" update "$APP/Contents/MacOS/PS" PS_SELFTEST_APPS="$D/Applications" PS_SELFTEST_DRIVE="$D/drive" PS_SELFTEST_UPDATE_PUBKEY="$(cat "$D/test.pub")" \
         PS_SELFTEST_MYBUILD=$OLD PS_SELFTEST_HANDOFF="$D/handoff.json" PS_SELFTEST_NEWWEB="$NEWWEB" PS_SELFTEST_SYNCLAUNCH=1 >/dev/null
       FAILED=$saved
-      # Live, the old build's new PS keeps running, so the helper then refuses the dead call ("no peer
+      # Live, the old build's new Master keeps running, so the helper then refuses the dead call ("no peer
       # token") and rolls back; a test child exits instead. The cause is the same line on both:
-      grep -q "PS update: the helper sent nothing" "$D/out.log" \
+      grep -q "Master update: the helper sent nothing" "$D/out.log" \
         && echo "  -> reproduced the 27 Oct failure with the old build answering (the helper sent nothing)" || { echo "  -> did not reproduce the 27 Oct failure"; grep -E "helper|hand over" "$D/out.log" | sed 's/^/     /'; FAILED=1; } ;;
     release)
-      # The real release script and the real update key, into a fake Drive folder: PS (with its
+      # The real release script and the real update key, into a fake Drive folder: Master (with its
       # built in public key, no test key) must take the update from it.
       prep "$D" app
       rm -rf "$D/drive"; mkdir -p "$D/drive"
@@ -265,34 +265,34 @@ for AREA in $AREAS; do
       ditto "$APP" "$D/stage/PS.app"; qtn "$D/stage/PS.app/Contents/Resources/ip-country.bin"
       head -c 2000000 /dev/urandom > "$D/stage/.ps-payload/backgrounds/test-clip.mp4"
       printf '{"id":"test-clip","name":"Test clip","source":"Test clip.mp4","size":1,"mtime":1}' > "$D/stage/.ps-payload/backgrounds/test-clip.json"
-      hdiutil create -quiet -volname PS-test -srcfolder "$D/stage" -fs HFS+ -format UDZO -ov "$D/PS-test.dmg"
-      mkdir -p "$D/vol"; hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$D/vol" "$D/PS-test.dmg"
-      # V1.36: the name field. "Taken" is a plain folder that is not PS (must be refused); the name typed has spaces and a hyphen.
+      hdiutil create -quiet -volname Master-test -srcfolder "$D/stage" -fs HFS+ -format UDZO -ov "$D/Master-test.dmg"
+      mkdir -p "$D/vol"; hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$D/vol" "$D/Master-test.dmg"
+      # V1.36: the name field. "Taken" is a plain folder that is not Master (must be refused); the name typed has spaces and a hyphen.
       mkdir -p "$D/Applications/Taken.app"
       run "$D" install "$D/vol/PS.app/Contents/MacOS/PS" PS_SELFTEST_APPS="$D/Applications" PS_SELFTEST_WEB="$D/web" PS_SELFTEST_BGCOUNT=1 \
         PS_SELFTEST_INSTALL_NAME="${PS_TEST_INSTALL_NAME:-My Tasks - test}"
       hdiutil detach -quiet "$D/vol" || hdiutil detach -quiet -force "$D/vol" ;;
     installover)
-      # V1.36: a PS already installed under another name ("Old List - test"). The field starts with that name; a new
-      # name is typed, the new copy goes in under it and the old one leaves Applications: one PS there afterwards.
+      # V1.36: a Master already installed under another name ("Old List - test"). The field starts with that name; a new
+      # name is typed, the new copy goes in under it and the old one leaves Applications: one Master there afterwards.
       rm -rf "$D"; mkdir -p "$D/stage/.ps-payload/backgrounds" "$D/Applications/Taken.app" "$D/web"
       ditto "$APP" "$D/Applications/Old List - test.app"
       /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $OLD" "$D/Applications/Old List - test.app/Contents/Info.plist"; resign "$D/Applications/Old List - test.app"
       ditto "$APP" "$D/stage/PS.app"
-      hdiutil create -quiet -volname PS-test -srcfolder "$D/stage" -fs HFS+ -format UDZO -ov "$D/PS-test.dmg"
-      mkdir -p "$D/vol"; hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$D/vol" "$D/PS-test.dmg"
+      hdiutil create -quiet -volname Master-test -srcfolder "$D/stage" -fs HFS+ -format UDZO -ov "$D/Master-test.dmg"
+      mkdir -p "$D/vol"; hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$D/vol" "$D/Master-test.dmg"
       run "$D" install "$D/vol/PS.app/Contents/MacOS/PS" PS_SELFTEST_APPS="$D/Applications" PS_SELFTEST_WEB="$D/web" PS_SELFTEST_BGCOUNT=0 \
         PS_SELFTEST_EXPECT_PREFILL="Old List - test" PS_SELFTEST_INSTALL_NAME="New List - test"
       hdiutil detach -quiet "$D/vol" || hdiutil detach -quiet -force "$D/vol"
       ls "$D/support/update/previous" 2>/dev/null | grep -q '^PS-renamed-before-' && echo "  -> the old copy was kept in the update folder" || { echo "  -> the old copy was not kept"; FAILED=1; } ;;
     move)
-      # (area move) PS opened from a plain folder (Downloads): "Move PS to Applications", the old copy to the test's trash.
+      # (area move) Master opened from a plain folder (Downloads): "Move Master to Applications", the old copy to the test's trash.
       rm -rf "$D"; mkdir -p "$D/Downloads" "$D/Applications" "$D/web"
       ditto "$APP" "$D/Downloads/PS.app"
       run "$D" move "$D/Downloads/PS.app/Contents/MacOS/PS" PS_SELFTEST_APPS="$D/Applications" PS_SELFTEST_WEB="$D/web" PS_SELFTEST_BGCOUNT=0 ;;
     rename)
       # V1.36: Settings > Mac settings > App name, on the INSTALLED copy in a fake Applications folder ($INAME.app,
-      # default PS) renamed to $RENAME_TO with real clicks. "Taken" is a plain folder that is not PS (refused).
+      # default Master) renamed to $RENAME_TO with real clicks. "Taken" is a plain folder that is not Master (refused).
       rm -rf "$D"; mkdir -p "$D/Applications/Taken.app"; ditto "$WEB" "$D/web"
       ditto "$APP" "$D/Applications/$INAME.app"
       run "$D" rename "$D/Applications/$INAME.app/Contents/MacOS/PS" PS_SELFTEST_APPS="$D/Applications" PS_SELFTEST_RENAME_TO="$RENAME_TO"

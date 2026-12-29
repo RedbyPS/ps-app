@@ -1,4 +1,4 @@
-// Tests for NoteStackCore (PS 1.65 stacked notifications): the badge words, the shape for 0, 1, 2, 5 and 50 cards, the cap, the
+// Tests for NoteStackCore (Master 1.65 stacked notifications): the badge words, the shape for 0, 1, 2, 5 and 50 cards, the cap, the
 // switch off giving today's numbers. The page's own open/shut model has the same cases in tests/notestack-test.mjs.
 import Foundation
 

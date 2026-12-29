@@ -1,7 +1,7 @@
-// The page's half of "Esc always backs out of PS" (V1.41; the rules and the developer's words are in core/escape.ts).
+// The page's half of "Esc always backs out of Master" (V1.41; the rules and the developer's words are in core/escape.ts).
 // The Mac takes every Esc itself and calls window.__psEscape() on the Tab list page. It answers true when it
-// stepped back (closed the top screen, pop-up, menu or edit), false when nothing was open; then PS hides the list.
-// If this page never answers (busy, broken, still loading), PS hides the list by itself after a short wait.
+// stepped back (closed the top screen, pop-up, menu or edit), false when nothing was open; then Master hides the list.
+// If this page never answers (busy, broken, still loading), Master hides the list by itself after a short wait.
 //
 // One Esc steps back ONE layer, the top one:
 //  1. Every screen and pop-up adds its own Esc listener on window when it opens (tests/esc-always.test.ts lists
@@ -113,7 +113,7 @@ function sendEsc(): { prevented: boolean; reached: boolean } {
 }
 
 /** One Esc: true when the page stepped back, false when nothing was open. Never throws. */
-export async function psEscape(): Promise<boolean> {
+export async function masterEscape(): Promise<boolean> {
   try {
     if (newestFirst()) return true;
     let gone = 0;
@@ -135,23 +135,23 @@ export async function psEscape(): Promise<boolean> {
 }
 
 let started = false;
-/** Called once by the PS pages (views/PsApp.tsx) when that file loads, before any screen adds its Esc.
+/** Called once by the Master pages (views/MasterApp.tsx) when that file loads, before any screen adds its Esc.
  *  `web` (V1.44, the website): there is no Mac to take the key, so the page's first window listener takes a real Esc
- *  itself while the To-do page in web form shows (.tm-web) and steps back one layer exactly as PS does. The website's
+ *  itself while the To-do page in web form shows (.tm-web) and steps back one layer exactly as Master does. The website's
  *  other pages keep their keys as they were. */
 export function startEscape(o: { web?: boolean } = {}) {
   if (started || typeof window === "undefined") return;
   started = true;
   if (o.web) {
-    // Added first and untracked, so it hears a real Esc before any screen's own listener; the Esc psEscape sends on
+    // Added first and untracked, so it hears a real Esc before any screen's own listener; the Esc masterEscape sends on
     // (isTrusted false) passes through it.
     EventTarget.prototype.addEventListener.call(window, "keydown", ((e: KeyboardEvent) => {
       if (e.key !== "Escape" || !e.isTrusted || e.isComposing || !document.querySelector(".tm-web")) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      void psEscape();
+      void masterEscape();
     }) as EventListener, true);
   }
   track();
-  (window as Window & { __psEscape?: () => Promise<boolean> }).__psEscape = psEscape;
+  (window as Window & { __psEscape?: () => Promise<boolean> }).__psEscape = masterEscape;
 }

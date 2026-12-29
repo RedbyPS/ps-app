@@ -206,7 +206,7 @@ ok("the bell's words", () => {
   assert.equal(R.nextWords({ ...daily, days: [1] }, undefined, tb("2026-11-12", "13:00"), TB), "Next: Mon 16 Nov, 09:00");
 });
 
-// ---------- PS 1.68: a reminder set up in the Add a task window, before the task had an id ----------
+// ---------- Master 1.68: a reminder set up in the Add a task window, before the task had an id ----------
 ok("the Add a task window's reminder joins the record with the new task's id and a fresh id of its own", () => {
   const draft = R.newTaskReminder("aaaa1111", "new-task", tb("2026-11-18", "10:20"), TB);
   let rec = R.emptyRemind();

@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-// PS 1.87 (the developer): rain, snow and lightning inside the Dynamic Island (the numbers are IslandFxCore.swift; the page's
+// Master 1.87 (the developer): rain, snow and lightning inside the Dynamic Island (the numbers are IslandFxCore.swift; the page's
 // own drawing of the same effects is web views/LookFx.tsx). Island.swift puts this layer over the island's
 // background and under its words, and clips it to the island's own shape, so nothing is ever drawn outside it.
 // Cheap on purpose:

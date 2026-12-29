@@ -1,7 +1,7 @@
 import AVFoundation
 import Foundation
-// Run: bash tests/audio-edit-media-test.sh. The audio editor's media path (Sources/AudioEditEngine.swift, PS 1.90) on SYNTHETIC files
-// written here the way PS writes an audio only take (MPEG 4 named .m4a, fragmented, track 1 "Me" mono, track 2 "Them" stereo, AAC
+// Run: bash tests/audio-edit-media-test.sh. The audio editor's media path (Sources/AudioEditEngine.swift, Master 1.90) on SYNTHETIC files
+// written here the way Master writes an audio only take (MPEG 4 named .m4a, fragmented, track 1 "Me" mono, track 2 "Them" stereo, AAC
 // 48 kHz). Every second of "Me" is its own tone, so the order of the new file can be heard by a test. Nothing plays: playback is
 // rendered offline with no sound device. Every file lives in a temporary folder that is removed at the end.
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -31,7 +31,7 @@ func pcm(_ frames: [Float], channels: Int, rate: Double, at frame: Int64) -> CMS
                                                        presentationTimeStamp: CMTime(value: frame, timescale: CMTimeScale(rate)), packetDescriptions: nil, sampleBufferOut: &sb)
   return sb!
 }
-/// A take like PS writes: `me` mono and/or `them` stereo tracks, `secs` long.
+/// A take like Master writes: `me` mono and/or `them` stereo tracks, `secs` long.
 func makeTake(_ name: String, secs: Int, me: Bool = true, themOn: Bool = true, rate: Double = 48_000, amp: Float = 0.25) -> URL {
   let url = dir.appendingPathComponent(name)
   try? fm.removeItem(at: url)
@@ -97,13 +97,13 @@ func rms(_ x: [Float], _ t: Double, rate: Double = 48_000) -> Double {
   return sqrt(x[(c - h)..<(c + h)].reduce(0.0) { $0 + Double($1) * Double($1) } / Double(2 * h))
 }
 func digest(_ u: URL) -> Data { (try? Data(contentsOf: u)) ?? Data() }
-func leftovers() -> [String] { ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.contains("ps-saving") } }
+func leftovers() -> [String] { ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.contains("master-saving") } }
 
 // ---------- 1. the take ----------
 let take = makeTake("2026-12-15 Design review.m4a", secs: 12)
 let origBytes = digest(take)
 let info = AEMedia.info(take)
-ok("info: a PS style take opens, 12 s, two tracks (mono Me, stereo Them), 48 kHz",
+ok("info: a Master style take opens, 12 s, two tracks (mono Me, stereo Them), 48 kHz",
    info.map { abs($0.duration - 12) < 0.1 && $0.tracks.map(\.channels) == [1, 2] && $0.tracks.allSatisfy { $0.sampleRate == 48_000 } } == true)
 let peaks = try! AEWaveform.read(take, duration: info!.duration, cancel: AECancel())
 ok("waveform: 100 buckets a second", abs(Double(peaks.mins.count) - 1200) <= 3)
@@ -155,7 +155,7 @@ ok("playback: the volume is applied the same way (+6 dB vs 0 dB ratio \(String(f
 // ---------- 4. saving: never over an existing file, the original, cancel, failures ----------
 // Gate 2 round 3 (fail closed): the export only ever makes a NEW file. A taken name is refused before anything is written, the one
 // install is an atomic rename that never replaces (RENAME_EXCL), and a volume without it is refused. Nothing at the destination is
-// ever removed. A taken name shows the round 3 draft (failExists); an unsafe volume or a name PS cannot look at shows failOther.
+// ever removed. A taken name shows the round 3 draft (failExists); an unsafe volume or a name Master cannot look at shows failOther.
 func fails(_ f: () throws -> URL) -> AEError? { do { _ = try f(); return nil } catch let e as AEError { return e } catch { return .failed(.other("?")) } }
 let old = dir.appendingPathComponent("old.m4a")
 let oldBytes = Data("an older file the person picked in the Save dialog".utf8)
@@ -166,14 +166,14 @@ ok("an existing target at save time: refused before anything is rendered or writ
    tOld.existed && fails { try AEExport.run(original: take, info: info!, plan: m.exportPlan, to: tOld, cancel: AECancel(), progress: { _ in renderedOld = true }) } == .failed(.exists)
    && !renderedOld && (try? Data(contentsOf: old)) == oldBytes && leftovers().isEmpty)
 ok("a taken name shows the round 3 draft words, exactly",
-   AEWords.failure(.exists) == "Pick a new name. Vogel saves edits as a new file and never replaces one that is already there. Your edits are still here.")
-// a name PS cannot look at (lstat answers neither "there" nor "not there"): refused with the existing words, nothing written
+   AEWords.failure(.exists) == "Pick a new name. Master saves edits as a new file and never replaces one that is already there. Your edits are still here.")
+// a name Master cannot look at (lstat answers neither "there" nor "not there"): refused with the existing words, nothing written
 let closed = dir.appendingPathComponent("closed"); try! fm.createDirectory(at: closed, withIntermediateDirectories: true)
 try! fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: closed.path)
 let behind = closed.appendingPathComponent("x.m4a")
 ok("a name the existence check cannot look at: refused with failOther",
    AEDest.capture(behind).name == .unknown && fails { try AEExport.run(original: take, info: info!, plan: m.exportPlan, to: behind, cancel: AECancel()) } == .failed(.other("name"))
-   && AEWords.failure(.other("name")) == "Vogel could not save the file. Your edits are still here.")
+   && AEWords.failure(.other("name")) == "Master could not save the file. Your edits are still here.")
 try! fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: closed.path)
 ok("the original's own name is refused, the original untouched",
    fails { try AEExport.run(original: take, info: info!, plan: m.exportPlan, to: take, cancel: AECancel()) } == .failed(.original) && digest(take) == origBytes)
@@ -190,7 +190,7 @@ var full = AEExportEnv(); full.freeBytes = { _ in 10_000 }
 ok("a full disk: refused before anything is written", fails { try AEExport.run(original: take, info: info!, plan: m.exportPlan, to: fresh, cancel: AECancel(), env: full) } == .failed(.noSpace) && !fm.fileExists(atPath: fresh.path))
 let locked = dir.appendingPathComponent("locked"); try! fm.createDirectory(at: locked, withIntermediateDirectories: true)
 try! fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path)
-ok("a folder PS cannot write to: no access", fails { try AEExport.run(original: take, info: info!, plan: m.exportPlan, to: locked.appendingPathComponent("x.m4a"), cancel: AECancel()) } == .failed(.noAccess))
+ok("a folder Master cannot write to: no access", fails { try AEExport.run(original: take, info: info!, plan: m.exportPlan, to: locked.appendingPathComponent("x.m4a"), cancel: AECancel()) } == .failed(.noAccess))
 try! fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
 // Another process saves at the chosen new name while the export runs (from the export's own progress, so it happens mid render).
 let racy = dir.appendingPathComponent("racy.m4a")
@@ -201,8 +201,8 @@ let rNew = fails { try AEExport.run(original: take, info: info!, plan: m.exportP
                                     progress: { p in if p > 0.2, !wroteTheirs { wroteTheirs = true; try! theirs.write(to: racy) } }) }
 ok("a new name taken by another file during the export: refused by the no-replace rename", !tNew.existed && wroteTheirs && rNew == .failed(.exists))
 ok("that file's bytes survive, nothing of ours left behind", (try? Data(contentsOf: racy)) == theirs && leftovers().isEmpty)
-// A volume without the no-replace install (round 3 finding 9; since recheck 2 the install is a clone, fclonefileat). Before, PS claimed the name with an exclusive create and copied into it;
-// another writer could rename its finished file over that placeholder, and when PS's copy then failed, PS unlinked THEIR file by name.
+// A volume without the no-replace install (round 3 finding 9; since recheck 2 the install is a clone, fclonefileat). Before, Master claimed the name with an exclusive create and copied into it;
+// another writer could rename its finished file over that placeholder, and when Master's copy then failed, Master unlinked THEIR file by name.
 // Now there is no placeholder and no copy: such a volume is refused, and nothing at the name is ever removed.
 var noExcl = AEExportEnv(); var renameAsked = 0
 noExcl.publishNoReplace = { _, _, _ in renameAsked += 1; return ENOTSUP }
@@ -214,8 +214,8 @@ let rVol = fails { try AEExport.run(original: take, info: info!, plan: m.exportP
                                       let theirTmp = dir.appendingPathComponent("their.tmp"); try! sharedBytes.write(to: theirTmp)
                                       _ = rename(theirTmp.path, shared.path) } }) }   // the other writer renames over the name
 ok("a volume without the no-replace clone: refused with the existing words", rVol == .failed(.other("volume")) && renameAsked == 1
-   && AEWords.failure(.other("volume")) == "Vogel could not save the file. Your edits are still here.")
-ok("another writer renamed over the name during the export, then PS's save failed: their file survives", renamedOver && (try? Data(contentsOf: shared)) == sharedBytes && leftovers().isEmpty)
+   && AEWords.failure(.other("volume")) == "Master could not save the file. Your edits are still here.")
+ok("another writer renamed over the name during the export, then Master's save failed: their file survives", renamedOver && (try? Data(contentsOf: shared)) == sharedBytes && leftovers().isEmpty)
 var noExclEmpty = AEExportEnv(); noExclEmpty.publishNoReplace = { _, _, _ in EINVAL }
 let plain = dir.appendingPathComponent("plain.m4a")
 ok("a volume without it and no other writer: refused, no file appears (no copying fallback)",
@@ -229,7 +229,7 @@ ok("errors from macOS map to the right words", AEExport.map(NSError(domain: NSCo
    && AEExport.map(NSError(domain: AVFoundationErrorDomain, code: AVError.diskFull.rawValue)) == .noSpace)
 
 // ---------- 4b. Gate 2 round 4 finding 5: the export cleans up only what it made ----------
-// Before, the export wrote to a sibling ".<name>.ps-saving-<8 hex>.m4a" and removed that PATHNAME on every failure, even before it had
+// Before, the export wrote to a sibling ".<name>.master-saving-<8 hex>.m4a" and removed that PATHNAME on every failure, even before it had
 // made anything there, so another writer's file at that name was deleted. Now each export makes its own new hidden folder (mkdtemp,
 // mode 0700) only once the original has opened, renders inside it, and removes only the render file its writer made (by identity)
 // and then its own folder if empty. Each case has its own folder so the listings are exact.
@@ -308,12 +308,12 @@ ok("r4 recheck: an entry another writer added at the work name first: the export
    rAdd != nil && !fm.fileExists(atPath: addDest.path) && addedAt.map { (try? Data(contentsOf: $0)) == replacement } == true)
 clearWorkspace(addedAt)
 // ---------- Gate 2 round 4 recheck 2: the install is a clone of the checked open file, and the destination is never touched after ----------
-// Before, PS renamed the work entry to the chosen name, then checked the installed name and, if it was another file, renamed THAT back
+// Before, Master renamed the work entry to the chosen name, then checked the installed name and, if it was another file, renamed THAT back
 // into its workspace: a sync client's newer file saved at the chosen name in between was taken out of the person's folder. Now the
 // install publishes a clone of the checked open render (fclonefileat, never replacing) and nothing at the destination is touched again.
 // (a) the install succeeds and the destination is replaced right after: the replacement stays at the chosen name, untouched
 let newerDest = rcDir.appendingPathComponent("replaced after.m4a")
-let newer = Data("a sync client's newer file, saved at the chosen name right after PS published".utf8)
+let newer = Data("a sync client's newer file, saved at the chosen name right after Master published".utf8)
 var newerEnv = AEExportEnv(); var newerRender: URL?
 newerEnv.onWork = { newerRender = $0 }
 newerEnv.afterPublish = { let t = rcDir.appendingPathComponent(".sync-part"); try! newer.write(to: t); _ = rename(t.path, newerDest.path) }
@@ -348,13 +348,13 @@ ok("r4 recheck 2 (b): swapped inside the publish step: still the checked render,
 clearWorkspace(swapRender)
 // (c) a taken name at publish time: failExists (A44), and their file stays as it is
 let takenDest = rcDir.appendingPathComponent("taken at publish.m4a")
-let takenBytes = Data("another writer saved at the chosen name before PS published".utf8)
+let takenBytes = Data("another writer saved at the chosen name before Master published".utf8)
 var takenEnv = AEExportEnv()
 takenEnv.beforeInstall = { try! takenBytes.write(to: takenDest) }
 ok("r4 recheck 2 (c): a name taken before the publish: failExists, their file untouched",
    fails { try AEExport.run(original: take, info: info!, plan: m.exportPlan, to: takenDest, cancel: AECancel(), env: takenEnv) } == .failed(.exists)
    && (try? Data(contentsOf: takenDest)) == takenBytes
-   && AEWords.failure(.exists) == "Pick a new name. Vogel saves edits as a new file and never replaces one that is already there. Your edits are still here.")
+   && AEWords.failure(.exists) == "Pick a new name. Master saves edits as a new file and never replaces one that is already there. Your edits are still here.")
 // (d) a volume without clones: failOther, nothing created at the destination, no fallback
 let noCloneDest = rcDir.appendingPathComponent("no clone.m4a")
 var noClone = AEExportEnv(); var noCloneRender: URL?
@@ -390,7 +390,7 @@ var noWs = AEExportEnv(); noWs.workspaceBase = { _ in throw NSError(domain: NSCo
 let noWsBefore = listing(rcDir)
 ok("r4 recheck: no workspace to be had: refused with failOther, and nothing is written in the chosen folder",
    fails { try AEExport.run(original: take, info: info!, plan: m.exportPlan, to: noWsDest, cancel: AECancel(), env: noWs) } == .failed(.other("workspace"))
-   && AEWords.failure(.other("workspace")) == "Vogel could not save the file. Your edits are still here." && listing(rcDir) == noWsBefore)
+   && AEWords.failure(.other("workspace")) == "Master could not save the file. Your edits are still here." && listing(rcDir) == noWsBefore)
 // (i) a workspace inside the chosen folder (a volume's own temporary folder when its root is chosen): refused the same way
 var inside = AEExportEnv(); inside.workspaceBase = { folder in let u = folder.appendingPathComponent(".ws"); try fm.createDirectory(at: u, withIntermediateDirectories: false); return u }
 ok("r4 recheck: a workspace inside the chosen folder is refused with failOther, and removed",
@@ -401,8 +401,8 @@ ok("r4 recheck: a workspace inside the chosen folder is refused with failOther, 
 // successful one, untouched; the export's own folder is gone after each.
 let r4b = caseDir("r4 pre-existing")
 let r4bDest = r4b.appendingPathComponent("cut.m4a")
-for id in ["0123abcd", "deadbeef", "ffffffff"] { try! Data("a file that was here first: \(id)".utf8).write(to: r4b.appendingPathComponent(".cut.ps-saving-\(id).m4a")) }
-let lookAlike = r4b.appendingPathComponent(".cut.ps-saving-AAAAAAAA"); try! fm.createDirectory(at: lookAlike, withIntermediateDirectories: true)
+for id in ["0123abcd", "deadbeef", "ffffffff"] { try! Data("a file that was here first: \(id)".utf8).write(to: r4b.appendingPathComponent(".cut.master-saving-\(id).m4a")) }
+let lookAlike = r4b.appendingPathComponent(".cut.master-saving-AAAAAAAA"); try! fm.createDirectory(at: lookAlike, withIntermediateDirectories: true)
 try! Data("someone else's folder with that shape".utf8).write(to: lookAlike.appendingPathComponent(AEWork.fileName))
 let r4bBefore = listing(r4b)
 var failEarly = AEExportEnv(); failEarly.failAfterBuffers = 5
@@ -414,7 +414,7 @@ var r4bAfter = listing(r4b); r4bAfter.removeValue(forKey: "cut.m4a")
 ok("r4 finding 5: and a successful export beside them installs only the new file", r4bOK == r4bDest && AEMedia.info(r4bDest) != nil && r4bAfter == r4bBefore)
 // (c) the original does not open (not audio, or gone): the export fails before any writer exists and the folder is exactly as it was.
 let r4c = caseDir("r4 failed open")
-for id in ["0123abcd", "9abcdef0"] { try! Data("a file that was here first: \(id)".utf8).write(to: r4c.appendingPathComponent(".cut.ps-saving-\(id).m4a")) }
+for id in ["0123abcd", "9abcdef0"] { try! Data("a file that was here first: \(id)".utf8).write(to: r4c.appendingPathComponent(".cut.master-saving-\(id).m4a")) }
 let notAudio = dir.appendingPathComponent("r4 not audio.m4a"); try! Data(repeating: 9, count: 4096).write(to: notAudio)
 let gone = dir.appendingPathComponent("r4 gone.m4a")
 let r4cBefore = listing(r4c)
@@ -422,7 +422,7 @@ ok("r4 finding 5: an original that does not open fails before the writer, and th
    fails { try AEExport.run(original: notAudio, info: info!, plan: m.exportPlan, to: r4c.appendingPathComponent("cut.m4a"), cancel: AECancel()) } == .unreadable
    && fails { try AEExport.run(original: gone, info: info!, plan: m.exportPlan, to: r4c.appendingPathComponent("cut.m4a"), cancel: AECancel()) } == .unreadable
    && listing(r4c) == r4cBefore)
-ok("r4 finding 5: a failed open still shows the existing words (failOther)", AEWords.failure(.other("?")) == "Vogel could not save the file. Your edits are still here.")
+ok("r4 finding 5: a failed open still shows the existing words (failOther)", AEWords.failure(.other("?")) == "Master could not save the file. Your edits are still here.")
 
 // ---------- 4c. Gate 2 round 4 finding 6: playback goes silent at once and never waits on a stalled read ----------
 // The reviewer's case: the feed is inside a read of the take (a stalled recording volume) when the gate closes. Stopping used to

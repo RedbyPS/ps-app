@@ -1,6 +1,6 @@
-// PSTranslate: PS's offline translator, a small helper process (Minecraft mode, Nov 2026).
-// PS starts it with the model folder, talks to it over stdin and stdout, and kills it to cancel or when idle,
-// so a slow translation never touches PS's main thread and a crash here never takes PS down.
+// PSTranslate: Master's offline translator, a small helper process (Minecraft mode, Nov 2026).
+// Master starts it with the model folder, talks to it over stdin and stdout, and kills it to cancel or when idle,
+// so a slow translation never touches Master's main thread and a crash here never takes Master down.
 // It never opens a socket or a file outside the model folder. Engine: Meta's NLLB-200 (distilled) run by
 // CTranslate2 (int8 on the CPU with Ruy and Apple Accelerate), tokens by SentencePiece.
 //

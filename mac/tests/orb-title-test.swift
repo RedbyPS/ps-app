@@ -1,5 +1,5 @@
 // Run: bash tests/orb-title-test.sh
-// PS 1.90: a Dynamic Orb pill said only "Claude chat" (the developer, 15 Dec 2026). Fixtures for the cause and the fix: the real hook
+// Master 1.90: a Dynamic Orb pill said only "Claude chat" (the developer, 15 Dec 2026). Fixtures for the cause and the fix: the real hook
 // script run in a temp home with made up events, and OrbBook fed those drops and hand made ones. Fictional chats only; the
 // real ~/.claude and ~/Library/PS are never read or written, no window opens, nothing is sent.
 // Compiled with -D FIXED after the fix; without it, only the cases the old code can express run (to show the cause).

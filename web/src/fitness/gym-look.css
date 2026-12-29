@@ -1,0 +1,85 @@
+/* The Gym's shared look (Master 2.00, 23 Dec 2026): its colours, sizes and small parts, for every screen that puts the class
+   "gym-look" on its .fit root. The phone does (src/gos/master, behind the switch in on.ts); the Mac can do the same. Nothing
+   here says where a thing goes: phone layout lives in src/gos/master/gym.css, a Mac layout belongs in a file of its own.
+   Without the class no rule here matches, so the website and today's Mac screen do not change.
+
+   The rule of the look: gold marks the one thing to do now (Start, Log, Next, Finish, or the rest running). Everything else
+   is plain type and hairlines on the floor. The colours are still the --f- ones of fitness.css, so Volt, Chalk and Pulse,
+   light and dark, all draw it. Names: --gym-* are sizes and roles, .gy-* are the parts. Only transform and opacity move. */
+
+.fit.gym-look {
+  --gym-pad: 18px;            /* the side gutter, the same as Today */
+  --gym-gap: 8px;
+  --gym-go: 68px;             /* the one main button */
+  --gym-tap: 64px;            /* anything used with a weight in the other hand */
+  --gym-tap-s: 48px;          /* everything else, never less */
+  --gym-r: 16px;              /* the main button and plates */
+  --gym-r-s: 14px;            /* smaller buttons */
+  --gym-edge: 1.5px solid color-mix(in srgb, var(--f-ink) 32%, transparent);   /* the outline of a second button */
+  --gym-hair: 1px solid var(--f-line);
+  --gym-gold-t: var(--f-accent);        /* gold as words or numbers: readable on this floor */
+  --gym-bar: var(--f-accent);           /* gold as a line: progress, the rest running out */
+  --gym-t-big: calc(33px * var(--k-fs, 1));
+  --gym-t-h: calc(26px * var(--k-fs, 1));
+  --gym-t-h2: calc(18px * var(--k-fs, 1));
+  --gym-t: calc(17px * var(--k-fs, 1));
+  --gym-t-s: calc(15px * var(--k-fs, 1));
+  --gym-t-xs: calc(13px * var(--k-fs, 1));   /* the smallest type there is */
+}
+/* The three looks keep their colours and, for Chalk, its thick lines. Shapes and weights are the family's. */
+.fit.gym-look[data-fit-style] { --f-r: var(--gym-r); --f-r-s: var(--gym-r-s); --f-r-pill: var(--gym-r-s); --f-num-w: 720; --f-title-w: 720; --f-tap-s: 48px; --f-glow: none; }
+.fit.gym-look[data-fit-style="chalk"] { --f-num-w: 850; --f-title-w: 800; --gym-edge: 3px solid var(--f-ink); --gym-hair: 2px solid var(--f-ink); --gym-gold-t: var(--f-ink); --gym-bar: var(--f-ink); }
+.fit.gym-look[data-fit-style="chalk"][data-fit-theme="dark"] { --gym-gold-t: var(--f-accent); --gym-bar: var(--f-accent); }
+.fit.gym-look[data-fit-style]:not([data-fit-style="chalk"])[data-fit-theme="light"] { --gym-gold-t: var(--f-accent-2); --gym-bar: var(--f-accent-2); }
+/* Volt in the light: a clearer gold than the old brown for words (4.7 to 1 on white) and lines (3.3 to 1). */
+.fit.gym-look[data-fit-style="volt"]:not([data-fit-style="chalk"])[data-fit-theme="light"] { --gym-gold-t: #966800; --gym-bar: #BC8200; }
+/* Grey words at arm's length in a bright room: a step stronger than before. */
+.fit.gym-look:not([data-fit-style="chalk"]):not([data-fit-theme="light"]) { --f-ink-2: color-mix(in srgb, var(--k-fg, #F4F6F2) 76%, transparent); --f-ink-3: color-mix(in srgb, var(--k-fg, #F4F6F2) 58%, transparent); --f-line: color-mix(in srgb, var(--k-fg, #F4F6F2) 13%, transparent); }
+/* The Gym keeps its own floor (graphite and gold), also where the app around it has colours of its own (Master's dark red).
+   A look someone picked in Settings still dresses it. "initial" lets each colour fall back to the Gym's own value. */
+html:not([data-look]) .fit.gym-look {
+  --k-base: initial; --k-surface: initial; --k-surface2: initial; --k-fg: initial; --k-acc: initial; --k-acc-t: initial; --k-on-acc: initial; --k-acc-bg: initial;
+  --k-acc2: initial; --k-acc2-t: initial; --k-warn: initial; --k-warn-t: initial; --k-info: initial; --k-info-t: initial; --k-info-bg: initial; --k-ok: initial; --k-bad: initial;
+}
+
+/* The small (i) keeps its size to the eye and gets a full 48 px for the finger. */
+.fit.gym-look .fi-i::before { inset: -13px; }
+
+/* ---------- words ---------- */
+.gy-big { margin: 0; font: var(--f-title-w) var(--gym-t-big)/1.06 var(--f-font); letter-spacing: -.035em; color: var(--f-ink); overflow-wrap: anywhere; }
+.gy-h { margin: 0; font: var(--f-title-w) var(--gym-t-h)/1.1 var(--f-font); letter-spacing: -.03em; color: var(--f-ink); overflow-wrap: anywhere; }
+.gy-h2 { margin: 0; font: 680 var(--gym-t-h2)/1.25 var(--f-font); letter-spacing: -.015em; color: var(--f-ink); }
+.gy-p { margin: 0; font: 450 var(--gym-t-s)/1.4 var(--f-font); color: var(--f-ink-2); }
+.gy-gold { color: var(--gym-gold-t); }
+
+/* ---------- buttons ---------- */
+.fit .gy-go, .fit .gy-btn, .fit .gy-text { box-sizing: border-box; margin: 0; display: flex; align-items: center; justify-content: center; gap: 9px; cursor: pointer; text-align: center; -webkit-user-select: none; user-select: none; transition: transform .16s ease-out, opacity .2s ease; }
+.fit .gy-go { width: 100%; min-height: var(--gym-go); padding: 8px 18px; border: 0; border-radius: var(--gym-r); background: var(--f-accent); color: var(--f-on-accent); font: 720 calc(21px * var(--k-fs, 1))/1.15 var(--f-font); letter-spacing: -.015em; }
+.fit .gy-btn { min-height: var(--gym-tap-s); padding: 6px 14px; border: var(--gym-edge); border-radius: var(--gym-r-s); background: none; color: var(--f-ink); font: 620 calc(16px * var(--k-fs, 1))/1.2 var(--f-font); }
+.fit .gy-text { min-height: var(--gym-tap-s); padding: 6px 10px; border: 0; background: none; color: var(--f-ink); font: 600 calc(16px * var(--k-fs, 1))/1.2 var(--f-font); }
+.fit .gy-text.dim { color: var(--f-ink-2); }
+.fit .gy-btn.danger { color: var(--f-bad); border-color: var(--f-bad); }
+.fit .gy-go.danger { background: var(--f-bad); color: var(--f-bg); }
+/* The main button while there is something else to do first (a rest is running): there, but not calling. */
+.fit .gy-go.wait { background: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--f-ink) 42%, transparent); color: var(--f-ink); }
+.fit :is(.gy-go, .gy-btn, .gy-text):active { transform: scale(.975); }
+.fit :is(.gy-go, .gy-btn, .gy-text):disabled { opacity: .45; cursor: default; transform: none; }
+.fit.gym-look :focus-visible { outline: 3px solid var(--gym-gold-t); outline-offset: 2px; }
+/* In the light: a dark gold edge, so gold never melts into white. */
+.fit.gym-look[data-fit-style="volt"][data-fit-theme="light"] .gy-go:not(.wait):not(.danger) { box-shadow: inset 0 0 0 2px var(--f-accent-2); }
+.fit.gym-look[data-fit-style="pulse"] .gy-go:not(.wait):not(.danger) { background: var(--f-grad); }
+.gy-two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gym-gap); }
+
+/* ---------- rows on the floor ---------- */
+.fit .gy-row { box-sizing: border-box; width: 100%; min-height: 60px; margin: 0; padding: 8px var(--gym-pad); display: flex; align-items: center; gap: 14px; border: 0; border-bottom: var(--gym-hair); background: none; color: var(--f-ink); text-align: left; font: 450 var(--gym-t)/1.25 var(--f-font); }
+.fit button.gy-row { cursor: pointer; }
+.fit button.gy-row:active { background: color-mix(in srgb, var(--f-ink) 8%, transparent); }
+.gy-row-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.gy-row-t b { font-weight: 600; overflow-wrap: anywhere; }
+.gy-row-t small { font-size: var(--gym-t-s); color: var(--f-ink-2); overflow-wrap: anywhere; }
+.gy-row-v { flex: none; font-size: var(--gym-t-s); color: var(--f-ink-2); font-variant-numeric: tabular-nums; }
+
+/* ---------- numbers and progress ---------- */
+.gy-num { font-family: var(--f-num); font-weight: var(--f-num-w); font-variant-numeric: tabular-nums; letter-spacing: -.045em; line-height: 1; }
+.gy-track { position: relative; height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--f-ink) 16%, transparent); }
+.gy-track i { position: absolute; inset: 0; border-radius: 3px; background: var(--gym-bar); transform-origin: 0 50%; transition: transform .5s cubic-bezier(.22, 1, .36, 1); }

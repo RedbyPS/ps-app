@@ -1,5 +1,5 @@
-// The public pages' release.json, written again at every release (PS 1.89).
-// cincee.com/ps-app-mac ("What's new", the version line, Download for Mac) and the vault's "PS app on your devices"
+// The public pages' release.json, written again at every release (Master 1.89).
+// cincee.com/ps-app-mac ("What's new", the version line, Download for Mac) and the vault's "Master app on your devices"
 // read cincee.com/client/ps/release.json. With an own channel nothing wrote that file after V1.67 (release.sh skips
 // its stage line), so the pages kept offering 1.67. This step writes it from what the public can really download:
 //
@@ -8,7 +8,7 @@
 //   1. reads the NEWEST PUBLISHED G Squad release on GitHub. A version given must be that release (release.sh passes
 //      the one it just made). Nothing is taken from this tree's version number, so a version that is not out yet can
 //      never reach the pages.
-//   2. checks it the way PS itself does: the update note's Ed25519 signature (the G Squad key in
+//   2. checks it the way Master itself does: the update note's Ed25519 signature (the G Squad key in
 //      ps-layer/gsquad-public.json), the note's name and channel, each file the note names against the release's
 //      sizes and SHA-256, the phone note's signing certificate.
 //   3. downloads PS.dmg WITHOUT signing in (what a visitor's browser gets), compares its size and SHA-256 with the
@@ -151,7 +151,7 @@ export const real = {
   inspectDmg: (file, trust) => {
     check(process.platform === "darwin", "PS.dmg can only be checked on a Mac.");
     check(/^[0-9a-f]{40}$/.test(String(trust.macCertSha1 || "")), "ps-layer/gsquad-public.json has no G Squad certificate.");
-    const mnt = mkdtempSync(join(tmpdir(), "ps-page-dmg-"));
+    const mnt = mkdtempSync(join(tmpdir(), "master-page-dmg-"));
     const run = (cmd, args) => execFileSync(cmd, args, { encoding: "utf8", timeout: 180_000, stdio: ["ignore", "pipe", "pipe"] }).trim();
     try {
       run("hdiutil", ["attach", file, "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mnt, "-quiet"]);
@@ -183,7 +183,7 @@ export async function page({ version = "", dry = false, out = "", siteDir = proc
   check(envelope, "the release has no update note (ps-update.json).");
   const note = verifyRelease(release, envelope, phone, v, deps.nameOf(v), trust);
 
-  const tmp = mkdtempSync(join(tmpdir(), "ps-page-"));
+  const tmp = mkdtempSync(join(tmpdir(), "master-page-"));
   try {
     const file = join(tmp, "PS.dmg");
     const got = await deps.download(downloadBase(v) + "PS.dmg", file);

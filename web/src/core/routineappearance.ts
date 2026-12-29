@@ -1,7 +1,7 @@
 import { hexRgb, rgbHex } from "./looks.ts";
 import { hexColour } from "./lookfx.ts";
 
-// routineWidgetColour and routineWidgetEffect keep their 1.86 meaning. PS 1.87 adds Rain, Snow and Lightning (the
+// routineWidgetColour and routineWidgetEffect keep their 1.86 meaning. Master 1.87 adds Rain, Snow and Lightning (the
 // island's effects, core/lookfx.ts and views/LookFx.tsx), a text colour (routineWidgetText, null or missing: the theme's)
 // and the lightning colour (routineWidgetBolt, missing: core/lookfx.ts BOLT_DEFAULT). A 1.86 device reads a new effect
 // as None and, saving only what it changed, never writes over it.

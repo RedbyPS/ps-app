@@ -1,4 +1,4 @@
-// The phone's bottom corner, laid out by ONE function (PS 1.89, the developer's screenshot: the New pill, the Sleep button, the
+// The phone's bottom corner, laid out by ONE function (Master 1.89, the developer's screenshot: the New pill, the Sleep button, the
 // Gym card, the add button and the list dots sat on top of each other and on the last rows of the list). Before this,
 // each of them pinned itself to the screen with its own hand written offset, so any two that showed together could
 // collide. Now nothing positions itself: every item carries the hook data-corner="<name>" and this file decides where
@@ -143,7 +143,7 @@ export function cornerClear(height: number): number {
   return height > 0 ? Math.ceil(height) + CORNER_LIFT + CORNER_AIR : 0;
 }
 
-/** PS 1.89 (the developer: only ONE offline sentence). Whether the corner's Offline note is in the corner at all. link's line
+/** Master 1.89 (the developer: only ONE offline sentence). Whether the corner's Offline note is in the corner at all. link's line
  *  under the day bar of the list (views/LinkLine.tsx) says its own Offline sentence while its state is "offline"
  *  (core/linkhealth.ts), so while that line is on screen saying it, the corner gets no offline item. The note is back
  *  whenever the line is not there to say it: no line (state "hidden": a vault only on this device, a layer without the

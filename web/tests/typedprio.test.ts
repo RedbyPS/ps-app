@@ -90,7 +90,7 @@ ok("where P1, P2 and P3 go", () => {
   assert.deepEqual(typedPlace(3, 5), { p1: false, index: 1 });
   assert.deepEqual(typedPlace(3, 0), { p1: false, index: 0 }, "shorter list: at the end");
 });
-ok("the order a typed priority saves (PS 1.73: P2 and P3 are levels a task joins)", () => {
+ok("the order a typed priority saves (Master 1.73: P2 and P3 are levels a task joins)", () => {
   const ranked = [{ id: "a", order: 1, p1: true }, { id: "b", order: 5, p1: true }, { id: "c", order: 2 }, { id: "d", order: 4 }, { id: "u", order: 9, unranked: true }];
   const tag = () => "lnew";
   assert.deepEqual(typedOrder(ranked, 1, tag), { p1: true, order: 6, prioGroup: null }, "P1: end of the group");
@@ -110,7 +110,7 @@ ok("every add box with a priority uses it, and its switch is in Settings", () =>
   for (const f of ["views/TaskMap.tsx", "views/DimensionX.tsx"]) assert.match(src(f), /<PrioInput\b/, f);
   assert.match(src("views/SettingsGroups.tsx"), /<TypedPrioSwitch\b/);   // V1.43: Settings, Your list, More
   assert.match(src("core/model.ts"), /tmTypedPrio\?: boolean/);
-  assert.match(src("ps.ts"), /tmTypedPrio/);
+  assert.match(src("master.ts"), /tmTypedPrio/);
 });
 ok("no em or en dashes in the new code", () => {
   for (const f of ["../src/core/typedprio.ts", "../src/views/TypedPrio.tsx", "../src/views/typedprio.css"]) {

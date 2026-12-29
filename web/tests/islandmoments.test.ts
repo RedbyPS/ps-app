@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/islandmoments.test.ts
-// The island's sound switch (core/island.ts, settings.island.sounds, PS 1.60): on unless switched off, reaches the Mac.
+// The island's sound switch (core/island.ts, settings.island.sounds, Master 1.60): on unless switched off, reaches the Mac.
 import { ISLAND_DEFAULT, islandPrefs, islandState } from "../src/core/island.ts";
 
 let fails = 0, n = 0;

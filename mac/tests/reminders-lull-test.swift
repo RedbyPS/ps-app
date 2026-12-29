@@ -1,4 +1,4 @@
-// tests/reminders-lull-test.sh: PS 1.90, the Annoying reminders wait for a Lullaby sleep (Sources/RemMath.swift wants and chkQuiet),
+// tests/reminders-lull-test.sh: Master 1.90, the Annoying reminders wait for a Lullaby sleep (Sources/RemMath.swift wants and chkQuiet),
 // plus source reads that the real check, the Lullaby end and Do Not Disturb are wired to it. Fictional fixtures only, no task names.
 import Foundation
 setvbuf(stdout, nil, _IONBF, 0)
@@ -46,7 +46,7 @@ mac.here = true
 mac.check(tb("2026-12-14", "21:07"))
 mac.check(tb("2026-12-14", "21:07"))
 ok("unlocked at 21:07 while Lullaby quiet is still on: no card", mac.up.isEmpty && mac.opened.isEmpty)
-mac.lull = false   // "PS lull: PS alerts and sounds back" at 21:10: DND.onChange runs check() at once
+mac.lull = false   // "Master lull: Master alerts and sounds back" at 21:10: DND.onChange runs check() at once
 mac.check(tb("2026-12-14", "21:10"))
 ok("quiet over at 21:10: the four due cards open, once each", mac.up == ["na", "nb", "nc", "nd"] && mac.opened.values.allSatisfy { $0 == 1 } && mac.opened.count == 4)
 for t in ["21:10", "21:11", "21:12"] { mac.check(tb("2026-12-14", t)) }

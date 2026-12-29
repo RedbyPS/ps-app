@@ -1,4 +1,4 @@
-/* The squad's Priority 1 panel (PS 1.63, views/SquadP1Panel.tsx): thin and calm, in the right column under the client emails. */
+/* The squad's Priority 1 panel (Master 1.63, views/SquadP1Panel.tsx): thin and calm, in the right column under the client emails. */
 .sqp1 { width: 100%; flex: none; display: grid; gap: calc(4px * var(--k-dn, 1)); padding: calc(10px * var(--k-dn, 1)) calc(14px * var(--k-dn, 1)) calc(8px * var(--k-dn, 1)); border-radius: calc(16px * var(--k-rd, 1));
   background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(6% * var(--k-ia, 1))), transparent); border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(12% * var(--k-ia, 1))), transparent); color: var(--k-fg, #FFFFFF); }
 .tm-right .sqp1 { margin-top: calc(8px * var(--k-dn, 1)); }
@@ -15,13 +15,13 @@
 .sqp1-row.missed .sqp1-t { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--k-bad-t, #FF8F8A) 60%, transparent); }
 .sqp1-row.done .sqp1-s { color: var(--k-ok, #4CC38A); }
 .sqp1-row.done .sqp1-t { opacity: .6; }
-/* The time left on the 1.63 rows too (PS 1.68): green, amber under 8 hours, red only in the last 2 hours. */
+/* The time left on the 1.63 rows too (Master 1.68): green, amber under 8 hours, red only in the last 2 hours. */
 .sqp1-row.open .sqp1-s.ok, .sqb-st.ok { color: var(--k-ok, #4CC38A); }
 .sqp1-row.open .sqp1-s.warn, .sqb-st.warn { color: var(--k-warn, #F2B544); }
 .sqp1-row.open .sqp1-s.bad, .sqb-st.bad { color: var(--k-bad-t, #FF8F8A); }
 .sqb-st.done { color: var(--k-ok, #4CC38A); }
 
-/* PS 1.68 Squad Priority 1 board (views/SquadP1Panel.tsx Board): one thin row per person, ranked. */
+/* Master 1.68 Squad Priority 1 board (views/SquadP1Panel.tsx Board): one thin row per person, ranked. */
 .sqb .sqb-list { gap: 1px; max-height: none; overflow: visible; }
 .sqb-list > li { border-radius: calc(9px * var(--k-rd, 1)); }
 .sqb-list > li.open { background: color-mix(in srgb, var(--k-fg, #FFFFFF) 5%, transparent); }
@@ -56,7 +56,7 @@
 @keyframes sqb-in { 0% { opacity: 0; transform: scaleY(.92); } 100% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sqb .sqb-tasks { animation: none; } .sqb-grip i { transition: none; } }
 
-/* PS 1.72 (Jan): the way into The G Squad, right after the heading (views/SquadP1Panel.tsx OpenSquad). */
+/* Master 1.72 (Jan): the way into The G Squad, right after the heading (views/SquadP1Panel.tsx OpenSquad). */
 .sqp1-h { display: flex; align-items: center; gap: 6px; }
 .sqp1-open { display: inline-grid; place-items: center; width: 22px; height: 22px; margin: -4px 0; padding: 0; border: 0; border-radius: 7px; background: none; color: inherit; cursor: pointer; opacity: .85; transition: background .15s ease, opacity .15s ease, transform .15s ease; }
 .sqp1-open:hover { opacity: 1; background: color-mix(in srgb, var(--k-fg, #FFFFFF) 10%, transparent); }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for PS 1.87's rain, snow and lightning inside the island (Sources/IslandFxCore.swift) and the right click
+# Unit tests for Master 1.87's rain, snow and lightning inside the island (Sources/IslandFxCore.swift) and the right click
 # menu's minutes row (Sources/IslandMenu.swift). Pure numbers and one menu row in a window that is never shown.
 # Takes the shared build lock (/tmp/ps-build.lock) for its one swiftc run.
 set -euo pipefail

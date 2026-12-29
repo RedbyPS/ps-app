@@ -58,7 +58,7 @@ ok("the revision the phone shows once: the same on every resync, a new one when 
   assert.equal(back.id, a.id);
   assert.notEqual(back.rev, a.rev);
 });
-// ---------- V1.53: other AI tools, from PS on the Mac (src/aidone.ts) ----------
+// ---------- V1.53: other AI tools, from Master on the Mac (src/aidone.ts) ----------
 ok("a Claude chat with no tool still reads Claude finished, as before", () => {
   const [c] = C.chatDoneCards([chat("a", 1)], now);
   assert.equal(c.sub, "Claude finished");
@@ -192,8 +192,8 @@ ok("a stuck chat (friend, V1.56): a finish every 30 s for an hour pops once, wit
     }
     return { pops, list };
   };
-  assert.equal(every30({ id: "stuck", tool: "claude", turn: "p-1" }).pops, 1, "PS's hook reads the same prompt each time");
-  assert.equal(every30({ id: "stuck", tool: "claude" }).pops, 1, "a transcript PS cannot read: the 3 minute fold, sliding");
+  assert.equal(every30({ id: "stuck", tool: "claude", turn: "p-1" }).pops, 1, "Master's hook reads the same prompt each time");
+  assert.equal(every30({ id: "stuck", tool: "claude" }).pops, 1, "a transcript Master cannot read: the 3 minute fold, sliding");
   assert.equal(every30({ id: "stuck" }).pops, 1, "The developer's own hook");
   // Still within its 3 hours the one card stays one card, and a Dismiss on it holds for the rest of the hour.
   const r = every30({ id: "stuck", tool: "claude" });

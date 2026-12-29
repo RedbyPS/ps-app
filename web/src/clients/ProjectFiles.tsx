@@ -63,7 +63,7 @@ export function ProjectFiles({ projectId, activity, proposal, say }: {
   const [value, setValue] = useState("");
   const [busyActivity, setBusyActivity] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  // PS 1.80 (src/clients/rowfx.ts): files and activity rows come in once, fold away when removed, and the section chimes open.
+  // Master 1.80 (src/clients/rowfx.ts): files and activity rows come in once, fold away when removed, and the section chimes open.
   const box = useRef<HTMLDivElement>(null);
   useRowEntry(box, [...files.map((f) => f.id), ...activity.map((a) => a.id)]);
   const fileInput = async (file?: File) => {

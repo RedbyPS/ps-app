@@ -1,4 +1,4 @@
-// The Dynamic Orb's feed, the pure part (PS 1.88). Foundation only, no AppKit, so tests/orbit-feed-test.sh can build it
+// The Dynamic Orb's feed, the pure part (Master 1.88). Foundation only, no AppKit, so tests/orbit-feed-test.sh can build it
 // with AiDoneCore.swift alone. OrbitFeed.swift runs it. The orb itself (the circle, its branches, History, the cards)
 // is drawn elsewhere and only reads OrbitFeed's chats and history.
 //
@@ -9,8 +9,8 @@
 // network. The one place a chat's words are read is History's search box (OrbitSearchCore below), at the moment of
 // searching, to show a line back to the person who typed the search; nothing of it is kept or written.
 //
-// How a state gets to PS with no server, port or timer:
-// 1. While the Dynamic Orb is on, PS writes a small shell script (hookScript) to ~/Library/PS/orbit/hook.sh and adds
+// How a state gets to Master with no server, port or timer:
+// 1. While the Dynamic Orb is on, Master writes a small shell script (hookScript) to ~/Library/PS/orbit/hook.sh and adds
 //    lines that run it to Claude Code's own settings (~/.claude/settings.json), through the same code as AI chat
 //    finished cards (AiInstaller in AiDoneCore.swift): everything already there stays, Orca's hooks and the person's
 //    own included, and a copy of the file as it was is kept beside it (<file>.ps-backup). Off takes exactly those
@@ -19,9 +19,9 @@
 //    title when it has one, which terminal it runs in and Orca's own markers, and throws the rest away before anything
 //    is written. A file goes into ~/Library/PS/orbit/inbox only when the chat's state changes (a tiny file per chat
 //    in ~/Library/PS/orbit/sessions remembers the last one), and when a prompt is sent (that clears the draft dot).
-// 3. PS watches the inbox folder (OrbitFeed.swift) and runs each file through OrbBook below.
+// 3. Master watches the inbox folder (OrbitFeed.swift) and runs each file through OrbBook below.
 // Codex outside Orca: its `notify` program in ~/.codex/config.toml is the only signal it gives, when a turn completes.
-// A notify that is already there (Codex Computer Use has one) is kept: PS's script runs first and then runs it, with
+// A notify that is already there (Codex Computer Use has one) is kept: Master's script runs first and then runs it, with
 // exactly what Codex gave. Chats inside Orca (Codex and the rest) come from Orca's own list (`orca agent list`).
 import Foundation
 
@@ -61,7 +61,7 @@ struct OrbitPaths {
 }
 
 enum OrbitFeedCore {
-  /// What marks a line PS added for the Dynamic Orb: the script's place, which nothing else uses.
+  /// What marks a line Master added for the Dynamic Orb: the script's place, which nothing else uses.
   static let marker = "/Library/PS/orbit/hook.sh"
   static let historyMax = 50
   /// A chat that is done and has been left alone this long folds away into History by itself (it comes back when it
@@ -82,7 +82,7 @@ enum OrbitFeedCore {
     static let orcaReopen = "Orca is in front. Open this chat again from its history there."
     static let orcaSelect = "Select this chat in Orca."
     static let cannotReopen = "This chat cannot be opened again from here."
-    static let terminalBlocked = "Vogel may not control the CLI app. Allow it in System Settings, Privacy and Security, Automation."   // The developer: never "Terminal" (1.88 orbfix)
+    static let terminalBlocked = "Master may not control the CLI app. Allow it in System Settings, Privacy and Security, Automation."   // The developer: never "Terminal" (1.88 orbfix)
     static let all = [codexMissing, orcaReopen, orcaSelect, cannotReopen, terminalBlocked]
   }
 
@@ -111,10 +111,10 @@ enum OrbitFeedCore {
   static func hookScript() -> String {
     #"""
     #!/bin/sh
-    # Added by PS (Settings, Dynamic Orb). Tells PS on this Mac what state an AI chat is in: working, done, needs an
+    # Added by Master (Settings, Dynamic Orb). Tells Master on this Mac what state an AI chat is in: working, done, needs an
     # answer or closed. It keeps only the event's name, the chat's id, its folder, its own title if it has one and
     # which CLI it runs in, in files only you can read. Never the prompt, the answer, a tool's input or the
-    # transcript. Nothing is sent anywhere. Switching the Dynamic Orb off in PS removes this file and the lines that run it.
+    # transcript. Nothing is sent anywhere. Switching the Dynamic Orb off in Master removes this file and the lines that run it.
     mode="$1"
     base="$HOME/Library/PS/orbit"
     raw=""
@@ -267,7 +267,7 @@ enum OrbitFeedCore {
     let t = s.unicodeScalars.map { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) ? " " : String($0) }.joined()
     return String(t.split(whereSeparator: { $0 == " " }).joined(separator: " ").prefix(max))
   }
-  /// The apps PS never looks at (the same match as Protected.swift, which this file cannot use: it has no AppKit).
+  /// The apps Master never looks at (the same match as Protected.swift, which this file cannot use: it has no AppKit).
   static func protected(_ bundleId: String) -> Bool {
     let id = bundleId.lowercased()
     return id.contains("1password") || id.contains("agilebits") || id.contains("whispersystems") || id.contains("signal")
@@ -323,7 +323,7 @@ enum OrbitFeedCore {
     switch agent { case "claude": return "Claude Code"; case "codex": return "Codex"; case "": return "Orca"
     default: return agent.prefix(1).uppercased() + agent.dropFirst() }
   }
-  /// PS 1.90 (the developer, 15 Dec 2026: a pill said only "Claude chat"): Orca's actual title, then the chat's own title, then its
+  /// Master 1.90 (the developer, 15 Dec 2026: a pill said only "Claude chat"): Orca's actual title, then the chat's own title, then its
   /// folder, as before; a title that only names the tool, a shell or a new terminal ("Claude Code", "✳ Claude Code",
   /// "Terminal 2", "zsh") says nothing about the chat and falls through. With nothing trustworthy and the chat's start known,
   /// the label says when it started (startedTitle). Never an id, a path or any of the chat's words.
@@ -374,7 +374,7 @@ enum OrbitFeedCore {
   // MARK: - Orca's own list (`orca agent list --json`)
 
   /// One agent as Orca lists it. Orca's answer also carries each agent's last message: this type has no place for
-  /// it, so it is dropped while the answer is read and never reaches PS's memory as a value.
+  /// it, so it is dropped while the answer is read and never reaches Master's memory as a value.
   struct OrcaAgent: Decodable, Equatable {
     let orcaSessionId: String
     let kind: String
@@ -511,7 +511,7 @@ enum OrbitFeedCore {
     end tell
     """
   }
-  /// The tty of Terminal's selected tab in its front window (only asked when macOS already lets PS talk to Terminal).
+  /// The tty of Terminal's selected tab in its front window (only asked when macOS already lets Master talk to Terminal).
   static let terminalFrontTtyScript = """
   tell application id "com.apple.Terminal"
     if (count of windows) is 0 then return ""
@@ -525,7 +525,7 @@ enum OrbitFeedCore {
     OrbLaunch.command(agent: agent, sessionId: sessionId, cwd: cwdExists ? cwd : "")   // the strict rule (Launch in CLI, 1.88 orbfix)
   }
   /// One AppleScript `do script` to Terminal: a new window running `command` (contract O10: one Automation question at most, ever).
-  /// Gate 2 (Astra 5): no script that selects a tab or starts a window brings its app forward by itself. PS does that
+  /// Gate 2 (Astra 5): no script that selects a tab or starts a window brings its app forward by itself. Master does that
   /// as its own step, natively, in the same main thread block that checks the click still stands (round 2 finding 9: no
   /// activate script any more): the orb is on, neither 1Password nor Signal is in front, and the app in front is still
   /// the one the click was made over.
@@ -574,7 +574,7 @@ struct OrbBook {
     var paneOrca = ""              // an Orca ID joined only by a shared pane: no History or placement moves until a hook names it
     var paneMoves = Set<String>()  // the old ids whose placement moves only once that Orca ID is confirmed
     var customTitle = ""
-    var titleAt = Date.distantPast // PS 1.90: when the chat's own title was last set (an older event never undoes a newer name)
+    var titleAt = Date.distantPast // Master 1.90: when the chat's own title was last set (an older event never undoes a newer name)
     var cwd = ""
     var state = OrbState.done
     var preNeed = OrbState.working
@@ -717,7 +717,7 @@ struct OrbBook {
       if let live, !live.sessionId.isEmpty, row.agent == live.agent, row.sessionId == live.sessionId,
          row.orcaId.isEmpty || row.orcaId == live.orcaId {
         if !live.orcaId.isEmpty { row.orcaId = live.orcaId }
-        if let t = OrbitFeedCore.trusted(live.orcaTitle, agent: live.agent) { row.title = t }   // PS 1.90: never a generic Orca title over a real name
+        if let t = OrbitFeedCore.trusted(live.orcaTitle, agent: live.agent) { row.title = t }   // Master 1.90: never a generic Orca title over a real name
         if row.paneKey.isEmpty { row.paneKey = live.paneKey }
         if row.orcaKind.isEmpty { row.orcaKind = live.orcaKind }
       }
@@ -833,7 +833,7 @@ struct OrbBook {
     if activeId == r.id { activeId = nil }
     recs.remove(at: i)
   }
-  /// A chat seen again after PS started: a row in History for it decides whether it is still put away.
+  /// A chat seen again after Master started: a row in History for it decides whether it is still put away.
   private mutating func meetHistory(_ i: Int, newTurn: Bool, at: Date) {
     guard recs[i].paneOrca.isEmpty, let h = hist.first(where: { $0.id == recs[i].id }) else { return }
     if (newTurn && at > h.closedAt) || at.timeIntervalSince(h.closedAt) > 1.5 && recs[i].state == .working { hist.removeAll { $0.id == h.id }; return }
@@ -907,7 +907,7 @@ struct OrbBook {
       migrate("orca:\(oid)", to: id)
       if !pane.isEmpty { recs[i].paneOrca = pane }
     }
-    // PS 1.90 (the developer: a pill said only "Claude chat"): the chat's own title belongs to its provider session. Another session
+    // Master 1.90 (the developer: a pill said only "Claude chat"): the chat's own title belongs to its provider session. Another session
     // on the same record (a new Codex session in one Orca chat) starts with none; an event with no title (the hook sends one
     // only when the provider gives it) never blanks a known name; an older event never undoes a newer one (a late drop).
     if !recs[i].sessionId.isEmpty && recs[i].sessionId != d.id { recs[i].customTitle = ""; recs[i].titleAt = .distantPast }
@@ -1146,7 +1146,7 @@ struct OrbitInstaller {
   static let codexKept = "# PS kept your own notify here, it still runs: "
   enum Outcome: Equatable { case done, nothing, refused(String) }
 
-  /// The script, its inbox and its per chat files, written fresh every time (a newer PS may have a newer script).
+  /// The script, its inbox and its per chat files, written fresh every time (a newer Master may have a newer script).
   func ensureScript() throws {
     for d in [p.dir, p.inbox, p.sessions] {
       try fm.createDirectory(at: d, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -1163,13 +1163,13 @@ struct OrbitInstaller {
   // Claude Code
 
   private func entry() -> [String: Any] { ["type": "command", "command": p.claudeCommand, "timeout": 5, "async": true] }
-  /// The containers PS itself made in Claude Code's settings (`hooks`, and event lists in it), so Off takes out only
+  /// The containers Master itself made in Claude Code's settings (`hooks`, and event lists in it), so Off takes out only
   /// those when they are empty again; one that was there before, even an empty one, stays exactly as it was (Gate 2).
-  /// Kept beside the script (orbit/made.json), by the settings file's path. Only what still holds a line of PS's counts.
+  /// Kept beside the script (orbit/made.json), by the settings file's path. Only what still holds a line of Master's counts.
   struct Made: Equatable {
     var hooks = false, events: Set<String> = []
     func keep(_ ev: String?) -> Bool { ev.map { !events.contains($0) } ?? !hooks }
-    /// What is still PS's: a container that holds none of PS's lines any more is the person's now.
+    /// What is still Master's: a container that holds none of Master's lines any more is the person's now.
     func live(_ o: [String: Any]) -> Made {
       let h = o["hooks"] as? [String: Any] ?? [:]
       let mine = Set(h.keys.filter { ev in (h[ev] as? [Any] ?? []).contains { item in
@@ -1191,7 +1191,7 @@ struct OrbitInstaller {
     try? Data(AiDoneCore.render(all).utf8).write(to: madeFile, options: .atomic)
   }
 
-  /// The settings with PS's lines for exactly these events (every older line of PS's taken out first).
+  /// The settings with Master's lines for exactly these events (every older line of Master's taken out first).
   static func wanted(_ o: [String: Any], events: [String], entry: [String: Any], made: Made? = nil) -> [String: Any] {
     var out = AiDoneCore.removing(o, marker: OrbitFeedCore.marker, keepEmpty: made.map { m in { m.keep($0) } })
     var hooks = out["hooks"] as? [String: Any] ?? [:]
@@ -1199,8 +1199,8 @@ struct OrbitInstaller {
     out["hooks"] = hooks
     return out
   }
-  /// PS's lines are already exactly right: one on each wanted event, as PS writes it, and none anywhere else. Then
-  /// nothing is written, even when another tool's line now sits after PS's (no churn at every launch).
+  /// Master's lines are already exactly right: one on each wanted event, as Master writes it, and none anywhere else. Then
+  /// nothing is written, even when another tool's line now sits after Master's (no churn at every launch).
   static func exact(_ o: [String: Any], events: [String], entry: [String: Any]) -> Bool {
     let hooks = o["hooks"] as? [String: Any] ?? [:]
     for (ev, v) in hooks {
@@ -1215,8 +1215,8 @@ struct OrbitInstaller {
     }
     return events.allSatisfy { hooks[$0] != nil }
   }
-  /// The settings text with PS's lines for `events`, every other byte as it was (OrbJSONText), and the containers PS
-  /// made for them. nil (Gate 2): the text edit cannot be made or would not give exactly `want`; PS then leaves the
+  /// The settings text with Master's lines for `events`, every other byte as it was (OrbJSONText), and the containers Master
+  /// made for them. nil (Gate 2): the text edit cannot be made or would not give exactly `want`; Master then leaves the
   /// file alone (it is never written whole any more).
   static func addingText(_ text: String, events: [String], command: String, want: [String: Any], made: Made = Made()) -> (text: String, made: Made)? {
     let blank = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty   // no file yet (or an empty one): OrbJSONText.adding starts it
@@ -1228,7 +1228,7 @@ struct OrbitInstaller {
     let present = Set(had?.keys.map { $0 } ?? [])
     return (out, Made(hooks: made.hooks || had == nil, events: made.events.intersection(present).union(events.filter { !present.contains($0) })))
   }
-  /// The settings text with exactly PS's lines taken out, every other byte as it was. nil: no safe text edit.
+  /// The settings text with exactly Master's lines taken out, every other byte as it was. nil: no safe text edit.
   static func removingText(_ text: String, want: [String: Any], made: Made = Made()) -> String? {
     guard let out = OrbJSONText.removing(text, marker: OrbitFeedCore.marker, made: made), let back = AiDoneCore.parseObject(out),
           NSDictionary(dictionary: back).isEqual(to: want) else { return nil }
@@ -1239,40 +1239,40 @@ struct OrbitInstaller {
     return AiDoneCore.hasOurs(o, .grouped(event: "Stop", matcher: nil, entry: [:]), marker: OrbitFeedCore.marker)
   }
   /// On (and after an update): the lines are there for every event, nothing else in the file is touched. The file is
-  /// read once; when it changed before PS writes, or the edit cannot keep every other byte, it is left alone (Gate 2).
+  /// read once; when it changed before Master writes, or the edit cannot keep every other byte, it is left alone (Gate 2).
   func installClaude(interrupt: Bool) -> Outcome {
     guard claudeFound else { return .nothing }
     let text = ai.read(p.claudeSettings)
-    if text == nil && fm.fileExists(atPath: p.claudeSettings.path) { return .refused("Vogel could not read \(ai.display(p.claudeSettings)), so it left it alone.") }
-    guard let o = AiDoneCore.parseObject(text) else { return .refused("Vogel could not read \(ai.display(p.claudeSettings)), so it left it alone.") }
+    if text == nil && fm.fileExists(atPath: p.claudeSettings.path) { return .refused("Master could not read \(ai.display(p.claudeSettings)), so it left it alone.") }
+    guard let o = AiDoneCore.parseObject(text) else { return .refused("Master could not read \(ai.display(p.claudeSettings)), so it left it alone.") }
     let events = OrbitFeedCore.claudeEvents + (interrupt ? [OrbitFeedCore.interruptEvent] : [])
     let m = made(p.claudeSettings).live(o)
     let out = OrbitInstaller.wanted(o, events: events, entry: entry(), made: m)
     if NSDictionary(dictionary: out).isEqual(to: o) || OrbitInstaller.exact(o, events: events, entry: entry()) { return .done }
-    guard let edit = OrbitInstaller.addingText(text ?? "", events: events, command: p.claudeCommand, want: out, made: m) else { return .refused("Vogel could not change Claude Code's settings. Nothing was changed.") }
+    guard let edit = OrbitInstaller.addingText(text ?? "", events: events, command: p.claudeCommand, want: out, made: m) else { return .refused("Master could not change Claude Code's settings. Nothing was changed.") }
     do { try ai.write(edit.text, to: p.claudeSettings, ifStill: text); setMade(p.claudeSettings, edit.made); return .done }
-    catch { return .refused("Vogel could not change Claude Code's settings. Nothing was changed.") }
+    catch { return .refused("Master could not change Claude Code's settings. Nothing was changed.") }
   }
   func uninstallClaude() -> Outcome {
     guard let text = ai.read(p.claudeSettings) else {
-      return fm.fileExists(atPath: p.claudeSettings.path) ? .refused("Vogel could not read \(ai.display(p.claudeSettings)), so it left it alone.") : .nothing
+      return fm.fileExists(atPath: p.claudeSettings.path) ? .refused("Master could not read \(ai.display(p.claudeSettings)), so it left it alone.") : .nothing
     }
-    guard let o = AiDoneCore.parseObject(text) else { return .refused("Vogel could not read \(ai.display(p.claudeSettings)), so it left it alone.") }
+    guard let o = AiDoneCore.parseObject(text) else { return .refused("Master could not read \(ai.display(p.claudeSettings)), so it left it alone.") }
     let m = made(p.claudeSettings).live(o)
     let out = AiDoneCore.removing(o, marker: OrbitFeedCore.marker, keepEmpty: { m.keep($0) })
     if NSDictionary(dictionary: out).isEqual(to: o) { setMade(p.claudeSettings, Made()); return .nothing }
     if ai.created(p.claudeSettings) && out.isEmpty && ai.realFile(p.claudeSettings) == p.claudeSettings {
-      guard ai.read(p.claudeSettings) == text else { return .refused("Vogel could not change Claude Code's settings. Nothing was changed.") }
+      guard ai.read(p.claudeSettings) == text else { return .refused("Master could not change Claude Code's settings. Nothing was changed.") }
       try? fm.removeItem(at: p.claudeSettings); ai.setCreated(p.claudeSettings, false); setMade(p.claudeSettings, Made()); ai.tidy(); return .done
     }
-    guard let edit = OrbitInstaller.removingText(text, want: out, made: m) else { return .refused("Vogel could not change Claude Code's settings. Nothing was changed.") }
+    guard let edit = OrbitInstaller.removingText(text, want: out, made: m) else { return .refused("Master could not change Claude Code's settings. Nothing was changed.") }
     do { try ai.write(edit, to: p.claudeSettings, ifStill: text); setMade(p.claudeSettings, Made()); return .done }
-    catch { return .refused("Vogel could not change Claude Code's settings. Nothing was changed.") }
+    catch { return .refused("Master could not change Claude Code's settings. Nothing was changed.") }
   }
 
   // Codex: the top level notify in config.toml, chained
 
-  /// A one line TOML array of strings ("a", 'b'), or nil when it is anything else (PS then leaves the line alone).
+  /// A one line TOML array of strings ("a", 'b'), or nil when it is anything else (Master then leaves the line alone).
   static func tomlStrings(_ value: String) -> [String]? {
     var s = Substring(value.trimmingCharacters(in: .whitespaces))
     guard s.hasPrefix("["), let close = s.lastIndex(of: "]") else { return nil }
@@ -1314,7 +1314,7 @@ struct OrbitInstaller {
   enum CodexNotify: Equatable { case none, ours, theirs(line: Int, args: [String]), unreadable }
   /// The top level `notify` of a config.toml, read as TOML (Gate 2): every spelling of the key counts ("notify",
   /// 'notify', notify), a line inside a multi line string never does. A file that is not valid TOML, a notify that is a
-  /// table, or one over several lines is unreadable, and PS leaves the file alone.
+  /// table, or one over several lines is unreadable, and Master leaves the file alone.
   static func codexNotify(_ toml: String) -> CodexNotify {
     guard let doc = Toml.parse(toml) else { return .unreadable }
     guard let v = doc.root["notify"] else { return .none }
@@ -1330,7 +1330,7 @@ struct OrbitInstaller {
   func codexLine(chaining args: [String]) -> String {
     "notify = [" + (["/bin/sh", p.hook.path, "codex-notify"] + args).map(AiDoneCore.tomlString).joined(separator: ", ") + "]"
   }
-  /// PS's lines that lost their notify (someone took the line out): they go, so PS can start clean.
+  /// Master's lines that lost their notify (someone took the line out): they go, so Master can start clean.
   static func withoutOrphans(_ toml: String) -> String {
     var lines = toml.components(separatedBy: "\n")
     var i = 0
@@ -1345,9 +1345,9 @@ struct OrbitInstaller {
     }
     return lines.joined(separator: "\n")
   }
-  /// The config with PS's notify: in place of the person's own (kept in a comment and still run), else at the top.
-  /// nil: nothing to do, or nothing PS may write. Gate 2: the whole proposed file is read as TOML first and must hold
-  /// exactly what the old one held, with only the top level notify changed to PS's; else the file is left alone.
+  /// The config with Master's notify: in place of the person's own (kept in a comment and still run), else at the top.
+  /// nil: nothing to do, or nothing Master may write. Gate 2: the whole proposed file is read as TOML first and must hold
+  /// exactly what the old one held, with only the top level notify changed to Master's; else the file is left alone.
   func codexAdding(_ toml: String) -> String? {
     guard Toml.parse(toml) != nil else { return nil }
     let clean = OrbitInstaller.withoutOrphans(toml)
@@ -1358,7 +1358,7 @@ struct OrbitInstaller {
       out = clean; notify = OrbitInstaller.notifyValue(toml)
     case .none:
       let head = OrbitInstaller.codexComment + "\n" + codexLine(chaining: []) + "\n"
-      out = clean.isEmpty ? head : head + "\n" + clean   // always PS's own blank line, so Off never takes one of theirs
+      out = clean.isEmpty ? head : head + "\n" + clean   // always Master's own blank line, so Off never takes one of theirs
       notify = .arr(["/bin/sh", p.hook.path, "codex-notify"].map { .str($0) })
     case .theirs(let n, let args):
       var lines = clean.components(separatedBy: "\n")
@@ -1369,10 +1369,10 @@ struct OrbitInstaller {
     }
     return Toml.sameBut(toml, out, notify: notify) ? out : nil
   }
-  /// The config with exactly PS's lines taken out and the person's own notify back as it was. nil (Gate 2): the result
+  /// The config with exactly Master's lines taken out and the person's own notify back as it was. nil (Gate 2): the result
   /// would not read as TOML holding exactly the old file with the person's own notify back (or none); left alone.
   static func codexRemoving(_ toml: String) -> String? {
-    if !toml.contains(OrbitFeedCore.marker) && !toml.contains(codexComment) { return toml }   // nothing of PS's: nothing to read
+    if !toml.contains(OrbitFeedCore.marker) && !toml.contains(codexComment) { return toml }   // nothing of Master's: nothing to read
     guard Toml.parse(toml) != nil else { return nil }
     let clean = withoutOrphans(toml)
     var lines = clean.components(separatedBy: "\n")
@@ -1381,31 +1381,31 @@ struct OrbitInstaller {
     }
     var from = i, own: String?
     // Gate 2 r2 (fable 1): a CRLF file's lines end in a carriage return here. It is set aside to read the kept line and
-    // to know PS's own lines, and the kept line goes back with it, so the file comes back byte for byte.
+    // to know Master's own lines, and the kept line goes back with it, so the file comes back byte for byte.
     if from > 0, lines[from - 1].hasPrefix(codexKept) { own = String(lines[from - 1].dropFirst(codexKept.count)); from -= 1 }
     if from > 0, AiDoneCore.withoutCR(lines[from - 1]) == codexComment { from -= 1 }
-    // Gate 2 r3 (astra 5): no kept line (another editor dropped the comments, or moved PS's line away from them). The
-    // person's command is still in PS's own line, after "codex-notify": it goes back as their notify. When PS's line is
-    // not in the shape PS writes, the command cannot be told apart, so the working chain is left alone (refused).
+    // Gate 2 r3 (astra 5): no kept line (another editor dropped the comments, or moved Master's line away from them). The
+    // person's command is still in Master's own line, after "codex-notify": it goes back as their notify. When Master's line is
+    // not in the shape Master writes, the command cannot be told apart, so the working chain is left alone (refused).
     if own == nil {
       guard case .arr(let items)? = notifyValue(clean) else { return nil }
       let words = items.compactMap { v -> String? in if case .str(let s) = v { return s }; return nil }
       guard words.count == items.count, let theirs = chained(words) else { return nil }
       if !theirs.isEmpty {
         let near = from > 0 ? lines[from - 1] : (i + 1 < lines.count ? lines[i + 1] : "")
-        let cr = lines[i].hasSuffix("\r") || near.hasSuffix("\r")   // PS writes its lines without one; theirs had the file's
+        let cr = lines[i].hasSuffix("\r") || near.hasSuffix("\r")   // Master writes its lines without one; theirs had the file's
         own = "notify = [" + theirs.map(AiDoneCore.tomlString).joined(separator: ", ") + "]" + (cr ? "\r" : "")
       }
     }
     lines.replaceSubrange(from...i, with: own.map { [$0] } ?? [])
-    if own == nil && from == 0 && lines.first.map(AiDoneCore.withoutCR) == "" && lines.count > 1 { lines.removeFirst() }   // the blank line PS put after its two
+    if own == nil && from == 0 && lines.first.map(AiDoneCore.withoutCR) == "" && lines.count > 1 { lines.removeFirst() }   // the blank line Master put after its two
     let out = lines.joined(separator: "\n")
     let back: Toml.Value? = own.flatMap { notifyValue(AiDoneCore.withoutCR($0)) }
-    if own != nil && back == nil { return nil }   // the kept line is not a notify any more: PS cannot tell what to put back
+    if own != nil && back == nil { return nil }   // the kept line is not a notify any more: Master cannot tell what to put back
     return Toml.sameBut(toml, out, notify: back) ? out : nil
   }
-  /// The person's command in PS's notify, the words after "codex-notify" ([] when PS chained nothing). nil when the
-  /// line is not exactly the shape codexLine writes (/bin/sh, PS's script, codex-notify, then words without PS's).
+  /// The person's command in Master's notify, the words after "codex-notify" ([] when Master chained nothing). nil when the
+  /// line is not exactly the shape codexLine writes (/bin/sh, Master's script, codex-notify, then words without Master's).
   static func chained(_ words: [String]) -> [String]? {
     guard words.count >= 3, words[0] == "/bin/sh", words[1].hasSuffix(OrbitFeedCore.marker), words[2] == "codex-notify" else { return nil }
     let rest = Array(words[3...])
@@ -1415,29 +1415,29 @@ struct OrbitInstaller {
   func installCodex() -> Outcome {
     guard codexFound else { return .nothing }
     let was = ai.read(p.codexConfig)
-    if was == nil && fm.fileExists(atPath: p.codexConfig.path) { return .refused("Vogel could not read the notify line in \(ai.display(p.codexConfig)), so it left it alone.") }
+    if was == nil && fm.fileExists(atPath: p.codexConfig.path) { return .refused("Master could not read the notify line in \(ai.display(p.codexConfig)), so it left it alone.") }
     let toml = was ?? ""
-    guard let out = codexAdding(toml) else { return OrbitInstaller.codexNotify(toml) == .ours ? .done : .refused("Vogel could not read the notify line in \(ai.display(p.codexConfig)), so it left it alone.") }
-    do { try ai.write(out, to: p.codexConfig, ifStill: was); return OrbitInstaller.codexNotify(out) == .ours ? .done : .refused("Vogel could not read the notify line in \(ai.display(p.codexConfig)), so it left it alone.") }
-    catch { return .refused("Vogel could not change Codex's settings. Nothing was changed.") }
+    guard let out = codexAdding(toml) else { return OrbitInstaller.codexNotify(toml) == .ours ? .done : .refused("Master could not read the notify line in \(ai.display(p.codexConfig)), so it left it alone.") }
+    do { try ai.write(out, to: p.codexConfig, ifStill: was); return OrbitInstaller.codexNotify(out) == .ours ? .done : .refused("Master could not read the notify line in \(ai.display(p.codexConfig)), so it left it alone.") }
+    catch { return .refused("Master could not change Codex's settings. Nothing was changed.") }
   }
   func uninstallCodex() -> Outcome {
     guard let toml = ai.read(p.codexConfig) else {
-      return fm.fileExists(atPath: p.codexConfig.path) ? .refused("Vogel could not change Codex's settings. Nothing was changed.") : .nothing
+      return fm.fileExists(atPath: p.codexConfig.path) ? .refused("Master could not change Codex's settings. Nothing was changed.") : .nothing
     }
-    guard let out = OrbitInstaller.codexRemoving(toml) else { return .refused("Vogel could not change Codex's settings. Nothing was changed.") }
+    guard let out = OrbitInstaller.codexRemoving(toml) else { return .refused("Master could not change Codex's settings. Nothing was changed.") }
     if out == toml { return .nothing }
     if ai.created(p.codexConfig) && out.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && ai.realFile(p.codexConfig) == p.codexConfig {
-      guard ai.read(p.codexConfig) == toml else { return .refused("Vogel could not change Codex's settings. Nothing was changed.") }
+      guard ai.read(p.codexConfig) == toml else { return .refused("Master could not change Codex's settings. Nothing was changed.") }
       try? fm.removeItem(at: p.codexConfig); ai.setCreated(p.codexConfig, false); ai.tidy(); return .done
     }
     do { try ai.write(out, to: p.codexConfig, ifStill: toml); return .done }
-    catch { return .refused("Vogel could not change Codex's settings. Nothing was changed.") }
+    catch { return .refused("Master could not change Codex's settings. Nothing was changed.") }
   }
 
   /// Off: the script, its inbox and its per chat files go. History stays (it is the person's list of closed chats).
   /// Gate 2 r2 (fable 1): the script stays while an Off was refused or a settings file still runs it (or cannot be
-  /// read), because a Codex notify of the person's that PS chained runs through it. Its inbox and per chat files still
+  /// read), because a Codex notify of the person's that Master chained runs through it. Its inbox and per chat files still
   /// go, so nothing is noted while Off. The next launch with the orb Off tries Off again (OrbitFeed.start).
   func removeScript(after outcomes: [Outcome] = []) {
     OrbitOrcaPlugin.remove(p)
@@ -1461,12 +1461,12 @@ struct OrbitInstaller {
 
 // MARK: - Claude Code's settings edited as text (1.88 orbfix, the developer: Off leaves every other line byte for byte)
 
-/// Adds and takes out the Dynamic Orb's hook lines in a JSON settings file AS TEXT, so every byte PS did not add stays
-/// exactly as the person (or Claude Code) wrote it: their indentation, key order, spacing and escapes. PS's own lines
+/// Adds and takes out the Dynamic Orb's hook lines in a JSON settings file AS TEXT, so every byte Master did not add stays
+/// exactly as the person (or Claude Code) wrote it: their indentation, key order, spacing and escapes. Master's own lines
 /// are written in the file's own style (indent, `": "` or `" : "`, one line or pretty), as whole lines of their own in
-/// front of a list's first item. Taking out is the exact inverse of adding: PS's lines go together with the comma and
-/// line break PS put after them, so On then Off
-/// gives the file back byte for byte, also when the person edited other lines in between. A container PS's line was
+/// front of a list's first item. Taking out is the exact inverse of adding: Master's lines go together with the comma and
+/// line break Master put after them, so On then Off
+/// gives the file back byte for byte, also when the person edited other lines in between. A container Master's line was
 /// the only thing in (an event list, `hooks`) goes as a whole, as AiDoneCore.removing does.
 /// Every result is checked against the structural answer (AiDoneCore.adding / removing) by the caller.
 enum OrbJSONText {
@@ -1478,7 +1478,7 @@ enum OrbJSONText {
     var isObject: Bool { if case .object = kind { return true }; return false }
     var isArray: Bool { if case .array = kind { return true }; return false }
     var string: String? { if case .string(let s) = kind { return s }; return nil }
-    /// The one member of that name (nil when there is none or more than one: PS then leaves the file alone).
+    /// The one member of that name (nil when there is none or more than one: Master then leaves the file alone).
     func member(_ k: String) -> Int? { let i = keys.indices.filter { keys[$0] == k }; return i.count == 1 ? i[0] : nil }
     func hasDuplicate(_ k: String) -> Bool { keys.filter { $0 == k }.count > 1 }
     /// Where child j starts in the text: its key for an object member, itself for an array item.
@@ -1577,7 +1577,7 @@ enum OrbJSONText {
     return p.i == b.count ? v : nil
   }
 
-  /// How the file writes itself, so PS's lines look like the rest.
+  /// How the file writes itself, so Master's lines look like the rest.
   struct Style { var compact: Bool; var unit: String; var colon: String }
   static func style(_ b: [UInt8], _ root: Node) -> Style {
     let inner = Array(b[root.start..<root.end])
@@ -1612,7 +1612,7 @@ enum OrbJSONText {
     }
     return o + "\""
   }
-  /// PS's hook group, `{"hooks": [ {type, command, timeout, async} ]}`, at indentation 0 in the file's style.
+  /// Master's hook group, `{"hooks": [ {type, command, timeout, async} ]}`, at indentation 0 in the file's style.
   static func group(command: String, timeout: Int, style s: Style) -> String {
     let pairs = [("type", quote("command")), ("command", quote(command)), ("timeout", String(timeout)), ("async", "true")]
     if s.compact { return "{" + quote("hooks") + s.colon + "[{" + pairs.map { quote($0.0) + s.colon + $0.1 }.joined(separator: ",") + "}]}" }
@@ -1630,11 +1630,11 @@ enum OrbJSONText {
     return String(decoding: b[s..<e], as: UTF8.self)
   }
   /// `text` (written at indentation 0) put in FRONT of the first child of container `c`, spaced as the file spaces
-  /// that child. So PS adds whole lines of its own and never changes one of the person's lines (appending would have
+  /// that child. So Master adds whole lines of its own and never changes one of the person's lines (appending would have
   /// to add a comma to the line before). Claude Code runs every hook of an event side by side, so the place in the list
-  /// changes nothing about when PS's line runs.
-  /// Into an empty container PS's text goes in front of the spacing that is already inside it, which stays byte for
-  /// byte (Gate 2), so taking PS's text out again gives the container back exactly (see `cleared`). A container PS
+  /// changes nothing about when Master's line runs.
+  /// Into an empty container Master's text goes in front of the spacing that is already inside it, which stays byte for
+  /// byte (Gate 2), so taking Master's text out again gives the container back exactly (see `cleared`). A container Master
   /// makes itself is made as `[\n]` or `{\n}`, so its lines come out as before.
   static func inserting(_ b: [UInt8], into c: Node, _ text: String, style s: Style) -> [UInt8] {
     if c.children.isEmpty {
@@ -1671,7 +1671,7 @@ enum OrbJSONText {
   }
 
   /// The byte range that empties container `c` of all its children and keeps the spacing after the last one (what
-  /// was inside it before PS put its text in front): the inverse of `inserting` into an empty container.
+  /// was inside it before Master put its text in front): the inverse of `inserting` into an empty container.
   static func cleared(_ c: Node) -> Range<Int> { (c.start + 1)..<(c.children.last?.end ?? (c.start + 1)) }
 
   static func isOurs(_ n: Node, marker: String) -> Bool {
@@ -1679,9 +1679,9 @@ enum OrbJSONText {
     return n.children[j].string?.contains(marker) == true
   }
 
-  /// The text with every hook line carrying `marker` taken out (only those). nil: not one JSON object, or a shape PS
+  /// The text with every hook line carrying `marker` taken out (only those). nil: not one JSON object, or a shape Master
   /// cannot edit safely (a key twice); the caller then leaves the file alone. `made` (Gate 2): an event list or `hooks`
-  /// that PS's lines leave empty goes only when PS made it; one that was there before stays, with its own spacing.
+  /// that Master's lines leave empty goes only when Master made it; one that was there before stays, with its own spacing.
   /// nil: every container left empty goes (before Gate 2).
   static func removing(_ text: String, marker: String, made: OrbitInstaller.Made? = nil) -> String? {
     let b = Array(text.utf8)
@@ -1720,8 +1720,8 @@ enum OrbJSONText {
     return String(decoding: out, as: UTF8.self)
   }
 
-  /// The text (with none of PS's lines in it) with one PS group at the front of each event's list. A missing `hooks`
-  /// or event list is added at the front of its object. nil: a shape PS cannot edit safely.
+  /// The text (with none of Master's lines in it) with one Master group at the front of each event's list. A missing `hooks`
+  /// or event list is added at the front of its object. nil: a shape Master cannot edit safely.
   static func adding(_ text: String, events: [String], command: String, timeout: Int) -> String? {
     var b = Array((text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "{\n}\n" : text).utf8)
     guard let first = parse(b), first.isObject else { return nil }
@@ -1755,7 +1755,7 @@ enum OrbJSONText {
 /// window of the CLI app (macOS Terminal) in the chat's own folder, running `claude --resume <id>` or `codex resume <id>`.
 /// Only on a click. Safety: the command is built from a session id checked against a strict character set and a folder
 /// path in single quotes, and from nothing else, so nothing can be put into the shell through either.
-/// When it cannot start (the chat is gone, its folder or session file is gone, the tool is not installed, PS may not
+/// When it cannot start (the chat is gone, its folder or session file is gone, the tool is not installed, Master may not
 /// control the CLI app, the window did not start), the island opens a card that says why, with the chat's own local facts.
 /// Everything here is read from local files only; nothing leaves the Mac.
 enum OrbLaunch {
@@ -1771,7 +1771,7 @@ enum OrbLaunch {
     s.hasPrefix("/") && s.count <= 1024 && !s.unicodeScalars.contains { $0 != "\t" && (CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0)) }
   }
   /// The exact command the CLI app runs (and "Copy launch command" copies): `cd '<folder>' && claude --resume <id>`.
-  /// nil: not a tool PS can resume, or an id that is not one a tool gave.
+  /// nil: not a tool Master can resume, or an id that is not one a tool gave.
   static func command(agent: String, sessionId: String, cwd: String) -> String? {
     guard validId(sessionId) else { return nil }
     let run: String
@@ -1785,9 +1785,9 @@ enum OrbLaunch {
     /// The short plain reason on the card.
     var reason: String {
       switch self {
-      case .notFound: return "Vogel cannot find this chat any more."
-      case .noSession: return "Vogel has no session id for this chat, so it cannot start it again."
-      case .stillRunning: return "It is still running, so Vogel will not start it twice. Open it where it runs."
+      case .notFound: return "Master cannot find this chat any more."
+      case .noSession: return "Master has no session id for this chat, so it cannot start it again."
+      case .stillRunning: return "It is still running, so Master will not start it twice. Open it where it runs."
       case .cliMissing(let tool): return "\(tool) is not installed on this Mac."
       case .folderMissing: return "Its folder is not on this Mac any more."
       case .sessionMissing: return "Its session file is gone, so it cannot be resumed."
@@ -1900,16 +1900,16 @@ enum OrbLaunch {
 
 // MARK: - the Orca plugin route (the developer's Q11, 1.88 orbfix): prepared, OFF until the developer approves its access list
 
-/// A small Orca plugin that tells PS the moment an Orca chat changes state, so PS asks Orca's own list at once (today PS
-/// waits for Orca's state file to change). It writes one EMPTY file into PS's inbox per change: no title, no state, no
-/// prompt, nothing of the chat. PS then does what it does already (`orca agent list`).
+/// A small Orca plugin that tells Master the moment an Orca chat changes state, so Master asks Orca's own list at once (today Master
+/// waits for Orca's state file to change). It writes one EMPTY file into Master's inbox per change: no title, no state, no
+/// prompt, nothing of the chat. Master then does what it does already (`orca agent list`).
 ///
-/// OFF: no code path turns it on. It runs only when ALL of these are true, and PS itself does none of them:
+/// OFF: no code path turns it on. It runs only when ALL of these are true, and Master itself does none of them:
 /// 1. The developer has approved the access list below (Gate 1).
-/// 2. The key `orbit.orcaPlugin` in PS's defaults (domain com.cincee.ps) holds exactly `approvalToken`. Nothing in PS
+/// 2. The key `orbit.orcaPlugin` in Master's defaults (domain com.cincee.ps) holds exactly `approvalToken`. Nothing in Master
 ///    writes that key; it is set by hand: `defaults write com.cincee.ps orbit.orcaPlugin "approved: agent:read"`.
 ///    A different access list gives a different token, so an old yes never covers new access.
-/// 3. The Dynamic Orb is on. PS then writes the plugin's two files to ~/Library/PS/orbit/orca-plugin (only then).
+/// 3. The Dynamic Orb is on. Master then writes the plugin's two files to ~/Library/PS/orbit/orca-plugin (only then).
 /// 4. In Orca: Settings, Plugins, "Turn on plugins", then the folder loaded and its fingerprint approved by the developer in
 ///    Orca's own prompt (`orca plugin dev load ~/Library/PS/orbit/orca-plugin`, then `--approve <fingerprint>`).
 /// Until then a `.poke` file that turns up in the inbox is thrown away unread.
@@ -1950,7 +1950,7 @@ enum OrbitOrcaPlugin {
 
     """
   }
-  /// The worker: one empty file per change into PS's inbox, nothing else.
+  /// The worker: one empty file per change into Master's inbox, nothing else.
   static func worker(inbox: String) -> String {
     let quoted = "'" + inbox.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'") + "'"
     return """
@@ -2179,7 +2179,7 @@ enum OrbitSearchCore {
     return out.sorted { $0.modified > $1.modified }
   }
 
-  /// Orca's own history, from `orca search --json` (Orca's index; nothing is read from its files by PS).
+  /// Orca's own history, from `orca search --json` (Orca's index; nothing is read from its files by Master).
   static func parseOrcaSearch(_ data: Data, query: String) -> [Found] {
     guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], o["ok"] as? Bool == true,
           let r = o["result"] as? [String: Any], let hits = r["hits"] as? [[String: Any]] else { return [] }

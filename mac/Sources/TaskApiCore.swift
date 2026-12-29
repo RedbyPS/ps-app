@@ -1,4 +1,4 @@
-// The Task API (the developer's friend: "api so that my claude code can add tasks into the ps app"), the rules on the Mac's
+// The Task API (the developer's friend: "api so that my claude code can add tasks into the Master app"), the rules on the Mac's
 // side. Pure: no sockets, no Keychain, no windows, so tests/taskapi-test.sh runs every check on its own.
 // - parse: one HTTP/1.1 request with a 16 KB head and a 64 KB JSON body (larger only for private CRM PDF uploads).
 // - gate: what keeps everyone but an app on this Mac with the key out:
@@ -24,8 +24,8 @@ enum TaskApiCore {
   // "gym" (V1.57): read and change the gym reminder's times (GET and PATCH /v1/gym). Off unless switched on; it can never say Yes.
   // "settings" (V1.57): GET and PATCH /v1/settings (Invert swipe). Off unless switched on.
   // "message" (V1.58): POST /v1/island/message, a message from the AI on the island (AiMessageCard.swift). Off unless switched on.
-  // "goals" (PS 1.72): the goals Timeline (GET, POST, PATCH and DELETE /v1/goals; the rules are in the page). Off unless switched on.
-  // "focus" (PS 1.74): GET and PUT /v1/focus, the task being worked on (the one the island shows). Off unless switched on.
+  // "goals" (Master 1.72): the goals Timeline (GET, POST, PATCH and DELETE /v1/goals; the rules are in the page). Off unless switched on.
+  // "focus" (Master 1.74): GET and PUT /v1/focus, the task being worked on (the one the island shows). Off unless switched on.
   static let scopeIds = ["inbox", "lists", "goals", "crm", "rename", "read", "add", "edit", "done", "delete", "remind", "focus", "sentry", "gym", "settings", "message"]
   static let scopeDefaults: [String: Bool] = ["inbox": true, "lists": false, "goals": false, "crm": false, "rename": false, "read": true, "add": true, "edit": false, "done": false, "delete": false, "remind": false, "focus": false, "sentry": false, "gym": false, "settings": false, "message": false]
   /// Known switches only; a missing one takes its default.
@@ -134,7 +134,7 @@ enum TaskApiCore {
       && UUID(uuidString: String(parts[3])) != nil && parts[4] == "documents"
   }
 
-  // MARK: the checks before anything reaches PS
+  // MARK: the checks before anything reaches Master
   enum Gate: Equatable { case pass, reject(Int, String, String) }
   static func hostOK(_ host: String?, port: UInt16) -> Bool {
     guard let h = host?.lowercased() else { return false }
@@ -155,9 +155,9 @@ enum TaskApiCore {
     if !hostOK(r.headers["host"], port: port) { return .reject(403, "bad_host", "The Host must be 127.0.0.1 or localhost.") }
     if !methods.contains(r.method) { return .reject(405, "method_not_allowed", "Use GET, POST, PATCH, PUT or DELETE.") }
     guard let key, let sent = sentKey(r), !sent.isEmpty else {
-      return .reject(401, "unauthorized", "Send the key: Authorization: Bearer <key>. It is in PS, Settings, AI task API.")
+      return .reject(401, "unauthorized", "Send the key: Authorization: Bearer <key>. It is in Master, Settings, AI task API.")
     }
-    if !sameKey(sent, key) { return .reject(401, "unauthorized", "That key is not right. Copy it again from PS, Settings, AI task API (it may have been changed).") }
+    if !sameKey(sent, key) { return .reject(401, "unauthorized", "That key is not right. Copy it again from Master, Settings, AI task API (it may have been changed).") }
     return .pass
   }
   /// The body as JSON (empty: null). nil with an error when it is not JSON.
@@ -212,7 +212,7 @@ enum TaskApiCore {
     d.append(json)
     return d
   }
-  /// How long PS may take to answer, seconds. Starting Sentry mode runs the AI button's own checks first (the restart
+  /// How long Master may take to answer, seconds. Starting Sentry mode runs the AI button's own checks first (the restart
   /// helper, up to 10 s, and the lid keep awake, up to 12 s, at once) and then waits for the Mac to engage (8 s).
   /// There is no route that stops Sentry mode: the API can only start it (web core/taskapi.ts).
   static func answerWait(_ r: Request) -> Double {
@@ -230,7 +230,7 @@ enum TaskApiCore {
     let s = (msg["status"] as? Int) ?? 500
     let status = (200...599).contains(s) ? s : 500
     let body = msg["body"] ?? NSNull()
-    let json = (JSONSerialization.isValidJSONObject(body) ? try? JSONSerialization.data(withJSONObject: body, options: []) : nil) ?? errorJSON("internal", "PS could not answer.")
+    let json = (JSONSerialization.isValidJSONObject(body) ? try? JSONSerialization.data(withJSONObject: body, options: []) : nil) ?? errorJSON("internal", "Master could not answer.")
     return (id, status, json)
   }
   /// The Copy for AI text with the key in it (the page only ever has the slot).
@@ -240,6 +240,6 @@ enum TaskApiCore {
   }
   /// One log line: never a body, never a query (it can hold words), never a key.
   static func logLine(_ what: String, _ status: Int, ms: Int) -> String {
-    "PS task api: \(String(what.prefix(90))) \(status) \(ms) ms"
+    "Master task api: \(String(what.prefix(90))) \(status) \(ms) ms"
   }
 }

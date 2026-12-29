@@ -21,8 +21,8 @@ import { resetDayOf, resetMinOf } from "./resetday.ts";
 //   show:  "rank"     the squad sees only the order (1st, 2nd, ...); each person sees their own exact amount
 //          "exact"    everyone sees everyone's amounts, with bars
 // Both are read on the main page when the Leaderboard is built, so the Tab list never even receives another
-// person's amount in "rank". (Each member's PS still opens the sealed amounts to work out the order: see the
-// report. Hiding them from the members' own PS too would need bands instead of amounts.)
+// person's amount in "rank". (Each member's Master still opens the sealed amounts to work out the order: see the
+// report. Hiding them from the members' own Master too would need bands instead of amounts.)
 // =====================================================================================================================
 export const BOARD_RULES: { money: "revenue" | "profit"; show: "rank" | "exact"; currency: string } = {
   money: "revenue",
@@ -225,7 +225,7 @@ export interface BoardView {
   mine: { tz: string; on: boolean; months: { month: string; label: string; amount: number | null; skipped: boolean }[] };
   due: { month: string; label: string } | null;   // V1.43: the month that just ended, not added yet (the entry and the dot)
   loaded: boolean;
-  past?: PastMonth[];                     // PS 1.64 Past boards (core/squadpast.ts), newest first; none until the owner adds them
+  past?: PastMonth[];                     // Master 1.64 Past boards (core/squadpast.ts), newest first; none until the owner adds them
 }
 import type { PastMonth } from "./squadpast.ts";
 export interface HeldCard { kind: BoardKind; card: BoardCard; at: string }

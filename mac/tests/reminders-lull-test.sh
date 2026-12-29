@@ -1,7 +1,7 @@
 #!/bin/bash
-# Unit tests for PS 1.90: the Annoying reminders wait while a Lullaby sleep keeps PS alerts quiet, and come up when it ends
+# Unit tests for Master 1.90: the Annoying reminders wait while a Lullaby sleep keeps Master alerts quiet, and come up when it ends
 # (Sources/RemMath.swift wants and chkQuiet), plus source reads of the real wiring (Reminders.check, DND, LullSystem, main.swift).
-# Pure values and fictional fixtures: no window, no sound, PS never started, nothing of the developer's read or written.
+# Pure values and fictional fixtures: no window, no sound, Master never started, nothing of the developer's read or written.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT

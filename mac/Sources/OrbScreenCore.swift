@@ -1,14 +1,14 @@
 import Foundation
 import CoreGraphics
 
-// PS 1.90: the developer saw the Dynamic Orb disappear on a screen switch. Which kind of switch is not known, so every path the
+// Master 1.90: the developer saw the Dynamic Orb disappear on a screen switch. Which kind of switch is not known, so every path the
 // code has for one is covered: a desktop change, a full screen app, another display. Pure values, no windows:
 // tests/orb-rejoin-test.sh checks it on any Mac.
 //
 // What the code did (Orbit.swift before 1.90), read from the code:
 //  - A desktop change (and going into or out of a full screen app, which is a desktop change too) placed the orb again,
 //    and the panel was ordered in only when it was not visible (`!isVisible`). macOS can leave a panel that joins every
-//    desktop visible but off the desktop in front (the island's own bug, PS 1.71, IslandRejoinCore.swift). Nothing in
+//    desktop visible but off the desktop in front (the island's own bug, Master 1.71, IslandRejoinCore.swift). Nothing in
 //    that path ordered such a panel in again (setting its frame does not), and the display link (OrbTicker) stops once
 //    everything rests, so nothing looked again by itself; only hiding the panel and showing it again would order it in.
 //  - A display added, removed or rearranged: the panel's frame was set again only when its rectangle on the screen
@@ -37,7 +37,7 @@ enum OrbScreenCore {
 
   /// The panel's frame must be set again: what is drawn changed (`rect` against `placed`), the screen it was placed on
   /// changed (the same rectangle on another screen is another place), or it is ordered out.
-  /// Before PS 1.90 this was `rect != placed || !visible`, which kept a stale frame after a display change.
+  /// Before Master 1.90 this was `rect != placed || !visible`, which kept a stale frame after a display change.
   static func needsFrame<R: Equatable>(rect: R, placed: R?, screen: CGRect, placedOn: CGRect?, visible: Bool) -> Bool {
     rect != placed || screen != placedOn || !visible
   }

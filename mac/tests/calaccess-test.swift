@@ -1,4 +1,4 @@
-// Offline test for Sources/CalAccessCore.swift (PS 1.72, Jan: "Calendar access is off" while it was on). Plain numbers for
+// Offline test for Sources/CalAccessCore.swift (Master 1.72, Jan: "Calendar access is off" while it was on). Plain numbers for
 // EKAuthorizationStatus (0 not decided, 1 restricted, 2 denied, 3 full access / authorized, 4 add only). No EventKit, no
 // app, no permission prompt.
 //   bash tests/calaccess-test.sh
@@ -15,7 +15,7 @@ check("full-reads", decide(3, false) == D.read && decide(3, true) == D.read)
 for raw in [1, 2, 4] {
   check("off-\(raw)", decide(raw, false) == D.off && decide(raw, true) == D.off && CalAccessCore.reply(D.off) == "denied")
 }
-// Jan's case: not decided (a new signature or a privacy reset) is never "off", even after PS asked once before.
+// Jan's case: not decided (a new signature or a privacy reset) is never "off", even after Master asked once before.
 check("undecided-quiet", decide(0, false) == D.notAsked && CalAccessCore.reply(D.notAsked) == "ask")
 check("undecided-click-asks", decide(0, true) == D.askMacOS && CalAccessCore.reply(D.askMacOS) == nil)
 // A status a newer macOS adds: never "off", and never a read that could empty the meetings.

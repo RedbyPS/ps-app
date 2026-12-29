@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// PS 1.87 the island morphing into a centred card and bouncing back (the developer, 9 Dec 2026: "Make the island itself morph smoothly from
+// Master 1.87 the island morphing into a centred card and bouncing back (the developer, 9 Dec 2026: "Make the island itself morph smoothly from
 // its place into a polished centred card, no separate black box, no jump or flicker", and "Dismissing plays a polished bounce
 // animation back into the island with a matching sound effect"). Used by the progress check-in (IslandProgress.swift) and the
 // bedtime check-in (BedCheck.swift). The numbers are IslandCheckInCore.swift (tested); this draws them.
@@ -15,7 +15,7 @@ import SwiftUI
 //
 // Never over 1Password or Signal: nothing opens while either is in front, and the card goes at once when one comes to the front
 // (Protected.front). It never takes the keyboard, except the bedtime check-in's yes box after the person clicked "I know what I'm
-// doing" (a panel that does not activate PS). Mission Control: the stage ignores the mouse except over the card, and once closed
+// doing" (a panel that does not activate Master). Mission Control: the stage ignores the mouse except over the card, and once closed
 // it is ordered out and tucked to 1x1 (ScreenGuard), so no invisible window is ever left covering the screen.
 
 final class CheckInPanel: NSPanel {
@@ -106,7 +106,7 @@ final class IslandCheckIn {
   private var monitors: [Any] = []
   private var onEsc: () -> Void = {}
   private var onDouble: () -> Void = {}
-  /// PS 1.91, the Sleep chooser only: its owner hears when the stage never reached the screen and was taken down
+  /// Master 1.91, the Sleep chooser only: its owner hears when the stage never reached the screen and was taken down
   /// (StageWatchCore). Every other card passes no hook and is never watched.
   private var onLost: (() -> Void)?
   private var watch = StageWatchCore()
@@ -160,9 +160,9 @@ final class IslandCheckIn {
    * Opens a card out of the island. False when it cannot now (1Password or Signal in front, already open, or the island is not on
    * screen and `standIn` is false). `standIn`: with the island not on screen, it grows from a small pill at the top centre.
    * `esc` and `double`: what Escape and a double click anywhere do (the bedtime check-in passes its own rules).
-   * `place`: PS 1.90, where the card goes given the island's rectangle and its screen (a timeline reminder sits just under the
+   * `place`: Master 1.90, where the card goes given the island's rectangle and its screen (a timeline reminder sits just under the
    * island); nil is the middle of the screen as before.
-   * `lost`: PS 1.91, the Sleep chooser only (kind lull): the stage never reached the desktop in front and was taken down
+   * `lost`: Master 1.91, the Sleep chooser only (kind lull): the stage never reached the desktop in front and was taken down
    * (StageWatchCore), so the owner forgets its chooser and a fresh press opens a new one. nil (every other card): not watched.
    */
   @discardableResult
@@ -197,7 +197,7 @@ final class IslandCheckIn {
     }
     placeStage(w)
     w.orderFrontRegardless()
-    psLog("PS island check-in: \(kind.rawValue) card out\(calm ? " (calm)" : "")\(now == nil ? " (stand-in island)" : "")")
+    masterLog("Master island check-in: \(kind.rawValue) card out\(calm ? " (calm)" : "")\(now == nil ? " (stand-in island)" : "")")
     // The next turn, once the stage has drawn the island's shape exactly over the island: the cross fade and the spring start
     // together, so the island lifts off its spot as one piece.
     DispatchQueue.main.async { [weak self] in
@@ -326,7 +326,7 @@ final class IslandCheckIn {
     }
     if let l = NSEvent.addLocalMonitorForEvents(matching: [.keyDown], handler: { e in if !Protected.front { key(e) }; return e }) { monitors.append(l) }   // never swallowed
     // Escape in any app closes only the progress check-in; the bedtime card hears Escape only in its own yes box.
-    // PS 1.88: 1Password or Signal in front is checked here first, before the key is looked at or kept for later.
+    // Master 1.88: 1Password or Signal in front is checked here first, before the key is looked at or kept for later.
     if let g = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
       guard !Protected.front, e.keyCode == 53 else { return }
       DispatchQueue.main.async { if let k = self?.kind, CheckInCore.closesOnEsc(k) { key(e) } }
@@ -340,7 +340,7 @@ final class IslandCheckIn {
     watchCheck?.cancel(); watchCheck = nil
   }
 
-  // ---------- PS 1.91: the stage really on screen (StageWatchCore) ----------
+  // ---------- Master 1.91: the stage really on screen (StageWatchCore) ----------
   /// The Sleep chooser is out with its lost hook: the only card the watch looks at.
   private var watched: Bool { isOpen && kind == .lull && onLost != nil }
   /** Looks at the Sleep chooser's stage now: a few property reads, never blocking. Also when Sleep is pressed again while the
@@ -357,7 +357,7 @@ final class IslandCheckIn {
                            noShow: PrivateHold.shared.on)
     }) else { return }
     let d = watch.step(i, why: why)
-    d.logs.forEach { psLog($0) }
+    d.logs.forEach { masterLog($0) }
     switch d.action {
     case .none, .wait: break
     case .rejoin: rejoinStage(w)
@@ -381,7 +381,7 @@ final class IslandCheckIn {
     w.orderFrontRegardless()
   }
   /** A new window for the same stage (as Island.rebuildPanel: putting the same window back never mends a window macOS has
-   *  stopped keeping on every desktop). Same model, place, level and mouse rule; it never becomes key, PS never activates. */
+   *  stopped keeping on every desktop). Same model, place, level and mouse rule; it never becomes key, Master never activates. */
   private func rebuildStage() {
     guard let old = win, !test else { return }
     let mouse = old.ignoresMouseEvents

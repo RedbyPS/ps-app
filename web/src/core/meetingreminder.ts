@@ -102,7 +102,7 @@ export function occurrenceId(e: Pick<CalEvent, "id">, start: number): string {
 }
 
 /** Source order is newest first. Compare equivalent date stamps across copies without changing hide keys.
- *  PS 1.88 Lullaby (D3): `skip`, the meeting keys answered "okay to miss" on the open sleep (core/lullaby.ts skipNow),
+ *  Master 1.88 Lullaby (D3): `skip`, the meeting keys answered "okay to miss" on the open sleep (core/lullaby.ts skipNow),
  *  drop out like hidden ones while that sleep is open. */
 export function reminderEvents(events: readonly CalEvent[], st: Pick<Settings, "meetHidden" | "calChoices" | "meetingTitleKeywords">, now: number, skip?: ReadonlySet<string>): ReminderEvent[] {
   const hidden = hiddenKeys(st.meetHidden);
@@ -138,7 +138,7 @@ export function reminderAudio(st: ReminderFields) { return st.meetAlerts?.sSoon 
 export function reminderPlan(account: string | null, events: ReminderEvent[], st: ReminderFields, device: "mac" | "phone" | "web", now: number, autoOpen: boolean, alarmsAllowed = true) {
   const enabled = !!account && reminderOn(st) && alarmsAllowed;
   const privateMode = st.privateMode === true;
-  // PS 1.88 Lullaby: meeting reminders follow the meetings deadline (back at the wake time; the skip list is already out).
+  // Master 1.88 Lullaby: meeting reminders follow the meetings deadline (back at the wake time; the skip list is already out).
   const alertMuted = dndMutes(st.dnd, "meetings", now, device, "meetings");
   const soundMuted = dndMutes(st.dnd, "sounds", now, device, "meetings");
   const sound = reminderAudio(st) && !st.tmMuted;
@@ -151,7 +151,7 @@ export function reminderPlan(account: string | null, events: ReminderEvent[], st
   };
 }
 export type MeetingReminderPlan = ReturnType<typeof reminderPlan>;
-/** PS 1.88 Lullaby, Gate 2 round 2 (Astra 6): the plan the GrapheneOS phone keeps natively. During a sleep (quietUntil, the
+/** Master 1.88 Lullaby, Gate 2 round 2 (Astra 6): the plan the GrapheneOS phone keeps natively. During a sleep (quietUntil, the
  *  meetings deadline: the wake time) it keeps the non skipped future schedule as it will be at the wake time, so the phone
  *  can still ring a meeting at or after it with its web layer closed; the phone applies the cutoff when it delivers
  *  (ps-gos MeetingClock quietEdge). The person's own Do Not Disturb counts as it will be at the wake time. No sleep: the

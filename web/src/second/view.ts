@@ -5,24 +5,24 @@
 import type { Doc } from "../core/model";
 import { CHUNK, isDone, isOnline, monthKey, WAITING_MAX, type IdxBody, type IdxEntry, type Machine, type DevBody, type Env, type FileBody, type JobBody, type JobState, type JobStatusBody, type MsgBody, type Peer, type Role, type StatBody, type AckBody, type PairBody } from "../core/second.ts";
 
-/** chip: eg "Apple M4"; chosen: the developer picked the role (false while it is the chip's starting role). Both from PS V1.25.
+/** chip: eg "Apple M4"; chosen: the developer picked the role (false while it is the chip's starting role). Both from Master V1.25.
  *  okid: the id of this Mac's outsourcing keys (v1.3), so a new key is announced at once. */
 export interface NativeInfo { device: string; name: string; model?: string; pub: string; role: Role; chip?: string; chosen?: boolean; app?: string; okid?: string }
-/** An outsourced job as PS knows it after opening its sealed records (v1.3). Titles and reports live only in memory. */
+/** An outsourced job as Master knows it after opening its sealed records (v1.3). Titles and reports live only in memory. */
 export interface OJobInfo { job: string; title: string; state: JobState | "sent"; step?: string; reason?: string; summary?: string; suite: string; at: number;
   startedAt?: number; endedAt?: number; mine: boolean; report?: string; folder?: string }
-/** PS could not start Second Computer on this Mac (no device key): what the other Mac is told. */
+/** Master could not start Second Computer on this Mac (no device key): what the other Mac is told. */
 /** here: what this Mac's own panel says (V1.31), retried: the developer's Allow was already tried, allowing: the read is running. */
 export interface OffInfo { why: string; name: string; model?: string; chip?: string; app?: string; here?: string; retried?: boolean; allowing?: boolean }
 export interface Progress { id: string; name: string; size: number; done: number; total: number; dir: "up" | "down"; error?: string }
-/** A file PS staged to send (drag and drop, protocol v1.2): ps-mac SecondOutbox's manifest. `target.kind`
+/** A file Master staged to send (drag and drop, protocol v1.2): ps-mac SecondOutbox's manifest. `target.kind`
  *  "files": to the other Mac (into its shared folder when root is set); "msg": attached to the note being written
  *  (held until it is sent); "get": a shared file the other Mac asked for. */
 export interface OutItem {
   id: string; name: string; size: number; sha256: string; mime?: string; pack?: "zip"; m?: number; at: number; hold?: boolean; retried?: boolean;
   target: { kind: "files" | "msg" | "get"; root?: string; dir?: string; get?: string; to?: string };
 }
-/** What the main window knows beyond the records: this Mac (from PS), who it trusts, transfers in flight. */
+/** What the main window knows beyond the records: this Mac (from Master), who it trusts, transfers in flight. */
 export interface SecondLocal {
   native: boolean;
   me: NativeInfo | null;
@@ -30,15 +30,15 @@ export interface SecondLocal {
   verified: string[];        // record ids whose signature checked out here
   progress: Progress[];
   projects: { name: string; path: string }[];
-  pairing: string | null;    // device id while PS's pairing alert is up
+  pairing: string | null;    // device id while Master's pairing alert is up
   waitingSince: number | null;   // secondary: when "Waiting for your primary" began (pair alerts only then)
   note: string | null;       // the last plain message for the developer ("Sent", "Too big: ...")
   previewGets?: string[];    // requests asked as previews (their files stay out of the Files list)
-  seeks?: string[];          // this Mac's own "looking for my other Mac" records still open (from PS, V1.26)
+  seeks?: string[];          // this Mac's own "looking for my other Mac" records still open (from Master, V1.26)
   off?: OffInfo | null;      // Second Computer is off on this Mac, and why
   outbox?: OutItem[];        // staged files waiting to go (v1.2)
-  ojobs?: OJobInfo[];        // outsourced jobs (v1.3), from PS
-  caps?: string[];           // what this Mac's PS can do with files (v1.2: outbox, stream, pack, drop)
+  ojobs?: OJobInfo[];        // outsourced jobs (v1.3), from Master
+  caps?: string[];           // what this Mac's Master can do with files (v1.2: outbox, stream, pack, drop)
 }
 export const EMPTY_LOCAL: SecondLocal = { native: false, me: null, trusted: [], verified: [], progress: [], projects: [], pairing: null, waitingSince: null, note: null };
 
@@ -49,9 +49,9 @@ export function parseEnv<T>(env: unknown): T | null {
 }
 
 export interface DeviceRow { device: string; name: string; model?: string; chip?: string; app?: string; off?: string; role: Role; pub: string; at: number; trusted: boolean; me: boolean; paired: boolean;
-  /** Trusted by PS but no signed hello from it in the vault (a Mac still on a page older than V1.27 says none). */
+  /** Trusted by Master but no signed hello from it in the vault (a Mac still on a page older than V1.27 says none). */
   silent?: boolean;
-  /** v1.2: it lands files as they stream (up to 1 GB) and unpacks folders; both its PS and its page must say so. */
+  /** v1.2: it lands files as they stream (up to 1 GB) and unpacks folders; both its Master and its page must say so. */
   stream?: boolean; pack?: boolean;
   /** v1.3: it published outsourcing keys (sealed jobs) and which suite it can open best. */
   outsource?: boolean; xwing?: boolean }
@@ -63,14 +63,14 @@ export interface FileRow { id: string; name: string; size: number; at: number; f
 export interface JobRow { id: string; type: JobBody["type"]; args: Record<string, unknown>; at: number; to: string; state: JobState | "sent"; status: JobStatusBody | null; updated: number;
   /** v1.3: sealed (outsourced from a chat): its suite, the report and where its copy is. */
   sealed?: { suite: string; report?: string; folder?: string } }
-/** The starting role PS picks from the chip (ps-mac Second.startRole): an M1 is the second Mac, an M4 the main one. */
+/** The starting role Master picks from the chip (ps-mac Second.startRole): an M1 is the second Mac, an M4 the main one. */
 export function chipRole(chip?: string): Role | null {
   const c = (chip ?? "").trim();
   const fam = (f: string) => c === f || c.startsWith(f + " ");
   return fam("Apple M1") ? "secondary" : fam("Apple M4") ? "primary" : null;
 }
 
-/** One click pairing needs PS V1.26 on both Macs. */
+/** One click pairing needs Master V1.26 on both Macs. */
 export const ONE_CLICK_APP = 126;
 export const appNum = (v?: string) => { const m = /^(\d+)\.(\d+)/.exec(v ?? ""); return m ? Number(m[1]) * 100 + Number(m[2]) : 0; };
 /** A "looking for my other Mac" record lasts this long (ps-mac Second.swift freshSeeks). */
@@ -86,10 +86,10 @@ export interface Link { step: LinkStep; other: DeviceRow | null; since: number |
 
 /** Why the other Mac has not connected, in plain words; null when nothing stands in the way. */
 export function blocker(o: DeviceRow | null, now: number): string | null {
-  if (!o) return "Is Vogel V1.26 or newer open and signed in on it? It pairs by itself once it is.";
-  if (o.off) return `${o.name} runs Vogel, but Second Computer is off there: ${o.off}.`;
-  if (appNum(o.app) < ONE_CLICK_APP) return `${o.name} is on ${o.app ? `V${o.app}` : "an older PS app"}. Update Vogel there first: it pairs by itself after.`;
-  if (now - o.at > 10 * 60_000) return `${o.name} has not been on since ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(o.at)}. Open Vogel on it and sign in: it pairs by itself.`;
+  if (!o) return "Is Master V1.26 or newer open and signed in on it? It pairs by itself once it is.";
+  if (o.off) return `${o.name} runs Master, but Second Computer is off there: ${o.off}.`;
+  if (appNum(o.app) < ONE_CLICK_APP) return `${o.name} is on ${o.app ? `V${o.app}` : "an older Master app"}. Update Master there first: it pairs by itself after.`;
+  if (now - o.at > 10 * 60_000) return `${o.name} has not been on since ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(o.at)}. Open Master on it and sign in: it pairs by itself.`;
   return null;
 }
 
@@ -160,9 +160,9 @@ export function secondView(docs: Doc[], local: SecondLocal, now = Date.now()): S
       outsource: !!(b as DevBody & { okeys?: { sign?: string } }).okeys?.sign, xwing: !!(b as DevBody & { okeys?: { xwing?: string } }).okeys?.xwing,
     });
   }
-  // A Mac PS already trusts shows even before its hello arrives (1 Nov 2026: the M4 logged "paired with the other
+  // A Mac Master already trusts shows even before its hello arrives (1 Nov 2026: the M4 logged "paired with the other
   // Mac" while the window still said "Nothing yet", because no hello had ever been signed). Display only: the
-  // trust itself lives in PS.
+  // trust itself lives in Master.
   for (const t of local.trusted) {
     if (devMap.has(t.device) || (t.role !== "primary" && t.role !== "secondary") || t.device === me?.device) continue;
     devMap.set(t.device, { device: t.device, name: String(t.name || (t.role === "primary" ? "Your main Mac" : "Your second Mac")).slice(0, 60), role: t.role, pub: t.pub, at: Number(t.at) || 0, trusted: true, me: false, paired: false, silent: true });
@@ -192,7 +192,7 @@ export function secondView(docs: Doc[], local: SecondLocal, now = Date.now()): S
     if (b.from === statOf && (!stat || b.at > stat.at)) stat = b;
     if (b.from === me?.device && (!myStat || b.at > myStat.at)) myStat = b;
   }
-  // The newest heartbeat per Mac: it is also when that Mac was last on, and which PS it runs.
+  // The newest heartbeat per Mac: it is also when that Mac was last on, and which Master it runs.
   for (const d of of("sstat")) {
     const b = parseEnv<StatBody>((d.data as { env?: unknown }).env);
     const r = b?.t === "stat" ? devMap.get(b.from) : undefined;
@@ -263,7 +263,7 @@ export function secondView(docs: Doc[], local: SecondLocal, now = Date.now()): S
       if (!p.error) waitingBytes += p.size;
     }
   }
-  // Staged by PS and not in the vault yet: queued (a note's attachments wait for the note).
+  // Staged by Master and not in the vault yet: queued (a note's attachments wait for the note).
   const held: OutItem[] = [];
   for (const o of local.outbox ?? []) {
     if (o.hold) { held.push(o); continue; }
@@ -295,7 +295,7 @@ export function secondView(docs: Doc[], local: SecondLocal, now = Date.now()): S
     const st = stMap.get(b.id) ?? null;
     jobs.push({ id: b.id, type: b.type, args: b.args || {}, at: b.at, to: b.to, state: st?.state ?? "sent", status: st, updated: st?.at ?? b.at });
   }
-  // Sealed jobs: only PS can open them; it hands their title, state and report over (local.ojobs).
+  // Sealed jobs: only Master can open them; it hands their title, state and report over (local.ojobs).
   for (const o of local.ojobs ?? []) {
     if (jobs.some((j) => j.id === o.job)) continue;
     const status = { t: "jobst", job: o.job, state: o.state === "sent" ? "accepted" : o.state, reason: o.reason, step: o.step, summary: o.summary, startedAt: o.startedAt, endedAt: o.endedAt,
@@ -308,7 +308,7 @@ export function secondView(docs: Doc[], local: SecondLocal, now = Date.now()): S
   return { me, role, devices, peer, unpaired, phones, stat, myStat, machine: stat?.machine ?? null, online: isOnline(stat, now), shares, msgs, files, jobs, waitingBytes, month: monthUsed, held, others, link };
 }
 
-/** This Mac's own open "looking" records (signed by it, under a day old, still open in PS). */
+/** This Mac's own open "looking" records (signed by it, under a day old, still open in Master). */
 export function mySeeks(spair: Doc[], local: SecondLocal, now: number): PairSeek[] {
   const me = local.me;
   if (!me) return [];

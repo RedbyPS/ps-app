@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for PS 1.60's meeting blob and the taller stand-up island (Sources/IslandBlobCore.swift).
+# Unit tests for Master 1.60's meeting blob and the taller stand-up island (Sources/IslandBlobCore.swift).
 # Pure numbers and NSFont measuring only: no window opens, no sound plays. Safe while someone uses the Mac.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

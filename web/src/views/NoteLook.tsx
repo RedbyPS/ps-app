@@ -2,7 +2,7 @@
 // (Claude chats finished, client emails, lead replies, meetings, other alerts). Each has a live preview of the real
 // card, its colour (As now, presets or your own; the whole card follows the one colour, core/notelook.ts cardTones),
 // sound On or Off and which sound, with a play button beside each. Saved in settings.noteLook through cleanLooks
-// (ps.ts); the Mac's stack repaints at once (src/notelook.ts -> ps-mac Toast.swift). Click only, like every setting.
+// (master.ts); the Mac's stack repaints at once (src/notelook.ts -> ps-mac Toast.swift). Click only, like every setting.
 // Its own classes start with nl (notification look).
 import { useEffect, useState, type CSSProperties } from "react";
 import type { Settings } from "../core/model";

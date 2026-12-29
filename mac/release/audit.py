@@ -1,5 +1,5 @@
 #!/usr/bin/env python3 -I
-"""Public PS audit: proves a build holds nothing of the developer's before anyone else downloads it.
+"""Public Master audit: proves a build holds nothing of the developer's before anyone else downloads it.
 
   python3 -I release/audit.py <PS.app | PS.dmg | *.zip | *.apk | folder> ...
   python3 -I release/audit.py --source <folder>     the open source tree (web scripts/open-source.mjs)
@@ -118,7 +118,7 @@ def files_in(path, work):
                 yield f"{path}!{i.filename}", d
         return
     if low.endswith(".dmg"):
-        mnt = tempfile.mkdtemp(prefix="ps-audit-dmg-")
+        mnt = tempfile.mkdtemp(prefix="master-audit-dmg-")
         subprocess.run(["hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mnt, path], check=True, stdout=subprocess.DEVNULL)
         try:
             for root, dirs, names in os.walk(mnt):
@@ -146,7 +146,7 @@ def main(paths, source=False):
     keys = secrets()
     mine = private_notes()
     found_block, found_review, nfiles = [], {}, 0
-    work = tempfile.mkdtemp(prefix="ps-audit-")
+    work = tempfile.mkdtemp(prefix="master-audit-")
     for top in paths:
         for label, data in files_in(top, work):
             nfiles += 1
@@ -180,7 +180,7 @@ def main(paths, source=False):
             for r in review:
                 for m in r.finditer(t):
                     found_review.setdefault(r.pattern.decode(), []).append((label, t[max(0, m.start() - 60):m.end() + 60].decode("utf-8", "replace").replace("\n", " ")))
-    print(f"PS audit: {nfiles} files looked at in {', '.join(paths)}")
+    print(f"Master audit: {nfiles} files looked at in {', '.join(paths)}")
     if found_block:
         print(f"\nBLOCK ({len(found_block)}): these must go before anyone else gets this build")
         for l, why in found_block[:200]: print(f"  {l}\n      {why[:200]}")

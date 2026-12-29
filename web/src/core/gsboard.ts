@@ -1,4 +1,4 @@
-// G Squad v3 (PS 1.65): the simple Leaderboard, money only. One list, best first, last month at the top.
+// G Squad v3 (Master 1.65): the simple Leaderboard, money only. One list, best first, last month at the top.
 import type { BoardEntry } from "./squadboard.ts";
 
 export interface MoneyRow { member: string; rank: number | null; amount: number | null; state: "ok" | "off" | "none" }

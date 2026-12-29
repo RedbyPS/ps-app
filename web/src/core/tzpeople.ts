@@ -29,7 +29,7 @@ export function cleanTzPerson(v: unknown, at = new Date().toISOString()): TzPers
   return { name, tz, at: when };
 }
 
-// PS: the Tab list holds no keys, so its saves travel to the main page as one of these (ps.ts runs them).
+// Master: the Tab list holds no keys, so its saves travel to the main page as one of these (master.ts runs them).
 export type TzOp = { op: "put"; id: string; data: TzPerson } | { op: "remove"; id: string };
 const okId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9-]{8,64}$/.test(v);
 export function cleanTzOp(v: unknown): TzOp | null {

@@ -1,5 +1,5 @@
 // The warning card for the other Mac's auto reboot (src/rebootwarn.ts shows it): pure, so tests/rebootwarn.test.ts
-// can check every case without a vault or PS.
+// can check every case without a vault or Master.
 import { machineMs, timerOn } from "./second.ts";
 import type { SecondView } from "../second/view";
 

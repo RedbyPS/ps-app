@@ -1,8 +1,8 @@
 // The phone's menu, top left (V1.47). The developer, 10 Nov 2026: "The hamburger navbar on the very top left: I like it, but add more
-// to it: the screen time, the PS rules (which is for some reason at the very top of the screen, like the copy to clipboard
+// to it: the screen time, the Master rules (which is for some reason at the very top of the screen, like the copy to clipboard
 // stuff), the numerology tab and the timelines. All in the hamburger icon to clear it up. On the Plan tab I just want the
 // Meetings menu, and put everything else including Goals and Time zones in the hamburger icon."
-// So everything that sat in the phone's top row (screen time, Morning brief, End your day, which opens the PS rules check
+// So everything that sat in the phone's top row (screen time, Morning brief, End your day, which opens the Master rules check
 // on the developer's account, clear the clipboard, the gear) and every Plan panel but Meetings is an item here. Each item names the
 // real button it taps (`sel`, inside the phone's home): those buttons still render where they always did, hidden, so each
 // screen opens exactly as before. Pure: no React, no DOM (gos/GosLayer.tsx draws it, tests/gos-menu.test.ts checks it).
@@ -23,7 +23,7 @@ export interface MenuItem {
   icon: string;
   /** The real button it taps, inside `.gos-home`. No sel: GosLayer does it itself (Time zones, Goals, G Squad, Settings). */
   sel?: string;
-  /** The developer's account only (Numerology, PS Rules, Morning brief, Campaigns: the developer's own, 5 and 7 Nov 2026). */
+  /** The developer's account only (Numerology, Master Rules, Morning brief, Campaigns: the developer's own, 5 and 7 Nov 2026). */
   red?: true;
   /** Where the old place was, for the report and the tests: every old item stays two taps away or fewer. */
   was: string;
@@ -54,20 +54,20 @@ export const MENU: MenuItem[] = [
     icon: "M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM4 7.5l8 5.5 8-5.5" },
   { id: "gsquad", section: "Tools", label: "G Squad", line: "Your squad, the board and the chat.", was: "Settings, G Squad",
     icon: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4.5-6.5" },
-  { id: "rules", section: "Tools", label: "PS Rules", line: "Your rule book: read and edit your rules.", red: true, was: "Plan and the dock (the dock keeps it)",
+  { id: "rules", section: "Tools", label: "Master Rules", line: "Your rule book: read and edit your rules.", red: true, was: "Plan and the dock (the dock keeps it)",
     icon: "" },
-  { id: "endday", section: "Tools", label: "End your day", line: "The PS rules check, then the list resets.", sel: ".tm-tr [aria-label^='End your day']", was: "top row",
+  { id: "endday", section: "Tools", label: "End your day", line: "The Master rules check, then the list resets.", sel: ".tm-tr [aria-label^='End your day']", was: "top row",
     icon: "M2.5 18h19M6.5 18a5.5 5.5 0 0 1 11 0M8 21.5h8M3.9 13.3l1.7 1M20.1 13.3l-1.7 1M12 2.5v6M9.4 6.3L12 8.9l2.6-2.6" },
   { id: "clipboard", section: "Tools", label: "Clear the clipboard", line: "Empties what you copied, so nothing pastes by mistake.", sel: ".tm-tr [aria-label='Clear the clipboard']", was: "top row",
     icon: "M9 3h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" },
   // V1.56 the phone's own Edit mode (gos/PhoneEditMode.tsx): its hidden button is drawn inside the phone's home.
   { id: "edit", section: "Tools", label: "Edit layout", line: "Move, add and remove panels, pages and the navbar.", sel: ".pm-edit-open", was: "new in V1.56 (holding the navbar opens it too)",
     icon: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" },
-  { id: "settings", section: "", label: "Settings", line: "Search, or pick a group. Same as the Vogel button.", was: "top row gear and the dock (the dock keeps it)",
+  { id: "settings", section: "", label: "Settings", line: "Search, or pick a group. Same as the Master button.", was: "top row gear and the dock (the dock keeps it)",
     icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.8 1.1V21a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-2.8-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.1 14H3a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 3.1V3a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 2.8 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.8H21a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z" },
 ];
 
-/** End your day says what it does for this account: the developer's opens his PS rules check first. */
+/** End your day says what it does for this account: the developer's opens his Master rules check first. */
 export const ENDDAY_LINE_FRIEND = "Files away what you ticked and starts a fresh day.";
 
 /** The menu for this person, in order: the developer only items left out for anyone else, and an item whose real button is not

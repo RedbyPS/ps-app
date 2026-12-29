@@ -1,5 +1,5 @@
 #!/bin/bash
-# The End day card on every desktop and screen (PS 1.90): Sources/DayCardSpaceCore.swift with the island's watchdog
+# The End day card on every desktop and screen (Master 1.90): Sources/DayCardSpaceCore.swift with the island's watchdog
 # (Sources/IslandRejoinCore.swift), and source checks on how DayCardWindow (Sources/DayCountdown.swift) is wired.
 # Pure values and text only: no window opens, nothing is launched, no sound plays, no PS_SELFTEST. Safe while someone uses the Mac.
 set -euo pipefail
@@ -23,7 +23,7 @@ for f in followSpace followSpaceSoon joinAllSpaces rebuildPanel placeAgain watch
   b="$(body "$SRC" "$f")"
   check "$f exists" '[ -n "$b" ]'
   check "$f never answers or closes the card" '! grep -Eq "answer\(|(^|[^.A-Za-z])close\(\)|onAction|want =|answered|closeResponse|m\.card =|m\.open =|standInShown|tryShow|fromPage" <<<"$b"'
-  check "$f never activates PS or takes focus" '! grep -Eq "activate|makeKey|becomeKey|setActivationPolicy|ignoresMouseEvents = true" <<<"$b"'
+  check "$f never activates Master or takes focus" '! grep -Eq "activate|makeKey|becomeKey|setActivationPolicy|ignoresMouseEvents = true" <<<"$b"'
 done
 check "rebuild never in a test copy and only for an open card" 'grep -q "guard let old = win, !test, m.open, closing == nil" <<<"$(body "$SRC" rebuildPanel)"'
 check "rebuild keeps the level and the frame" 'grep -q "p.level = old.level" <<<"$(body "$SRC" rebuildPanel)" && grep -q "p.setFrame(old.frame" <<<"$(body "$SRC" rebuildPanel)"'
@@ -43,21 +43,21 @@ p="$(body "$SRC" makePanel)"
 check "panel non activating, every desktop, above the menu bar" 'grep -q nonactivatingPanel <<<"$p" && grep -q "collectionBehavior = IslandPlace.spaces" <<<"$p" && grep -q "mainMenu.rawValue + 2" <<<"$p"'
 check "panel takes clicks" '! grep -q ignoresMouseEvents <<<"$p"'
 check "levels: only the island level" '[ "$(grep -c "\.level = " "$SRC")" = 3 ]'
-check "nothing here activates PS" '! grep -Eq "NSApp\.activate|makeKeyAndOrderFront|setActivationPolicy|NSApp\.windows" "$SRC"'
+check "nothing here activates Master" '! grep -Eq "NSApp\.activate|makeKeyAndOrderFront|setActivationPolicy|NSApp\.windows" "$SRC"'
 
-# What the card does on a click, Esc, a held card and a close is byte for byte as before (PS 1.89, c82aa29), apart from the
-# PS 1.91 snooze length lines (each marked "PS 1.91" or naming DaySnooze, m.snooze, snoozeInput or the arrow keys), which
+# What the card does on a click, Esc, a held card and a close is byte for byte as before (Master 1.89, c82aa29), apart from the
+# Master 1.91 snooze length lines (each marked "Master 1.91" or naming DaySnooze, m.snooze, snoozeInput or the arrow keys), which
 # strip191 takes out again. The 1.91 lines themselves are checked below.
 strip191() {
-  awk '/PS 1\.91: the snooze button that changes its length/ {skip=1} skip && /^  }$/ {skip=0; next} !skip' \
-    | sed -E -e '/PS 1\.91|DaySnooze|m\.snooze|snoozeInput|DaySnoozeCore\.arrow/d' -e 's/, mins: Int\? = nil//' -e 's/, mins: mins\)/)/' \
-             -e 's/if c\.pick != nil \{ snoozePicker\(\) \} else \{ (.*) \}$/\1/' \
-             -e 's/"Vogel did not confirm the day ended/"PS did not confirm the day ended/'   # the 1.91 Vogel name (336fd04), words only
+  awk '/Master 1\.91: the snooze button that changes its length/ {skip=1} skip && /^  }$/ {skip=0; next} !skip' \
+    | sed -E -e '/Master 1\.91|DaySnooze|m\.snooze|snoozeInput|DaySnoozeCore\.arrow/d' -e 's/, mins: Int\? = nil//' -e 's/, mins: mins\)/)/' \
+             -e 's/if c\.pick != nil \{ snoozePicker\(\) \} else \{ (.*) \}$/\1/'
 }
+today() { perl -pe 's/\bPS\b/Master/g; s/\bpsLog\b/masterLog/g'; }   # old name: the compared 1.89 files say PS, so both sides are read with today's name
 if git -C "$HERE" cat-file -e c82aa29:Sources/DayCountdown.swift 2>/dev/null; then
-  git -C "$HERE" show c82aa29:Sources/DayCountdown.swift > "$OUT/base.swift"
-  git -C "$HERE" show c82aa29:Sources/DayCountdownCore.swift > "$OUT/basecore.swift"
-  # PS 1.91 review: the Esc watch (startEsc, stopEsc) is byte for byte as before, with no strip at all.
+  git -C "$HERE" show c82aa29:Sources/DayCountdown.swift | today > "$OUT/base.swift"
+  git -C "$HERE" show c82aa29:Sources/DayCountdownCore.swift | today > "$OUT/basecore.swift"
+  # Master 1.91 review: the Esc watch (startEsc, stopEsc) is byte for byte as before, with no strip at all.
   for f in startEsc stopEsc; do
     check "$f byte for byte since c82aa29" '[ "$(body "$OUT/base.swift" "$f")" = "$(body "$SRC" "$f")" ] && [ -n "$(body "$SRC" "$f")" ]'
   done
@@ -66,13 +66,13 @@ if git -C "$HERE" cat-file -e c82aa29:Sources/DayCountdown.swift 2>/dev/null; th
   done
   check "DayCardView unchanged since c82aa29 (but for 1.91)" '[ "$(awk "/^struct DayCardView/{on=1} on{print} on&&/^}$/{exit}" "$OUT/base.swift")" = "$(awk "/^struct DayCardView/{on=1} on{print} on&&/^}$/{exit}" "$SRC" | strip191)" ]'
   check "DayCountdownCore unchanged since c82aa29 (but for the 1.91 section and lines)" \
-    '[ "$(cat "$OUT/basecore.swift")" = "$(awk "/^\/\/ ---------- PS 1\.91/{exit} {print}" "$HERE/Sources/DayCountdownCore.swift" | strip191 | sed -e "\$d")" ]'
+    '[ "$(cat "$OUT/basecore.swift")" = "$(awk "/^\/\/ ---------- Master 1\.91/{exit} {print}" "$HERE/Sources/DayCountdownCore.swift" | strip191 | sed -e "\$d")" ]'
 else
   echo "note: c82aa29 not in this repository, the unchanged since checks were skipped"
 fi
 
-# PS 1.91: the snooze length. Scrolling and VoiceOver's adjust only change the length (never answer); Esc still answers "esc" (15).
-# Keys (PS 1.91 review): the only key monitors in this file are the two in startEsc, each reads key code 53 (Esc) and nothing
+# Master 1.91: the snooze length. Scrolling and VoiceOver's adjust only change the length (never answer); Esc still answers "esc" (15).
+# Keys (Master 1.91 review): the only key monitors in this file are the two in startEsc, each reads key code 53 (Esc) and nothing
 # else, both return or drop the event unchanged, and no arrow key code (123 to 126) or keyCode test other than 53 appears.
 check "1.91: the wheel only feeds the snooze input" 'grep -q "onScroll: { e in" "$SRC" && awk "/onScroll: \{ e in/{on=1} on{print} on&&/\}\)/{exit}" "$SRC" | grep -q "snooze(.scroll(" && ! awk "/onScroll: \{ e in/{on=1} on{print} on&&/\}\)/{exit}" "$SRC" | grep -q "answer("'
 check "1.91: the snooze input answers only for a click or Esc" 'grep -q "if let mins = commit { answer(i == .esc ? \"esc\" : \"snooze\", mins: mins) }" <<<"$(body "$SRC" snoozeInput)"'

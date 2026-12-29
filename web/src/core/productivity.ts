@@ -1,5 +1,5 @@
 // The four productivity features (Plan Today, Map time blocks, Resume with Context, Pinned smart views).
-// PS 1.87 (the developer, 9 Dec 2026): out of sight by default. Each has its own On and Off in Settings with a few plain sentences
+// Master 1.87 (the developer, 9 Dec 2026): out of sight by default. Each has its own On and Off in Settings with a few plain sentences
 // (what it does, how to use it, one example). Nothing ever offers them by itself: no What's New preview, no timed
 // rotation, no demo that opens on its own (Settings keeps a "Show me" demo that only opens on a click).
 // Only an explicit On turns a feature on; untouched means Off. A choice made in 1.85 or 1.86 is kept as it is.
@@ -21,9 +21,9 @@ export const PRODUCTIVITY = {
     search: ["conflict", "calendar event", "available slot", "block time"],
     summary: "Reserve time for a task or add an event in Map.",
     what: "Map time blocks lets you put task time and events on the calendar in Map.",
-    how: "Turn it on, then open Map and choose Block task time or Add event. Vogel checks your schedule for overlaps and can suggest a free slot. For an event, Also add to Google Calendar opens a Google form with its title and time, and you finish saving it there.",
-    example: "For example, block 10:00 to 11:30 tomorrow for writing a proposal, and Vogel tells you if it overlaps something already on your schedule.",
-    off: "Hides task blocks and Vogel events and stops overlap suggestions and Google creation from Map. Your routines are still available. Previously saved blocks return if you turn this back on, and anything saved in Google stays there.",
+    how: "Turn it on, then open Map and choose Block task time or Add event. Master checks your schedule for overlaps and can suggest a free slot. For an event, Also add to Google Calendar opens a Google form with its title and time, and you finish saving it there.",
+    example: "For example, block 10:00 to 11:30 tomorrow for writing a proposal, and Master tells you if it overlaps something already on your schedule.",
+    off: "Hides task blocks and Master events and stops overlap suggestions and Google creation from Map. Your routines are still available. Previously saved blocks return if you turn this back on, and anything saved in Google stays there.",
   },
   "resume-context": {
     name: "Resume with Context",
@@ -47,10 +47,10 @@ export const PRODUCTIVITY = {
 
 export type ProductivityFeature = keyof typeof PRODUCTIVITY;
 export type ProductivityChoices = Partial<Record<ProductivityFeature, boolean>>;
-/** PS 1.87: the version that recorded each choice. Missing means the choice came from 1.85 or 1.86 (or none was made). */
+/** Master 1.87: the version that recorded each choice. Missing means the choice came from 1.85 or 1.86 (or none was made). */
 export type ProductivityStamps = Partial<Record<ProductivityFeature, string>>;
 export const PRODUCTIVITY_IDS = Object.keys(PRODUCTIVITY) as ProductivityFeature[];
-/** The stamp every choice from this build writes beside it (settings.productivitySet). PS 1.88 (review finding 11): the stamp
+/** The stamp every choice from this build writes beside it (settings.productivitySet). Master 1.88 (review finding 11): the stamp
  *  also says which value it was written with ("1.88:on", "1.88:off"), so a later change by a 1.86 device (which never writes
  *  a stamp) is seen as the older build's choice. A 1.87 stamp ("1.87") says no value and keeps its 1.87 meaning. */
 export const PRODUCTIVITY_STAMP = "1.88";
@@ -72,7 +72,7 @@ export function productivityOn(settings: Prefs, id: ProductivityFeature): boolea
   return settings?.productivity?.[id] === true;
 }
 
-/** Switched On in 1.85 or 1.86 (no 1.87 stamp): its Tab list button stays where it was, with no Edit mode step. PS 1.88: also
+/** Switched On in 1.85 or 1.86 (no 1.87 stamp): its Tab list button stays where it was, with no Edit mode step. Master 1.88: also
  *  On by a 1.86 device after a 1.88 choice (the stamp says another value), as that device shows the button too. */
 export function legacyPlaced(settings: Prefs, id: ProductivityFeature): boolean {
   if (!productivityOn(settings, id)) return false;
@@ -103,7 +103,7 @@ export function choicePatch(current: Prefs, choice: { id: ProductivityFeature; o
   };
 }
 
-/** PS 1.88 (review finding 5): where there is no Edit mode (the website), Settings offers to add the button itself: the
+/** Master 1.88 (review finding 5): where there is no Edit mode (the website), Settings offers to add the button itself: the
  *  feature is On, it has a Tab list button, and that button is not in the list yet (neither kept from before 1.87 nor added).
  *  Only a click adds it, as Edit, then Add panel does on a Mac (the same synced Tab layout copy). */
 export function placeable(settings: Prefs, id: ProductivityFeature, copies: readonly string[] | undefined): id is keyof typeof PRODUCTIVITY_PIECES {

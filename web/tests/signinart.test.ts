@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types tests/signinart.test.ts
-// PS 1.70, the developer's neon night city picture (the developer, 19 Nov 2026: "implement this as the login screen in the middle of the
-// screen... looking very neat, fancy animations etc."): on every sign in screen of PS (Mac, PS GOS, the iPhone web app),
+// Master 1.70, the developer's neon night city picture (the developer, 19 Nov 2026: "implement this as the login screen in the middle of the
+// screen... looking very neat, fancy animations etc."): on every sign in screen of Master (Mac, Master GOS, the iPhone web app),
 // never on the website's vault sign in, and as the "Neon city" background. Never called Vice City on screen.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -28,18 +28,18 @@ ok("the picture never pushes the Sign in window past the screen", () => {
   assert.equal(artStepDown("small", 700, 800), false);
   assert.equal(artStepDown("none", 2000, 800), false);
   assert.equal(artStepDown("full", 2000, 0), false);
-  const s = src("views/PsSignIn.tsx");
+  const s = src("views/MasterSignIn.tsx");
   assert.match(s, /if \(artStepDown\(artRef\.current, h, avail\)\) \{ setArt\(\(a\) => \(a === "full" \? "small" : "none"\)\); return; \}/);
 });
-ok("every PS sign in screen on the Mac has it; the long forms take the band", () => {
-  const s = src("views/PsSignIn.tsx");
+ok("every Master sign in screen on the Mac has it; the long forms take the band", () => {
+  const s = src("views/MasterSignIn.tsx");
   assert.match(s, /\{art !== "none" && <SignInArt size=\{art\} \/>\}/);
   assert.match(src("views/Lock.tsx"), /art=\{mode === "recover" \? "small" : "full"\}/);
-  assert.match(src("views/PsCreate.tsx"), /art="small"/);
-  assert.match(src("views/LocalFirst.tsx"), /<PsSignInShell title="Turn on sync" art="small">/);
-  assert.doesNotMatch(src("views/PsTouchUnlock.tsx"), /art=/, "the locked screen: the full picture");
+  assert.match(src("views/MasterCreate.tsx"), /art="small"/);
+  assert.match(src("views/LocalFirst.tsx"), /<MasterSignInShell title="Turn on sync" art="small">/);
+  assert.doesNotMatch(src("views/MasterTouchUnlock.tsx"), /art=/, "the locked screen: the full picture");
 });
-ok("the phone: PS GOS and the iPhone web app; never the website's vault sign in (clients use it)", () => {
+ok("the phone: Master GOS and the iPhone web app; never the website's vault sign in (clients use it)", () => {
   const l = src("views/Lock.tsx");
   assert.match(l, /\{import\.meta\.env\.MODE === "gos" && <SignInArt size=\{mode === "unlock" \? "full" : "small"\} \/>\}/);
   assert.match(l, /<header className="psm-hero psm-in">\s*<SignInArt \/>/);
@@ -85,7 +85,7 @@ ok("Neon city, a background anyone can pick: drawn like a video, faded by the gl
   assert.ok(l.image && l.drawn && l.calm && !l.video && !l.scene);
   assert.equal(bgLayers({ bg: "neon-city", docked: true, hasP1: false, fade: 1, sliding: false, rain: false, stage: NO_STAGE }).image, false, "the docked To-do board never draws one");
   const t = src("views/TaskMap.tsx");
-  assert.match(t, /\{imageBg && bgOn && <img className="tm-bgvideo tm-bgimage" src=\{NEON_CITY\}/);
+  assert.match(t, /\{bgOn && \[\.\.\.\(imageBg \? [\s\S]{0,240}<img key=\{b\.look\} className=\{`tm-bgvideo tm-bgimage\$\{b\.page \? " pf-bg" : ""\}`\}[^>]* src=\{NEON_CITY\}/);
   assert.match(t, /\{isImageBg\(d\.id\) && <img className="tm-bgvideo-sample tm-bgimage" src=\{NEON_CITY_SMALL\}/);
 });
 ok("never called Vice City anywhere on screen (nor in the code)", () => {

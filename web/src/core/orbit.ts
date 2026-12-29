@@ -1,4 +1,4 @@
-// The Dynamic Orb's switch, the pure half (PS 1.88; the Mac's side is ps-mac Sources/OrbitFeed.swift).
+// The Dynamic Orb's switch, the pure half (Master 1.88; the Mac's side is ps-mac Sources/OrbitFeed.swift).
 // The orb itself is drawn by the Mac app. The page only has its On/Off switch in Settings, Mac. The choice is local to
 // that Mac: it lives in the Mac's own preferences (UserDefaults "orbit.prefs"), never in the vault's settings, so it
 // never syncs and no other device sees it. Nothing about a chat ever reaches the page except how many there are.

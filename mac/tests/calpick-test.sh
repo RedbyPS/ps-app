@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for the Mac side of "which calendars PS works with" (Sources/CalPickCore.swift). Temp folder only, no window, no EventKit.
+# Unit tests for the Mac side of "which calendars Master works with" (Sources/CalPickCore.swift). Temp folder only, no window, no EventKit.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

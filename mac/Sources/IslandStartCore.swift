@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// PS 1.74 (the developer, 22 Nov 2026): the Cake boot animation and the Hatch update scene build the island WHERE THE PERSON
+// Master 1.74 (the developer, 22 Nov 2026): the Cake boot animation and the Hatch update scene build the island WHERE THE PERSON
 // PUT IT. Before, they built it at the top centre even when it was moved (top left, a corner, the bottom): at a start the
 // island has no window yet, Island.swift reads the kept spot (island.spot) only when the page first sends the island's
 // state, seconds after the scene starts, so restShape() and hatchSpot() were nil and both scenes fell back to their top

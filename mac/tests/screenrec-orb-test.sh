@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for the recording orb and its panel (Sources/ScreenRecOrbCore.swift, PS 1.90). Pure values, a strict fake recorder, fake
+# Unit tests for the recording orb and its panel (Sources/ScreenRecOrbCore.swift, Master 1.90). Pure values, a strict fake recorder, fake
 # capture and permissions: nothing records, no permission is asked, no window opens, no sound plays.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

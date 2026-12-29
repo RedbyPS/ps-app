@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-// Record Audio and Record Video on the island's meeting row and the opened meeting panel (PS 1.90). The pure rules, every word and
+// Record Audio and Record Video on the island's meeting row and the opened meeting panel (Master 1.90). The pure rules, every word and
 // the cards. Nothing here reads macOS, draws, records or asks for a permission: ScreenRecMeeting.swift reads the real values once per
 // click and does what the answer says. Tested in tests/screenrec-meeting-test.sh.
 //
@@ -112,7 +112,7 @@ enum SRMeetingWords {
   static let offTitle = "Recording is off"
   /// The real place: Settings, the "Screen recording" group, the switch "Record sales meetings and client calls" (web
   /// core/settingsindex.ts and core/screenrec.ts SR_WORDS.on).
-  static let offBody = "Turn it on in Vogel Settings, Screen recording, Record sales meetings and client calls. Nothing is recorded until you do."
+  static let offBody = "Turn it on in Master Settings, Screen recording, Record sales meetings and client calls. Nothing is recorded until you do."
   static let openSettings = "Open recording settings"
   static let openPrivacy = "Open System Settings"
   static let ok = "OK"

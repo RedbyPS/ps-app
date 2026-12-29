@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds the shared web app for PS GOS (vite --mode gos in ~/Projects/ps/web) and copies it
-# into the APK's assets. Same code as the website and PS on the Mac.
+# Builds the shared web app for Master GOS (vite --mode gos in ~/Projects/ps/web) and copies it
+# into the APK's assets. Same code as the website and Master on the Mac.
 #   scripts/build-web.sh          the real app (release and normal debug builds)
 #   scripts/build-web.sh --fake   emulator tests: fictional data only, never shipped (release.sh refuses it)
 set -euo pipefail

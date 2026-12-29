@@ -16,18 +16,18 @@ import { gosPost } from "../gos/bridge";
 import { sfx } from "../ui/sfx";
 import { deviceBgOn, deviceShown, thisDevId } from "../devicebgnow";
 import { tilePicks } from "../core/devicebg";
-import { useBgVideos } from "../ps";
+import { useBgVideos } from "../master";
 
-/** A phone: PS GOS, or the iPhone web app (src/mobile/boot.ts sets the flag before any of this loads). */
+/** A phone: Master GOS, or the iPhone web app (src/mobile/boot.ts sets the flag before any of this loads). */
 export const PHONE_BG = import.meta.env.MODE === "gos" || (globalThis as { __psMobile?: unknown }).__psMobile === true;
 export const isBg = (v: string) => bgDesign(v) === v;
 
 /** The background this device shows (the phone's own once it has one). */
-export function shownBg(st: Settings): string | null | undefined {   // PS 1.65: this device's own pick first (core/devicebg.ts), else what it always showed
+export function shownBg(st: Settings): string | null | undefined {   // Master 1.65: this device's own pick first (core/devicebg.ts), else what it always showed
   return deviceShown(st.tmBgDev, isBg, PHONE_BG ? phoneBg(st, isBg) : st.tmBg);
 }
 /** A background picked on this device: saved exactly as before (the shared background, or the phone's own), so phones and
- *  older PS copies that follow it keep following. PS 1.65 (core/devicebg.ts): a device that already has a pick of its own
+ *  older Master copies that follow it keep following. Master 1.65 (core/devicebg.ts): a device that already has a pick of its own
  *  (ticked in Settings, Looks) also moves that pick. Per device picks otherwise come only from the tick list. */
 export function bgPatch(st: Settings, id: string): Partial<Settings> {
   const out: Partial<Settings> = { [bgKey(st, PHONE_BG, isBg)]: id };
@@ -36,7 +36,7 @@ export function bgPatch(st: Settings, id: string): Partial<Settings> {
   return out;
 }
 
-/** One line in the phone's log (PS GOS writes it to its own log file; the iPhone web app has none). */
+/** One line in the phone's log (Master GOS writes it to its own log file; the iPhone web app has none). */
 export function logBg(text: string) { if (import.meta.env.MODE === "gos") gosPost({ type: "log", text: `bg video: ${text}` }); }
 
 // ---------- the crop the list draws (the saved one, or the automatic one) ----------

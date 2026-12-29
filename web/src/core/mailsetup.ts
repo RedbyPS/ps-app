@@ -25,7 +25,7 @@ export const codeFileCommand = (code: string) => `mkdir -p ~/.ps-gmail && printf
 export const enrollSql = (hash: string) => `insert into public.gmail_enroll (code_hash, expires_at) values ('${hash}', now() + interval '1 hour');`;
 /** Step 6: sign in each Gmail account read only. `name` is the part before @gmail.com, `file` your downloaded client file. */
 export const connectCommand = (ref: string) => `node scripts/gmail-connect.mjs --project ${ref} yourname=/path/to/your-client-file.json`;
-/** Instantly (optional): the read only key goes into your own project's Vault, never into PS. */
+/** Instantly (optional): the read only key goes into your own project's Vault, never into Master. */
 export const instantlyKeySql = () => `select vault.create_secret('PASTE_YOUR_INSTANTLY_KEY_HERE', 'instantly_api_key');`;
 export const webhookSecretSql = () => `select decrypted_secret from vault.decrypted_secrets where name = 'instantly_webhook_secret';`;
 export const webhookUrl = (ref: string) => `${functionsUrl(ref)}/instantly-webhook/YOUR_WEBHOOK_SECRET`;
@@ -38,12 +38,12 @@ export function mailSteps(ref: string | null, code: string | null, hash: string 
   const r = ref ?? "YOUR_PROJECT_REF";
   return [
     { n: 1, text: "Connect your own Supabase project in Settings, Sync and account, and sign in as its first owner." },
-    { n: 2, text: "In your Supabase SQL editor, run Vogel's migrations 031 to 037 (Vogel's project setup does this for you), then run this one line.", code: setProjectSql(r) },
+    { n: 2, text: "In your Supabase SQL editor, run Master's migrations 031 to 037 (Master's project setup does this for you), then run this one line.", code: setProjectSql(r) },
     { n: 3, text: "Deploy the four mail functions to your project with the Supabase command line.", code: deployCommand(r) },
     { n: 4, text: "In Google Cloud, make a project, turn on the Gmail API, and make an OAuth client of the type Desktop app, then download its file." },
     { n: 5, text: "Make a one time code, save it on your Mac, and add its hash to your database.", code: code && hash ? `${codeFileCommand(code)}\n${enrollSql(hash)}` : undefined },
     { n: 6, text: "Run the connect script once for each Gmail account, and allow read access on Google's page.", code: connectCommand(r) },
-    { n: 7, text: "To send replies, open Reply from Vogel on your Mac, press Connect and pick the same client file (your Mac keeps that sign in in its Keychain)." },
+    { n: 7, text: "To send replies, open Reply from Master on your Mac, press Connect and pick the same client file (your Mac keeps that sign in in its Keychain)." },
     { n: 8, text: "Optional, for Instantly replies: store a read only Instantly key in your Vault, then point an Instantly webhook at your project.", code: `${instantlyKeySql()}\n${webhookSecretSql()}\n${webhookUrl(r)}` },
   ];
 }

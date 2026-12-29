@@ -8,7 +8,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const home = mkdtempSync(join(tmpdir(), "pswac-"));
+const home = mkdtempSync(join(tmpdir(), "masterwac-"));
 const run = (args: string[], env: Record<string, string>, input = "") => new Promise<{ out: string; code: number | null }>((res) => {
   const p = spawn(process.execPath, ["scripts/whatsapp-connect.mjs", ...args], { env: { ...process.env, HOME: home, ...env } });
   let out = "";

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Builds the two word lists PS's Latin Georgian reader uses (translate/ka-words.txt.gz, translate/en-words.txt.gz).
-They ship inside PS (small, like geo/ip-country.bin); the translation model does not.
+"""Builds the two word lists Master's Latin Georgian reader uses (translate/ka-words.txt.gz, translate/en-words.txt.gz).
+They ship inside Master (small, like geo/ip-country.bin); the translation model does not.
 
 Georgian: word counts from the Leipzig Corpora Collection (https://wortschatz.uni-leipzig.de, CC BY 4.0):
 kat-ge_web_2019_1M (weighted x3, closest to SMS and chat), kat_newscrawl_2016_300K, kat_wikipedia_2021_300K.
@@ -24,7 +24,7 @@ for f in sorted(glob.glob(os.path.join(src, '*', '*-words.txt'))):
             c[p[1]] += w * int(p[2])
 
 def write(path, items):
-    # Sorted by word (code point order, the same order JavaScript sorts Georgian in), so PS loads it without sorting.
+    # Sorted by word (code point order, the same order JavaScript sorts Georgian in), so Master loads it without sorting.
     lines = [chr(33 + min(90, int(round(2 * math.log2(n))))) + word for word, n in sorted(items)]
     with gzip.GzipFile(path, 'wb', mtime=0) as g:
         g.write(('\n'.join(lines) + '\n').encode('utf-8'))

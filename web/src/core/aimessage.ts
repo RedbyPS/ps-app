@@ -14,7 +14,7 @@
 // no message keeps its plain card. Settings picks: AI messages (that), Plain finished cards (messages are not shown), or
 // Off (neither). Text only: every word is shown as plain text, never as HTML. Pure: no React, no DOM.
 //
-// PS 1.74 (Jan, 21 Nov 2026, for his AI coach: "the card then shows a Mark done button that ticks that task with one click"): a
+// Master 1.74 (Jan, 21 Nov 2026, for his AI coach: "the card then shows a Mark done button that ticks that task with one click"): a
 // message may name one task ({"task": "<id>"}). The Task API keeps it only while the "Tick tasks done" switch is on and the
 // task is open and within the AI's reach (core/taskapi.ts); the card then has Mark done (markDoneOk), and one click ticks it.
 import type { AiNotes, AiMsg, ChatDone, Settings, Todo } from "./model";
@@ -125,7 +125,7 @@ export const aiMsgCardId = (m: Pick<AiMsg, "id">) => `c:msg-${m.id}`.slice(0, 40
 export const isAiMsgCard = (id: string) => id.startsWith("c:msg-");
 
 /** What pops up for AI chats right now, by the person's choice: the plain finished cards still to show, and the messages.
- *  fresh: it arrived, or came back from a remind, in the last 3 minutes (so PS chimes and the island pops for it). */
+ *  fresh: it arrived, or came back from a remind, in the last 3 minutes (so Master chimes and the island pops for it). */
 export function aiCardsNow(st: Pick<Settings, "chatDone" | "aiMsgs" | "aiNotes" | "dnd">, now = Date.now()) {
   const mode = aiNotesMode(st.aiNotes);
   const msgs = st.aiMsgs || [];
@@ -138,7 +138,7 @@ export function aiCardsNow(st: Pick<Settings, "chatDone" | "aiMsgs" | "aiNotes" 
   };
 }
 
-// ---------- Mark done (PS 1.74) ----------
+// ---------- Mark done (Master 1.74) ----------
 /** The switches Mark done looks at: the AI task API's on this Mac (core/taskapi.ts cleanScopes). */
 export type MarkDoneScopes = { done: boolean; inbox: boolean; lists: boolean };
 /** May this message's Mark done tick its task right now? Only a task that is still in the list and open. `sc`: the Mac's

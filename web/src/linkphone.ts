@@ -1,4 +1,4 @@
-// PS 1.89 link, the phone app's half (contract-189, Interfaces): the GrapheneOS shell keeps its own live link for
+// Master 1.89 link, the phone app's half (contract-189, Interfaces): the GrapheneOS shell keeps its own live link for
 // notifications while the page sleeps (ps-gos LiveLink.kt). The page asks for its state with "live:get" and the shell
 // answers, and pushes on every change, "live:state" {up, since, lastEventAt, mode}. An older shell never answers: the
 // page's own live channel then decides alone (core/linkwatch.ts).

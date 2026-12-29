@@ -1,6 +1,6 @@
-// PS's one audio queue (after PS 1.71, the freeze of 21 Nov 2026; the why is at the top of AudioQueueCore.swift).
+// Master's one audio queue (after Master 1.71, the freeze of 21 Nov 2026; the why is at the top of AudioQueueCore.swift).
 //
-// The rule: nothing in PS waits on Core Audio on the main thread. Every Core Audio read or change that used to run on
+// The rule: nothing in Master waits on Core Audio on the main thread. Every Core Audio read or change that used to run on
 // the main thread runs here instead, one at a time, and its listeners call in on this queue, never on main. The main
 // thread only ever reads the last known state (under a lock, no Core Audio) and gets news with DispatchQueue.main.async.
 // When the audio server does not answer for `limit` seconds (it hung on 21 Nov while coreaudiod's helpers crashed),
@@ -23,11 +23,11 @@ protocol MicReader: AnyObject {
   func listen(on queue: DispatchQueue, _ changed: @escaping () -> Void)
 }
 
-final class PSAudio {
-  static let shared = PSAudio()
+final class MasterAudio {
+  static let shared = MasterAudio()
   /// The one serial audio queue.
-  let queue = DispatchQueue(label: "PS audio", qos: .userInitiated)
-  private let watchQ = DispatchQueue(label: "PS audio watch", qos: .utility)
+  let queue = DispatchQueue(label: "Master audio", qos: .userInitiated)
+  private let watchQ = DispatchQueue(label: "Master audio watch", qos: .utility)
   private let lock = NSLock()
   private var gate = AudioGate()                // under lock
   private var snap = MicSnapshot()              // under lock: the last known state
@@ -39,7 +39,7 @@ final class PSAudio {
   /// Gets {"type":"mic",...} on the main thread: when the page asked, or when the microphones changed.
   var onMic: ((String) -> Void)?
   var now: () -> Double = { Date().timeIntervalSince1970 }
-  var log: (String) -> Void = { psLog($0) }
+  var log: (String) -> Void = { masterLog($0) }
 
   /// Tests: a shorter watchdog.
   func setLimit(_ s: Double) { lock.lock(); gate.limit = s; lock.unlock() }
@@ -106,6 +106,6 @@ final class PSAudio {
   /// The last known state, any thread, never waits.
   var mic: MicSnapshot { lock.lock(); defer { lock.unlock() }; return snap }
   var micJSON: String { lock.lock(); defer { lock.unlock() }; return MicCore.json(snap) }
-  /// Tests only: wait for the queue (never from the main thread of PS).
+  /// Tests only: wait for the queue (never from the main thread of Master).
   func drainForTest() { queue.sync {} }
 }

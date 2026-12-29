@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types tests/editsounds.test.ts
 // V1.56 Edit overview sounds (core/editsounds.ts, src/ui/sfx.ts editSfx, ps-mac Sources/Sfx.swift): short, soft, our
-// own tones, played only when allowed, and PS's copy has the same names and numbers.
+// own tones, played only when allowed, and Master's copy has the same names and numbers.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -59,11 +59,11 @@ ok("sliding: one soft tick per page passing the middle, never a rattle", () => {
   for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] >= TICK_GAP_MS);
 });
 
-ok("the page asks for them by name (PS plays its own copy), honouring the switch, mute, Do Not Disturb and meetings", () => {
+ok("the page asks for them by name (Master plays its own copy), honouring the switch, mute, Do Not Disturb and meetings", () => {
   const sfx = src("ui/sfx.ts");
   assert.match(sfx, /if \(!editSoundOk\(\{ \.\.\.editCtx, on: editCtx\.on \|\| preview, volume \}\)\) return;\n  if \(viaApp\(name\)\) return;/);
   const tm = src("views/TaskMap.tsx");
-  assert.match(tm, /setEditSoundCtx\(\{ on: editSoundsOn\(st\), dndMutesSounds: dndMutes\(st\.dnd, "sounds", Date\.now\(\), PS \? "mac" : "web"\), meetingNow: meetingNow\(meetReal\) \}\);/);
+  assert.match(tm, /setEditSoundCtx\(\{ on: editSoundsOn\(st\), dndMutesSounds: dndMutes\(st\.dnd, "sounds", Date\.now\(\), MASTER_MAC \? "mac" : "web"\), meetingNow: meetingNow\(meetReal\) \}\);/);
   // Where they play.
   const em = src("views/EditMode.tsx");
   for (const name of EDIT_SOUND_NAMES) assert.match(em, new RegExp(`editSfx\\("${name}"`), name);
@@ -72,7 +72,7 @@ ok("the page asks for them by name (PS plays its own copy), honouring the switch
   assert.match(src("views/SettingsGroups.tsx"), /"edit-sounds": row\(\(\) => <EditSoundsSwitch \/>\)/);
 });
 
-ok("PS's own copy (ps-mac Sources/Sfx.swift) has the same names and numbers, once merged", () => {
+ok("Master's own copy (ps-mac Sources/Sfx.swift) has the same names and numbers, once merged", () => {
   const dir = process.env.PS_MAC ?? `${homedir()}/Projects/ps-mac`;
   const f = `${dir}/Sources/Sfx.swift`;
   if (!existsSync(f) || !readFileSync(f, "utf8").includes('"edit-in"')) { console.log("  (skipped: this ps-mac has no Edit sounds yet; PS_MAC=<ps-mac worktree> checks a branch)"); return; }

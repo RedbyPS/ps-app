@@ -1,10 +1,10 @@
 import AppKit
 import SwiftUI
 
-// PS 1.77 progress check-ins and task timers on screen. The rules, numbers and words are IslandProgressCore.swift (tested);
+// Master 1.77 progress check-ins and task timers on screen. The rules, numbers and words are IslandProgressCore.swift (tested);
 // this draws them.
 //
-// PS 1.87 (the developer, 9 Dec 2026: "Today it is glitchy and a plain black box lands in the middle of the screen"): the check-in is the
+// Master 1.87 (the developer, 9 Dec 2026: "Today it is glitchy and a plain black box lands in the middle of the screen"): the check-in is the
 // island itself morphing into a centred card on the shared stage (IslandCheckIn.swift): one still window, one shape growing from
 // the island's own spot on one spring, so there is no separate black box, no window flying across the screen and no flicker.
 // The card names the task ("You've been working on <task> for 30 minutes"), shows the time left or Time's up when the task has an
@@ -19,7 +19,7 @@ import SwiftUI
 
 // MARK: - the timer looks beside the task
 
-// PS 1.80: the timer and stopwatch beside the task are IslandTimerDock.swift (IslandClockSlot, on the island's far right, with
+// Master 1.80: the timer and stopwatch beside the task are IslandTimerDock.swift (IslandClockSlot, on the island's far right, with
 // 20 designs). Only the Line design stays here, under the task's name, because it belongs to the words.
 
 /** The Line timer design: under the task's name, from full width to nothing (it shrinks to its left end). */
@@ -109,7 +109,7 @@ struct SandFill: Shape {
   }
 }
 
-// MARK: - the card (PS 1.87)
+// MARK: - the card (Master 1.87)
 
 /** What the card says: the sentence with the task's name, the time left line, the history lines, and the one question. */
 struct ProgressCardView: View {
@@ -202,17 +202,17 @@ final class IslandProgress {
   private(set) var isOpen = false
   /// The buzzes already shown or skipped (kept for a restart, so the same check-in never comes twice).
   private var done = Set<String>(UserDefaults.standard.stringArray(forKey: "island.progress.done") ?? [])
-  /// PS 1.80 diagnostics: the last reason a due check-in waited (logged once per change, never a title or an id).
+  /// Master 1.80 diagnostics: the last reason a due check-in waited (logged once per change, never a title or an id).
   private var lastGate: String?
   private var waitingKey: String?
   private let offerKey = "island.progress.askedAt"
 
   /** The page's part of the island state (nil: nothing to count). */
   func update(_ next: ProgressIn?) {
-    if let p, next?.id != p.id || next?.quiet == true || next?.priv == true { hideImmediately() }   // PS 1.80: private mode puts an open card away
-    // PS 1.80 diagnostics: when counting starts, stops or changes task (numbers only, never a title or an id).
+    if let p, next?.id != p.id || next?.quiet == true || next?.priv == true { hideImmediately() }   // Master 1.80: private mode puts an open card away
+    // Master 1.80 diagnostics: when counting starts, stops or changes task (numbers only, never a title or an id).
     if (next == nil) != (p == nil) || next?.id != p?.id {
-      psLog(next.map { "PS island check-in: counting, every \($0.every) min, expected time \($0.est > 0 ? "set" : "none"), \($0.on ? "on" : $0.ask ? "first card due" : "off")\($0.quiet ? ", held by Do Not Disturb" : $0.through && DND.shared.mutes("island") ? ", through Do Not Disturb" : "")\($0.priv ? ", held by private mode" : "")" } ?? "PS island check-in: nothing to count")
+      masterLog(next.map { "Master island check-in: counting, every \($0.every) min, expected time \($0.est > 0 ? "set" : "none"), \($0.on ? "on" : $0.ask ? "first card due" : "off")\($0.quiet ? ", held by Do Not Disturb" : $0.through && DND.shared.mutes("island") ? ", through Do Not Disturb" : "")\($0.priv ? ", held by private mode" : "")" } ?? "Master island check-in: nothing to count")
     }
     p = next
     if next == nil { timer?.invalidate(); timer = nil; return }
@@ -235,14 +235,14 @@ final class IslandProgress {
     guard let p, !isOpen, ProcessInfo.processInfo.environment["PS_SELFTEST"] == nil else { return }
     let now = Date().timeIntervalSince1970
     guard let b = IslandProgressCore.due(p, now: now, done: done) else {
-      if waitingKey != nil { psLog("PS island check-in: skipped, still held \(Int(IslandProgressCore.grace / 60)) min after it was due (\(lastGate ?? "unknown"))") }
+      if waitingKey != nil { masterLog("Master island check-in: skipped, still held \(Int(IslandProgressCore.grace / 60)) min after it was due (\(lastGate ?? "unknown"))") }
       waitingKey = nil; lastGate = nil
       return
     }
     if b.kind == .offer && !IslandProgressCore.askAgain(lastShown: UserDefaults.standard.object(forKey: offerKey) as? Double, now: now) { mark(b.keys); return }
     let gate = IslandProgressCore.blocked(blockNow(p, now: now))
     if waitingKey != b.keys[0] || gate != lastGate {
-      psLog(IslandProgressCore.gateLine(gate, kind: b.kind, late: now - p.since - Double(b.minutes) * 60))
+      masterLog(IslandProgressCore.gateLine(gate, kind: b.kind, late: now - p.since - Double(b.minutes) * 60))
       waitingKey = b.keys[0]; lastGate = gate
     }
     if gate != nil { return }
@@ -264,7 +264,7 @@ final class IslandProgress {
       away: isl.awayNow,
       hidden: isl.shapeOnScreen() == nil,
       meeting: IslandAwayCore.current(st.meets, now: now)?.real == true,
-      priv: p.priv || st.priv,   // PS 1.80: private mode holds check-ins (the page's flag, or the island state's own)
+      priv: p.priv || st.priv,   // Master 1.80: private mode holds check-ins (the page's flag, or the island state's own)
       quiet: IslandProgressCore.dndHolds(p, macMutes: DND.shared.mutes("island")),
       idle: MacState.locked() || isl.progressScreenAsleep,
       takeover: isl.model.timerOn || isl.model.popping != nil || isl.model.dragging || isl.model.editing || BigIslandWindow.shared.isOpen,
@@ -274,10 +274,10 @@ final class IslandProgress {
   func protectedChanged() {
     if Protected.front { hideImmediately() }
     else { check() }
-    BedCheck.shared.protectedChanged()   // PS 1.87: the bedtime check-in on the same stage
-    LullIsland.shared.protectedChanged()   // PS 1.88: the Sleep chooser and the wake card on the same stage
-    RestartNotice.shared.protectedChanged()   // PS 1.89: the restart notice on the same stage (it comes back after)
-    OrbChoice.shared.protectedChanged()   // PS 1.90: the Dynamic Orb's one time choice on the same stage (it comes back after)
+    BedCheck.shared.protectedChanged()   // Master 1.87: the bedtime check-in on the same stage
+    LullIsland.shared.protectedChanged()   // Master 1.88: the Sleep chooser and the wake card on the same stage
+    RestartNotice.shared.protectedChanged()   // Master 1.89: the restart notice on the same stage (it comes back after)
+    OrbChoice.shared.protectedChanged()   // Master 1.90: the Dynamic Orb's one time choice on the same stage (it comes back after)
     IslandCheckIn.shared.protectedChanged()   // and the stage itself, whatever is on it: gone at once
   }
 
@@ -319,7 +319,7 @@ final class IslandProgress {
       mark(b.keys)
     }
     cancelAll()
-    // PS 1.80: let through Do Not Disturb, it comes calmly (no flight), as with Reduce motion.
+    // Master 1.80: let through Do Not Disturb, it comes calmly (no flight), as with Reduce motion.
     let calm = IslandProgressCore.calm(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, through: p.through,
                                        dndOn: DND.shared.mutes("island"))
     let accent = isl.model.st.notchLook.tinted ? isl.model.st.notchLook.accent : Color(red: 0.93, green: 0.31, blue: 0.53)

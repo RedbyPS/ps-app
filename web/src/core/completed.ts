@@ -9,7 +9,7 @@
 // - repeating tasks never go there: they stay in their own section and come back on their next round, as before;
 // - unticking one puts it back where it was: its order, Priority 1 flag and group were never changed by the tick;
 // - Resurrect unticks every task in Completed, Clear sets clearedAt on them (as Reset does); both have Undo.
-// Settings (synced like every setting, cleaned here on read and in ps.ts cleanLooks on write):
+// Settings (synced like every setting, cleaned here on read and in master.ts cleanLooks on write):
 //   tmTickMode  "completed" (default) or "vanish" (the old way: a ticked task just leaves the list)
 //   tmShowDone  false hides the Completed section (default shown)
 //   tmDoneKeep  "today" (default), "7d" or "30d"
@@ -37,7 +37,7 @@ export function listPrefs(s: Partial<ListSettings> | null | undefined): ListPref
 /** Is the Completed section on the list? */
 export function completedOn(p: ListPrefs): boolean { return p.mode === "completed" && p.show; }
 
-/** The To do list part of a settings patch, checked (ps.ts cleanLooks). */
+/** The To do list part of a settings patch, checked (master.ts cleanLooks). */
 export function cleanListLooks(p: Record<string, unknown>): Partial<Settings> {
   const o: Partial<Settings> = {};
   if (isMode(p.tmTickMode)) o.tmTickMode = p.tmTickMode;
@@ -62,8 +62,8 @@ const doneMs = (t: Task) => (t.doneAt ? Date.parse(t.doneAt) : NaN);
 
 /** Does this task belong in Completed right now? */
 export function isCompleted(t: Task, since: number): boolean {
-  // PS 1.83: a repeating Priority 1 task leaves Priority 1 when ticked and shows here, as a repeating client task does (core/repeatp1.ts).
-  // PS 1.92: so does a repeating task with a priority number (core/repeatp1.ts isRepeatRanked).
+  // Master 1.83: a repeating Priority 1 task leaves Priority 1 when ticked and shows here, as a repeating client task does (core/repeatp1.ts).
+  // Master 1.92: so does a repeating task with a priority number (core/repeatp1.ts isRepeatRanked).
   if ((t.type === "daily" && !t.clientId && !isRepeatListed(t)) || !t.done || t.clearedAt) return false;
   const at = doneMs(t);
   return Number.isFinite(at) && at >= since;
@@ -204,7 +204,7 @@ export const LONG_PRESS_MS = 450;
 export const LONG_PRESS_SLOP = 10;
 export function longPressMoved(dx: number, dy: number): boolean { return Math.hypot(dx, dy) > LONG_PRESS_SLOP; }
 
-// ---------- list changes from the Tab list in PS (its main window does the saving) ----------
+// ---------- list changes from the Tab list in Master (its main window does the saving) ----------
 // done: several tasks ticked or unticked at once (Complete all, Resurrect and their Undo); clear / unclear: Clear and
 // its Undo; revive: Resurrect of tasks a reset or Clear took off (not cleared any more, not done); bury: its Undo
 // (done again, and cleared again for the ids in `cleared`); restore: a task deleted from the right click menu, put
@@ -236,7 +236,7 @@ export function cleanTodoData(v: unknown): Todo | null {
   for (const k of ["clientId", "projectId", "group"] as const) { const x = str(t[k], 64); if (x) out[k] = x; }
   if (typeof t.notes === "string" && t.notes) out.notes = t.notes.slice(0, 20_000);
   if (day(t.doOn)) out.doOn = day(t.doOn);
-  if (day(t.sentTo)) out.sentTo = day(t.sentTo);   // PS 1.90 Send to's marker (core/scheduled.ts sentMarked) comes back with Undo
+  if (day(t.sentTo)) out.sentTo = day(t.sentTo);   // Master 1.90 Send to's marker (core/scheduled.ts sentMarked) comes back with Undo
   if (typeof t.prioGroup === "string" && /^(?:[a-z0-9]{1,24}|fixed-[234])$/.test(t.prioGroup)) out.prioGroup = t.prioGroup;
   if (t.deadline && typeof t.deadline === "object") {
     const value = t.deadline as Record<string, unknown>;
@@ -250,7 +250,7 @@ export function cleanTodoData(v: unknown): Todo | null {
   if (t.source === "manual" || t.source === "fireflies" || t.source === "project") out.source = t.source;
   for (const k of ["streak", "bestStreak", "pushes"] as const) if (typeof t[k] === "number" && Number.isFinite(t[k])) out[k] = Math.max(0, Math.round(t[k] as number));
   for (const k of ["streakTicked", "p1", "unranked"] as const) if (typeof t[k] === "boolean") out[k] = t[k] as boolean;
-  if (t.dailyRank === true) out.dailyRank = true;   // PS 1.92: a repeating task's own priority number comes back with Undo (core/repeatp1.ts)
+  if (t.dailyRank === true) out.dailyRank = true;   // Master 1.92: a repeating task's own priority number comes back with Undo (core/repeatp1.ts)
   if (t.repeat && typeof t.repeat === "object") out.repeat = t.repeat as Todo["repeat"];   // checked again by repeat.ts wherever it is read
   if (Array.isArray(t.subtasks)) out.subtasks = (t.subtasks as Todo["subtasks"])!.filter((s) => s && typeof s === "object" && typeof (s as { title?: unknown }).title === "string").slice(0, 100);
   return out;

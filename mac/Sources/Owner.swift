@@ -1,5 +1,5 @@
-// Who is signed in, for the native features that are the developer's own (public PS, 27 Oct 2026).
-// PS is handed to other people too. Some native parts are the developer's hardware conveniences and must stay
+// Who is signed in, for the native features that are the developer's own (public Master, 27 Oct 2026).
+// Master is handed to other people too. Some native parts are the developer's hardware conveniences and must stay
 // off and harmless for everyone else: the AirPods Max switch and USB mic (AutoRoute.swift) and the
 // background videos from the vault (Backgrounds.swift). The AirPods controls card (MediaGuard.swift) is everyone's
 // since V1.40.
@@ -23,7 +23,7 @@ enum Owner {
 
   static var red: Bool { (test ? testRed : UserDefaults.standard.bool(forKey: key)) && ProjectStore.isRed }
 
-  /// Runs `start` now if this is the developer's PS, else as soon as the page says it is (once).
+  /// Runs `start` now if this is the developer's Master, else as soon as the page says it is (once).
   static func whenRed(_ start: @escaping () -> Void) {
     if red { start() } else { waiting.append(start) }
   }
@@ -35,7 +35,7 @@ enum Owner {
     let v = said && ProjectStore.isRed
     if v != red {
       if test { testRed = v } else { UserDefaults.standard.set(v, forKey: key) }
-      psLog("PS owner: \(v ? "primary account, its own features on" : "not the primary account, its own features stay off")")
+      masterLog("Master owner: \(v ? "primary account, its own features on" : "not the primary account, its own features stay off")")
       onChange?()
     }
     if v { let w = waiting; waiting = []; w.forEach { $0() } }
@@ -46,7 +46,7 @@ extension BuildRules {
   /// Self test only: pretend to be the developer's account (true) or anyone else's (false). nil: who is really signed in.
   static var testAccount: Bool?
   /// The rules for this build and whoever is signed in on this Mac now.
-  /// PS 1.71: what the build says decides (the bundled profile, else the layer's rules, Profile.swift); the account only
+  /// Master 1.71: what the build says decides (the bundled profile, else the layer's rules, Profile.swift); the account only
   /// where the build says nothing. Self tests (testAccount set) skip the build and pretend to be that account.
   static var now: Rules {
     let a = rules(red: testAccount ?? Owner.red)

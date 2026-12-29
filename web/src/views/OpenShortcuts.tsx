@@ -1,27 +1,27 @@
 // Settings > Tab overlay shortcuts (V1.47, the developer, 10 Nov 2026: "Make it so you can create your own rhythm for how you
-// open PS."). The list of shortcuts that open the Tab list on this Mac: add, change, remove (one always stays), and
+// open Master."). The list of shortcuts that open the Tab list on this Mac: add, change, remove (one always stays), and
 // Reset to Tab. Record shortcut listens to the real keys and keeps them by key code, so any keyboard layout works;
 // each key shows what it types on this Mac's layout. The rules are in core/openkeys.ts; the Mac checks the list again
 // and matches the keys (ps-mac Sources/OpenKeysCore.swift). Clicks only: nothing is saved by typing alone.
 import { useEffect, useRef, useState } from "react";
-import { psPost, usePsSettings } from "../ps";
+import { masterPost, useMasterSettings } from "../master";
 import { sfx } from "../ui/sfx";
 import { appName } from "../core/appname";
 import {
   DEFAULT_LIST, KIND_NAME, describe, edit, keysOf, legacyList, macKeyCode, problems, recPrompt, recStep, tidy,
   worksOverProtected, type OpenKind, type OpenShortcut, type RecState,
 } from "../core/openkeys";
-import { PermissionRow } from "./PsSettings";
+import { PermissionRow } from "./MasterSettings";
 import "./openshortcuts.css";
 
 const KINDS: OpenKind[] = ["hold", "combo", "chord"];
 
 /** The list the Mac uses now (saved, or the old settings as a list until someone changes it). */
 function useShortcuts() {
-  const st = usePsSettings();
+  const st = useMasterSettings();
   const sc = st?.shortcuts;
   const list: OpenShortcut[] = sc?.list?.length ? sc.list.map(tidy) : legacyList(st?.triggerKey, st?.slashChord);
-  // V1.58: one rule per account (the Mac's BuildRules.swift); PS 1.71: per BUILD. The developer's own build: PS never opens over
+  // V1.58: one rule per account (the Mac's BuildRules.swift); Master 1.71: per BUILD. The developer's own build: Master never opens over
   // 1Password or Signal. The G Squad build: it does, for every account.
   const overProtected = sc?.overProtected !== false;
   return { ready: !!st, list, custom: !!sc?.custom, labels: sc?.labels, layout: sc?.layout, taken: new Set(sc?.taken ?? []), error: st?.error, overProtected };
@@ -41,15 +41,15 @@ export function OpenShortcuts({ permission = true }: { permission?: boolean }) {
     const bad = problems(next).find((p) => p.error);
     if (bad) { setNote(bad.index >= 0 ? `Shortcut ${bad.index + 1}: ${bad.text}` : bad.text); return false; }
     setNote(null);
-    psPost({ type: "shortcuts:set", list: next.map(tidy) });
+    masterPost({ type: "shortcuts:set", list: next.map(tidy) });
     return true;
   };
-  const stop = () => { setRec(null); psPost({ type: "shortcuts:record", on: false }); };
+  const stop = () => { setRec(null); masterPost({ type: "shortcuts:record", on: false }); };
   const start = (index: number, k: OpenKind) => {
     sfx.click();
     setNote(null);
     setRec({ index, st: { kind: k } });
-    psPost({ type: "shortcuts:record", on: true });   // the list takes the keyboard, combos rest while it listens
+    masterPost({ type: "shortcuts:record", on: true });   // the list takes the keyboard, combos rest while it listens
   };
 
   // The recorder: every key goes here while it listens (nothing else on the page sees it). Esc cancels and still
@@ -63,7 +63,7 @@ export function OpenShortcuts({ permission = true }: { permission?: boolean }) {
       ev.preventDefault();
       ev.stopImmediatePropagation();
       const code = macKeyCode(ev.code);
-      if (code === undefined) { if (ev.type === "keydown") setNote("Vogel cannot use that key. Try another."); return; }
+      if (code === undefined) { if (ev.type === "keydown") setNote("Master cannot use that key. Try another."); return; }
       const step = recStep(cur.st, {
         type: ev.type === "keydown" ? "down" : "up", code, repeat: ev.repeat,
         mods: { cmd: ev.metaKey, ctrl: ev.ctrlKey, opt: ev.altKey, shift: ev.shiftKey },
@@ -81,11 +81,11 @@ export function OpenShortcuts({ permission = true }: { permission?: boolean }) {
     const t = window.setTimeout(stop, 29000);   // the Mac stops listening after 30 s by itself too
     return () => { window.removeEventListener("keydown", onKey, true); window.removeEventListener("keyup", onKey, true); window.clearTimeout(t); };
   }, [!!rec]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (recRef.current) psPost({ type: "shortcuts:record", on: false }); }, []);
+  useEffect(() => () => { if (recRef.current) masterPost({ type: "shortcuts:record", on: false }); }, []);
 
   const probs = problems(list);
   const over = list.filter(worksOverProtected);
-  const legacyOver = !custom;   // never changed: plain Tab opens PS over 1Password and Signal, as before
+  const legacyOver = !custom;   // never changed: plain Tab opens Master over 1Password and Signal, as before
 
   return (
     <div className="osc">
@@ -173,7 +173,7 @@ export function OpenShortcuts({ permission = true }: { permission?: boolean }) {
           and Reset to Tab is always here.
         </p>
         <button type="button" className="btn ghost sm" disabled={!ready || !!rec || (!custom && sameAsDefault(list))}
-          onClick={() => { sfx.click(); setNote(null); psPost({ type: "shortcuts:reset" }); }}>Reset to Tab</button>
+          onClick={() => { sfx.click(); setNote(null); masterPost({ type: "shortcuts:reset" }); }}>Reset to Tab</button>
       </div>
     </div>
   );

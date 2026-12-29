@@ -68,7 +68,7 @@
 .gsb-add-in input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--k-fg, #FFFFFF); font: 700 calc(14px * var(--k-fs, 1))/1.2 inherit; font-family: inherit; }
 @media (prefers-reduced-motion: reduce) { .gsb-row, .gsb-st { animation: none; } .gsb-bar b, .gsb-day i b { transition: none; } }
 
-/* PS 1.64 Past boards: the month chips (they scroll sideways on a narrow screen) and one card per month. */
+/* Master 1.64 Past boards: the month chips (they scroll sideways on a narrow screen) and one card per month. */
 .gsb-months { display: flex; gap: calc(4px * var(--k-dn, 1)); overflow-x: auto; scrollbar-width: none; padding: calc(2px * var(--k-dn, 1)) 0 calc(4px * var(--k-dn, 1)); scroll-snap-type: x proximity; }
 .gsb-months::-webkit-scrollbar { display: none; }
 .gsb-months .gsb-chip { flex: none; scroll-snap-align: start; background: color-mix(in srgb, var(--k-fg, #FFFFFF) 5%, transparent); }

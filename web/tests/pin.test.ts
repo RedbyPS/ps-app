@@ -1,5 +1,5 @@
 // Pinning a screen in the Tab list (core/pinrules.ts, src/ui/pin.ts; the developer 2 Nov 2026). The page side
-// (double click, hide and show, restart) is PS's self test area `pin` (ps-mac Sources/PinSelfTest.swift).
+// (double click, hide and show, restart) is Master's self test area `pin` (ps-mac Sources/PinSelfTest.swift).
 import assert from "node:assert/strict";
 import { DANGER, INTERACTIVE, NOT_SCREEN, SCREEN_SEL, keyOf, launchFrom, parsePin } from "../src/core/pinrules.ts";
 

@@ -1,4 +1,4 @@
-// PS 1.89 human or automated (core/mailkind.ts): the quieter list at the foot of the email panel, on the Mac's Tab list,
+// Master 1.89 human or automated (core/mailkind.ts): the quieter list at the foot of the email panel, on the Mac's Tab list,
 // the website and the phone. Emails a machine sent (auto replies, out of office, newsletters, notifications) sit here,
 // folded away until the person opens it: no pop up, no sound, not counted on the island, not in the follow up radar.
 // Its switch ("Automated" and how many) sits in the panel's footer, beside Dismiss all: always in view, no extra height.

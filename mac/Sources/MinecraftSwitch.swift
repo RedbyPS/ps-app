@@ -1,4 +1,4 @@
-// Minecraft mode on or off (V1.32, the developer 4 Nov 2026: take it out of PS for now, keep it so it can come back with almost
+// Minecraft mode on or off (V1.32, the developer 4 Nov 2026: take it out of Master for now, keep it so it can come back with almost
 // no work). Off: PowerWatch (the power out stopwatch) never starts, the translator helper (PSTranslate) is never
 // started, the page's "mc", "power:get" and "torch:*" messages are ignored, and the self test areas minecraft, torch
 // and power are skipped (the area mcoff checks that every way in is gone). All the code, the PSTranslate helper, its

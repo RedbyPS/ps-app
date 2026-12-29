@@ -1,7 +1,7 @@
 import Cocoa
 import QuartzCore
 
-// The link animations (PS 1.69 part 2), in PS's own look (the dark HUD and pink of Second Computer's own panels). No sound.
+// The link animations (Master 1.69 part 2), in Master's own look (the dark HUD and pink of Second Computer's own panels). No sound.
 //  - RSLinkView: two Macs drawn with plain shapes. Looking: a row of dots runs from one to the other. Linked: the dots join into
 //    one glowing line, both Macs light up and a check pops in. With "Reduce motion" on, it only fades.
 //  - RSLinkPanel: the pairing screen. On the main Mac when Pair is clicked (looking), then both Macs show the same six digit
@@ -184,7 +184,7 @@ final class RSLinkPanel: NSObject {
     guard !IS_TEST_COPY, !Protected.front else { return }
     let p = panel ?? make(); panel = p
     title.stringValue = "Looking for your other Mac"
-    line.stringValue = "Keep Vogel open on it, signed in to the same account."
+    line.stringValue = "Keep Master open on it, signed in to the same account."
     view.clearCode(); view.looking()
     show(p, focus: true)
     closeLater(60)

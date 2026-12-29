@@ -2,7 +2,7 @@ import Foundation
 
 // Tab health (V1.41, the developer, 8 Nov 2026: a friend's Tab was dead after an update and a restart, with no word why).
 // Every way the keyboard tap can be deaf becomes one line in the log and, when it needs the person, one notice on
-// the "PS is active" card that stays until it is fixed and goes by itself after. Plain values only (testable).
+// the "Master is active" card that stays until it is fixed and goes by itself after. Plain values only (testable).
 // The keyboard tap only ever notes WHEN a key went by, never which; macOS's own "seconds since the last key"
 // is the same kind of number.
 

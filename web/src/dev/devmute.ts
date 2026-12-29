@@ -1,4 +1,4 @@
-// Dev only (PS 1.77 build chat, 23 Nov 2026): the dev server with ?mute in the address, or started with VITE_PS_MUTE=1, makes no
+// Dev only (Master 1.77 build chat, 23 Nov 2026): the dev server with ?mute in the address, or started with VITE_PS_MUTE=1, makes no
 // sound at all, so a browser check on the developer's Mac never plays the Tab list's ticks or anything else (his rule: no audio
 // while he works). Imported first by main.tsx, so it runs before any other code. In a real build import.meta.env.DEV is false
 // and this is dropped.

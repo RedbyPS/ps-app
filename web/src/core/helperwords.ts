@@ -1,7 +1,7 @@
 // What the Security window and the Auto reboot card say about the restart helper when it is not running (V1.45).
 // ps-mac Sources/AutoReboot.swift tells the page `offBy`: "update" when the helper ran here in an older build and
-// macOS now wants the yes again (it ties its yes to the helper's exact build, as PS has no Apple team), "settings"
-// when it ran in this very build and someone switched PS off in System Settings. No offBy while it waits for the
+// macOS now wants the yes again (it ties its yes to the helper's exact build, as Master has no Apple team), "settings"
+// when it ran in this very build and someone switched Master off in System Settings. No offBy while it waits for the
 // first yes after Set up. The words are plain and never just "waiting": they say what happened and what to click.
 export type HelperState = "on" | "approve" | "off" | "missing" | "test";
 export type OffBy = "update" | "settings";

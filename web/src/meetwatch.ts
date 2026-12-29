@@ -1,5 +1,5 @@
 import { routineNoticeCards } from "./routinewatch";
-// Meeting alerts in PS (the main window only, where the vault is open): runs src/core/meetalerts.ts
+// Meeting alerts in Master (the main window only, where the vault is open): runs src/core/meetalerts.ts
 // on every vault change and every 30 s, and hands its cards to the native pop-up ({type:"meetCard"}).
 // Sources, all already in the vault: the calendar snapshot (calendar-inbox, every 5 min), Instantly
 // replies (Follow-up Radar feed "irep", about every minute, and instantly-inbox threads), Gmail
@@ -114,7 +114,7 @@ function saveSeen(s: MeetSeen) { try { localStorage.setItem(SEEN, JSON.stringify
 // Meetings panel. While it is on, every card arrives discreet ({type:"meetPrivacy"}). A meeting no
 // longer does that by itself: when a real one starts, a card asks "Start private mode?" once.
 const ASKED = "ps.privateAsked";
-/** PS 1.68: the card's words while private mode ends with the meeting (waiting for the owner's approval). */
+/** Master 1.68: the card's words while private mode ends with the meeting (waiting for the owner's approval). */
 const PRIVATE_ASK_ENDS = "Notification cards become small pills with no sound, and the island hides names and messages, until the meeting ends or you turn it off with the mask on the Meetings panel.";
 let askPost: Post = () => {};
 let asking: string | null = null;
@@ -153,7 +153,7 @@ export function startMeetAlerts(post: Post) {
     const calEvents = calendarMeetings(s);
     const prefs = meetPrefs(st);
     const home = homeTz();
-    // PS 1.88 Lullaby D3: a meeting answered "okay to miss" rings no card here either while its sleep is open.
+    // Master 1.88 Lullaby D3: a meeting answered "okay to miss" rings no card here either while its sleep is open.
     const skip = skipNow(fitnessNow().prefs.sleepOpen, Date.now());
     const r = meetAlerts({
       now: new Date(), events: skip.size ? calEvents.filter((e) => !skip.has(meetKey(e))) : calEvents, leads: leadsOf(docs), msgs: msgsOf(docs), seen, prefs: { ...prefs, soon: prefs.soon && !hasNativeMeetingReminders() },
@@ -162,20 +162,20 @@ export function startMeetAlerts(post: Post) {
     // Do Not Disturb holds meeting cards: what they are about is not marked as told, so the same cards
     // come up the moment DND ends (a restart in between loses nothing, and no names are kept anywhere).
     // A "10 minutes before" whose call is long over is not shown late (core/meetalerts.ts windows).
-    // PS 1.88 Lullaby: "10 minutes before" cards come back at the wake time, any other meeting card with the other alerts.
+    // Master 1.88 Lullaby: "10 minutes before" cards come back at the wake time, any other meeting card with the other alerts.
     const hush = meetCardHush(r.cards);
     const held = dndMutes(st.dnd, "meetings", Date.now(), DEVICE, hush) && r.cards.length > 0;
     if (!held) { seen = r.seen; saveSeen(seen); }
     const priv = !!st.privateMode;
     if (priv !== wasPrivate) { wasPrivate = priv; post({ type: "meetPrivacy", on: priv }); }
-    // PS 1.68 (core/privateends.ts): private mode ends with the meeting it was on for. One save at a time; the next run sees it.
+    // Master 1.68 (core/privateends.ts): private mode ends with the meeting it was on for. One save at a time; the next run sees it.
     if (feature(PRIVATE_ENDS_FEATURE) && !privateSaving) {
       const nowMs = Date.now();
       const write = privateShouldEnd({ privateMode: st.privateMode, privateAt: st.privateAt, events: calEvents, now: nowMs })
         ? privatePatch(false, nowMs) : privateStamp(st.privateMode, st.privateAt, nowMs);
       if (write) { privateSaving = true; void saveSettings(write).catch(() => {}).finally(() => { privateSaving = false; }); }
     }
-    // A real meeting just started (or was on when PS opened): ask once. The card goes when private
+    // A real meeting just started (or was on when Master opened): ask once. The card goes when private
     // mode comes on another way, or when that meeting is over (or moved).
     const events = calEvents;
     const asked = loadAsked();
@@ -192,7 +192,7 @@ export function startMeetAlerts(post: Post) {
         actions: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }],
       } });
     } else if (asking && (priv || !events.some((e) => e.id + e.start === asking && Date.parse(e.end || "") > Date.now()))) hideAsk();
-    // Screen recording (PS 1.60, 12b): tells the Mac which meeting is on, and whether the private mode question is still to be answered, so
+    // Screen recording (Master 1.60, 12b): tells the Mac which meeting is on, and whether the private mode question is still to be answered, so
     // the Mac asks "Do you want to record this meeting?" right AFTER it, never together. Sent only while screen recording is switched on.
     askScreenRec();
     const rec = meetingMessage({ st: screenRecNow(), events, now: Date.now(), privateAskPending: !!asking });

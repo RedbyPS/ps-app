@@ -3,7 +3,7 @@ import CoreVideo
 import Foundation
 
 // Second Computer remote screen: the two ends of the video pipe, without any screen or window, so the loopback test runs
-// them exactly as PS does. RSSender (the secondary): encoded frames out, the bitrate from the primary's feedback, keyframes on
+// them exactly as Master does. RSSender (the secondary): encoded frames out, the bitrate from the primary's feedback, keyframes on
 // request, pings answered. RSReceiver (the primary): fragments in, whole frames decoded at once, the other Mac's clock learnt
 // from pings, latency measured capture to display, feedback twice a second. All on the link's own queue.
 
@@ -16,20 +16,20 @@ final class RSSender {
   private(set) var framesOut = 0, skipped = 0
   var log: (String) -> Void = { _ in }
 
-  /// PS 1.77: through the relay the bitrate is held to 8 Mbps at most (RSRelayRules.rate), so a month stays inside the free
+  /// Master 1.77: through the relay the bitrate is held to 8 Mbps at most (RSRelayRules.rate), so a month stays inside the free
   /// 1,000 GB; a direct link keeps the home network's own range.
   init(link: RSLink) { self.link = link; rate = RSRelayRules.rate(relayed: link.relayed) }
 
   /// Makes the encoder for this picture size. Returns what the primary needs to know (sent by the caller with the UDP port).
   func configure(width: Int, height: Int, points: CGSize, fps: Int = 60, codec: RSCodec = .h264) -> RSScreenInfo? {
     encoder?.invalidate()
-    guard let e = RSEncoder(width: width, height: height, fps: fps, codec: codec, kbps: rate.kbps) else { log("PS screen: no hardware encoder"); return nil }
+    guard let e = RSEncoder(width: width, height: height, fps: fps, codec: codec, kbps: rate.kbps) else { log("Master screen: no hardware encoder"); return nil }
     e.onFrame = { [weak self] f in
       guard let self else { return }
       if self.link.sendVideo(f) { self.lock.lock(); self.framesOut += 1; self.lock.unlock() } else { self.lock.lock(); self.skipped += 1; self.lock.unlock(); e.requestKeyframe() }
     }
     encoder = e
-    log("PS screen: encoder \(e.codec.rawValue) \(width)x\(height) at \(fps) fps, low latency \(e.lowLatency ? "on" : "off")")
+    log("Master screen: encoder \(e.codec.rawValue) \(width)x\(height) at \(fps) fps, low latency \(e.lowLatency ? "on" : "off")")
     return RSScreenInfo(w: width, h: height, pw: Double(points.width), ph: Double(points.height), codec: e.codec.rawValue, fps: fps)
   }
 
@@ -147,7 +147,7 @@ final class RSReceiver {
       bytesIn += d.count
       take(d, arrived: RSTime.nowNs)
       return true
-    case .udpOK: link.setUdpReady(true); log("PS screen: video over UDP"); return true
+    case .udpOK: link.setUdpReady(true); log("Master screen: video over UDP"); return true
     default: return false
     }
   }
@@ -195,6 +195,6 @@ final class RSReceiver {
     logEvery += 1
     let line = "capture to display \(total.line); encode \(encode.p50.map { String(format: "%.1f", $0) } ?? "-") network \(network.p50.map { String(format: "%.1f", $0) } ?? "-") decode \(decode.p50.map { String(format: "%.1f", $0) } ?? "-") ms; \(kbps / 1000) Mbps; lost \(reasm.lostTotal) of \(reasm.framesTotal + reasm.lostTotal) frames; rtt \(clock.rttNs.map { String(format: "%.1f", Double($0) / 1e6) } ?? "-") ms"
     onNumbers(line)
-    if logEvery % 20 == 0 { log("PS screen: \(line)"); total.reset(); encode.reset(); network.reset(); decode.reset() }   // every 10 s, numbers only
+    if logEvery % 20 == 0 { log("Master screen: \(line)"); total.reset(); encode.reset(); network.reset(); decode.reset() }   // every 10 s, numbers only
   }
 }

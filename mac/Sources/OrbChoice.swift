@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// PS 1.90 the Dynamic Orb's one time choice (OrbChoiceCore.swift has the rules and is tested: tests/orb-choice-test.sh).
+// Master 1.90 the Dynamic Orb's one time choice (OrbChoiceCore.swift has the rules and is tested: tests/orb-choice-test.sh).
 // On the first 1.90 launch the stored switch is turned on through OrbitFeed.setEnabled (the Settings path; only when it was
 // Off), the choice is marked pending, and one plain card asks "Keep it on" or "Turn it off". This file reads the Mac and
 // carries that out:
@@ -12,7 +12,7 @@ import SwiftUI
 //    is up, Do Not Disturb mutes the island, a full screen app is in front, the start scene plays, an update runs, or another
 //    card is out; it looks again every 2 s (a few flags, nothing about other apps is read). It goes at once when 1Password or
 //    Signal comes to the front, steps aside for the Sleep chooser, and comes back after.
-//  - It never takes the keyboard or the focus (the stage is a panel that never activates PS), and stays until answered (no time
+//  - It never takes the keyboard or the focus (the stage is a panel that never activates Master), and stays until answered (no time
 //    out, so VoiceOver has all the time it needs); its buttons carry their words as accessibility labels.
 //  - Turn it off: the answer is written first, then OrbitFeed.setEnabled(false), the ordinary Off. Keep it on and Escape change
 //    nothing. The switch changed in Settings while it waits is the answer (the card goes silently). Nothing else of the orb's is
@@ -29,7 +29,7 @@ final class OrbChoice {
   private var retry: DispatchWorkItem?
   private var ownWrite = false
   /// The wait's lines (OrbChoiceCore.Diagnostics): never one while 1Password or Signal is in front (Gate 2 round 2, finding 6).
-  private var diag = Core.Diagnostics(log: { psLog($0) })
+  private var diag = Core.Diagnostics(log: { masterLog($0) })
   private let launched = ProcessInfo.processInfo.systemUptime
 
   private func read() -> Core.Record? { Core.decode(UserDefaults.standard.dictionary(forKey: Core.key)) }
@@ -41,7 +41,7 @@ final class OrbChoice {
     guard !started else { return }
     started = true
     let feed = OrbitFeed.shared
-    let applies = Core.applies(psVersionName: PSVersion.name)
+    let applies = Core.applies(masterVersionName: MasterVersion.name)
     let rec = IS_TEST_COPY ? nil : read()
     let stored = feed.readEnabled()
     let plan = Core.launch(applies: applies, testCopy: IS_TEST_COPY, record: rec, storedOn: stored)
@@ -55,14 +55,14 @@ final class OrbChoice {
     case .nothing: return
     case .settle(let a):
       if let r = Core.answered(rec, a, now: now) { write(r) }
-      psLog("PS orb choice: settled (\(a.rawValue)), no card")
+      masterLog("Master orb choice: settled (\(a.rawValue)), no card")
       return
     case .turnOnThenAsk(let turnOn):
       if turnOn { ownWrite = true; feed.setEnabled(true); ownWrite = false }   // the Settings path: stored, hooks as Settings would
       write(Core.pending(prior: stored, now: now))                            // pending from here: never turned on by itself again
-      psLog("PS orb choice: 1.90 turned the Dynamic Orb on\(turnOn ? " (it was off)" : " (it was on already)"), the card waits for its moment")
+      masterLog("Master orb choice: 1.90 turned the Dynamic Orb on\(turnOn ? " (it was off)" : " (it was on already)"), the card waits for its moment")
     case .ask:
-      psLog("PS orb choice: still pending from an earlier launch, the card waits for its moment")
+      masterLog("Master orb choice: still pending from an earlier launch, the card waits for its moment")
     }
     tryShow()
   }
@@ -119,7 +119,7 @@ final class OrbChoice {
                                        esc: { [weak self] in self?.answer(.esc) }, double: {})
     guard ok else { finishQueue(); later(2); return }
     isOpen = true
-    psLog("PS orb choice: card shown")
+    masterLog("Master orb choice: card shown")
   }
 
   /// A button or Escape.
@@ -133,7 +133,7 @@ final class OrbChoice {
     guard let r = Core.answered(record, a, now: Date().timeIntervalSince1970) else { return }
     write(r)
     retry?.cancel(); retry = nil
-    psLog("PS orb choice: answered (\(a.rawValue))")
+    masterLog("Master orb choice: answered (\(a.rawValue))")
     if let on = Core.switchTo(a) { ownWrite = true; OrbitFeed.shared.setEnabled(on); ownWrite = false }
     let wasOpen = isOpen
     isOpen = false
@@ -204,5 +204,5 @@ struct OrbChoiceView: View {
     .accessibilityLabel(title)
   }
 }
-/// The button under the pointer (no @State: PS is built without SwiftUI's macros).
+/// The button under the pointer (no @State: Master is built without SwiftUI's macros).
 final class OrbChoiceModel: ObservableObject { @Published var hover = -1 }

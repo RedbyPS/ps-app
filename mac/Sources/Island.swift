@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 
-// PS Dynamic Island (the developer, 30 Oct 2026): a black shape that grows out of the MacBook notch (or a pill
+// Master Dynamic Island (the developer, 30 Oct 2026): a black shape that grows out of the MacBook notch (or a pill
 // just below it, or off: settings.island, the Tab list's gear) and always shows the task he is working
 // on (the row that glows white; the next Priority 1 task, dimmed, when none is), with a tick to finish it
 // there and then. A mail icon with a count for client emails and a reply arrow with a count for
@@ -12,7 +12,7 @@ import SwiftUI
 // file only draws what it was handed: no vault, no network, nothing saved. A tick goes back as
 // {type:"islandAction", action:"tick"|"untick", id}. A click on the popped email only
 // opens Gmail or Instantly (Toast.openable); since 1.61 a click on a count opens the Tab list's email panel instead
-// (IslandMailOpen.swift). Never takes the keyboard, never activates PS, gone while
+// (IslandMailOpen.swift). Never takes the keyboard, never activates Master, gone while
 // 1Password or Signal is in front. Drawn by SwiftUI on Core Animation, so the morph never waits on
 // the main thread; the panel is one fixed see-through size and lets every click outside the shape
 // through to the app below.
@@ -206,16 +206,16 @@ struct IslandState: Equatable {
   var meets: [IslandMeet] = []
   /// V1.58: Pomodoro breaks, Stand-up reminders and the next meeting bubble (IslandTimersCore.swift).
   var timers = TimersIn()
-  /// PS 1.65 Low power mode (web src/island.ts, LowPowerCore.swift): nil while off; on, the plain names of what is asleep.
+  /// Master 1.65 Low power mode (web src/island.ts, LowPowerCore.swift): nil while off; on, the plain names of what is asleep.
   /// The island itself stays fully active: only the leaf and its card are new.
   var lp: [String]?
-  /// PS 1.70 the day countdown in the task area and the shown task's Priority 1 timer (DayCountdownCore.swift DayIn).
+  /// Master 1.70 the day countdown in the task area and the shown task's Priority 1 timer (DayCountdownCore.swift DayIn).
   var day: DayIn?
-  /// PS 1.74: the closed island shows only the task, the rest on hover (IslandCloseCore.swift, web core/island.ts taskOnly).
+  /// Master 1.74: the closed island shows only the task, the rest on hover (IslandCloseCore.swift, web core/island.ts taskOnly).
   var taskOnly = true
-  /// PS 1.77 progress check-ins and the task's timer (IslandProgressCore.swift, web core/islandprogress.ts): nil with nothing to count.
+  /// Master 1.77 progress check-ins and the task's timer (IslandProgressCore.swift, web core/islandprogress.ts): nil with nothing to count.
   var progress: ProgressIn?
-  /// PS 1.87 rain, snow or lightning inside the island (IslandFxCore.swift, web core/lookfx.ts): none unless picked.
+  /// Master 1.87 rain, snow or lightning inside the island (IslandFxCore.swift, web core/lookfx.ts): none unless picked.
   var fx = IslandFxIn()
 
   /// A hide time from the page: whole seconds from 5 s to 1 hour, anything else the 1 minute default.
@@ -253,16 +253,16 @@ struct IslandState: Equatable {
     s.cards = (d["cards"] as? Bool) != false
     s.fsMove = (d["fsMove"] as? Bool) != false
     s.tickLeft = (d["tickSide"] as? String) != "right"
-    s.taskOnly = IslandCloseCore.taskOnly(d["taskOnly"]) && Features.on("island-task-only")   // PS 1.74 (IslandCloseCore.feature, written out for the registry check)
+    s.taskOnly = IslandCloseCore.taskOnly(d["taskOnly"]) && Features.on("island-task-only")   // Master 1.74 (IslandCloseCore.feature, written out for the registry check)
     s.meets = IslandAwayCore.meets(d["meets"])
     s.timers = TimersCore.from(d)   // V1.58 island timers
-    s.day = Features.on(DayCore.feature) ? DayIn.from(d["day"]) : nil   // PS 1.70 (web src/daycount.ts dayIsland)
-    s.progress = Features.on("island-progress") ? IslandProgressCore.from(d["progress"]) : nil   // PS 1.77 (IslandProgressCore.feature, written out for the registry check)
+    s.day = Features.on(DayCore.feature) ? DayIn.from(d["day"]) : nil   // Master 1.70 (web src/daycount.ts dayIsland)
+    s.progress = Features.on("island-progress") ? IslandProgressCore.from(d["progress"]) : nil   // Master 1.77 (IslandProgressCore.feature, written out for the registry check)
     if Features.on("low-power"), let l = d["lp"] as? [String: Any] {
       s.lp = ((l["names"] as? [Any]) ?? []).prefix(40).compactMap { $0 as? String }.map { String($0.replacingOccurrences(of: "\n", with: " ").prefix(40)) }
     }
     s.cardsTop = ((d["top"] as? [Any]) ?? []).compactMap { $0 as? String }.filter { NoteDrop.kinds.contains($0) }
-    s.fx = IslandFxIn.from(d["fx"])   // PS 1.87
+    s.fx = IslandFxIn.from(d["fx"])   // Master 1.87
     if let e = d["event"] as? [String: Any] {
       let id = str(e["id"], 64), kind = e["kind"] as? String ?? "", title = str(e["title"], 160)
       if !id.isEmpty, ["mail", "lead", "chat"].contains(kind), !title.isEmpty {
@@ -283,7 +283,7 @@ extension IslandGeo {
     // V1.47: one line when the screen the island sits on changes (macOS 27.2 notes a known issue where an external
     // display's arrangement can change by itself), so an island that ends up on the wrong screen shows in the log.
     let pick = s.map { "\($0.safeAreaInsets.top > 0 ? "the built in screen (notch)" : "a screen with no notch") \(Int($0.frame.width))x\(Int($0.frame.height)) at \(Int($0.frame.minX)),\(Int($0.frame.minY)), \(NSScreen.screens.count) screen\(NSScreen.screens.count == 1 ? "" : "s")" } ?? "no screen"
-    if pick != lastPick { lastPick = pick; psLog("PS island: on \(pick)") }
+    if pick != lastPick { lastPick = pick; masterLog("Master island: on \(pick)") }
     guard let s else { return (IslandGeo(), nil) }
     return (IslandGeo.make(frame: s.frame, visible: s.visibleFrame, inset: s.safeAreaInsets.top, left: s.auxiliaryTopLeftArea, right: s.auxiliaryTopRightArea), s)
   }
@@ -307,7 +307,9 @@ final class IslandModel: ObservableObject {
   /// and the pill moves inside it, so the pill reaches the screen's edges, corners and top strip (IslandPlace.layout).
   @Published var movedLayout: IslandPlace.Layout?
   @Published var editing = false            // the Tab list is in Edit mode: shown even with nothing to show, to be moved
-  /// PS 1.87: the effect inside the island moves (Island.fxRefresh): picked, on screen, no Low Power Mode, no Reduce motion.
+  /// 2.00: drawn in the new Mac design (MacLookIsland.swift), from this Mac's kept choice; false is 1.94's island.
+  @Published var newLook = MacDesign.shared.on
+  /// Master 1.87: the effect inside the island moves (Island.fxRefresh): picked, on screen, no Low Power Mode, no Reduce motion.
   @Published var fxRun = false
   /// Self test: draw the effect as it is at this moment (seconds), without a timeline.
   var fxAt: Double?
@@ -315,7 +317,7 @@ final class IslandModel: ObservableObject {
   /// V1.55: a card just dropped out of the island (1) or went back into it (a smaller gulp): the island swells for a
   /// moment and springs back. Drawn only (a scale of the shape), so the shape the Tab list and the cards hear of never moves.
   @Published var swell: CGFloat = 0
-  /// PS 1.67 Hatch (Island.hatchExit, hatchBorn): the real island pinched into a dot or growing out of the blob, and its row
+  /// Master 1.67 Hatch (Island.hatchExit, hatchBorn): the real island pinched into a dot or growing out of the blob, and its row
   /// faded out while it does. 1 and 1 at every other time.
   @Published var hatchSX: CGFloat = 1
   @Published var hatchSY: CGFloat = 1
@@ -327,8 +329,8 @@ final class IslandModel: ObservableObject {
   @Published var tshow = TShow.idle
   @Published var tin = TimersIn()
   @Published var meetOpen: TMeet?
-  @Published var lpOpen = false             // PS 1.65: the leaf was clicked: what is asleep, and Wake everything
-  @Published var buzzOut = false            // PS 1.77: its copy is out for a check-in (IslandProgress.swift), so the real one hides
+  @Published var lpOpen = false             // Master 1.65: the leaf was clicked: what is asleep, and Wake everything
+  @Published var buzzOut = false            // Master 1.77: its copy is out for a check-in (IslandProgress.swift), so the real one hides
   @Published var orbDocked = false          // the orb has a visible slot in the island
   @Published var orbList = false            // the Dynamic Orb's chats row was clicked: the open island is the list of chats (OrbitIsland.swift)
   var lowPowerWake: () -> Void = {}
@@ -351,7 +353,7 @@ final class IslandModel: ObservableObject {
   var tick: (IslandTask) -> Void = { _ in }
   var untick: () -> Void = {}
   var open: (String?) -> Void = { _ in }
-  /// PS 1.61: a click on the envelope or the reply arrow (IslandMailOpen.swift).
+  /// Master 1.61: a click on the envelope or the reply arrow (IslandMailOpen.swift).
   var openMail: (String) -> Void = { _ in }
   /// A click on the private mode label: private mode off, the real task back (the page saves it, src/island.ts).
   var privateOff: () -> Void = {}
@@ -379,11 +381,11 @@ final class IslandModel: ObservableObject {
   var hasContent: Bool { hasNews || editing }
   var expanded: Bool { !dragging && fs != .bar && (popping != nil || bigTimer || (lpOpen && st.lp != nil && !restOnly) || (orbList && !restOnly) || (hovering && !restOnly && hasNews && !timerOn) || (fs == .dropped && hasNews)) }
   var undoable: Bool { ticked != nil && Date().timeIntervalSince(tickedAt) < 5 }
-  /// PS 1.66 (the developer: the meeting must not disappear when the island opens on hover): the meeting the bubble shows, kept as a
+  /// Master 1.66 (the developer: the meeting must not disappear when the island opens on hover): the meeting the bubble shows, kept as a
   /// row at the foot of the open island (the bubble steps aside while it is open), which grows by meetRowH for it.
   var hoverMeet: (mode: String, mt: TMeet)? { if meetOpen == nil, case .meet(let mode, let mt) = tshow.right { return (mode, mt) }; return nil }
   static let meetRowH: CGFloat = 38
-  /// PS 1.90: 68 while Record Audio and Record Video show on a second line (ScreenRecMeeting.swift), else today's 38.
+  /// Master 1.90: 68 while Record Audio and Record Video show on a second line (ScreenRecMeeting.swift), else today's 38.
   static func meetRowH(record: Bool) -> CGFloat { SRMeetingLayout.rowH(record: record) }
   /// Dim over a full screen app, unless something just arrived or the pointer is on it.
   var opacity: Double { fullScreen && fs == .off && popping == nil && !hovering && !glowing ? 0.35 : 1 }
@@ -404,7 +406,7 @@ final class IslandModel: ObservableObject {
     return CGRect(x: c.x - IslandModel.gripHitW / 2, y: pill ? shapeRect().minY : geo.notchH, width: IslandModel.gripHitW, height: IslandModel.gripHitH)
   }
 
-  // ---------- PS 1.74: only the task when closed (IslandCloseCore.swift) ----------
+  // ---------- Master 1.74: only the task when closed (IslandCloseCore.swift) ----------
   /// Something in the task's place: a task, "Done" after a tick, or the private mode label.
   var hasTask: Bool { st.task != nil || ticked != nil }
   var closedShows: IslandCloseCore.Closed { IslandCloseCore.closed(taskOnly: st.taskOnly, hasTask: hasTask) }
@@ -486,28 +488,29 @@ final class IslandModel: ObservableObject {
   func expandedH() -> CGFloat {
     if popping != nil { return 78 }
     if faceID { return pill ? IslandTimerLayout.faceH : IslandTimerLayout.faceBody }   // V1.59: the stand-up's Face ID look
-    if bigTimer { return IslandTimerLayout.bigBody(record: meetOpen.map { ScreenRecIsland.shared.meetingButtonsShown($0) } ?? false) }   // V1.58: a meeting opened from its bubble (PS 1.90: taller with the record buttons)
-    if lpOpen, st.lp != nil { return 18 + 28 + 36 + 34 }   // PS 1.65: the leaf's card (title, two lines, the button)
+    if bigTimer { return IslandTimerLayout.bigBody(record: meetOpen.map { ScreenRecIsland.shared.meetingButtonsShown($0) } ?? false) }   // V1.58: a meeting opened from its bubble (Master 1.90: taller with the record buttons)
+    if lpOpen, st.lp != nil { return 18 + 28 + 36 + 34 }   // Master 1.65: the leaf's card (title, two lines, the button)
     if orbList { return OrbitIslandHub.shared.listHeight }   // the Dynamic Orb's chats, as a list
-    // PS 1.88 islandfit: what the list shows, up to the room on this screen (IslandFitCore.swift). Until 1.87 this added
+    // Master 1.88 islandfit: what the list shows, up to the room on this screen (IslandFitCore.swift). Until 1.87 this added
     // every row with no cap, and the fixed window cut the island straight across (the developer's meeting row, 11 Dec 2026).
     return listFit().height
   }
 
-  // ---------- PS 1.88 islandfit: the open list sized to what it shows, up to the room (IslandFitCore.swift) ----------
+  // ---------- Master 1.88 islandfit: the open list sized to what it shows, up to the room (IslandFitCore.swift) ----------
   /// The counts row is its natural height (a point or so under badgeH, so it is never cut); the rest are fixed frames.
   static let badgeH: CGFloat = 26, rowH: CGFloat = 34, privH: CGFloat = 34, undoH: CGFloat = 26
   /// The open list's rows top to bottom, each one's own height, exactly as tasksExpanded draws them.
   func listRows() -> [CGFloat] {
+    if newLook { return newRows.map(\.h) }
     var r: [CGFloat] = []
     if st.mail > 0 || st.leads > 0 { r.append(IslandModel.badgeH) }
-    if openLine { r.append(IslandCloseCore.lineH) }                                    // PS 1.74: the timers and the leaf
+    if openLine { r.append(IslandCloseCore.lineH) }                                    // Master 1.74: the timers and the leaf
     if st.priv && !rows.isEmpty { r.append(IslandModel.privH) }                         // the private mode line on top
     if rows.isEmpty && ticked == nil { r.append(IslandModel.rowH) }                     // "Nothing marked as working"
     r += rows.map { _ in IslandModel.rowH }
-    if let hm = hoverMeet { r.append(IslandModel.meetRowH(record: ScreenRecIsland.shared.meetingButtonsShown(hm.mt))) }   // PS 1.66: the meeting stays in the open island
+    if let hm = hoverMeet { r.append(IslandModel.meetRowH(record: ScreenRecIsland.shared.meetingButtonsShown(hm.mt))) }   // Master 1.66: the meeting stays in the open island
     if undoable && ticked != nil { r.append(IslandModel.undoH) }
-    if IslandTimerDock.shared.hoverRow(self) { r.append(IslandTimerDock.hoverRowH - 8) }  // PS 1.80 (IslandTimerDock.swift)
+    if IslandTimerDock.shared.hoverRow(self) { r.append(IslandTimerDock.hoverRowH - 8) }  // Master 1.80 (IslandTimerDock.swift)
     if OrbitIslandHub.shared.rowExtra > 0 { r.append(OrbitIslandHub.shared.rowExtra) }   // the Dynamic Orb's chats row
     return r
   }
@@ -634,18 +637,18 @@ struct NotchBlack: View {
 
 struct IslandView: View {
   @ObservedObject var m: IslandModel
-  @ObservedObject var rec = ScreenRecIsland.shared.part   // PS 1.90: the recording orb (ScreenRecIsland.swift SROrbSlot)
+  @ObservedObject var rec = ScreenRecIsland.shared.part   // Master 1.90: the recording orb (ScreenRecIsland.swift SROrbSlot)
 
   // The colours of the look in use (every one worked out by the page so the words read at WCAG AA).
-  private var pt: PillTones { m.st.pillLook }
-  private var nt: NotchTones { m.st.notchLook }
+  var pt: PillTones { m.newLook ? MacLook.pill(m.st.pillLook) : m.st.pillLook }
+  var nt: NotchTones { m.newLook ? MacLook.notch(m.st.notchLook) : m.st.notchLook }
   /// The pill's tones, or the notch's (also in the black bar over a full screen app).
-  private var usePill: Bool { m.pill && !m.inBar }
-  private var fg: Color { m.inBar ? .white : usePill ? pt.fg : nt.fg }
-  private var dimC: Color { m.inBar ? Color.white.opacity(0.6) : usePill ? pt.dim : nt.dim }
-  private var accent: Color { m.inBar ? .white : usePill ? pt.accent : nt.accent }
+  var usePill: Bool { m.pill && !m.inBar }
+  var fg: Color { m.inBar ? .white : usePill ? pt.fg : nt.fg }
+  var dimC: Color { m.inBar ? Color.white.opacity(0.6) : usePill ? pt.dim : nt.dim }
+  var accent: Color { m.inBar ? (m.newLook ? MacLook.red : .white) : usePill ? pt.accent : nt.accent }
   private var mailC: Color { usePill ? pt.mail : nt.mail }
-  private var leadC: Color { usePill ? pt.lead : nt.lead }
+  var leadC: Color { usePill ? pt.lead : nt.lead }
   private var doneC: Color { usePill ? pt.done : nt.done }
   private var chatC: Color { usePill ? pt.chat : nt.chat }
   /// Only the pill's own colour carries the soft shadow of the open island and the Do Not Disturb edge.
@@ -654,7 +657,7 @@ struct IslandView: View {
   var body: some View {
     let r = m.shapeRect()
     let orb = m.orbDocked && !Protected.front ? m.orbitPlacement(in: r) : nil
-    let recP = rec.face != nil ? m.recOrbPlace(in: r, textW: rec.textW) : nil   // PS 1.90: the recording orb, the row's trailing end
+    let recP = rec.face != nil ? m.recOrbPlace(in: r, textW: rec.textW) : nil   // Master 1.90: the recording orb, the row's trailing end
     let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     ZStack(alignment: .topLeading) {
       Color.clear
@@ -671,32 +674,32 @@ struct IslandView: View {
             let shape = IslandShape(top: m.expanded ? m.openRadius : r.height / 2, bottom: m.expanded ? m.openRadius : r.height / 2)
             ZStack(alignment: .top) {
               pillBack(shape)
-              IslandFxLayer(fx: m.st.fx, run: m.fxRun, ink: fg, at: m.fxAt).frame(width: r.width, height: r.height).clipShape(shape)   // PS 1.87
+              IslandFxLayer(fx: m.st.fx, run: m.fxRun, ink: fg, at: m.fxAt).frame(width: r.width, height: r.height).clipShape(shape)   // Master 1.87
               shape.stroke(edgeC.opacity(m.glowing ? 0.75 : 0), lineWidth: 1.4)
                 .shadow(color: edgeC.opacity(m.glowing ? 0.65 : 0), radius: 9)
               content(r).padding(.leading, orb?.leadingSpace ?? 0).padding(.trailing, recP?.trailingSpace ?? 0).frame(width: r.width, height: r.height, alignment: .top)
-                .overlay(alignment: .bottom) { IslandClockEdge(m: m, color: accent) }   // PS 1.80 the Island bar timer design
+                .overlay(alignment: .bottom) { IslandClockEdge(m: m, color: accent) }   // Master 1.80 the Island bar timer design
                 .overlay(alignment: .topLeading) { dockedOrb(orb, in: r) }
-                .overlay(alignment: .topLeading) { SROrbSlot.at(recP, in: r, m: rec, ink: fg) }   // PS 1.90: the recording orb
+                .overlay(alignment: .topLeading) { SROrbSlot.at(recP, in: r, m: rec, ink: fg) }   // Master 1.90: the recording orb
                 .clipShape(shape).opacity(m.hatchRow)
             }
           } else {
             let shape = NotchShape(parts: m.notchParts())
             ZStack(alignment: .top) {
               notchBack(shape)
-              IslandFxLayer(fx: m.st.fx, run: m.fxRun, ink: fg, at: m.fxAt).frame(width: r.width, height: r.height).clipShape(shape)   // PS 1.87
+              IslandFxLayer(fx: m.st.fx, run: m.fxRun, ink: fg, at: m.fxAt).frame(width: r.width, height: r.height).clipShape(shape)   // Master 1.87
               shape.stroke(Color.white.opacity(m.glowing ? 0.75 : 0), lineWidth: 1.4)
                 .shadow(color: .white.opacity(m.glowing ? 0.65 : 0), radius: 9)
               content(r).padding(.leading, orb?.leadingSpace ?? 0).padding(.trailing, recP?.trailingSpace ?? 0).frame(width: r.width, height: r.height, alignment: .top)
-                .overlay(alignment: .bottom) { IslandClockEdge(m: m, color: accent) }   // PS 1.80 the Island bar timer design
+                .overlay(alignment: .bottom) { IslandClockEdge(m: m, color: accent) }   // Master 1.80 the Island bar timer design
                 .overlay(alignment: .topLeading) { dockedOrb(orb, in: r) }
-                .overlay(alignment: .topLeading) { SROrbSlot.at(recP, in: r, m: rec, ink: fg) }   // PS 1.90: the recording orb
+                .overlay(alignment: .topLeading) { SROrbSlot.at(recP, in: r, m: rec, ink: fg) }   // Master 1.90: the recording orb
                 .clipShape(shape).opacity(m.hatchRow)
             }
           }
         }
         .frame(width: r.width, height: r.height)
-        // PS 1.67 Hatch: pinched into a dot as the update starts, grown out of the blob at the end (Island.hatchExit, hatchBorn).
+        // Master 1.67 Hatch: pinched into a dot as the update starts, grown out of the blob at the end (Island.hatchExit, hatchBorn).
         .scaleEffect(x: m.hatchSX, y: m.hatchSY, anchor: .center)
         // V1.55: a card drops out of the island (or goes back in): it swells down and a little wider, then springs back.
         .scaleEffect(x: 1 + m.swell * 0.055, y: 1 + m.swell * min(0.24, 9 / max(r.height, 1)), anchor: .top)
@@ -706,7 +709,7 @@ struct IslandView: View {
         .scaleEffect(x: IslandPlace.leanScale(m.travel).x, y: IslandPlace.leanScale(m.travel).y, anchor: m.travel < 0 ? .trailing : .leading)
         .offset(x: r.minX, y: r.minY)
         .opacity(m.hasContent ? 1 : 0)
-        .opacity(m.buzzOut ? 0 : 1)   // PS 1.77: the check-in's copy of the island is out (IslandProgress.swift)
+        .opacity(m.buzzOut ? 0 : 1)   // Master 1.77: the check-in's copy of the island is out (IslandProgress.swift)
         gripLayer
         // The bubble beside the island (a stand-up in 15 seconds, the next meeting) has its own window since V1.59, sized
         // to its words (IslandBubble.swift BubbleWindow), so it is never cut by this window's edge.
@@ -841,6 +844,7 @@ struct IslandView: View {
     else if m.timerOn { TimerMiddle(m: m, fg: fg, dim: dimC, accent: accent, start: { Island.shared.onAction?("pomoBegin", "") }, open: { IslandTimers.shared.openLink($0) }) }   // V1.58
     else if m.expanded { expandedView.transition(.opacity) }
     else if m.editing && !m.hasNews { editRow.transition(.opacity) }
+    else if m.newLook && (m.pill || nt.style == "drop") { newClosedRow.transition(.opacity) }   // 2.00 (MacLookIsland.swift)
     else if m.pill { pillRow.transition(.opacity) }
     else if nt.style == "slim" { slimRow.transition(.opacity) }
     else if nt.style == "halo" { Color.clear }
@@ -852,18 +856,18 @@ struct IslandView: View {
   func barRow(_ r: CGRect) -> some View {
     let size = min(13, max(10, r.height * 0.48)), tick = min(16, max(11, r.height - 8)), left = m.st.tickLeft
     return HStack(spacing: 7) {
-      IslandDndMoonMark(m: m, size: max(10, size - 1))   // PS 1.80 the Do Not Disturb moon, far left
+      IslandDndMoonMark(m: m, size: max(10, size - 1))   // Master 1.80 the Do Not Disturb moon, far left
       if let e = m.popping {
         Image(systemName: e.kind == "mail" ? "envelope.fill" : e.kind == "lead" ? "arrowshape.turn.up.left.fill" : "checkmark.bubble.fill")
           .font(.system(size: size - 1, weight: .bold)).foregroundColor(e.kind == "mail" ? mailC : e.kind == "lead" ? leadC : chatC)
         Text(e.title).font(.system(size: size, weight: .semibold)).foregroundColor(.white).lineLimit(1).truncationMode(.tail)
         Spacer(minLength: 2)
       } else if m.trimmed {
-        // PS 1.74: only the task when closed, in the middle (IslandCloseCore.swift)
+        // Master 1.74: only the task when closed, in the middle (IslandCloseCore.swift)
         Spacer(minLength: 0)
         titleText(size: size, clocks: false)
         Spacer(minLength: 0)
-        IslandClockSlot(m: m, color: accent, size: size + 2)   // PS 1.80
+        IslandClockSlot(m: m, color: accent, size: size + 2)   // Master 1.80
       } else {
         if left { tickOrUndo(size: tick, short: true) }
         titleText(size: size)
@@ -871,7 +875,7 @@ struct IslandView: View {
         badges(small: true)
         moreText
         if !left { tickOrUndo(size: tick, short: true) }
-        IslandClockSlot(m: m, color: accent, size: size + 2)   // PS 1.80
+        IslandClockSlot(m: m, color: accent, size: size + 2)   // Master 1.80
       }
     }
     .padding(.horizontal, 9)
@@ -883,7 +887,7 @@ struct IslandView: View {
       Color.clear.frame(height: m.geo.notchH)
       if m.trimmed { taskOnlyRow(size: 12).padding(.horizontal, 14).frame(height: 30) } else {
       HStack(spacing: 7) {
-        IslandDndMoonMark(m: m, size: 13)   // PS 1.80 the Do Not Disturb moon, far left
+        IslandDndMoonMark(m: m, size: 13)   // Master 1.80 the Do Not Disturb moon, far left
         if m.st.tickLeft { tickOrUndo(size: 18).opacity(m.opacity) }
         Group { iconMark(size: 11); titleText(size: 12) }.opacity(m.opacity)
         Spacer(minLength: 4)
@@ -891,7 +895,7 @@ struct IslandView: View {
           badges(small: true)
           if m.st.mail == 0 || m.st.leads == 0 { moreText }
           if !m.st.tickLeft { tickOrUndo(size: 18) }
-          IslandClockSlot(m: m, color: accent, size: 15)   // PS 1.80: the timer or stopwatch on the far right
+          IslandClockSlot(m: m, color: accent, size: 15)   // Master 1.80: the timer or stopwatch on the far right
         }.opacity(m.opacity)
       }
       .padding(.horizontal, 12)
@@ -899,21 +903,21 @@ struct IslandView: View {
       }
     }
   }
-  /// PS 1.74: the closed island's only line: the task's words in the middle, the whole width theirs (IslandCloseCore.swift).
+  /// Master 1.74: the closed island's only line: the task's words in the middle, the whole width theirs (IslandCloseCore.swift).
   func taskOnlyRow(size: CGFloat) -> some View {
     HStack(spacing: 0) {
-      IslandDndMoonMark(m: m, size: size + 1, gap: 6)   // PS 1.80 the Do Not Disturb moon, far left
+      IslandDndMoonMark(m: m, size: size + 1, gap: 6)   // Master 1.80 the Do Not Disturb moon, far left
       Spacer(minLength: 0)
       titleText(size: size, clocks: false)
       Spacer(minLength: 0)
-      IslandClockSlot(m: m, color: accent, size: size + 3)   // PS 1.80: the timer or stopwatch on the far right
+      IslandClockSlot(m: m, color: accent, size: size + 3)   // Master 1.80: the timer or stopwatch on the far right
     }
     .opacity(m.opacity)
   }
   /// Slim: the tick on the left wing, one count on the right; the task shows on hover.
   var slimRow: some View {
     HStack(spacing: 0) {
-      // PS 1.74: Slim never had room for the task's words, so "Only the task when closed" leaves it as it was (empty wings
+      // Master 1.74: Slim never had room for the task's words, so "Only the task when closed" leaves it as it was (empty wings
       // would make it a blank strip): the tick on one side, the count on the other.
       if m.st.tickLeft { slimTick } else { slimCount }
       Color.clear.frame(width: m.geo.notchW)
@@ -948,7 +952,7 @@ struct IslandView: View {
   @ViewBuilder var pillRow: some View {
     if m.trimmed { taskOnlyRow(size: pt.compact ? 11.5 : 12.5).padding(.horizontal, pt.compact ? 12 : 16).frame(height: m.pillH) } else {
     HStack(spacing: pt.compact ? 6 : 8) {
-      IslandDndMoonMark(m: m, size: pt.compact ? 12 : 14)   // PS 1.80 the Do Not Disturb moon, far left
+      IslandDndMoonMark(m: m, size: pt.compact ? 12 : 14)   // Master 1.80 the Do Not Disturb moon, far left
       if m.st.tickLeft { tickOrUndo(size: pt.compact ? 17 : 20).opacity(m.opacity) }
       Group { badges(small: true); iconMark(size: pt.compact ? 10 : 11.5); titleText(size: pt.compact ? 11.5 : 12.5) }.opacity(m.opacity)
       Spacer(minLength: 4)
@@ -967,7 +971,7 @@ struct IslandView: View {
   @ViewBuilder var moreText: some View {
     if m.st.more > 0 && m.ticked == nil { Text("+\(m.st.more)").font(.system(size: 11, weight: .bold)).foregroundColor(dimC) }
   }
-  /// clocks: false leaves the timers out (PS 1.74: the closed island trimmed to the task shows them on hover instead).
+  /// clocks: false leaves the timers out (Master 1.74: the closed island trimmed to the task shows them on hover instead).
   @ViewBuilder func titleText(size: CGFloat, clocks: Bool = true) -> some View {
     if m.ticked != nil, IslandCloseCore.showDone(sinceTick: Date().timeIntervalSince(m.tickedAt), undoable: m.undoable, trimmed: m.trimmed, nextTask: m.st.task != nil, priv: m.privateShown) {
       Text("Done").font(.system(size: size, weight: .semibold)).foregroundColor(doneC)
@@ -976,10 +980,10 @@ struct IslandView: View {
     } else if let t = m.st.task {
       HStack(spacing: 6) {
         Text(t.title).font(.system(size: size, weight: .semibold)).foregroundColor(t.dim ? dimC : fg).lineLimit(1).truncationMode(.tail)
-          .overlay(alignment: .bottom) { ProgressLine(m: m, color: accent).offset(y: 3) }   // PS 1.77 the Line look, under the task
+          .overlay(alignment: .bottom) { ProgressLine(m: m, color: accent).offset(y: 3) }   // Master 1.77 the Line look, under the task
         if clocks {
           WorkClock(m: m, color: dimC)   // V1.58: Pomodoro time left, only with its setting on
-          DayClocks(m: m, color: dimC, size: max(10, size - 1))   // PS 1.70: the task's Priority 1 timer, then the day countdown (DayCountdown.swift)
+          DayClocks(m: m, color: dimC, size: max(10, size - 1))   // Master 1.70: the task's Priority 1 timer, then the day countdown (DayCountdown.swift)
         }
       }
     }
@@ -1030,15 +1034,17 @@ struct IslandView: View {
       tickButton(t, size: size)
     }
   }
-  func tickButton(_ t: IslandTask, size: CGFloat) -> some View {
+  /// hit: a click target larger than the ring (the new design's open rows).
+  func tickButton(_ t: IslandTask, size: CGFloat, hit: CGFloat? = nil) -> some View {
     let done = m.ticked?.id == t.id
     return Button(action: { if !done { m.tick(t) } }) {
       ZStack {
-        Circle().stroke(t.dim ? dimC : accent, lineWidth: 1.6)
+        Circle().stroke(t.dim ? dimC : accent, lineWidth: m.newLook ? 2 : 1.6)
         Circle().fill(doneC).scaleEffect(done ? 1 : 0.01).opacity(done ? 1 : 0)
-        Image(systemName: "checkmark").font(.system(size: size * 0.5, weight: .heavy)).foregroundColor(.black).opacity(done ? 1 : 0)
+        Image(systemName: "checkmark").font(.system(size: size * 0.5, weight: .heavy)).foregroundColor(m.newLook && doneC == MacLook.red ? .white : .black).opacity(done ? 1 : 0)
       }
       .frame(width: size, height: size)
+      .frame(width: hit ?? size, height: hit ?? size)
       .contentShape(Circle())
     }
     .buttonStyle(.plain)
@@ -1048,7 +1054,7 @@ struct IslandView: View {
     if m.st.mail > 0 { badge("envelope.fill", m.st.mail, mailC, small: small, via: IslandMailOpen.gmail) }
     if m.st.leads > 0 { badge("arrowshape.turn.up.left.fill", m.st.leads, leadC, small: small, via: IslandMailOpen.instantly) }
   }
-  /// A count on the island (PS 1.61): a click brings the Tab list up on the email panel with the newest email open.
+  /// A count on the island (Master 1.61): a click brings the Tab list up on the email panel with the newest email open.
   func badge(_ icon: String, _ n: Int, _ c: Color, small: Bool, via: String) -> some View {
     Button(action: { m.openMail(via) }) {
       HStack(spacing: 3) {
@@ -1063,10 +1069,10 @@ struct IslandView: View {
       .contentShape(Capsule())
     }
     .buttonStyle(.plain)
-    .help(IslandMailOpen.hover(via: via, n: n))   // PS 1.68: what the number counts, in plain words
+    .help(IslandMailOpen.hover(via: via, n: n))   // Master 1.68: what the number counts, in plain words
   }
 
-  // ---------- PS 1.65 Low power mode: the leaf and its card ----------
+  // ---------- Master 1.65 Low power mode: the leaf and its card ----------
   private var leafC: Color { Color(red: 0.37, green: 0.75, blue: 0.48) }
   /// A small calm leaf: a click opens the card (what is asleep, Wake everything); a second click closes it.
   func leafMark(small: Bool) -> some View {
@@ -1108,13 +1114,14 @@ struct IslandView: View {
   @ViewBuilder var expandedView: some View {
     if m.lpOpen, let n = m.st.lp { lowPowerCard(n) } else if m.orbList { OrbitIslandList(m: m, fg: fg) } else { tasksExpanded }
   }
-  /// PS 1.88 islandfit: the notch (fixed), then the list sized by IslandFitCore: its gaps close up when the room is short,
+  /// Master 1.88 islandfit: the notch (fixed), then the list sized by IslandFitCore: its gaps close up when the room is short,
   /// and past that it scrolls inside the island with a soft fade (IslandFit.swift).
   var tasksExpanded: some View {
     let f = m.listFit()
     return VStack(alignment: .leading, spacing: 0) {
       if !m.pill { Color.clear.frame(height: m.geo.notchH) }
-      if f.scroll { IslandFitScroll(fit: f) { taskList(f) } } else { taskList(f) }
+      if m.newLook { if f.scroll { IslandFitScroll(fit: f) { newTaskList(f) } } else { newTaskList(f) } }
+      else if f.scroll { IslandFitScroll(fit: f) { taskList(f) } } else { taskList(f) }
     }
   }
   func taskList(_ f: IslandFitCore.Fit) -> some View {
@@ -1126,7 +1133,7 @@ struct IslandView: View {
         }
       }
       if m.openLine {
-        // PS 1.74: what the closed island trimmed to the task no longer shows: the leaf and the timers (IslandCloseCore.swift)
+        // Master 1.74: what the closed island trimmed to the task no longer shows: the leaf and the timers (IslandCloseCore.swift)
         HStack(spacing: 10) {
           if m.st.lp != nil { leafMark(small: false) }
           WorkClock(m: m, color: dimC)
@@ -1153,26 +1160,31 @@ struct IslandView: View {
       }
       if let hm = m.hoverMeet { meetRow(hm.mode, hm.mt) }
       if m.undoable, let t = m.ticked {
-        HStack(spacing: 8) {
-          if m.st.tickLeft { Image(systemName: "checkmark.circle.fill").foregroundColor(doneC) } else { undoChip }
-          Text(t.title).font(.system(size: 12.5, weight: .medium)).foregroundColor(dimC).lineLimit(1).strikethrough()
-          Spacer(minLength: 4)
-          if m.st.tickLeft { undoChip } else { Image(systemName: "checkmark.circle.fill").foregroundColor(doneC) }
-        }
-        .frame(height: IslandModel.undoH)
+        undoRow(t)
       }
-      // PS 1.80: the bottom right: the clock (its grey bar pulls it out, right click for designs), or Turn on timer
+      // Master 1.80: the bottom right: the clock (its grey bar pulls it out, right click for designs), or Turn on timer
       if IslandTimerDock.shared.hoverRow(m) { IslandClockHover(m: m, fg: fg, dim: dimC, accent: accent) }
       OrbitIslandRow(m: m, fg: fg)   // the Dynamic Orb's "4 chats running" row, only with the orb on and a chat running
     }
     .padding(.horizontal, 16).padding(.top, f.padTop).padding(.bottom, f.padBottom)
   }
 
-  /// PS 1.66: the meeting kept in the open island: the camera, its name, "in 12m" (or "12m left"), Join when it has a link.
-  /// Right click: Hide this meeting. PS 1.90: Record Audio and Record Video on a second line under the title (ScreenRecMeeting.swift),
+  /// The task just ticked, with Undo.
+  func undoRow(_ t: IslandTask) -> some View {
+    HStack(spacing: 8) {
+      if m.st.tickLeft { Image(systemName: "checkmark.circle.fill").foregroundColor(doneC) } else { undoChip }
+      Text(t.title).font(.system(size: 12.5, weight: .medium)).foregroundColor(dimC).lineLimit(1).strikethrough()
+      Spacer(minLength: 4)
+      if m.st.tickLeft { undoChip } else { Image(systemName: "checkmark.circle.fill").foregroundColor(doneC) }
+    }
+    .frame(height: IslandModel.undoH)
+  }
+
+  /// Master 1.66: the meeting kept in the open island: the camera, its name, "in 12m" (or "12m left"), Join when it has a link.
+  /// Right click: Hide this meeting. Master 1.90: Record Audio and Record Video on a second line under the title (ScreenRecMeeting.swift),
   /// hidden while a take counts in or runs, in private mode and over 1Password or Signal; then the row is today's row.
   func meetRow(_ mode: String, _ mt: TMeet) -> some View {
-    let blue = Color(red: 0.38, green: 0.65, blue: 0.98)
+    let new = m.newLook, blue = new ? leadC : Color(red: 0.38, green: 0.65, blue: 0.98)
     let record = ScreenRecIsland.shared.meetingButtonsShown(mt)
     let top = HStack(spacing: 11) {
       Button { IslandTimers.shared.copyMeetingLink(mt.link) } label: {
@@ -1180,7 +1192,7 @@ struct IslandView: View {
           .frame(width: 26, height: 26)
       }.buttonStyle(.plain).disabled(mt.link == nil).accessibilityLabel("Copy meeting link").help("Copy meeting link")
       VStack(alignment: .leading, spacing: 1) {
-        Text(mt.title).font(.system(size: 13, weight: .semibold)).foregroundColor(fg).lineLimit(1).truncationMode(.tail)
+        Text(mt.title).font(.system(size: new ? 15 : 13, weight: .semibold)).foregroundColor(fg).lineLimit(1).truncationMode(.tail)
         HStack(alignment: .firstTextBaseline, spacing: 3) {
           if mode == "now" {
             IslandCountdown(endsAt: mt.end, short: true, size: 11.5, color: dimC)
@@ -1196,7 +1208,7 @@ struct IslandView: View {
         Button("Copy Link") { IslandTimers.shared.copyMeetingLink(l) }.buttonStyle(.plain).font(.system(size: 11, weight: .semibold))
         Button(action: { IslandTimers.shared.openLink(l) }) {
           Text(TimersCore.wJoin).font(.system(size: 12, weight: .bold)).padding(.horizontal, 12).padding(.vertical, 4)
-            .background(blue).foregroundColor(.black).clipShape(Capsule())
+            .background(new ? fg : blue).foregroundColor(new ? onInk : .black).clipShape(Capsule())
         }.buttonStyle(.plain)
       }
     }
@@ -1238,8 +1250,8 @@ struct IslandView: View {
           ZStack { Circle().fill(c.opacity(0.22)); Image(systemName: icon).font(.system(size: 15, weight: .bold)).foregroundColor(c) }
             .frame(width: 38, height: 38)
           VStack(alignment: .leading, spacing: 2) {
-            Text(e.title).font(.system(size: 14, weight: .bold)).foregroundColor(fg).lineLimit(1)
-            if !e.sub.isEmpty { Text(e.sub).font(.system(size: 12, weight: .medium)).foregroundColor(dimC).lineLimit(2) }
+            Text(e.title).font(.system(size: m.newLook ? 15 : 14, weight: .bold)).foregroundColor(fg).lineLimit(1)
+            if !e.sub.isEmpty { Text(e.sub).font(.system(size: m.newLook ? 13 : 12, weight: .medium)).foregroundColor(dimC).lineLimit(2) }
           }
           Spacer(minLength: 0)
         }
@@ -1265,7 +1277,7 @@ final class Island {
   private var fsGen = 0
   /// What the full screen check found: none, an app over the whole screen, or one below the notch's black bar.
   private var fsKind: FsKind = .none
-  /// Over a full screen app right now (PS 1.60: Welcome back and the workout summary never show then).
+  /// Over a full screen app right now (Master 1.60: Welcome back and the workout summary never show then).
   var fullScreenNow: Bool { fsKind != .none }
   typealias FsKind = IslandPlace.Kind
   /// The menu bar is down over the black bar (the pointer went to the top of the screen).
@@ -1277,7 +1289,7 @@ final class Island {
   private var enterAt: Date?
   private var gripAt: Date?
   /// Hidden by the grab line until then (V1.36): the window is ordered out, so every click reaches what is behind.
-  /// Also set by Disappear for a time or for this meeting (goAway, and loadAway after a restart). PS 1.90 follow-up: it is
+  /// Also set by Disappear for a time or for this meeting (goAway, and loadAway after a restart). Master 1.90 follow-up: it is
   /// the one place that says the user hid the island on purpose, so the Dynamic Orb goes with it (OrbIslandHide); a
   /// change is told to the orb on the next turn of the main loop (never from inside the island's own update).
   private(set) var hiddenUntil: Date? {
@@ -1285,7 +1297,7 @@ final class Island {
   }
   /// Hidden on purpose by the user now (the grab line, or sent away for a time or a meeting).
   var hiddenByUser: Bool { hiddenUntil != nil }
-  /// PS 1.77: away now, by its grab line or its right click menu (no check-in buzzes then, IslandProgress.swift).
+  /// Master 1.77: away now, by its grab line or its right click menu (no check-in buzzes then, IslandProgress.swift).
   var awayNow: Bool { hiddenUntil != nil || away != nil || model.away }
   /// How long the grab line hides it: the page's setting (IslandState.hide), or the self test's own.
   var testHide: Double?
@@ -1342,7 +1354,7 @@ final class Island {
     model.open = { [weak self] u in self?.open(u) }
     model.openMail = { [weak self] via in self?.openMail(via) }
     model.privateOff = { [weak self] in self?.onAction?("privateOff", "") }
-    model.lowPowerWake = { [weak self] in self?.onAction?("lowPowerWake", "") }   // PS 1.65 (web src/island.ts)
+    model.lowPowerWake = { [weak self] in self?.onAction?("lowPowerWake", "") }   // Master 1.65 (web src/island.ts)
     model.hide = { [weak self] in self?.hideForAWhile() }
     // V1.56 hang fix: many model changes in a row now make one check, not one each (a spring, a glow and a swell
     // together used to queue a check apiece, and each check re-placed every card window).
@@ -1363,7 +1375,7 @@ final class Island {
     ws.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in self?.appActivated(n) }
     // V1.58 the island away: a Mac asleep counts no seconds, so the clock is looked at again on wake.
     ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.checkAway("wake") }
-    // After PS 1.71 (IslandRejoinCore.swift): the lock screen is not a desktop, so the every desktop check rests while it is up,
+    // After Master 1.71 (IslandRejoinCore.swift): the lock screen is not a desktop, so the every desktop check rests while it is up,
     // and looks again a moment after the unlock and after the screens wake (where the island used to go missing).
     let dn = DistributedNotificationCenter.default()
     dn.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
@@ -1375,7 +1387,7 @@ final class Island {
     }
     ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.followSpaceSoon("screens woke") }
     NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in self?.checkAway("clock change") }
-    // PS 1.87: the effect pauses at once in Low Power Mode (the Mac's or PS's own) and with Reduce motion.
+    // Master 1.87: the effect pauses at once in Low Power Mode (the Mac's or Master's own) and with Reduce motion.
     NotificationCenter.default.addObserver(forName: Notification.Name.NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in self?.fxRefresh() }
     ws.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.fxRefresh() }
     LowPower.shared.onChange { [weak self] _ in DispatchQueue.main.async { self?.fxRefresh() } }
@@ -1389,12 +1401,12 @@ final class Island {
   /// The state ({type:"island"}). Nothing changes on screen when nothing changed (the page re-sends each minute).
   func update(_ d: [String: Any]) {
     let s = IslandState.from(d)
-    IslandGhostBar.shared.islandState(d, mode: s.mode)   // PS 1.80 the grey bar while it is off (IslandGhostBar.swift)
+    IslandGhostBar.shared.islandState(d, mode: s.mode)   // Master 1.80 the grey bar while it is off (IslandGhostBar.swift)
     if s.lp == nil && model.lpOpen { model.lpOpen = false }   // Low power mode ended: its card goes with it
-    IslandDndMoon.shared.update(islandOn: s.mode != "off")   // PS 1.80 the Do Not Disturb moon (IslandDndMoon.swift)
+    IslandDndMoon.shared.update(islandOn: s.mode != "off")   // Master 1.80 the Do Not Disturb moon (IslandDndMoon.swift)
     IslandTimers.shared.update(s.timers, islandOn: s.mode != "off")   // V1.58: also with the island off (pop-up cards then)
-    IslandProgress.shared.update(s.mode == "off" ? nil : s.progress)   // PS 1.77 progress check-ins and the task's timer
-    IslandTimerDock.shared.update(d["clock"], islandOn: s.mode != "off")   // PS 1.80 the timer or stopwatch (IslandTimerDock.swift)
+    IslandProgress.shared.update(s.mode == "off" ? nil : s.progress)   // Master 1.77 progress check-ins and the task's timer
+    IslandTimerDock.shared.update(d["clock"], islandOn: s.mode != "off")   // Master 1.80 the timer or stopwatch (IslandTimerDock.swift)
     if s.mode == "off" && panel == nil { return }
     setUp()
     var pop = s.event.flatMap { e -> IslandEvent? in seen.contains(e.id) ? nil : e }
@@ -1405,7 +1417,7 @@ final class Island {
     // that drops out of it (now or just before) means it only glows; no card (muted, or switched off) and it opens as
     // it always did.
     var waitPop: IslandEvent?
-    // PS 1.90 (DoneOnceCore.swift): a finished chat is the island's news. Its done card held or taken back by id.
+    // Master 1.90 (DoneOnceCore.swift): a finished chat is the island's news. Its done card held or taken back by id.
     let tookBack = pop.map { $0.kind == "chat" && s.mode != "off" && Toast.shared.islandEvent($0.id) } ?? false
     if let p = pop, s.cards, s.mode != "off", !tookBack { waitPop = p; pop = nil }
     if s != model.st || pop != nil {
@@ -1420,7 +1432,7 @@ final class Island {
     // stays away until its time or its meeting ends.
     if pop != nil || waitPop != nil, hiddenUntil != nil, away == nil { comeBack() }
     if s.mode != "off" { pageSpoke = true }
-    ScreenRecEndCheck.shared.planSeen(s.meets)   // PS 1.90: the meeting end check reads the calendar plan (ScreenRecEndCheck.swift)
+    ScreenRecEndCheck.shared.planSeen(s.meets)   // Master 1.90: the meeting end check reads the calendar plan (ScreenRecEndCheck.swift)
     checkAway(nil)
     if let w = waitPop { popOrGlow(w, s) }
     if s.cards != cardsWas || s.cardsTop != topWas { DispatchQueue.main.async { Toast.shared.islandChanged() } }
@@ -1462,7 +1474,7 @@ final class Island {
     popWait = w
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: w)
   }
-  /// A card dropped out of the island (big) or went back into it. With "Island moments" on (PS 1.60), the island first
+  /// A card dropped out of the island (big) or went back into it. With "Island moments" on (Master 1.60), the island first
   /// squeezes in a tiny bit and then bounces out with the card (IslandMotionCore has the timing); off, the V1.55 swell
   /// as it was. Nothing under reduced motion (the card just fades there), nothing while it is not on screen.
   func swell(_ big: Bool) {
@@ -1514,6 +1526,13 @@ final class Island {
     return a
   }
 
+  /// 2.00: the person switched between the two Mac designs. The same window, the same island as open or closed as it was: the
+  /// words and the shape go over in 200 ms, at once with Reduce Motion.
+  func designChanged(_ on: Bool) {
+    guard model.newLook != on else { return }
+    withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .easeInOut(duration: 0.2)) { model.newLook = on }
+  }
+
   /// A soft white edge for a moment (Do Not Disturb's stand-in for the pop), fading in and out.
   private var glowTimer: Timer?
   var glowSeconds = 2.4
@@ -1533,10 +1552,10 @@ final class Island {
       && model.hasContent && hiddenUntil == nil && !hatchHeld
   }
   /// On screen only when switched on and with something to show. Over 1Password or Signal it follows the build's
-  /// rule (BuildRules.now, PS 1.71): shown in the G Squad build for every account, hidden in the developer's own build.
+  /// rule (BuildRules.now, Master 1.71): shown in the G Squad build for every account, hidden in the developer's own build.
   private func place() {
     guard let p = panel else { return }
-    defer { fxRefresh() }   // PS 1.87: the effect moves only while the island is on screen
+    defer { fxRefresh() }   // Master 1.87: the effect moves only while the island is on screen
     let (g, s) = IslandGeo.read()
     screen = s
     if g != model.geo { model.geo = g }
@@ -1569,8 +1588,8 @@ final class Island {
     OrbitIslandHub.shared.protectedChanged()   // the Dynamic Orb's blob, stage and settings panel leave at this moment too
     IslandProgress.shared.protectedChanged()
     SquadIsland.shared.protectedChanged()
-    IslandGhostBar.shared.refreshSoon()   // PS 1.80: the grey bar is never over 1Password or Signal
-    // PS 1.80: the timer's design menu (and its Esc and click monitors), its clock off the island and the moon's question
+    IslandGhostBar.shared.refreshSoon()   // Master 1.80: the grey bar is never over 1Password or Signal
+    // Master 1.80: the timer's design menu (and its Esc and click monitors), its clock off the island and the moon's question
     // leave at this moment too, like the check-in card above; their own once a second looks stay as the second line.
     // sync() also brings the clock back when the protected app has gone.
     if Protected.front { ClockMenu.shared.close() }
@@ -1585,8 +1604,8 @@ final class Island {
   /// On screen now (switched on, showing, not hidden by its grab line).
   var onScreen: Bool { panel?.isVisible == true && hiddenUntil == nil && !model.away }
 
-  // ---------- PS 1.87 rain, snow and lightning inside the island (IslandFxCore.swift, IslandFx.swift) ----------
-  /// Low Power Mode: PS's own (its backgrounds asleep) or the Mac's.
+  // ---------- Master 1.87 rain, snow and lightning inside the island (IslandFxCore.swift, IslandFx.swift) ----------
+  /// Low Power Mode: Master's own (its backgrounds asleep) or the Mac's.
   var fxLowPower: Bool { testFxLowPower ?? (LowPower.shared.asleep("backgrounds") || ProcessInfo.processInfo.isLowPowerModeEnabled) }
   /// Self test only: Low Power Mode and Reduce motion as if they were on or off.
   var testFxLowPower: Bool?
@@ -1598,15 +1617,15 @@ final class Island {
                                 reduceMotion: testFxReduceMotion ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     guard run != model.fxRun else { return }
     model.fxRun = run
-    psLog("PS island effect: \(run ? "moving" : "paused") (\(model.st.fx.kind.rawValue))")
+    masterLog("Master island effect: \(run ? "moving" : "paused") (\(model.st.fx.kind.rawValue))")
   }
 
   // ---------- every desktop (the developer, 12 Nov 2026: "it doesn't follow me around my desktop anymore") ----------
   /// A drag on the grab line can leave the island on the one desktop it was dropped on (IslandPlace.spaces says why).
   /// This puts it back on every desktop: the behaviour is cleared and set again, so AppKit really tells macOS (setting
   /// the same value again does nothing). Then, if it shows but is not on the desktop in front, it is ordered out and
-  /// straight back in there. Same window, same size and level; it never becomes key and PS never activates.
-  /// After PS 1.71: only the put back itself. Whether to do it, when to make a new window instead, and what to write is
+  /// straight back in there. Same window, same size and level; it never becomes key and Master never activates.
+  /// After Master 1.71: only the put back itself. Whether to do it, when to make a new window instead, and what to write is
   /// IslandRejoinCore (before it, this ran and wrote a line on every check and never looked whether it had worked).
   private func joinAllSpaces(_ p: IslandPanel) {
     p.collectionBehavior = []
@@ -1615,9 +1634,9 @@ final class Island {
     p.orderOut(nil)
     p.orderFrontRegardless()
   }
-  /// After PS 1.71 (the developer, 21 Nov 2026: the island kept disappearing until PS was relaunched): macOS had stopped keeping the
+  /// After Master 1.71 (the developer, 21 Nov 2026: the island kept disappearing until Master was relaunched): macOS had stopped keeping the
   /// island's window on every desktop, and putting the same window back never mended that. A new window does, as the
-  /// relaunch did: same model, same place, size and level, never key, PS never activates. IslandRejoinCore keeps it to
+  /// relaunch did: same model, same place, size and level, never key, Master never activates. IslandRejoinCore keeps it to
   /// a few an hour.
   private func rebuildPanel() {
     guard let old = panel, !test else { return }
@@ -1641,7 +1660,7 @@ final class Island {
   private var screenLocked = false
   /// Sleep mode, Sentry mode or the lock screen is over everything: the island is under it, nothing to put back.
   private var rejoinPaused: Bool { screenLocked || SleepScreen.shared.isUp || Sentry.shared.engaged }
-  // ---------- PS 1.67 Hatch (Hatch.swift): the island is born by the update and start scenes ----------
+  // ---------- Master 1.67 Hatch (Hatch.swift): the island is born by the update and start scenes ----------
   /// While the scene plays the island is off screen: the scene draws its own, takes it away, and gives birth to it at its
   /// place. Let go, it fades in where the scene's own island settled (never over 1Password or Signal: place() decides).
   private(set) var hatchHeld = false
@@ -1714,7 +1733,7 @@ final class Island {
     let f = frameFor(g), r = model.restRect()
     return NSRect(x: f.minX + r.minX, y: f.maxY - r.maxY, width: r.width, height: r.height)
   }
-  /// PS 1.69: where the island sits when it is moved (V1.58 kept spot), whether or not it has anything to show or is hidden
+  /// Master 1.69: where the island sits when it is moved (V1.58 kept spot), whether or not it has anything to show or is hidden
   /// for a while (bottom left origin, points). Just after a relaunch the page has not told the island what to show yet, so
   /// restShape() is nil then and the update scene used to aim at the top: this one needs nothing from the page. Nil at home
   /// (the scene's own guess round the notch fits there), switched off, or while the full screen bar holds the spot.
@@ -1725,7 +1744,7 @@ final class Island {
     let r = IslandPlace.movedShape(anchor: l.anchor, w: model.pillW, h: model.pillH, pillW: model.pillW, pillH: model.pillH, up: IslandPlace.opensUp(p))
     return NSRect(x: l.frame.minX + r.minX, y: l.frame.maxY - r.maxY, width: r.width, height: r.height)
   }
-  /// PS 1.74 (the developer, 22 Nov 2026: the Cake boot animation built the island at the top centre although it was moved):
+  /// Master 1.74 (the developer, 22 Nov 2026: the Cake boot animation built the island at the top centre although it was moved):
   /// where the island will be, as soon as anything can say it, for the Cake and Hatch scenes to aim at. Its rest place
   /// or kept spot once it has a window; before that (a start: the page has told it nothing yet) the last resting shape
   /// this Mac saw, or the kept spot read straight from settings (IslandStartCore.start). Nil: at home with nothing known
@@ -1737,7 +1756,7 @@ final class Island {
     let spot = panel != nil ? pos : IslandStartCore.spot(readPos())
     return IslandStartCore.start(spot: spot, geo: g, last: test ? nil : IslandStartCore.decode(UserDefaults.standard.data(forKey: IslandStartCore.restKey)))
   }
-  /// PS 1.74: the island at rest is remembered (UserDefaults island.lastRest) each time its rest place really changes, so
+  /// Master 1.74: the island at rest is remembered (UserDefaults island.lastRest) each time its rest place really changes, so
   /// the next start knows it before the page has said anything. Never in a test copy, in the full screen bar or Edit mode.
   private var lastRest: IslandRest?
   private func rememberRest() {
@@ -1756,7 +1775,7 @@ final class Island {
     let i = IslandRejoinCore.Input(visible: p.isVisible && wantShown, onActiveSpace: p.isOnActiveSpace, dragging: drag?.moving == true,
                                    paused: rejoinPaused, now: Date().timeIntervalSince1970)
     let d = rejoin.step(i, why: why)
-    d.logs.forEach { psLog($0) }
+    d.logs.forEach { masterLog($0) }
     switch d.action {
     case .none, .wait: break
     case .rejoin: joinAllSpaces(p)
@@ -1820,10 +1839,11 @@ final class Island {
   }
   private func shapeChanged() {
     IslandTimers.shared.syncBubble()   // V1.59: the bubble and the stand-up question follow the island
-    DayCardWindow.shared.follow()      // PS 1.70: and the day countdown's card
-    BigIslandWindow.shared.follow()    // PS 1.60: so does an open Welcome back or workout panel
-    SquadIsland.shared.follow()        // PS 1.63: and a G Squad message card
-    ScreenRecIsland.shared.syncPart()  // PS 1.60 (12b): the recording part follows the island
+    DayCardWindow.shared.follow()      // Master 1.70: and the day countdown's card
+    BigIslandWindow.shared.follow()    // Master 1.60: so does an open Welcome back or workout panel
+    SquadIsland.shared.follow()        // Master 1.63: and a G Squad message card
+    SiteRulesCard.shared.follow()      // 2.00: and the website rules' card
+    ScreenRecIsland.shared.syncPart()  // Master 1.60 (12b): the recording part follows the island
     OrbitIslandHub.shared.follow()     // the docked Orb follows the island's shape (OrbitIsland.swift)
     guard drag?.moving != true else { return }
     let k = shapeOnScreen().map { "\(Int($0.minX.rounded())),\(Int($0.minY.rounded())),\(Int($0.width.rounded())),\(Int($0.height.rounded()))" } ?? "none"
@@ -1833,8 +1853,8 @@ final class Island {
     if follow != lastFollow { lastFollow = follow; Toast.shared.islandChanged() }
     guard k != lastShape else { return }
     lastShape = k
-    rememberRest()   // PS 1.74: the next start's scenes aim at it (startShape)
-    IslandGhostBar.shared.islandShape()   // PS 1.80: the grey bar shows where it was, when it is off
+    rememberRest()   // Master 1.74: the next start's scenes aim at it (startShape)
+    IslandGhostBar.shared.islandShape()   // Master 1.80: the grey bar shows where it was, when it is off
     onShape?()
   }
 
@@ -1845,7 +1865,7 @@ final class Island {
   /// V1.58: island.spot (fractions of the screen). V1.57's island.pos (fractions of a smaller room) is carried over once.
   private(set) var pos: CGPoint?
   static let posKey = "island.spot", legacyPosKey = "island.pos"
-  /// A self test copy keeps the spot in memory only (never in the developer's PS settings).
+  /// A self test copy keeps the spot in memory only (never in the developer's Master settings).
   private var testStore: [Double]?
   private func readPos() -> [Double]? { test ? testStore : UserDefaults.standard.array(forKey: Island.posKey) as? [Double] }
   private func writePos(_ v: [Double]?) {
@@ -1861,7 +1881,7 @@ final class Island {
       pos = IslandPlace.fromLegacy(CGPoint(x: a[0], y: a[1]), g, pillW: model.pillW, pillH: model.pillH)
       writePos(pos.map { [Double($0.x), Double($0.y)] })
       UserDefaults.standard.removeObject(forKey: Island.legacyPosKey)
-      psLog("PS island: moved spot carried over from V1.57")
+      masterLog("Master island: moved spot carried over from V1.57")
     } else { pos = nil }
     applyFree()
   }
@@ -1869,7 +1889,7 @@ final class Island {
     writePos(pos.map { [Double($0.x), Double($0.y)] })
     onMoved?()
   }
-  /// PS > Settings shows whether it is moved (main.swift sendSettings).
+  /// Master > Settings shows whether it is moved (main.swift sendSettings).
   var onMoved: (() -> Void)?
   private func applyFree() {
     let free = pos != nil && model.fs == .off, up = pos.map(IslandPlace.opensUp) ?? false   // over a full screen app: the bar, not the spot
@@ -1935,10 +1955,10 @@ final class Island {
     guard let p = panel else { return false }
     switch e.type {
     case .rightMouseDown:
-      // V1.58: right click the grey bar (or just round it) for the island's menu.
-      guard let h = model.gripHit(), hiddenUntil == nil, drag?.moving != true else { return false }
+      // V1.58: right click the grey bar (or just round it) for the island's menu. Master: or the day countdown itself.
+      guard hiddenUntil == nil, drag?.moving != true else { return false }
       let at = e.locationInWindow, inPanel = CGPoint(x: at.x, y: IslandModel.panelH - at.y)
-      guard h.insetBy(dx: -6, dy: -6).contains(inPanel) else { return false }
+      guard onDaySpot(inPanel) || model.gripHit()?.insetBy(dx: -6, dy: -6).contains(inPanel) == true else { return false }
       showMenu(e)
       return true
     case .leftMouseDown:
@@ -2040,7 +2060,7 @@ final class Island {
     hiddenUntil = until
     hidAt = Date(); backAt = nil
     withAnimation(outAnim) { model.away = true; model.gripHover = false; model.gripTip = false }
-    fxRefresh()   // PS 1.87: the effect stops as it starts to go
+    fxRefresh()   // Master 1.87: the effect stops as it starts to go
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
       guard let self, self.hiddenUntil != nil else { return }
       self.place()                                  // ordered out, the pointer watchers off
@@ -2058,7 +2078,7 @@ final class Island {
       withAnimation(self.inAnim) { self.model.away = false }
       self.backAt = Date()
       self.refreshMouse()
-      self.fxRefresh()   // PS 1.87: the effect moves again once it is back
+      self.fxRefresh()   // Master 1.87: the effect moves again once it is back
     }
   }
 
@@ -2073,12 +2093,17 @@ final class Island {
   /// Settings in the menu: the island settings window in the Tab list (web views/IslandSettings.tsx), or the
   /// usual Settings on a page from before it.
   static let openSettingsJS = "(window.__psOpenIslandSettings && window.__psOpenIslandSettings()) || (window.__psOpenSettings && window.__psOpenSettings())"
-  /// PS > Settings shows that it is away and until when (main.swift sendSettings).
+  /// Master > Settings shows that it is away and until when (main.swift sendSettings).
   var onAway: (() -> Void)?
   /// Settings in the right click menu: the Tab list shows with the island settings window open (main.swift).
   var onSettings: (() -> Void)?
+  /// End my day early in the right click menu (Master, the developer 23 Dec 2026): the Tab list asks what the sunset button asks (App.openEndDay).
+  var onEndDay: (() -> Void)?
+  /// Where the day countdown is drawn now, in the panel (DayCountdown.swift DaySpot).
+  var daySpots: [UUID: CGRect] = [:]
+  private func onDaySpot(_ p: CGPoint) -> Bool { daySpots.values.contains { $0.insetBy(dx: -8, dy: -6).contains(p) } }
   private var awayTimer: Timer?
-  /// A state from the unlocked page has come since PS started: until then a meeting's end is the kept one.
+  /// A state from the unlocked page has come since Master started: until then a meeting's end is the kept one.
   private var pageSpoke = false
   /// The time in the menu: the last one chosen, 30 minutes the first time.
   var awayMinutes: Int {
@@ -2099,7 +2124,7 @@ final class Island {
     away = a
     hiddenUntil = Date(timeIntervalSince1970: a.until)
     model.away = true
-    psLog("PS island: still away after a restart (\(a.kind.rawValue)), back at \(Island.clock(a.until))")
+    masterLog("Master island: still away after a restart (\(a.kind.rawValue)), back at \(Island.clock(a.until))")
     armAway()
     onAway?()
   }
@@ -2112,7 +2137,7 @@ final class Island {
     saveAway()
     if p.isVisible, hiddenUntil == nil, !model.away { fadeAway(p, until: Date(timeIntervalSince1970: a.until)) }
     else { hiddenUntil = Date(timeIntervalSince1970: a.until); place() }
-    psLog("PS island: away (\(a.kind.rawValue)) until \(Island.clock(a.until))")
+    masterLog("Master island: away (\(a.kind.rawValue)) until \(Island.clock(a.until))")
     armAway()
     onAway?()
   }
@@ -2123,7 +2148,7 @@ final class Island {
     case .stay(let n):
       if n != a {
         away = n; saveAway(); hiddenUntil = Date(timeIntervalSince1970: n.until)
-        psLog("PS island: its meeting moved, away until \(Island.clock(n.until))")
+        masterLog("Master island: its meeting moved, away until \(Island.clock(n.until))")
         onAway?()
       }
       armAway()
@@ -2143,7 +2168,7 @@ final class Island {
     away = nil
     saveAway()
     awayTimer?.invalidate(); awayTimer = nil
-    psLog("PS island: back (\(why))")
+    masterLog("Master island: back (\(why))")
     if hiddenUntil == nil { hiddenUntil = Date() }
     comeBack()
     onAway?()
@@ -2164,13 +2189,22 @@ final class Island {
     NSMenu.popUpContextMenu(menu, with: e, for: view)
     menuTarget = nil
   }
-  /// The menu itself (PS 1.87: on its own so the self test can choose from it without showing it).
+  /// The menu itself (Master 1.87: on its own so the self test can choose from it without showing it).
   func islandMenu(_ t: IslandMenuTarget) -> NSMenu {
     let menu = NSMenu()
     menu.autoenablesItems = false
+    // Master: end the day from the countdown on the island (Settings, Countdown text, Countdown on the island). It only asks: the
+    // Tab list opens on the same question as the sunset button.
+    if pageSpoke, Features.on(DayCore.feature), let words = DayCore.endWords(model.st.day) {
+      let end = NSMenuItem(title: words, action: #selector(IslandMenuTarget.run(_:)), keyEquivalent: "")
+      end.target = t
+      t.actions[end] = { [weak self, weak t] in t?.chose = "end"; self?.onEndDay?() }
+      menu.addItem(end)
+      menu.addItem(.separator())
+    }
     let settings = NSMenuItem(title: "Settings", action: #selector(IslandMenuTarget.run(_:)), keyEquivalent: "")
     settings.target = t
-    // PS 1.87: Settings never sends the island away. Once it is chosen, nothing else from this menu can (IslandMenuTarget.chose).
+    // Master 1.87: Settings never sends the island away. Once it is chosen, nothing else from this menu can (IslandMenuTarget.chose).
     t.actions[settings] = { [weak self, weak t] in t?.chose = "settings"; self?.showNow(); self?.onSettings?() }
     menu.addItem(settings)
     menu.addItem(.separator())
@@ -2183,22 +2217,22 @@ final class Island {
       }
       menu.addItem(meet)
     }
-    if let rec = ScreenRecIsland.shared.menuAction() {   // PS 1.60 (12b): "Start recording", only while screen recording is on
+    if let rec = ScreenRecIsland.shared.menuAction() {   // Master 1.60 (12b): "Start recording", only while screen recording is on
       let it = NSMenuItem(title: rec.title, action: #selector(IslandMenuTarget.run(_:)), keyEquivalent: "")
       it.target = t
       t.actions[it] = rec.run
       menu.addItem(it)
     }
-    AudioEditHub.shared.addMenuItem(menu, t)   // PS 1.90: "Edit last recording" (AudioEditorPanel.swift)
+    AudioEditHub.shared.addMenuItem(menu, t)   // Master 1.90: "Edit last recording" (AudioEditorPanel.swift)
     let time = NSMenuItem()
     let v = IslandMinutesView(minutes: awayMinutes) { [weak self] minutes in
-      guard let self, t.chose != "settings" else { return }   // t held here: it runs after the menu has closed
+      guard let self, t.chose == nil else { return }   // t held here: it runs after the menu has closed
       self.awayMinutes = minutes
       self.goAway(IslandAwayCore.forMinutes(minutes, now: self.nowSecs))
     }
     time.view = v
     menu.addItem(time)
-    IslandGhostBar.shared.addIslandItems(to: menu, target: t)   // PS 1.80: Turn off, and Turn off and hide the bar
+    IslandGhostBar.shared.addIslandItems(to: menu, target: t)   // Master 1.80: Turn off, and Turn off and hide the bar
     return menu
   }
 
@@ -2230,6 +2264,26 @@ final class Island {
     if model.gripHover { model.gripHover = false }
     if model.gripTip { model.gripTip = false }
   }
+  /// 2.00: what hangs from the island now (IslandHoldCore.swift).
+  private var hold: IslandHoldCore.Hold {
+    let kind = IslandQueue.shared.activeKind
+    return IslandHoldCore.hold(asks: DayCardWindow.shared.isOpen || SquadIsland.shared.isOpen || BigIslandWindow.shared.isOpen || SiteRulesCard.shared.isOpen || StandAskWindow.shared.isOpen
+                                 || IslandCheckIn.shared.isOpen || LullIsland.shared.isOpen || ScreenRecIsland.shared.panel.isOpen || IslandHoldCore.asks(kind: kind),
+                               stays: IslandHoldCore.stays(kind: kind) || Toast.shared.islandCardsUp)
+  }
+  /// 2.00: a card is about to come out: an island that is open under the pointer closes first, so the card hangs from its resting shape and stays there.
+  func settle() {
+    enterAt = nil
+    if model.hovering { withAnimation(anim) { model.hovering = false } }
+  }
+  /// 2.00: a card's window follows the island, but never from under the pointer that is on it; then it is asked again a moment later.
+  func mayMove(_ w: NSWindow, inset: CGFloat, shown: Bool, again: @escaping () -> Void) -> Bool {
+    if test || IslandHoldCore.mayMove(card: w.frame.insetBy(dx: inset, dy: inset), pointer: NSEvent.mouseLocation, shown: shown && w.isVisible) { return true }
+    let key = ObjectIdentifier(w)
+    if askedAgain.insert(key).inserted { DispatchQueue.main.asyncAfter(deadline: .now() + IslandHoldCore.again) { [weak self] in self?.askedAgain.remove(key); again() } }
+    return false
+  }
+  private var askedAgain: Set<ObjectIdentifier> = []
   /// A few comparisons per mouse move. While the pointer is on the island a light timer notices it leave
   /// (the global monitor hears nothing while the island itself takes the events).
   private func refreshMouse() {
@@ -2250,11 +2304,14 @@ final class Island {
       // Around the notch opens only when the pointer rests on it a moment, so sweeping along the menu bar
       // to a menu or a status icon never throws the island open in its way. The pill opens at once, as before.
       // Just back from hiding under the pointer: it waits for the pointer to leave first.
-      if target == .orb || orb.trackingPress || ScreenRecIsland.shared.orbHit(at) { enterAt = nil }   // PS 1.90: nor on the recording orb
+      if target == .orb || orb.trackingPress || ScreenRecIsland.shared.orbHit(at) { enterAt = nil }   // Master 1.90: nor on the recording orb
       else if !model.hovering && !waitLeave {
-        let t = enterAt ?? Date(); enterAt = t
-        if model.pill || Date().timeIntervalSince(t) >= IslandModel.hoverIntent { enterAt = nil; withAnimation(anim) { model.hovering = true } }
-      }
+        // 2.00: not while a card that asks something hangs from it, and slower over cards that stay (IslandHoldCore.swift).
+        if let rest = IslandHoldCore.rest(hold, pill: model.pill, intent: IslandModel.hoverIntent) {
+          let t = enterAt ?? Date(); enterAt = t
+          if rest == 0 || Date().timeIntervalSince(t) >= rest { enterAt = nil; withAnimation(anim) { model.hovering = true } }
+        } else { enterAt = nil }
+      } else if model.hovering, hold == .still { settle() }
     } else if waitLeave {
       waitLeave = false; enterAt = nil; hoverTimer?.invalidate(); hoverTimer = nil
     } else if !model.hovering, enterAt != nil {
@@ -2295,7 +2352,7 @@ final class Island {
       DispatchQueue.main.asyncAfter(deadline: .now() + d) { [weak self] in if self?.fsGen == gen { self?.checkFullScreen() } }
     }
   }
-  /// PS itself came to the front (the Tab list, Settings): the space did not change, so the island stays where it is.
+  /// Master itself came to the front (the Tab list, Settings): the space did not change, so the island stays where it is.
   private func appActivated(_ n: Notification) {
     let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
     if app?.processIdentifier == ProcessInfo.processInfo.processIdentifier { return }
@@ -2312,11 +2369,11 @@ final class Island {
     if !IslandRules.lookAtWindows(protectedFront: Protected.front) { return }
     guard shown, let s = screen, let frontApp = NSWorkspace.shared.frontmostApplication else { return }
     let front = frontApp.processIdentifier
-    if front == ProcessInfo.processInfo.processIdentifier {           // PS in front: no change of space
-      // ...unless PS stepped out of the Dock for a full screen app and is now in front on a desktop (menu bar showing):
+    if front == ProcessInfo.processInfo.processIdentifier {           // Master in front: no change of space
+      // ...unless Master stepped out of the Dock for a full screen app and is now in front on a desktop (menu bar showing):
       // then its Dock icon and menus come back at once.
       let menuHere = !menuAlwaysInFullScreen && s.frame.maxY - s.visibleFrame.maxY > 4
-      setPresence(IslandPlace.presence(fullScreen: fsKind != .none, islandOn: model.st.mode != "off", psFront: true, menuBarHere: menuHere, now: presence), "PS in front on a desktop")
+      setPresence(IslandPlace.presence(fullScreen: fsKind != .none, islandOn: model.st.mode != "off", masterFront: true, menuBarHere: menuHere, now: presence), "Master in front on a desktop")
       return
     }
     let primaryH = NSScreen.screens.first?.frame.height ?? s.frame.height
@@ -2346,7 +2403,7 @@ final class Island {
       let kind = IslandPlace.decide(shape, menu: menu, pointerAtTop: atTop, previous: previous)
       DispatchQueue.main.async {
         guard let self else { return }
-        if kind != self.fsKind { psLog("PS island: full screen \(kind) (window \(shape), menu bar \(menu))") }
+        if kind != self.fsKind { masterLog("Master island: full screen \(kind) (window \(shape), menu bar \(menu))") }
         self.setFullScreen(kind)
       }
     }
@@ -2360,14 +2417,14 @@ final class Island {
     if model.fullScreen != on { withAnimation(.easeInOut(duration: 0.4)) { model.fullScreen = on } }
     // The root cause of the island vanishing over full screen apps (IslandPlace.swift): out of the Dock while one is in
     // front, so macOS draws the island there at all. Just arrived: it fades in where it was, then glides.
-    let arrived = setPresence(IslandPlace.presence(fullScreen: on, islandOn: model.st.mode != "off", psFront: false, menuBarHere: false, now: presence),
+    let arrived = setPresence(IslandPlace.presence(fullScreen: on, islandOn: model.st.mode != "off", masterFront: false, menuBarHere: false, now: presence),
                               on ? "a full screen app is in front" : "full screen ended")
     if arrived { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in self?.applyFullScreen() } }
     else { applyFullScreen() }
   }
 
   /// In the Dock or out of it. Out: the island is put on the full screen Space at once (cleared and set behaviour,
-  /// ordered out and straight back in, never key, PS never activates) and fades in where it was. Back in: the Dock
+  /// ordered out and straight back in, never key, Master never activates) and fades in where it was. Back in: the Dock
   /// icon and menus return; the island is on the desktop already. True when it just went over a full screen app.
   /// Never in a self test copy (always a background app, ScreenGuard).
   @discardableResult private func setPresence(_ want: IslandPlace.Presence, _ why: String) -> Bool {
@@ -2376,7 +2433,7 @@ final class Island {
     switch want {
     case .overFullScreen:
       NSApp.setActivationPolicy(.accessory)
-      psLog("PS island: out of the Dock while \(why), so it shows over it")
+      masterLog("Master island: out of the Dock while \(why), so it shows over it")
       guard let p = panel, p.isVisible else { return false }
       let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
       p.alphaValue = 0
@@ -2393,7 +2450,7 @@ final class Island {
       return true
     case .dock:
       NSApp.setActivationPolicy(.regular)
-      psLog("PS island: back in the Dock (\(why))")
+      masterLog("Master island: back in the Dock (\(why))")
       if let p = panel, p.alphaValue < 1 { p.alphaValue = 1 }
       followSpace("back in the Dock")
       return false
@@ -2413,7 +2470,7 @@ final class Island {
     // V1.58: one line saying why it is not in the top bar over a full screen app, so a report like "it sits just below
     // the black strip" shows the reason in ps.log.
     let why = IslandPlace.barWhyNot(fsKind, notch: notch, menuAlways: always, move: model.st.fsMove) ?? ""
-    if why != lastBarWhyNot { lastBarWhyNot = why; if !why.isEmpty { psLog("PS island: full screen, not in the top bar: \(why)") } }
+    if why != lastBarWhyNot { lastBarWhyNot = why; if !why.isEmpty { masterLog("Master island: full screen, not in the top bar: \(why)") } }
     guard model.fs != want else { return }
     let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     // The shape morphs (the notch or pill into the bar's capsule and back) on a soft spring while the window glides.
@@ -2469,7 +2526,7 @@ final class Island {
   private func tick(_ t: IslandTask) {
     withAnimation(anim) { model.ticked = t; model.tickedAt = Date() }
     if !test { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
-    TickSound.shared.taskTicked(t.id)   // PS 1.87: the Tab list's tick sound with the green tick (TickSound.swift)
+    TickSound.shared.taskTicked(t.id)   // Master 1.87: the Tab list's tick sound with the green tick (TickSound.swift)
     onAction?("tick", t.id)
     // "Done" for a moment, then Undo until 5 s have passed, then gone.
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.45) { [weak self] in self?.model.objectWillChange.send() }
@@ -2485,11 +2542,11 @@ final class Island {
     onAction?("untick", t.id)
     withAnimation(anim) { model.ticked = nil }
   }
-  /// PS 1.61: set by main.swift; brings the Tab list up and tells its page which email panel row to open.
+  /// Master 1.61: set by main.swift; brings the Tab list up and tells its page which email panel row to open.
   var onOpenMail: ((String) -> Void)?
   private func openMail(_ via: String) {
     guard IslandMailOpen.kinds.contains(via) else { return }
-    if test { testOpened.append("ps:mail:" + via) } else { onOpenMail?(via) }
+    if test { testOpened.append("master:mail:" + via) } else { onOpenMail?(via) }
     if model.popping != nil { popTimer?.invalidate(); withAnimation(anim) { model.popping = nil } }
   }
   private func open(_ u: String?) {
@@ -2523,7 +2580,7 @@ final class Island {
       let m = IslandModel()
       m.st = model.st; m.hovering = model.hovering; m.popping = model.popping; m.ticked = model.ticked; m.tickedAt = model.tickedAt; m.fullScreen = model.fullScreen; m.fs = model.fs; m.glowing = model.glowing
       m.gripHover = model.gripHover; m.gripTip = model.gripTip; m.free = model.free; m.growUp = model.growUp; m.editing = model.editing
-      m.fxAt = model.fxAt   // PS 1.87: the effect's frame at that moment
+      m.fxAt = model.fxAt   // Master 1.87: the effect's frame at that moment
       m.geo = notch ? notchGeo : { var g = notchGeo; g.notch = false; return g }()
       let side = (IslandModel.panelW - m.geo.notchW) / 2
       let v = ZStack(alignment: .top) {
@@ -2612,7 +2669,7 @@ final class Island {
         picture("island-notch-done", notch: true)
         self.untick()
         r.append(("tick-and-undo", got == ["tick:t1", "untick:t1"]))
-        r += TickSound.shared.selfCheck(tick: { self.tick(IslandTask(id: $0, title: "Send Lumi Botanics the homepage draft")) }, untick: { self.untick() })   // PS 1.87
+        r += TickSound.shared.selfCheck(tick: { self.tick(IslandTask(id: $0, title: "Send Lumi Botanics the homepage draft")) }, untick: { self.untick() })   // Master 1.87
         // Nothing working: the next Priority 1 task, dimmed.
         self.update(base(["task": ["id": "p1", "title": "Renew the domain", "dim": true], "tasks": [], "more": 0]))
         r.append(("next-p1-dimmed", self.model.st.task?.dim == true))
@@ -2707,7 +2764,7 @@ final class Island {
         self.testHide = nil
         self.testFullScreen = nil
         self.popSeconds = 10
-        IslandCheckIn.selfTest(dir) { done() }   // PS 1.87: the check-ins out of the island (IslandCheckInSelfTest.swift)
+        IslandCheckIn.selfTest(dir) { done() }   // Master 1.87: the check-ins out of the island (IslandCheckInSelfTest.swift)
         }
         // ---------- the grab line (V1.36, the developer 6 Nov 2026): a grey line at the top centre; a click hides the island
         // and its window for 5 seconds, then it comes back ----------
@@ -2982,7 +3039,7 @@ extension Island {
     pageSpoke = was
     return r
   }
-  /// PS 1.87 rain, snow and lightning: each drawn only inside the island's shape (pictures at fixed moments, at and away
+  /// Master 1.87 rain, snow and lightning: each drawn only inside the island's shape (pictures at fixed moments, at and away
   /// from a notch; between two moments not one pixel outside the shape changes), and moving only with no Low Power
   /// Mode, no Reduce motion and an effect picked (fxAwayChecks has away, back and off).
   func fxChecks(_ base: @escaping ([String: Any]) -> [String: Any], notchGeo: IslandGeo,
@@ -3052,7 +3109,7 @@ extension Island {
     r.append(("fx-pauses-when-none", none))
     add(r)
   }
-  /// PS 1.87, the checks that wait for the island to come back (comeBack finishes on the next turn of the main queue):
+  /// Master 1.87, the checks that wait for the island to come back (comeBack finishes on the next turn of the main queue):
   /// away stops the effect and back starts it again; off stops it; lightning moves; and the right click menu (built,
   /// never shown): Settings opens the settings and the island stays, and the minutes field's editing ending as the menu
   /// closes (what sent it away before 1.87) chooses nothing.
@@ -3096,7 +3153,7 @@ extension Island {
       }
     }
   }
-  /// PS 1.88 islandfit, in the live island's own parked window (the developer's cut meeting row, 11 Dec 2026). FIT: the developer's case
+  /// Master 1.88 islandfit, in the live island's own parked window (the developer's cut meeting row, 11 Dec 2026). FIT: the developer's case
   /// (fictional: the mail count, the day countdown line, four tasks, an ongoing meeting with 10 minutes left) on this Mac's
   /// own screen shows every row, inside the window and the room, nothing cut. SCROLL: the same island moved to the middle
   /// of a small screen above a big Dock (fictional screen, as the offline captures) scrolls inside the island; trackpad
@@ -3136,7 +3193,7 @@ extension Island {
     redCase()
     p.contentView?.layoutSubtreeIfNeeded()
     let rows = model.listRows(), f = model.listFit(), room = model.listRoom(), sr = model.shapeRect()
-    let meetHs = [IslandModel.meetRowH(record: false), IslandModel.meetRowH(record: true)]   // PS 1.90: 68 while the record buttons show
+    let meetHs = [IslandModel.meetRowH(record: false), IslandModel.meetRowH(record: true)]   // Master 1.90: 68 while the record buttons show
     let meetShown = rows.contains { meetHs.contains($0) }
     // badge, four tasks, the meeting (the day line too when the day countdown is on for this account)
     r.append(("fit-red-case-meeting-row-shown", meetShown && rows.count >= 6 && rows.last.map { meetHs.contains($0) } == true))
@@ -3224,7 +3281,7 @@ extension Island {
     }
   }
 
-  /// PS 1.87, only with PS_SELFTEST_FXCPU=1: the island shown for 6 seconds with no effect, then each effect, then rain
+  /// Master 1.87, only with PS_SELFTEST_FXCPU=1: the island shown for 6 seconds with no effect, then each effect, then rain
   /// in Low Power Mode and rain while away. Per phase: this process's CPU time (getrusage, no debugger), the effect's
   /// redraws asked for, and how late a 50 ms main thread timer ran at worst (the effects never hold the main thread).
   func fxCpu(_ base: @escaping ([String: Any]) -> [String: Any], _ done: @escaping ([(String, Bool)]) -> Void) {

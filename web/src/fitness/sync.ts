@@ -1,24 +1,24 @@
-// PS Fitness, near live backup and sync (V1.29). The rules are in sync-logic.ts (tested); this wires them up:
+// Master Fitness, near live backup and sync (V1.29). The rules are in sync-logic.ts (tested); this wires them up:
 // - every Fitness write (store.ts) goes through fitPush.write: saved on this device first (the vault's encrypted
 //   outbox, kept in IndexedDB), then a debounced push (change only), retried with a growing wait when it fails;
 // - a pull when Fitness opens, when the window gets focus, every 15 s while a workout is open and on screen (the
 //   vault's tiny probe: records come down only when something changed), plus the vault's own pulls (wake, its paced
 //   probe) and the Realtime poke: a Fitness save on one device pokes the others to pull now (core/vault.ts);
 // - the Sync button's state: "Synced 2 min ago", "Syncing", "Not synced yet", "Offline, will sync".
-// PS's Tab list on the Mac holds no keys: its writes already go to PS's main page (ps.ts runFitOp), so its push and
+// Master's Tab list on the Mac holds no keys: its writes already go to Master's main page (master.ts runFitOp), so its push and
 // pull are a "fitSync" message to that page, and its state comes from the main page's copy (pending flags, lastSync).
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { listenFitPoke, sync, vaultStore, type Snapshot } from "../core/vault";
-import { PS, psInOverlay, psPost } from "../ps";
+import { MASTER_MAC, masterInOverlay, masterPost } from "../master";
 import { createPusher, nextLabelIn, syncLabel, type SyncInfo } from "./sync-logic";
 import { lpClear, lpInterval } from "../core/lowpower.ts";
 
 const FIT = new Set(["fprog", "fwork", "fit", "fsleep", "fact"]);
-const overlay = () => PS && psInOverlay();
+const overlay = () => MASTER_MAC && masterInOverlay();
 const online = () => (typeof navigator === "undefined" ? true : navigator.onLine !== false) && vaultStore.get().online !== false;
 
 async function pushNow(): Promise<boolean> {
-  if (overlay()) { psPost({ type: "looks", patch: { fitSync: true } }); return true; }   // PS's main page sends and pulls
+  if (overlay()) { masterPost({ type: "looks", patch: { fitSync: true } }); return true; }   // Master's main page sends and pulls
   if (vaultStore.get().status !== "unlocked") return false;
   await sync();                                     // flush (what is waiting) then pull (a tiny probe when nothing moved)
   const s = vaultStore.get();
@@ -108,7 +108,7 @@ export function useFitPulls(on: boolean, live: boolean) {
     pull();
     window.addEventListener("focus", pull);
     document.addEventListener("visibilitychange", pull);
-    const t = live ? lpInterval("fitness", pull, 15_000) : 0;   // PS 1.65: asleep in Low power mode
+    const t = live ? lpInterval("fitness", pull, 15_000) : 0;   // Master 1.65: asleep in Low power mode
     return () => { window.removeEventListener("focus", pull); document.removeEventListener("visibilitychange", pull); if (t) lpClear(t); };
   }, [on, live]);
 }

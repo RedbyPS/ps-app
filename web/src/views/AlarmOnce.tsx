@@ -1,4 +1,4 @@
-// Just tomorrow (PS 1.65): the calm control under the alarms, in Settings, Sleep mode, and on the web sleep screen. Rules in
+// Just tomorrow (Master 1.65): the calm control under the alarms, in Settings, Sleep mode, and on the web sleep screen. Rules in
 // core/alarmonce.ts, the owner check and the save in sleepmode/once.ts. Every change and Undo ask Touch ID (a Mac), the
 // phone's unlock (the phone) first; a browser cannot ask, so there it only shows the line and says where to change it.
 // Esc closes the open Later row (one layer). It never takes the focus by itself.

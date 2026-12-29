@@ -86,7 +86,7 @@ export function rainSpec(kind: RainId, amount: number, w: number, h: number): Ra
 }
 
 /** Whether rain may draw frames now: a kind is on, the list is showing, the page is visible and Reduce motion is off.
- *  Anything else stops the frame loop completely (no work at all while PS is hidden). */
+ *  Anything else stops the frame loop completely (no work at all while Master is hidden). */
 export function rainRuns(o: { kind: RainId; shown: boolean; visible: boolean; reduced: boolean; docked: boolean }): boolean {
   return o.kind !== "off" && o.shown && o.visible && !o.reduced && !o.docked;
 }

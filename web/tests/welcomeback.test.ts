@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/welcomeback.test.ts
-// Welcome back on the Mac island (core/welcomeback.ts, PS 1.60): the setting, which tasks count as "working on", what Done may tick.
+// Welcome back on the Mac island (core/welcomeback.ts, Master 1.60): the setting, which tasks count as "working on", what Done may tick.
 import { WELCOME_DEFAULT, WELCOME_MAX_TASKS, welcomeDoneIds, welcomeIsland, welcomePrefs, welcomeTasks } from "../src/core/welcomeback.ts";
 import { PRIVATE_TITLE } from "../src/core/island.ts";
 

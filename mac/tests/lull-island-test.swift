@@ -1,8 +1,8 @@
 import Foundation
 import CoreGraphics
-// Run: bash tests/lull-island-test.sh. PS 1.88 Lullaby on the Mac island (Sources/LullIslandCore.swift): the page's rules copied here
+// Run: bash tests/lull-island-test.sh. Master 1.88 Lullaby on the Mac island (Sources/LullIslandCore.swift): the page's rules copied here
 // (inWindow, adjustedWake, restartMinutes, nextAt, the durations and constants), the card from the page, the chooser's steps,
-// the go message, the wake card and the Escape rule. Pure values only: no window opens, no sound plays, PS is never started.
+// the go message, the wake card and the Escape rule. Pure values only: no window opens, no sound plays, Master is never started.
 // With LULL_PAGE=<json> (made by tests/lull-island-page-numbers.mjs from web src/core/lullaby.ts), every case is also
 // checked against the page's own answers.
 var n = 0, bad = 0

@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Mark done on an AI message's notification (MarkDone.kt, PS 1.74). Fictional card ids only. */
+/** Mark done on an AI message's notification (MarkDone.kt, Master 1.74). Fictional card ids only. */
 class MarkDoneTest {
     @Test fun onlyAiMessagesThatSaySo() {
         assertTrue(MarkDone.shows("c:msg-abc123def456", true))

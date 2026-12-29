@@ -119,7 +119,7 @@ test("the overlay keyword operation is scoped to its originating owner and only 
   assert.equal(meetingTitleKeywordPatch({ ...op, id: "wrong" }, "owner-a"), null);
   assert.equal(meetingTitleKeywordPatch({ ...op, keywords: "bad" }, "owner-a"), null);
   assert.deepEqual(cleanMeetingTiming({ meetingTitleKeywords: op.keywords }), {});
-  const bridge = readFileSync(new URL("../src/ps.ts", import.meta.url), "utf8");
+  const bridge = readFileSync(new URL("../src/master.ts", import.meta.url), "utf8");
   assert.match(bridge, /saveSettings\(keywords\.patch, account\)\.then\(\(\) => reply\(true\)/);
 });
 
@@ -277,8 +277,8 @@ test("the EventKit bridge rejects stale answers before resetting pending and sco
   const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
   const refresh = source("calrefresh.ts");
   assert.match(refresh, /const account = localCalReplyOwner\(session\);\s*if \(!account\) return null;\s*clearLocalTimeout\(\)/);
-  assert.match(refresh, /grantedSession = null;\s*calStatus\.set\(\{ connected: null, checkedAt: null, error: "Calendar did not respond\. Try Refresh or update Vogel\."/);
-  const ps = source("ps.ts");
+  assert.match(refresh, /grantedSession = null;\s*calStatus\.set\(\{ connected: null, checkedAt: null, error: "Calendar did not respond\. Try Refresh or update Master\."/);
+  const ps = source("master.ts");
   assert.match(ps, /type: "localCal", op: "read", ask, session/);
   assert.match(ps, /const account = localCalReplyOwner\(m\.session\);\s*if \(!account\) return;[\s\S]*saveLocalCalendar\(cal, account\)/);
   const vault = source("core/vault.ts");

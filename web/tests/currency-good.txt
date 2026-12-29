@@ -1,0 +1,299 @@
+# what is typed ; amount FROM [TO] ; the other reading, or -       (first number: the one asked for, else the first of USD, GBP, EUR, GEL)
+50 lari ; 50 GEL ; -
+lari 50 ; 50 GEL ; -
+50gel ; 50 GEL ; -
+50 gel usd ; 50 GEL USD ; -
+50 gel in pounds ; 50 GEL GBP ; 50 GEL EGP
+£20 lari ; 20 GBP GEL ; -
+20 quid ; 20 GBP ; -
+1.5k usd gel ; 1500 USD GEL ; -
+1,250.50 eur ; 1250.5 EUR ; -
+turkish lira 300 ; 300 TRY ; -
+50 larri ; 50 GEL ; -
+50 dolars ; 50 USD ; 50 CAD
+20 pouns ; 20 GBP ; 20 EGP
+50 la ; 50 GEL ; -
+50 lar ; 50 GEL ; -
+50 usd to ; 50 USD ; -
+50 usd = ; 50 USD ; -
+USD to GBP 50 ; 50 USD GBP ; -
+50 USD to GBP ; 50 USD GBP ; -
+LARI 50 ; 50 GEL ; -
+50 Lari ; 50 GEL ; -
+50 LARIS ; 50 GEL ; -
+50lari ; 50 GEL ; -
+lari50 ; 50 GEL ; -
+gel50 ; 50 GEL ; -
+gel 50 ; 50 GEL ; -
+50   gel ; 50 GEL ; -
+ 50 gel  ; 50 GEL ; -
+50 lary ; 50 GEL ; -
+50 lali ; 50 GEL ; -
+50 lairi ; 50 GEL ; -
+larri 50 ; 50 GEL ; -
+50 gel to usd ; 50 GEL USD ; -
+50 gel in usd ; 50 GEL USD ; -
+50 gel into usd ; 50 GEL USD ; -
+50 gel as usd ; 50 GEL USD ; -
+50 gel = usd ; 50 GEL USD ; -
+50 gel -> usd ; 50 GEL USD ; -
+50 gel → usd ; 50 GEL USD ; -
+50 gel/usd ; 50 GEL USD ; -
+50gel usd ; 50 GEL USD ; -
+50gel to usd ; 50 GEL USD ; -
+gel 50 usd ; 50 GEL USD ; -
+gel 50 to usd ; 50 GEL USD ; -
+gel to usd 50 ; 50 GEL USD ; -
+gel usd 50 ; 50 GEL USD ; -
+gelusd 50 ; 50 GEL USD ; -
+50 gelusd ; 50 GEL USD ; -
+100 usd/gel ; 100 USD GEL ; -
+50 lari euro ; 50 GEL EUR ; -
+50 lari dollars ; 50 GEL USD ; 50 GEL CAD
+50 lari to dollars ; 50 GEL USD ; 50 GEL CAD
+50 lari pounds ; 50 GEL GBP ; 50 GEL EGP
+50 lari $ ; 50 GEL USD ; 50 GEL CAD
+50 lari in £ ; 50 GEL GBP ; -
+50₾ ; 50 GEL ; -
+₾50 ; 50 GEL ; -
+₾ 50 ; 50 GEL ; -
+₾50 to $ ; 50 GEL USD ; 50 GEL CAD
+₾50 € ; 50 GEL EUR ; -
+$50 ; 50 USD ; 50 CAD
+50$ ; 50 USD ; 50 CAD
+$ 50 ; 50 USD ; 50 CAD
+$50 gel ; 50 USD GEL ; 50 CAD GEL
+$50 to £ ; 50 USD GBP ; 50 CAD GBP
+£50 ; 50 GBP ; -
+50£ ; 50 GBP ; -
+£50 usd ; 50 GBP USD ; -
+€50 ; 50 EUR ; -
+50€ ; 50 EUR ; -
+50 € ; 50 EUR ; -
+€1.250,50 ; 1250.5 EUR ; -
+₽500 ; 500 RUB ; -
+500₽ ; 500 RUB ; -
+500₽ gel ; 500 RUB GEL ; -
+₺300 ; 300 TRY ; -
+¥1000 ; 1000 JPY ; 1000 CNY
+₴100 ; 100 UAH ; -
+₹500 ; 500 INR ; -
+₪80 ; 80 ILS ; -
+us$50 ; 50 USD ; -
+US$ 50 ; 50 USD ; -
+CA$50 ; 50 CAD ; -
+c$50 ; 50 CAD ; -
+A$50 ; 50 AUD ; -
+nz$50 ; 50 NZD ; -
+hk$50 ; 50 HKD ; -
+R$50 ; 50 BRL ; -
+$50 usd ; 50 USD ; -
+$50 cad ; 50 CAD ; 50 USD CAD
+50 dollars cad ; 50 CAD ; 50 USD CAD
+50 dollars canadian ; 50 CAD ; -
+50 canadian dollars ; 50 CAD ; -
+50 canadian dollars gel ; 50 CAD GEL ; -
+50 us dollars ; 50 USD ; -
+50 us dollars in lari ; 50 USD GEL ; -
+50 american dollars ; 50 USD ; -
+50 australian dollars ; 50 AUD ; -
+50 aussie dollars ; 50 AUD ; -
+50 hong kong dollars ; 50 HKD ; -
+50 new zealand dollars ; 50 NZD ; -
+50 singapore dollars ; 50 SGD ; -
+50 british pounds ; 50 GBP ; -
+50 pounds sterling ; 50 GBP ; -
+50 sterling ; 50 GBP ; -
+50 egyptian pounds ; 50 EGP ; -
+50 turkish lira ; 50 TRY ; -
+300 turkish lira in gel ; 300 TRY GEL ; -
+50 georgian lari ; 50 GEL ; -
+50 swiss francs ; 50 CHF ; -
+50 swiss franc in euro ; 50 CHF EUR ; -
+500 russian rubles ; 500 RUB ; -
+500 mexican pesos ; 500 MXN ; -
+500 philippine pesos ; 500 PHP ; -
+500 argentine pesos ; 500 ARS ; -
+500 danish krone ; 500 DKK ; -
+500 swedish krona ; 500 SEK ; -
+500 norwegian kroner ; 500 NOK ; -
+500 czech koruna ; 500 CZK ; -
+500 serbian dinars ; 500 RSD ; -
+500 kuwaiti dinar ; 500 KWD ; -
+500 south african rand ; 500 ZAR ; -
+500 south korean won ; 500 KRW ; -
+500 armenian dram ; 500 AMD ; -
+50 dollars ; 50 USD ; 50 CAD
+50 dollar ; 50 USD ; 50 CAD
+dollars 50 ; 50 USD ; 50 CAD
+50 dollers ; 50 USD ; 50 CAD
+50 dollors ; 50 USD ; 50 CAD
+50 dolalrs ; 50 USD ; 50 CAD
+50 dollrs ; 50 USD ; 50 CAD
+50 bucks ; 50 USD ; -
+50 bucks in lari ; 50 USD GEL ; -
+20 quid in lari ; 20 GBP GEL ; -
+50 pounds ; 50 GBP ; 50 EGP
+50 pound ; 50 GBP ; 50 EGP
+50 punds ; 50 GBP ; 50 EGP
+50 poinds ; 50 GBP ; 50 EGP
+50 ponuds ; 50 GBP ; 50 EGP
+50 gbp ; 50 GBP ; -
+50gbp ; 50 GBP ; -
+gbp 50 ; 50 GBP ; -
+50 euro ; 50 EUR ; -
+50 euros ; 50 EUR ; -
+50 eur ; 50 EUR ; -
+50 eu ; 50 EUR ; -
+50 uero ; 50 EUR ; -
+euro 50 ; 50 EUR ; -
+50 euros to lari ; 50 EUR GEL ; -
+300 lira ; 300 TRY ; 300 LBP
+300 try ; 300 TRY ; -
+300 tl ; 300 TRY ; -
+300 lebanese pounds ; 300 LBP ; -
+500 rubles ; 500 RUB ; 500 BYN
+500 roubles ; 500 RUB ; 500 BYN
+500 rub ; 500 RUB ; -
+500 pesos ; 500 MXN ; 500 PHP
+500 krone ; 500 NOK ; 500 DKK
+500 kr ; 500 NOK ; 500 SEK
+500 krona ; 500 SEK ; 500 ISK
+500 francs ; 500 CHF ; 500 XOF
+500 chf ; 500 CHF ; -
+500 dinar ; 500 RSD ; 500 KWD
+500 rupees ; 500 INR ; 500 PKR
+500 rs ; 500 INR ; -
+500 dirhams ; 500 AED ; 500 MAD
+500 aed to gel ; 500 AED GEL ; -
+500 riyal ; 500 SAR ; 500 QAR
+500 lei ; 500 RON ; 500 MDL
+500 manat ; 500 AZN ; 500 TMT
+500 som ; 500 KGS ; 500 UZS
+500 yen ; 500 JPY ; 500 CNY
+500 jpy ; 500 JPY ; -
+500 yuan ; 500 CNY ; -
+500 rmb ; 500 CNY ; -
+500 won ; 500 KRW ; -
+500 reais ; 500 BRL ; -
+500 rand ; 500 ZAR ; -
+500 shekels ; 500 ILS ; -
+500 zloty ; 500 PLN ; -
+500 zl ; 500 PLN ; -
+500 pln ; 500 PLN ; -
+500 forint ; 500 HUF ; -
+500 hryvnia ; 500 UAH ; -
+500 grivna ; 500 UAH ; -
+500 tenge ; 500 KZT ; -
+500 dram ; 500 AMD ; -
+500 baht ; 500 THB ; -
+500 dong ; 500 VND ; -
+500 ringgit ; 500 MYR ; -
+500 rupiah ; 500 IDR ; -
+500 php ; 500 PHP ; -
+500 usd php ; 500 USD PHP ; -
+500 soles ; 500 PEN ; -
+500 usd to pen ; 500 USD PEN ; -
+1250 usd ; 1250 USD ; -
+1,250 usd ; 1250 USD ; 1.25 USD
+1.250 usd ; 1250 USD ; 1.25 USD
+1,250.50 usd ; 1250.5 USD ; -
+1.250,50 usd ; 1250.5 USD ; -
+1 250 usd ; 1250 USD ; -
+1 250,50 usd ; 1250.5 USD ; -
+1'250 chf ; 1250 CHF ; -
+1.459 eur ; 1.459 EUR ; 1459 EUR
+0,5 usd ; 0.5 USD ; -
+0.5 usd ; 0.5 USD ; -
+.5 usd ; 0.5 USD ; -
+0,125 usd ; 0.125 USD ; -
+19,99 eur ; 19.99 EUR ; -
+19.99 eur ; 19.99 EUR ; -
+50. usd ; 50 USD ; -
+50,- eur ; 50 EUR ; -
+1,250,000 gel ; 1250000 GEL ; -
+1.250.000 gel ; 1250000 GEL ; -
+1,250,000.75 gel ; 1250000.75 GEL ; -
+1 250 000 gel ; 1250000 GEL ; -
+1,00,000 inr ; 100000 INR ; -
+0 usd ; 0 USD ; -
+1.5k usd ; 1500 USD ; -
+1.5 k usd ; 1500 USD ; -
+1,5k usd ; 1500 USD ; -
+5k gel ; 5000 GEL ; -
+5kusd ; 5000 USD ; -
+$5k ; 5000 USD ; 5000 CAD
+usd 5k ; 5000 USD ; -
+£2.5m ; 2500000 GBP ; -
+2.5m gbp ; 2500000 GBP ; -
+2.5 million gbp ; 2500000 GBP ; -
+5 thousand lari ; 5000 GEL ; -
+5 grand usd ; 5000 USD ; -
+1 bn usd ; 1000000000 USD ; -
+2 lakh inr ; 200000 INR ; -
+fifty lari ; 50 GEL ; -
+fifty bucks ; 50 USD ; -
+twenty five euros ; 25 EUR ; -
+two hundred and fifty usd ; 250 USD ; -
+a hundred quid ; 100 GBP ; -
+a thousand lari ; 1000 GEL ; -
+50 tetri ; 0.5 GEL ; -
+50 cents ; 0.5 USD ; 0.5 EUR
+50 pence ; 0.5 GBP ; -
+50p gel ; 0.5 GBP GEL ; -
+50 cent in lari ; 0.5 USD GEL ; 0.5 EUR GEL
+50 us cents ; 0.5 USD ; -
+50 лари ; 50 GEL ; -
+50 лари в долларах ; 50 GEL USD ; 50 GEL CAD
+50 долларов ; 50 USD ; 50 CAD
+50 долларов в лари ; 50 USD GEL ; 50 CAD GEL
+50 баксов ; 50 USD ; -
+500 рублей ; 500 RUB ; 500 BYN
+500 руб ; 500 RUB ; -
+500 руб в лари ; 500 RUB GEL ; -
+50 евро ; 50 EUR ; -
+50 фунтов ; 50 GBP ; 50 EGP
+300 турецких лир ; 300 TRY ; -
+5 тысяч рублей ; 5000 RUB ; 5000 BYN
+100 гривен ; 100 UAH ; -
+сколько будет 50 лари ; 50 GEL ; -
+50 ლარი ; 50 GEL ; -
+ლარი 50 ; 50 GEL ; -
+50 ლარი დოლარში ; 50 GEL USD ; 50 GEL CAD
+50 დოლარი ; 50 USD ; 50 CAD
+50 ევრო ლარში ; 50 EUR GEL ; -
+50 ფუნტი ; 50 GBP ; 50 EGP
+50 თეთრი ; 0.5 GEL ; -
+300 თურქული ლირა ; 300 TRY ; -
+50 dol ; 50 USD ; 50 CAD
+50 dolla ; 50 USD ; 50 CAD
+50 pou ; 50 GBP ; 50 EGP
+20 qui ; 20 GBP ; -
+50 buc ; 50 USD ; -
+50 turkish l ; 50 TRY ; -
+50 usd t ; 50 USD ; -
+50 usd g ; 50 USD ; -
+50 usd to g ; 50 USD ; -
+50 usd to la ; 50 USD GEL ; -
+50 usd to eu ; 50 USD EUR ; -
+50 usd in po ; 50 USD GBP ; -
+1.5k usd ge ; 1500 USD GEL ; -
+50 usd eu ; 50 USD EUR ; -
+50 lari do ; 50 GEL USD ; -
+50 lari u ; 50 GEL ; -
+50 usd me ; 50 USD ; -
+50 usd in pou ; 50 USD GBP ; 50 USD EGP
+convert 50 usd to gel ; 50 USD GEL ; -
+how much is 50 lari in usd? ; 50 GEL USD ; -
+what's 50 usd in gel ; 50 USD GEL ; -
+what is 50 usd ; 50 USD ; -
+50 usd in gel = ; 50 USD GEL ; -
+50 usd. ; 50 USD ; -
+usd 2000 ; 2000 USD ; -
+2024 euro ; 2024 EUR ; -
+usd to gel ; 1 USD GEL ; -
+usd gel ; 1 USD GEL ; -
+usd/gel ; 1 USD GEL ; -
+eurusd ; 1 EUR USD ; -
+lari to usd ; 1 GEL USD ; -
+pounds to lari ; 1 GBP GEL ; 1 EGP GEL

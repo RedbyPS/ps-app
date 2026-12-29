@@ -32,9 +32,9 @@ async function bundle(mode: "gos" | "production") {
   ` }, bundle: true, format: "cjs", platform: "node", write: false, logLevel: "silent", jsx: "automatic",
     loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
     define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ MODE: mode, DEV: false, BASE_URL: "/client/", VITE_SUPABASE_URL: project.url, VITE_SUPABASE_KEY: project.key }),
-      __PS_VERSION__: JSON.stringify({ name: "V1.80", build: "fixture" }),
-      __PS_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(new URL("../core-root/features.json", import.meta.url), "utf8")).features, own: null }),
-      __PS_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
+      __MASTER_VERSION__: JSON.stringify({ name: "V1.80", build: "fixture" }),
+      __MASTER_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(new URL("../core-root/features.json", import.meta.url), "utf8")).features, own: null }),
+      __MASTER_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
     plugins: [{ name: "supabase-fixture", setup(b) {
       b.onResolve({ filter: /^@supabase\/supabase-js$/ }, () => ({ path: "supabase", namespace: "fixture" }));
       b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: "export const createClient = () => globalThis.fixtureServer;" }));
@@ -125,7 +125,7 @@ function fakeServer(net: { onLine: boolean }) {
             },
           };
         },
-        // PS 1.89 review 2 High 1 (core/vault.ts flush): a record the server has is replaced by a conditional update, only
+        // Master 1.89 review 2 High 1 (core/vault.ts flush): a record the server has is replaced by a conditional update, only
         // while it still holds the copy the change was made on. The same write log, pauses and failures as the upsert.
         update(patch: { ct: string; deleted: boolean }) {
           const f: Record<string, string> = {};
@@ -389,7 +389,7 @@ for (const mode of ["gos", "production"] as const) {
   await page.vault.sync();
   assert.equal(server.writes.length, writesBeforeWake + 1);
   const landed = await C.decryptJson<{ data: unknown }>(vk, server.rows.get(todoId)!.ct, C.aad.record(todoId, null));
-  // PS 1.89 syncmerge (core/fieldtimes.ts): a stored task also carries when its fields changed, its device and a check value.
+  // Master 1.89 syncmerge (core/fieldtimes.ts): a stored task also carries when its fields changed, its device and a check value.
   const { _t, _d, _h, ...fields } = landed.data as Record<string, unknown>;
   assert.deepEqual(fields, { ...task, title: "Edited on wake", p1: true });
   assert.deepEqual([Object.keys(_t as object), typeof _d, typeof _h], [["title"], "string", "string"]);
@@ -472,7 +472,7 @@ for (const mode of ["gos", "production"] as const) {
   assert.equal(afterReset.data.p1, true);
   assert.ok(page.tabListsNow().p1.some((doc: { id: string }) => doc.id === p1Id), "the task stays visible in Priority 1");
 
-  // PS 1.89 syncmerge (core/fieldtimes.ts): the task's own fields, without the change times a stored task also carries.
+  // Master 1.89 syncmerge (core/fieldtimes.ts): the task's own fields, without the change times a stored task also carries.
   const serverTask = async (id: string) => { const { _t, _d, _h, ...fields } = (await C.decryptJson<{ data: { done: boolean; p1: boolean; clearedAt?: string | null; notes?: string; _t?: unknown; _d?: unknown; _h?: unknown } }>(
     vk, server.rows.get(id)!.ct, C.aad.record(id, null))).data; return fields; };
   const doneP1 = { ...openP1, done: true, doneAt: at };
@@ -625,5 +625,5 @@ for (const mode of ["gos", "production"] as const) {
   assert.equal(page.fit.fitnessNow().ready, false);
   await assert.rejects(page.vault.unlock(user, pass), /no saved copy yet/);
   device0.stop();
-  console.log(`ok - ${mobile ? "iPhone Home Screen" : "PS GOS bridge"}: offline Fitness, End day freshness and offline merge, stale pull and account switch`);
+  console.log(`ok - ${mobile ? "iPhone Home Screen" : "Master GOS bridge"}: offline Fitness, End day freshness and offline merge, stale pull and account switch`);
 }

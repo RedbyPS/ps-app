@@ -1,5 +1,5 @@
 #!/bin/bash
-# The audio editor's media path on synthetic takes (Sources/AudioEditEngine.swift, PS 1.90). Writes a few small M4A files to a
+# The audio editor's media path on synthetic takes (Sources/AudioEditEngine.swift, Master 1.90). Writes a few small M4A files to a
 # temporary folder, edits and saves them, renders playback offline (no sound device), then removes the folder. No recording, no sound.
 # AE_LONG_SECS sets the long take's length (default 600).
 set -euo pipefail

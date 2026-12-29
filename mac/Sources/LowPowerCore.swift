@@ -1,6 +1,6 @@
 import Foundation
 
-// Low power mode, the Mac's pure half (PS 1.65, feature "low-power"; the page decides: web/src/core/lowpower.ts).
+// Low power mode, the Mac's pure half (Master 1.65, feature "low-power"; the page decides: web/src/core/lowpower.ts).
 // The main page sends {type:"lowpower", on, why, asleep:[ids], names:[plain names], alarms} on every change.
 // This checks it and answers "is this feed asleep?" for the Mac's own timers (LowPower.swift holds the live copy).
 //

@@ -17,7 +17,7 @@ export interface McRunInput {
   onScreen: boolean;
   /** The mute button. */
   muted: boolean;
-  /** PS Do Not Disturb is on right now (core/dnd.ts dndActive). */
+  /** Master Do Not Disturb is on right now (core/dnd.ts dndActive). */
   dnd: boolean;
   /** A meeting is live right now. */
   meeting: boolean;

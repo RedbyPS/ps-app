@@ -1,7 +1,7 @@
-// PS 1.74: Clients saves from the Mac's Tab list. The Tab list holds no keys, so it cannot save a record itself (core/vault.ts
+// Master 1.74: Clients saves from the Mac's Tab list. The Tab list holds no keys, so it cannot save a record itself (core/vault.ts
 // put refuses: "Not from the Tab list."), and in 1.73 Clients there showed the client tabs but no projects, and adding a
 // client, a project, a stage, a checklist step, notes or a task did nothing. Now every Clients save in the Tab list becomes
-// one small op, sent to the main window (ps.ts, "clientsOp"), checked again here and run there on the newest copy
+// one small op, sent to the main window (master.ts, "clientsOp"), checked again here and run there on the newest copy
 // (core/clientsact.ts runClientsOp). New records get their id in the Tab list, so the screen can pick them at once.
 // Pure: no vault, no window. Tested in tests/clients-tab.test.ts.
 import { CRM_ACTIVITY_KINDS, type CrmActivity } from "./crmdata.ts";
@@ -149,7 +149,7 @@ export function cleanClientsOp(v: unknown): ClientsOp | null {
   }
 }
 
-/** PS 1.77, a tab's Settings: the client record's fields Clients lets him change there. */
+/** Master 1.77, a tab's Settings: the client record's fields Clients lets him change there. */
 export type ClientSettings = { name?: string; colour?: string | null; contactName?: string | null; email?: string | null };
 /** Only those fields, with the right types: a name (never empty), a colour "#rrggbb" or none, a contact and an email. */
 export function cleanClientSettings(v: unknown): ClientSettings {

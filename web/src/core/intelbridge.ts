@@ -1,4 +1,4 @@
-// Vogel Intelligence: the pinned bridge between the main page and PS on the Mac (PS 1.91, version 1). The contract in words is
+// Master Intelligence: the pinned bridge between the main page and Master on the Mac (Master 1.91, version 1). The contract in words is
 // ~/Projects/ps-handover-notes/v191/intel-bridge-contract.md; tests/intelbridge.test.ts checks every sample in
 // tests/fixtures/intel-bridge/samples.json against the checks here, and that what the page builds passes them.
 //

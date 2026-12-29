@@ -33,10 +33,10 @@ do {
   var c = C()
   let d = c.step(inp(T), why: "desktop change")
   ok("missing: put back once", d.action == .rejoin)
-  ok("one line, with why", d.logs == ["PS island: missing from this desktop (desktop change), putting it back"])
+  ok("one line, with why", d.logs == ["Master island: missing from this desktop (desktop change), putting it back"])
   ok("looks again after the moment", d.recheckIn == C.settle + 0.05)
   let b = c.step(inp(T + 0.65, on: true), why: "check")
-  ok("back: one line with the count, no new window", b.action == .none && b.logs == ["PS island: back on this desktop after 1 checks in 1 s"])
+  ok("back: one line with the count, no new window", b.action == .none && b.logs == ["Master island: back on this desktop after 1 checks in 1 s"])
   ok("state cleared for next time", c.missingSince == nil && c.checks == 0 && c.rejoinsThisWindow == 0 && c.rebuilds.isEmpty)
 }
 
@@ -50,9 +50,9 @@ do {
   ok("a burst inside the moment does nothing", burst.allSatisfy { $0.action == .wait && $0.logs.isEmpty })
   let r = c.step(inp(T + 0.7), why: "check")
   ok("still missing after the put back: a new window", r.action == .rebuild)
-  ok("one line for it", r.logs.count == 1 && r.logs[0].hasPrefix("PS island: still missing after putting it back (") && r.logs[0].hasSuffix("making it a new window (1 this hour)"))
+  ok("one line for it", r.logs.count == 1 && r.logs[0].hasPrefix("Master island: still missing after putting it back (") && r.logs[0].hasSuffix("making it a new window (1 this hour)"))
   let b = c.step(inp(T + 1.4, on: true), why: "check")
-  ok("the new window is on the desktop: back, said once, with the count", b.logs.count == 1 && b.logs[0].hasPrefix("PS island: back on this desktop after ") && b.logs[0].hasSuffix(", on a new window"))
+  ok("the new window is on the desktop: back, said once, with the count", b.logs.count == 1 && b.logs[0].hasPrefix("Master island: back on this desktop after ") && b.logs[0].hasSuffix(", on a new window"))
   ok("a later spell starts with a put back again", c.step(inp(T + 100), why: "desktop change").action == .rejoin)
 }
 
@@ -65,7 +65,7 @@ do {
   while t < T + 19 * 3600 {
     let d = c.step(inp(t), why: "placed")
     lines += d.logs.count
-    firsts += d.logs.filter { $0.hasPrefix("PS island: missing from") }.count
+    firsts += d.logs.filter { $0.hasPrefix("Master island: missing from") }.count
     if d.action == .rebuild { rebuilds.append(t) }
     if d.action == .rebuild || d.action == .rejoin { fixes.append(t) }
     t += 0.25
@@ -89,7 +89,7 @@ do {
   _ = c.step(inp(T + 1), why: "check")            // new window 1
   _ = c.step(inp(T + 2), why: "check")            // put back on the new window
   let w = c.step(inp(T + 3), why: "check")
-  ok("a second new window waits out the gap", w.action == .wait && w.logs.count == 1 && w.logs[0].hasPrefix("PS island: still missing from this desktop, "))
+  ok("a second new window waits out the gap", w.action == .wait && w.logs.count == 1 && w.logs[0].hasPrefix("Master island: still missing from this desktop, "))
   ok("and looks again when it is allowed", abs((w.recheckIn ?? 0) - (C.rebuildGap - 2)) < 0.001)
   let q = c.step(inp(T + 4), why: "check")
   ok("the summary is not written again soon after", q.action == .wait && q.logs.isEmpty)

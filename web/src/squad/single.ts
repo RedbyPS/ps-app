@@ -2,7 +2,7 @@
 import type { SquadView } from "./view.ts";
 import { THE_SQUAD as NAME, type AutoStage } from "../core/squadauto.ts";
 
-/** The one squad's name everywhere in PS. */
+/** The one squad's name everywhere in Master. */
 export const THE_SQUAD = NAME;
 
 /** What the G Squad screen shows before you are in, one at a time:

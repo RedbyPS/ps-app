@@ -1,4 +1,4 @@
-// PS 1.88 Gate 2 r9 (coordinator: the phone gets 1.87's order back). The phone's replies (sleep:state) go through the same
+// Master 1.88 Gate 2 r9 (coordinator: the phone gets 1.87's order back). The phone's replies (sleep:state) go through the same
 // handler as 1.87, and a Night light chosen on the phone writes nothing before the phone answers.
 // This runs the Astra round 7, 8 and 9 phone message sequences through:
 //  - the 1.87 engine (PS187_ROOT, default ~/Projects/.worktrees/ps187-int/web), started by a classic Sleep press
@@ -29,8 +29,8 @@ const stand: Record<string, string> = {
   "src/fitness/sync.ts": `export const fitPush = { write: (f) => f(), kick() {}, force: async () => true };`,
   "src/core/actions.ts": `export const saveSettings = async () => {};`,
   "src/core/lowpower.ts": `export const lpInterval = (k, f) => { ${T}.ticks.push(f); return 0; }; export const lowPower = () => false; export const lpClear = () => {};`,
-  "src/ps.ts": `export const PS = false; export const psInOverlay = () => false; export const psPost = () => {};
-    export const psLullSidNow = () => null; export const psSleepAccountNow = () => null; export const psSettingsNow = () => null; export const onPsSettings = () => {};`,
+  "src/master.ts": `export const Master = false; export const masterInOverlay = () => false; export const masterPost = () => {};
+    export const masterLullSidNow = () => null; export const masterSleepAccountNow = () => null; export const masterSettingsNow = () => null; export const onMasterSettings = () => {};`,
   "src/gos/bridge.ts": `export const GOS = true; export const gosPost = (m) => ${T}.posts.push(JSON.parse(JSON.stringify(m))); export const onShell = (f) => { ${T}.shell = f; };`,
   "src/sleepmode/squad.ts": `export const onSleepSquad = () => {}; export const sleepSquadNow = () => null;`,
   "src/sleepmode/once.ts": `export const cancelMacOnceEdits = () => {}; export const clearSpentOnce = () => {}; export const macOnceResult = () => {};
@@ -55,8 +55,8 @@ async function bundle(root: string, lullaby: boolean) {
 ` }, bundle: true, format: "cjs", platform: "browser", write: false, logLevel: "silent", jsx: "automatic", plugins: [plugin],
   loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ MODE: "gos", DEV: false, BASE_URL: "/client/" }),
-    __PS_VERSION__: JSON.stringify({ name: "V1.88", build: "fixture" }), __PS_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""',
-    __PS_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }) } });
+    __MASTER_VERSION__: JSON.stringify({ name: "V1.88", build: "fixture" }), __MASTER_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""',
+    __MASTER_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }) } });
   return new vm.Script(outputFiles[0].text, { filename: `phone-order-${lullaby ? "188" : "187"}.cjs` });
 }
 
@@ -147,7 +147,7 @@ async function start(p: P, how: Start, now: number, mins = 480): Promise<number>
 }
 /** Last night's sleep, woken an hour ago and never answered: "went to sleep" saves it into the Sleep log first. */
 const lastNight = { at: iso(now0 - 4 * H), tz: "UTC", woke: iso(now0 - H) };
-const ALARM_NOTE = "Allow Alarms and reminders for Vogel so alarms ring on time.";
+const ALARM_NOTE = "Allow Alarms and reminders for Master so alarms ring on time.";
 // The Astra round 7, 8 and 9 phone sequences (verdict-astra-r7.md 2, 3; r8 1, 2 and its follow up; r9 1 to 4).
 const scenarios: { name: string; afterLock?: boolean; keepsRing187?: boolean; run: (p: P, how: Start) => Promise<void> }[] = [
   // Astra r10 1 and 2 (verdict-astra-r10.md): last night's unanswered sleep is still being saved when the phone's screen is up.
@@ -271,8 +271,8 @@ const scenarios: { name: string; afterLock?: boolean; keepsRing187?: boolean; ru
 
 /** What a run did: every Fitness write (its open sleep), what went to the phone, and the page's state at the end. The open
  *  sleep's Lull is set aside (`lull`), and a timer is compared by its minutes (Night light's wake time is the chooser's). */
-/** 1.91 (Vogel): the app's name in a note ("PS app" in 1.87, "Vogel" since 1.91) is not a difference in behaviour. */
-const sameName = (t: unknown) => typeof t === "string" ? t.replace(/\bPS app\b|\bVogel\b/g, "{app}") : t;
+/** The app's name in a note is not a difference in behaviour. */
+const sameName = (t: unknown) => typeof t === "string" ? t.replace(/\bPS app\b|\bVogel\b|\bMaster\b/g, "{app}").replace(/\bPS\b/g, "{app}") : t;   // old name: PS app in 1.87, Vogel from 1.91
 function trace(p: P) {
   const open = (o: any) => (o ? { ...o, lull: undefined, timer: o.timer ? { mins: o.timer.mins } : o.timer } : o);
   const s = p.m.engine.sleepState();
@@ -310,7 +310,7 @@ if (!old) console.log(`# 1.87 tree not found at ${root187}: the 1.87 comparison 
 
 await check("the phone's sleep:state handler is 1.87's, line for line", async () => {
   if (!has187) return;
-  // 1.91 (Vogel): the handler's words name the app (1.87: "PS app", 1.91: "Vogel"); the code is compared line for line.
+  // The handler's words name the app; the code is compared line for line.
   const fn = (src: string) => sameName(src.slice(src.indexOf("function fromPhone("), src.indexOf("\n}\n", src.indexOf("function fromPhone(")) + 2));
   assert.equal(fn(readFileSync(here + "src/sleepmode/engine.ts", "utf8")), fn(readFileSync(root187 + "src/sleepmode/engine.ts", "utf8")));
 });
@@ -514,7 +514,7 @@ async function askTimesOut(p: P, how: Start) {
   const a = await start(p, how, now0);
   p.at(now0 + 3000); p.askTimeout(); await p.settle();
   assert.equal(p.m.engine.sleepState().asking, false, "the timeout recovery: Sleep can be pressed again");
-  assert.equal(p.m.engine.sleepState().note, "Update Vogel to use Sleep mode on this device.");
+  assert.equal(p.m.engine.sleepState().note, "Update Master to use Sleep mode on this device.");
   return a;
 }
 for (const held of [false, true]) {

@@ -13,7 +13,7 @@ import AppKit
 // card comes back when the main window sends it again at the time. A real mouse drag to the right
 // dismisses a card, a short one springs back. A finished Claude chat card starts at 2 minutes and steps
 // by 1. Pictures: mail-list.png, mail-open.png, mail-discreet.png, mail-remind.png, mail-done.png.
-// The panel never takes the keyboard or brings PS forward, and test copies never open a link.
+// The panel never takes the keyboard or brings Master forward, and test copies never open a link.
 extension SelfTest {
   static func mailCards(_ a: App, _ dir: String, _ done: @escaping () -> Void) {
     let t = Toast.shared
@@ -92,7 +92,7 @@ extension SelfTest {
                                                     js(count) { n7 in
                                                       // Jane was swiped away once already (mailRemind), so her Dismiss is the second.
                                                       r.append(("clear-all-dismisses-the-rest", (n7 as? Int) == 0 && got.filter { $0 == "m:test-r1:dismiss" }.count == 2 && got.contains("m:test-r2:dismiss")))
-                                                      print("MAIL CHECK:", r.map { "\($0.0)=\($0.1 ? "ok" : "FAIL")" }.joined(separator: " "), "key=\(t.panel.isKeyWindow)", "activePS=\(NSApp.isActive)")
+                                                      print("MAIL CHECK:", r.map { "\($0.0)=\($0.1 ? "ok" : "FAIL")" }.joined(separator: " "), "key=\(t.panel.isKeyWindow)", "activeMaster=\(NSApp.isActive)")
                                                       t.onAction = keep
                                                       done()
                                                     }

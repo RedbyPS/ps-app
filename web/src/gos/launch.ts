@@ -1,4 +1,4 @@
-// Launching a screen from the phone menu (the wheel in PS 1.67, the top left menu since 1.72, gos/navitems.ts): it zooms out
+// Launching a screen from the phone menu (the wheel in Master 1.67, the top left menu since 1.72, gos/navitems.ts): it zooms out
 // of the spot the item sat on, like opening an app on an iPhone, and
 // when it closes (its X, Back or Esc) a card in its colour zooms back into that spot. Only transform and opacity animate, on the
 // compositor, so it holds 60 fps; reduced motion turns both into a short fade.

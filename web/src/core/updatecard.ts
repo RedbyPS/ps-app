@@ -1,4 +1,4 @@
-// The phone's update card (Settings, About and updates), the parts that are plain rules (PS 1.60, phone fixes).
+// The phone's update card (Settings, About and updates), the parts that are plain rules (Master 1.60, phone fixes).
 // The release notes arrive as one string, one point per line. They used to be glued behind the size ("12 MB · a · b"),
 // which ran every point together in a thin column. The card now shows them as a list, one point per line, full width,
 // with the size on its own line and the button underneath. The words themselves are never changed or joined.

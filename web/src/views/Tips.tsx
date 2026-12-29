@@ -10,11 +10,13 @@
 //  - Got it, Esc or a long wait puts it away; it counts as seen once it has been up a moment or was put away.
 //  - Doing the thing yourself counts as knowing it: a page swipe makes the swipe tip's green tick (with a sound);
 //    a swipe or a dot click before its tip silently ticks that tip off.
-// Hooks from the lists chat: window events "ps-page-swiped" {from, to, how} and "ps-list-created" {id, name}.
+// Hooks from the lists chat: window events "master-page-swiped" {from, to, how} and "master-list-created" {id, name}.
+import { MASTER } from "../gos/master/on";
+import { useMacDesign } from "../master/mac/store";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GOS } from "../gos/bridge";
-import { useOverlayShown } from "../ps";
+import { useOverlayShown } from "../master";
 import { useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
 import { appName } from "../core/appname";
@@ -109,7 +111,9 @@ export function showTipsAgain() {
 // ---------- the host ----------
 type Showing = { id: TipId; learned: boolean };
 
-export function TipsHost() {
+/** The Master design shows no tips at all, so none can cover the tasks (gos/master/on.ts and master/mac/on.ts). */
+export function TipsHost() { const mm = useMacDesign(); return MASTER || mm ? null : <Tips />; }
+function Tips() {
   const s = useVault();
   const listShown = useOverlayShown();
   const tour = useWelcomeShowing();
@@ -155,8 +159,8 @@ export function TipsHost() {
         timers.current.learned = window.setTimeout(() => hide(false), (import.meta.env.DEV && (window as unknown as { __tipsLearnedMs?: number }).__tipsLearnedMs) || TIPS.learnedMs);   // (dev server: __tipsLearnedMs holds the tick for a picture)
       }
     };
-    window.addEventListener("ps-page-swiped", swiped);
-    return () => { window.removeEventListener("keydown", k, true); window.removeEventListener("ps-page-swiped", swiped); };
+    window.addEventListener("master-page-swiped", swiped);
+    return () => { window.removeEventListener("keydown", k, true); window.removeEventListener("master-page-swiped", swiped); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The dev server only, for pictures: window.__tipsShow("dots") puts that tip up at once (nothing is saved).

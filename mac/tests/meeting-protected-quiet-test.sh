@@ -1,5 +1,5 @@
 #!/bin/bash
-# PS 1.90 Gate 2 round 3 (finding 2): the real MeetingReminders logs nothing and remembers no reason while 1Password or
+# Master 1.90 Gate 2 round 3 (finding 2): the real MeetingReminders logs nothing and remembers no reason while 1Password or
 # Signal is in front. Offline: in-memory stand ins and an in-memory log sink; no app, window, sound or input is used.
 #   bash tests/meeting-protected-quiet-test.sh
 set -euo pipefail

@@ -1,4 +1,4 @@
-// The PS download page and install script (ps-download/) are public copy: they deploy only after the developer said
+// The Master download page and install script (ps-download/) are public copy: they deploy only after the developer said
 // yes to the exact words (31 Oct 2026). ps-download/approved.json holds the SHA-256 of every file that
 // deploys; any change after his yes, or no file at all (the default), deploys none of them (postbuild.mjs).
 //   node scripts/ps-download.mjs show            the files and their one hash (show the developer the words first)

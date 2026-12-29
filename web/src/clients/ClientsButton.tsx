@@ -1,6 +1,6 @@
-// The Clients workspace button and the screen's host (PS 1.73, the developer 21 Nov 2026). On the Mac's Tab list and the website's
+// The Clients workspace button and the screen's host (Master 1.73, the developer 21 Nov 2026). On the Mac's Tab list and the website's
 // To-do page it sits in the bottom row after Fitness, in the Soundboard's old place (TaskMap.tsx, slot "clients"); on the
-// phone (PS GOS and the iPhone web app) the dock has its own Clients button (gos/GosLayer.tsx) and the host is drawn there,
+// phone (Master GOS and the iPhone web app) the dock has its own Clients button (gos/GosLayer.tsx) and the host is drawn there,
 // so this button draws nothing on the phone. The screen itself is clients/ClientsScreen.tsx; this file is only the window.
 // Full screen: on the Mac it covers the whole Tab list, on the phone everything but the dock, which stays lit under it.
 // It grows out of the button like the Soundboard (views/DimensionX.tsx morph). While it is open on the Mac the list stays
@@ -8,10 +8,11 @@
 // Esc always closes it (core/escape.ts): the screen's own pop-ups use the key first (preventDefault or stopping it); an
 // Esc nobody used that reaches window closes Clients, and is marked used so the Tab list stays. The phone's back (no key)
 // asks the screen first (cwEscape: its top pop-up), and closes Clients when nothing was open on top.
+import { useMacDesign } from "../master/mac/store";   // the Master Mac design's names, the same as on the phone
 import { restBehind } from "../ui/screenrest";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { PS, psPost } from "../ps";
+import { MASTER_MAC, masterPost } from "../master";
 import { GOS, MWEB } from "../gos/bridge";
 import { sfx } from "../ui/sfx";
 import { useVault } from "../ui/kit";
@@ -25,10 +26,10 @@ import { ClientsScreen, cwEscape } from "./ClientsScreen";
 import "./clientsbtn.css";
 
 const MORPH = { body: ".clw-body", tint: ".clw-morph", flat: true };   // full size, square corners: it moves by transform only
-const OPEN_EV = "ps-clw-open", CLOSE_EV = "ps-clw-close";
-/** The phone: PS GOS and the iPhone web app (both draw the dock, gos/GosLayer.tsx). */
+const OPEN_EV = "master-clw-open", CLOSE_EV = "master-clw-close";
+/** The phone: Master GOS and the iPhone web app (both draw the dock, gos/GosLayer.tsx). */
 const PHONE = GOS || MWEB;
-const WHERE: "mac" | "phone" | "web" = PHONE ? "phone" : PS ? "mac" : "web";
+const WHERE: "mac" | "phone" | "web" = PHONE ? "phone" : MASTER_MAC ? "mac" : "web";
 
 /** Opens Clients from anywhere (the phone's dock and menu, the Tab list button). `from`: what it grows out of. */
 export function openClients(from?: HTMLElement | null) { window.dispatchEvent(new CustomEvent(OPEN_EV, { detail: from ?? null })); }
@@ -127,11 +128,11 @@ export function ClientsHost({ anchor, docked }: { anchor: () => HTMLElement | nu
     if (phase === "open") {
       setOpen(true);
       restBehind(root, "clients", true);   // the Tab list's moving looks rest while this covers them (ui/screenrest.ts)
-      if (PS) psPost({ type: "dimx", open: true }); else if (!PHONE) taskMapActions.editing(true);
+      if (MASTER_MAC) masterPost({ type: "dimx", open: true }); else if (!PHONE) taskMapActions.editing(true);
       void morph(win.current, from.current ?? anchor(), dim.current, "in", MORPH);
     } else if (phase === "closing") {
       setOpen(false);
-      if (PS) psPost({ type: "dimx", open: false }); else if (!PHONE) taskMapActions.editing(false);
+      if (MASTER_MAC) masterPost({ type: "dimx", open: false }); else if (!PHONE) taskMapActions.editing(false);
       const a = document.activeElement as HTMLElement | null;
       if (a && win.current?.contains(a)) a.blur();
       const back = from.current?.isConnected ? from.current : anchor();
@@ -141,7 +142,7 @@ export function ClientsHost({ anchor, docked }: { anchor: () => HTMLElement | nu
       });
     }
   }, [phase]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (phaseRef.current === "open") { setOpen(false); if (PS) psPost({ type: "dimx", open: false }); } }, []);
+  useEffect(() => () => { if (phaseRef.current === "open") { setOpen(false); if (MASTER_MAC) masterPost({ type: "dimx", open: false }); } }, []);
 
   if (!host || phase === "closed") return null;
   return createPortal(
@@ -156,13 +157,13 @@ export function ClientsHost({ anchor, docked }: { anchor: () => HTMLElement | nu
 /** The bottom row button (Mac Tab list, website To-do page). Draws the host too. */
 export function ClientsButton({ docked }: { docked?: boolean }) {
   const btn = useRef<HTMLButtonElement>(null);
-  const on = useClientsOpen();
+  const on = useClientsOpen(), mm = useMacDesign();
   if (PHONE) return null;
   return (
     <>
       <button ref={btn} type="button" className={`clw-tab-btn${on ? " on" : ""}`} onClick={() => openClients(btn.current)} onMouseDown={(e) => e.stopPropagation()}
         aria-label="Open CRM" title="CRM">
-        <ClientsIcon /><span>CRM</span>
+        <ClientsIcon /><span>{mm ? "Clients" : "CRM"}</span>
       </button>
       <ClientsHost anchor={() => btn.current} docked={docked} />
     </>

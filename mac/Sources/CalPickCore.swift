@@ -1,4 +1,4 @@
-// Which calendars PS works with: the Mac side (15 Nov 2026, the developer's friend). The page lets each calendar of the Calendar
+// Which calendars Master works with: the Mac side (15 Nov 2026, the developer's friend). The page lets each calendar of the Calendar
 // app be Meetings, Show only or Off (web/src/core/calpick.ts). For that, every event carries the calendar it is in and the page gets
 // the list of calendars: only an identifier, a name, a colour and the account's name, nothing else (no notes, no
 // events of its own). Still read only, still on LocalCalendar's own queue. This file is the pure part: no EventKit, no AppKit.

@@ -27,7 +27,7 @@ ok("edit: P1 for a task with no priority gives it one", () => {
   const e = typedEdit(L, "u", 1)!;
   assert.equal(e.p1, true);
 });
-ok("edit: P2 takes a task out of P1 and puts it on the P2 level (PS 1.73)", () => {
+ok("edit: P2 takes a task out of P1 and puts it on the P2 level (Master 1.73)", () => {
   const tag = () => "lnew";
   const e = typedEdit(L, "a", 2, tag)!;
   assert.equal(e.p1, false);

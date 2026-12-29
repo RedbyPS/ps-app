@@ -421,7 +421,7 @@ ok("backup: saves and opens with the passphrase, refuses a wrong one and a chang
   await assert.rejects(openBackup(text, "orbit velvet canyon lantern marblf"), /Wrong passphrase/);
   const f = JSON.parse(text); f.ct = f.ct.slice(0, -6) + "AAAAAA";
   await assert.rejects(openBackup(JSON.stringify(f), pass), /Wrong passphrase|damaged/);
-  await assert.rejects(openBackup("{}", pass), /not a PS app backup/);
+  await assert.rejects(openBackup("{}", pass), /not a Master app backup/);
   await assert.rejects(makeBackup(recs, "short"), /stronger passphrase/);
 });
 

@@ -19,14 +19,14 @@ import AppKit
 // screen means full screen; the check also runs when the island comes back, when screens change and once more at 3 s.
 //
 // Full screen, part two (the developer, 12 Nov 2026, a friend's MacBook with a notch): "the island disappears completely when the
-// front app is in full screen". Root cause: PS is a Dock app (activation policy .regular), and macOS never layers a
+// front app is in full screen". Root cause: Master is a Dock app (activation policy .regular), and macOS never layers a
 // Dock app's windows over another app's full screen Space, whatever the window's level or collection behaviour says
 // (Apple DTS on the developer forums, thread 826308: "macOS doesn't layer regular foreground apps above other apps'
 // full-screen Spaces"; Electron hides the Dock icon for the same reason in setVisibleOnAllWorkspaces). The window was
 // set up right, so the island simply was not drawn there, and none of the V1.40 to V1.44 bar logic could show.
-// Fix: while a full screen app is in front on the island's screen, PS steps out of the Dock (.accessory, the policy
+// Fix: while a full screen app is in front on the island's screen, Master steps out of the Dock (.accessory, the policy
 // overlay utilities use), and steps back in the moment it ends (IslandPlace.presence). In full screen the Dock and the
-// menu bar are hidden anyway, so nothing of PS goes missing that could be seen. Then the developer's wish: "make it so the
+// menu bar are hidden anyway, so nothing of Master goes missing that could be seen. Then the developer's wish: "make it so the
 // dynamic island does a fancy animation so it moves itself up to the top left of the screen instead": it glides into
 // the black band left of the notch (IslandPlace.glide), and back to its place or its moved spot when full screen ends.
 
@@ -42,7 +42,7 @@ struct IslandGeo: Equatable {
   /// where the island sits over a full screen app (V1.40).
   var notchLeft: CGFloat = 0
   var leftW: CGFloat = 0
-  /// PS 1.88 islandfit: the visible frame's bottom (above the Dock when it sits at the bottom): the open island stops
+  /// Master 1.88 islandfit: the visible frame's bottom (above the Dock when it sits at the bottom): the open island stops
   /// short of it (IslandFitCore.room).
   var visibleMinY: CGFloat = 0
 
@@ -83,7 +83,7 @@ struct IslandGeo: Equatable {
 enum FullScreenPlace { case off, bar, dropped }
 
 enum IslandPlace {
-  /// PS 1.88 islandfit: 460 points high (270 until 1.87, which cut the open island with a meeting row and a timer
+  /// Master 1.88 islandfit: 460 points high (270 until 1.87, which cut the open island with a meeting row and a timer
   /// straight across). The window is clear and lets every click through outside the island's shape; the open island
   /// itself is capped to the room on the screen (IslandFitCore.swift).
   static let panelW: CGFloat = 480, panelH: CGFloat = 460
@@ -168,14 +168,14 @@ enum IslandPlace {
 
   // ---------- over full screen apps at all (the root cause above) ----------
 
-  /// PS in the Dock as always, or out of it while a full screen app is in front (the only way macOS draws a PS
+  /// Master in the Dock as always, or out of it while a full screen app is in front (the only way macOS draws a Master
   /// window over another app's full screen Space).
   enum Presence: Equatable { case dock, overFullScreen }
   /// Out of the Dock only while the island is on and a full screen app is in front of its screen; back in the Dock the
-  /// moment that ends. PS itself in front (the Tab list, Settings): the space did not change, so it stays as it is,
-  /// unless the menu bar is showing on that screen (a desktop): then PS gets its Dock icon and menus back at once.
-  static func presence(fullScreen: Bool, islandOn: Bool, psFront: Bool, menuBarHere: Bool, now: Presence) -> Presence {
-    if psFront { return now == .overFullScreen && menuBarHere ? .dock : now }
+  /// moment that ends. Master itself in front (the Tab list, Settings): the space did not change, so it stays as it is,
+  /// unless the menu bar is showing on that screen (a desktop): then Master gets its Dock icon and menus back at once.
+  static func presence(fullScreen: Bool, islandOn: Bool, masterFront: Bool, menuBarHere: Bool, now: Presence) -> Presence {
+    if masterFront { return now == .overFullScreen && menuBarHere ? .dock : now }
     return fullScreen && islandOn ? .overFullScreen : .dock
   }
 
@@ -202,7 +202,7 @@ enum IslandPlace {
   // was and then I switched to a different desktop through Mission Control, it doesn't follow me around my desktop
   // anymore." A drag on the grab line moves the island's own window while the mouse button is down, and macOS treats
   // that like any window the user carries by hand: when the drag ends the window can be left on the one desktop it was
-  // dropped on. AppKit still reads the same behaviour back, so nothing on PS's side noticed. Island.swift now joins
+  // dropped on. AppKit still reads the same behaviour back, so nothing on Master's side noticed. Island.swift now joins
   // every desktop again after a drag, a put back and Edit mode, and on every desktop change it checks the island is on
   // the desktop in front (if not, it is ordered out and straight back in there).
 

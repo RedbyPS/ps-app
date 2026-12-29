@@ -1,4 +1,4 @@
-// The Clients workspace (PS 1.73) at work: the person's day from their settings, the next call from the calendar, the due today
+// The Clients workspace (Master 1.73) at work: the person's day from their settings, the next call from the calendar, the due today
 // feed for the nag (p1-alarms-173), and a tick at each day end so the list lands the next day's tasks with no click.
 // The rules are core/clientwork.ts.
 import { useEffect, useState } from "react";
@@ -23,7 +23,7 @@ export function dayRuleOf(s: Snapshot): DayRule {
   return { on: dayOn(s), prefs: cdEffective(p, resetAtOf(st)), tz: dayZone(s, p), dayEndsHour: typeof st.dayEndsHour === "number" ? st.dayEndsHour : DAY_ENDS_DEFAULT };
 }
 /** Which day it is for the person now (the day client tasks land on). */
-// PS 1.80: a day ended early (End day before the day end, core/daycount.ts endedEarly) is over: the next day's tasks land now.
+// Master 1.80: a day ended early (End day before the day end, core/daycount.ts endedEarly) is over: the next day's tasks land now.
 export const landDayNow = (s: Snapshot, now = Date.now()) => {
   const r = dayRuleOf(s);
   const early = r.on ? endedEarly(cleanAns(settingsData(s).cdAns), now) : null;

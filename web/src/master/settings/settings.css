@@ -1,0 +1,138 @@
+/* 2.00: the new Settings (Settings200.tsx), on the Mac's new design and both phones. Everything sits under .ns, which only the new design
+   draws, so today's Settings are not touched. The look is the approved one: plain type, thin lines, no boxes, a red light where you are. A
+   person's own look, accent, font, text size and density still win: every colour and size is read from the same --k- values. */
+.ns { --ns-dim: color-mix(in srgb, var(--k-fg, #FBF5F4) min(100%, calc(72% * var(--k-ia, 1))), transparent); --ns-line: color-mix(in srgb, var(--k-fg, #FBF5F4) 13%, transparent); --ns-hov: color-mix(in srgb, var(--k-fg, #FBF5F4) 7%, transparent);
+  --ns-edge: color-mix(in srgb, var(--k-fg, #FBF5F4) 34%, transparent); --ns-fs: var(--k-fs, 1); --ns-font: var(--k-font, "Inter Variable", Inter, system-ui, -apple-system, sans-serif); --ns-w: 760px;
+  font-family: var(--ns-font); color: var(--k-fg, #FBF5F4); }
+.gs-win.ns-win .cs-content.ns { display: grid; grid-template-columns: clamp(280px, 24vw, 340px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; min-height: 0; }
+.ns button { font-family: inherit; } .ns h2, .ns h3, .ns h4, .ns p { margin: 0; }
+html:is([data-mm], [data-master]) .gs-win.ns-win::before { display: none; }
+html:is([data-mm], [data-master]) .ns-win .cs-glow { display: none; }
+
+/* ---------- the column on the left: title, search, groups. The island never lies over it (useClear). ---------- */
+.ns-side { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 22px 14px 14px 22px; box-sizing: border-box; border-right: 1px solid var(--ns-line); translate: 0 var(--ns-down, 0px); padding-bottom: calc(14px + var(--ns-down, 0px)); transition: translate .2s ease; }
+.ns-top { display: flex; align-items: center; gap: 12px; flex: none; }
+.ns-top h2 { font-size: calc(26px * var(--ns-fs)); font-weight: 740; letter-spacing: -.02em; line-height: 1.15; min-width: 0; }
+.ns-x { flex: none; width: 34px; height: 34px; margin-left: -6px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--ns-dim); cursor: pointer; }
+.ns-x:hover { background: var(--ns-hov); color: var(--k-fg, #FFFFFF); }
+.ns-find { flex: none; display: flex; align-items: center; gap: 9px; height: 42px; padding: 0 6px 0 12px; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--ns-edge); color: var(--ns-dim); cursor: text; }
+.ns-find:focus-within { border-color: var(--k-acc, #E3291F); box-shadow: 0 0 0 1px var(--k-acc, #E3291F); color: var(--k-fg, #FFFFFF); }
+.ns-find svg { flex: none; }
+.ns-find input { all: unset; flex: 1; min-width: 0; height: 100%; font: 520 calc(16px * var(--ns-fs))/1.2 var(--ns-font); color: var(--k-fg, #FFFFFF); }
+.ns-find input::placeholder { color: var(--ns-dim); } .ns-find input::-webkit-search-cancel-button { display: none; }
+.ns-clear { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; } .ns-clear:hover { background: var(--ns-hov); }
+.ns-nav { min-height: 0; flex: 1; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 2px; margin: 0 -4px; padding: 2px 4px; }
+.ns-go { width: 100%; display: flex; align-items: center; gap: 13px; min-height: 44px; padding: 7px 10px; box-sizing: border-box; border: 0; border-radius: 12px; background: none; color: var(--ns-dim); cursor: pointer; text-align: left; }
+.ns-go > svg { flex: none; } .ns-go > span { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.ns-go b { font-size: calc(16px * var(--ns-fs)); font-weight: 600; line-height: 1.25; color: var(--k-fg, #FFFFFF); }
+.ns-go em { font-style: normal; font-size: calc(13px * var(--ns-fs)); line-height: 1.3; color: var(--ns-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ns-go i { font-style: normal; font-size: calc(14px * var(--ns-fs)); font-weight: 650; }
+.ns-go:hover { background: var(--ns-hov); }
+.ns-place.on > .ns-go { color: var(--k-fg, #FFFFFF); position: relative; background: radial-gradient(90px 46px at 0% 50%, color-mix(in srgb, var(--k-acc, #E3291F) 46%, transparent), transparent); }
+.ns-place.on > .ns-go b { font-weight: 720; }
+.ns-place.on > .ns-go::before { content: ""; position: absolute; left: 0; top: 11px; bottom: 11px; width: 3px; border-radius: 2px; background: var(--k-acc, #E3291F); }
+.ns-subs { display: grid; margin: 1px 0 8px 43px; }
+.ns-subs button { min-height: 28px; padding: 3px 10px; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; color: var(--ns-dim); font-size: calc(14.5px * var(--ns-fs)); line-height: 1.25; }
+.ns-subs button:hover { background: var(--ns-hov); color: var(--k-fg, #FFFFFF); } .ns-subs button.on { color: var(--k-fg, #FFFFFF); font-weight: 620; }
+.ns-mine { flex: none; padding-top: 8px; border-top: 1px solid var(--ns-line); }
+.ns-ver { flex: none; display: flex; flex-wrap: wrap; gap: 0 10px; align-items: center; font-size: calc(13px * var(--ns-fs)); color: var(--ns-dim); }
+.ns-ver button { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; min-height: 30px; padding: 5px 10px; border: 0; border-radius: 9px; background: none; color: inherit; font-size: inherit; text-align: left; cursor: pointer; } .ns-ver button:hover { background: var(--ns-hov); } .ns-ver b { font-weight: 600; color: var(--k-fg, #FFFFFF); } .ns-ver span { text-decoration: underline; text-underline-offset: 3px; }
+/* nothing smaller than 24 px to press on the Mac either */
+.ns .gs-set-body :is(select, input[type=time]) { min-height: 28px; } .ns .gs-set-body input[type=checkbox] { width: 24px; height: 24px; } .ns .cds-link { display: inline-flex; align-items: center; min-height: 26px; color: var(--k-acc-t, #FF9A90); font-size: calc(14px * var(--ns-fs)); }
+
+/* ---------- the page ---------- */
+.ns-page { position: relative; min-width: 0; min-height: 0; display: grid; translate: 0 var(--ns-down, 0px); padding-bottom: var(--ns-down, 0px); box-sizing: border-box; transition: translate .2s ease; }
+.gs-win .ns-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 22px 24px 60px 34px; scroll-padding: 20px 0 60px; -webkit-mask-image: none; mask-image: none; }
+.ns-in { max-width: var(--ns-w); margin: 0 auto; }
+.ns-h { font-size: calc(30px * var(--ns-fs)); font-weight: 740; letter-spacing: -.02em; line-height: 1.15; }
+.ns-sec { margin-top: 26px; } .ns-sec h4 { font-size: calc(18px * var(--ns-fs)); font-weight: 680; letter-spacing: -.01em; padding-bottom: 5px; }
+.ns-sec.lit h4 { animation: ns-lit 2.2s ease-out both; } @keyframes ns-lit { 0%, 40% { color: var(--k-acc-t, #FF9A90); } }
+.ns .ns-rows { display: grid; min-width: 0; }
+
+/* one setting: a name, a short line where it helps, the control on the right */
+html .gs-win .ns .gs-set { position: relative; padding: 11px 0; border: 0; border-top: 1px solid var(--ns-line); background: none; border-radius: 0; }
+html .gs-win .ns .gs-set.gs-flash { background: none; box-shadow: none; animation: none; }
+.ns .gs-set.gs-flash::before { content: ""; position: absolute; z-index: -1; inset: 0 -14px; border-radius: 12px; animation: ns-here 2.2s ease-out both; pointer-events: none; }
+@keyframes ns-here { 0%, 45% { background: color-mix(in srgb, var(--k-acc, #E3291F) 26%, transparent); } 100% { background: transparent; } }
+.ns .gs-set-row { gap: 6px 18px; min-height: 36px; flex-wrap: wrap; }
+.ns .gs-set-t { flex: 1 1 230px; gap: 1px; }
+html .gs-win .ns .gs-set-t b { font-size: calc(16.5px * var(--ns-fs)); font-weight: 580; line-height: 1.3; letter-spacing: -.005em; }
+html .gs-win .ns .gs-set-t span { font-size: calc(14.5px * var(--ns-fs)); line-height: 1.38; color: var(--ns-dim); }
+.ns .gs-set-c { gap: 6px 10px; }
+.ns .gs-set-x { width: 30px; height: 30px; background: none; color: var(--ns-dim); border-radius: 9px; } .ns .gs-set-x:hover { background: var(--ns-hov); color: var(--k-fg, #FFFFFF); }
+.ns .gs-set.can-shut > .gs-set-row { cursor: pointer; } .ns .gs-set.can-shut > .gs-set-row :is(.gs-set-c, .gs-set-c *) { cursor: auto; } .ns .gs-set.can-shut > .gs-set-row .gs-set-c button { cursor: pointer; }
+.ns .gs-set-body { margin-top: 10px; animation-duration: .2s; }
+.ns .gs-set-note { font-size: calc(14px * var(--ns-fs)); color: var(--ns-dim); }
+.ns-value { flex: none; max-width: 46%; font-style: normal; font-size: calc(15px * var(--ns-fs)); color: var(--ns-dim); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns .gs-open { padding: 0 8px 0 14px; min-height: 32px; box-sizing: border-box; border-radius: 10px; font-size: calc(14.5px * var(--ns-fs)); font-weight: 600; background: none; border: 1px solid var(--ns-edge); } .ns .gs-open:hover { background: var(--ns-hov); }
+.ns-back { position: relative; top: -1px; display: inline-grid; place-items: center; width: 24px; height: 24px; margin: -4px 0 -4px 7px; vertical-align: middle; border: 0; border-radius: 7px; background: none; color: var(--k-acc-t, #FF9A90); cursor: pointer; } .ns-back:hover { background: var(--ns-hov); }
+.ns-notsaved { display: flex; align-items: center; gap: 12px; margin-top: 8px !important; font-size: calc(14.5px * var(--ns-fs)); color: var(--k-warn-t, #FFC46B); } .ns-notsaved b { font-weight: 650; }
+.ns-notsaved button, .ns-btn, .ns-undo button { min-height: 32px; padding: 0 14px; border: 1px solid var(--ns-edge); border-radius: 10px; background: none; color: var(--k-fg, #FFFFFF); font-size: calc(14.5px * var(--ns-fs)); font-weight: 600; cursor: pointer; } :is(.ns-notsaved button, .ns-btn, .ns-undo button):hover { background: var(--ns-hov); }
+.ns-more { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; margin-top: 18px; padding: 0 12px 0 14px; border: 1px solid var(--ns-edge); border-radius: 10px; background: none; color: var(--k-fg, #FFFFFF); font-size: calc(15px * var(--ns-fs)); font-weight: 600; cursor: pointer; } .ns-more:hover { background: var(--ns-hov); }
+.ns-more[aria-expanded=true] svg { transform: rotate(180deg); }
+
+/* what the old controls bring along: no second title, buttons that look like buttons, and the looks as pictures */
+.ns .gs-set-body .panel > .stack > .h2:first-child, .ns .gs-set-body .panel > .h2:first-child { display: none; }
+.ns .gs-set-c :is(.btn, .tm-pill-btn) { min-height: 32px; padding: 0 14px; border: 1px solid var(--ns-edge); border-radius: 10px; background: none; box-shadow: none; color: var(--k-fg, #FFFFFF); font-size: calc(14.5px * var(--ns-fs)); font-weight: 600; } .ns .gs-set-c :is(.btn, .tm-pill-btn):hover { background: var(--ns-hov); }
+.gs-win .ns .ap-cols[data-cols] { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: none; gap: 14px; } .gs-win .ns .ap-cols[data-cols] > .ap-col { grid-area: auto; }
+.ns .ap-col { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.ns .ap-col-h { grid-column: 1 / -1; padding: 0; } .ns .ap-col-h b { font-size: calc(14.5px * var(--ns-fs)); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ns-dim); } .ns .ap-col-h span { display: none; }
+.ns .ap-look { grid-template-columns: minmax(0, 1fr); } .ns .ap-look.on { box-shadow: 0 0 0 1px var(--k-acc, #E3291F); }
+.ns .ap-look .ap-pick { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 7px 7px 9px; align-content: start; }
+.ns .ap-sample:not(.nb-sample), .ns .ap-sample.nb-sample { height: 66px; }
+.ns .ap-name { padding: 0 34px 0 2px; } .ns .ap-name b { font-size: calc(14.5px * var(--ns-fs)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ns .ap-name span { display: none; }
+.ns .ap-check { position: absolute; top: 13px; right: 13px; border-color: transparent; background: none; } .ns .ap-look:not(.on) .ap-check { visibility: hidden; }
+.ns .ap-look .ap-peek { position: absolute; right: 3px; bottom: 3px; width: 32px; height: 32px; border-radius: 9px; }
+.ns-narrow .ap-col { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ns-narrow .ap-look .ap-peek { width: 48px; height: 48px; right: 0; bottom: -6px; }
+
+/* ---------- search: the setting itself, and where it lives ---------- */
+.ns-hits { display: grid; } .ns-hit { padding: 12px 0 2px; border-top: 1px solid var(--ns-line); } .ns-hit:first-child { border-top: 0; padding-top: 2px; }
+html .gs-win .ns .ns-hit .gs-set { border-top: 0; padding: 2px 0 10px; }
+.ns-where { display: inline-flex; align-items: center; min-height: 24px; padding: 0; border: 0; background: none; cursor: pointer; font-size: calc(13.5px * var(--ns-fs)); color: var(--ns-dim); text-align: left; justify-self: start; } .ns-where:hover { color: var(--k-fg, #FFFFFF); text-decoration: underline; text-underline-offset: 3px; }
+.ns-near, .ns-say { padding: 0 0 10px; font-size: calc(15px * var(--ns-fs)); color: var(--ns-dim); } .ns-say { padding: 8px 0 12px; }
+.ns-none { display: grid; gap: 12px; padding-top: 8px; } .ns-none h3 { font-size: calc(21px * var(--ns-fs)); font-weight: 700; overflow-wrap: anywhere; } .ns-none p { color: var(--ns-dim); font-size: calc(15px * var(--ns-fs)); }
+.ns-try { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; } .ns-try button { min-height: 34px; padding: 0 13px; border: 1px solid var(--ns-edge); border-radius: 10px; background: none; color: var(--k-fg, #FFFFFF); font-size: calc(15px * var(--ns-fs)); cursor: pointer; } .ns-try button:hover { background: var(--ns-hov); }
+.ns-noway p { font-size: calc(14.5px * var(--ns-fs)); line-height: 1.45; color: var(--ns-dim); padding-top: 4px; }
+.ns-undo { position: absolute; left: 34px; right: 34px; bottom: 18px; margin: 0 auto; max-width: 560px; display: flex; align-items: center; gap: 14px; padding: 9px 10px 9px 16px; border-radius: 14px; background: color-mix(in srgb, var(--k-surface, #240B0D) 94%, var(--k-fg, #FFFFFF)); border: 1px solid var(--ns-edge); font-size: calc(15px * var(--ns-fs)); }
+.ns-undo span { flex: 1; min-width: 0; }
+.ns :is(button, select, input, a):focus-visible { outline: 2px solid var(--k-acc-t, #FF9A90); outline-offset: 2px; } .ns-find input:focus-visible { outline: none; }
+
+/* ---------- a phone, or a narrow window: the groups first, then a page ---------- */
+.gs-win.ns-win .cs-content.ns.ns-narrow { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.ns-narrow .ns-side { border-right: 0; border-bottom: 1px solid var(--ns-line); padding: 10px 18px 12px; gap: 10px; }
+.ns-narrow .ns-top { gap: 6px; } .ns-narrow .ns-top h2 { font-size: calc(26px * var(--ns-fs)); }
+.ns-narrow .ns-x { width: 48px; height: 48px; margin: 0 0 0 -13px; border-radius: 14px; }
+.ns-narrow .ns-find { height: 50px; border-radius: 14px; padding-left: 14px; } .ns-narrow .ns-find input { font-size: max(16px, calc(17px * var(--ns-fs))); } .ns-narrow .ns-clear { width: 48px; height: 48px; margin-right: -4px; }
+.gs-win .ns-narrow .ns-scroll { padding: 8px 18px 40px; }
+.ns-narrow .ns-nav { overflow: visible; margin: 0; padding: 0; gap: 0; } .ns-narrow .ns-place { border-top: 1px solid var(--ns-line); } .ns-narrow .ns-place:first-child { border-top: 0; }
+.ns-narrow .ns-go { min-height: 66px; padding: 10px 0; border-radius: 0; gap: 16px; } .ns-narrow .ns-go:active { background: var(--ns-hov); } .ns-narrow .ns-go:hover { background: none; }
+.ns-narrow .ns-go b { font-size: calc(17.5px * var(--ns-fs)); } .ns-narrow .ns-go em { font-size: calc(14px * var(--ns-fs)); white-space: normal; } .ns-narrow .ns-mine { padding-top: 0; }
+.ns-narrow .ns-place.on > .ns-go { background: none; } .ns-narrow .ns-place.on > .ns-go::before { display: none; }
+.ns-narrow .ns-ver { padding: 10px 0 8px; font-size: calc(15px * var(--ns-fs)); } .ns-narrow .ns-ver button { min-height: 48px; align-items: center; padding: 6px 0; }
+.ns-narrow .ns-sec { margin-top: 20px; } .ns-narrow .ns-sec:first-child { margin-top: 8px; } .ns-narrow .ns-sec h4 { font-size: calc(19px * var(--ns-fs)); }
+html .gs-win .ns-narrow .gs-set { padding: 13px 0; }
+html .gs-win .ns-narrow .gs-set-t b { font-size: calc(17px * var(--ns-fs)); } html .gs-win .ns-narrow .gs-set-t span { font-size: calc(15px * var(--ns-fs)); }
+.ns-narrow .gs-set-t { flex-basis: 170px; } .ns-narrow .gs-set-row { min-height: 48px; }
+.gs-win .ns-narrow .gs-set-c { margin-left: auto; justify-content: flex-end; }
+.ns-narrow .gs-set-x { width: 48px; height: 48px; margin-right: -12px; } .ns-narrow .ns-back { width: 48px; height: 48px; margin: -14px -10px -14px -2px; }
+.ns-narrow :is(.gs-open, .ns-btn, .ns-more, .ns-try button, .ns-notsaved button, .ns-undo button) { min-height: 48px; border-radius: 13px; padding-left: 17px; padding-right: 17px; font-size: calc(16px * var(--ns-fs)); }
+.ns-narrow .ns-where { min-height: 48px; margin: -8px 0 -6px; font-size: calc(14.5px * var(--ns-fs)); } .ns-narrow .ns-mine-row .ns-where { margin: -8px 0 -14px; }
+.ns-narrow .ns-undo { left: 12px; right: 12px; bottom: 12px; }
+/* a short window: the groups say only their names, so all of them and "Changed by you" stay in sight */
+@media (max-height: 900px) { .ns:not(.ns-narrow) .ns-go em { display: none; } .ns:not(.ns-narrow) .ns-go { min-height: 38px; padding-top: 4px; padding-bottom: 4px; } .ns:not(.ns-narrow) .ns-place.on > .ns-go::before { top: 8px; bottom: 8px; } .ns:not(.ns-narrow) .ns-mine { padding-top: 4px; } .ns:not(.ns-narrow) .ns-side { gap: 11px; } }
+/* the old controls are 24 to 40 px high. On a phone each takes a finger's 48 px: the picture stays, the place to press grows. */
+.ns-narrow :is(.gs-set-c, .gs-set-body) :is(button:not(.ap-peek), .tm-pop-sel, select, input[type=time], input[type=checkbox]) { position: relative; }
+.ns-narrow :is(.tm-ed-seg, .cds-line, .cds-mode, .gs-size, .am-chips, .x-segs, .ih-chips, .tm-pop-row) button:not(.gs-open) { min-width: 48px; }
+.ns-narrow :is(.gs-set-c, .gs-set-body) button:not(.gs-open, .btn, .gos-btn, .ap-pick, .ap-peek)::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 48px); translate: -50% -50%; }
+.ns-narrow :is(.gs-set-c, .gs-set-body) :is(select, .tm-pop-sel, input[type=time], .btn, .gos-btn) { min-height: 48px; }
+.ns-narrow .gs-set-body input[type=checkbox] { width: 28px; height: 28px; } .ns-narrow .gos-btn { border-radius: 13px; padding-left: 17px; padding-right: 17px; }
+.ns-narrow :is(.gs-set-c, .gs-set-body) .cds-link { display: inline-flex; align-items: center; min-height: 48px; }
+.ns-narrow .gs-set-c .tm-ed-seg { padding-top: 8px; padding-bottom: 8px; background: none; }
+@media (max-width: 1100px) { .gs-win .ns:not(.ns-narrow) .ns-scroll { padding-left: 24px; padding-right: 24px; } }
+@media (prefers-reduced-motion: reduce) { .ns-side, .ns-page { transition: none; } .ns .gs-set.gs-flash::before, .ns-sec.lit h4 { animation-timing-function: step-end; } .ns .gs-set-body { animation: none; } }
+/* a light look: the browser's own boxes are light too (the old panels ask for dark ones) */
+html:is([data-look="light"], [data-look][data-paper]) .ns :is(input, select, .mac-win, .ms-win) { color-scheme: light; }
+/* the volume mixer's rows have the same class name (views/audiopriority.css) and a fixed height: here a row is as high as its choices */
+.gs-win .ns .ap-card .ap-row { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 8px 12px; height: auto; padding: 0; border: 0; border-radius: 0; background: none; align-items: center; } .gs-win .ns .ap-card .ap-row.top { align-items: start; }
+.gs-win .ns .ap-card :is(.ap-changes, .ap-fine) { font-size: calc(14px * var(--ns-fs)); font-weight: 450; color: var(--ns-dim); }
+.ns-narrow .ap-card .ap-row { grid-template-columns: minmax(0, 1fr); }

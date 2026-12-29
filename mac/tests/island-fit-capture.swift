@@ -1,4 +1,4 @@
-// ---------- PS 1.88 islandfit: offline frame captures of the open Dynamic Island (tests/island-fit-capture.sh) ----------
+// ---------- Master 1.88 islandfit: offline frame captures of the open Dynamic Island (tests/island-fit-capture.sh) ----------
 // Appended to a copy of Sources/main.swift cut before its launch code, so the island's own views (IslandView, IslandModel)
 // draw with fictional data into PNG files with ImageRenderer. No window is made or shown, the app never runs (no
 // NSApplication.run, activation policy prohibited), nothing is read from the developer's settings (PS_SELFTEST keeps Features in

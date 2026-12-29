@@ -1,5 +1,5 @@
-// The restart helper pop up (V1.49; the rules and the words are in HelperAlertCore.swift). PS's own panel in the
-// middle of the screen, above the Tab list, that never activates PS and never takes the keyboard: Esc reaches it
+// The restart helper pop up (V1.49; the rules and the words are in HelperAlertCore.swift). Master's own panel in the
+// middle of the screen, above the Tab list, that never activates Master and never takes the keyboard: Esc reaches it
 // through the keyboard tap (TabWatch.handleLocked) while it is up. It reads AutoReboot (which asks macOS every
 // minute, every 3 s while macOS waits for approval, after every wake and unlock, and again 15 s after a missed answer)
 // and looks again every few seconds itself (cheap, main thread reads only, no I/O).
@@ -7,7 +7,7 @@
 //  - Problem: "Your restart helper is off", why, three numbered steps, the fix button and Remind me in 1 hour.
 //  - After the fix button: a small strip at the bottom of the screen ("Waiting for you to switch it on") so System
 //    Settings stays clear. It closes by itself with "Restart helper is on" the moment the helper is back.
-//  - V1.51: a helper macOS lists as on that does not answer is repaired by PS first (AutoReboot.repair, off and on);
+//  - V1.51: a helper macOS lists as on that does not answer is repaired by Master first (AutoReboot.repair, off and on);
 //    the pop up waits for it and shows only when that did not help, with Try again under the reason.
 //  - Gone at once when 1Password or Signal comes to the front, and back when neither is (golden rule). Never over
 //    Sleep mode, Sentry mode or the lock screen. A self test copy never shows it.
@@ -26,7 +26,7 @@ final class HelperAlertModel: ObservableObject {
   enum Phase: Equatable { case problem, waiting, back }
   @Published var phase = Phase.problem
   @Published var visible = false
-  @Published var text = HelperAlertCore.text(.notSetUp, app: "Vogel", autoReboot: true, sentry: true)
+  @Published var text = HelperAlertCore.text(.notSetUp, app: "Master", autoReboot: true, sentry: true)
   @Published var backSub = ""
   @Published var error: String?
   @Published var busy = false
@@ -126,7 +126,7 @@ struct HelperAlertView: View {
     .onHover { on in if on { m.hover = "close" } else if m.hover == "close" { m.hover = nil } }
   }
 
-  /// V1.51: Try again, small, under the reason (PS repairs the helper once more: off and on).
+  /// V1.51: Try again, small, under the reason (Master repairs the helper once more: off and on).
   private var retryButton: some View {
     let hot = m.hover == "retry" && m.retryReady
     return Button { if m.retryReady { m.act("retry") } } label: {
@@ -277,13 +277,13 @@ final class HelperAlert {
   func setRemind(_ on: Bool) {
     guard on != remind || defaults.object(forKey: HelperAlertCore.remindKey) == nil else { return }
     defaults.set(on, forKey: HelperAlertCore.remindKey)
-    psLog("PS helper alert: Remind me to set up the restart helper is \(on ? "On" : "Off")")
+    masterLog("Master helper alert: Remind me to set up the restart helper is \(on ? "On" : "Off")")
     evaluate()
   }
   func setSentryRestart(_ h: Int) {
     guard (0...168).contains(h), h != sentryRestartH || defaults.object(forKey: "helperAlert.sentryRestartH") == nil else { return }
     sentryRestartH = h
-    psLog("PS helper alert: Sentry mode's restart if not unlocked is \(h == 0 ? "Off" : "\(h) h")")
+    masterLog("Master helper alert: Sentry mode's restart if not unlocked is \(h == 0 ? "Off" : "\(h) h")")
     evaluate()
   }
 
@@ -311,12 +311,12 @@ final class HelperAlert {
     let now = Date().timeIntervalSince1970
     // The confirmation fades by itself after 3 s; the backstop takes it away at 6 s whatever happened.
     if target == .back && (backOn.due(now) || backOn.overdue(now)) {
-      if backOn.overdue(now) { psLog("PS helper alert: the confirmation was still up, taking it away") }
+      if backOn.overdue(now) { masterLog("Master helper alert: the confirmation was still up, taking it away") }
       hide()
     }
     // ScreenGuard rule: nothing to show, yet the panel is still on screen (an animation that never finished): remove it.
     if HelperAlertCore.staleWindow(onScreen: panel?.isVisible == true, shouldShow: target != nil, hiddenFor: hiddenAt.map { Date().timeIntervalSince($0) }) {
-      psLog("PS helper alert: a hidden panel was still on screen, removed")
+      masterLog("Master helper alert: a hidden panel was still on screen, removed")
       remove()
     }
     if target == .problem && model.text.retry { updateRetry() }   // V1.51: Try again's wait counts down by the second
@@ -351,10 +351,10 @@ final class HelperAlert {
       lastLog = ""
       // Only after a real off to on, and only once for it (never again for the same on state).
       if wanted && backOn.claim() {
-        psLog("PS helper alert: the restart helper is on again, saying so")
+        masterLog("Master helper alert: the restart helper is on again, saying so")
         showBack(autoOn: autoOn, sentryOn: sentryOn)
       } else {
-        psLog("PS helper alert: the restart helper is on again")
+        masterLog("Master helper alert: the restart helper is on again")
         hide()
       }
       return
@@ -371,7 +371,7 @@ final class HelperAlert {
     case .wait(let why): line = "\(p?.rawValue ?? "") waits: \(why)"
     case .hide(let why): line = p.map { "\($0.rawValue), not shown: \(why)" } ?? ""
     }
-    if line != lastLog { if !line.isEmpty { psLog("PS helper alert: \(line)") }; lastLog = line }
+    if line != lastLog { if !line.isEmpty { masterLog("Master helper alert: \(line)") }; lastLog = line }
     switch step {
     case .show(let p):
       let t = HelperAlertCore.text(p, app: AppName.current, autoReboot: autoOn, sentry: sentryOn, repaired: ar.repairs > 0)
@@ -398,14 +398,14 @@ final class HelperAlert {
     switch a {
     case "close":
       if target == .back || model.phase == .back { hide(); return }   // the confirmation: just gone
-      psLog("PS helper alert: closed, back on the next check")
+      masterLog("Master helper alert: closed, back on the next check")
       memo = HelperAlertCore.closed(memo, now: now); hide()
     case "later":
-      psLog("PS helper alert: Remind me in 1 hour")
+      masterLog("Master helper alert: Remind me in 1 hour")
       memo = HelperAlertCore.later(memo, now: now); saveSnooze(); hide()
     case "retry":
-      // V1.51: PS switches the helper off and on again itself (AutoReboot.repair); the pop up stays with Try again busy.
-      psLog("PS helper alert: Try again")
+      // V1.51: Master switches the helper off and on again itself (AutoReboot.repair); the pop up stays with Try again busy.
+      masterLog("Master helper alert: Try again")
       if AutoReboot.shared.repair(manual: true) { fixedAt = Date(); model.error = nil }
       updateRetry()
     case "fix":
@@ -413,20 +413,20 @@ final class HelperAlert {
       fixedAt = Date()
       switch HelperAlertCore.action(p) {
       case "setup":
-        psLog("PS helper alert: \(model.text.button)")
+        masterLog("Master helper alert: \(model.text.button)")
         model.busy = true
         AutoReboot.shared.setUp { [weak self] err in
           guard let self else { return }
           self.model.busy = false
-          if let err { self.model.error = err; psLog("PS helper alert: set up: \(err)"); return }
+          if let err { self.model.error = err; masterLog("Master helper alert: set up: \(err)"); return }
           if self.lastProblem != nil && self.target != nil { self.present(.waiting) {} }
           self.evaluate()
         }
       case "settings":
         AutoReboot.shared.openLoginItems()
         present(.waiting) {}
-      default:   // a helper that fails its signature check: only a fresh copy of PS fixes it
-        psLog("PS helper alert: Check for Updates")
+      default:   // a helper that fails its signature check: only a fresh copy of Master fixes it
+        masterLog("Master helper alert: Check for Updates")
         memo = HelperAlertCore.closed(memo, now: now); hide()
         Updater.shared.checkNow(manual: true)
       }

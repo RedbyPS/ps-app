@@ -1,4 +1,4 @@
-// G Squad v3 (PS 1.65): one member's direct messages, group chats and pictures, with no vault and no screen in it (like
+// G Squad v3 (Master 1.65): one member's direct messages, group chats and pictures, with no vault and no screen in it (like
 // chatflows.ts), so the engine and the tests run the very same steps. Keys live in memory only: a group's keys come from
 // the hub sealed to your box key, a DM's key is derived from your box key and the other member's checked one.
 // Members (their box keys and sealed cards) come from the squad chat's own pull, handed in as `members()`.

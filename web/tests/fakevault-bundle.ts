@@ -1,8 +1,8 @@
-// Shared by tests/endday-v180.test.ts and tests/crm-row-menu-v180.test.ts (PS 1.80): bundles REAL app modules with esbuild, with
+// Shared by tests/endday-v180.test.ts and tests/crm-row-menu-v180.test.ts (Master 1.80): bundles REAL app modules with esbuild, with
 // only the vault's storage swapped for an in memory stand in (no keys, no network). Set up globals (window, localStorage,
 // document, a fixed clock) before calling bundle(). FICTIONAL data only.
 import { build } from "esbuild";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -13,11 +13,12 @@ const registry = existsSync(localRegistry) ? localRegistry : join(root, "../feat
 
 /** lines: export lines for the entry, with ROOT standing for the repo root ("export { x } from ROOT/src/y.ts"). The stand in
  *  vault is exported as V (V.load(docs, extra), V.F: the snapshot, put count, failPuts, failKind). */
-/** PS 1.87 verify, optional: `define` replaces build constants for this bundle (another MODE, the What's new notes); `react`
+/** Master 1.87 verify, optional: `define` replaces build constants for this bundle (another MODE, the What's new notes); `react`
  *  lets the bundle render components to HTML in Node (react-dom/server's own node modules, and a server snapshot for
  *  useSyncExternalStore that reads the same store). */
 export async function bundle(lines: string[], o: { define?: Record<string, string>; react?: boolean } = {}) {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "ps-v180-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "master-v180-")));
+  process.on("exit", () => rmSync(dir, { recursive: true, force: true }));   // about 4 MB each time, and it stayed
   const vaultShim = join(dir, "vault.ts"), entry = join(dir, "entry.ts"), out = join(dir, "out.mjs");
   const vaultSrc = readFileSync(join(root, "src/core/vault.ts"), "utf8");
   const names = [...vaultSrc.matchAll(/^export (?:async )?(?:function|const|let|class) ([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
@@ -37,10 +38,10 @@ export function docs(kind) { return [...F.snap.docs.values()].filter((d) => d.ki
 export async function put(kind, data, o = {}) {
   await new Promise((r) => setTimeout(r, 1));   // encrypting takes a moment
   F.beforePut?.(kind, data);
-  if (F.hold) await F.hold(kind, data);   // PS 1.89 taps189: a save held on its way (tests/phonetaps.test.ts)
+  if (F.hold) await F.hold(kind, data);   // Master 1.89 taps189: a save held on its way (tests/phonetaps.test.ts)
   F.opts.push({ kind, id: o.id ?? null, expectedAccount: o.expectedAccount ?? null, madeAt: o.madeAt ?? null });
   if (o.expectedAccount != null && (F.snap.status !== "unlocked" || F.snap.userId !== o.expectedAccount)) throw new Error("Vault changed.");
-  if (o.current && o.current() === false) throw new Error("Vault changed.");   // PS 1.91 r1: a guarded write, as the real vault
+  if (o.current && o.current() === false) throw new Error("Vault changed.");   // Master 1.91 r1: a guarded write, as the real vault
   if (F.failPuts && (!F.failKind || F.failKind === kind)) throw new Error("Saving failed: the fixture refused it.");
   F.puts++;
   const id = o.id ?? "rec-" + (++n);
@@ -51,13 +52,13 @@ export async function remove(id, expectedAccount, current, _drop, seen) {
   await new Promise((r) => setTimeout(r, 1));
   if (expectedAccount != null && (F.snap.status !== "unlocked" || F.snap.userId !== expectedAccount)) throw new Error("Vault changed.");
   if (current && current() === false) throw new Error("Vault changed.");
-  if (seen !== undefined && F.snap.docs.get(id)?.data !== seen) throw new Error("Record changed.");   // PS 1.91 r2: one version only, as the real vault
+  if (seen !== undefined && F.snap.docs.get(id)?.data !== seen) throw new Error("Record changed.");   // Master 1.91 r2: one version only, as the real vault
   if (F.failPuts && (!F.failKind || F.failKind === "remove")) throw new Error("Removing failed: the fixture refused it.");
   const m = new Map(F.snap.docs); m.delete(id); set(m);
 }
 export const removeByHand = (id, expectedAccount) => remove(id, expectedAccount);
-// PS 1.91 r1: the unlock's id (the real one is per unlock); a test opens the vault again with { tok } to stand for a new unlock.
-export function unlockToken() { return F.snap && F.snap.status === "unlocked" ? (F.snap.tok ?? "tok-0") : null; }   // PS 1.89 syncmerge: a task deleted by hand (core/actions.ts deleteTodo); here it is the same removal
+// Master 1.91 r1: the unlock's id (the real one is per unlock); a test opens the vault again with { tok } to stand for a new unlock.
+export function unlockToken() { return F.snap && F.snap.status === "unlocked" ? (F.snap.tok ?? "tok-0") : null; }   // Master 1.89 syncmerge: a task deleted by hand (core/actions.ts deleteTodo); here it is the same removal
 export async function settled() {}
 export function serverTime(ms) { return ms + (F.skew || 0); }   // taps189 fix2: the server's clock is the device's plus F.skew
 export async function freshCopy() { return (await F.freshCopy?.()) ?? true; }
@@ -78,9 +79,9 @@ module.exports = { ...R, useSyncExternalStore: (s, g, gs) => R.useSyncExternalSt
     entryPoints: [entry], outfile: out, bundle: true, format: "esm", platform: "node", logLevel: "silent", jsx: "automatic",
     loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
     define: { "import.meta.env": JSON.stringify({ MODE: "test", DEV: false, BASE_URL: "/client/", VITE_SB_URL: "https://fixture.invalid", VITE_SB_KEY: "fixture" }),
-      __PS_VERSION__: JSON.stringify({ name: "V1.80", build: "fixture" }),
-      __PS_BUILD__: JSON.stringify({ flavour: null, core: null, layer: null, profile: null, features: JSON.parse(readFileSync(registry, "utf8")).features, version: null, own: null }),
-      __PS_WHATSNEW__: JSON.stringify([]), __WEB_SRC__: '""', __WEB_BUILT__: '""', ...o.define },
+      __MASTER_VERSION__: JSON.stringify({ name: "V1.80", build: "fixture" }),
+      __MASTER_BUILD__: JSON.stringify({ flavour: null, core: null, layer: null, profile: null, features: JSON.parse(readFileSync(registry, "utf8")).features, version: null, own: null }),
+      __MASTER_WHATSNEW__: JSON.stringify([]), __WEB_SRC__: '""', __WEB_BUILT__: '""', ...o.define },
   });
   return import(pathToFileURL(out).href);
 }

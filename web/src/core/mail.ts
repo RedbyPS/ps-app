@@ -21,7 +21,7 @@ export interface GmailInbound {
   msgId?: string | null;
   /** The verified send-as address of this Gmail account the email was addressed to (lib.ts replyFromOf). Absent: it came to the account itself. */
   replyFrom?: string | null;
-  /** PS 1.89 (core/mailkind.ts): the machine marks among its headers (lib.ts autoHints). Absent: none, or an older function. */
+  /** Master 1.89 (core/mailkind.ts): the machine marks among its headers (lib.ts autoHints). Absent: none, or an older function. */
   hints?: MailHints | null;
 }
 /** The email's identity: its Message-ID header without the angle brackets, lower case. Without one (rare), the Gmail id. */
@@ -151,7 +151,7 @@ export function applyInbound(existing: Reply | undefined, m: GmailInbound, clien
     opening: (m.opening || "").trim() || null,
     replyFrom: cleanReplyFrom(m.replyFrom, m.account),
   };
-  // PS 1.89 (core/mailkind.ts): this email's own header marks, kept with the email they are for (an older build folding a
+  // Master 1.89 (core/mailkind.ts): this email's own header marks, kept with the email they are for (an older build folding a
   // newer email keeps the old marks, and they must not count for it).
   const hints = cleanHints(m.hints);
   const marks = hints ? { hints, hintsFor: fresh.lastKey } : {};

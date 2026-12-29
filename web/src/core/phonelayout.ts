@@ -39,13 +39,13 @@ export type NavEdge = "top" | "bottom";
 export type NavAlign = "full" | "left" | "center" | "right";
 /** A navbar button: one of the phone's own, or "page:<id>" to open a page of panels. */
 export type NavItem = string;
-/** given (PS 1.73): the new default buttons this navbar has had put in once (ONE_TIME_NAV). A navbar saved before one came
+/** given (Master 1.73): the new default buttons this navbar has had put in once (ONE_TIME_NAV). A navbar saved before one came
  *  gets it in its own place the first time it is read; taken out after that, it stays out. */
 export type PhoneNav = { edge: NavEdge; align: NavAlign; items: NavItem[]; given?: NavItem[] };
 export type PhoneLayout = { phone: PhoneKind; at: string; pages: PhonePage[]; nav: PhoneNav; bg?: string; look?: string };
 
 /** The navbar buttons a phone has (the dock in gos/GosLayer.tsx). keep: never taken out. red: the developer's account only.
- *  optIn (PS 1.72, like the Tab list's Pomodoro in 1.70): not in the navbar by default; Edit mode's navbar list adds it, and
+ *  optIn (Master 1.72, like the Tab list's Pomodoro in 1.70): not in the navbar by default; Edit mode's navbar list adds it, and
  *  it goes back in its own place in this order (toggleNav). add: its name in that list, when it differs from the button's.
  *  The order here is each button's place: a new default button goes where it should sit. */
 export type NavInfo = { id: string; label: string; keep?: boolean; red?: boolean; optIn?: boolean; add?: string };
@@ -54,13 +54,13 @@ export const NAV_ITEMS: readonly NavInfo[] = [
   { id: "list", label: "List" },
   { id: "inbox", label: "Inbox" },
   { id: "gym", label: "Gym" },
-  // PS 1.73 (the developer, 21 Nov 2026): "Plan, List, Inbox, Gym, Rules, Clients, Vault, PS". Rules (his account only) sat right of Vault.
+  // Master 1.73 (the developer, 21 Nov 2026): "Plan, List, Inbox, Gym, Rules, Clients, Vault, Master". Rules (his account only) sat right of Vault.
   { id: "rules", label: "Rules", red: true },
-  // PS 1.72 (the developer, 21 Nov 2026): the Soundboard leaves the navbar by default, here and on the Mac's Tab list. Its own id, so a
+  // Master 1.72 (the developer, 21 Nov 2026): the Soundboard leaves the navbar by default, here and on the Mac's Tab list. Its own id, so a
   // navbar saved before 1.72 with the old "sounds" button no longer draws it (cleanNavItems drops ids it does not know;
-  // carryUnknownPhone keeps the stored word for an older PS). Edit mode adds it back, in this place.
+  // carryUnknownPhone keeps the stored word for an older Master). Edit mode adds it back, in this place.
   { id: "soundboard", label: "Sounds", add: "Soundboard", optIn: true },
-  // PS 1.73 (the developer, 21 Nov 2026): the Clients workspace (clients/ClientsButton.tsx) takes the Sounds place, left of Vault, in
+  // Master 1.73 (the developer, 21 Nov 2026): the Clients workspace (clients/ClientsButton.tsx) takes the Sounds place, left of Vault, in
   // every navbar: the default one, and a saved one once (ONE_TIME_NAV).
   { id: "clients", label: "CRM" },
   { id: "vault", label: "Vault" },
@@ -74,7 +74,7 @@ export const HOME = "list";
 
 /** The panels and buttons each phone can show on a page of panels (the editor's gallery offers only these, so it
  *  never offers what the phone cannot draw). Mac only ones (Sentry, the transparency slider, Away badge, Network,
- *  Volume mixer, Security, Second Computer, Tab and Lock) are never here. gos: PS GOS only (its shell clears the
+ *  Volume mixer, Security, Second Computer, Tab and Lock) are never here. gos: Master GOS only (its shell clears the
  *  clipboard and counts screen time; the iPhone web app can do neither). red: the developer's account only. */
 export type PhonePanel = { kind: string; w: number; h: number; gos?: boolean; red?: boolean; mail?: boolean };
 export const PHONE_PANELS: readonly PhonePanel[] = [
@@ -99,7 +99,7 @@ export const PHONE_PANELS: readonly PhonePanel[] = [
   { kind: "brief", w: 1, h: 1, red: true },
   { kind: "mail", w: 4, h: 4, mail: true },
   { kind: "newtasks", w: 4, h: 4, red: true },
-  // PS 1.87: the Plan Today and Smart views buttons (views/TaskViews.tsx), offered only while their feature is On in
+  // Master 1.87: the Plan Today and Smart views buttons (views/TaskViews.tsx), offered only while their feature is On in
   // Settings (tablayout.ts pieceOn), so a phone with no Mac can add them with its own Edit, then Add panel.
   { kind: "plantoday", w: 2, h: 1 },
   { kind: "smartviews", w: 2, h: 1 },
@@ -186,7 +186,7 @@ export function cleanPhoneLayout(v: unknown, phone: PhoneKind, red = false): Pho
     ids.add(k);
   }
   const n = (o.nav && typeof o.nav === "object" ? o.nav : {}) as Record<string, unknown>;
-  // PS 1.73: a saved navbar gets each new default button once (given lists those it had); after that it is the person's.
+  // Master 1.73: a saved navbar gets each new default button once (given lists those it had); after that it is the person's.
   // A newer build's own ones stay too (it must not give them twice).
   const given = Array.isArray(n.given) ? n.given.filter((x): x is string => typeof x === "string" && /^[a-z][a-z0-9-]{0,31}$/.test(x)).slice(0, 16) : [];
   let items = cleanNavItems(Array.isArray(n.items) ? n.items : defaultNavItems(red), pages, red);
@@ -203,8 +203,8 @@ export function cleanPhoneLayout(v: unknown, phone: PhoneKind, red = false): Pho
   if (look) out.look = look;
   return out;
 }
-// PS 1.71 (item 3): a phone layout save never drops what this build cannot draw. A page of a kind it does not know (a
-// newer PS's), a panel it does not know or cannot draw here, a navbar button it does not know, a field it does not know
+// Master 1.71 (item 3): a phone layout save never drops what this build cannot draw. A page of a kind it does not know (a
+// newer Master's), a panel it does not know or cannot draw here, a navbar button it does not know, a field it does not know
 // and a value it cannot read all stay in the record exactly where they were; what the person removed here stays removed.
 const PHONE_TOP = new Set(["phone", "at", "pages", "nav", "bg", "look"]);
 const PHONE_PAGE = new Set(["id", "kind", "name", "tiles", "bg", "look"]);
@@ -495,7 +495,7 @@ export function pickPhoneLayout<D extends { id: string; data: unknown; updatedAt
 }
 export type PhoneLayoutOp = { op: "put"; id: string; data: PhoneLayout };
 const okId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9-]{8,64}$/.test(v);
-/** The PS Tab list holds no keys: its save goes to the main page as this, checked again there. */
+/** The Master Tab list holds no keys: its save goes to the main page as this, checked again there. */
 export function cleanPhoneLayoutOp(v: unknown, red = false): PhoneLayoutOp | null {
   const o = (v && typeof v === "object" ? v : {}) as { op?: unknown; id?: unknown; data?: unknown; kind?: unknown };
   if (!okId(o.id) || o.op !== "put" || (o.kind !== undefined && o.kind !== "phonelayout")) return null;

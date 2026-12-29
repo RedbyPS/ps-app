@@ -1,7 +1,7 @@
 // "How your data stays private" (G Squad, the developer 7 Nov 2026): a plain words note on the account screens, closed
 // until clicked. Why there is a database, which password is the key, and why a break in at the database shows
 // nothing. The words, and the crypto facts they rest on, are in core/setupcopy.ts. The height changes in one step
-// (PS's Sign in window follows the page's height), only the words fade in.
+// (Master's Sign in window follows the page's height), only the words fade in.
 import { useState } from "react";
 import { PRIVACY_TITLE, privacyPoints } from "../core/setupcopy";
 import "./privacynote.css";

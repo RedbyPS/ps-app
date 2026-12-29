@@ -1,4 +1,4 @@
-// PS Fitness Sleep (V1.40): the vault side. One small encrypted record per sleep (kind "fsleep", owner private,
+// Master Fitness Sleep (V1.40): the vault side. One small encrypted record per sleep (kind "fsleep", owner private,
 // vault key, change only sync like every Fitness record: saved on this device first, pushed within seconds, the
 // other devices poked to pull). The rules are in core/sleep.ts; this file reads and writes, and hands out the
 // read only summary a G Squad board may use later. It never sends anything anywhere itself.
@@ -50,7 +50,7 @@ export function deleteSleep(id: string): Promise<unknown> {
   return fitPush.write(async () => { if (vaultStore.get().docs.get(id)?.kind === "fsleep") await remove(id); });
 }
 
-// ---------- for a G Squad board (read only; another part of PS decides whether and how to share it) ----------
+// ---------- for a G Squad board (read only; another part of Master decides whether and how to share it) ----------
 /** The streak and this week's average only, or null when the owner switched sleep sharing off (prefs.sleepShare). */
 export function sleepSummaryNow(now = Date.now()): SleepSummary | null {
   const s = vaultStore.get();

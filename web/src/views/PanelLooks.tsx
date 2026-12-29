@@ -1,4 +1,4 @@
-// Panel colours and panel videos (PS 1.80, rules and maths in core/panellook.ts). Kept out of TaskMap.tsx, which only
+// Panel colours and panel videos (Master 1.80, rules and maths in core/panellook.ts). Kept out of TaskMap.tsx, which only
 // mounts <PanelLooksLayer /> and passes the background's trim and crop on:
 //  - PanelLooksLayer: the CSS for every panel with a look, and the video layer inside each panel that has a video. The
 //    video plays only while the list shows (hidden, it lets go of the file and the decoder) and loops its trim.
@@ -23,7 +23,7 @@ import { isRedAccount } from "../core/account";
 import { useVaultVideos } from "../core/bgvault";
 import { useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
-import { PS, psPost, useBgVideos, useOverlayShown } from "../ps";
+import { MASTER_MAC, masterPost, useBgVideos, useOverlayShown } from "../master";
 import { GOS } from "../gos/bridge";
 import { ColorWheel } from "./ColorWheel";
 import { GosAddVideoTile } from "./BgBright";
@@ -35,7 +35,7 @@ import "./panellooks.css";
 
 type Obj = Record<string, unknown>;
 const KEY = PHONE_BG ? "tmPanelLookPhone" : "tmPanelLook";
-/** The words shown wherever a video can be added (the developer: "On upload, PS says the format it needs"). */
+/** The words shown wherever a video can be added (the developer: "On upload, Master says the format it needs"). */
 export const VIDEO_FORMAT = "Use an mp4, mov or m4v (H.264 or HEVC), up to 60 MB. A loop of 5 to 20 seconds works best; 1920 x 1080 is plenty for the screen, 1280 x 720 for a panel.";
 
 // ---------- the looks being tried (shown at once, saved once you stop) ----------
@@ -196,7 +196,7 @@ export function PanelLooksLayer({ st }: { st: Settings }) {
     mo.observe(root, { childList: true, subtree: true });
     return () => { mo.disconnect(); cancelAnimationFrame(raf); for (const c of live.values()) c.stop(); live.clear(); };
   }, [key, shown]); // eslint-disable-line react-hooks/exhaustive-deps
-  return css ? <style data-ps="panel-looks">{css}</style> : null;
+  return css ? <style data-app="panel-looks">{css}</style> : null;
 }
 
 // ---------- Settings, Appearance, Panel colours ----------
@@ -324,7 +324,7 @@ export function PanelLookSettings({ preview }: { preview: Preview }) {
             {look.text && <button type="button" className="btn quiet sm" onClick={() => set({ text: null })}>Automatic text</button>}
           </p>
         )}
-        {(red && (PS || GOS || here.length > 0)) && (
+        {(red && (MASTER_MAC || GOS || here.length > 0)) && (
           <div className="od-part">
             <h4 className="od-h">Video</h4>
             <div className="pl-vids" role="radiogroup" aria-label="Panel video">
@@ -340,8 +340,8 @@ export function PanelLookSettings({ preview }: { preview: Preview }) {
                   </button>
                 );
               })}
-              {PS && (
-                <button type="button" className="pl-vid pl-add" onClick={() => { sfx.click(); psPost({ type: "bg:choose" }); }} title={VIDEO_FORMAT}>
+              {MASTER_MAC && (
+                <button type="button" className="pl-vid pl-add" onClick={() => { sfx.click(); masterPost({ type: "bg:choose" }); }} title={VIDEO_FORMAT}>
                   <span className="pl-vid-none" aria-hidden="true">+</span><b>Add video</b>
                 </button>
               )}

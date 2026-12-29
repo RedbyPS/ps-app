@@ -1,9 +1,9 @@
 import Foundation
 
-// Force Touch middle click, in process since PS 1.90 (the developer, 14 Dec 2026: one PS setting under PS's own
+// Force Touch middle click, in process since Master 1.90 (the developer, 14 Dec 2026: one Master setting under Master's own
 // Accessibility permission, no separate helper app). Vendored from the engine that powered the old
 // "PS Middle Click" helper and the standalone PSMiddleClicker (~/Projects/middle-click at 167969a,
-// Sources/ClickMachine.swift), with its types renamed so they cannot clash with PS's own. The rules are
+// Sources/ClickMachine.swift), with its types renamed so they cannot clash with Master's own. The rules are
 // unchanged: the whole click logic, with no macOS calls in it, so it is unit tested with made up event
 // sequences (tests/middleclick-inproc-test.sh). MiddleClickTap.swift feeds it the real events.
 //
@@ -19,7 +19,7 @@ import Foundation
 /// How firm the press must be. Normal is the Mac's own Force Click point (the second, deeper
 /// click you feel). Light fires a little before it, Firm needs a bit more after it.
 enum MiddleClickFirmness: String, CaseIterable {
-  case light, normal, firm   // PS uses normal (as the helper did: it had no firmness menu)
+  case light, normal, firm   // Master uses normal (as the helper did: it had no firmness menu)
 
   /// stage: 0 none, 1 normal click, 2 deep click. pressure: 0...1 within the stage.
   /// transition: how far the press is towards the next stage (0...1, below 0 going back).
@@ -86,7 +86,7 @@ struct MiddleClickMachine {
       break
     }
     var v = decide(input, t)
-    // PS 1.90 Gate 2 round 4 recheck (finding 1): ordering is kept per physical press. A new down that is let
+    // Master 1.90 Gate 2 round 4 recheck (finding 1): ordering is kept per physical press. A new down that is let
     // through (not a browser press) belongs to no earlier press: it goes to WindowServer untouched, never lined up
     // behind that press's posts as a copy (which the tap would send to that press's browser). What is still out of
     // the press before is cut by the tap (MiddleClickCore.cut), so nothing of it can arrive after this down.
@@ -116,13 +116,13 @@ struct MiddleClickMachine {
     }
   }
 
-  /// PS 1.90: the press's context is gone before its events went out (focus moved away from the browser, or
+  /// Master 1.90: the press's context is gone before its events went out (focus moved away from the browser, or
   /// 1Password or Signal came to the front). Forget it without posting anything; MiddleClickPoster already gave any
   /// delivered down its matching up, to the browser's own pid.
   mutating func abandon() { state = .idle; inFlight = 0 }
 
   /// Steps aside (MiddleClickStepAside.run). buttonDown: the real button state, nil when 1Password or Signal is in
-  /// front and nothing live may be read (PS 1.90 Gate 2): then the press is abandoned and only a middle down that went
+  /// front and nothing live may be read (Master 1.90 Gate 2): then the press is abandoned and only a middle down that went
   /// out needs letting go (a held left down never went out; a passed through left down meets its real up).
   mutating func stepAside(buttonDown: Bool?) -> MiddleClickStepAside {
     guard let down = buttonDown else {
@@ -248,7 +248,7 @@ struct MiddleClickTapHealth {
   private var lastDryRebuild = -Double.infinity
 
   /// seenBefore: Force Touch pressure has reached this app on this Mac before (kept across starts,
-  /// V1.69). A fresh copy that is deaf from its first second (after a PS update restart on 18 Nov)
+  /// V1.69). A fresh copy that is deaf from its first second (after a Master update restart on 18 Nov)
   /// never saw pressure itself, so without this the rule never fired.
   init(seenBefore: Bool = false) { seenPressure = seenBefore }
 

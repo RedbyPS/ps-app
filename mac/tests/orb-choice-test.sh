@@ -16,7 +16,7 @@ check() { if eval "$2"; then :; else echo "FAIL source: $1"; fails=$((fails + 1)
 body() { awk -v n="$2" '$0 ~ "func "n"\\(" {on=1} on {print} on && /^  }$/ {exit}' "$1"; }
 
 st="$(body "$S" start)"
-check "the build is chosen from PSVersion.name by the Nebula rule" 'grep -q "Core.applies(psVersionName: PSVersion.name)" <<<"$st"'
+check "the build is chosen from MasterVersion.name by the Nebula rule" 'grep -q "Core.applies(masterVersionName: MasterVersion.name)" <<<"$st"'
 check "the stored switch is read and set only through OrbitFeed" 'grep -q "feed.readEnabled()" <<<"$st" && grep -q "feed.setEnabled(true)" <<<"$st"'
 check "never the orb's on screen state" '! grep -q "orbOn" "$S"'
 check "never writes the orb's prefs itself" '! grep -Eq "prefsKey|orbit\.prefs\"" "$S"'
@@ -41,10 +41,10 @@ check "steps aside for the Sleep chooser" 'grep -q "if ci.kind == .orbChoice { O
 check "Escape closes it on the stage" 'grep "static func closesOnEsc" "$HERE/Sources/IslandCheckInCore.swift" | grep -q "k == .orbChoice"'
 
 # Gate 2 round 2, finding 6: nothing is written for 1Password or Signal (BuildRules.swift). The production wiring:
-check "f6: no log line in OrbChoice names 1Password, Signal or a protected app" '! grep -v "^ *//" "$S" | grep -E "psLog|print\(" | grep -Eqi "1Password|Signal|protected"'
-check "f6: protectedChanged writes nothing" '! grep -v "^ *//" <<<"$(body "$S" protectedChanged)" | grep -Eq "psLog|print\("'
-check "f6: the wait is logged only through Diagnostics.look" 't="$(body "$S" tryShow)"; grep -q "diag.look(g)" <<<"$t" && ! grep -q "psLog" <<<"$t"'
-check "f6: Diagnostics logs to psLog in production" 'grep -q "private var diag = Core.Diagnostics(log: { psLog(\$0) })" "$S"'
+check "f6: no log line in OrbChoice names 1Password, Signal or a protected app" '! grep -v "^ *//" "$S" | grep -E "masterLog|print\(" | grep -Eqi "1Password|Signal|protected"'
+check "f6: protectedChanged writes nothing" '! grep -v "^ *//" <<<"$(body "$S" protectedChanged)" | grep -Eq "masterLog|print\("'
+check "f6: the wait is logged only through Diagnostics.look" 't="$(body "$S" tryShow)"; grep -q "diag.look(g)" <<<"$t" && ! grep -q "masterLog" <<<"$t"'
+check "f6: Diagnostics logs to masterLog in production" 'grep -q "private var diag = Core.Diagnostics(log: { masterLog(\$0) })" "$S"'
 check "f6: Diagnostics is silent while protected" 'grep -q "if g.protectedFront { return }" "$HERE/Sources/OrbChoiceCore.swift"'
 if [ "$fails" -gt 0 ]; then echo "orb-choice source: $fails failed"; exit 1; fi
 echo "orb-choice source: ok"

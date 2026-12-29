@@ -6,7 +6,7 @@ import Foundation
 // remembered). Plain numbers, no windows: tests/island-away-test.swift checks it on any Mac without a screen.
 //
 // The end is a wall clock time (seconds since 1970), kept in UserDefaults (island.away), so the hide outlasts sleep and a
-// PS restart: Island.swift checks it against the clock on a timer, on wake and on every state from the page, never by
+// Master restart: Island.swift checks it against the clock on a timer, on wake and on every state from the page, never by
 // counting seconds (a Mac asleep does not count them).
 // The meetings come from the page (web src/core/islandaway.ts): the Meetings panel's own calendar copy, only
 // ids and times, from now to 12 hours ahead. The Mac decides with its own clock which one is on now.

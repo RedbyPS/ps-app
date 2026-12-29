@@ -1,10 +1,10 @@
 import Foundation
 import CoreGraphics
 import CryptoKit
-// Run: bash tests/intel-core-test.sh. PS 1.91 Vogel Intelligence, the Mac's pure half (Sources/IntelCore.swift): the pinned
+// Run: bash tests/intel-core-test.sh. Master 1.91 Master Intelligence, the Mac's pure half (Sources/IntelCore.swift): the pinned
 // bridge's samples (tests/fixtures/intel-bridge-samples.json, a byte for byte copy of the web's), every limit, the gate matrix,
 // the queue, the answers, the state machine (card, evidence view, way back), cancel paths, stale pids, the gym Yes, Reduce Motion
-// and the privacy rules (no log on any gate). Pure values only: no window, no sound, PS never started, no clock read.
+// and the privacy rules (no log on any gate). Pure values only: no window, no sound, Master never started, no clock read.
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool) { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)") } }
 typealias C = IntelCore
@@ -14,7 +14,7 @@ let webSamples = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : ""
 // ---------- 1. the fixture: the web's samples, byte for byte ----------
 let fixPath = here + "/tests/fixtures/intel-bridge-samples.json"
 let fix = FileManager.default.contents(atPath: fixPath) ?? Data()
-let pinned = "8e93dac8cf87413ec05bfd3a5323e92064a9347a45ef3f08de594999b04393c6"
+let pinned = "817667cff9ad27717ecc9b86cc60bd9f3b05968ebbb75609446bc0fcb8e47124"
 let sha = SHA256.hash(data: fix).map { String(format: "%02x", $0) }.joined()
 ok("the fixture is the pinned samples.json (sha256 \(pinned.prefix(12)))", sha == pinned)
 if !webSamples.isEmpty, let web = FileManager.default.contents(atPath: webSamples) {
@@ -39,7 +39,7 @@ ok("next's stats and evidence decode (2 groups of 5 rows, the four lines, Close)
    && next?.evidence.groups.count == 2 && next?.evidence.groups[0].rows.count == 5
    && next?.evidence.groups[0].rows[0] == C.Row(day: "Tue 10 Nov", order: "after Emails", min: "21 min")
    && next?.evidence.groups[1].rows[4] == C.Row(day: "Tue 3 Nov", order: "nothing timed just before", min: "44 min")
-   && next?.evidence.title == "How Vogel knows" && next?.evidence.close == "Close"
+   && next?.evidence.title == "How Master knows" && next?.evidence.close == "Close"
    && next?.evidence.gap.hasPrefix("Difference:") == true && next?.evidence.qualifier.hasPrefix("This is what happened before") == true)
 ok("before decodes (other is the task just chosen)", before?.kind == .before && before?.other?.title == "Outreach" && before?.target.title == "Emails")
 ok("gym decodes (other null, note)", gym?.kind == .gym && gym?.other == nil && gym?.note == "Yes opens Gym. Nothing is logged.")

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for Sentry mode's lid keep awake, PS's half (Sources/SentryLid.swift), against a fake helper.
+# Unit tests for Sentry mode's lid keep awake, Master's half (Sources/SentryLid.swift), against a fake helper.
 # Never connects to the real helper, never reads or changes any power setting.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

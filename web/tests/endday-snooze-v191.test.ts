@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/endday-snooze-v191.test.ts
-// PS 1.91 (the developer, 17 Dec 2026): the Mac's End day card picks how long "Give me 15 more mins" snoozes (ps-mac DaySnoozeCore) and
+// Master 1.91 (the developer, 17 Dec 2026): the Mac's End day card picks how long "Give me 15 more mins" snoozes (ps-mac DaySnoozeCore) and
 // sends "snooze|<end of day>|<minutes>|<card>". The REAL engine (src/daycount.ts startDayCount and dayIslandAction, the REAL
 // settings writer core/actions.ts) bundled with esbuild; only the vault's storage is an in memory stand in
 // (tests/fakevault-bundle.ts: no keys, no network) and the clock is fixed. Covers what the review asked for: a save that

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-hist.test.ts
-// PS Fitness History and Settings helpers (src/fitness/hist-logic.ts): dates, week groups, durations,
+// Master Fitness History and Settings helpers (src/fitness/hist-logic.ts): dates, week groups, durations,
 // thousands separators, the chart's scale, bests at the time, session lines, typed numbers. FICTIONAL data.
 import assert from "node:assert/strict";
 const H = await import("../src/fitness/hist-logic.ts");

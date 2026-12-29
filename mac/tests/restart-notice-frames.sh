@@ -1,6 +1,6 @@
 #!/bin/bash
-# Frame proofs for the PS 1.89 restart notice (tests/restart-notice-frames.swift), drawn OFFSCREEN only: no window is made,
-# nothing goes on a screen, no sound is played, PS is never started, no helper is asked.
+# Frame proofs for the Master 1.89 restart notice (tests/restart-notice-frames.swift), drawn OFFSCREEN only: no window is made,
+# nothing goes on a screen, no sound is played, Master is never started, no helper is asked.
 # Usage: bash tests/restart-notice-frames.sh <out folder> [notch|pill]
 # The card's own views compile as they are (Sources/RestartNoticeView.swift). The check-in stage's drawing (its model, surface
 # and morph) and the island's shape live in files that need the whole app, so those few types are lifted out of the sources

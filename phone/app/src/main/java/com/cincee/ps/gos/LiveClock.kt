@@ -8,13 +8,13 @@ import java.util.Base64
 /**
  * The live link's pure rules (V1.59, the developer: "the notifications are laggy"). Checked on the JVM by LiveClockTest.
  *
- * Why notifications were late: with PS closed the phone only heard about a new client email, lead reply or finished
+ * Why notifications were late: with Master closed the phone only heard about a new client email, lead reply or finished
  * chat from the background check, a WorkManager job that Android runs at most every 15 minutes, and later while the
- * phone dozes (its maintenance windows move to an hour and more). GrapheneOS has no Google push, so nothing woke PS in
- * between. The page's own Realtime socket only lives while PS is on screen. So a card came on average 7 to 8 minutes
+ * phone dozes (its maintenance windows move to an hour and more). GrapheneOS has no Google push, so nothing woke Master in
+ * between. The page's own Realtime socket only lives while Master is on screen. So a card came on average 7 to 8 minutes
  * late awake, up to 15, and much later asleep.
  *
- * The fix: while the island or Instant notifications is on, PS keeps one quiet Supabase Realtime connection itself
+ * The fix: while the island or Instant notifications is on, Master keeps one quiet Supabase Realtime connection itself
  * (LiveLink.kt, inside the island's foreground service, which GrapheneOS lets use the network while dozing). The
  * server already sends an empty signal on the owner's private "inbox:<id>" topic for every new inbox package, and
  * since V1.59 the web pokes {k:"card"} on "second:<id>" when a card changes on another device. A signal wakes the
@@ -22,18 +22,18 @@ import java.util.Base64
  * else travels: the payload is empty, the data comes through the normal sync.
  */
 object LiveClock {
-    const val HEARTBEAT_MS = 25_000L          // screen on: Supabase asks for a heartbeat "at least every 25 seconds" (PS 1.89; 30 s before)
+    const val HEARTBEAT_MS = 25_000L          // screen on: Supabase asks for a heartbeat "at least every 25 seconds" (Master 1.89; 30 s before)
     const val READ_TIMEOUT_MS = 75_000         // no frame at all for this long: the socket is dead (counts awake time only, so not the only guard)
     const val SIGNAL_DEBOUNCE_MS = 300L        // a burst of signals is one wake
     const val MIN_GAP_MS = 4_000L              // at most one page wake every few seconds; a signal meanwhile runs once after
-    /** PS 1.89: ask for a fresh token this long before the old one ends. It must be inside the page's own window: its
+    /** Master 1.89: ask for a fresh token this long before the old one ends. It must be inside the page's own window: its
      *  Supabase client renews a token only in its last 90 seconds, so an earlier wake of the page brings nothing (180 s
      *  before 1.89, which is why the link lost its token every hour). */
     const val TOKEN_EARLY_MS = 75_000L
     /** The background check alone (before V1.59): WorkManager's shortest period and its flex. */
     const val OLD_PERIOD_MS = 15 * 60_000L
 
-    // ---------- PS 1.89 (gospush): the link while the phone sleeps. Why each number: v189/gospush/RESEARCH.md ----------
+    // ---------- Master 1.89 (gospush): the link while the phone sleeps. Why each number: v189/gospush/RESEARCH.md ----------
     /** Screen off: the heartbeat comes from an exact wake alarm (a Handler's clock stops while the phone sleeps). Under
      *  the 60 s after which the server closes a socket it heard nothing from; LiveCore goes back to HEARTBEAT_MS by
      *  itself if the server closes it anyway. */
@@ -46,7 +46,7 @@ object LiveClock {
     /** Not excluded from battery optimisation, screen off: one look this often (reconnect and catch up). 6 alarms an
      *  hour, so the meeting, gym and reminder alarms keep their share of the 72 an hour GrapheneOS allows in deep Doze. */
     const val LOOK_MS = 10 * 60_000L
-    const val LOOK_QUIET_MS = 30 * 60_000L     // a Lullaby sleep is open: PS shows no card anyway
+    const val LOOK_QUIET_MS = 30 * 60_000L     // a Lullaby sleep is open: Master shows no card anyway
     /** A wake alarm is always set at most this far ahead while the link runs. An exact alarm may start a foreground
      *  service from the background, so this is also what brings the service back after the process died. */
     const val GUARD_MS = 15 * 60_000L
@@ -109,7 +109,7 @@ object LiveClock {
                     else -> Heard.NOTHING
                 }
             }
-            // PS 1.89: the answer to a heartbeat (topic "phoenix") proves the socket is alive.
+            // Master 1.89: the answer to a heartbeat (topic "phoenix") proves the socket is alive.
             "phx_reply" -> if (topic == "phoenix") Heard.BEAT else if (payload?.optString("status") == "ok") Heard.JOINED else Heard.REFUSED
             "phx_close", "phx_error" -> if (topic.startsWith("realtime:inbox:")) Heard.REFUSED else Heard.CLOSED
             // The server says the token ran out ("system" with status error): treat as closed, a fresh token joins again.
@@ -130,12 +130,12 @@ object LiveClock {
 }
 
 /**
- * PS 1.89 (gospush): how hard the link works, from what the phone is doing. Pure, so LiveClockTest checks the table.
+ * Master 1.89 (gospush): how hard the link works, from what the phone is doing. Pure, so LiveClockTest checks the table.
  *  - screen on: hold the socket, a heartbeat every 25 s from the link's own timer (the processor is awake anyway).
  *  - screen off and excluded from battery optimisation, or charging: hold it, a heartbeat every 45 s from the wake alarm.
  *  - screen off and not excluded: no hold. One look every 10 minutes from the wake alarm; in between the socket lives
  *    for as long as the phone happens to be awake (as in 1.88).
- *  - a Lullaby sleep is open: PS shows no card (Lullaby.kt), so one look every 30 minutes is enough.
+ *  - a Lullaby sleep is open: Master shows no card (Lullaby.kt), so one look every 30 minutes is enough.
  */
 object LivePace {
     /** What the phone is doing. idle: deep Doze. exempt: excluded from battery optimisation. quiet: a Lullaby sleep is open. */
@@ -159,7 +159,7 @@ object LivePace {
 }
 
 /**
- * PS 1.89: the native link's state for the page, exactly as the 1.89 contract says (the link stream reads it):
+ * Master 1.89: the native link's state for the page, exactly as the 1.89 contract says (the link stream reads it):
  * {type:"live:state", up, since, lastEventAt, mode}. since and lastEventAt are epoch ms (lastEventAt 0 = none yet).
  * mode: "service" the live service holds the socket now, "pulse" only looks and background checks, "off" Background
  * checks are off.

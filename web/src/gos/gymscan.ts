@@ -1,9 +1,9 @@
-// PS Fitness, Gym scan (V1.59): the phone reads the text on a gym machine's label. The page takes one still from its own
-// camera view (src/fitness/Scan.tsx), cropped to the frame and turned grey, and hands it to PS GOS (ps-gos GymScan.kt),
+// Master Fitness, Gym scan (V1.59): the phone reads the text on a gym machine's label. The page takes one still from its own
+// camera view (src/fitness/Scan.tsx), cropped to the frame and turned grey, and hands it to Master GOS (ps-gos GymScan.kt),
 // which reads it with Tesseract on the phone and answers with the text. The picture is held in memory only: never
 // saved, never sent anywhere, dropped as soon as it is read. Where there is no shell (the Mac, the website) available()
 // is false and the Scan screen offers typing the label instead.
-// PS 1.80: the iPhone web app (MWEB, src/mobile/) has no shell, so it reads with the same Tesseract engine and models
+// Master 1.80: the iPhone web app (MWEB, src/mobile/) has no shell, so it reads with the same Tesseract engine and models
 // inside the page (src/fitness/webocr.ts, loaded only when a scan starts). The Mac and GOS builds never include it.
 import { MWEB, gosPost, onShell } from "./bridge";
 

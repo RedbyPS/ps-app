@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit and loopback tests for the Second Computer remote screen engine (PS 1.69). No screen capture, no input posted, no window,
+# Unit and loopback tests for the Second Computer remote screen engine (Master 1.69). No screen capture, no input posted, no window,
 # no sound; the network is 127.0.0.1 only. See tests/remote-screen-test.swift.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

@@ -1,4 +1,4 @@
-// Screen recorder rules (PS 1.60, pull request 12a). Pure values and a small controller that takes fake capture and fake
+// Screen recorder rules (Master 1.60, pull request 12a). Pure values and a small controller that takes fake capture and fake
 // permissions, so tests/screenrec-test.sh checks every rule without recording anything. Foundation only (no AppKit, no
 // ScreenCaptureKit, no AVFoundation; CoreMedia only for the time values, and Protected.swift for the 1Password and Signal rule): the real capture is ScreenRec.swift, which plugs into the two protocols below.
 //
@@ -7,7 +7,7 @@
 //  - the numbers (the size a recording gets, never above the screen; the video bitrate; the space an hour takes, summed
 //    from the real settings);
 //  - the file names ("2026-11-14 Call with Sam.mov"), the folder fallback (missing or nearly full folder: the default one),
-//    the leave out list (PS itself is always left out);
+//    the leave out list (Master itself is always left out);
 //  - the opt in gate: screen recording is OFF until the person says yes. While it is off no capture code runs and no
 //    macOS permission is ever requested (SRController refuses before it touches either protocol);
 //  - the recorder state that the Record button reads, and that 12b's island and 12c's cloud will read too: SRSnapshot.
@@ -184,7 +184,7 @@ enum SRLeaveOut {
     }
     return Array(out.sorted().prefix(60))
   }
-  /// What the content filter excludes: the person's list, and PS itself always.
+  /// What the content filter excludes: the person's list, and Master itself always.
   static func excluded(chosen: [String], own: String?) -> [String] {
     clean(chosen + (own.map { [$0] } ?? []))
   }
@@ -229,7 +229,7 @@ enum SRFallbackReason: String, Equatable { case missing, notWritable, nearlyFull
   var words: String {
     switch self {
     case .missing: return "Your recordings folder is not there (is the drive plugged in?). Saving to the default folder instead."
-    case .notWritable: return "Vogel cannot save to your recordings folder. Saving to the default folder instead."
+    case .notWritable: return "Master cannot save to your recordings folder. Saving to the default folder instead."
     case .nearlyFull: return "Your recordings folder is nearly full. Saving to the default folder instead."
     }
   }
@@ -330,7 +330,7 @@ enum SRRefusal: Equatable { case off, busy, notRecording, permission(String), pr
   var words: String? {
     switch self {
     case .off, .busy, .notRecording: return nil
-    case .permission(let w): return w == "mic" ? "Vogel cannot use the microphone yet. Allow it in System Settings, Privacy, Microphone." : "Vogel cannot see the screen yet. Allow it in System Settings, Privacy, Screen Recording."
+    case .permission(let w): return w == "mic" ? "Master cannot use the microphone yet. Allow it in System Settings, Privacy, Microphone." : "Master cannot see the screen yet. Allow it in System Settings, Privacy, Screen Recording."
     case .problem(let p): return p
     case .noRoom: return "There is not enough room to record. Free some space and try again."
     case .failed(let m): return m
@@ -517,7 +517,7 @@ enum SRProtect {
   static func allowed(bundle: String?) -> Bool { bundle != nil && !Protected.matches(bundle) }
   /// A window title, only for an allowed app. A protected app's title is never asked for.
   static func title(bundle: String?, read: () -> String?) -> String? { allowed(bundle: bundle) ? read() : nil }
-  /// The content filter's excluded applications: the person's list and PS itself, and ALWAYS every 1Password and Signal build
+  /// The content filter's excluded applications: the person's list and Master itself, and ALWAYS every 1Password and Signal build
   /// among the running apps (so their windows and their sound are left out), in both builds.
   static func excludedAppIDs(running: [String?], chosen: [String], own: String?) -> [String] {
     let alwaysOut = running.compactMap { $0 }.filter { Protected.matches($0) }

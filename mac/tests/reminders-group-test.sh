@@ -1,7 +1,7 @@
 #!/bin/bash
-# Unit tests for PS 1.90: Priority 1 alarms due at the same moment share one Mac card with one typed yes (Sources/RemMath.swift
+# Unit tests for Master 1.90: Priority 1 alarms due at the same moment share one Mac card with one typed yes (Sources/RemMath.swift
 # groupable, groupKey, arrange, groupAcks, reconcile), plus source reads of the wiring in Sources/Reminders.swift.
-# Pure values and fictional fixtures: no window, no sound, PS never started, nothing of the developer's read or written.
+# Pure values and fictional fixtures: no window, no sound, Master never started, nothing of the developer's read or written.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT

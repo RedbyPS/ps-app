@@ -1,4 +1,4 @@
-// G Squad members list (PS 1.64), the developer 16 Nov 2026: the pictures at the top right of the G Squad window are a button;
+// G Squad members list (Master 1.64), the developer 16 Nov 2026: the pictures at the top right of the G Squad window are a button;
 // it opens a list of everyone in the squad with their picture, name and status ("Online", "At the gym", "Last seen 2 h
 // ago", or nothing for someone who does not share "working"). The rules are core/squadpresence.ts memberStatus; the
 // data comes with the squad's own pulls while the window is open (squad/engine.ts), so this adds no request at all.

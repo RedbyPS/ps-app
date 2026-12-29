@@ -4,7 +4,7 @@
 // IslandPomo.swift draws that; src/island.ts sends it what to show).
 //
 // Pure: no vault, no clock, no storage. The run is kept in the encrypted settings (settings.pomoRun), so it survives a
-// PS restart, and it holds WALL CLOCK end times (never a ticking counter), so sleep and a screen lock never make it
+// Master restart, and it holds WALL CLOCK end times (never a ticking counter), so sleep and a screen lock never make it
 // wrong: what shows is always worked out from the run and the time now (resolve below).
 //
 // Who uses it: src/pomodoro.ts (the page: the actions, saving each change as the time passes), views/Pomodoro.tsx (the
@@ -38,7 +38,7 @@ export type PomoOp = "start" | "pause" | "resume" | "skip" | "stop" | "begin";
 export const POMO_OPS: readonly PomoOp[] = ["start", "pause", "resume", "skip", "stop", "begin"];
 
 const MIN = 60_000;
-/** Back from a sleep or a closed PS with the next phase already over too: it stops there, waiting for a Start, rather
+/** Back from a sleep or a closed Master with the next phase already over too: it stops there, waiting for a Start, rather
  *  than running whole sessions nobody saw. Under a minute late it simply carries on. */
 export const POMO_GRACE_MS = 60_000;
 /** How long after a break ends the island may still say "Now back to work" (a late message, a wake). */

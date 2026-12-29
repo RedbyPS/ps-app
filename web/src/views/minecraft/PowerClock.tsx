@@ -2,22 +2,22 @@
 // mode, start a stopwatch of like power has been out for").
 // While the Mac runs on its battery: a big ticking "Power has been out for 00:42:13" and the battery level.
 // When mains is back: "Power came back after 1 h 12 min" for 10 minutes, then "Power on". Below, the recent
-// power cuts. PS does the watching (ps-mac Sources/PowerWatch.swift, IOKit notifications, no polling);
+// power cuts. Master does the watching (ps-mac Sources/PowerWatch.swift, IOKit notifications, no polling);
 // this only draws what it reports. ONE timer, once a second, and only while the face changes and the panel
 // can be seen (the Tab list is up and the page is visible).
 // Optional: `internetOutSince` (ms) adds "Internet out for ..." once Last online data is wired in.
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { PS, onOverlayShown, psInOverlay, psOverlayShown } from "../../ps";
+import { MASTER_MAC, onOverlayShown, masterInOverlay, masterOverlayShown } from "../../master";
 import { askPower, usePower } from "./power-bridge";
 import { internetText, needsTick, outageRow, powerView } from "./power-format";
 import "./power.css";
 
 function useSeen(): boolean {
-  const shown = useSyncExternalStore(onOverlayShown, psOverlayShown);
+  const shown = useSyncExternalStore(onOverlayShown, masterOverlayShown);
   const visible = useSyncExternalStore(
     (l) => { document.addEventListener("visibilitychange", l); return () => document.removeEventListener("visibilitychange", l); },
     () => document.visibilityState !== "hidden");
-  return visible && (!psInOverlay() || shown);
+  return visible && (!masterInOverlay() || shown);
 }
 
 function Bolt() {
@@ -49,7 +49,7 @@ export function PowerClock({ internetOutSince, maxRows = 6 }: { internetOutSince
   const seen = useSeen();
   const [now, setNow] = useState(() => Date.now());
 
-  // Ask PS when the panel opens, and each time the Tab list shows it again.
+  // Ask Master when the panel opens, and each time the Tab list shows it again.
   useEffect(() => { if (seen) askPower(); }, [seen]);
   // Fresh time for every new state and every show (no timer needed for that).
   useEffect(() => { setNow(Date.now()); }, [s, seen]);
@@ -63,7 +63,7 @@ export function PowerClock({ internetOutSince, maxRows = 6 }: { internetOutSince
     return () => window.clearTimeout(t);
   }, [ticking]);
 
-  const v = powerView(s, now, PS);
+  const v = powerView(s, now, MASTER_MAC);
   const net = internetText(internetOutSince, now);
   const rows = s.history.slice(0, maxRows).map((o) => outageRow(o, now));
 

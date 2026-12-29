@@ -14,7 +14,7 @@
 // So a plain block ("Cooking", "INTERLINK work", "Getting closer to God", bed time) never counts: it has
 // neither a link nor other people.
 // Each meeting's window runs from 5 minutes before its start (joining early) to 10 minutes after its end
-// (running over). Calendar data only: PS never looks at which app uses the microphone or camera here.
+// (running over). Calendar data only: Master never looks at which app uses the microphone or camera here.
 import type { CalEvent } from "./model";
 import { isMeeting } from "./notescard.ts";
 import { visibleEvents, type MeetHide } from "./meethide.ts";

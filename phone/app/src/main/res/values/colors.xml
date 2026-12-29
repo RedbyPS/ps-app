@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ps_bg">#120B10</color>
-    <color name="ps_pink">#EC4E86</color>
-    <color name="ps_deep">#C8366B</color>
+    <color name="master_bg">#120B10</color>
+    <!-- The old design's floor, by its own name: in a build with the new design master_bg is the new one (src/master200/res), and Design.kt picks. -->
+    <color name="master_bg_old">#120B10</color>
+    <color name="master_pink">#EC4E86</color>
+    <color name="master_deep">#C8366B</color>
     <color name="ic_cake_back">#150818</color>
+    <color name="ic_master_back">#210004</color>
 </resources>

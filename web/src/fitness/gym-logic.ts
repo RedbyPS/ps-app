@@ -1,4 +1,4 @@
-// PS Fitness, the gym screen's small pure helpers (tests/fitness-gym.test.ts). The rules themselves live in
+// Master Fitness, the gym screen's small pure helpers (tests/fitness-gym.test.ts). The rules themselves live in
 // core/fitness.ts; this only shapes them for the screen: which exercises show, the progress line, the
 // "Last 52.5 x 8 · RIR 2" line, stepper maths, typed numbers, the hint pills and the finish summary.
 // Imported with the .ts extension so node can run the tests straight from the source.

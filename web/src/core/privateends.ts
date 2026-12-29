@@ -1,4 +1,4 @@
-// Private mode ends with the meeting (PS 1.68, feature "private-ends"; Jan, 18 Nov 2026: "Private mode should automatically
+// Private mode ends with the meeting (Master 1.68, feature "private-ends"; Jan, 18 Nov 2026: "Private mode should automatically
 // disable once you leave a meeting. It shouldn't be turned on all the time.").
 //
 // Private mode (settings.privateMode) comes on by hand (the mask on the Meetings panel) or from the "Start private mode?" card
@@ -11,8 +11,8 @@
 //  - No privateAt (it came on in an older build, or on a device that does not stamp it): the Mac's meeting watcher stamps the
 //    first time it sees it on (src/meetwatch.ts), so the rule then counts from that moment and never ends it on a meeting
 //    that was already over before.
-// Pure, tested in tests/privateends.test.ts. Runs only where meetings are watched (PS on the Mac, src/meetwatch.ts), so nothing
-// polls while PS is closed: a Mac that was asleep through the end of a meeting turns it off as soon as it runs again.
+// Pure, tested in tests/privateends.test.ts. Runs only where meetings are watched (Master on the Mac, src/meetwatch.ts), so nothing
+// polls while Master is closed: a Mac that was asleep through the end of a meeting turns it off as soon as it runs again.
 import type { CalEvent } from "./model";
 import { isMeeting } from "./notescard.ts";
 

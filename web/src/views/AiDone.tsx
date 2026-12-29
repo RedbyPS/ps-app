@@ -1,22 +1,22 @@
-// Settings, Notifications, AI chat finished cards (V1.53, the developer 12 Nov 2026: every PS user gets the "Claude finished"
-// card, and other AI tools too). One row per tool PS can hear from on this Mac, each with its own On and Off.
-// PS on the Mac does the work (ps-mac Sources/AiDone.swift): On puts a small hook into that tool's own settings,
-// keeping everything already there and a backup beside it; Off takes out exactly what PS put in. The state comes in
+// Settings, Notifications, AI chat finished cards (V1.53, the developer 12 Nov 2026: every Master user gets the "Claude finished"
+// card, and other AI tools too). One row per tool Master can hear from on this Mac, each with its own On and Off.
+// Master on the Mac does the work (ps-mac Sources/AiDone.swift): On puts a small hook into that tool's own settings,
+// keeping everything already there and a backup beside it; Off takes out exactly what Master put in. The state comes in
 // psSettings.aiDone and a click goes out as {type:"aiDone:set", tool, on}. Click only, like every setting.
 // Its own classes start with ai-.
-import { psPost } from "../ps";
+import { masterPost } from "../master";
 import { sfx } from "../ui/sfx";
 import { Choice } from "./TaskMap";
 import "./aidone.css";
 
-/** One tool as PS on the Mac describes it. */
+/** One tool as Master on the Mac describes it. */
 export interface AiDoneTool {
   id: string;
   name: string;
   /** The tool is on this Mac. */
   found: boolean;
   on: boolean;
-  /** Cards already come from a hook of the person's own (the developer's Claude Code hook): PS leaves it alone. */
+  /** Cards already come from a hook of the person's own (the developer's Claude Code hook): Master leaves it alone. */
   own?: boolean;
   /** Working on it (a click is being carried out). */
   busy?: boolean;
@@ -28,7 +28,7 @@ export interface AiDoneState { tools: AiDoneTool[] }
 /** The line under a tool's name. */
 export function aiDoneLine(t: AiDoneTool): string {
   if (t.note) return t.note;
-  if (t.own) return "On through your own hook. Vogel leaves it alone.";
+  if (t.own) return "On through your own hook. Master leaves it alone.";
   if (!t.found) return `${t.name} is not on this Mac.`;
   // Open source build: every tool starts Off; nothing is written into its settings until On is clicked here.
   return t.on ? "On. A card shows when a chat finishes." : "Off. On adds one line to its settings and keeps a backup of the file.";
@@ -46,8 +46,8 @@ export function AiDoneSettings({ state }: { state: AiDoneState | undefined }) {
           </div>
           {!t.own && (t.found || t.on) && (
             <div className={`tm-ed-seg${t.busy ? " gs-notyet" : ""}`} role="radiogroup" aria-label={t.name}>
-              <Choice selected={t.on} onPick={() => { if (!t.busy) { sfx.hover(); psPost({ type: "aiDone:set", tool: t.id, on: true }); } }}>On</Choice>
-              <Choice selected={!t.on} onPick={() => { if (!t.busy) { sfx.hover(); psPost({ type: "aiDone:set", tool: t.id, on: false }); } }}>Off</Choice>
+              <Choice selected={t.on} onPick={() => { if (!t.busy) { sfx.hover(); masterPost({ type: "aiDone:set", tool: t.id, on: true }); } }}>On</Choice>
+              <Choice selected={!t.on} onPick={() => { if (!t.busy) { sfx.hover(); masterPost({ type: "aiDone:set", tool: t.id, on: false }); } }}>Off</Choice>
             </div>
           )}
         </div>

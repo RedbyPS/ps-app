@@ -1,4 +1,4 @@
-// Which menu the keyboard opens on a mini task (PS 1.74). The developer, 22 Nov 2026: the Menu key, or Shift+F10, with focus
+// Which menu the keyboard opens on a mini task (Master 1.74). The developer, 22 Nov 2026: the Menu key, or Shift+F10, with focus
 // on a mini task (or after a click on one) opened its TASK's menu, whose Delete takes the whole task. These pure rules
 // pick the mini task the key belongs to, so views/MiniTasks.tsx opens that mini task's own menu instead.
 // Pure functions only (tests/mini-delete.test.ts).

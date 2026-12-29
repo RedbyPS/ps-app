@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-extra.test.ts
-// PS Fitness V1.29, extra sets after the plan: "Add set" (same weight, normal rest) and "Drop set" (20 percent off,
+// Master Fitness V1.29, extra sets after the plan: "Add set" (same weight, normal rest) and "Drop set" (20 percent off,
 // rounded to a plate step, no rest, tagged DROP), unlimited, counted in "x of N sets". Covers core/fitness.ts
 // (dropKg, extraSet, lastTime, progressionHint, setLine), gym-logic.ts (extrasDue, extrasPreview, restOwed,
 // progress, liveHintFor) and the week export. FICTIONAL data.

@@ -1,7 +1,7 @@
 #!/bin/bash
-# Unit tests for the Tab blocked card's rules and words (Sources/TabBlockedCore.swift, PS 1.70), the front holder rule
+# Unit tests for the Tab blocked card's rules and words (Sources/TabBlockedCore.swift, Master 1.70), the front holder rule
 # (Sources/SecureInputCore.swift) and SafePeek's new .secureFront case (Sources/SafePeekCore.swift).
-# PS 1.71: and those cases per BUILD (Sources/Profile.swift, Sources/BuildRules.swift): G Squad on, the developer's own build off.
+# Master 1.71: and those cases per BUILD (Sources/Profile.swift, Sources/BuildRules.swift): G Squad on, the developer's own build off.
 # No window opens, no hotkey is registered, no key is read or sent. Safe while someone uses the Mac.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

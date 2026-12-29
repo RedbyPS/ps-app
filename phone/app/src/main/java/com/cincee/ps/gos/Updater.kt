@@ -17,11 +17,11 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Updates with no app store, since V1.57 from the public PS repo's newest GitHub release (UpdateWhere), not from
+ * Updates with no app store, since V1.57 from the public Master repo's newest GitHub release (UpdateWhere), not from
  * cincee.com, so the developer never gets the phone's address from a look (V1.56 and older still ask cincee.com/client/gos/):
  *  1. gos-version.json (the same note the phone read as version.json on cincee.com): {versionCode, versionName, apk, sha256, size, notes, history (V1.52: earlier versions' approved notes)}
  *  2. download the APK next to it (progress to the card)
- *  3. verify: the SHA-256 must match the manifest AND the APK must be signed by PS's own release
+ *  3. verify: the SHA-256 must match the manifest AND the APK must be signed by Master's own release
  *     certificate (pinned in the app, and the same as the installed app's). Anything else is thrown away.
  *  4. PackageInstaller session; GrapheneOS asks once ("Update this app?").
  * V1.58: from the channel this build's profile names (UpdateWhere.route; no profile: the same GitHub channel as before),
@@ -48,8 +48,8 @@ object Updater {
         // GitHub answers with a redirect to the release's file host (https to https, followed by itself).
         instanceFollowRedirects = true
         setRequestProperty("Cache-Control", "no-cache")
-        // Just "PS": Android's own User-Agent names the Android version and the phone model.
-        setRequestProperty("User-Agent", "PS")
+        // Just "Master": Android's own User-Agent names the Android version and the phone model.
+        setRequestProperty("User-Agent", "Master")
     }
 
     /** V1.58: the channel this build follows, from its own profile (UpdateWhere.route). */
@@ -73,7 +73,7 @@ object Updater {
         WebHost.activity?.updatePace()
     }
 
-    /** A look of its own: `open` when PS opens or comes to the front, else from the background check.
+    /** A look of its own: `open` when Master opens or comes to the front, else from the background check.
      *  Offline it does not try (and so does not count a failure). It only ever shows an update. */
     @Synchronized fun maybe(c: Context, open: Boolean) {
         if (job?.isActive == true || !Net.online(c)) return
@@ -95,7 +95,7 @@ object Updater {
                     val was = state.optString("state")
                     // Never further than this: Update now stays the developer's tap on the card.
                     if (was !in setOf("downloading", "verifying", "ready", "installing")) set("available", JSONObject())
-                    // One quiet notification per version, even after Android restarted PS (UpdateClock.shouldTell).
+                    // One quiet notification per version, even after Android restarted Master (UpdateClock.shouldTell).
                     if (!manual && UpdateClock.shouldTell(sp(c).getInt("told", 0), code, BuildConfig.VERSION_CODE)) {
                         sp(c).edit().putInt("told", code).commit()
                         Notifier.update(c, m.optString("versionName"), m.optString("keyword"))
@@ -113,12 +113,12 @@ object Updater {
      *  channel; a note made for another channel is refused (V1.58). */
     private fun fetchNote(c: Context): JSONObject {
         val r = route(c)
-        if (r.kind == "local") throw Exception("This Vogel installs its own builds, so it has no updates to look for.")
+        if (r.kind == "local") throw Exception("This Master installs its own builds, so it has no updates to look for.")
         val h = get(UpdateWhere.note(base(c)))
         try {
             if (h.responseCode != 200) throw Exception("No update file found (${h.responseCode}).")
             val m = JSONObject(h.inputStream.use { it.readBytes().decodeToString() })
-            if (!r.takes(UpdateWhere.noteChannel(m))) throw Exception("That update is for another Vogel build. Nothing was installed.")
+            if (!r.takes(UpdateWhere.noteChannel(m))) throw Exception("That update is for another Master build. Nothing was installed.")
             return m
         } finally { h.disconnect() }
     }
@@ -129,7 +129,7 @@ object Updater {
     }
 
     private fun friendly(e: Exception) = when (e) {
-        is java.net.UnknownHostException, is java.net.ConnectException -> "No connection. Check that Vogel has the Network permission and the phone is online."
+        is java.net.UnknownHostException, is java.net.ConnectException -> "No connection. Check that Master has the Network permission and the phone is online."
         is java.net.SocketTimeoutException -> "The connection timed out. Try again in a moment."
         else -> e.message ?: "Something went wrong. Nothing was installed."
     }
@@ -208,12 +208,12 @@ object Updater {
         val pm = c.packageManager
         val info = pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES) ?: throw Exception("The phone cannot read this update. Not installed.")
         if (info.packageName != c.packageName) throw Exception("That update is for a different app. Not installed.")
-        if (info.longVersionCode <= BuildConfig.VERSION_CODE) throw Exception("That file is not newer than this Vogel. Not installed.")
+        if (info.longVersionCode <= BuildConfig.VERSION_CODE) throw Exception("That file is not newer than this Master. Not installed.")
         val theirs = info.signingInfo?.apkContentsSigners?.map { sha256(it.toByteArray()) }?.toSet().orEmpty()
         val mine = pm.getPackageInfo(c.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo?.apkContentsSigners?.map { sha256(it.toByteArray()) }?.toSet().orEmpty()
-        if (theirs.isEmpty() || theirs != mine) throw Exception("The update is not signed with your Vogel key. Not installed.")
+        if (theirs.isEmpty() || theirs != mine) throw Exception("The update is not signed with your Master key. Not installed.")
         val pin = BuildConfig.CERT_SHA256.lowercase().replace(":", "")
-        if (pin.isNotEmpty() && pin !in theirs) throw Exception("The update is not signed with your Vogel key. Not installed.")
+        if (pin.isNotEmpty() && pin !in theirs) throw Exception("The update is not signed with your Master key. Not installed.")
         if (m.optString("cert").isNotEmpty() && m.optString("cert").lowercase() !in theirs) throw Exception("The update's details do not match its signature. Not installed.")
         return info.longVersionCode
     }

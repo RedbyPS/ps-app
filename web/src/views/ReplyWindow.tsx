@@ -1,4 +1,4 @@
-// Reply from PS: the reply panel (ps-mac ReplyWindow.swift, page /reply-window). Like the Tab list it holds no keys
+// Reply from Master: the reply panel (ps-mac ReplyWindow.swift, page /reply-window). Like the Tab list it holds no keys
 // and no vault: the Mac hands it the email being answered with the developer's quick replies, signatures and send behaviour
 // (window.__psReply.open), the queue of waiting sends and whether the account can send. It sends nothing itself:
 // Send and Schedule hand a finished job to the Mac (ps-mac MailSend.swift), which sends it from the right account,
@@ -12,11 +12,11 @@
 //    one to fill the reply; add, edit (with the clients it is for), delete and reorder them right there.
 // After Send the panel becomes a pill at the bottom ("Sending in 10 s, Undo" or "Sends at 04:21 (in 9 min)", with the
 // same From, To and Subject), and the pill opens the queue (Send now, Edit, Cancel). With no email (Settings, Reply
-// from PS) the same panel shows the quick replies, the signature, the send behaviour and the sending accounts.
+// from Master) the same panel shows the quick replies, the signature, the send behaviour and the sending accounts.
 // Esc steps back one layer: a menu, a time or a reply being edited, then "Throw away this reply?" when something was
 // typed, then the panel. In the queue Esc goes back to the pill.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { PS, psPost, type MailSendStatus } from "../ps";
+import { MASTER_MAC, masterPost, type MailSendStatus } from "../master";
 import {
   DEFAULT_SEND, LIMITS, PLACEHOLDERS, QUICK, SCHED, SEND_RANGE, UNDO_SECONDS, cleanSendMode, clampMins, fillOf, fillPlaceholders, firstWords, inText,
   isGeneral, makeJob, parseWhen, queueOrder, randomDelayMs, reSubject, responsesFor, rowText, sendReady, sendSetupHint, sendsAtText, sigFor, stepMins, stepRange,
@@ -40,7 +40,7 @@ const waiting = (q: OutRow[]) => q.filter((r) => r.state === "queued" || r.state
 
 let started = false;
 export function startReplyWindow() {
-  if ((!PS && !import.meta.env.DEV) || started) return;
+  if ((!MASTER_MAC && !import.meta.env.DEV) || started) return;
   started = true;
   document.documentElement.classList.add("rw-page");   // a see through page: the window shows only the panel or the pill
   (window as unknown as { __psReply: unknown }).__psReply = {
@@ -56,10 +56,10 @@ export function startReplyWindow() {
     note(text: string) { set({ note: String(text || "").slice(0, 200) }); },
     show(v: View) { if (v === "queue" || v === "pill" || v === "hidden") set({ view: v }); },
   };
-  psPost({ type: "reply:ready" });
+  masterPost({ type: "reply:ready" });
 }
 
-const post = (m: object) => psPost(m);
+const post = (m: object) => masterPost(m);
 const op = (o: MailReplyOp) => post({ type: "looks", patch: { mailReplyOp: o } });
 const newId = () => (crypto.randomUUID?.() || `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`).replace(/[^\w-]/g, "").slice(0, 40);
 const viaName = (v: string) => v === "gmail" ? "Gmail" : v === "proton" ? "Proton" : "Instantly";
@@ -233,7 +233,7 @@ function Panel({ open, prefs, status, queue }: { open: Open; prefs: Prefs; statu
         <h2 className="rw-title">{ctx ? `Reply to ${ctx.first || ctx.to}` : "Replies"}</h2>
         <div className="rw-top-acts">
           {waitingN > 0 && <button className="rw-btn" onClick={() => set({ view: "queue" })} data-tip="Scheduled replies" data-tip-line="See who each waiting reply goes to. Send now, edit or cancel.">Scheduled {waitingN}</button>}
-          <button className="rw-x" aria-label="Close" onClick={tryClose} data-tip="Close" data-tip-line="Esc closes too. Vogel asks first if you typed something.">×</button>
+          <button className="rw-x" aria-label="Close" onClick={tryClose} data-tip="Close" data-tip-line="Esc closes too. Master asks first if you typed something.">×</button>
         </div>
       </div>
 
@@ -243,12 +243,12 @@ function Panel({ open, prefs, status, queue }: { open: Open; prefs: Prefs; statu
             <div className="rw-fields">
               <div className="rw-row"><span className="rw-k">From</span>
                 <span className="rw-v"><b>{ctx.via === "gmail" && ctx.replyFrom ? ctx.replyFrom : ctx.account}</b><span className={`rw-via rw-${ctx.via}`}>{viaName(ctx.via)}</span>
-                  {ctx.via === "gmail" && ctx.replyFrom && <span className="rw-via" data-tip="Sent from the address the email came to" data-tip-line={`This Gmail alias is set up in ${ctx.account}. If Gmail will not send from it, Vogel stops and tells you, it never switches address.`}>{`through ${ctx.account}`}</span>}</span>
+                  {ctx.via === "gmail" && ctx.replyFrom && <span className="rw-via" data-tip="Sent from the address the email came to" data-tip-line={`This Gmail alias is set up in ${ctx.account}. If Gmail will not send from it, Master stops and tells you, it never switches address.`}>{`through ${ctx.account}`}</span>}</span>
                 {ready ? <span className="rw-ok">Ready to send</span>
                   : ctx.via === "proton" ? null   // linked in Settings, Client emails (the line below says so): no button here
                   : <button className="rw-btn rw-connect" onClick={() => post({ type: "reply:connect", via: ctx.via, account: ctx.account })}
                       data-tip={ctx.via === "gmail" ? "Connect Gmail for sending" : "Add your Instantly API key"}
-                      data-tip-line={ctx.via === "gmail" ? "Opens Google's own sign in in your browser. Vogel keeps the sign in in this Mac's Keychain." : "Vogel asks for it in a Mac window and keeps it in this Mac's Keychain."}>
+                      data-tip-line={ctx.via === "gmail" ? "Opens Google's own sign in in your browser. Master keeps the sign in in this Mac's Keychain." : "Master asks for it in a Mac window and keeps it in this Mac's Keychain."}>
                       {ctx.via === "gmail" ? "Connect Gmail for sending" : "Add Instantly key"}</button>}
               </div>
               {problem && <div className="rw-problem">{problem}</div>}
@@ -258,12 +258,12 @@ function Panel({ open, prefs, status, queue }: { open: Open; prefs: Prefs; statu
                 <input className="rw-in" value={to} readOnly={ctx.via === "proton"} onChange={(e) => setTo(e.target.value)} spellCheck={false} aria-label="To" /></label>
               <label className="rw-row"><span className="rw-k">Subject</span><input className="rw-in" value={subject} maxLength={LIMITS.subject} readOnly={ctx.via === "proton"} onChange={(e) => setSubject(e.target.value)} aria-label="Subject" /></label>
               {subjectChanged && <div className="rw-hint rw-hint-row">{ctx.via === "gmail"
-                ? "A new subject still goes in the same Gmail thread (Vogel sends it as a reply to their email). Some mail apps may show it apart."
+                ? "A new subject still goes in the same Gmail thread (Master sends it as a reply to their email). Some mail apps may show it apart."
                 : "Instantly sends it as the reply to their email with your subject. Their mail app may show it apart."}</div>}
             </div>
             <div className="rw-theirs selectable" aria-label="The email you are answering">
               <div className="rw-theirs-who">{ctx.quote.who}{ctx.quote.at ? `, ${new Date(ctx.quote.at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : ""}</div>
-              <div className="rw-theirs-t">{ctx.quote.text || "Vogel has no words of this email."}</div>
+              <div className="rw-theirs-t">{ctx.quote.text || "Master has no words of this email."}</div>
               <label className="rw-check" data-tip="Quote it" data-tip-line="Puts their email under your reply, the way Gmail does."><input type="checkbox" checked={withQuote} onChange={(e) => setWithQuote(e.target.checked)} />Include it under your reply</label>
             </div>
             <div className="rw-k rw-k-block">Message</div>
@@ -343,28 +343,28 @@ function RangeNum({ v, end, update }: { v: number; end: "min" | "max"; update: M
     data-tip={end === "min" ? "Fewest minutes" : "Most minutes"} data-tip-line={`Scroll the wheel on it, or type. ${SEND_RANGE.min} to ${SEND_RANGE.max} minutes.`} />;
 }
 
-/** No email (Settings, Reply from PS): which accounts can send, with Connect and Disconnect. */
+/** No email (Settings, Reply from Master): which accounts can send, with Connect and Disconnect. */
 function Accounts({ status, accounts }: { status: MailSendStatus | null; accounts: string[] }) {
   const list = [...new Set([...accounts, ...(status?.gmail || []).map((g) => g.account.toLowerCase())])].sort();
   return (
     <div className="rw-accts">
       <div className="rw-k rw-k-block">Sending accounts</div>
-      <span className="rw-hint">Vogel sends only when you press Send, or at the time it shows. Never by itself.</span>
+      <span className="rw-hint">Master sends only when you press Send, or at the time it shows. Never by itself.</span>
       {list.map((a) => {
         const g = status?.gmail.find((x) => x.account.toLowerCase() === a);
         return <div key={a} className="rw-acct"><b>{a}</b><span className="rw-via rw-gmail">Gmail</span><span className={g?.connected ? "rw-ok" : "rw-hint"}>{g?.connected ? "Can send" : "Not connected"}</span>
           {g?.problem && <span className="rw-bad">{g.problem}</span>}
           {g?.connected
-            ? <button className="rw-link" onClick={() => post({ type: "reply:forget", via: "gmail", account: a })} data-tip="Disconnect" data-tip-line="Vogel forgets this account's sign in on this Mac.">Disconnect</button>
+            ? <button className="rw-link" onClick={() => post({ type: "reply:forget", via: "gmail", account: a })} data-tip="Disconnect" data-tip-line="Master forgets this account's sign in on this Mac.">Disconnect</button>
             : <button className="rw-link" onClick={() => post({ type: "reply:connect", via: "gmail", account: a })} data-tip="Connect for sending" data-tip-line="Opens Google's sign in in your browser.">Connect</button>}
         </div>;
       })}
-      {list.length === 0 && <span className="rw-hint">No Gmail account has sent Vogel an email yet.</span>}
+      {list.length === 0 && <span className="rw-hint">No Gmail account has sent Master an email yet.</span>}
       <div className="rw-acct"><b>Instantly</b><span className="rw-via rw-instantly">Instantly</span><span className={status?.instantly.saved ? "rw-ok" : "rw-hint"}>{status?.instantly.saved ? "Key saved in this Mac's Keychain" : "No key yet"}</span>
         {status?.instantly.problem && <span className="rw-bad">{status.instantly.problem}</span>}
         {status?.instantly.saved
-          ? <button className="rw-link" onClick={() => post({ type: "reply:forget", via: "instantly" })} data-tip="Remove the key" data-tip-line="Vogel deletes it from this Mac's Keychain.">Remove key</button>
-          : <button className="rw-link" onClick={() => post({ type: "reply:connect", via: "instantly" })} data-tip="Add your Instantly API key" data-tip-line="A Mac window asks for it. Vogel never shows it again.">Add key</button>}
+          ? <button className="rw-link" onClick={() => post({ type: "reply:forget", via: "instantly" })} data-tip="Remove the key" data-tip-line="Master deletes it from this Mac's Keychain.">Remove key</button>
+          : <button className="rw-link" onClick={() => post({ type: "reply:connect", via: "instantly" })} data-tip="Add your Instantly API key" data-tip-line="A Mac window asks for it. Master never shows it again.">Add key</button>}
       </div>
     </div>
   );
@@ -498,7 +498,7 @@ function Schedule({ go, layers }: { go: (mins: number) => void; layers: React.Mu
               onKeyDown={(e) => { if (e.key === "Enter" && typed) { e.preventDefault(); setMins(typed); setTyping(null); } }} />}
         {typing !== null && <span className="rw-hint">{typed ? `${inText(typed)}, ${sendsAtText(now + typed * 60_000, now)}` : "Minutes, hours, or a time like 04:17"}</span>}
       </div>
-      <button className="rw-send" disabled={typing !== null && !typed} onClick={() => go(typing !== null && typed ? typed : mins)} data-tip="Schedule send" data-tip-line="Vogel sends it at that time, even after a short sleep.">Schedule send</button>
+      <button className="rw-send" disabled={typing !== null && !typed} onClick={() => go(typing !== null && typed ? typed : mins)} data-tip="Schedule send" data-tip-line="Master sends it at that time, even after a short sleep.">Schedule send</button>
     </div>
   );
 }
@@ -546,7 +546,7 @@ function Pill({ rows, note }: { rows: OutRow[]; note: string }) {
       <div className="rw-pill-top">
         <span className="rw-pill-t">{text || "Nothing waiting"}</span>
         {act && <button className="rw-pill-btn" onClick={act.run} data-tip={act.label} data-tip-line={act.tip}>{act.label}</button>}
-        <button className="rw-x rw-x-small" aria-label="Hide" onClick={() => set({ view: "hidden" })} data-tip="Hide" data-tip-line="Waiting replies still send. Settings, Reply from Vogel shows them.">×</button>
+        <button className="rw-x rw-x-small" aria-label="Hide" onClick={() => set({ view: "hidden" })} data-tip="Hide" data-tip-line="Waiting replies still send. Settings, Reply from Master shows them.">×</button>
       </div>
       {row && <Where r={row} />}
     </div>

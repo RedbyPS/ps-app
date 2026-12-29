@@ -1,4 +1,4 @@
-/* Activity monitor (PS 1.65, views/ActivityMonitor.tsx). Thin and calm: hairlines, light weights, one accent per kind of number.
+/* Activity monitor (Master 1.65, views/ActivityMonitor.tsx). Thin and calm: hairlines, light weights, one accent per kind of number.
    Everything that moves moves by transform or opacity (its own layer), so nothing is painted between samples. */
 .am-win {
   --am-line: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(9% * var(--k-ia, 1))), transparent);

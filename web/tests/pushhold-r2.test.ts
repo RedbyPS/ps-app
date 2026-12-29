@@ -1,4 +1,4 @@
-// PS 1.88 Gate 2 r2 (Astra 8): the iPhone's held reminder pushes, through the page's real flow (sleepmode/lullaby.ts
+// Master 1.88 Gate 2 r2 (Astra 8): the iPhone's held reminder pushes, through the page's real flow (sleepmode/lullaby.ts
 // startLullaby with sleepmode/pushhold.ts), on the website or iOS web app page:
 //  - a hold that did not reach the server (the connection dropped) is tried again, and goes, once it is back;
 //  - a put back that did not reach the server at the wake is tried again too (the phone stays quiet only while asleep);
@@ -30,10 +30,10 @@ const stand: Record<string, string> = {
   "src/core/lowpower.ts": `export const lpInterval = (_k, f) => { ${T}.ticks.push(f); return 0; }; export const lowPower = () => false;`,
   "src/sleepmode/engine.ts": `export const WHERE = "web"; export const openSleep = () => ${T}.open; export const sleepLog = (m) => ${T}.log.push(m);
     export const lullEnd = async () => {}; export const lullBegin = async () => {}; export const onLullWoke = () => {}; export const goToSleep = async () => {};
-    export const wokeUp = async () => {}; export const currentPlan = () => ({}); export const sleepPsBase = () => null; export const sleepState = () => ({ asking: false }); export const phoneStartBusy = () => false;`,
+    export const wokeUp = async () => {}; export const currentPlan = () => ({}); export const sleepMasterBase = () => null; export const sleepState = () => ({ asking: false }); export const phoneStartBusy = () => false;`,
   "src/sleepmode/hush.ts": ``,
   "src/sleepmode/pushhold-db.ts": `export const supabasePushDb = { pending: (n) => ${T}.db.pending(n), held: () => ${T}.db.held(), hold: (i) => ${T}.db.hold(i), release: (i) => ${T}.db.release(i), drop: (i) => ${T}.db.drop(i) };`,
-  "src/ps.ts": `export const psPost = () => {}; export const psLullSidNow = () => null;`,   // the Mac bridge (only "web" here)
+  "src/master.ts": `export const masterPost = () => {}; export const masterLullSidNow = () => null;`,   // the Mac bridge (only "web" here)
   "src/remweb.ts": `export const resyncPush = () => {};`,
   "src/meetingreminders.ts": `export const meetingEventsFor = () => [];`,
   "src/fitness/store.ts": `export const fitnessNow = () => ({ prefs: { sleepOpen: ${T}.open, sleepTarget: 420 } });`,
@@ -50,8 +50,8 @@ const { outputFiles } = await build({ absWorkingDir: root, nodePaths: [here + "n
   bundle: true, format: "cjs", platform: "browser", write: false, logLevel: "silent", jsx: "automatic", plugins: [standIns],
   loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ MODE: "web", DEV: false, BASE_URL: "/client/" }),
-    __PS_VERSION__: JSON.stringify({ name: "V1.88", build: "fixture" }), __PS_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""',
-    __PS_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }) } });
+    __MASTER_VERSION__: JSON.stringify({ name: "V1.88", build: "fixture" }), __MASTER_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""',
+    __MASTER_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }) } });
 const code = new vm.Script(outputFiles[0].text, { filename: "pushhold-flow.cjs" });
 
 type Row = { id: number; sub_id: string; rem_id: string; fire_at: string; sent_at: string | null };

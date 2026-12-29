@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds "Remote Screen.app", the remote screen's own Dock app (tools/remote-screen-app/main.swift), into the folder given
 # (build.sh puts it in PS.app/Contents/Resources). Unsigned here (the linker's own ad hoc signature): build.sh signs it with
-# PS's identity as com.cincee.ps.screen, the same way as the translator helper. PS copies it to ~/Applications on the
+# Master's identity as com.cincee.ps.screen, the same way as the translator helper. Master copies it to ~/Applications on the
 # person's click (Sources/RemoteScreenDock.swift).
 #   bash tools/remote-screen-app/build.sh <folder>
 set -euo pipefail

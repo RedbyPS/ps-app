@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types tests/welcome.test.ts
 // The setup menu (V1.40, G Squad; cut to the few steps that matter in V1.43: core/welcome.ts, views/Welcome.tsx,
-// views/MiniPs.tsx) and the setup screens' plain words (core/setupcopy.ts, ps-mac ui/supabase.html): 6 to 8 short cards
+// views/MiniMaster.tsx) and the setup screens' plain words (core/setupcopy.ts, ps-mac ui/supabase.html): 6 to 8 short cards
 // that each say what it is and what happens on and off, and where it lives; Appearance is one card that opens
 // Settings, Looks; choices start at what is set now; the progress bar adds up; Create sends only what changed (vault
 // settings in one write); permissions are explained truthfully; it offers itself once on every account; nothing the developer
@@ -26,7 +26,7 @@ const plan = (ch: W.Choices, now = nowAll(), ctx = CTX) => W.tourPlan(FULL, now,
 const looksPatch = (ops: W.TourOp[]) => (ops.find((o) => o.to === "looks") as { patch: Record<string, unknown> }).patch;
 
 // ---------- the cards (V1.43: the few that matter, the developer 8 Nov 2026) ----------
-ok("a short menu: 6 to 9 cards, no more (PS 1.60 added the one Screen recording question)", () => {
+ok("a short menu: 6 to 9 cards, no more (Master 1.60 added the one Screen recording question)", () => {
   assert.ok(FULL.length >= 6 && FULL.length <= 9, `${FULL.length} cards`);
   assert.ok(W.tourDeck({ red: true }).length >= 6);
 });
@@ -113,7 +113,7 @@ ok("every place the drawing points at exists", () => {
     assert.ok(anchors.has(c.where.at), c.id);
     if (c.where.sheet) assert.ok(c.where.sheet.row >= 0 && c.where.sheet.row < c.where.sheet.rows.length, `${c.id} row`);
   }
-  assert.match(src("views/MiniPs.tsx"), /squad: \{ x:/);
+  assert.match(src("views/MiniMaster.tsx"), /squad: \{ x:/);
 });
 
 // ---------- choices start at what is set now ----------
@@ -145,12 +145,12 @@ ok("the words: \"35% done\", \"5 left\", \"1 left\"; the section line", () => {
 
 // ---------- Create ----------
 ok("Create with nothing touched only marks it done", () => { assert.deepEqual(plan({}), [{ to: "looks", patch: { welcomeDone: DONE } }]); });
-ok("auto reboot PS has not reported is sent anyway", () => {
+ok("auto reboot Master has not reported is sent anyway", () => {
   const now = { ...nowAll(), reboot: undefined };
   const msgs = W.tourPlan(FULL, now, W.startChoices(FULL, now), CTX, DONE).filter((o) => o.to === "native").map((o) => (o as { msg: unknown }).msg);
   assert.deepEqual(msgs, [{ type: "reboot:set", mode: "off" }]);
 });
-ok("Do Not Disturb, auto reboot and the gym reminder: their own action, a message to PS, and the one vault write", () => {
+ok("Do Not Disturb, auto reboot and the gym reminder: their own action, a message to Master, and the one vault write", () => {
   const ops = plan({ dnd: true, reboot: true, gym: true }, nowAll(), { gym: { on: false, at: "08:00" } as W.TourContext["gym"] });
   assert.deepEqual(ops, [
     { to: "dnd", on: true },
@@ -166,7 +166,7 @@ ok("the Appearance button saves what was picked, then opens Settings, Looks", ()
 });
 
 // ---------- when it offers itself ----------
-ok("once on every account in PS after the first sync, never again once done anywhere", () => {
+ok("once on every account in Master after the first sync, never again once done anywhere", () => {
   assert.equal(W.welcomeStep({ ps: true, owner: true, synced: true, localDone: null, syncedDone: undefined }), "show");
   assert.equal(W.welcomeStep({ ps: true, owner: true, synced: true, localDone: DONE, syncedDone: undefined }), "quiet");
   assert.equal(W.welcomeStep({ ps: true, owner: true, synced: true, localDone: null, syncedDone: DONE }), "quiet");
@@ -180,22 +180,23 @@ ok("only a real time counts as done", () => {
 });
 
 // ---------- wiring ----------
-ok("PS's settings filter lets the done mark through, and the engine runs example deletes and their Undo", () => {
-  const ps = src("ps.ts");
+ok("Master's settings filter lets the done mark through, and the engine runs example deletes and their Undo", () => {
+  const ps = src("master.ts");
   assert.match(ps, /cleanWelcomeDone\(p\.welcomeDone\)/);
   assert.match(ps, /patch\.examplesOp === "delete"\) void deleteExamples\(\); else if \(patch\.examplesOp === "undo"\) void undoExamples\(\);/);
   assert.match(ps, /startExamples\(true\);/);
 });
-ok("the menu is in PS's Tab list window, What's new waits for it, Settings, About and updates opens it and has Example tasks", () => {
-  assert.match(src("views/PsApp.tsx"), /<WelcomeHost \/>/);
-  assert.match(src("views/WhatsNew.tsx"), /const open = want && listShown && front && !tour( && !face)?;/);
+ok("the menu is in Master's Tab list window, What's new waits for it, Settings, About and updates opens it and has Example tasks", () => {
+  assert.match(src("views/MasterApp.tsx"), /<WelcomeHost \/>/);
+  assert.match(src("views/WhatsNew.tsx"), /const free = want && listShown && front && !tour && !face;/);
+  assert.match(src("views/WhatsNew.tsx"), /const open = free && \(!waits \|\| quiet\);/);   // 1.94: on a phone and the website also a quiet moment
   // V1.43: rows of Settings, About and updates (views/SettingsGroups.tsx): What's new, Setup menu, Example tasks.
   const groups = src("views/SettingsGroups.tsx");
   for (const c of ["<WhatsNewEntry />", "<WelcomeEntry />", "<ExamplesEntry />"]) assert.ok(groups.includes(c), c);
 });
-ok("it keeps PS's keyboard rules (dimx) and only shows with the list on screen", () => {
+ok("it keeps Master's keyboard rules (dimx) and only shows with the list on screen", () => {
   const v = src("views/Welcome.tsx");
-  assert.match(v, /psPost\(\{ type: "dimx", open: true \}\)/); assert.match(v, /psPost\(\{ type: "dimx", open: false \}\)/); assert.match(v, /useOverlayShown\(\)/);
+  assert.match(v, /masterPost\(\{ type: "dimx", open: true \}\)/); assert.match(v, /masterPost\(\{ type: "dimx", open: false \}\)/); assert.match(v, /useOverlayShown\(\)/);
 });
 
 // ---------- the setup words ----------
@@ -210,7 +211,7 @@ ok("the invite version never claims the database is their own", () => {
   assert.doesNotMatch(t, /your own Supabase|Supabase password/);
 });
 ok("Create account and the invite page show the note", () => {
-  assert.match(src("views/PsCreate.tsx"), /<PrivacyNote own device="Mac" \/>/);
+  assert.match(src("views/MasterCreate.tsx"), /<PrivacyNote own device="Mac" \/>/);
   assert.match(src("views/JoinOwner.tsx"), /<PrivacyNote own=\{false\} device="device" \/>/);
 });
 const macDir = process.env.PS_MAC_DIR || join(homedir(), "Projects", "ps-mac");

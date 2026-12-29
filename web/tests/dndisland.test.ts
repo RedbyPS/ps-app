@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/dndisland.test.ts
-// PS 1.80 the Do Not Disturb moon (src/core/dndisland.ts): Do Not Disturb on gives the moon (the Tab list's and the island's),
+// Master 1.80 the Do Not Disturb moon (src/core/dndisland.ts): Do Not Disturb on gives the moon (the Tab list's and the island's),
 // the first time question shows once, Yes, No and closing are remembered, the switch is respected, what the Mac is told, the
 // sounds, and the synced choice surviving older and newer builds (core/keepunknown.ts rule). The island's drawing, its card
 // and its window are ps-mac tests/island-dnd-moon-test.swift. FICTIONAL settings only.
@@ -125,8 +125,8 @@ ok("what the Mac is told: the choice and the words while the question is due", (
   // The Mac's answers are saved for the account that was open (src/dndisland.ts via src/island.ts).
   assert.match(src("island.ts"), /m\.action === "dndIsland"\) \{ dndIslandAnswer\(m\.id, s\.userId\)/);
   assert.match(src("dndisland.ts"), /now\.userId !== userId\) return null/);
-  // The switch saves through the main window, only "on" and "off" (ps.ts cleanLooks).
-  assert.match(src("ps.ts"), /p\.dndIslandOp === "on" \|\| p\.dndIslandOp === "off" \? dndIslandPatch/);
+  // The switch saves through the main window, only "on" and "off" (master.ts cleanLooks).
+  assert.match(src("master.ts"), /p\.dndIslandOp === "on" \|\| p\.dndIslandOp === "off" \? dndIslandPatch/);
 });
 
 ok("the toggle sound: none the first time it draws, one on each change", () => {
@@ -175,7 +175,7 @@ ok("the Tab list: the moon sits just left of Screen time and opens the Do Not Di
   assert.match(src("views/topmenu.css"), /\[data-slot="screentime"\] > \* \{ order: -2; \}/);
   assert.match(src("views/DndMoon.tsx"), /<DndSettings st=\{st\} s=\{s\} act=\{act\} homeTz=\{homeTz\} anchor=\{btn\}/);
   assert.match(src("views/dndmoon.css"), /prefers-reduced-motion: reduce[\s\S]*\.dndm-float, \.dndm-halo, \.dndm-shadow \{ animation: none; \}/);
-  assert.match(src("views/DndSettings.tsx"), /PS && !PHONE && <DndIslandSwitch st=\{st\} \/>/);
+  assert.match(src("views/DndSettings.tsx"), /MASTER_MAC && !PHONE && <DndIslandSwitch st=\{st\} \/>/);
 });
 
 console.log(`\n${n} passed`);

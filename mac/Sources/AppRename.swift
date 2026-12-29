@@ -3,8 +3,8 @@
 //  1. the Mac settings tab sends {"type":"appName:set","name":...} (a click on Rename only);
 //  2. the name is tidied and checked here (plain words back when it cannot be a name, or is taken);
 //  3. the bundle is renamed in one step on disk, OFF the main thread, only when this copy sits straight in
-//     the Applications folder PS updates from, and never while an update is running;
-//  4. PS opens the renamed copy (it waits for this one to quit: one PS at a time, --ps-renamed) and quits.
+//     the Applications folder Master updates from, and never while an update is running;
+//  4. Master opens the renamed copy (it waits for this one to quit: one Master at a time, --ps-renamed) and quits.
 // Accessibility, the Keychain items and the code signature stay (none of them is tied to the folder name).
 // Test copies rename only inside their own fake Applications folder (PS_SELFTEST_APPS) and start the renamed
 // copy as a hidden child that only says where it runs from; they never quit by themselves.
@@ -15,14 +15,14 @@ let SIGN_IN_TITLE = "Sign in to \(AppName.current)"
 
 final class AppRename {
   static let shared = AppRename()
-  private let q = DispatchQueue(label: "PS rename", qos: .userInitiated)
+  private let q = DispatchQueue(label: "Master rename", qos: .userInitiated)
   private(set) var busy = false
   private(set) var error: String?
   private(set) var log: [String] = []
   /// Test copies: where the renamed copy went (the self test checks it).
   private(set) var renamedTo: URL?
 
-  /// This copy, when it may be renamed: straight inside the Applications folder PS installs and updates in.
+  /// This copy, when it may be renamed: straight inside the Applications folder Master installs and updates in.
   var here: URL? { UpdatePaths.apps.flatMap { AppName.inside(apps: $0, bundle: Bundle.main.bundleURL) } }
 
   /// For the Mac settings tab (main.swift sendSettings).
@@ -47,7 +47,7 @@ final class AppRename {
       error = "An update is running. Try again once it is done."; changed(); return
     }
     busy = true; error = nil; changed()
-    psLog("PS rename: renaming the app folder")
+    masterLog("Master rename: renaming the app folder")
     q.async { [self] in
       do {
         let to = try AppName.rename(from, to: name, apps: apps)
@@ -55,7 +55,7 @@ final class AppRename {
       } catch {
         let why = "\(error)"
         DispatchQueue.main.async {
-          psLog("PS rename: refused (\(why.prefix(160)))")
+          masterLog("Master rename: refused (\(why.prefix(160)))")
           self.busy = false; self.error = why; changed()
         }
       }
@@ -66,7 +66,7 @@ final class AppRename {
   /// and the new one waits for it). If the renamed copy cannot be opened, this one stays and says so.
   private func relaunch(_ to: URL, _ changed: @escaping () -> Void) {
     renamedTo = to
-    psLog("PS rename: renamed, opening the renamed copy")
+    masterLog("Master rename: renamed, opening the renamed copy")
     log.append("renamed")
     if UpdatePaths.test {
       // A test copy starts the renamed copy as a hidden child that only says where it runs from.
@@ -92,7 +92,7 @@ final class AppRename {
       } catch { ok = false }
       DispatchQueue.main.async {
         if ok { NSApp.terminate(nil); return }
-        psLog("PS rename: the renamed copy did not open")
+        masterLog("Master rename: the renamed copy did not open")
         self.busy = false
         self.error = "Renamed to \(AppName.name(of: to)). Quit it and open it again from Applications to finish."
         changed()

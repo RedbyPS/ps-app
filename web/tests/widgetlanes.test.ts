@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/widgetlanes.test.ts
-// The Claude widget connector (PS 1.91) at the real write boundaries: core/widgetenv.ts over the REAL core/actions.ts queues
+// The Claude widget connector (Master 1.91) at the real write boundaries: core/widgetenv.ts over the REAL core/actions.ts queues
 // (addTodo's add queue, setTodoDone's task queue, saveSettings' settings queue), bundled with only the vault's storage swapped
 // for the in memory stand in (tests/fakevault-bundle.ts). Each case puts an earlier action in the queue and holds its save,
 // changes something while the connector's write waits behind it (a revoked key, a list taken off, an opt in switched off, a

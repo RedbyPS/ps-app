@@ -40,7 +40,7 @@ import org.json.JSONObject
 
 /**
  * Sleep mode on the phone (V1.40; the rules are in web src/core/sleepmode.ts, the timing in SleepClock.kt).
- * the developer, 7 Nov 2026: "implement it for any device that you have connected to the PS app".
+ * the developer, 7 Nov 2026: "implement it for any device that you have connected to the Master app".
  *  - The Sleep button in the list sends a plan ({type:"sleep:start"}). The shell keeps it here, starts a quiet
  *    foreground service for the night and shows SleepActivity: a near black, warm, dim clock with "Asleep for X",
  *    the alarm line and, near the wake time, a panel with today's tasks (a count unless "Show full details" is on)
@@ -49,10 +49,10 @@ import org.json.JSONObject
  *    the power button once: the phone locks and the clock comes back over the lock screen a moment later. Press it
  *    again within 20 s: the screen stays dark until an alarm or the next press.
  *  - Alarms are real alarm clocks (setAlarmClock: exact through Doze, the alarm icon in the status bar). They ring
- *    on the alarm volume with a buzz, through PS Do Not Disturb (nothing here asks Dnd), and stop by themselves
+ *    on the alarm volume with a buzz, through Master Do Not Disturb (nothing here asks Dnd), and stop by themselves
  *    after 10 minutes. Stop alarm silences it; only Wake up ends Sleep mode.
  *  - Wake up asks for the phone's own unlock first when it is locked (requestDismissKeyguard), then ends Sleep mode,
- *    opens PS and tells the page the wake time ({type:"sleep:woke", at}); the page shows the sleep to confirm before
+ *    opens Master and tells the page the wake time ({type:"sleep:woke", at}); the page shows the sleep to confirm before
  *    anything goes into the Sleep log. The wake time is kept here until the page says it has it (sleep:wokeSaved).
  * Only times, counts and the words the page sent are kept here, never more than the plan allows.
  */
@@ -116,7 +116,7 @@ object Sleep {
         sendState(c, alarmOnly = only)
         arm(c)   // V1.47: the alarms that ring with Sleep mode off, again
     }
-    /** Wake up passed the phone's own unlock: Sleep mode ends, PS opens, the page gets the wake time. */
+    /** Wake up passed the phone's own unlock: Sleep mode ends, Master opens, the page gets the wake time. */
     fun woke(c: Context) {
         val at = System.currentTimeMillis()
         stop(c, "wake")
@@ -173,7 +173,7 @@ object Sleep {
     }
     fun wakeInSeen(c: Context) { sp(c).edit().remove("pendingWakeIn").apply() }
     fun wokeSaved(c: Context) { sp(c).edit().remove("pendingWoke").apply() }
-    /** V1.42: Customise on the clock passed the phone's unlock: Sleep mode ends here but the sleep stays open, PS
+    /** V1.42: Customise on the clock passed the phone's unlock: Sleep mode ends here but the sleep stays open, Master
      *  opens and the page opens Customise (with "Back to sleep"). Kept until the page says it saw it. */
     fun customise(c: Context) {
         stop(c, "customise")
@@ -183,7 +183,7 @@ object Sleep {
     }
     fun customiseSeen(c: Context) { sp(c).edit().remove("pendingCust").apply() }
     /** V1.47 (the developer's friend: "a settings gear icon in a corner"): Settings on the clock passed the phone's unlock: like
-     *  Customise, the sleep stays open, PS opens and the page opens Sleep settings (with Back to sleep). */
+     *  Customise, the sleep stays open, Master opens and the page opens Sleep settings (with Back to sleep). */
     fun settings(c: Context) {
         stop(c, "settings")
         sp(c).edit().putBoolean("pendingSet", true).apply()
@@ -224,7 +224,7 @@ object Sleep {
 
     // ---------- V1.43 short breaks: "Back to sleep in" a few minutes ----------
     // The page keeps the break in the synced open sleep; this phone keeps its end, so it can ask "Go back to sleep?"
-    // on time even with PS closed: a notification with Back to sleep, 5 more minutes and I'm up now, asked again every
+    // on time even with Master closed: a notification with Back to sleep, 5 more minutes and I'm up now, asked again every
     // 5 minutes, then the sleep ends at the last moment the phone was seen in use (the screen on when it looked).
     private fun brkIntent(c: Context) = PendingIntent.getBroadcast(c, 4110, Intent(c, SleepAlarm::class.java).setAction("break"),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -284,7 +284,7 @@ object Sleep {
             PendingIntent.getBroadcast(c, req, Intent(c, SleepAction::class.java).putExtra("op", op), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
         val at = java.time.Instant.ofEpochMilli(until).atZone(java.time.ZoneId.systemDefault()).toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
         return Notification.Builder(c, BRK)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor(AMBER))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor(AMBER))
             .setContentTitle(p?.word("breakAsk", "Go back to sleep?") ?: "Go back to sleep?")
             .setContentText("Your break ended at $at.")
             .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -393,7 +393,7 @@ object Sleep {
 
     // ---------- V1.44 your own sound and Test (web src/sleepmode/sound.ts) ----------
     // The page reads the file, makes it one channel at the one level (core/alarmsound.ts) and hands over the WAV. It is
-    // kept in PS's own app folder on this phone only: never in the vault, never uploaded, never synced. Test plays
+    // kept in Master's own app folder on this phone only: never in the vault, never uploaded, never synced. Test plays
     // exactly what an alarm plays at the alarm loudness, the alarm volume set like a real ring and put back after.
     fun ownFile(c: Context) = File(c.filesDir, "sleep-sound.wav")
     fun hasOwn(c: Context) = ownFile(c).isFile && sp(c).getString("ownName", null) != null
@@ -412,13 +412,13 @@ object Sleep {
     /** The bridge thread (file work never on the main thread). */
     fun saveOwn(c: Context, name: String, secs: Double, b64: String) {
         val bytes = runCatching { Base64.decode(b64, Base64.DEFAULT) }.getOrNull()
-        if (bytes == null || !SleepClock.okOwnWav(bytes)) { Plog.i("sleep: own sound refused"); postSound(c, "PS app could not keep that sound on this phone."); return }
+        if (bytes == null || !SleepClock.okOwnWav(bytes)) { Plog.i("sleep: own sound refused"); postSound(c, "Master app could not keep that sound on this phone."); return }
         val ok = runCatching {
             val tmp = File(c.filesDir, "sleep-sound.tmp")
             tmp.writeBytes(bytes)
             check(tmp.renameTo(ownFile(c)))
         }.isSuccess
-        if (!ok) { postSound(c, "Vogel could not keep that sound on this phone."); return }
+        if (!ok) { postSound(c, "Master could not keep that sound on this phone."); return }
         sp(c).edit().putString("ownName", SleepClock.ownName(name) ?: "Your sound").putFloat("ownSecs", secs.coerceIn(0.0, 60.0).toFloat()).apply()
         Plog.i("sleep: own sound kept (${bytes.size / 1024} KB)")
         postSound(c)
@@ -430,7 +430,7 @@ object Sleep {
         Plog.i("sleep: own sound removed")
         postSound(c)
     }
-    /** What a ring plays: your own sound, else the phone's alarm sound, else PS's chime. */
+    /** What a ring plays: your own sound, else the phone's alarm sound, else Master's chime. */
     internal fun alarmPlayer(c: Context, own: Boolean = true): MediaPlayer? {
         val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
         if (own && hasOwn(c)) runCatching { MediaPlayer().apply { setAudioAttributes(attrs); setDataSource(ownFile(c).path); isLooping = true; prepare() } }.getOrNull()?.let { return it }
@@ -504,7 +504,7 @@ object Sleep {
             if (!running(c) || !can(c)) return@postDelayed
             // A full screen notification on a silent channel: the system shows SleepActivity over the lock screen.
             nm(c).notify(BACK_ID, Notification.Builder(c, BACK)
-                .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor(AMBER))
+                .setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor(AMBER))
                 .setContentTitle(plan(c)?.word("title", "Sleep mode") ?: "Sleep mode")
                 .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setFullScreenIntent(showIntent(c, 4103), true).setContentIntent(showIntent(c, 4103))
@@ -521,7 +521,7 @@ object Sleep {
     fun onNotice(c: Context): Notification {
         val p = plan(c)
         return Notification.Builder(c, ON)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor(AMBER))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor(AMBER))
             .setContentTitle(p?.word("title", "Sleep mode") ?: "Sleep mode")
             .setContentText(p?.word("alarm", "") ?: "")
             .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
@@ -533,7 +533,7 @@ object Sleep {
     private fun dawnNotice(c: Context): Notification {
         val p = plan(c)
         return Notification.Builder(c, RING)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor(AMBER))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor(AMBER))
             .setContentTitle(p?.word("title", "Sleep mode") ?: "Sleep mode").setContentText(p?.word("alarm", "") ?: "")
             .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)   // the alarm channel itself is silent: no sound, no buzz
@@ -545,7 +545,7 @@ object Sleep {
     private fun ringNotice(c: Context): Notification {
         val p = plan(c)
         return Notification.Builder(c, RING)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor(AMBER))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor(AMBER))
             .setContentTitle(p?.word("ringing", "Good morning") ?: "Good morning")
             .setContentText(p?.word("alarm", "") ?: "")
             .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -836,10 +836,10 @@ class SleepActivity : FragmentActivity() {
         return l != null
     }
 
-    /** Wake up: the phone's own unlock first when it is locked, then Sleep mode ends and PS opens. */
+    /** Wake up: the phone's own unlock first when it is locked, then Sleep mode ends and Master opens. */
     /** V1.41 (the developer, 7 Nov 2026: "The wake up button doesn't work"): every step is in the log, and Wake up is never
      *  dead. If the unlock prompt fails or never answers, Sleep mode still ends and the phone's own lock screen shows
-     *  (the phone stays locked; PS opens after the unlock). Only "Cancel" on the prompt keeps the clock. */
+     *  (the phone stays locked; Master opens after the unlock). Only "Cancel" on the prompt keeps the clock. */
     private var waking = false
     /** Wake up and Customise (V1.42) both pass the phone's own unlock first, the same way. */
     private fun unlockThen(name: String, then: () -> Unit) {
@@ -848,7 +848,7 @@ class SleepActivity : FragmentActivity() {
         if (waking) return
         val end = { why: String -> if (!isFinishing) { waking = false; Plog.i("sleep: $name, $why"); then(); finish() } }
         if (!km.isKeyguardLocked) { end("unlocked"); return }
-        // V1.43: "Ask for Touch ID to leave Sleep mode" off: leave at once (the phone stays locked; PS opens after it).
+        // V1.43: "Ask for Touch ID to leave Sleep mode" off: leave at once (the phone stays locked; Master opens after it).
         if (Sleep.plan(applicationContext)?.lock == false) { end("without the unlock (switched off)"); return }
         waking = true
         h.postDelayed({ if (waking && !isFinishing) { Plog.i("sleep: unlock prompt gave no answer, ending Sleep mode"); end("no answer") } }, SleepClock.UNLOCK_WAIT)

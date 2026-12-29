@@ -193,7 +193,7 @@ ok("the tips never take the keyboard focus, never open a window, and are drawn o
   const v = src("views/Tips.tsx");
   assert.doesNotMatch(v, /\.focus\(/, "nothing is focused");
   assert.doesNotMatch(v, /autoFocus/);
-  assert.doesNotMatch(v, /psPost|gosPost|Notification|window\.open/, "no native pop up, no notification");
+  assert.doesNotMatch(v, /masterPost|gosPost|Notification|window\.open/, "no native pop up, no notification");
   assert.match(v, /createPortal\(<TipCard/, "drawn in the page");
   assert.match(v, /tabIndex=\{-1\}/, "the button is not reached by Tab");
   assert.match(v, /onMouseDown=\{\(e\) => \{ e\.preventDefault\(\)/, "a click does not move the focus");
@@ -215,7 +215,7 @@ ok("it waits for every quiet rule the person named, and a tip showing leaves whe
 });
 
 ok("the tips run on the Mac list, the website and the phone, public build too (nothing gated to the developer)", () => {
-  assert.match(src("views/PsApp.tsx"), /<TipsHost \/>/);
+  assert.match(src("views/MasterApp.tsx"), /<TipsHost \/>/);
   assert.match(src("App.tsx"), /\{WEBSITE_WN && <TipsHost \/>\}/);
   assert.match(src("gos/GosLayer.tsx"), /<TipsHost \/>/);
   const v = src("views/Tips.tsx"), c = src("core/tips.ts");
@@ -223,7 +223,7 @@ ok("the tips run on the Mac list, the website and the phone, public build too (n
 });
 
 ok("it saves as settings.tipsSeen, merged with the vault's newest, and Settings has Show tips again", () => {
-  assert.match(src("ps.ts"), /p\.tipsSeen[\s\S]{0,120}mergeTipsSeen\(settingsData\(vaultStore\.get\(\)\)\.tipsSeen, p\.tipsSeen\)/);
+  assert.match(src("master.ts"), /p\.tipsSeen[\s\S]{0,120}mergeTipsSeen\(settingsData\(vaultStore\.get\(\)\)\.tipsSeen, p\.tipsSeen\)/);
   assert.match(src("core/model.ts"), /tipsSeen\?: import\("\.\/tips"\)\.TipsSeen/);
   assert.match(src("core/settingsindex.ts"), /id: "tips", group: "about"/);
   assert.match(src("views/SettingsGroups.tsx"), /"tips": row\(\(\) => <TipsAgainEntry \/>\)/);
@@ -231,9 +231,9 @@ ok("it saves as settings.tipsSeen, merged with the vault's newest, and Settings 
 });
 
 ok("the page hooks from the lists chat are heard, and a swipe on its own counts as knowing it", () => {
-  assert.match(src("views/Tips.tsx"), /addEventListener\("ps-page-swiped"/);
-  assert.match(src("views/ListPager.tsx"), /emit\("ps-page-swiped"/);
-  assert.match(src("views/ListPager.tsx"), /emit\("ps-list-created"/);
+  assert.match(src("views/Tips.tsx"), /addEventListener\("master-page-swiped"/);
+  assert.match(src("views/ListPager.tsx"), /emit\("master-page-swiped"/);
+  assert.match(src("views/ListPager.tsx"), /emit\("master-list-created"/);
   assert.match(src("views/Tips.tsx"), /sfx\.done\(\)/, "the tick sound");
 });
 

@@ -14,7 +14,7 @@ export async function listSquads(sign?: { pub: string; priv: string } | null, fe
   return cleanDir((await hubDir(key, fetcher)).squads);
 }
 
-/** Make "The G Squad" and list it with a one-time claim code. V1.49: PS no longer calls this (the hub makes The G Squad
+/** Make "The G Squad" and list it with a one-time claim code. V1.49: Master no longer calls this (the hub makes The G Squad
  *  by itself and migration auto_001 spent the claim); only the old live hub check (scripts/gsquad-dir-hub-check.ts) uses it. */
 export async function createListedSquad(code: string, me: string, fetcher?: Fetcher): Promise<SquadRec> {
   const [sign, box, raw] = await Promise.all([S.newSignPair(), S.newBoxPair(), S.newSquadKey()]);

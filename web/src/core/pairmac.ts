@@ -1,12 +1,12 @@
 // The pairing engine (core/pairengine.ts) wired to this project's relay and the vault (V1.57, phone-link-fast).
 //
-// PS on a Mac has two windows: the main window holds the keys, the Tab list (where Edit mode and its Link your phone
+// Master on a Mac has two windows: the main window holds the keys, the Tab list (where Edit mode and its Link your phone
 // card live) holds none. So:
 //  - In the main window (and the website, and Settings when it is drawn there) the engine runs right here.
 //  - In the Tab list, the card asks the main window to run it (a "looks" patch, pairOp, through the shell exactly as the
-//    Tab list's other saves go) and reads back only the public view in the overlay state's `pair` (src/ps.ts).
+//    Tab list's other saves go) and reads back only the public view in the overlay state's `pair` (src/master.ts).
 // While a card is open the main window also syncs every few seconds, so a phone that was already signed in and only
-// needs to open PS shows up on the Mac within seconds even if that phone is too old to poke (core/vault.ts pokes).
+// needs to open Master shows up on the Mac within seconds even if that phone is too old to poke (core/vault.ts pokes).
 import { canLinkPhone, sb, sealLinkFor, sync } from "./vault";
 import { PAIR_OFF, PairEngine, PairLeases, QuotaStop, cleanPairView, type PairDeps, type PairOp, type PairView } from "./pairengine";
 import { isQuotaAnswer } from "./quotagate";

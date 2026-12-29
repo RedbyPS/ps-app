@@ -19,9 +19,9 @@ export function requestGoogleMapEvent(input: GoogleMapEvent, expectedAccount: st
 
 /** Call on a user's Add to Google Calendar action. A template needs a separate Save in Google. */
 export async function addGoogleMapEvent(event: GoogleMapEvent, expectedAccount: string): Promise<GoogleMapEventResult> {
-  const [{ vaultStore }, { psInOverlay, psSleepAccountNow }, { settingsData }] =
-    await Promise.all([import("./vault"), import("../ps"), import("./select")]);
+  const [{ vaultStore }, { masterInOverlay, masterSleepAccountNow }, { settingsData }] =
+    await Promise.all([import("./vault"), import("../master"), import("./select")]);
   const s = vaultStore.get();
   const active = s.status === "unlocked" && s.role === "owner" && productivityOn(settingsData(s), "map-blocks");
-  return requestGoogleMapEvent(event, expectedAccount, active ? (psInOverlay() ? psSleepAccountNow() : s.userId) : null);
+  return requestGoogleMapEvent(event, expectedAccount, active ? (masterInOverlay() ? masterSleepAccountNow() : s.userId) : null);
 }

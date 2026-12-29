@@ -1,6 +1,6 @@
 #!/bin/bash
 # Unit tests for the G Squad message card (Sources/SquadMessageCore.swift and the card page's script in SquadMessageCard.swift,
-# PS 1.60). No window opens, nothing is sent. Safe while someone uses the Mac.
+# Master 1.60). No window opens, nothing is sent. Safe while someone uses the Mac.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

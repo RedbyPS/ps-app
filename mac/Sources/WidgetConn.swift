@@ -1,4 +1,4 @@
-// The Claude widget connector, the part that runs on the Mac (PS 1.91, local build only: nothing deployed, nothing registered).
+// The Claude widget connector, the part that runs on the Mac (Master 1.91, local build only: nothing deployed, nothing registered).
 // Rules: WidgetConnCore.swift. The ONE tool schema and every check on a call: web core/widgetconn.ts, run by the
 // main page (src/widgetconn.ts). Settings: views/WidgetConn.tsx.
 // - The page says which ways in may be open ({type:"widget:state", relay, local, room}): only while the vault is open, the
@@ -34,7 +34,7 @@ enum WidgetConnKeychain {
     q[kSecValueData as String] = d
     q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
     q[kSecAttrSynchronizable as String] = false
-    q[kSecAttrLabel as String] = "Vogel Claude widget relay key (this Mac only)"   // 1.91: new in 1.91, so it says Vogel; service and account stay
+    q[kSecAttrLabel as String] = "Master Claude widget relay key (this Mac only)"   // 1.91: new in 1.91, so it says Master; service and account stay
     return KeychainQuiet.run { SecItemAdd(q as CFDictionary, nil) } == errSecSuccess
   }
   static func remove() { _ = KeychainQuiet.run { SecItemDelete(base as CFDictionary) } }
@@ -93,7 +93,7 @@ final class WidgetConn: NSObject, URLSessionWebSocketDelegate {
       mintNonces.insert(m.nonce)   // taken now: the answer below carries this request's own way in and unlock
       copy(t)
       toMain(WidgetConnCore.minted(m, token: t))
-      psLog("PS widget: a new \(m.via) key made and copied")
+      masterLog("Master widget: a new \(m.via) key made and copied")
     case "widget:relaySet" where fromMain || fromOverlay:
       let s = (msg["url"] as? String) ?? ""
       relayUrl = s.isEmpty ? nil : WidgetConnCore.relayURL(s)
@@ -103,7 +103,7 @@ final class WidgetConn: NSObject, URLSessionWebSocketDelegate {
       guard !test, let k = msg["key"] as? String, WidgetConnCore.validBridgeKey(k) else { NSSound.beep(); break }
       q.async { [self] in
         let ok = WidgetConnKeychain.write(k)
-        DispatchQueue.main.async { [self] in bridgeKey = k; keySaved = ok; psLog("PS widget: relay key saved (\(ok ? "Keychain" : "this run only"))"); reconnect() }
+        DispatchQueue.main.async { [self] in bridgeKey = k; keySaved = ok; masterLog("Master widget: relay key saved (\(ok ? "Keychain" : "this run only"))"); reconnect() }
       }
     case "widget:relayKeyRemove" where fromMain || fromOverlay:
       if test { break }
@@ -136,7 +136,7 @@ final class WidgetConn: NSObject, URLSessionWebSocketDelegate {
           let problem = s.start()
           DispatchQueue.main.async { guard let self, self.local === s else { return }
             if let problem { self.local = nil; self.localState = "error"; self.localError = problem }
-            psLog("PS widget: this Mac's socket \(problem == nil ? "open" : "not open")")
+            masterLog("Master widget: this Mac's socket \(problem == nil ? "open" : "not open")")
             self.soonSettings()
           }
         }
@@ -145,7 +145,7 @@ final class WidgetConn: NSObject, URLSessionWebSocketDelegate {
       local = nil; localState = "off"; localError = nil
       q.async { s.stop() }
       failPending()
-      psLog("PS widget: this Mac's socket closed")
+      masterLog("Master widget: this Mac's socket closed")
     }
     // The relay.
     let should = wantRelay && relayUrl != nil && bridgeKey != nil && room != nil
@@ -197,7 +197,7 @@ final class WidgetConn: NSObject, URLSessionWebSocketDelegate {
         switch r {
         case .failure: self.retry(my)
         case .success(let m):
-          if self.relayState != "connected" { self.relayState = "connected"; self.wait = 2; self.soonSettings(); psLog("PS widget: relay connected") }
+          if self.relayState != "connected" { self.relayState = "connected"; self.wait = 2; self.soonSettings(); masterLog("Master widget: relay connected") }
           if case .string(let text) = m, let call = WidgetConnCore.relayCall(text) {
             self.toPage(via: "relay", auth: call.auth, body: call.body) { status, body in
               guard my == self.gen, let a = WidgetConnCore.relayAnswer(id: call.id, status: status, body: body) else { return }

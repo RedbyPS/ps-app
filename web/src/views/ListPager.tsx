@@ -8,20 +8,21 @@
 // - dots at the bottom middle of the screen, the home one a little different; while a swipe moves, the bright dot
 //   slides between them with the fingers. Click a dot to go there; long press or right click a dot (or the list's
 //   name under the headline): Rename, Move left, Move right, Page background, Page look, the swipe direction, Delete.
-// - moving: a two finger trackpad swipe anywhere on the list (PS says when the fingers lift, ps-mac PageSwipe.swift),
+// - moving: a two finger trackpad swipe anywhere on the list (Master says when the fingers lift, ps-mac PageSwipe.swift),
 //   a finger on the phone, the Left and Right arrow keys (also with Tab held), or a dot. The V1.34 row swipe is gone.
 // - each page can have its own background and look (only the looks on offer, core/looks.ts offeredLooks); they change
 //   as the page lands. Only the shown page's video plays.
 // - section names: Priority 1, Priorities, Every day and Completed rename by double click (Enter saves, Esc cancels;
 //   blank goes back to the usual name). A right click on any section header: Rename, Move to list.
 // - moving tasks: drag a task onto a dot, or to the left or right edge of the list, or the task menu's Move to list.
-// - for the first use tips (another chat): window events "ps-page-swiped" {from, to, how} after a page lands, and
-//   "ps-list-created" {id, name} when a new list is there.
+// - for the first use tips (another chat): window events "master-page-swiped" {from, to, how} after a page lands, and
+//   "master-list-created" {id, name} when a new list is there.
 // Everything is saved in settings (one change-only write each), so the Mac, the website and the phone match.
+import { useMacTurn } from "../master/mac/store";
 import { panelOpen } from "../core/phonepanels";
 import { MWEB, haptic as gosHaptic } from "../gos/bridge";
 import * as pd from "../core/pagedots";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { startTransition, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import type { Doc, Settings, TaskGroup, Todo } from "../core/model";
 import { cleanGroups, groupKey, groupOf, newGroupId, type TabLists } from "../core/groups";
@@ -35,17 +36,22 @@ import {
   pagerIds, placeAt, removePage, renamePage, secsByPage, shownName, springDone, springStart, springStep, stepIndex, tidyName,
   type GestureOver, type GestureOwner, type ListNames, type ListPage, type SwipeDir,
 } from "../core/lists";
+import { CALM_MS, FIRST_PX, SURE_PX, glideAt, goesTo, homeMs, landScroll } from "../core/pageflow";
+import { flowBegin, flowEnd, flowNear, flowPaint, flowRest, flowRun, flowStop, type Flow } from "./pageflow";
+import { pageWay, setPageMoving, usePageWay } from "../pageway";
+import { setParkedPages, useEditing } from "./EditMode";
 import { REDUCED_OUT_MS, nearIndex, pageAt, reducedFade, releasePlan } from "../core/pageswipe";
-import { useBgVideos as usePsBgVideos, useOverlayShown } from "../ps";
+import { useBgVideos as useMasterBgVideos, useOverlayShown } from "../master";
 import { sfx } from "../ui/sfx";
 import { bgPatch } from "./BgFit";
 import { openAddTask, pushUndoAction, taskMapActions } from "./TaskMap";
 import { layerArrive, layerBegin, layerDim, layerEnd, layerPaint, pagesClear, pagesPaint, type Layer } from "./pagelayer";
 import "./listpager.css";
+import "./pageflow.css";
 
 const GOS = import.meta.env.MODE === "gos";
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-// PS 1.68: every page change here writes the whole list of pages from what this list shows. Before the account's own
+// Master 1.68: every page change here writes the whole list of pages from what this list shows. Before the account's own
 // pages are in (core/tablayout.ts layoutReady) that would be an empty list over the real one, so nothing is written.
 const save = (patch: Partial<Settings>) => { if (ctx.ready === false) return; void taskMapActions.looks(patch); };
 const emit = (name: string, detail: object) => { try { window.dispatchEvent(new CustomEvent(name, { detail })); } catch { /* no window */ } };
@@ -79,7 +85,7 @@ function setActive(id: string) {
   const from = activeId;
   activeId = id;
   activeSubs.forEach((f) => f());
-  if (lastHow !== "made") emit("ps-page-swiped", { from, to: id, how: lastHow });   // for the first use tips
+  if (lastHow !== "made") emit("master-page-swiped", { from, to: id, how: lastHow });   // for the first use tips
 }
 export const activePageId = () => activeId;
 const useActiveId = () => useSyncExternalStore((l) => { activeSubs.add(l); return () => { activeSubs.delete(l); }; }, () => activeId);
@@ -102,7 +108,7 @@ export function pageBg(pages: ListPage[], id: string): string | null {
   const b = pages.find((p) => p.id === id)?.bg;
   return b && bgDesign(b) === b ? b : null;
 }
-/** A list just made: the pager lands on it when it arrives (PS saves through its main window). */
+/** A list just made: the pager lands on it when it arrives (Master saves through its main window). */
 let goWhenReady: { id: string; until: number; open?: boolean } | null = null;
 /** A name that should open ready to type: "list:<id>" or "sec:<key>". */
 let renameAsk: string | null = null;
@@ -154,7 +160,7 @@ export function newPanelsPage(at: number): string | null {
 }
 /** The name a new page of panels gets: the n-th is "Page n" (the main page is the first). */
 const panelPageName = (n: number) => `Page ${n}`;
-/** PS 1.71 (R4, the developer 20 Nov 2026): pages of panels that got lost come back, named as a page made with + is
+/** Master 1.71 (R4, the developer 20 Nov 2026): pages of panels that got lost come back, named as a page made with + is
  *  (panelPageName; the manager's yes, 20 Nov 2026). No other words: no note, toast or tooltip says it came back. */
 export const RESTORE_LOST_PAGES = true;
 let restoreTried = false;
@@ -221,10 +227,16 @@ function setPageLook(id: string, look: string | null) {
   if (id === MAIN) { if (look) save({ look }); return; }
   save({ tmPages: ctx.pages.map((p) => { if (p.id !== id) return p; const n = { ...p }; if (look) n.look = look; else delete n.look; return n; }) });
 }
-function setPageBg(id: string, bg: string | null) {
+export function setPageBg(id: string, bg: string | null) {
   sfx.click();
   if (id === MAIN) { if (bg) save(bgPatch(ctx.st, bg)); return; }
   save({ tmPages: ctx.pages.map((p) => { if (p.id !== id) return p; const n = { ...p }; if (bg) n.bg = bg; else delete n.bg; return n; }) });
+}
+/** The new Edit screen, "Every page": the main list's background, and no page keeps one of its own. */
+export function setEveryBg(bg: string | null) {
+  if (!bg) return;
+  sfx.click();
+  save({ ...bgPatch(ctx.st, bg), tmPages: ctx.pages.map((p) => { if (!p.bg) return p; const n = { ...p }; delete n.bg; return n; }) });
 }
 /** Tasks moved to another list: into its first section that takes them, else a new "To do" group there. */
 export function moveToList(ids: string[], page: string) {
@@ -252,7 +264,9 @@ export function addGroupHere(type: Todo["type"]): string | null {
 export const pageForNewGroup = () => (activeId === MAIN || isPlus(activeId) ? undefined : activeId);
 
 // ---------- the pagers (the floating Tab list and the website's To-do page each have one) ----------
-type Pager = { root: HTMLElement; count: () => number; begin: () => boolean; move: (dx: number) => void; release: (v: number) => void; go: (i: number) => void; index: () => number };
+type Pager = { root: HTMLElement; count: () => number; begin: () => boolean; move: (dx: number) => void; release: (v: number) => void; go: (i: number) => void; index: () => number;
+  /** the new way of moving (core/pageflow.ts): it counts from the first pixels, and may still let go when it turns out to be a scroll */
+  flow?: () => boolean; drop?: () => void };
 const pagers = new Set<Pager>();
 function pagerFor(t: EventTarget | null): Pager | null {
   const ov = t instanceof Element ? t.closest(".tm-overlay") : null;
@@ -287,10 +301,11 @@ function overOf(t: EventTarget | null): GestureOver {
   return "list";
 }
 type Wheel = { over: GestureOver; owner: GestureOwner | null; fx: number; dy: number; last: number; pager: Pager | null;
-  samples: { t: number; x: number }[]; peak: number; recent: number[]; ended: boolean; timer: number };
+  samples: { t: number; x: number }[]; peak: number; recent: number[]; ended: boolean; timer: number; sure?: boolean; tail?: number };
 let wg: Wheel | null = null;
 let lastScroll = -Infinity;
-let nativeSeen = false;   // PS says when the fingers touch and lift (ps-mac PageSwipe.swift)
+let touching = false;     // between Master's two words: the fingers rest on the trackpad, however still
+let nativeSeen = false;   // Master says when the fingers touch and lift (ps-mac PageSwipe.swift)
 const speed = (s: { t: number; x: number }[]) => {
   const a = s[0], b = s[s.length - 1];
   return a && b && b.t > a.t ? (b.x - a.x) / (b.t - a.t) : 0;
@@ -307,8 +322,8 @@ function onWheel(e: WheelEvent) {
   if (e.ctrlKey || overviewOn()) return;   // a pinch; the Edit overview pans instead
   const now = performance.now();
   const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
-  // A new gesture after a quiet moment (or when PS said the fingers touched down).
-  if (wg && now - wg.last > GESTURE_GAP_MS) { endWheel(); wg = null; }
+  // A new gesture after a quiet moment (or when Master said the fingers touched down).
+  if (wg && now - wg.last > GESTURE_GAP_MS && !resting(wg)) { endWheel(); wg = null; }
   if (!wg) {
     const over = overOf(e.target);
     wg = { over, owner: null, fx: 0, dy: 0, last: now, pager: over === "list" ? pagerFor(e.target) : null, samples: [], peak: 0, recent: [], ended: false, timer: 0 };
@@ -320,19 +335,27 @@ function onWheel(e: WheelEvent) {
   if (g.ended) {
     // The glide after the fingers lifted belongs to the swipe that just ended, never to a new one.
     if (g.owner === "page") e.preventDefault();
+    // Without Master's word a new swipe during that glide shows itself by speeding up again (the new way only).
+    const a = Math.abs(fx), was = g.tail ?? Infinity; g.tail = a;
+    if (g.owner === "page" && !nativeSeen && g.pager?.flow?.() && a > was * 1.8 + 5) { window.clearTimeout(g.timer); wg = null; onWheel(e); }
     return;
   }
   if (!g.owner) {
     g.fx += fx; g.dy += e.deltaY * k;
     g.owner = pageGesture(g.over, g.fx, g.dy, now - lastScroll);
+    // The new way follows from the first pixels: it takes a move that is plainly sideways at once, and gives it back below if it turns.
+    if (!g.owner && g.pager?.flow?.() && Math.abs(g.fx) >= FIRST_PX && Math.abs(g.fx) > Math.abs(g.dy) * 2.2) g.owner = "page";
     if (g.owner === "page" && !g.pager?.begin()) g.owner = "none";
     if (g.owner === "page") { g.pager!.move(swiped(pageDx(g.fx, ctx.dir), ctx.st.swipeInvert)); g.samples.push({ t: now, x: g.fx }); }
+  } else if (g.owner === "page" && !g.sure && g.pager?.flow?.() && (g.dy += e.deltaY * k, Math.abs(g.fx + fx) < SURE_PX) && Math.abs(g.dy) >= 4 && Math.abs(g.dy) > Math.abs(g.fx + fx) * 0.75) {
+    g.owner = "scroll"; g.pager.drop?.();   // up or down after all: nothing but a pixel or two had moved
   } else if (g.owner === "page") {
     g.fx += fx;
+    if (Math.abs(g.fx) >= SURE_PX) g.sure = true;
     g.samples.push({ t: now, x: g.fx });
     while (g.samples.length > 2 && now - g.samples[0].t > 90) g.samples.shift();
     g.pager!.move(swiped(pageDx(g.fx, ctx.dir), ctx.st.swipeInvert));   // Settings, Controls, Invert swipe (V1.57)
-    // Without PS's word (the website): the fingers have lifted once the moves only shrink (the Mac's glide).
+    // Without Master's word (the website): the fingers have lifted once the moves only shrink (the Mac's glide).
     if (!nativeSeen) {
       const a = Math.abs(fx);
       g.peak = Math.max(g.peak, a);
@@ -344,11 +367,14 @@ function onWheel(e: WheelEvent) {
   if (g.owner === "page") e.preventDefault();
   if (g.owner === "scroll") lastScroll = now;
   window.clearTimeout(g.timer);
-  g.timer = window.setTimeout(endWheel, GESTURE_GAP_MS);
+  const over = () => { if (wg === g && resting(g)) g.timer = window.setTimeout(over, GESTURE_GAP_MS); else endWheel(); };
+  g.timer = window.setTimeout(over, GESTURE_GAP_MS);
 }
-/** PS (ps-mac PageSwipe.swift): "b" the fingers touched the trackpad, "e" they lifted, "m" the glide began. */
+/** The new way: a page held half way stays there for as long as the fingers do (V1.58 let go of it after a breath). */
+const resting = (g: Wheel) => touching && !g.ended && g.owner === "page" && !!g.pager?.flow?.();
+/** Master (ps-mac PageSwipe.swift): "b" the fingers touched the trackpad, "e" they lifted, "m" the glide began. */
 function nativePhase(p: string) {
-  nativeSeen = true;
+  nativeSeen = true; touching = p === "b";
   // Touched down: a new gesture (unless its first move is already here: the two can arrive either way round).
   if (p === "b") { if (wg && (wg.ended || performance.now() - wg.last > 40)) { endWheel(); wg = null; } }
   else if (p === "e" || p === "m") endWheel();
@@ -362,7 +388,7 @@ let tg: Touch | null = null;
 function onDown(e: PointerEvent) {
   if (e.pointerType === "mouse" || !e.isPrimary || tg || overviewOn()) return;
   if (overOf(e.target) !== "list") return;
-  if (panelOpen()) return;   // PS 1.66: a full screen panel is open over the list: its pages stay put (core/phonepanels.ts)
+  if (panelOpen()) return;   // Master 1.66: a full screen panel is open over the list: its pages stay put (core/phonepanels.ts)
   const p = pagerFor(e.target);
   if (!p || p.count() < 2) return;
   tg = { pid: e.pointerId, x0: e.clientX, y0: e.clientY, owner: null, pager: p, samples: [] };
@@ -427,13 +453,16 @@ function install() {
 }
 
 // ---------- the pager itself ----------
-export function ListPager({ ids, index, docked, render }: { ids: string[]; index: number; docked?: boolean; render: (id: string, here: boolean) => ReactNode }) {
+/** stamp: a new object whenever something the lists draw has changed (the pages that stand ready are drawn again then, in a quiet moment). */
+export function ListPager({ ids, index, docked, render, stamp }: { ids: string[]; index: number; docked?: boolean; render: (id: string, here: boolean) => ReactNode; stamp?: object }) {
   const box = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState<number[]>([]);
   const st = useRef({ from: index, x: 0, x0: 0, v: 0, to: 0, raf: 0, span: 0, moving: false, lastT: 0,
     layer: null as Layer | null, gen: 0, dim: 1, landed: 0, fade: false });
   const live = useRef({ ids, index });
   live.current = { ids, index };
+  const flowing = usePageWay() !== "today" && !docked && !GOS;
+  const fl = useRef({ f: null as Flow | null, hop: 1, glide: null as { t0: number; x0: number; v0: number; to: number; ms: number; i: number } | null, timers: [] as number[], ahead: null as number | null, chain: false });
   useEffect(() => { install(); }, []);
 
   // V1.58 (core/pageswipe.ts, views/pagelayer.ts): one frame of the move. The list pages, the panels and buttons of
@@ -477,6 +506,7 @@ export function ListPager({ ids, index, docked, render }: { ids: string[]; index
   const settle = () => {
     const s = st.current;
     if (s.moving) return;
+    if (fl.current.f) { settleFlow(); return; }
     s.x = 0; s.from = live.current.index;
     if (track.current) track.current.style.transform = "";
     pagesClear(track.current);
@@ -563,6 +593,144 @@ export function ListPager({ ids, index, docked, render }: { ids: string[]; index
     window.setTimeout(() => { if (s.gen === gen && s.moving) { cancelAnimationFrame(s.raf); s.x = target; paint(target); finish(to); } }, 1200);
   };
   const measure = () => { const s = st.current; s.span = box.current?.clientWidth || 0; return s.span > 0; };
+  // ---------- the new way (core/pageflow.ts, views/pageflow.ts) ----------
+  const [park, setPark] = useState<string[]>([]);              // the pages that stand ready beside this one
+  const [fresh, setFresh] = useState<object | undefined>();    // what they were last drawn from
+  const cache = useRef(new Map<string, { el: ReactNode; of: object | undefined }>());
+  const editing = useEditing(), seen = useOverlayShown(), ready = flowing && seen && !editing;
+  const beside = (i: number) => [live.current.ids[i - 1], live.current.ids[i + 1]].filter((x): x is string => !!x);
+  useEffect(() => {
+    if (!ready) { if (!docked && !GOS) { setPark((o) => (o.length ? [] : o)); setParkedPages([]); cache.current.clear(); } return; }
+    // A quiet moment after the list opened, a page landed or something changed. Never while a page moves.
+    let t = 0;
+    const later = () => { t = window.setTimeout(() => {
+      if (st.current.moving) { later(); return; }
+      const want = beside(live.current.index);
+      startTransition(() => { setPark((o) => (o.join() === want.join() ? o : want)); setFresh(stamp); });
+      setParkedPages(want);
+      t = window.setTimeout(() => { const o = box.current?.closest<HTMLElement>(".tm-overlay"); if (o && !st.current.moving) flowRest(o); }, 700);
+    }, 240); };
+    later();
+    return () => window.clearTimeout(t);
+  }, [ready, index, ids.join(","), stamp]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scroller = () => box.current?.closest<HTMLElement>(".tm-scroll") ?? null;
+  /** Where the lists begin in what is scrolled, and what comes after them. */
+  const place = (sc: HTMLElement) => { const r = box.current!.getBoundingClientRect(), top = r.top - sc.getBoundingClientRect().top + sc.scrollTop; return { top, tail: Math.max(0, sc.scrollHeight - top - r.height) }; };
+  useLayoutEffect(() => { const sc = ready && park.length ? scroller() : null; if (sc) box.current!.style.setProperty("--pf-rest", `${Math.floor(place(sc).tail)}px`); }, [ready, park, index]); // eslint-disable-line react-hooks/exhaustive-deps
+  const landAt = (list: HTMLElement | null, id: string): number => {
+    const sc = scroller();
+    if (!sc || !list) return 0;
+    if (isPlus(id)) return 0;
+    const p = place(sc), kids = [...list.children] as HTMLElement[], last = kids[kids.length - 1];
+    const tall = last ? last.getBoundingClientRect().bottom - list.getBoundingClientRect().top : 0;
+    return landScroll(sc.scrollTop, p.top, p.top + tall + p.tail - sc.clientHeight);
+  };
+  const flowAt = () => { const s = st.current; return pageAt(s.from, s.x, s.span); };
+  const clearFlowTimers = () => { for (const t of fl.current.timers.splice(0)) window.clearTimeout(t); };
+  /** Everything a move needs, ready: normally it already is. to: a page further away (a dot). */
+  const flowStart = (to: number | null) => {
+    const s = st.current, F = fl.current, root = box.current!.closest<HTMLElement>(".tm-overlay")!;
+    const all = live.current.ids, want = to === null ? beside(s.from) : [...new Set([...beside(s.from), all[to]])];
+    if (want.some((id) => !track.current!.querySelector(`:scope > [data-page="${id}"]`))) flushSync(() => { setPark(want); setFresh(stamp); setParkedPages(want); });
+    F.hop = to === null ? 1 : Math.max(1, Math.abs(to - s.from));
+    const sc = scroller();
+    const f = flowBegin(pageWay(), root, track.current!, all, s.from, (i) => i === s.from || (to === null ? Math.abs(i - s.from) === 1 : i === to || (s.x !== 0 && Math.abs(i - s.from) === 1)), s.span,
+      (list) => (sc ? sc.scrollTop - landAt(list, list.dataset.page ?? "") : 0), reduced());
+    if (F.hop > 1) for (const p of f.parts) if (p.i === to) p.i = s.from + Math.sign(to! - s.from);   // it comes in from right beside
+    F.f = f; s.moving = true; box.current!.dataset.moving = ""; setPageMoving(true);
+  };
+  const flowFrame = () => { const s = st.current, F = fl.current; s.raf = 0; if (!F.f || F.glide) return; const at = flowAt(); flowPaint(F.f, at); const n = flowNear(F.f, at); if (n !== null && !F.f.calm) setStripNear(live.current.ids[n] ?? null); };
+  /** Where a glide is right now, and stop it there. */
+  const catchGlide = () => { const s = st.current, F = fl.current, g = F.glide; if (!g) return; const now = F.f?.anims[0]?.currentTime, t = typeof now === "number" ? now : performance.now() - g.t0; s.x = F.f?.calm ? 0 : glideAt(t, g.x0, g.v0, g.to, g.ms); F.glide = null; clearFlowTimers(); if (F.f) { flowPaint(F.f, flowAt()); flowStop(F.f); } };
+  const flowHome = (to: number, v: number) => {
+    const s = st.current, F = fl.current, f = F.f;
+    if (!f) return;
+    cancelAnimationFrame(s.raf); s.raf = 0;
+    const step = Math.sign(to - s.from), target = -step * s.span, ms = f.calm ? CALM_MS : homeMs(target - s.x, s.span), x0 = s.x;
+    F.glide = { t0: performance.now(), x0, v0: v, to: target, ms, i: to };
+    flowRun(f, (t) => pageAt(s.from, glideAt(t, x0, v, target, ms), s.span), ms, s.from + step);
+    // The bright dot and the name change as the pages pass half way.
+    let half = 0; while (half < ms && Math.round(pageAt(s.from, glideAt(half, x0, v, target, ms), s.span)) !== s.from + step) half += 8;
+    clearFlowTimers();
+    F.timers.push(window.setTimeout(() => { if (F.f !== f) return; if (step || f.near !== s.from) flowNear(f, to); setStripNear(live.current.ids[to] ?? null); }, half));
+    const g = F.glide, land = () => { if (F.glide !== g) return; F.glide = null; clearFlowTimers(); flowLand(to); };
+    void Promise.all(f.anims.map((a) => a.finished)).then(land, () => {});
+    F.timers.push(window.setTimeout(land, ms + 160));   // a hidden list plays nothing: it lands all the same
+  };
+  const flowLand = (to: number) => {
+    const s = st.current, all = live.current.ids, id = all[to] ?? MAIN, from = all[s.from];
+    s.moving = false; s.landed = to > s.from ? 1 : to < s.from ? -1 : 0;
+    if (id === activeId) { settleFlow(); return; }
+    const sc = scroller(), was = sc?.scrollTop ?? 0, at = landAt(track.current?.querySelector<HTMLElement>(`:scope > [data-page="${id}"]`) ?? null, id);
+    sfx.hover();
+    // One draw for all of it, now that nothing moves: the page is the one showing, and the one it came from stands ready.
+    flushSync(() => { const next = [from, ...beside(to)].filter((x, i, l) => x !== id && track.current?.querySelector(`:scope > [data-page="${x}"]`) && l.indexOf(x) === i); setPark(next); setParkedPages(next); setActive(id); });
+    if (sc && was !== at) {
+      const seenTop = was < place(sc).top; sc.scrollTop = at;
+      // A short page cannot be scrolled as far: what stands above the lists glides down to its place.
+      if (seenTop && was - at > 1 && !reduced()) for (let e = box.current?.previousElementSibling; e; e = e.previousElementSibling) e.animate([{ translate: `0 ${at - was}px` }, { translate: "0 0" }], { duration: 220, easing: "cubic-bezier(.25, .8, .3, 1)" });
+    }
+  };
+  function settleFlow() {
+    const s = st.current, F = fl.current;
+    clearFlowTimers(); cancelAnimationFrame(s.raf); s.raf = 0; F.glide = null;
+    const rode = new Set<HTMLElement>(), slotOf = (e: HTMLElement) => e.closest<HTMLElement>(".ed-slot[data-pg]");
+    if (F.f) for (const p of F.f.parts) { const o = p.list ? null : slotOf(p.el); if (o) rode.add(o); }
+    flowEnd(F.f); F.f = null; F.hop = 1; delete box.current?.dataset.moving; setPageMoving(false);
+    s.x = 0; s.from = live.current.index;
+    setStripNear(null); moveDots(box.current, live.current.index);
+    if (s.landed) layerArrive(box.current?.closest<HTMLElement>(".tm-overlay") ?? null, live.current.ids[live.current.index] ?? MAIN, rode, false, s.landed);
+    s.landed = 0;
+  }
+  /** Gliding to another page and asked to go on: that page is the one showing now, with what is left of the way kept. */
+  const landAhead = (i: number) => { const s = st.current, F = fl.current; if (i === s.from) return; const step = Math.sign(i - s.from); catchGlide(); F.ahead = null; const left = s.x + step * s.span; flowLand(i); s.from = i; s.x = left; };
+  const flowPager = {
+    begin: () => {
+      const s = st.current, F = fl.current;
+      if (live.current.ids.length < 2 || !measure()) return false;
+      const g = F.glide;
+      // Caught in the air. Turned back it is still this move; the same way again it is the next page's turn (below).
+      F.ahead = g && g.i !== s.from ? g.i : null; F.chain = false;
+      if (g) catchGlide();
+      if (!F.f) { if (!g) { s.from = live.current.index; s.x = 0; } flowStart(null); flowPaint(F.f!, flowAt()); }
+      s.x0 = s.x;
+      return true;
+    },
+    move: (dx: number) => {
+      const s = st.current, F = fl.current;
+      if (!F.f || F.glide) return;
+      const n = live.current.ids.length;
+      if (F.ahead !== null && Math.abs(dx) >= SURE_PX) {
+        const on = Math.sign(dx) === -Math.sign(F.ahead - s.from), i = F.ahead;
+        F.ahead = null;
+        if (on) { landAhead(i); flowStart(null); s.x0 = s.x - dx; F.chain = true; }
+      }
+      if (!F.f) return;
+      s.x = F.hop > 1 ? Math.max(-s.span, Math.min(s.span, s.x0 + dx)) : pageOffset(s.x0 + dx, s.span, s.from, n);
+      if (!s.raf) s.raf = requestAnimationFrame(flowFrame);
+    },
+    release: (v: number) => { const s = st.current; if (!fl.current.f || fl.current.glide) return; 
+      // One swipe right after another: what counts is this swipe's own way, not what was left of the one before.
+      flowHome(goesTo(s.from, live.current.ids.length, fl.current.chain ? s.x - s.x0 : s.x, v, s.span), v); },
+    go: (i: number) => {
+      const s = st.current, F = fl.current, n = live.current.ids.length;
+      if (i < 0 || i >= n) return;
+      if (F.glide && F.glide.i === i) return;
+      F.ahead = null;
+      if (F.glide && F.glide.i !== s.from && i !== s.from) landAhead(F.glide.i); else catchGlide();
+      if (i === live.current.index && !s.moving) { if (F.f) flowEnd(F.f); return; }
+      if (!measure()) { setActive(live.current.ids[i]); return; }
+      if (!F.f) { if (!s.x) s.from = live.current.index; flowStart(i === s.from ? null : i); flowPaint(F.f!, flowAt()); }
+      if (isPlus(live.current.ids[i] ?? "")) { const sc = scroller(); if (sc && sc.scrollTop > 0) sc.scrollTo({ top: 0, behavior: reduced() ? "auto" : "smooth" }); }
+      flowHome(i, 0);
+    },
+    drop: () => { const s = st.current; if (!fl.current.f) return; s.moving = false; s.landed = 0; settleFlow(); },
+  };
+  const flowOn = useRef(ready); flowOn.current = ready;
+  const flowNow = useRef(flowPager); flowNow.current = flowPager;
+  // The way was changed, or the list put away, in the middle of a move.
+  useEffect(() => () => { const s = st.current; if (fl.current.f) { s.moving = false; s.landed = 0; settleFlow(); } }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     const root = box.current;
     if (!root) return;
@@ -576,8 +744,11 @@ export function ListPager({ ids, index, docked, render }: { ids: string[]; index
     const p: Pager = {
       root,
       count: () => live.current.ids.length,
-      index: () => live.current.index,
+      index: () => (fl.current.glide ? fl.current.glide.i : live.current.index),
+      flow: () => flowOn.current,
+      drop: () => flowNow.current.drop(),
       begin: () => {
+        if (flowOn.current) return flowNow.current.begin();
         if (live.current.ids.length < 2 || !measure()) return false;
         // Caught while it glides: the swipe carries on from where the pages are.
         if (s.raf) { cancelAnimationFrame(s.raf); s.raf = 0; } else { s.from = live.current.index; s.x = 0; s.dim = 1; }
@@ -592,16 +763,19 @@ export function ListPager({ ids, index, docked, render }: { ids: string[]; index
         return true;
       },
       move: (dx) => {
+        if (flowOn.current) { flowNow.current.move(dx); return; }
         if (!s.moving) return;
         s.x = pageOffset(s.x0 + dx, s.span, s.from, live.current.ids.length);   // one page at most, rubber at the ends
         paint(s.x);
       },
       release: (v) => {
+        if (flowOn.current) { flowNow.current.release(v); return; }
         if (!s.moving) return;
         const plan = releasePlan(s.from, live.current.ids.length, s.x, v, s.span, reduced());   // core/pageswipe.ts
         spring(plan.to, v);
       },
       go: (i) => {
+        if (flowOn.current) { flowNow.current.go(i); return; }
         const n = live.current.ids.length;
         if (i < 0 || i >= n) return;
         if (i === live.current.index && !s.moving) return;
@@ -632,7 +806,7 @@ export function ListPager({ ids, index, docked, render }: { ids: string[]; index
     lastHow = "made";
     setActive(w.id);
     lastHow = "swipe";
-    emit("ps-list-created", { id: w.id, name: pageName(w.id) });   // for the first use tips
+    emit("master-list-created", { id: w.id, name: pageName(w.id) });   // for the first use tips
     if (w.open) window.setTimeout(() => openAddTask(docked ? "docked" : "tab"), 120);
   }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
   // The floating list opens on the main list each time (the website's page keeps its place).
@@ -643,6 +817,22 @@ export function ListPager({ ids, index, docked, render }: { ids: string[]; index
   const from = st.current.moving ? st.current.from : index;
   // One flat list of pages, keyed by id: the page that slides in keeps its place in the DOM as it becomes the current
   // one (no remount, no flicker as it lands).
+  if (ready) {
+    const extra = park.filter((id) => id !== ids[index] && ids.includes(id));
+    for (const k of cache.current.keys()) if (!extra.includes(k)) cache.current.delete(k);
+    return (
+      <div ref={box} className="tl-pager" data-pages={ids.length} data-flow="">
+        <div ref={track} className="tl-track">
+          {ids.filter((id, i) => i === index || extra.includes(id)).map((id) => {
+            if (id === ids[index]) return <div key={id} className="tl-page" data-page={id}>{render(id, true)}</div>;
+            let c = cache.current.get(id);
+            if (!c || c.of !== fresh) { c = { el: render(id, false), of: fresh }; cache.current.set(id, c); }
+            return <div key={id} className="tl-page tl-near pf-park" data-page={id} aria-hidden="true" inert>{c.el}</div>;
+          })}
+        </div>
+      </div>
+    );
+  }
   const shownIdx = [from, ...near.filter((i) => i !== from && ids[i])].filter((i) => ids[i]).sort((a, b) => a - b);
   return (
     <div ref={box} className="tl-pager" data-pages={ids.length}>
@@ -773,7 +963,7 @@ function moveDots(pager: HTMLElement | null, at: number) {
   if (!pill || all.length < 1) return;
   const i = Math.max(0, Math.min(all.length - 1, at));
   const a = all[Math.floor(i)], b = all[Math.min(all.length - 1, Math.ceil(i))], f = i - Math.floor(i);
-  // PS 1.60: on the phone the dots sit in their own pill (.tl-bed) with the + buttons outside it, so the spot is measured
+  // Master 1.60: on the phone the dots sit in their own pill (.tl-bed) with the + buttons outside it, so the spot is measured
   // from the pill's own left edge, and the bright dot never slides out over a + button.
   const bed = pill.parentElement && pill.parentElement.classList.contains("tl-bed") ? pill.parentElement : null;
   let x: number;
@@ -793,9 +983,11 @@ export function ListDots({ ids, index, names }: { ids: string[]; index: number; 
   const all = allPages(ctx.pages, names, ctx.order);
   const name = (id: string) => (id === PLUS_LEFT ? "New list on the left" : isPlus(id) ? "New list on the right" : all.find((p) => p.id === id)?.name ?? "");
   useLayoutEffect(() => { moveDots(ref.current?.closest(".tm-overlay")?.querySelector(".tl-pager") ?? null, index); }, [index, ids.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The new Mac design hides the dots while there is one list: back in the old one they are measured again (master/mac/turn.ts).
+  useMacTurn(() => moveDots(ref.current?.closest(".tm-overlay")?.querySelector(".tl-pager") ?? null, index));
   const hold = useRef(0);
   const go = (i: number) => { const p = keyPagerIn(ref.current); lastHow = "dot"; if (p) p.go(i); else setActive(ids[i]); };
-  // PS 1.60 (phone): the iPhone's page dots. Tap the left or right half to go back or forward, press and slide to scrub
+  // Master 1.60 (phone): the iPhone's page dots. Tap the left or right half to go back or forward, press and slide to scrub
   // (one haptic tick a page, the pill grows while held). Rules in core/pagedots.ts. The Mac and the website keep the old dots.
   const phone = GOS || MWEB;
   const real = ids.filter((id) => !isPlus(id));
@@ -964,7 +1156,7 @@ function Menu({ at, names, dir }: { at: MenuAt; names: ListNames; dir: SwipeDir 
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [open, setOpen] = useState<string | null>(at.kind === "sec" ? "m" : null);
-  const videos = usePsBgVideos();
+  const videos = useMasterBgVideos();
   const close = () => setMenu(null);
   useLayoutEffect(() => {
     const el = ref.current;

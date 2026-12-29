@@ -1,4 +1,4 @@
-/* PS 1.90 Timeline widgets (views/TimelineWidgets.tsx): the handle on each countdown in the Timelines panel, the countdown cards
+/* Master 1.90 Timeline widgets (views/TimelineWidgets.tsx): the handle on each countdown in the Timelines panel, the countdown cards
    on the Tab map, the card in flight, the keyboard line and the reminder pop-up. The look the developer was shown is the private preview in
    ps-handover-notes/v190/timeline-widgets/preview (these rules are its tw-* rules). Only transform and opacity animate. */
 /* New: the handle on each countdown. Always visible (it is how you find out a card can leave the panel), a plain six dot grip. */

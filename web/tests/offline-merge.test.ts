@@ -1,6 +1,6 @@
-// PS 1.88 offline1 (the developer, 11 Dec 2026): any change made on one device while another is offline, signed out or on another
+// Master 1.88 offline1 (the developer, 11 Dec 2026): any change made on one device while another is offline, signed out or on another
 // version is kept on disk and merged when that device next syncs, so the Mac and the phone never show two different lists.
-// Two simulated devices: a Mac (the PS build) and a phone (the PS GOS build), each with its own IndexedDB and network, one
+// Two simulated devices: a Mac (the Master build) and a phone (the Master GOS build), each with its own IndexedDB and network, one
 // fictional project. Real vault, real actions and REAL supabase-js; only fetch is fictional (a small PostgREST and GoTrue
 // with the records rules: author only, server times, upsert, insert only, a refusal switch). The update check opens a store
 // the 1.87 Hush build wrote (~/Projects/.worktrees/ps187-int/web, skipped with a note when that tree is missing).
@@ -28,9 +28,9 @@ async function bundle(tree: string, mode: "ps" | "gos") {
   ` }, bundle: true, format: "cjs", platform: "browser", write: false, logLevel: "silent", jsx: "automatic",
     loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
     define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ MODE: mode, DEV: false, BASE_URL: "/client/", VITE_SUPABASE_URL: RED_PROJECT_URL, VITE_SUPABASE_KEY: KEY }),
-      __PS_VERSION__: JSON.stringify({ name: "V1.88", build: "fixture" }),
-      __PS_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(tree + (existsSync(tree + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
-      __PS_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
+      __MASTER_VERSION__: JSON.stringify({ name: "V1.88", build: "fixture" }),
+      __MASTER_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(tree + (existsSync(tree + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
+      __MASTER_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
   });
   return new vm.Script(outputFiles[0].text, { filename: `offline-${mode}.cjs` });
 }
@@ -75,7 +75,7 @@ function project(accounts: Account[]) {
     log: [] as { path: string; method: string; user: string | null; status: number; ids?: string[] }[] };
   const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const b64u = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
-  // PS 1.89 syncmerge: the server's clock runs with the devices' (it was an hour ahead and a second a write, which the
+  // Master 1.89 syncmerge: the server's clock runs with the devices' (it was an hour ahead and a second a write, which the
   // change times would read as every device's clock being wrong). One millisecond a write keeps the order.
   const stamp = () => new Date(BASE + clock + ++s.tick).toISOString();
   function fetchFor(net: { onLine: boolean }) {
@@ -111,7 +111,7 @@ function project(accounts: Account[]) {
       if (table.startsWith("rpc/")) return done(json(200, null));
       if (table === "user_keys") { const k = accounts.find((a) => a.user === user)!.keys; return out(method === "GET" ? [k] : []); }
       if (table !== "records") return out([]);
-      // PostgREST: an update with filters (PS 1.89 review 2 High 1, core/vault.ts flush: a copy is replaced only while the
+      // PostgREST: an update with filters (Master 1.89 review 2 High 1, core/vault.ts flush: a copy is replaced only while the
       // server still holds the copy it was merged with). Only rows matching every filter change; the answer lists them.
       if (method === "PATCH") {
         const id = (url.searchParams.get("id") || "").replace(/^eq\./, ""), at = (url.searchParams.get("updated_at") || "").replace(/^eq\./, "");
@@ -290,7 +290,7 @@ await check("a delete versus an older edit: the delete wins on both devices", as
   stop();
 });
 
-// PS 1.89 syncmerge (core/fieldtimes.ts): 1.88 kept the delete here. Now the newer edit wins and the task is back on both
+// Master 1.89 syncmerge (core/fieldtimes.ts): 1.88 kept the delete here. Now the newer edit wins and the task is back on both
 // devices with that edit, whichever device uploads first (tests/sync-merge.test.ts has the full set).
 await check("a delete versus a newer edit: the task comes back with the edit on both devices, never two lists", async () => {
   for (const first of ["phone", "mac"] as const) {
@@ -347,7 +347,7 @@ await check("an update with a pending outbox loses nothing: a store the 1.87 bui
   if (!existsSync(root187 + "src/core/vault.ts")) { console.log("    (skipped: no 1.87 tree at " + root187 + ")"); return; }
   const { p, mac, phone, s1, s2, stop } = await pair();
   mac.kill();
-  // The same disk, the 1.87 Hush build: offline it adds, edits, ticks and deletes, then PS updates (killed mid queue).
+  // The same disk, the 1.87 Hush build: offline it adds, edits, ticks and deletes, then Master updates (killed mid queue).
   const old = await device("Mac on 1.87", "ps", p, mac.idb, root187);
   old.net.onLine = false;
   await old.open(A);
@@ -399,7 +399,7 @@ await check("a wake catches up at once for an account without a Realtime channel
   const id = await phone.page.addTodo({ title: "Fictional added on the phone", type: "once", due: null }); step();
   await settle(phone);
   assert.equal(mac.todos().has(id), false, "the Mac has not looked yet");
-  mac.v.reconnect();   // PS's "wake" message (src/ps.ts)
+  mac.v.reconnect();   // Master's "wake" message (src/master.ts)
   for (let i = 0; i < 200 && !mac.todos().has(id); i++) await wait(5);
   assert.ok(mac.todos().has(id), "the Mac caught up on wake");
   stop();

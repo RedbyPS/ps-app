@@ -1,9 +1,9 @@
 #!/bin/bash
-# Unit tests for the island stage's own watch (Sources/IslandStageWatchCore.swift, PS 1.91): a Sleep chooser whose stage never
+# Unit tests for the island stage's own watch (Sources/IslandStageWatchCore.swift, Master 1.91): a Sleep chooser whose stage never
 # reached the desktop in front (the island left showing only its grab line until a restart) is put back, then made a new window,
 # then given up within about two seconds with the island back and the chooser forgotten, so a fresh Sleep press works. A fixture
 # first reproduces the stuck state with no watch. Then a source audit of the wiring (IslandCheckIn.swift, LullIsland.swift).
-# Pure values only: no window opens, no sound plays, PS is never started. Safe while someone uses the Mac.
+# Pure values only: no window opens, no sound plays, Master is never started. Safe while someone uses the Mac.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"
@@ -33,21 +33,21 @@ check "looks are bound to the chooser they were started for (token), timers and 
 check "a lost chooser only ever forgets the chooser it was shown for" "grep -q 'guard isOpen, no == shownNo else { return }' '$L'"
 check "the looks stop with the monitors (closing, closed, hidden at once)" \
   "awk '/private func stopMonitors\\(\\)/,/^  }/' '$C' | grep -q 'watchCheck?.cancel(); watchCheck = nil' && awk '/private func stopMonitors\\(\\)/,/^  }/' '$C' | grep -q 'removeObserver'"
-check "a new window is never made in a test copy, never becomes key, PS never activates" \
-  "awk '/private func rebuildStage\\(\\)/,/^  }/' '$C' | grep -q 'guard let old = win, !test else { return }' && ! awk '/PS 1.91: the stage really on screen/,/^}/' '$C' | grep -nE 'makeKey|NSApp\\.activate|activate\\(ignoringOtherApps'"
+check "a new window is never made in a test copy, never becomes key, Master never activates" \
+  "awk '/private func rebuildStage\\(\\)/,/^  }/' '$C' | grep -q 'guard let old = win, !test else { return }' && ! awk '/Master 1.91: the stage really on screen/,/^}/' '$C' | grep -nE 'makeKey|NSApp\\.activate|activate\\(ignoringOtherApps'"
 check "giving up hides the stage at once (buzzOut cleared there) and then tells the chooser" \
   "awk '/private func lostStage\\(\\)/,/^  }/' '$C' | tr -d ' \\n' | grep -q 'letlost=onLosthideNow()lost?()'"
 check "hideNow and finish forget the lost hook" "[ \$(grep -c 'isOpen = false; closing = false; onLost = nil' '$C') -eq 2 ]"
 check "a lost chooser counts as cancelled and is forgotten" \
   "awk '/private func stageLost\\(/,/^  }/' '$L' | grep -q 'isOpen = false; card = nil; cardSession = nil' && awk '/private func stageLost\\(/,/^  }/' '$L' | grep -q 'send(\"cancel\")'"
 check "a second Sleep press looks at the stage again, or forgets a stale chooser" \
-  "grep -q 'ci.lookAtStage(\"Sleep pressed again\")' '$L' && grep -q 'PS lullaby: a chooser counted as out was not on the stage, forgotten' '$L'"
+  "grep -q 'ci.lookAtStage(\"Sleep pressed again\")' '$L' && grep -q 'Master lullaby: a chooser counted as out was not on the stage, forgotten' '$L'"
 check "the 1Password and Signal gate in front of the chooser is unchanged" \
-  "grep -q 'if Protected.front || MacState.locked() { send(\"cancel\"); psLog(\"PS lullaby: chooser not opened' '$L' && grep -q 'guard !isOpen, !Protected.front else { return false }' '$C'"
+  "grep -q 'if Protected.front || MacState.locked() { send(\"cancel\"); masterLog(\"Master lullaby: chooser not opened' '$L' && grep -q 'guard !isOpen, !Protected.front else { return false }' '$C'"
 check "the pure core imports no AppKit or SwiftUI" "! grep -nE '^import (AppKit|SwiftUI|Cocoa)' '$K'"
-check "no log line from the watch names a gate" "! grep -nE 'PS island check-in: stage.*(1Password|Signal|private|locked|protect)' '$K'"
+check "no log line from the watch names a gate" "! grep -nE 'Master island check-in: stage.*(1Password|Signal|private|locked|protect)' '$K'"
 check "no new words on screen (no Text or accessibility label in the watch code)" \
-  "! grep -nE 'Text\(\"|accessibilityLabel' '$K' && ! awk '/PS 1.91: the stage really on screen/,/^}/' '$C' | grep -nE 'Text\(\"|accessibilityLabel'"
+  "! grep -nE 'Text\(\"|accessibilityLabel' '$K' && ! awk '/Master 1.91: the stage really on screen/,/^}/' '$C' | grep -nE 'Text\(\"|accessibilityLabel'"
 check "no em or en dashes in the new and changed files" \
   "! grep -n -e \$'\\xe2\\x80\\x93' -e \$'\\xe2\\x80\\x94' '$K' '$C' '$L' '$HERE/tests/island-stage-watch-test.swift' '$HERE/tests/island-stage-watch-test.sh'"
 echo "source: $pass passed, $fail failed"

@@ -1,4 +1,4 @@
-// Travel mode, the pure rules (PS 1.80 "Altitude", the developer 1 Dec 2026). No AppKit, no radios, no helper, no clock of its own,
+// Travel mode, the pure rules (Master 1.80 "Altitude", the developer 1 Dec 2026). No AppKit, no radios, no helper, no clock of its own,
 // so every case is unit tested (tests/travel-test.sh, which also drives the restart helper's own RebootEngine with the
 // config these rules give it). Travel.swift carries out what the rules return; TravelScene.swift draws the animations.
 //
@@ -7,7 +7,7 @@
 //    makes the restart helper (Helper/rebootd.swift, the auto reboot machinery) restart the Mac after 2 hours locked
 //    (editable). After that restart the Mac is in Before First Unlock: the disk stays encrypted until the password is
 //    typed. The helper never restarts an unlocked Mac and never restarts in Before First Unlock (no boot loop); unlocking
-//    resets its countdown. It does this on its own, with PS quit or crashed.
+//    resets its countdown. It does this on its own, with Master quit or crashed.
 //  - The helper's code is NOT changed for this: Travel mode only lays its own timer over the person's auto reboot
 //    settings (effective below), so the pinned, already approved helper keeps working (tools/helper-pin.sh).
 //  - Radios are switched off AFTER the helper has its new settings: a radio call can never delay the restart.

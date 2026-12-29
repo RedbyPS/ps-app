@@ -1,4 +1,4 @@
-// Reply from PS, the main page's half (core/mailreply.ts has the rules). PS Mac app only.
+// Reply from Master, the main page's half (core/mailreply.ts has the rules). Master Mac app only.
 //  - A card's Reply button (ps-mac Toast.swift, cardAction "reply"), or Reply in the Tab list's email panel
 //    (views/TaskMap.tsx ClientMail, a "looks" patch replyOpen, 10 Nov 2026), comes here: the email it is for becomes a
 //    ReplyCtx and goes to the Mac with the signatures and saved responses ({type:"reply:open"}); the Mac opens the
@@ -46,7 +46,7 @@ function withClients(s: Owner, c: ReplyCtx | null): ReplyCtx | null {
   return { ...c, clientIds: [...new Set([...c.clientIds, ...clientsForSender(c.to, clientList(s))])] };
 }
 
-/** The email a card is for, as the compose screen needs it. Null: not a card PS can answer. */
+/** The email a card is for, as the compose screen needs it. Null: not a card Master can answer. */
 export function ctxForCard(cardId: string): ReplyCtx | null {
   const s = owner();
   if (!s) return null;
@@ -56,7 +56,7 @@ export function ctxForCard(cardId: string): ReplyCtx | null {
     const c = d.data.clientId ? s.docs.get(d.data.clientId) as Doc<ClientRec> | undefined : undefined;
     return withClients(s, ctxFromGmail(cardId, d.data, c?.kind === "client" ? c.data : undefined));
   }
-  if (cardId.startsWith("p:")) {   // Proton (PS 1.65): the mail this Mac read through Bridge; the Mac itself finds who it goes to
+  if (cardId.startsWith("p:")) {   // Proton (Master 1.65): the mail this Mac read through Bridge; the Mac itself finds who it goes to
     const pk = protonKeyOf(cardId), m = protonMirror.get();
     const row = pk ? m.rows.find((x) => x.key === pk) : undefined;
     if (!row || !m.status.linked) return null;
@@ -83,7 +83,7 @@ export function openReplyFor(cardId: string) {
   else post({ type: "reply:cannot", via: cardId.startsWith("n:") ? "instantly" : cardId.startsWith("p:") ? "proton" : "gmail" });   // the Mac says so on a small card
 }
 
-/** Settings' "Reply from PS" row: the same panel with no email in it (quick replies, signature, send behaviour, accounts). */
+/** Settings' "Reply from Master" row: the same panel with no email in it (quick replies, signature, send behaviour, accounts). */
 export function openReplySetup() {
   const prefs = replyPrefs();
   if (prefs) post({ type: "reply:open", ctx: null, prefs });
@@ -125,7 +125,7 @@ export function replyMessage(m: { type?: string; id?: unknown; action?: unknown;
   return false;
 }
 
-/** PS main window only. `sendStatus`: which accounts this Mac can send from (ps-mac MailSend.swift, in the Mac settings). */
+/** Master main window only. `sendStatus`: which accounts this Mac can send from (ps-mac MailSend.swift, in the Mac settings). */
 export function startReplyEngine(p: Post, sendStatus: () => SendStatus | null = () => null) {
   post = p;
   getStatus = sendStatus;
@@ -140,7 +140,7 @@ export function startReplyEngine(p: Post, sendStatus: () => SendStatus | null = 
 
 // ---------- Reply in the email panel (V1.59, core/inlinereply.ts) ----------
 // The box's Send, once its Undo ran out, comes here: from this window's own panel (TaskMap.tsx), or from the Tab list
-// as a "looks" patch replyInline (ps.ts). The reply is built here (this window has the vault, the Instantly feed and
+// as a "looks" patch replyInline (master.ts). The reply is built here (this window has the vault, the Instantly feed and
 // the signatures), written to the vault as a "rout" record, and handed to this Mac's queue when this Mac can send
 // from that account. Otherwise it waits in the vault for a Mac that can (relay below).
 let getStatus: () => SendStatus | null = () => null;
@@ -170,7 +170,7 @@ export async function sendInline(cardId: string, message: string, id: string, fr
   const s = mailOwner();
   if (!s) throw new Error("Client emails is off. Switch it on in Settings first.");
   const ctx = ctxForCard(cardId);
-  if (!ctx) throw new Error("Vogel cannot answer this email from here. Use Open.");
+  if (!ctx) throw new Error("Master cannot answer this email from here. Use Open.");
   const job = inlineJob(ctx, message, settingsData(s).mailReply, id, Date.now());
   const out = newOut(job, ctx.toName || ctx.first || ctx.to, ctx.subject, from, Date.now());
   if (from === "mac" && canSendFrom(getStatus(), job.via, job.account)) { await handOver(id, out); return; }

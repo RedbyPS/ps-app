@@ -1,4 +1,4 @@
-// PS 1.89 (gospush): what the page tells the phone's shell when a background check is done (ps-gos Background.kt Pulse).
+// Master 1.89 (gospush): what the page tells the phone's shell when a background check is done (ps-gos Background.kt Pulse).
 //
 // The shell decides whether to wake this page by comparing the server's vault_probe with the one it kept from the last
 // check. Until 1.88 it kept a probe it took itself AFTER the page said "done", and the page says that 3.5 seconds after

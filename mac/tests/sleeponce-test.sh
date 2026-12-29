@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for the "Just tomorrow" rules on the Sleep screen (Sources/SleepOnceCore.swift, PS 1.65): reading the
+# Unit tests for the "Just tomorrow" rules on the Sleep screen (Sources/SleepOnceCore.swift, Master 1.65): reading the
 # plan's `once`, the JSON of every choice, the pick start across midnight, the Touch ID gate and the page's auth id.
 # No window opens, nothing is asked, so it is safe while someone is using the Mac.
 set -euo pipefail

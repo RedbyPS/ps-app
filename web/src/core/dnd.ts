@@ -1,10 +1,10 @@
 import { lullHush, type LullHushWhat } from "./lullhush.ts";
 import { appName } from "./appname.ts";
 import { mailAllowed } from "./mailflag.ts";
-// PS Do Not Disturb (the developer, 30 Oct 2026: "Add a do not disturb icon top right of my tab overlay. When I
+// Master Do Not Disturb (the developer, 30 Oct 2026: "Add a do not disturb icon top right of my tab overlay. When I
 // click on it it activates immediately but when I click on it again when it's activated then it comes up
 // in like a pop-up and comes up with a list of the different distractions I can toggle on and off. Add
-// on mobile too."). PS only: it never touches macOS Focus, Android's own Do Not Disturb or any system
+// on mobile too."). Master only: it never touches macOS Focus, Android's own Do Not Disturb or any system
 // setting. The state lives in the encrypted settings (settings.dnd), so turning it on at the Mac also
 // quiets the phone and the reverse.
 //
@@ -141,7 +141,7 @@ export function dndLetsSender(d: Dnd | undefined | null, from: string | null | u
   return m.senders.some((s) => (a && (a === s || (s.startsWith("@") && a.endsWith(s)) || (s.includes("@") ? false : a.includes(s)))) || (n && !s.includes("@") && n.includes(s)));
 }
 
-/** Every distraction PS can raise, in the order the pop-up lists them. `where` says which device it is about. */
+/** Every distraction Master can raise, in the order the pop-up lists them. `where` says which device it is about. */
 export const DND_KINDS: { k: DndKind; label: string; hint: string; where: "both" | "mac" | "phone" }[] = [
   { k: "chats", label: "Claude chat done", hint: "Claude finished cards", where: "both" },
   { k: "mail", label: "Client emails", hint: "Email cards", where: "both" },
@@ -180,7 +180,7 @@ export function dndActive(d: Dnd | undefined | null, now = Date.now()): boolean 
  *  `hush`: which Lullaby deadline counts (core/lullhush.ts): "meetings" only for meeting reminders of meetings not on
  *  the skip list (back at the wake time), "alerts" for everything else (a Night light sleep: the wake time plus 4 h). */
 export function dndMutes(d: Dnd | undefined | null, kind: DndKind, now = Date.now(), device: "mac" | "phone" | "web" = "mac", hush: LullHushWhat = "alerts"): boolean {
-  if (lullHush(now, hush)) return true;   // PS 1.88 Lullaby D4: a quiet sleep mutes every PS alert (core/lullhush.ts)
+  if (lullHush(now, hush)) return true;   // Master 1.88 Lullaby D4: a quiet sleep mutes every Master alert (core/lullhush.ts)
   return dndOwnMutes(d, kind, now, device);
 }
 /** The person's own Do Not Disturb choice only, with no Lullaby sleep in it. The message the shells keep (dndNative) is

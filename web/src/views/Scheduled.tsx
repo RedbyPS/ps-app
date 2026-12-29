@@ -1,4 +1,4 @@
-// The Scheduled row at the very bottom of the list (PS 1.75, rules in core/scheduled.ts). Tasks with a later day wait here, out
+// The Scheduled row at the very bottom of the list (Master 1.75, rules in core/scheduled.ts). Tasks with a later day wait here, out
 // of the list, Priority 1 and the island, until their day starts. One quiet row with a count, closed every time the list
 // opens; a click opens it and shows them greyed, soonest first, each with its day. A task can be opened (the same inline
 // editor as the list: rename, a new day, delete), moved to today ("Do today") or ticked. Esc closes the row.
@@ -13,7 +13,7 @@ import { openTaskMenu, openTaskMenuAt } from "./TaskMenu";
 
 type ClientOpt = { id: string; name: string };
 
-/** ranked (PS 1.92 r2): the Tab list's ranked tasks, so Edit can change a waiting repeating task's priority as on the list (views/TaskMap.tsx
+/** ranked (Master 1.92 r2): the Tab list's ranked tasks, so Edit can change a waiting repeating task's priority as on the list (views/TaskMap.tsx
  *  Editor). One-offs keep the 1.91 editor here (r3): with no number it would show a false one, and a grouped one cannot take one. */
 export function Scheduled({ list, day, editing, onEdit, clients, ranked }: { list: Doc<Todo>[]; day: string; editing: string | null; onEdit: (id: string | null) => void; clients: ClientOpt[]; ranked?: Doc<Todo>[] }) {
   const [open, setOpen] = useState(false);

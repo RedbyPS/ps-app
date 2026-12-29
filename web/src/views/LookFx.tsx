@@ -1,4 +1,4 @@
-// PS 1.87 (the developer): the one web drawing of the new effects (core/lookfx.ts) and the one colour picker with saved colours,
+// Master 1.87 (the developer): the one web drawing of the new effects (core/lookfx.ts) and the one colour picker with saved colours,
 // shared by the Routines widget and the Dynamic Island's settings. The Mac island draws the same effects natively
 // (ps-mac IslandFx.swift) from the same numbers.
 //  - Rain and Snow are the Tab list's own rain (views/Rain.tsx, Canvas 2D) tuned to a small surface (core/lookfx.ts

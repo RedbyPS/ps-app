@@ -1,4 +1,4 @@
-// A change the server refuses for good (PS 1.72, Jan 21 Nov 2026: "on my phone I just see one task list ... on my computer
+// A change the server refuses for good (Master 1.72, Jan 21 Nov 2026: "on my phone I just see one task list ... on my computer
 // I see multiple"). Every account but the developer's has a storage limit on the server (supabase/migrations
 // 025_multi_owner.sql space_quota_guard: 25 MB with background videos and files, and 1 MB a record). Past it, any save that
 // makes a record bigger is refused: a new list makes the settings record bigger. The vault used to keep such a change

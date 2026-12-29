@@ -1,12 +1,12 @@
-// G Squad Past boards (PS 1.64), the developer 16 Nov 2026: the monthly leaderboards the group posted in its chat before PS
+// G Squad Past boards (Master 1.64), the developer 16 Nov 2026: the monthly leaderboards the group posted in its chat before Master
 // (December 2025 to July 2026), kept read only in the Leaderboard. Per month: a ranked list (names, an amount in USD,
 // sometimes a note such as "joint" or "exempt"), then the Gulag list (names, some with an amount) and one free text line.
 //
 // Where it lives: one record per month on the G Squad hub (board_past, migration board_002_past.sql), sealed with the
 // squad key like every other card, written ONLY by the squad's owner (the hub checks), and only when it changed (a
-// fingerprint). The owner's PS publishes what is in the owner's own vault (records "sqpast"); the manager puts months
+// fingerprint). The owner's Master publishes what is in the owner's own vault (records "sqpast"); the manager puts months
 // there with scripts/gsquad-past.ts (sealed to the owner's vault, the same way release notes travel), only after the developer
-// approved the exact entries. PS 1.64 ships with none. This file is pure: the shape, its checks, the sync plan.
+// approved the exact entries. Master 1.64 ships with none. This file is pure: the shape, its checks, the sync plan.
 import * as S from "./squadcrypto.ts";
 import { currentKey, keyFor, type SquadRec } from "./squadrec.ts";
 
@@ -29,7 +29,7 @@ export interface PastMonth {
 }
 export const MAX_MONTHS = 36, MAX_ENTRIES = 40;
 const MONTH = /^(20\d\d)-(0[1-9]|1[0-2])$/;
-const DASHES = /[\u2012\u2013\u2014\u2015\u2212]/g;   // long dashes never show in PS: a plain hyphen instead
+const DASHES = /[\u2012\u2013\u2014\u2015\u2212]/g;   // long dashes never show in Master: a plain hyphen instead
 const HAS_DASH = /[\u2012\u2013\u2014\u2015\u2212]/;
 
 /** One line of text: no control characters, no long dashes, no HTML brackets, cut to max. */
@@ -115,7 +115,7 @@ export function fmtUsd(n: number): string {
   return `$${n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 }
 
-// ---------- sealing, and what the owner's PS sends ----------
+// ---------- sealing, and what the owner's Master sends ----------
 export const pastAad = (squad: string, month: string, gen: number) => `${S.V}:past:${squad}:${month}:${gen}`;
 export interface PastRow { month: string; ct: string; gen: number; fp: string }
 /** The owner's vault record: one month, or a month taken back (removed). */
@@ -127,7 +127,7 @@ export function cleanPastDoc(v: unknown): PastDoc | null {
   const data = cleanPastMonth(o.data);
   return data && data.month === o.month ? { month: o.month, data } : null;
 }
-/** What the owner's PS sends: months whose sealed copy changed (fingerprint), and months taken back that the hub still
+/** What the owner's Master sends: months whose sealed copy changed (fingerprint), and months taken back that the hub still
  *  has. A month the vault does not mention is left alone (never deleted because a vault looked empty). */
 export async function planPastSync(rec: SquadRec, docs: PastDoc[], have: Map<string, string>): Promise<{ put: PastRow[]; del: string[] }> {
   const key = currentKey(rec);

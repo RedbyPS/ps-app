@@ -1,13 +1,13 @@
-// "Connect your own Supabase" (5 Nov 2026). The developer gave PS to a friend: the friend must not use the developer's
+// "Connect your own Supabase" (5 Nov 2026). The developer gave Master to a friend: the friend must not use the developer's
 // Supabase, and had no way to make an account. This window (ui/supabase.html, built into the app) walks
 // anyone through it in three plain steps: make a free Supabase account, make a personal access token,
-// paste it. PS then creates a project of their own (or takes an empty one they pick), sets it up from
+// paste it. Master then creates a project of their own (or takes an empty one they pick), sets it up from
 // the kit inside the app (ProjectEngine.swift) and opens the Sign in window on Create account.
-// When it shows: at first launch on a Mac that never used PS's default server (no saved sign in, nobody
-// ever unlocked PS here), from the Sign in window's link, from Mac settings and from the PS menu
+// When it shows: at first launch on a Mac that never used Master's default server (no saved sign in, nobody
+// ever unlocked Master here), from the Sign in window's link, from Mac settings and from the Master menu
 // (Supabase Project...). The developer's Macs never see it unasked.
 // The access token: in memory while the window works; kept in this Mac's Keychain only if the person
-// leaves "Keep it" ticked, so later PS versions can update the project's database (ProjectUpdate below).
+// leaves "Keep it" ticked, so later Master versions can update the project's database (ProjectUpdate below).
 // Never logged, printed, sent to the page that holds the vault, or anywhere but api.supabase.com.
 // All network work runs on its own queue, never on the main thread.
 import AppKit
@@ -32,9 +32,9 @@ enum SupabaseToken {
     q[kSecValueData as String] = Data(token.utf8)
     q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
     q[kSecAttrSynchronizable as String] = false
-    q[kSecAttrLabel as String] = "PS Supabase access token (this Mac only)"
+    q[kSecAttrLabel as String] = "Master Supabase access token (this Mac only)"
     let st = quietly { SecItemAdd(q as CFDictionary, nil) }
-    psLog("PS project: access token kept in the Keychain=\(st == errSecSuccess ? 1 : 0)")
+    masterLog("Master project: access token kept in the Keychain=\(st == errSecSuccess ? 1 : 0)")
   }
   static func read() -> String? {
     guard !ProjectStore.test else { return nil }
@@ -55,14 +55,14 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   static let shared = ProjectSetup()
   enum Mode: String { case first, change, update }
 
-  /// True while PS waits for a project before loading its page (first launch, nothing chosen yet).
+  /// True while Master waits for a project before loading its page (first launch, nothing chosen yet).
   private(set) var holding = false
   private(set) weak var app: App?
   private(set) var window: NSWindow?
   private(set) var web: WKWebView?
   private(set) var ready = false
   private var queued: [String] = []
-  private let q = DispatchQueue(label: "PS project setup", qos: .userInitiated)
+  private let q = DispatchQueue(label: "Master project setup", qos: .userInitiated)
   private var mode: Mode = .first
   private var token: String?              // in memory only while this window works
   private var caughtToken: String?        // V1.49: copied on the guide's Copy step, waiting for the page's tick to finish
@@ -71,7 +71,7 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
   private var working = false { didSet { if working != oldValue { SetupIsland.shared.supabaseWorking(working) } } }   // V1.58: the island's loading square
   private var stop = false
   private var retry: (() -> Void)?
-  private var finished: PSProject?
+  private var finished: MasterProject?
   private var updateTried = ""
   private let test = ProjectStore.test
   private var testOnly: Bool { ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "project" }
@@ -89,7 +89,7 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   // MARK: launch
 
-  /// Loads PS's page now, or first asks for a project on a Mac that never used PS's default server.
+  /// Loads Master's page now, or first asks for a project on a Mac that never used Master's default server.
   func launch(_ app: App) {
     self.app = app
     if (test && !testOnly) || ProjectStore.current != nil || ProjectStore.knownDefault || ProjectStore.skipped || ProjectStore.usedBefore {
@@ -99,10 +99,10 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       return
     }
     // Local first (V1.44, the developer 8 Nov 2026: "new people should get in instantly with no database"): a Mac that never
-    // used PS opens PS's page at once, never this window first. Its Sign in offers Start now (a name only: the data is
+    // used Master opens Master's page at once, never this window first. Its Sign in offers Start now (a name only: the data is
     // encrypted on this Mac, its key in the Keychain, LocalKey.swift), Connect your own Supabase (this window, in
     // Change mode) and Sign in. Turn on sync later opens this window from the page and moves everything across.
-    psLog("PS project: no Supabase project chosen on this Mac yet, opening local first (choice: \(ProjectStore.setupStore ?? "none"))")
+    masterLog("Master project: no Supabase project chosen on this Mac yet, opening local first (choice: \(ProjectStore.setupStore ?? "none"))")
     app.loadMain()
     // The installer's "Sync with your own Supabase": this window opens once by itself, next to the page. Closing it
     // or "Keep everything on this Mac instead" leaves the page's choice screen, so nothing is forced.
@@ -124,7 +124,7 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     guard var p = ProjectStore.current, p.setupCode != nil else { return }
     p.setupCode = nil
     try? ProjectStore.save(p)
-    psLog("PS project: first account created")
+    masterLog("Master project: first account created")
   }
 
   // MARK: window
@@ -190,8 +190,8 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     if working { stop = true }
     fromLocal = false
     token = nil
-    // First launch with nothing chosen: PS stays without a page; Sign in or the PS menu brings this back.
-    if holding { psLog("PS project: setup window closed before a project was chosen") }
+    // First launch with nothing chosen: Master stays without a page; Sign in or the Master menu brings this back.
+    if holding { masterLog("Master project: setup window closed before a project was chosen") }
   }
 
   /// Calls window.__sb.<fn>(arg) once the page is ready.
@@ -219,12 +219,12 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     case "ready":
       ready = true
       queued.forEach { web?.evaluateJavaScript($0, completionHandler: nil) }; queued = []
-      // Just updated on a Mac with no project yet (the developer's friend on V1.35): PS holds its page back, so this
+      // Just updated on a Mac with no project yet (the developer's friend on V1.35): Master holds its page back, so this
       // window is the page that proves the new build started. Without it the update would roll back after 90 s.
       if holding { Updater.shared.pageReady() }
     case "open":   // the buttons that open Supabase's own pages in the browser
       if let k = o["what"] as? String, let l = ProjectSetup.links[k], let u = URL(string: l), !test { NSWorkspace.shared.open(u) }
-    case "guide":   // V1.49: "Sign up free" or "Show me how": PS app opens Supabase and guides each click on screen
+    case "guide":   // V1.49: "Sign up free" or "Show me how": Master app opens Supabase and guides each click on screen
       guard !working, !test, let from = (o["from"] as? String).flatMap(GuideCore.Stage.init(rawValue:)) else { return }
       startGuide(from: from)
     case "guideStop": SetupGuide.shared.stop()
@@ -247,23 +247,23 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       createProject(org: org, region: region)
     case "use":
       guard let ref = o["ref"] as? String, ref.range(of: #"^[a-z0-9]{20}$"#, options: .regularExpression) != nil, let name = o["name"] as? String else { return }
-      if ProjectEngine.isUntouchable(ref) { call("error", ["message": "Vogel cannot use that project. Pick another one.", "retry": false]); return }
+      if ProjectEngine.isUntouchable(ref) { call("error", ["message": "Master cannot use that project. Pick another one.", "retry": false]); return }
       useProject(ref: ref, name: name)
     case "retry": retry?()
     case "back": if !working { reset() }
-    case "skip":   // first launch only: this Mac signs in with an account on PS's default server
+    case "skip":   // first launch only: this Mac signs in with an account on Master's default server
       guard mode == .first, !working else { return }
       ProjectStore.skipped = true
-      psLog("PS project: skipped, using the default project")
+      masterLog("Master project: skipped, using the default project")
       if holding { finishWith(nil) } else { window?.close(); app?.showSignIn() }   // local first: the page is open already
     case "local":   // "Keep everything on this Mac instead" (V1.44): no Supabase; the page's choice screen does the rest
       guard mode != .update, ProjectStore.current == nil, !working else { return }
       ProjectStore.setupStore = "local"
-      psLog("PS project: keep everything on this Mac")
+      masterLog("Master project: keep everything on this Mac")
       window?.close()
       if holding { holding = false; app?.loadMain() }
       app?.showSignIn()
-    case "default":   // Change project: back to PS's default server
+    case "default":   // Change project: back to Master's default server
       guard mode == .change, !working else { return }
       apply(nil)
     case "done":
@@ -283,7 +283,7 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
   private func failed(_ e: Error, again: @escaping () -> Void) {
     let words = (e as? SBError)?.message ?? "Something went wrong. Try again."
-    psLog("PS project: setup stopped (\((e as? SBError)?.status ?? -1))")
+    masterLog("Master project: setup stopped (\((e as? SBError)?.status ?? -1))")
     DispatchQueue.main.async {
       self.working = false
       self.retry = again
@@ -326,7 +326,7 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     g.start(from: from)
   }
 
-  /// PS app's window to the front, by itself. Never takes focus over 1Password or Signal (it then only shows).
+  /// Master app's window to the front, by itself. Never takes focus over 1Password or Signal (it then only shows).
   /// Held above other windows for a moment, because macOS may let the browser keep the focus.
   private func comeForward() {
     guard let w = window else { return }
@@ -349,12 +349,12 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     q.async { [self] in
       do {
         // Supabase's scoped tokens (7 Nov 2026, a friend's first tries) can be limited to one project: they see
-        // no organisation (an empty list or a 403) and often no project list either. PS then offers only "use
+        // no organisation (an empty list or a 403) and often no project list either. Master then offers only "use
         // an existing project", where the person can also paste the project's address.
         var orgs: [SBOrg] = [], projects: [SBProject] = []
         do { orgs = try a.orgs() } catch let e as SBError where e.status == 403 { orgs = [] }
         do { projects = try a.projects() } catch let e as SBError where e.status == 403 || e.status == 404 { projects = [] }
-        if orgs.isEmpty { psLog("PS project: token sees no organisation (\(projects.count) project\(projects.count == 1 ? "" : "s"), \(a.scopedToken ? "scoped" : "classic") token)") }
+        if orgs.isEmpty { masterLog("Master project: token sees no organisation (\(projects.count) project\(projects.count == 1 ? "" : "s"), \(a.scopedToken ? "scoped" : "classic") token)") }
         DispatchQueue.main.async {
           self.working = false
           self.orgs = orgs
@@ -403,7 +403,7 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     }
   }
 
-  private func succeeded(_ p: PSProject) {
+  private func succeeded(_ p: MasterProject) {
     if keep, let token { SupabaseToken.save(token) } else { SupabaseToken.forget() }
     DispatchQueue.main.async {
       self.working = false
@@ -412,8 +412,8 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     }
   }
 
-  /// "Create your account" (or Sign in): save, then load PS's page against the new project.
-  private func finishWith(_ p: PSProject?) {
+  /// "Create your account" (or Sign in): save, then load Master's page against the new project.
+  private func finishWith(_ p: MasterProject?) {
     if let p { apply(p) } else {
       holding = false
       token = nil
@@ -423,12 +423,12 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     }
   }
 
-  /// Switches this Mac to `p` (nil: PS's default server). The old sign in is forgotten: it belongs to the old project.
-  func apply(_ p: PSProject?) {
+  /// Switches this Mac to `p` (nil: Master's default server). The old sign in is forgotten: it belongs to the old project.
+  func apply(_ p: MasterProject?) {
     guard let app else { return }
     let changed = p?.ref != ProjectStore.current?.ref
     do { if let p { try ProjectStore.save(p) } else { ProjectStore.clear(); SupabaseToken.forget() } }
-    catch { call("error", ["message": "Vogel could not save this on your Mac: \(error.localizedDescription)", "retry": false]); return }
+    catch { call("error", ["message": "Master could not save this on your Mac: \(error.localizedDescription)", "retry": false]); return }
     if changed {
       Owner.set(false); if !test { UserDefaults.standard.set(false, forKey: "owner.red") }
       if !test { q.async { Remember.forget(); TouchLock.signOut() } }
@@ -451,7 +451,7 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { app.showSignIn() }
   }
 
-  // MARK: updates (ProjectUpdate): a newer PS brings new migrations or functions for a linked project
+  // MARK: updates (ProjectUpdate): a newer Master brings new migrations or functions for a linked project
 
   /// At launch (20 s in) and when asked: applies the kit if it changed since the last time, with the
   /// kept token. With no token kept (or it stopped working) the window asks for one.
@@ -460,7 +460,7 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     updateTried = kit.kit
     q.async { [self] in
       guard let tok = SupabaseToken.read() else {
-        psLog("PS project: an update for the linked project is waiting, no access token kept")
+        masterLog("Master project: an update for the linked project is waiting, no access token kept")
         DispatchQueue.main.async { self.show(mode: .update) }
         return
       }
@@ -469,7 +469,7 @@ final class ProjectSetup: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         let q2 = try e.update(p)
         DispatchQueue.main.async { try? ProjectStore.save(q2) }
       } catch {
-        psLog("PS project: update of the linked project stopped (\((error as? SBError)?.status ?? -1))")
+        masterLog("Master project: update of the linked project stopped (\((error as? SBError)?.status ?? -1))")
         DispatchQueue.main.async { self.show(mode: .update); self.call("error", ["message": (error as? SBError)?.message ?? "The update stopped.", "retry": false]) }
       }
     }

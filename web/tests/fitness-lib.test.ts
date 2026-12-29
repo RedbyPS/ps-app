@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-lib.test.ts
-// PS Fitness: the door between the library / trainer sheet modules and the app (src/fitness/lib.ts):
+// Master Fitness: the door between the library / trainer sheet modules and the app (src/fitness/lib.ts):
 // a pasted sheet becomes a program, a logged week goes back out in the trainer's layout. FICTIONAL data.
 import assert from "node:assert/strict";
 const L = await import("../src/fitness/lib.ts");

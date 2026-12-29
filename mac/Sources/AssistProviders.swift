@@ -1,12 +1,12 @@
-// The Settings assistant (PS 1.65), the real world: this Mac's Keychain, the person's own claude and codex programs, the
+// Claude, Codex and Apple's AI on this Mac, the real world: this Mac's Keychain, the person's own claude and codex programs, the
 // network for an API key, Apple's on device model, and the bridge to the page. The rules are in AssistCore.swift and
 // AssistProvidersCore.swift (tested with fakes). Nothing here ever runs on the main thread except taking a message and
 // handing the answer back; every provider has a timeout; a test copy (PS_SELFTEST) never touches the Keychain, a program
 // or the network.
 //
 // Keys: only this Mac's Keychain (service below, one item per provider), saved and removed here, never read back to the page,
-// never in a log (every log line goes through AssistRedact), handed over to the next build like the AI task API key.
-// Only the person's words and the settings list ever leave the Mac, and only to the provider they picked.
+// never in a log, handed over to the next build like the AI task API key.
+// Only a feature's own question ever leaves the Mac, and only to the provider the person picked.
 import CoreFoundation
 import Foundation
 import Security
@@ -36,7 +36,7 @@ final class AssistKeychain: AssistKeyStore {
     q[kSecValueData as String] = d
     q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
     q[kSecAttrSynchronizable as String] = false
-    q[kSecAttrLabel as String] = "PS Settings assistant key (this Mac only)"
+    q[kSecAttrLabel as String] = "Master Settings assistant key (this Mac only)"
     return KeychainQuiet.run { SecItemAdd(q as CFDictionary, nil) } == errSecSuccess
   }
   func remove(_ pick: AssistPick) { _ = KeychainQuiet.run { SecItemDelete(base(pick) as CFDictionary) } }
@@ -100,9 +100,9 @@ final class AssistProcess: AssistExec {
   func run(_ exe: String, args: [String], stdin: Data, timeout: TimeInterval, cancel: AssistCancel) throws -> AssistExecResult {
     try run(exe, args: args, stdin: stdin, env: [:], timeout: timeout, cancel: cancel)
   }
-  /// The same, with extra environment values (PS 1.89 mail check, MailKindCore.swift MailKindCloud.claudeEnv).
+  /// The same, with extra environment values (Master 1.89 mail check, MailKindCore.swift MailKindCloud.claudeEnv).
   func run(_ exe: String, args: [String], stdin: Data, env extraEnv: [String: String], timeout: TimeInterval, cancel: AssistCancel) throws -> AssistExecResult {
-    let work = FileManager.default.temporaryDirectory.appendingPathComponent("ps-assist-" + UUID().uuidString)
+    let work = FileManager.default.temporaryDirectory.appendingPathComponent("master-assist-" + UUID().uuidString)
     try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     defer { try? FileManager.default.removeItem(at: work) }
     let p = Process()
@@ -134,46 +134,7 @@ final class AssistProcess: AssistExec {
   }
 }
 
-// MARK: - Apple's on device model (macOS 26 and newer; PS still runs on macOS 13)
-
-#if canImport(FoundationModels)
-@available(macOS 26.0, *)
-struct AssistFindArgs: Generable {
-  var query: String
-  static var generationSchema: GenerationSchema {
-    GenerationSchema(type: AssistFindArgs.self, description: "What the person wants, in a few words",
-                     properties: [GenerationSchema.Property(name: "query", description: "A few words to look for", type: String.self)])
-  }
-  var generatedContent: GeneratedContent { GeneratedContent(properties: ["query": query]) }
-  init(_ content: GeneratedContent) throws { query = try content.value(String.self, forProperty: "query") }
-}
-@available(macOS 26.0, *)
-struct AssistIdArgs: Generable {
-  var settingId: String
-  static var generationSchema: GenerationSchema {
-    GenerationSchema(type: AssistIdArgs.self, description: "One setting id from findSettings",
-                     properties: [GenerationSchema.Property(name: "settingId", description: "The id exactly as findSettings gave it", type: String.self)])
-  }
-  var generatedContent: GeneratedContent { GeneratedContent(properties: ["settingId": settingId]) }
-  init(_ content: GeneratedContent) throws { settingId = try content.value(String.self, forProperty: "settingId") }
-}
-@available(macOS 26.0, *)
-struct AssistFindTool: Tool {
-  typealias Arguments = AssistFindArgs
-  let name = "findSettings"
-  let description = "Looks up Vogel settings that match some words. Returns up to six lines: id, where, name, what it does, allowed values."
-  let request: AssistRequest
-  func call(arguments: AssistFindArgs) async throws -> String { AssistApple.toolFind(arguments.query, request) }
-}
-@available(macOS 26.0, *)
-struct AssistDetailsTool: Tool {
-  typealias Arguments = AssistIdArgs
-  let name = "settingDetails"
-  let description = "Gives the allowed values of one setting by its id."
-  let request: AssistRequest
-  func call(arguments: AssistIdArgs) async throws -> String { AssistApple.toolDetails(arguments.settingId, request) }
-}
-#endif
+// MARK: - Apple's on device model (macOS 26 and newer; Master still runs on macOS 13)
 
 struct AssistAppleProvider: AssistProvider {
   var via: AssistVia { .apple }
@@ -199,22 +160,11 @@ struct AssistAppleProvider: AssistProvider {
   }
 
   func complete(_ r: AssistRequest, prompt: String, cancel: AssistCancel) throws -> String {
-    if let why = Self.whyNot() { throw AssistFailure.unavailable(why) }
-    #if canImport(FoundationModels)
-    if #available(macOS 26.0, *) {
-      return try Self.wait(cancel) {
-        let session = LanguageModelSession(model: SystemLanguageModel.default,
-                                           tools: [AssistFindTool(request: r), AssistDetailsTool(request: r)],
-                                           instructions: AssistCore.appleInstructions)
-        return try await session.respond(to: AssistCore.applePrompt(r)).content
-      }
-    }
-    #endif
-    throw AssistFailure.unavailable(AssistApple.whyNot("oldMac"))
+    try Self.respond(instructions: AssistAPI.system, prompt: prompt, cancel: cancel)
   }
 
-  /// The same model with plain instructions and no tools, for other parts of PS (PS 1.65 voice capture splits spoken words
-  /// into tasks, VoiceCapture.swift). Off the main thread only; throws like `complete`.
+  /// One question with plain instructions and no tools (also Master 1.65 voice capture, which splits spoken words into tasks,
+  /// VoiceCapture.swift, and the email check, MailKind.swift). Off the main thread only; throws like `complete`.
   static func respond(instructions: String, prompt: String, cancel: AssistCancel) throws -> String {
     if let why = whyNot() { throw AssistFailure.unavailable(why) }
     #if canImport(FoundationModels)
@@ -303,7 +253,7 @@ final class AssistService {
     sendOffer()
   }
 
-  /// PS 1.87, the island's Connect: which of Claude and Codex are signed in on this Mac, checked first, once per click (never
+  /// Master 1.87, the island's Connect: which of Claude and Codex are signed in on this Mac, checked first, once per click (never
   /// polled). Both checks run side by side off the main thread, each with its own 5 s cap; only the providers come back.
   func checkLogins(each: @escaping (AssistPick) -> Void = { _ in }, _ done: @escaping ([AssistPick]) -> Void) {
     guard !test else { DispatchQueue.main.async { done([]) }; return }
@@ -316,13 +266,13 @@ final class AssistService {
         DispatchQueue.global(qos: .userInitiated).async { [self] in
           if AssistCLI.hasLogin(p, exec: proc) {
             lock.lock(); found.append(p); lock.unlock()
-            DispatchQueue.main.async { each(p) }   // PS 1.88: told at once, not only once the slower check ends
+            DispatchQueue.main.async { each(p) }   // Master 1.88: told at once, not only once the slower check ends
           }
           group.leave()
         }
       }
       group.wait()
-      psLog("PS link: sign ins checked (\(found.count) found)")
+      masterLog("Master link: sign ins checked (\(found.count) found)")
       DispatchQueue.main.async { done(found) }
     }
   }
@@ -346,13 +296,12 @@ final class AssistService {
     }
   }
 
-  /// From main.swift's message switch. True when the message was the assistant's.
+  /// From main.swift's message switch. True when the message was for this service.
   @discardableResult func handle(_ type: String, _ msg: [String: Any], from web: WKWebView?) -> Bool {
     guard type.hasPrefix("assist:") else { return false }
     if let web, !pages.contains(where: { $0.web === web }) { pages.append(WeakWeb(web: web)) }
     pages.removeAll { $0.web == nil }
     switch type {
-    case "assist:ask": ask(msg)
     case "assist:meeting": meeting(msg)
     case "assist:cancel":
       if let id = msg["id"] as? String { lock.lock(); let c = running.removeValue(forKey: id); lock.unlock(); c?.cancel() }
@@ -368,16 +317,15 @@ final class AssistService {
     case "assist:test":
       if let p = (msg["pick"] as? String).flatMap(AssistPick.init) { runTest(p) } else { sendStatus() }
     case "assist:key:remove":
-      if let p = (msg["pick"] as? String).flatMap(AssistPick.init), p != .apple, !test { keys.remove(p); psLog("PS assistant: key removed (\(p.rawValue))") }
+      if let p = (msg["pick"] as? String).flatMap(AssistPick.init), p != .apple, !test { keys.remove(p); masterLog("Master link: key removed (\(p.rawValue))") }
       sendStatus()
-    case "assist:island":
-      AssistIsland.shared.fromPage(msg)
+    case "assist:ask", "assist:island": break   // the Settings assistant is gone: an older page's bot is ignored quietly
     default: return false
     }
     return true
   }
 
-  // MARK: ask
+  // MARK: the providers
 
   private func providers(for p: AssistPick) -> AssistProvider {
     let settings = profile(p)
@@ -392,34 +340,10 @@ final class AssistService {
     }
   }
   private static func scratch() -> (path: String, read: () -> Data?, cleanup: () -> Void) {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ps-assist-out-" + UUID().uuidString)
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("master-assist-out-" + UUID().uuidString)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     let f = dir.appendingPathComponent("answer.txt")
     return (f.path, { try? Data(contentsOf: f) }, { try? FileManager.default.removeItem(at: dir) })
-  }
-
-  private func ask(_ msg: [String: Any]) {
-    guard let r = AssistCore.parseAsk(msg) else {
-      if let id = msg["id"] as? String { send(AssistCore.errorJSON(id: id, line: AssistWords.noReply)) }
-      return
-    }
-    if test { send(AssistCore.answerJSON(id: r.id, AssistCore.simpleOutcome(note: nil))); return }
-    let cancel = AssistCancel()
-    lock.lock(); let old = running.updateValue(cancel, forKey: r.id); lock.unlock()
-    old?.cancel()
-    let p = pick
-    let backup: AssistPick = backupEnabled && p != .apple ? (p == .claude ? .chatgpt : .claude) : p
-    var provs: [AssistPick: AssistProvider] = [.apple: AssistAppleProvider()]
-    if p != .apple { provs[p] = providers(for: p) }
-    if backup != p { provs[backup] = providers(for: backup) }
-    psLog("PS assistant: ask via \(p.rawValue) (\(r.settings.count) settings)")   // never the person's words
-    AssistRunner(timeout: backup == p ? nil : 34).run(r, pick: p, backup: backup, providers: provs, cancel: cancel) { [weak self] out in
-      guard let self else { return }
-      self.lock.lock(); let mine = self.running[r.id] === cancel; if mine { self.running[r.id] = nil }; self.lock.unlock()
-      guard mine else { return }
-      psLog("PS assistant: answered via \(out.via.rawValue)")
-      self.send(AssistCore.answerJSON(id: r.id, out))
-    }
   }
 
   /// The browser sends only local-time candidate labels, never a recording, meeting title, guest or URL.
@@ -436,7 +360,7 @@ final class AssistService {
     Only return a JSON object with one integer field called slot.
     \(candidates)
     """
-    let r = AssistRequest(id: id, text: "", settings: [])
+    let r = AssistRequest(id: id)
     let cancel = AssistCancel()
     lock.lock(); let old = running.updateValue(cancel, forKey: id); lock.unlock()
     old?.cancel()
@@ -490,13 +414,13 @@ final class AssistService {
       send(status)
     }
   }
-  /// Test: one tiny made up question through the provider (a few words of the person's own account for Claude or ChatGPT).
+  /// Test: one tiny fixed question through the provider (nothing of the person's is in it).
   private func runTest(_ p: AssistPick) {
     guard !test else { sendStatus(); return }
-    let r = AssistRequest(id: "test", text: "turn the test setting on", settings: [AssistSetting(id: "test", group: "Test", name: "Test setting", line: "Only for checking that the assistant works.", words: ["test"], allowed: ["true", "false"], can: .toggle)])
     let cancel = AssistCancel()
     let prov = providers(for: p)
-    AssistRunner.attempt(prov, r, timeout: prov.budget, cancel: cancel) { [weak self] res in
+    AssistRunner.attempt(prov, AssistRequest(id: "test"), prompt: "This is a connection check. Reply with exactly {\"ok\":true}", timeout: prov.budget, cancel: cancel,
+                         decode: { AssistCore.firstJSONObject($0)?["ok"] as? Bool }) { [weak self] res in
       guard let self else { return }
       var line = AssistWords.testOK, ok = true
       if case .failure(let f) = res {
@@ -508,14 +432,14 @@ final class AssistService {
         }
       }
       self.lock.lock(); self.lastTest = (p, ok, line); self.lock.unlock()
-      psLog("PS assistant: test \(p.rawValue) \(ok ? "ok" : "failed")")
+      masterLog("Master link: test \(p.rawValue) \(ok ? "ok" : "failed")")
       self.sendStatus()
     }
   }
 
   // MARK: to the page
 
-  /// Anything for the page ("assist:answer", "assist:status", "assist:error", "assist:typed", "assist:action", "assist:closed"); main thread hop inside.
+  /// Anything for the page ("assist:status", "assist:offer", "assist:meetingResult"); main thread hop inside.
   func send(_ m: [String: Any]) {
     guard let d = try? JSONSerialization.data(withJSONObject: m), var s = String(data: d, encoding: .utf8) else { return }
     s = s.replacingOccurrences(of: "\u{2028}", with: "\\u2028").replacingOccurrences(of: "\u{2029}", with: "\\u2029")
@@ -526,7 +450,7 @@ final class AssistService {
     }
   }
 
-  // MARK: PS 1.89 mail kind (MailKind.swift)
+  // MARK: Master 1.89 mail kind (MailKind.swift)
 
   /// The person's connected Claude or Codex, for the mail check: locked down, with no tools of any kind (review H1,
   /// MailKindCore.swift MailKindCloud): Claude's own command with every tool, MCP server and personal setup taken away, or

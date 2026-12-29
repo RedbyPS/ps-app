@@ -7,7 +7,7 @@
 //    a new code every minute, stop deletes the open offer, nothing is sent without keys;
 //  - what crosses to the Tab list is only the public view, checked again there (a bad view is "off");
 //  - the Tab list's requests are checked, and a Tab list that stops pinging stops the pairing;
-//  - the wiring: the card asks the main window in the Tab list, ps.ts runs it and mirrors it, the phone layout and the
+//  - the wiring: the card asks the main window in the Tab list, master.ts runs it and mirrors it, the phone layout and the
 //    phone records poke so the live edit sync starts at once, and the calm note is on both linking screens.
 import * as P from "../src/core/phonepair.ts";
 import { PairEngine, PairLeases, PAIR_LEASE_MS, PAIR_PING_MS, LINK_WAIT_NOTE, cleanPairOp, cleanPairView, type PairDeps } from "../src/core/pairengine.ts";
@@ -180,12 +180,12 @@ await ok("the Tab list's requests are checked, and a Tab list that stops pinging
   assert.ok(PAIR_LEASE_MS > PAIR_PING_MS * 3);
 });
 
-await ok("wiring: the card asks the main window from the Tab list, ps.ts runs and mirrors it", () => {
+await ok("wiring: the card asks the main window from the Tab list, master.ts runs and mirrors it", () => {
   const hook = read("src/views/LinkPair.tsx");
-  assert.match(hook, /PS && psInOverlay\(\)/);
+  assert.match(hook, /MASTER_MAC && masterInOverlay\(\)/);
   assert.match(hook, /pairOp: \{ op, who: who\.current \}/);
   assert.doesNotMatch(hook, /from\("ps_link_offers"\)/, "the hook no longer talks to the relay itself");
-  const ps = read("src/ps.ts");
+  const ps = read("src/master.ts");
   assert.match(ps, /cleanPairOp\(patch\.pairOp\); if \(o\) runPairOp\(o\)/);
   assert.match(ps, /setPairMirror\(st\.unlocked \? st\.pair : null\)/);
   assert.match(ps, /const pair = unlocked \? pairForMirror\(\) : null;/);
@@ -196,7 +196,7 @@ await ok("wiring: the card asks the main window from the Tab list, ps.ts runs an
   const card = read("src/views/PhoneLink.tsx");
   assert.match(card, /usePhonePairing\(can\)/, "the offer is made as the card opens, on either tab");
   assert.match(card, /useState<"install" \| "link">\("link"\)/, "GrapheneOS opens on the code, not on Install");
-  assert.match(card, /Already signed in on the phone\? Just open Vogel there/);
+  assert.match(card, /Already signed in on the phone\? Just open Master there/);
 });
 
 await ok("live: the phone layout and phone records poke, phones and the Mac's main window listen from unlock", () => {

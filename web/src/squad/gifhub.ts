@@ -1,4 +1,4 @@
-// G Squad GIFs (PS 1.63): the only code that talks to the hub's `gif` function (its own function next to `squad` and `chat`).
+// G Squad GIFs (Master 1.63): the only code that talks to the hub's `gif` function (its own function next to `squad` and `chat`).
 // Signed exactly like the chat (core/squadcrypto.ts signRequest, the member's own key). The hub holds the GIPHY key; this
 // side never sees it. Returns only the picker's list, every address checked again here (chatgif.ts) before it is used.
 import { signRequest } from "../core/squadcrypto.ts";

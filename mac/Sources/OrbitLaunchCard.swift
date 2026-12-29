@@ -26,17 +26,17 @@ final class OrbitLaunchCard {
     let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     let ok = IslandCheckIn.shared.open(kind: .launch, card: OrbLaunchCardView.size, calm: calm, standIn: true, content: AnyView(view),
                                        esc: { [weak self] in self?.close(sound: true) }, double: {})
-    guard ok else { psLog("PS orb: the Unable to launch card could not open (another card is out)"); return }
+    guard ok else { masterLog("Master orb: the Unable to launch card could not open (another card is out)"); return }
     card = c
     startMonitors()
-    psLog("PS orb: Unable to launch card out (\(c.failure.log))")
+    masterLog("Master orb: Unable to launch card out (\(c.failure.log))")
   }
   /// Back into the island with the bounce (`sound`: the person dismissed it).
   func close(sound: Bool, then: (() -> Void)? = nil) {
     guard card != nil else { then?(); return }
     card = nil
     stopMonitors()
-    if IslandCheckIn.shared.isOpen && IslandCheckIn.shared.kind == .launch { IslandCheckIn.shared.close(sound: false, then: then) } else { then?() }   // PS 1.89: the orb's card closes silently
+    if IslandCheckIn.shared.isOpen && IslandCheckIn.shared.kind == .launch { IslandCheckIn.shared.close(sound: false, then: then) } else { then?() }   // Master 1.89: the orb's card closes silently
   }
   /// 1Password or Signal came to the front: the stage hides itself at once (IslandCheckIn); this forgets the card.
   func protectedChanged() { if Protected.front, card != nil { card = nil; stopMonitors() } }

@@ -1,4 +1,4 @@
-// Screen recorder, the page's part of the island moments (PS 1.60, pull request 12b). Pure: no React, no DOM, no bridge.
+// Screen recorder, the page's part of the island moments (Master 1.60, pull request 12b). Pure: no React, no DOM, no bridge.
 // The Mac decides the rest (ps-mac ScreenRecIslandCore.swift, tested in mac/tests/screenrec-island-test.sh): the meeting found rule
 // with an app window and the mic, the order of the questions, the cards, private mode hiding every sign, the performance watch.
 // What the page knows and the Mac does not is the Meetings panel, and who still counts as "not answered" for the feature intro.
@@ -30,7 +30,7 @@ export function meetingMessage(a: { st: Pick<ScreenRecState, "enabled" | "featur
   return { type: "screenrec", op: "meeting", name: m?.name ?? null, key: m?.key ?? null, privateAsk: a.privateAskPending, attendees: m?.attendees ?? [] };
 }
 
-/** The feature intro "Screen recording now in PS" is for people who said No or have not answered yet. Yes means they know (done, never
+/** The feature intro "Screen recording now in Master" is for people who said No or have not answered yet. Yes means they know (done, never
  *  again). Not the Mac, or the Mac's state not here yet: unknown (waits, never guesses). The feature switched off in this build: unknown too. */
 export function introAudience(a: { mac: boolean; st: Pick<ScreenRecState, "enabled" | "featureOn"> | null }): "done" | "open" | "unknown" {
   if (!a.mac) return "done";
@@ -41,8 +41,8 @@ export function introAudience(a: { mac: boolean; st: Pick<ScreenRecState, "enabl
 
 /** The island part and the Mac's cards, in the words the page also shows (the no-dash test reads this). */
 export const SR_INTRO = {
-  headline: "Screen recording now in Vogel",
-  ask: "Did you know Vogel can record your sales calls and client calls?",
+  headline: "Screen recording now in Master",
+  ask: "Did you know Master can record your sales calls and client calls?",
   steps: [
     "A Record button shows below your email panel once you switch it on.",
     "When a meeting starts, the island asks if you want to record it.",

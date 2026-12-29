@@ -25,7 +25,7 @@ ok("the mobile app takes the phone's linked project; nothing else does", () => {
   assert.equal(p.setupCode, null, "never a setup code on the phone");
   assert.equal(chooseProject("production", { url: FRIEND, key: PUB, setupCode: "A".repeat(24) }, RED_PROJECT_URL, RED_KEY, true).setupCode, null);
   assert.equal(chooseProject("production", { url: FRIEND, key: PUB }, RED_PROJECT_URL, RED_KEY).url, RED_PROJECT_URL, "the website: the developer's, whatever is set");
-  assert.equal(chooseProject("gos", { url: FRIEND, key: PUB }, RED_PROJECT_URL, RED_KEY, true).url, RED_PROJECT_URL, "PS GOS never");
+  assert.equal(chooseProject("gos", { url: FRIEND, key: PUB }, RED_PROJECT_URL, RED_KEY, true).url, RED_PROJECT_URL, "Master GOS never");
   assert.equal(chooseProject("production", { url: "https://evil.example.com", key: PUB }, RED_PROJECT_URL, RED_KEY, true).url, RED_PROJECT_URL, "a bad link: the build's own");
   assert.equal(chooseProject("production", { url: FRIEND, key: PUB, schema: "ps" }, RED_PROJECT_URL, RED_KEY, true).schema, "ps");
 });
@@ -141,7 +141,7 @@ ok("load order: the page's first import is boot, and nothing it imports up front
 ok("one build with the website: the mobile page is an input of the website build only", () => {
   const vc = read("vite.config.ts");
   // V1.44: the Mac build keeps one file (inlineDynamicImports); the website splits its own pages (src/pages.ts).
-  // PS 1.80: the phone build splits too, from index.html alone (the mobile page is never in the APK).
+  // Master 1.80: the phone build splits too, from index.html alone (the mobile page is never in the APK).
   assert.match(vc, /mode === "ps" \? \{ rollupOptions: \{ output: \{ inlineDynamicImports: true \} \} \} : mode === "gos" \? \{\} : \{ rollupOptions: \{ input: \{ main: "index\.html", mobile: "todolist-mobile\/index\.html" \} \} \}/);
   const html = read("todolist-mobile/index.html");
   assert.match(html, /<script type="module" src="\/src\/mobile\/main\.tsx"><\/script>/);
@@ -174,31 +174,31 @@ ok("the service worker never touches other sites (Supabase) and keeps only this 
   assert.ok(!/supabase/i.test(sw.replace(/\/\/.*$/gm, "")), "no API traffic in the cache");
 });
 
-ok("manifest and icons: Vogel, standalone, scoped to /todolist-mobile/, real PNGs of the right sizes", () => {
+ok("manifest and icons: Master, standalone, scoped to /todolist-mobile/, real PNGs of the right sizes", () => {
   const m = JSON.parse(read("todolist-mobile/static/manifest.webmanifest"));
-  assert.equal(m.name, "Vogel"); assert.equal(m.short_name, "Vogel"); assert.equal(m.display, "standalone");
+  assert.equal(m.name, "Master"); assert.equal(m.short_name, "Master"); assert.equal(m.display, "standalone");
   assert.equal(m.start_url, "/todolist-mobile/"); assert.equal(m.scope, "/todolist-mobile/"); assert.equal(m.id, "/todolist-mobile/");
   assert.ok(m.icons.some((i: { purpose: string }) => i.purpose === "maskable"));
   const size = (f: string) => { const b = readFileSync(new URL(`../todolist-mobile/static/${f}`, import.meta.url)); assert.equal(b.toString("latin1", 1, 4), "PNG", f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
   for (const i of m.icons as { src: string; sizes: string }[]) assert.deepEqual(size(i.src.replace("/todolist-mobile/", "")).join("x"), i.sizes);
-  assert.deepEqual(size("icon-vogel-180.png"), [180, 180]);
+  assert.deepEqual(size("icon-master-180.png"), [180, 180]);
   assert.deepEqual(size("icon-cake-180.png"), [180, 180]);   // 1.91: the Cake files are kept
-  // PS 1.72: the Cake icon under new names (no cache keeps the old picture), the old files gone
+  // Master 1.72: the Cake icon under new names (no cache keeps the old picture), the old files gone
   for (const old of ["apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]) assert.ok(!existsSync(new URL(`../todolist-mobile/static/${old}`, import.meta.url)), old);
-  assert.match(read("src/core/appname.ts"), /export const MOBILE_APP_NAME = "Vogel";/);
+  assert.match(read("src/core/appname.ts"), /export const MOBILE_APP_NAME = "Master";/);
 });
 
-ok("the phone home is PS GOS's, with the same Settings and no fingerprint", () => {
+ok("the phone home is Master GOS's, with the same Settings and no fingerprint", () => {
   const l = read("src/gos/GosLayer.tsx");
   // V1.47: the gear opens Settings (views/SettingsScreen.tsx) on both phones; the web app's rows are the "mweb" ones.
   assert.match(l, /openSettings\(group \?\? "list", \{ owner: "tab", home: !group \}\)/);
   assert.match(l, /MWEB \? <MobileLockExtras \/> : <FingerprintCard/);
   const b = read("src/gos/bridge.ts");
   assert.match(b, /export const MWEB = !GOS && \(globalThis as \{ __psMobile\?: unknown \}\)\.__psMobile === true;/);
-  assert.match(b, /if \(!MWEB\) \{ gosPost\(\{ type: "haptic", kind \}\); return; \}/, "PS GOS haptics unchanged");
+  assert.match(b, /if \(!MWEB\) \{ gosPost\(\{ type: "haptic", kind \}\); return; \}/, "Master GOS haptics unchanged");
 });
 
-ok("the Vault tab's header says Vogel for everyone but the developer (his account keeps the website's)", () => {
+ok("the Vault tab's header says Master for everyone but the developer (his account keeps the website's)", () => {
   const app = read("src/App.tsx");
   assert.match(app, /\{MWEB && !red\s*\? <a className="brand psm-brand" href="#\/today"><AppMark size=\{28\} \/> \{MOBILE_APP_NAME\}<\/a>\s*: <a className="brand" href="#\/today"><Logo \/> Cincee <small>VAULT<\/small><\/a>\}/);
   assert.match(app, /const red = isRedAccount\(s\);/);
@@ -216,10 +216,10 @@ ok("every switch the mobile app has is a row of its Settings (public features ne
 
 ok("the sign in on the phone: unlock and recovery key only (no setup, client links or demo)", () => {
   const lk = read("src/views/Lock.tsx");
-  const m = lk.slice(lk.indexOf("if (MWEB) {"), lk.indexOf("if (PS) {"));
+  const m = lk.slice(lk.indexOf("if (MWEB) {"), lk.indexOf("if (MASTER_MAC) {"));
   assert.ok(m.length > 200);
   assert.ok(m.includes("onSubmit={submit}"), "the same unlock and recovery as everywhere");
-  for (const no of ["Set up", "demo", "clientLink", "/join", "ownerSetup", "PsCreateAccount"]) assert.ok(!m.includes(no), no);
+  for (const no of ["Set up", "demo", "clientLink", "/join", "ownerSetup", "MasterCreateAccount"]) assert.ok(!m.includes(no), no);
 });
 
 console.log(`\n${n} G Squad mobile web app checks passed`);

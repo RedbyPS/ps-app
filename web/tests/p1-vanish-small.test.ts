@@ -106,7 +106,7 @@ ok("Add task Undo: takes back only a task still as it was added (not one made P1
   const v = read("src/views/TaskMap.tsx");
   assert.ok(/pushUndoAction\(`add:\$\{x\}`, `Added \$\{v\}`, \(\) => \{\s*const now = savedTodo\(x\);\s*if \(now && \(!!now\.p1 !== p1At \|\| now\.title !== v \|\| !!now\.done\)\) return;\s*void taskMapActions\.remove\(x\);/.test(v));
 });
-// PS 1.92: a repeating task keeps any priority number (tests/repeat-priority-v192.test.ts), so it keeps the one it had.
+// Master 1.92: a repeating task keeps any priority number (tests/repeat-priority-v192.test.ts), so it keeps the one it had.
 ok("CRM Tasks column: 'Make it an Every day task too' keeps its priority, like the editor's copy", () => {
   const v = read("src/clients/Tasks.tsx");
   assert.ok(!v.includes("onMakeDaily={() => void editClientTodo(remTask, { ...repeatPatch(ALL_WEEKDAYS, day), priority: null"));

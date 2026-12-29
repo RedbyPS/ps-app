@@ -1,18 +1,18 @@
-// Progress check-ins and task timers on the Dynamic Island (PS 1.77, the developer, 23 Nov 2026).
+// Progress check-ins and task timers on the Dynamic Island (Master 1.77, the developer, 23 Nov 2026).
 //
 // What it does:
 //  - Check-ins: while a task is being worked on, every 30 minutes (Settings, and per task) the island "buzzes": it shakes,
 //    comes to the middle of the screen, opens into a card ("You've been working on this for 30 minutes") and goes back to its
 //    spot. Reduce Motion fades the card in at the same destination. Esc closes it at once.
-//    PS 1.87 (the developer, 9 Dec 2026): the island itself morphs into a centred card (no separate black box), the card names the task
+//    Master 1.87 (the developer, 9 Dec 2026): the island itself morphs into a centred card (no separate black box), the card names the task
 //    ("You've been working on <task> for 30 minutes") with Last time, Quickest and Average under it when the task has earlier
 //    times (core/checkin.ts), and Escape or a double click anywhere sends it back into the island with a bounce and a soft sound
 //    (ps-mac IslandCheckIn.swift). Coming out stays silent.
 //  - Timers: a task with a set or learned expected time gets a countdown from the time spent clock.
-//  - Check-ins are on by default. The first card asks "Keep check-ins on?" with Yes and No (PS 1.80, the developer 1 Dec 2026). The answer
+//  - Check-ins are on by default. The first card asks "Keep check-ins on?" with Yes and No (Master 1.80, the developer 1 Dec 2026). The answer
 //    is remembered; closing the card without answering keeps them on. A saved choice wins.
-//  - PS 1.80: each check-in names the total time on the task at that step, "30 minutes", "1 hour", "1 hour 30 minutes", even when
-//    it shows a little late. PS 1.80 (the developer, 1 Dec 2026): check-ins and the island's timer stay on in Do Not Disturb; under DND they
+//  - Master 1.80: each check-in names the total time on the task at that step, "30 minutes", "1 hour", "1 hour 30 minutes", even when
+//    it shows a little late. Master 1.80 (the developer, 1 Dec 2026): check-ins and the island's timer stay on in Do Not Disturb; under DND they
 //    come calmly (no shake, no flight, no sound). The only automatic holds are a meeting on now and private mode. Do Not Disturb
 //    holds them only when the person switched "Hold island check-ins" on in the Do Not Disturb settings (settings.islandClock.dndHold,
 //    core/islandclock.ts, views/DndSettings.tsx). The lock and 1Password or Signal in front still hold them, as before.
@@ -75,7 +75,7 @@ export function everyFor(p: ProgressPrefs, t: Pick<Todo, "checkEvery"> | null | 
   const own = cleanCheckEvery(t?.checkEvery);
   return own ?? p.every;
 }
-/** The expected time that gets a timer: one the person picked or typed, or (PS 1.77, the developer 23 Nov 2026) one PS learned from
+/** The expected time that gets a timer: one the person picked or typed, or (Master 1.77, the developer 23 Nov 2026) one Master learned from
  *  at least 5 clean real finishes (estBy "past", core/timeest.ts learnFrom), which counts as the task's expected time. 0: none. */
 export function timerMin(t: Pick<Todo, "est" | "estBy"> | null | undefined): number {
   if (!t || t.estBy === "off") return 0;
@@ -84,7 +84,7 @@ export function timerMin(t: Pick<Todo, "est" | "estBy"> | null | undefined): num
 
 // ---------- the words (every one waits for the developer's approval; no em or en dashes) ----------
 /** {t} is a length of time ("30 minutes", "1 hour 5 minutes"); the Mac fills it in the same way (IslandProgressCore.swift).
- *  PS 1.87 (the developer, 9 Dec 2026: "The card says the user has been working on <task name> for <time>"): {task} is the task's name. */
+ *  Master 1.87 (the developer, 9 Dec 2026: "The card says the user has been working on <task name> for <time>"): {task} is the task's name. */
 export const PROGRESS_WORDS = {
   working: "You've been working on {task} for {t}",
   left: "{t} left",
@@ -94,7 +94,7 @@ export const PROGRESS_WORDS = {
   turnOn: "Yes",
   notNow: "No",
   askNote: "You can change this any time in Settings, Dynamic Island.",
-  // PS 1.87: the history lines under it (core/checkin.ts), each only with data.
+  // Master 1.87: the history lines under it (core/checkin.ts), each only with data.
   last: TIMES_WORDS.last,
   quick: TIMES_WORDS.quick,
   avg: TIMES_WORDS.avg,
@@ -131,11 +131,11 @@ export interface ProgressIsland {
   ask: boolean;
   /** Do Not Disturb holds the check-ins (only with "Hold island check-ins" on): the timer still shows, nothing buzzes. */
   quiet: boolean;
-  /** PS 1.80: check-ins come through Do Not Disturb (calmly), the default. The Mac then skips its own DND check. */
+  /** Master 1.80: check-ins come through Do Not Disturb (calmly), the default. The Mac then skips its own DND check. */
   through: boolean;
-  /** PS 1.80: private mode is on (settings.privateMode): no check-in shows until it is off. */
+  /** Master 1.80: private mode is on (settings.privateMode): no check-in shows until it is off. */
   priv: boolean;
-  /** PS 1.87: how long this task took before (core/checkin.ts), minutes; null without any finish. */
+  /** Master 1.87: how long this task took before (core/checkin.ts), minutes; null without any finish. */
   hist: TaskTimes | null;
   words: typeof PROGRESS_WORDS;
 }
@@ -155,11 +155,11 @@ export interface ProgressInput {
   now: number;
   /** Do Not Disturb mutes the island pop now. */
   quiet: boolean;
-  /** PS 1.80: "Hold island check-ins" in the Do Not Disturb settings (settings.islandClock.dndHold). Off by default. */
+  /** Master 1.80: "Hold island check-ins" in the Do Not Disturb settings (settings.islandClock.dndHold). Off by default. */
   dndHold?: boolean;
-  /** PS 1.80: private mode (settings.privateMode). */
+  /** Master 1.80: private mode (settings.privateMode). */
   privateMode?: boolean;
-  /** PS 1.87: the task's earlier times (core/checkin.ts taskTimes), or null. */
+  /** Master 1.87: the task's earlier times (core/checkin.ts taskTimes), or null. */
   hist?: TaskTimes | null;
 }
 /** Where the task's time counts from: the recorded Time spent clock while it runs, else the active task's local clock. null: no
@@ -187,9 +187,9 @@ export function progressIsland(i: ProgressInput): ProgressIsland | null {
     hist: i.hist && i.hist.n > 0 ? i.hist : null, words: PROGRESS_WORDS };
 }
 
-/** Check-in clocks only, scoped to the open vault. No work history is written. PS 1.80: `keep` (the main window's sessionStorage,
- *  src/island.ts) holds them over a page reload in the same PS run, so a reload never starts the count again; it holds only task ids
- *  and times, is gone when PS quits, and is cleared on sign out or a different account. */
+/** Check-in clocks only, scoped to the open vault. No work history is written. Master 1.80: `keep` (the main window's sessionStorage,
+ *  src/island.ts) holds them over a page reload in the same Master run, so a reload never starts the count again; it holds only task ids
+ *  and times, is gone when Master quits, and is cleared on sign out or a different account. */
 export interface ClockKeep { load(): unknown; save(v: unknown): void }
 export function localProgressClock(keep?: ClockKeep) {
   const starts = new Map<string, number>();
@@ -249,7 +249,7 @@ export function buzzDue(p: ProgressIsland, now: number, done: ReadonlySet<string
   }
   if (!keys.length) return null;
   const leftMs = p.est > 0 ? p.est * 60_000 - el : null;
-  // PS 1.80: the total at this step (30 minutes, 1 hour, 1 hour 30 minutes), not the moment it got through.
+  // Master 1.80: the total at this step (30 minutes, 1 hour, 1 hour 30 minutes), not the moment it got through.
   const minutes = up ? p.est : p.every > 0 ? Math.floor(el / (p.every * 60_000)) * p.every : Math.floor(el / 60_000);
   if (!p.on) return p.ask ? { kind: "offer", keys, minutes, leftMs } : null;
   return { kind: up ? "up" : "check", keys, minutes, leftMs };
@@ -260,7 +260,7 @@ export interface BuzzBlock {
   islandOff: boolean;      // the island is switched off (Settings, Dynamic Island, Off)
   away: boolean;           // "Disappear for 30 minutes" or "for this meeting", or hidden with its grab line
   meeting: boolean;        // a meeting is on now (a real one: people or a call link)
-  priv: boolean;           // PS 1.80: private mode is on
+  priv: boolean;           // Master 1.80: private mode is on
   hidden: boolean;         // not on screen: over a full screen app where it does not show, or behind a protected app
   takeover: boolean;       // a Pomodoro break, a stand-up or another island moment holds the island
   busy: boolean;           // another card is out of the island (the shared queue)

@@ -1,6 +1,6 @@
 // The words of the "what is new" walkthroughs (core/walkthrough.ts, views/Walkthrough.tsx). Every word here is shown to
 // other people, so the developer approves them before a release (~/Projects/ps-handover-notes/v158-tips.md lists them all).
-// Plain words, no em or en dashes (tests/walkthrough.test.ts checks). {app} is the person's own app name ("PS app").
+// Plain words, no em or en dashes (tests/walkthrough.test.ts checks). {app} is the person's own app name ("Master app").
 //
 // Where a 1.58 feature was still being built when these were written, the names below follow the developer's own words and the
 // build chats' notes at that time. Change a word here only; nothing else holds walkthrough words.

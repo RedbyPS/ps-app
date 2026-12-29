@@ -1,13 +1,13 @@
 // The developer's own background videos for the Tab list (the developer, 20 Oct 2026; from his vault since 27 Oct 2026;
 // from his Drive folder again, automatically, since 4 Nov 2026).
-// PS is handed to other people too, so no video and no folder of the developer's is in the app. His videos
+// Master is handed to other people too, so no video and no folder of the developer's is in the app. His videos
 // live encrypted in his vault (settings.bgVault, pieces as vault blobs, the same as on his phone:
 // web src/core/bgvault.ts). After he unlocks, the main window downloads each one ONCE and
-// hands the pieces here (bg:put); they land in PS's own Application Support folder and the Tab list
-// plays them from PS's own local address (ps://app/client/bg/<id>.mp4). A video taken out of the
+// hands the pieces here (bg:put); they land in Master's own Application Support folder and the Tab list
+// plays them from Master's own local address (ps://app/client/bg/<id>.mp4). A video taken out of the
 // vault goes away here too (bg:list).
 //
-// The Drive folder (4 Nov 2026, the developer: "after every 12 hours the PS app refreshes this folder, and any
+// The Drive folder (4 Nov 2026, the developer: "after every 12 hours the Master app refreshes this folder, and any
 // background videos in it get linked automatically and transferred to every device"). Only on a Mac
 // whose own defaults name the folder (`defaults write com.cincee.ps bg.folder <path>`), so the path
 // is never in the app, and only while the developer is the one signed in (Owner.red):
@@ -33,7 +33,7 @@ final class Backgrounds {
   static let shared = Backgrounds()
   /// Hands the list to the Tab list page (main thread): [{id, name}].
   var deliver: ((String) -> Void)?
-  private let q = DispatchQueue(label: "PS backgrounds", qos: .utility)
+  private let q = DispatchQueue(label: "Master backgrounds", qos: .utility)
   private var timer: DispatchSourceTimer?
   private(set) var list: [[String: String]] = []
   private var lastJSON = ""
@@ -83,7 +83,7 @@ final class Backgrounds {
   }
   /// Every 2 minutes: the cheap look, and the full check when 12 hours have passed since the last one.
   private func tick() {
-    if !test && LowPower.shared.asleep("backgrounds") { return }   // PS 1.65 Low power mode: no folder look while asleep
+    if !test && LowPower.shared.asleep("backgrounds") { return }   // Master 1.65 Low power mode: no folder look while asleep
     let last = pref("bg.lastFull") as? Double ?? 0
     scan(full: haveAsked && Date().timeIntervalSince1970 - last >= Backgrounds.fullEvery)
   }
@@ -190,7 +190,7 @@ final class Backgrounds {
     DispatchQueue.main.async {
       for code in gone { Toast.shared.hideCard("bg:\(code)") }
       for (code, p) in fresh.sorted(by: { $0.key < $1.key }) {
-        psLog("PS backgrounds: problem \(code)")
+        masterLog("Master backgrounds: problem \(code)")
         Toast.shared.showCard(["id": "bg:\(code)", "title": Backgrounds.title(code), "body": p.text, "sticky": true,
                                "actions": [["id": "copy", "label": "Copy error code"], ["id": "dismiss", "label": "Dismiss"]]])
       }
@@ -214,7 +214,7 @@ final class Backgrounds {
       if action == "copy" {
         let text = report(p)
         if test { lastCopied = text } else { DispatchQueue.main.async { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string) } }
-        psLog("PS backgrounds: error code \(code) copied")
+        masterLog("Master backgrounds: error code \(code) copied")
       }
       var dismissed = pref("bg.dismissed") as? [String: String] ?? [:]
       dismissed[code] = "\(code)|\(p.subject)"
@@ -230,8 +230,8 @@ final class Backgrounds {
     let m = metas()
     let inVault = m.values.filter { $0["vault"] as? Bool == true }.count
     return """
-    PS error code \(p.code)
-    Device: Mac, PS \(build)
+    Master error code \(p.code)
+    Device: Mac, Master \(build)
     When: \(Backgrounds.stamp.string(from: Date()))
     Problem: \(p.detail)
     Drive folder: \(folder == nil ? "not set on this Mac" : "set"), last read \(good), \(lastCount) video\(lastCount == 1 ? "" : "s") in it
@@ -260,7 +260,7 @@ final class Backgrounds {
       case .missing(let parent):
         folderMiss += 1
         if parent && folderMiss >= 2 {
-          setProblem("BG-FOLDER-GONE", Problem(code: "BG-FOLDER-GONE", subject: "", text: "Vogel cannot find your Backgrounds folder in Google Drive. Your videos keep playing from this Mac.",
+          setProblem("BG-FOLDER-GONE", Problem(code: "BG-FOLDER-GONE", subject: "", text: "Master cannot find your Backgrounds folder in Google Drive. Your videos keep playing from this Mac.",
                                                detail: "the Backgrounds folder is not there (its parent folder is), seen \(folderMiss) times in a row"))
         } else if !parent && longOff {
           setProblem("BG-DRIVE-OFF", Problem(code: "BG-DRIVE-OFF", subject: "", text: "Google Drive looks signed out or offline on this Mac, so new videos have not come in for 12 hours. Your videos keep playing.",
@@ -274,14 +274,14 @@ final class Backgrounds {
       case .unreadable(let why):
         folderMiss += 1
         if folderMiss >= 2 {
-          setProblem("BG-FOLDER-READ", Problem(code: "BG-FOLDER-READ", subject: why, text: "Vogel cannot read your Backgrounds folder in Google Drive. Your videos keep playing from this Mac.",
+          setProblem("BG-FOLDER-READ", Problem(code: "BG-FOLDER-READ", subject: why, text: "Master cannot read your Backgrounds folder in Google Drive. Your videos keep playing from this Mac.",
                                                detail: "the folder is there but could not be listed (\(why))"))
         }
       }
     } else {
       for c in ["BG-DRIVE-OFF", "BG-FOLDER-GONE", "BG-FOLDER-READ", "BG-COPY", "BG-TOO-BIG"] { setProblem(c, nil) }
     }
-    if full { for (id, _) in metas() where !playable(file(id)) { psLog("PS backgrounds: a copy does not play, it is made again"); remove(id); changed = true } }
+    if full { for (id, _) in metas() where !playable(file(id)) { masterLog("Master backgrounds: a copy does not play, it is made again"); remove(id); changed = true } }
     publish()
     refreshCards()
     if changed || full { pushHave(check: full) }
@@ -306,19 +306,19 @@ final class Backgrounds {
           if old["big"] as? Bool == true { big = tooBig(e.name, old["size"] as? Int ?? 0) }
           continue
         }
-        // The copy an older PS made of this very video (it is in the vault already): only linked to the folder.
+        // The copy an older Master made of this very video (it is in the vault already): only linked to the folder.
         if old["source"] == nil, old["vault"] as? Bool == true, old["name"] as? String == label {
           old["source"] = e.name; old["sig"] = sig
           writeMeta(id, old); m[id] = old
-          psLog("PS backgrounds: a video in the vault is linked to the Drive folder")
+          masterLog("Master backgrounds: a video in the vault is linked to the Drive folder")
           continue
         }
       }
-      if failed[id] == sig { copyFail = copyFail ?? Problem(code: "BG-COPY", subject: e.name, text: "Vogel could not turn \(label) into a background video. It tries again in 12 hours, or when the file changes.", detail: "making the silent copy of \"\(e.name)\" failed earlier (\(failedWhy[id] ?? "?"))"); continue }
+      if failed[id] == sig { copyFail = copyFail ?? Problem(code: "BG-COPY", subject: e.name, text: "Master could not turn \(label) into a background video. It tries again in 12 hours, or when the file changes.", detail: "making the silent copy of \"\(e.name)\" failed earlier (\(failedWhy[id] ?? "?"))"); continue }
       let wasVault = m[id]?["vault"] as? Bool == true
       guard let size = makeCopy(from: dir.appendingPathComponent(e.name), to: file(id)) else {
         failed[id] = sig
-        copyFail = copyFail ?? Problem(code: "BG-COPY", subject: e.name, text: "Vogel could not turn \(label) into a background video. It tries again in 12 hours, or when the file changes.", detail: "making the silent copy of \"\(e.name)\" failed (\(failedWhy[id] ?? "?"))")
+        copyFail = copyFail ?? Problem(code: "BG-COPY", subject: e.name, text: "Master could not turn \(label) into a background video. It tries again in 12 hours, or when the file changes.", detail: "making the silent copy of \"\(e.name)\" failed (\(failedWhy[id] ?? "?"))")
         continue
       }
       var meta: [String: Any] = ["id": id, "name": label, "source": e.name, "sig": sig, "size": size, "vault": false]
@@ -333,8 +333,8 @@ final class Backgrounds {
       guard let since = missSince[id] else { missSince[id] = now; continue }
       guard now - since >= goneAfter else { continue }
       missSince[id] = nil; changed = true
-      if meta["vault"] as? Bool == true { var g = meta; g["gone"] = true; writeMeta(id, g); psLog("PS backgrounds: a video left the Drive folder, it leaves the vault too") }
-      else { remove(id); psLog("PS backgrounds: a video left the Drive folder") }
+      if meta["vault"] as? Bool == true { var g = meta; g["gone"] = true; writeMeta(id, g); masterLog("Master backgrounds: a video left the Drive folder, it leaves the vault too") }
+      else { remove(id); masterLog("Master backgrounds: a video left the Drive folder") }
     }
     for id in failed.keys where !present.contains(id) { failed[id] = nil }
     setProblem("BG-COPY", copyFail)
@@ -354,14 +354,14 @@ final class Backgrounds {
   // Copy error code (BG-ADD here, BG-UPLOAD or BG-QUOTA from the page).
   var beforePanel: () -> Void = {}               // main.swift: the Tab list steps aside for the Open panel
   private var adding: [String: String] = [:]     // id -> name: added copies on their way to the vault
-  /// The developer's click: PS's Open panel, one mp4, mov or m4v. Main thread; the panel never blocks it.
+  /// The developer's click: Master's Open panel, one mp4, mov or m4v. Main thread; the panel never blocks it.
   func pick() {
     guard Owner.red, !test else { return }
     beforePanel()
     let p = NSOpenPanel()
     p.allowedContentTypes = [.mpeg4Movie, .quickTimeMovie] + [UTType("com.apple.m4v-video")].compactMap { $0 }
     p.allowsMultipleSelection = false; p.canChooseDirectories = false
-    p.prompt = "Add"; p.message = "Pick a video for your background. Vogel makes a silent copy and sends it to your phone and other Mac."
+    p.prompt = "Add"; p.message = "Pick a video for your background. Master makes a silent copy and sends it to your phone and other Mac."
     if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
     p.begin { [weak self] r in if r == .OK, let url = p.url { self?.add(url) } }
   }
@@ -386,18 +386,18 @@ final class Backgrounds {
       } else {
         adding[id] = label
         if haveAsked { addCard("Sending \(label) to your vault", "Encrypted on this Mac first. Your phone and other Mac download it once.", sticky: false) }
-        else { addCard("\(label) is ready on this Mac", "It goes to your phone and other Mac when Vogel is unlocked.", sticky: false) }
+        else { addCard("\(label) is ready on this Mac", "It goes to your phone and other Mac when Master is unlocked.", sticky: false) }
       }
       writeMeta(id, meta)
       made += 1
-      psLog("PS backgrounds: added a video the developer picked (\(size / 1_000_000) MB)")
+      masterLog("Master backgrounds: added a video the developer picked (\(size / 1_000_000) MB)")
       publish(); refreshCards(); pushHave()
       DispatchQueue.main.async { done?(id) }
     }
   }
   private func addFailed(_ name: String, _ why: String) {
     let label = (name as NSString).deletingPathExtension
-    setProblem("BG-ADD", Problem(code: "BG-ADD", subject: name, text: "Vogel could not turn \(label) into a background video. Try another file, or send the error code to Claude.",
+    setProblem("BG-ADD", Problem(code: "BG-ADD", subject: name, text: "Master could not turn \(label) into a background video. Try another file, or send the error code to Claude.",
                                  detail: "making the silent copy of an added video failed (\(why))"))
     DispatchQueue.main.async { Toast.shared.hideCard("bg:adding") }
     refreshCards()
@@ -419,7 +419,7 @@ final class Backgrounds {
     let json = (try? JSONSerialization.data(withJSONObject: seen, options: [.sortedKeys])).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
     if json != lastJSON {
       lastJSON = json
-      psLog("PS backgrounds: \(seen.count) video\(seen.count == 1 ? "" : "s") (\(seen.map { $0["name"] ?? "" }.joined(separator: ", ")))")
+      masterLog("Master backgrounds: \(seen.count) video\(seen.count == 1 ? "" : "s") (\(seen.map { $0["name"] ?? "" }.joined(separator: ", ")))")
       DispatchQueue.main.async { self.deliver?(json) }
     }
   }
@@ -469,15 +469,15 @@ final class Backgrounds {
     guard out.ok else {
       try? FileManager.default.removeItem(at: tmp)
       failedWhy[id] = out.why
-      psLog("PS backgrounds: could not copy a video (\(out.why))")
+      masterLog("Master backgrounds: could not copy a video (\(out.why))")
       return nil
     }
     var size = (try? FileManager.default.attributesOfItem(atPath: tmp.path)[.size] as? NSNumber)?.intValue ?? 0
-    if size > Backgrounds.shrinkOver, let s = shrink(tmp, seconds: out.seconds) { lastShrink = (size, s); psLog("PS backgrounds: compressed a big copy from \(size / 1_000_000) to \(s / 1_000_000) MB"); size = s }
+    if size > Backgrounds.shrinkOver, let s = shrink(tmp, seconds: out.seconds) { lastShrink = (size, s); masterLog("Master backgrounds: compressed a big copy from \(size / 1_000_000) to \(s / 1_000_000) MB"); size = s }
     try? FileManager.default.removeItem(at: dst)
     guard (try? FileManager.default.moveItem(at: tmp, to: dst)) != nil, size > 0 else { failedWhy[id] = "the copy could not be saved"; return nil }
     try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dst.path)
-    psLog("PS backgrounds: made a silent copy of \(src.lastPathComponent) (\(size / 1_000_000) MB)")
+    masterLog("Master backgrounds: made a silent copy of \(src.lastPathComponent) (\(size / 1_000_000) MB)")
     return size
   }
 
@@ -508,7 +508,7 @@ final class Backgrounds {
       writer.shouldOptimizeForNetworkUse = true
       guard reader.startReading(), writer.startWriting() else { return }
       writer.startSession(atSourceTime: .zero)
-      let pump = DispatchQueue(label: "PS backgrounds compress")
+      let pump = DispatchQueue(label: "Master backgrounds compress")
       await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
         var finished = false
         input.requestMediaDataWhenReady(on: pump) {
@@ -575,7 +575,7 @@ final class Backgrounds {
   }
 
   func handle(_ type: String, _ m: [String: Any]) {
-    guard Owner.red else { return }            // nobody else's PS keeps videos (and the page sends none)
+    guard Owner.red else { return }            // nobody else's Master keeps videos (and the page sends none)
     q.async { [self] in
       let fm = FileManager.default
       try? fm.createDirectory(at: localDir, withIntermediateDirectories: true)
@@ -587,8 +587,8 @@ final class Backgrounds {
           if meta["source"] is String && meta["gone"] as? Bool != true {
             // Still in the Drive folder but not in the vault (lost there): it goes back in.
             var again = meta; again["vault"] = false; again["replaces"] = nil; writeMeta(id, again)
-            psLog("PS backgrounds: a Drive folder video is missing from the vault, it goes back in")
-          } else { remove(id); psLog("PS backgrounds: removed a video taken out of the vault") }
+            masterLog("Master backgrounds: a Drive folder video is missing from the vault, it goes back in")
+          } else { remove(id); masterLog("Master backgrounds: removed a video taken out of the vault") }
         }
         let first = !haveAsked
         haveAsked = true
@@ -610,7 +610,7 @@ final class Backgrounds {
         let name = String((m["name"] as? String ?? "Video").prefix(60))
         writeMeta(id, ["id": id, "name": name, "vault": true])
         made += 1
-        psLog("PS backgrounds: a video from the vault is on this Mac now")
+        masterLog("Master backgrounds: a video from the vault is on this Mac now")
         scan()
       case "bg:read":
         guard let id = Backgrounds.okID(m["id"] as? String), let i = m["index"] as? Int, i >= 0,
@@ -630,7 +630,7 @@ final class Backgrounds {
         }
         var kept = meta; kept["id"] = id; kept["vault"] = true; kept["replaces"] = nil
         writeMeta(id, kept)
-        psLog("PS backgrounds: a copy is in the vault now")
+        masterLog("Master backgrounds: a copy is in the vault now")
         if let label = adding.removeValue(forKey: from) { addCard("\(label) is on every device now", "Added to your backgrounds. Your phone and other Mac download it once.", sticky: false) }
         scan()
       case "bg:progress":   // the page putting an added video in the vault: how far (0 to 100)
@@ -680,7 +680,7 @@ final class Backgrounds {
   // The file is read on a background queue (never the main thread), at most 4 MB per answer
   // (a video asks for "the rest of the file" and takes it in pieces), and a request the page has
   // already cancelled is never answered.
-  private let ioQ = DispatchQueue(label: "PS backgrounds files", qos: .userInitiated)
+  private let ioQ = DispatchQueue(label: "Master backgrounds files", qos: .userInitiated)
   static let chunk: Int64 = 4 << 20
   func serve(_ id: String, _ task: WKURLSchemeTask, _ url: URL, alive: @escaping () -> Bool) -> Bool {
     guard id.range(of: "^[a-z0-9-]{1,48}$", options: .regularExpression) != nil else { return false }

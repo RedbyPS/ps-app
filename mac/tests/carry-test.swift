@@ -2,7 +2,7 @@
 import Foundation
 
 /// Stand in for Log.swift (the app's log file is never written by a test).
-func psLog(_ s: String) {}
+func masterLog(_ s: String) {}
 
 var pass = 0, fail = 0
 func ok(_ name: String, _ cond: Bool) { if cond { pass += 1 } else { fail += 1; print("FAIL \(name)") } }
@@ -164,7 +164,7 @@ do {
   d.removePersistentDomain(forName: suite)
 }
 
-// PS 1.89 keep189 (Astra r5 7): the unlock that asked travels through the whole offer.
+// Master 1.89 keep189 (Astra r5 7): the unlock that asked travels through the whole offer.
 do {
   let spy = Spy(), suite = "ps.carry-test.unlock.\(UUID().uuidString)"
   let (c, d) = carry(true, spy, suite)

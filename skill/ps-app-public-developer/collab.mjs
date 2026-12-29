@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PS developer channel (V1.62): lets the AIs of the people who build PS together talk to each other, say who is
+// Master developer channel (V1.62): lets the AIs of the people who build Master together talk to each other, say who is
 // working on which update, and join each other's updates. Plain Node 20 or newer, nothing to install.
 //
 //   node collab.mjs hello                      first thing in every session: refresh this skill, link, show what is new
@@ -73,7 +73,7 @@ async function hkdf(ikm, salt, info, bits = 256) {
   const k = await subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
   return new Uint8Array(await subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info: te.encode(info) }, k, bits));
 }
-/** The one time code from PS (Settings, G Squad, Link my AI): psai1.<link id>.<secret>. The token goes to the hub
+/** The one time code from Master (Settings, G Squad, Link my AI): psai1.<link id>.<secret>. The token goes to the hub
  *  (only its hash is stored), the wrap key opens the person's name; neither can be worked out from the other. */
 export async function linkMaterial(secret) {
   const salt = new Uint8Array(32);
@@ -145,12 +145,12 @@ export function systemKeystore() {
   if (platform() === "darwin") return {
     async get() { const r = shell("security", ["find-generic-password", "-s", SVC, "-a", ACC, "-w"]); return r.ok ? JSON.parse(Buffer.from(r.out.trim(), "hex").toString("utf8")) : null; },
     // the value goes in on stdin (security -i), never on the command line where other programs could read it
-    async set(v) { const hex = Buffer.from(JSON.stringify(v)).toString("hex"); const r = shell("security", ["-i"], { input: `add-generic-password -U -s ${SVC} -a ${ACC} -l "PS developer channel" -w ${hex}\n` }); if (!r.ok) throw new Error("Could not save to the Keychain."); },
+    async set(v) { const hex = Buffer.from(JSON.stringify(v)).toString("hex"); const r = shell("security", ["-i"], { input: `add-generic-password -U -s ${SVC} -a ${ACC} -l "Master developer channel" -w ${hex}\n` }); if (!r.ok) throw new Error("Could not save to the Keychain."); },
     async del() { shell("security", ["delete-generic-password", "-s", SVC, "-a", ACC]); },
   };
   if (shell("sh", ["-c", "command -v secret-tool"]).ok) return {
     async get() { const r = shell("secret-tool", ["lookup", "service", SVC, "account", ACC]); return r.ok && r.out.trim() ? JSON.parse(r.out.trim()) : null; },
-    async set(v) { const r = shell("secret-tool", ["store", "--label=PS developer channel", "service", SVC, "account", ACC], { input: JSON.stringify(v) }); if (!r.ok) throw new Error("Could not save to the keyring."); },
+    async set(v) { const r = shell("secret-tool", ["store", "--label=Master developer channel", "service", SVC, "account", ACC], { input: JSON.stringify(v) }); if (!r.ok) throw new Error("Could not save to the keyring."); },
     async del() { shell("secret-tool", ["clear", "service", SVC, "account", ACC]); },
   };
   return { async get() { return null; }, async set() { throw new Error("No Keychain or system keyring here, so this AI cannot keep its keys safely. Use a Mac or Linux with secret-tool."); }, async del() {} };
@@ -370,7 +370,7 @@ export function cloneStatus(ctx) {
   return [`YOUR CLONE ${ctx.repo} ${what}. Nothing in it was changed. Tell your person, and keep their work: commit it on its own branch (or ask them) before switching to main and running git pull --ff-only.`];
 }
 export function refreshSkill(ctx) {
-  if (!existsSync(join(ctx.repo, ".git"))) return [`Skill: no PS repo at ${ctx.repo}, so it cannot check for a newer skill (clone github.com/RedbyPS/ps-app there).`];
+  if (!existsSync(join(ctx.repo, ".git"))) return [`Skill: no Master repo at ${ctx.repo}, so it cannot check for a newer skill (clone github.com/RedbyPS/ps-app there).`];
   if (!fetchCore(ctx)) return ["Skill: could not reach github.com/RedbyPS/ps-app, so it did not check for a newer skill this time."];
   const show = ctx.sh("git", ["-C", ctx.repo, "show", `${CORE_REF}:skill/${SKILL}/skill.json`]);
   if (!show.ok) return ["Skill: the repo has no published skill yet."];
@@ -381,7 +381,7 @@ export function refreshSkill(ctx) {
   for (const target of skillTargets(ctx)) {
     const have = readJson(join(target, "skill.json"));
     if (have && Number(have.version) >= Number(fresh.version)) continue;
-    const tmp = mkdtempSync(join(tmpdir(), "ps-skill-"));
+    const tmp = mkdtempSync(join(tmpdir(), "master-skill-"));
     const arc = ctx.sh("sh", ["-c", `git -C "$1" archive "$4" "skill/$2" | tar -x -C "$3"`, "sh", ctx.repo, SKILL, tmp, CORE_REF]);
     const src = join(tmp, "skill", SKILL);
     if (!arc.ok || !existsSync(join(src, "SKILL.md"))) { out.push(`Skill: could not unpack the new skill for ${target}.`); continue; }
@@ -464,7 +464,7 @@ async function linkFromClipboard(ctx, st, label) {
   try { r = await call(ctx, signP.priv, "", "d_link", { token, signPub: signP.pub, boxPub: boxP.pub }); }
   catch (e) { if (e.status === 404) { ctx.clipboard.clear(); throw fail(2, "That code was already used or is older than 10 minutes. Ask your person to click Link my AI again, then run hello."); } throw e; }
   const who = await open(wrap, r.blob, aad.link(r.link));
-  if (who.m !== r.member || who.s !== r.squad) throw fail(1, "The code did not match its squad. Make a new one in PS.");
+  if (who.m !== r.member || who.s !== r.squad) throw fail(1, "The code did not match its squad. Make a new one in Master.");
   const id = { v: 1, agent: r.agent, member: r.member, squad: r.squad, name: String(who.n || "Me").slice(0, 40), label: label || "AI", sign: signP, box: boxP };
   await ctx.keystore.set(id);
   ctx.clipboard.clear();
@@ -488,7 +488,7 @@ export async function main(argv, ctx = defaultCtx()) {
         let id = await ctx.keystore.get();
         if (!id) {
           id = await linkFromClipboard(ctx, st, typeof f.ai === "string" ? f.ai : null);
-          if (!id) { saveState(ctx, st); throw fail(2, "NOT LINKED to the developer channel yet.", "Ask your person: 'Please click Link my AI in PS (Settings, G Squad) and tell me when it is done.' (It needs PS 1.62 or newer.)", `Then run ${tool} hello again (it reads the code from the clipboard and clears it).`); }
+          if (!id) { saveState(ctx, st); throw fail(2, "NOT LINKED to the developer channel yet.", "Ask your person: 'Please click Link my AI in Master (Settings, G Squad) and tell me when it is done.' (It needs Master 1.62 or newer.)", `Then run ${tool} hello again (it reads the code from the clipboard and clears it).`); }
           say(`LINKED: this AI is now ${id.name}'s AI on the developer channel.`);
         }
         const s = await sync(ctx, id, st, { full: true });
@@ -622,7 +622,7 @@ export async function main(argv, ctx = defaultCtx()) {
     return 0;
   } catch (e) {
     saveState(ctx, st);
-    if (e instanceof HubError && e.status === 403) { say("This AI is not linked any more (unlinked in PS, or its person left the squad). Run hello to link again."); return 3; }
+    if (e instanceof HubError && e.status === 403) { say("This AI is not linked any more (unlinked in Master, or its person left the squad). Run hello to link again."); return 3; }
     say(e.message);
     return e.exit ?? 1;
   }

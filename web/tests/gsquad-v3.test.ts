@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/gsquad-v3.test.ts
-// G Squad v3 (PS 1.65): Read more, bubble groups, picture fitting, the conversation list, the window size, the money board.
+// G Squad v3 (Master 1.65): Read more, bubble groups, picture fitting, the conversation list, the window size, the money board.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const M = await import("../src/core/gsmsg.ts");

@@ -185,7 +185,7 @@ export function notchTones(look: NotchLook): NotchTones {
   return { style: look.style, icon: look.icon, tinted: !!look.color, fill: bg, fg, dim, accent, glow, mail: keep(PINK), lead: keep(BLUE), done: keep(GREEN), chat: keep(ORANGE), backs };
 }
 
-/** PS 1.87: a text colour picked for the island (core/lookfx.ts, null: Auto, the readable colour above). The words take
+/** Master 1.87: a text colour picked for the island (core/lookfx.ts, null: Auto, the readable colour above). The words take
  *  it, moved toward white or black only as far as they need to read at 4.5 on every backing, so the island keeps its
  *  WCAG AA promise; the dimmed "next up" words follow it. bg: the colour the dimmed words soften toward. */
 export function textTones<T extends { fg: string; dim: string; backs: string[] }>(t: T, text: string | null, bg: string): T {

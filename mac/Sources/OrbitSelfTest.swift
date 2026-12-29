@@ -1,7 +1,7 @@
 import AppKit
 import CryptoKit
 
-// Self test area "orbit" (PS_SELFTEST_ONLY=orbit, main.swift): the Dynamic Orb in a test copy, PS 1.88. Until now its proof
+// Self test area "orbit" (PS_SELFTEST_ONLY=orbit, main.swift): the Dynamic Orb in a test copy, Master 1.88. Until now its proof
 // was offline renders (tests/orbit-*); this drives the live orb, its island, menus, History and the Unable to launch card.
 //
 // What it never does: no real hook, no real file of the developer's, no real Terminal, Orca or clipboard, no keyboard, no sound.
@@ -27,7 +27,7 @@ enum OrbitTest {
   static var clipboard: [String] = []
   /// The orb's sounds, written down instead of played.
   static var heard: [String] = []
-  static let suite = "ps-selftest-orbit"
+  static let suite = "master-selftest-orbit"
   static let defaults: UserDefaults = UserDefaults(suiteName: suite) ?? UserDefaults()
   static let dir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["PS_SELFTEST"] ?? NSTemporaryDirectory())
   static let home = dir.appendingPathComponent("orbit-home", isDirectory: true)
@@ -93,7 +93,7 @@ enum OrbitTest {
   }
 
   /// The orbit area's feed: the real feed in the temp home, every outside effect recorded. Called once, when the feed is
-  /// first made (PS starting), so the fixtures and the fingerprints are in place before it starts.
+  /// first made (Master starting), so the fixtures and the fingerprints are in place before it starts.
   static func feed() -> OrbitFeed {
     let fm = FileManager.default
     for f in realFiles { realBefore[f] = fingerprint(f) }
@@ -137,7 +137,7 @@ enum OrbitTest {
     f.fx.automation = { b, ask in rec.sync { rec.asked.append((b, ask)); return rec.may } }
     f.fx.isRunning = { b in b == OrbitFeedCore.terminalBundle }             // as if the CLI app ran: nothing is started
     f.fx.activate = { b in rec.sync { rec.activated.append(b) } }
-    psLog("PS orbit: self test feed in its own temp home")
+    masterLog("Master orbit: self test feed in its own temp home")
     return f
   }
 
@@ -540,7 +540,7 @@ extension SelfTest {
         let viaMenu = lines.contains { $0.id == "launch" }
         if viaMenu { _ = clickMenuItem("launch") } else { OrbMenu.shared.close(animated: false); feed.launchCLI(A); notes.append("no Launch in CLI item for an open chat: called as the menu would") }
         wait(4, { rec.sync { rec.scripts.count } > scripts0 }) { ran in
-          // Gate 2 (Astra 5): the do script is picked by what it is (round 2 finding 9: PS's own activate step is native now)
+          // Gate 2 (Astra 5): the do script is picked by what it is (round 2 finding 9: Master's own activate step is native now)
           let script = rec.sync { rec.scripts.dropFirst(scripts0).first { $0.contains("do script") } } ?? ""
           let cmd = "cd '\(T.folderA)' && claude --resume \(T.sidA)"             // written out by hand: the exact command
           check("launch-in-cli-runs-the-exact-command", ran && script.contains("do script \"\(cmd)\"") && script.contains("tell application id \"com.apple.Terminal\""), script.replacingOccurrences(of: "\n", with: " | "))

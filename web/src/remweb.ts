@@ -30,7 +30,7 @@ const stateOf = (i: PlanItem): RemState | undefined => (i.done || i.snoozeUntil 
 
 function look() {
   const now = Date.now();
-  // PS 1.88 Lullaby D4: no reminder card while a Lullaby sleep keeps PS quiet; the next ring after the wake time shows.
+  // Master 1.88 Lullaby D4: no reminder card while a Lullaby sleep keeps Master quiet; the next ring after the wake time shows.
   if (lullHush(now)) { if (card) { card = null; emit(); } return; }
   if (card) {   // answered on another device (a new plan): it goes
     const still = items.find((i) => i.id === card!.id);
@@ -49,7 +49,7 @@ export function webRemPlan(plan: { items?: PlanItem[] }) {
   void syncSchedule();
 }
 export function remCardNow() { return card; }
-/** PS 1.88 Lullaby: a quiet sleep began or ended; the push schedule follows at once (sleepmode/lullaby.ts). */
+/** Master 1.88 Lullaby: a quiet sleep began or ended; the push schedule follows at once (sleepmode/lullaby.ts). */
 export function resyncPush() { if (started) { look(); void syncSchedule(true); } }
 export function useRemCard(): PlanItem | null { return useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, remCardNow, remCardNow); }
 export function closeCard() { card = null; emit(); }   // Esc or Back: away until it rings again in its own time
@@ -114,7 +114,7 @@ export async function disablePush(): Promise<PushState> {
 async function syncSchedule(force = false) {
   if (vaultStore.get().status !== "unlocked" || !feature(FEATURE)) return;
   const s = await current(); if (!s) return;
-  const quietUntil = lullHushUntil();   // PS 1.88 Lullaby D4: no push inside a quiet sleep
+  const quietUntil = lullHushUntil();   // Master 1.88 Lullaby D4: no push inside a quiet sleep
   const times = pushTimes(items, Date.now(), DEVICE_TZ).filter((t) => !quietUntil || t.at >= quietUntil);
   if (!force && sameTimes(times, lastSent)) return;
   const { error } = await sb.rpc("push_set_schedule", { p_endpoint: s.endpoint, p_times: times });

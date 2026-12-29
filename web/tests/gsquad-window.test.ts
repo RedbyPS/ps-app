@@ -101,10 +101,10 @@ ok("the screen: Close (no Mac buttons since V1.47), the dimx hand over, Esc asks
   assert.match(w, /aria-label="Close"/);
   assert.ok(!/Minimize|Maximize/.test(w));
   assert.match(w, /new Event\("gos-back", \{ cancelable: true \}\)/);
-  assert.match(w, /psPost\(\{ type: "dimx", open: true \}\)/);
+  assert.match(w, /masterPost\(\{ type: "dimx", open: true \}\)/);
   assert.match(w, /role="dialog"/, "in the Tab list's hit rects ([role='dialog'])");
   assert.match(src("views/GSquadFit.tsx"), /<SquadScreen v=\{fit\} desk \/>/, "Fitness's own screen, not a copy");
-  assert.ok(!/isRedAccount|\bred\b/.test(w + src("views/GSquadFit.tsx")), "the same in private and public PS");
+  assert.ok(!/isRedAccount|\bred\b/.test(w + src("views/GSquadFit.tsx")), "the same in private and public Master");
 });
 ok("no em or en dashes in anything new", () => {
   for (const f of ["squad/window.ts", "squad/back.ts", "views/GSquadWindow.tsx", "views/GSquadSettings.tsx", "views/GSquadFit.tsx", "views/SquadAvatar.tsx", "views/gswin.css", "views/squadavatar.css", "views/gschat.css", "views/GSquadChat.tsx", "dev/gsquad-fake.ts"]) {

@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// PS 1.90 Timeline widgets: the Island reminder and the desktop card, the Mac's pure half (task_3eef71ca57a6). Pure values only
+// Master 1.90 Timeline widgets: the Island reminder and the desktop card, the Mac's pure half (task_3eef71ca57a6). Pure values only
 // (tests/timeline-reminder-test.sh): no window, no clock of its own, no sound played, nothing saved. TimelineReminder.swift runs
 // it with the wall clock, the island queue and the check-in stage; TimelineDesk.swift draws the desktop cards.
 //
@@ -176,7 +176,7 @@ enum TlwCore {
     var privateOn = false
     /// Another check-in card or the day card is out (the queue holds the rest).
     var otherCard = false
-    /// Calm look: Reduce Motion, or PS Low power mode (looks asleep) or macOS Low Power Mode.
+    /// Calm look: Reduce Motion, or Master Low power mode (looks asleep) or macOS Low Power Mode.
     var reduceMotion = false
     var lowPower = false
     /// The chime may play: the island's sound switch on, Do Not Disturb not muting sounds, no Sleep quiet, no private mode.
@@ -546,7 +546,7 @@ enum TlwCore {
   }
   /** The watchdog's ps.log lines, said as the desktop card's (quiet: a line when it goes missing, one for a new window, one back). */
   static func deskLog(_ line: String) -> String {
-    line.hasPrefix("PS island: ") ? "PS timeline desk: " + line.dropFirst("PS island: ".count) : line
+    line.hasPrefix("Master island: ") ? "Master timeline desk: " + line.dropFirst("Master island: ".count) : line
   }
   /** Hide from desktop on a card: the receipt to the page. */
   static func deskOff(_ wid: String, session: String?) -> String { "deskOff|\(wid)|\(session ?? "")" }

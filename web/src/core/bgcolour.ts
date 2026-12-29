@@ -3,7 +3,7 @@
 // A colour background is one more value of the one background setting (settings.tmBg), so it syncs with the rest:
 //   "color:<preset id>"  one of BG_COLOURS below
 //   "color:#rrggbb"      a custom colour from the picker (lower case hex)
-// An older PS that does not know these values shows no background (core/prio.ts bgDesign falls back to "none").
+// An older Master that does not know these values shows no background (core/prio.ts bgDesign falls back to "none").
 
 export type BgColour = { id: string; label: string; css: string; kind: "solid" | "gradient" };
 

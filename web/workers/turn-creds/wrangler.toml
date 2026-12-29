@@ -1,4 +1,4 @@
-# PS Remote screen relay Worker (PS 1.77). NOT deployed yet: deploy only on the developer's yes (remote-anywhere-177.md).
+# Master Remote screen relay Worker (Master 1.77). NOT deployed yet: deploy only on the developer's yes (remote-anywhere-177.md).
 # No secret lives in this file. Set them with:
 #   npx wrangler secret put TURN_KEY_ID
 #   npx wrangler secret put TURN_KEY_API_TOKEN

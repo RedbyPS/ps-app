@@ -1,13 +1,13 @@
-// G Squad Priority 1 board (PS 1.68, feature "squad-p1-board"), Jan 18 Nov 2026: "a leaderboard for squad P1s, to compete ... hit
+// G Squad Priority 1 board (Master 1.68, feature "squad-p1-board"), Jan 18 Nov 2026: "a leaderboard for squad P1s, to compete ... hit
 // rate and streak ... creative design that will not take a lot of space, very clear what it is, minimalistic". The Squad Priority 1
 // panel in the Tab list shows one row per PERSON (not per task), ranked: their open P1 with the time left, their hit rate and their
 // streak. Pure rules only (no screen, no network, no clock of its own), so tests/squadp1board.test.ts checks every one.
 //
-// Where the numbers come from (nothing new leaves anyone's device): the shared Priority 1 copies this PS already opens
-// (core/squadp1.ts). Each copy carries its start (`s`), done (`x`) and done time (`xa`). This PS keeps a small log on its own
+// Where the numbers come from (nothing new leaves anyone's device): the shared Priority 1 copies this Master already opens
+// (core/squadp1.ts). Each copy carries its start (`s`), done (`x`) and done time (`xa`). This Master keeps a small log on its own
 // device of how each P1 it saw ended: hit (done inside 24 hours) or miss (the 24 hours ran out, or it was done late). A P1 that
-// vanished before PS saw how it ended (hidden from the squad, no longer Priority 1, deleted) is never counted. The hub only keeps
-// a done copy for a day, so the history starts the day this PS starts counting, and every number says from when it counts.
+// vanished before Master saw how it ended (hidden from the squad, no longer Priority 1, deleted) is never counted. The hub only keeps
+// a done copy for a day, so the history starts the day this Master starts counting, and every number says from when it counts.
 import { cleanStart, firstName, p1Deadline, p1Rows, p1State, leftText, type P1Row } from "./squadp1.ts";
 import { validTz, wall } from "./tz.ts";
 
@@ -26,9 +26,9 @@ export const LOG_MAX = 4000;
 const DAY = 86_400_000;
 
 export type Outcome = "open" | "hit" | "miss";
-/** One P1 this PS saw: who, the copy id, its start, how it ended (`at`: when it ended, ms). */
+/** One P1 this Master saw: who, the copy id, its start, how it ended (`at`: when it ended, ms). */
 export interface Seen { m: string; id: string; s: string; o: Outcome; at?: number }
-/** The log on this device. since: when this PS started counting. */
+/** The log on this device. since: when this Master started counting. */
 export interface P1Log { since: string; e: Record<string, Seen> }
 export interface CopyIn { id: string; member: string; x: boolean; xa?: string | null; s?: string | null; e?: boolean; t?: string }
 
@@ -110,14 +110,14 @@ export interface P1Stats {
   rate: number | null;
   /** Days in a row (days with a P1 only) where every P1 that ended was done inside 24 hours. */
   streak: number;
-  /** When the hit rate starts counting (ms): 30 days back, or later when this PS started counting later. */
+  /** When the hit rate starts counting (ms): 30 days back, or later when this Master started counting later. */
   from: number;
 }
 const pad = (n: number) => String(n).padStart(2, "0");
 function dayKey(ts: number, tz: string): string { const w = wall(ts, validTz(tz) ? tz : "UTC"); return `${w.y}-${pad(w.mo)}-${pad(w.d)}`; }
 
 export function p1Stats(log: P1Log | null, member: string, now: number, tz: string): P1Stats {
-  // Counting starts when this PS started (or at the earliest ending it saw, a P1 that had already run out when it first looked).
+  // Counting starts when this Master started (or at the earliest ending it saw, a P1 that had already run out when it first looked).
   let first = log ? ms(log.since) : now;
   for (const v of Object.values(log?.e ?? {})) if (v.at !== undefined && v.at < first) first = v.at;
   const from = Math.max(now - RATE_DAYS * DAY, first);
@@ -186,9 +186,9 @@ export function rowsOf(v: unknown): number {
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export function shortDate(ts: number, tz: string): string { const w = wall(ts, validTz(tz) ? tz : "UTC"); return `${w.d} ${MONTHS[w.mo - 1]}`; }
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-/** The window in words: "last 30 days", or "since 18 Nov (when this PS started counting)". */
+/** The window in words: "last 30 days", or "since 18 Nov (when this Master started counting)". */
 export function windowWords(s: P1Stats, now: number, tz: string): string {
-  return now - s.from >= RATE_DAYS * DAY - 60_000 ? `last ${RATE_DAYS} days` : `since ${shortDate(s.from, tz)} (when this Vogel started counting)`;
+  return now - s.from >= RATE_DAYS * DAY - 60_000 ? `last ${RATE_DAYS} days` : `since ${shortDate(s.from, tz)} (when this Master started counting)`;
 }
 export function rateTip(p: Pick<P1Person, "me" | "name" | "stats">, now: number, tz: string): string {
   const s = p.stats, who = p.me ? "You" : firstName(p.name);
@@ -212,5 +212,5 @@ export function leadTip(l: Lead, now: number): string {
 }
 export function headTip(log: P1Log | null, now: number, tz: string): string {
   const since = log ? ms(log.since) : now;
-  return `Who finishes their Priority 1 tasks inside 24 hours. Ranked by hit rate, then streak. This Vogel counts since ${shortDate(since, tz)}.`;
+  return `Who finishes their Priority 1 tasks inside 24 hours. Ranked by hit rate, then streak. This Master counts since ${shortDate(since, tz)}.`;
 }

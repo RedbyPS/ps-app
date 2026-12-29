@@ -19,7 +19,7 @@ const core = json("core-root/features.json");
 const layerProfile = json("ps-layer/profile.json");
 const jans = F.cleanRegistry(core).filter((f) => f.owner === "jan");
 const jansOn = jans.filter((f) => f.default === "on").map((f) => f.id);
-// What vite.config.ts psBuild() bundles for a build from the private tree: no profile, core's list, and `own`.
+// What vite.config.ts masterBuild() bundles for a build from the private tree: no profile, core's list, and `own`.
 const own = { othersShared: layerProfile.othersShared, features: layerProfile.features };
 const redBuild = { profile: null, features: core, own };
 const publicBuild = { profile: null, features: core };   // core's tree has no ps-layer/, so no `own`
@@ -32,13 +32,13 @@ const answers = (account: "red" | "other" | null, mine?: Record<string, boolean>
 ok("The developer's layer profile: others' shared features on, Client emails on, WhatsApp off as 1.61 left it, Receipts on (1.65), Screen recording at its default", () => {
   assert.equal(layerProfile.name, "red");
   assert.equal(layerProfile.othersShared, "on");
-  assert.deepEqual(layerProfile.features, { "client-emails": true, whatsapp: false, receipts: true, "second-computer": true, "auto-approve-defaults": false, "audio-priority": false });   // PS 1.65: Second Computer stays on on the developer's account
+  assert.deepEqual(layerProfile.features, { "client-emails": true, whatsapp: false, receipts: true, "second-computer": true, "auto-approve-defaults": false, "audio-priority": false });   // Master 1.65: Second Computer stays on on the developer's account
   assert.equal(layerProfile.rules.tabOverProtectedApps, false, "the 1Password and Signal rules are untouched");
   assert.equal(layerProfile.rules.islandOverProtectedApps, false);
 });
 
 ok("Jan's 1.60 features are all in core's registry (14 of them)", () => {
-  // PS 1.65: Jan has added more since (1.63, 1.65), so this checks the 1.60 ones are still there.
+  // Master 1.65: Jan has added more since (1.63, 1.65), so this checks the 1.60 ones are still there.
   const have = new Set(jans.map((f) => f.id));
   for (const id of ["client-emails", "feature-intros", "fitness-island", "gsquad-island-reply", "gsquad-newlook", "gsquad-notify", "gym-scan-better",
     "island-moments", "remind-push", "remind-ring", "screen-recording", "welcome-back", "whatsapp", "workout-summary"]) assert.ok(have.has(id), id);
@@ -47,7 +47,7 @@ ok("Jan's 1.60 features are all in core's registry (14 of them)", () => {
 ok("The developer's build, the developer's account: every one of Jan's default on features is on, and Client emails", () => {
   P.setBuildForTests(redBuild);
   const a = answers("red");
-  for (const id of jansOn) if (!["whatsapp", "auto-approve-defaults", "audio-priority"].includes(id)) assert.equal(a[id], true, id);   // PS 1.65: two kept off in his layer (below)
+  for (const id of jansOn) if (!["whatsapp", "auto-approve-defaults", "audio-priority"].includes(id)) assert.equal(a[id], true, id);   // Master 1.65: two kept off in his layer (below)
   assert.equal(a["client-emails"], true);
   assert.equal(a.whatsapp, false, "WhatsApp needs his own Meta setup: off in his build, as 1.61 left it");
   assert.equal(a["screen-recording"], true, "Screen recording at its default; nothing records until he says yes in its own setup");
@@ -57,11 +57,11 @@ ok("The developer's build, the developer's account: every one of Jan's default o
   P.setBuildForTests(undefined);
 });
 
-ok("PS 1.65: every one of Jan's 1.65 features is in the registry, shared, default on, and on for the developer's own account (Receipts too), except Auto approve defaults and Audio priority", () => {
+ok("Master 1.65: every one of Jan's 1.65 features is in the registry, shared, default on, and on for the developer's own account (Receipts too), except Auto approve defaults and Audio priority", () => {
   const ids165 = ["checklist-reminder", "device-backgrounds", "fuller-history", "gsquad-dm", "gsquad-pieces", "gsquad-v3", "notif-stack",
     "posture-reminder", "proton-bridge", "receipts", "whats-new-tour",
-    // PS 1.65, #38 to #59
-    "time-estimates", "settings-assistant", "sentry-sleep-auto", "tz-focus", "nl-dates", "activity-monitor", "alarm-once", "low-power", "voice-capture"];
+    // Master 1.65, #38 to #59
+    "time-estimates", "sentry-sleep-auto", "tz-focus", "nl-dates", "activity-monitor", "alarm-once", "low-power", "voice-capture"];
   const reg = F.cleanRegistry(core);
   for (const id of ids165) {
     const f = reg.find((x) => x.id === id);
@@ -149,14 +149,14 @@ ok("cleanOwn: a wrong value never half applies", () => {
 ok("vite.config.ts bundles `own` only from ps-layer/profile.json and only without an assembled ps-build.json", () => {
   const v = file("vite.config.ts");
   assert.match(v, /own: !b && existsSync\("ps-layer\/profile\.json"\) \? ownOf\(read\("ps-layer\/profile\.json"\)\) : null/);
-  assert.match(v, /function ownOf\(p: Record<string, unknown> \| null\): PsBuild\["own"\] \{\n  return p \? \{ othersShared: p\.othersShared \?\? null, features: p\.features \?\? null \} : null;/,
+  assert.match(v, /function ownOf\(p: Record<string, unknown> \| null\): MasterBuild\["own"\] \{\n  return p \? \{ othersShared: p\.othersShared \?\? null, features: p\.features \?\? null \} : null;/,
     "only othersShared and features, never the rules, the channel or the name");
 });
 
 ok("every page starts the feature sync (the website, the phone, the Mac), and the phone's shell gets the answers", () => {
   assert.match(file("src/App.tsx"), /\nstartFeatureSync\(\);/);
   assert.match(file("src/gos/main.tsx"), /\nstartFeatureSync\(gosPost\);/);
-  assert.match(file("src/ps.ts"), /startFeatureSync\(psPost\);/);
+  assert.match(file("src/master.ts"), /startFeatureSync\(masterPost\);/);
   assert.match(file("src/core/mailsnap.ts"), /accountKind\(s\) === "red" \? "red" : "other"/);
 });
 

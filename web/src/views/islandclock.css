@@ -1,4 +1,4 @@
-/* PS 1.80 island timers: Settings, Dynamic Island, Progress check-ins (views/IslandClockSettings.tsx). The previews sit on a small
+/* Master 1.80 island timers: Settings, Dynamic Island, Progress check-ins (views/IslandClockSettings.tsx). The previews sit on a small
    black island like the 1.77 timer looks (islandprogress.css). */
 .ic-body { padding-top: 0; }
 .ic-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

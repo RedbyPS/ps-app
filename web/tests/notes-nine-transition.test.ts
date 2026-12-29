@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/notes-nine-transition.test.ts
-// PS 1.88 Gate 2 (Astra 12, Fable 3): after a 1.87 Mac installs 1.88, the first surface 1.88 draws shows all nine approved
+// Master 1.88 Gate 2 (Astra 12, Fable 3): after a 1.87 Mac installs 1.88, the first surface 1.88 draws shows all nine approved
 // lines, whatever receipt a 1.87 surface left behind. The pre install card a 1.87 Mac draws itself (its native updater and
 // its old page) shows six: no 1.88 code can change an installed app, so that one goes to the developer as a note.
 //
@@ -70,7 +70,7 @@ await ok("the 1.88 views use these rules: the Updated card lists this build's bu
   assert.match(face, /const notes = doneNotes\(current, whatsNewBundle\(\)\)/);
   assert.match(face, /blocks\.length <= 1 && !!notes\.length/);
   const wn = src("src/views/WhatsNew.tsx");
-  assert.match(wn, /return whatsNewPlan\(\{ version: runningVersion\(\), hasNotes, localSeen: readLocal\(\), syncedSeen: syncedNow\(\)/);
+  assert.match(wn, /const i = \{ version: runningVersion\(\), hasNotes, localSeen: readLocal\(\), syncedSeen: syncedNow\(\), accountOlder: older, deviceRan: deviceNow\(\) \};\n  return eachDeviceOnce\(whatsNewPlan\(i\), \{ \.\.\.i,/, "the same facts as before; what 1.94 adds to the plan is in tests/nameturn.test.ts");
   assert.match(wn, /const v = runningVersion\(\);\n  if \(!v\) return;\n  const s = vaultStore\.get\(\);\n  record\(v,/, "the Updated card's receipt is this page's own version");
 });
 await ok("the pinned 1.87 build: its receipt can only ever say 1.87, and its own readers stop at six (the pre install card, a note for the developer)", async () => {

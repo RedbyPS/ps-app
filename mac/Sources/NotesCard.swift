@@ -163,8 +163,11 @@ final class NotesCard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }) { panel.orderOut(nil) }
   }
 
+  /// 2.00: the person switched between the two Mac designs (MacLookCards.swift).
+  func designChanged(_ on: Bool) { if ready { web?.evaluateJavaScript(MacLookCards.notesJs(on: on, play: true), completionHandler: nil) } }
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
     ready = true
+    if MacDesign.shared.on { webView.evaluateJavaScript(MacLookCards.notesJs(on: true, play: false), completionHandler: nil) }
     if let s = queued { webView.evaluateJavaScript("window.__notes.set(\(s))", completionHandler: nil); queued = nil }
   }
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -336,7 +339,7 @@ extension SelfTest {
                                                           r.append(("no-notes-no-card", n.panel?.isVisible != true))
                                                           captureCheck(n) { cap in
                                                             print("NOTES CHECK:", r.map { "\($0.0)=\($0.1 ? "ok" : "FAIL")" }.joined(separator: " "),
-                                                                  "key=\(n.panel?.isKeyWindow ?? false)", "activePS=\(NSApp.isActive)")
+                                                                  "key=\(n.panel?.isKeyWindow ?? false)", "activeMaster=\(NSApp.isActive)")
                                                             print("NOTES CAPTURE:", cap)
                                                             Toast.shared.onAction = keep
                                                             done()

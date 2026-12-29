@@ -67,7 +67,9 @@ class MainActivity : FragmentActivity() {
         askCamera.launch(android.Manifest.permission.CAMERA)
     }
     private val tick = Runnable { sendScreenTime() }
-    /** V1.54: while PS is on screen it looks for an update every 5 minutes (UpdateClock decides; Updater skips it while a look runs). */
+    /** Only while the page starts from nothing: Android's start screen waits for the snowy scene's first frame (SnowStart.kt). */
+    var snowStart: SnowStart? = null; private set
+    /** V1.54: while Master is on screen it looks for an update every 5 minutes (UpdateClock decides; Updater skips it while a look runs). */
     private val updTick = object : Runnable {
         override fun run() { val c = applicationContext; Work.post { Updater.maybe(c, open = true) }; if (!UpdateClock.off(Updater.every(c))) box.postDelayed(this, UpdateClock.everyMs(Updater.every(c))) }
     }
@@ -79,10 +81,16 @@ class MainActivity : FragmentActivity() {
         if (Nuke.done(this)) { Nuke.gone(this, this); return }   // a failed rule: only the Gone screen (Nuke.kt)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Design.floor(this)))   // the design this phone shows (Design.kt); the theme can hold one colour only
         box = FrameLayout(this)
         setContentView(box)
         StartClock.mark("screen created")
-        // PS 1.80: a page that starts from nothing will ask for the Stay signed in keys: read them while it loads (StartAhead.kt).
+        if (!WebHost.hasPage()) {
+            val s = SnowStart({ WebHost.post(JSONObject().put("type", "snow:gone")) }) { ms, f -> box.postDelayed(f, ms) }
+            snowStart = s
+            splashScreen.setOnExitAnimationListener { v -> s.leaving { runCatching { v.remove() } } }
+        }
+        // Master 1.80: a page that starts from nothing will ask for the Stay signed in keys: read them while it loads (StartAhead.kt).
         if (!WebHost.hasPage()) StayAhead.start(this)
         mountWeb()
         ViewCompat.setOnApplyWindowInsetsListener(box) { _, ins ->
@@ -91,7 +99,7 @@ class MainActivity : FragmentActivity() {
             lastInsets = ins
             sendInsets()
             positionAlarmButton(ins)
-            if (guardBottom > guardTop) box.post { applyEdgeGuard() }   // PS 1.73: a rotation or a new bar size moves the strips
+            if (guardBottom > guardTop) box.post { applyEdgeGuard() }   // Master 1.73: a rotation or a new bar size moves the strips
             WindowInsetsCompat.CONSUMED
         }
         // The keyboard's own slide, frame by frame, so sheets rise with it instead of after it.
@@ -114,7 +122,7 @@ class MainActivity : FragmentActivity() {
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(net)
     }
 
-    /** The page's WebView (PS 1.73 swipe leak: the edge strips are set on it). */
+    /** The page's WebView (Master 1.73 swipe leak: the edge strips are set on it). */
     private var web: android.view.View? = null
     fun mountWeb() {
         val w = WebHost.attach(this)
@@ -125,7 +133,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private var lastInsets: WindowInsetsCompat? = null
-    /** PS 1.73 swipe leak (EdgeGuard.kt): the page's swipeable area in CSS px (0, 0 = off), kept to set again after a resize. */
+    /** Master 1.73 swipe leak (EdgeGuard.kt): the page's swipeable area in CSS px (0, 0 = off), kept to set again after a resize. */
     private var guardTop = 0.0
     private var guardBottom = 0.0
     fun setEdgeGuard(top: Double, bottom: Double) { runOnUiThread { guardTop = top; guardBottom = bottom; applyEdgeGuard() } }
@@ -160,7 +168,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() { super.onStart(); isShown = true; WatchService.ownFront(); WebHost.visible(true); box.postDelayed(tick, 1500); Quiet.sync(this); applyAwake(); val c = applicationContext; Work.post { Updater.maybe(c, open = true) }; box.removeCallbacks(updTick); box.postDelayed(updTick, UpdateClock.everyMs(Updater.every(c))) }
     override fun onStop() { isShown = false; WebHost.visible(false); box.removeCallbacks(tick); box.removeCallbacks(updTick); window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); super.onStop() }
 
-    /** Fitness: the screen stays on while a workout is open and PS is in front (Fitness.Awake). */
+    /** Fitness: the screen stays on while a workout is open and Master is in front (Fitness.Awake). */
     fun applyAwake() {
         if (isShown && Fitness.Awake.wanted()) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -174,7 +182,7 @@ class MainActivity : FragmentActivity() {
         overlayBack()
         WatchService.sync(this)
         LiveService.sync(this)
-        LiveLink.phoneChanged("PS opened")   // PS 1.89: back from GrapheneOS's battery question, or just back: the link checks itself
+        LiveLink.phoneChanged("Master opened")   // Master 1.89: back from GrapheneOS's battery question, or just back: the link checks itself
         askBattery()
     }
 
@@ -206,10 +214,18 @@ class MainActivity : FragmentActivity() {
         lastInsets?.let { positionAlarmButton(it) }
     }
 
+    /** The page came up in the other design: the dark behind it and the button above its bar follow (Design.kt). Main thread. */
+    fun designChanged() {
+        if (!::box.isInitialized || isDestroyed) return
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Design.floor(this)))
+        lastInsets?.let { positionAlarmButton(it) }
+    }
+
     private fun positionAlarmButton(insets: WindowInsetsCompat) {
         val button = openAlarm ?: return
         val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-        val margin = safe.bottom + (18 * resources.displayMetrics.density).toInt()
+        val up = Design.buttonUp(Design.on, insets.isVisible(WindowInsetsCompat.Type.ime()))
+        val margin = safe.bottom + (up * resources.displayMetrics.density).toInt()
         val lp = button.layoutParams as FrameLayout.LayoutParams
         if (lp.bottomMargin != margin) {
             lp.bottomMargin = margin
@@ -218,7 +234,7 @@ class MainActivity : FragmentActivity() {
     }
 
     /** V1.59: the first time the vault is open with the island on and no Display over other apps, say what it is for once.
-     *  PS 1.60: Android blocks that permission for an app installed from a file, so the card gives the steps, a button for PS
+     *  Master 1.60: Android blocks that permission for an app installed from a file, so the card gives the steps, a button for Master
      *  app's own settings page, and comes back with "Still off" when the person returns and Android still says no. */
     private var islandCard: android.app.AlertDialog? = null
     fun askIsland(still: Boolean = false, force: Boolean = false) {
@@ -237,7 +253,7 @@ class MainActivity : FragmentActivity() {
             .setOnCancelListener { sp.edit().putBoolean("waiting", false).apply() }
             .show()   // Back closes it (Not now)
     }
-    /** PS 1.89 (gospush): the one time question about battery optimisation (BatteryHelp.kt has the words and the rule).
+    /** Master 1.89 (gospush): the one time question about battery optimisation (BatteryHelp.kt has the words and the rule).
      *  It explains, and Continue opens GrapheneOS's own "Let app always run in background?" question. Marked as shown
      *  before it is drawn, so it can never come twice; Back or Not now closes it for good. */
     private var batteryCard: android.app.AlertDialog? = null
@@ -255,7 +271,7 @@ class MainActivity : FragmentActivity() {
             .setNegativeButton(BatteryHelp.LATER, null)
             .show()   // Back closes it (Not now)
     }
-    /** PS 1.60: back from Settings after the card sent the person there: done, or still off (the card says so). */
+    /** Master 1.60: back from Settings after the card sent the person there: done, or still off (the card says so). */
     private fun overlayBack() {
         val sp = getSharedPreferences("island", MODE_PRIVATE)
         val waiting = sp.getBoolean("waiting", false)
@@ -263,7 +279,7 @@ class MainActivity : FragmentActivity() {
         if (OverlayHelp.finished(granted, waiting)) { sp.edit().putBoolean("waiting", false).apply(); return }
         if (OverlayHelp.showAgain(granted, Prefs.island(this), waiting)) { sp.edit().putBoolean("waiting", false).apply(); askIsland(true) }
     }
-    /** V1.47: a log line when the system asks for memory back while PS is open (it can take the background video's
+    /** V1.47: a log line when the system asks for memory back while Master is open (it can take the background video's
      *  decoder; the page then reloads the video, web src/core/bgwatch.ts). 10 is "running low" and up. */
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (level >= 10) Plog.i("memory trim $level (shown=$isShown)") }
     override fun onDestroy() {
@@ -286,7 +302,7 @@ class MainActivity : FragmentActivity() {
         override fun onLost(n: Network) { val c = applicationContext; box.postDelayed({ Work.post { WebHost.post(JSONObject().put("type", "net").put("online", Net.online(c))) } }, 400) }
     }
 
-    /** Screen time every 10 minutes while PS is open (and once when it opens). Read on the work thread:
+    /** Screen time every 10 minutes while Master is open (and once when it opens). Read on the work thread:
      *  it asks the system for every app's usage, label and launcher entry. */
     private fun sendScreenTime() {
         val c = applicationContext
@@ -296,7 +312,7 @@ class MainActivity : FragmentActivity() {
 
     /** Add task opened from the home screen widget or the notification's Add task: the page focused its name field with
      *  no tap on the page, and the system raises no keyboard for that, so the page asks for it (src/gos/keyboard.ts,
-     *  V1.33). Only while PS is in front; on the main thread (BridgeRoutes.MAIN). */
+     *  V1.33). Only while Master is in front; on the main thread (BridgeRoutes.MAIN). */
     fun showKeyboard() {
         if (!isShown) return
         val w = box.getChildAt(0) ?: return
@@ -345,7 +361,7 @@ class MainActivity : FragmentActivity() {
                     Plog.i("remember: saved")
                 }
             }
-        }).authenticate(prompt("Open Vogel with your fingerprint", "Your keys stay in this phone's Keystore", true), BiometricPrompt.CryptoObject(cipher))
+        }).authenticate(prompt("Open Master with your fingerprint", "Your keys stay in this phone's Keystore", true), BiometricPrompt.CryptoObject(cipher))
     }
 
     fun rememberUnlock() {
@@ -380,7 +396,7 @@ class MainActivity : FragmentActivity() {
                     WebHost.post(JSONObject().put("type", "remember").put("username", keys.optString("username")).put("auth", keys.optString("auth")).put("kek", keys.optString("kek")))
                 }
             }
-        }).authenticate(prompt("Open Vogel", "Your fingerprint opens your vault on this phone", false), BiometricPrompt.CryptoObject(cipher))
+        }).authenticate(prompt("Open Master", "Your fingerprint opens your vault on this phone", false), BiometricPrompt.CryptoObject(cipher))
     }
 
     // ---------- remote restart, shut down and lock: one fingerprint per command (CmdKey.kt) ----------
@@ -394,7 +410,7 @@ class MainActivity : FragmentActivity() {
             val (sig, why) = CmdKey.prepare(app, body)
             if (sig == null) { answer(JSONObject().put("error", why ?: "Refused")); return@bg }
             runOnUiThread {
-                if (!alive()) { answer(JSONObject().put("error", "Open Vogel first")); return@runOnUiThread }
+                if (!alive()) { answer(JSONObject().put("error", "Open Master first")); return@runOnUiThread }
                 BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {
                         val s = r.cryptoObject?.signature ?: return answer(JSONObject().put("error", "No signature"))
@@ -424,7 +440,7 @@ class MainActivity : FragmentActivity() {
             "exactAlarm" -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg)
             "install" -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkg)
             "fullScreen" -> Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg)
-            // PS 1.60: PS app's own settings page: the camera switch, and the three dots with Allow restricted settings.
+            // Master 1.60: Master app's own settings page: the camera switch, and the three dots with Allow restricted settings.
             "app" -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
             else -> return
         }
@@ -432,8 +448,8 @@ class MainActivity : FragmentActivity() {
     }
 
     fun offerTile() {
-        getSystemService(StatusBarManager::class.java).requestAddTileService(ComponentName(this, PsTileService::class.java), "Vogel list",
-            Icon.createWithResource(this, R.drawable.ic_ps_tile), mainExecutor) { }
+        getSystemService(StatusBarManager::class.java).requestAddTileService(ComponentName(this, PsTileService::class.java), "Master list",
+            Icon.createWithResource(this, R.drawable.ic_master_tile), mainExecutor) { }
     }
     fun offerWidget() {
         val wm = AppWidgetManager.getInstance(this)

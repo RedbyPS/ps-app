@@ -8,14 +8,14 @@
 //    too), above every other window, fading in and out smoothly. The cursor is hidden while it is on.
 //  - ONLY Esc puts it away (the developer, 4 Nov 2026: a bumped trackpad or key must never turn it off in the
 //    dark). Clicks, Tab and every other key do nothing. A faint "Press Esc to turn off" shows at the bottom
-//    for 2 s when it opens, then fades. Safety exits if Esc is somehow never received: Cmd Q quits PS and
-//    a PS restart (or crash) ends it too, both putting the brightness back. The Mac going to sleep, the
+//    for 2 s when it opens, then fades. Safety exits if Esc is somehow never received: Cmd Q quits Master and
+//    a Master restart (or crash) ends it too, both putting the brightness back. The Mac going to sleep, the
 //    screens changing and 1Password or Signal coming forward also put it away; another app coming
 //    forward does not.
 //  - The Mac stays awake while it is on (an IOPMAssertion that stops the display sleeping).
 //  - Full brightness (a setting, on by default, sent by the page): the built in display goes to full
 //    while the torch is on and back to EXACTLY the level it had when the torch is put away. The level
-//    from before is written to disk before anything changes, so if PS quits, is stopped or crashes it
+//    from before is written to disk before anything changes, so if Master quits, is stopped or crashes it
 //    is put back too: at exit (atexit), on SIGTERM, SIGINT, SIGHUP and SIGQUIT (a dispatch source, so
 //    the restore never runs inside a signal handler), on a crash signal (best effort), and at the next
 //    launch (only while the display is still at full, so a level the developer set himself since is never undone).
@@ -23,7 +23,7 @@
 //    them comes to the front. Only the bundle id of the app in front is checked (Protected.swift).
 //  - No invisible leftover window ever (ScreenGuard.swift): when put away the window is ordered out and
 //    released, nothing stays on screen at alpha 0.
-// It never takes focus from the app in front (a key window that does not activate PS, as the Tab
+// It never takes focus from the app in front (a key window that does not activate Master, as the Tab
 // list does), so nothing has to be handed back when it goes.
 // Bridge (src/views/minecraft/torch-bridge.ts), from the Tab list page or the main page:
 //   torch:open {color:"#rrggbb", bright?:bool}   opens it, or recolours it if it is already on
@@ -49,14 +49,14 @@ struct TorchLightSystem {
   var releaseAwake: (IOPMAssertionID) -> Void
   var hideCursor: () -> Void
   var showCursor: () -> Void
-  /// Shows the window and makes it key WITHOUT activating PS (as the Tab list does), so the app in
+  /// Shows the window and makes it key WITHOUT activating Master (as the Tab list does), so the app in
   /// front keeps its place and gets the keyboard back by itself when the torch goes.
   var present: (NSWindow) -> Void
   /// True while 1Password or Signal is in front (Protected.swift's flag, or the bundle id in front).
   var protectedFront: () -> Bool
   /// The screen under the mouse.
   var mouseScreen: () -> NSScreen?
-  /// Cmd Q while the torch has the keyboard: the safety exit, PS quits (and the brightness goes back at exit).
+  /// Cmd Q while the torch has the keyboard: the safety exit, Master quits (and the brightness goes back at exit).
   var quit: () -> Void
 
   static let real = TorchLightSystem(
@@ -65,7 +65,7 @@ struct TorchLightSystem {
     holdAwake: {
       var id: IOPMAssertionID = 0
       let ok = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                           "PS torch is on" as CFString, &id)
+                                           "Master torch is on" as CFString, &id)
       return ok == kIOReturnSuccess ? id : nil
     },
     releaseAwake: { IOPMAssertionRelease($0) },
@@ -106,8 +106,8 @@ enum TorchLightBrightness {
     return setFn(d, max(0, min(1, v))) == 0
   }
 
-  /// Lets PS hide the cursor even while another app is still in front (the torch opens from the Tab
-  /// list, which never takes focus). Best effort: without it the cursor hides once PS is in front.
+  /// Lets Master hide the cursor even while another app is still in front (the torch opens from the Tab
+  /// list, which never takes focus). Best effort: without it the cursor hides once Master is in front.
   private typealias ConnFn = @convention(c) () -> Int32
   private typealias PropFn = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
   private static var cursorDone = false
@@ -144,7 +144,7 @@ final class TorchLightView: NSView {
   override func performKeyEquivalent(with e: NSEvent) -> Bool {
     guard e.type == .keyDown else { return false }
     if TorchLightView.isCmdQ(e) { onInput?("quit") }
-    return true        // every other shortcut is swallowed: no PS menu item fires behind the torch
+    return true        // every other shortcut is swallowed: no Master menu item fires behind the torch
   }
   override func cancelOperation(_ sender: Any?) { onInput?("esc") }
   override func mouseDown(with e: NSEvent) {}
@@ -265,7 +265,7 @@ final class TorchLight {
     // Golden rule: never over 1Password or Signal.
     if sys.protectedFront() {
       lastRefused = "protected"
-      psLog("PS torch: not opened, a protected app is in front")
+      masterLog("Master torch: not opened, a protected app is in front")
       return false
     }
     lastRefused = nil
@@ -294,7 +294,7 @@ final class TorchLight {
       broadcast()
       return true
     }
-    guard let screen = sys.mouseScreen() else { psLog("PS torch: no screen"); return false }
+    guard let screen = sys.mouseScreen() else { masterLog("Master torch: no screen"); return false }
     let w = TorchLightWindow(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     w.isReleasedWhenClosed = false
     w.isFloatingPanel = true        // before the level: setting it later drops the window to the floating level
@@ -328,17 +328,17 @@ final class TorchLight {
     if assertion == nil { assertion = sys.holdAwake() }
     watch()
     brightness(on: b, display: TorchLight.displayID(screen))
-    psLog("PS torch: on (\(Int(screen.frame.width))x\(Int(screen.frame.height)))")
+    masterLog("Master torch: on (\(Int(screen.frame.width))x\(Int(screen.frame.height)))")
     broadcast()
     return true
   }
 
-  /// Esc puts it away; Cmd Q quits PS (the safety exit). Nothing else ever reaches here.
+  /// Esc puts it away; Cmd Q quits Master (the safety exit). Nothing else ever reaches here.
   func input(_ why: String) {
     guard open, !closing else { return }
     switch why {
     case "esc": close(why: "Esc")
-    case "quit": psLog("PS torch: Cmd Q while on, PS quits (the brightness goes back at exit)"); sys.quit()
+    case "quit": masterLog("Master torch: Cmd Q while on, Master quits (the brightness goes back at exit)"); sys.quit()
     default: break
     }
   }
@@ -389,7 +389,7 @@ final class TorchLight {
     unwatch()
     if cursorHidden { sys.showCursor(); cursorHidden = false }
     if let a = assertion { sys.releaseAwake(a); assertion = nil }
-    psLog("PS torch: off (\(why))")
+    masterLog("Master torch: off (\(why))")
     broadcast()
     let finish = { [weak self] in
       guard let self, self.gen == g, self.closing else { return }   // reopened meanwhile
@@ -426,7 +426,7 @@ final class TorchLight {
     observers.append((nc, nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
       self?.close(why: "screens changed", fade: false)
     }))
-    // Backstop: Esc reaching any of PS's own windows while the torch is up (if the torch was not key).
+    // Backstop: Esc reaching any of Master's own windows while the torch is up (if the torch was not key).
     keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] e in
       guard !Protected.front, let self, self.open, !self.closing, e.keyCode == 53 else { return e }
       self.input("esc")
@@ -496,7 +496,7 @@ final class TorchLight {
     }
   }
 
-  // MARK: putting the brightness back if PS quits, is stopped or crashes
+  // MARK: putting the brightness back if Master quits, is stopped or crashes
 
   static var restoreFile: URL { UpdatePaths.support.appendingPathComponent("torch-light-restore.json") }
   static func writeRestore(display: CGDirectDisplayID, level: Float) {
@@ -507,7 +507,7 @@ final class TorchLight {
   }
   static func clearRestore() { try? FileManager.default.removeItem(at: restoreFile) }
 
-  /// At launch (main.swift, off the main thread): a level left behind by a PS that quit with the torch
+  /// At launch (main.swift, off the main thread): a level left behind by a Master that quit with the torch
   /// on. Put back only while the display is still at full (nobody has changed it since).
   static func restoreLeftover(_ sys: TorchLightSystem = TorchLight.shared.sys, done: ((String) -> Void)? = nil) {
     DispatchQueue.global(qos: .utility).async {
@@ -517,13 +517,13 @@ final class TorchLight {
         clearRestore(); done?("none"); return
       }
       clearRestore()
-      guard let now = sys.readBrightness(disp) else { psLog("PS torch: a brightness was left from last time, this display is gone"); done?("no display"); return }
+      guard let now = sys.readBrightness(disp) else { masterLog("Master torch: a brightness was left from last time, this display is gone"); done?("no display"); return }
       if now >= 0.98 {
         _ = sys.setBrightness(disp, lv)
-        psLog(String(format: "PS torch: brightness put back to %.2f (PS had quit with the torch on)", lv))
+        masterLog(String(format: "Master torch: brightness put back to %.2f (Master had quit with the torch on)", lv))
         done?("restored")
       } else {
-        psLog("PS torch: a brightness was left from last time, but it was changed since: left alone")
+        masterLog("Master torch: a brightness was left from last time, but it was changed since: left alone")
         done?("changed since")
       }
     }
@@ -561,7 +561,7 @@ final class TorchLight {
       src.setEventHandler {
         TorchLight.emergencyRestore()
         signal(s, SIG_DFL)
-        raise(s)            // what the signal would have done anyway (PS stops)
+        raise(s)            // what the signal would have done anyway (Master stops)
       }
       src.resume()
       signalSources.append(src)

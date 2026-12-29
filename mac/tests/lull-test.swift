@@ -1,4 +1,4 @@
-// PS 1.88 Lullaby, the Mac's half: LullCore.swift's rules, the restart helper's own engine (Helper/RebootCore.swift,
+// Master 1.88 Lullaby, the Mac's half: LullCore.swift's rules, the restart helper's own engine (Helper/RebootCore.swift,
 // compiled as shipped) driven with the settings LullEngine gives it, and AlarmOutputLease's Lullaby reads, mutes and
 // restores on a fake set of outputs. No real output, power source, assertion, helper or Sentry mode is touched.
 import Foundation
@@ -90,7 +90,7 @@ do {
   let U = T0 + 8 * H
   var a = e.apply(msg("quiet", until: U), facts(T0))
   check("no audio is read before a sleep is known", !LullEngine(state: LullState()).needsAudio(T0))
-  check("a sleep: PS alerts quiet", a.contains(.alerts(true)) && a.first == .save)
+  check("a sleep: Master alerts quiet", a.contains(.alerts(true)) && a.first == .save)
   check("the outputs need reading while muted", e.needsAudio(T0))
   let before = [lv("A", 0.5, false), lv("B", 0.3, true), lv("C", nil, nil)]
   a = e.audio(before, now: T0)
@@ -98,7 +98,7 @@ do {
   check("an output with no volume and no mute is left alone", !mutes(a).contains("C"))
   _ = e.didMute(["A", "B"])
   check("muting shows", e.muting && e.state.muted == ["A", "B"])
-  // The person unmutes A and turns it up during the sleep: PS leaves it (once per sleep), the kept level stays.
+  // The person unmutes A and turns it up during the sleep: Master leaves it (once per sleep), the kept level stays.
   a = e.audio([lv("A", 0.9, false), lv("B", 0.3, true)], now: T0 + H)
   check("the person's own change during the sleep wins until the end", a.isEmpty && e.state.kept.first == lv("A", 0.5, false))
   // AirPods come: kept and muted too.
@@ -173,7 +173,7 @@ do {
   check("muted before, muted after", restores(k.audio([lv("A", 0.4, true)], now: U)) == [lv("A", 0.4, true)])
 }
 do {
-  // Night light: PS alerts stay quiet 4 h past the wake time (the page's lullOpen), the outputs come back at the wake time.
+  // Night light: Master alerts stay quiet 4 h past the wake time (the page's lullOpen), the outputs come back at the wake time.
   let e = LullEngine(state: LullState())
   let U = T0 + 8 * H
   _ = e.apply(msg("night", until: U), facts(T0))
@@ -197,7 +197,7 @@ do {
   check("Night light nobody woke from: meeting reminders back at the wake time (before: 4 h later)", a.contains(.meetings(false)) && !a.contains(.alerts(false))
         && !n.meetQuiet(U) && n.open(U))
   a = n.step(facts(U + 4 * H - M))
-  check("Night light: every other PS alert still quiet until the wake time plus 4 h", !a.contains(.alerts(false)) && n.open(U + 4 * H - M))
+  check("Night light: every other Master alert still quiet until the wake time plus 4 h", !a.contains(.alerts(false)) && n.open(U + 4 * H - M))
   a = n.step(facts(U + 4 * H))
   check("Night light: the other alerts back at the wake time plus 4 h", a.contains(.alerts(false)))
   let q = LullEngine(state: LullState())
@@ -281,7 +281,7 @@ do {
 
 // ================= 4b. Gate 2 finding 1: an older lock period's countdown, the helper's own deadline =================
 do {
-  // Round 2 finding 1: what the helper keeps is never under T (PS may be gone at the next unlock and lock): T + 1.
+  // Round 2 finding 1: what the helper keeps is never under T (Master may be gone at the next unlock and lock): T + 1.
   check("renew: 12 h, 1 h left, a 2 h sleep: the countdown again, T + 1 (never under T)", LullRules.renewMinutes(720, left: 60, now: T0, until: T0 + 2 * H, travel: false) == 721)
   check("renew: a countdown that covers the sleep plus 4 h stays", LullRules.renewMinutes(720, left: 361, now: T0, until: T0 + 2 * H, travel: false) == nil)
   check("renew: not counting (unlocked, Before First Unlock, restarted in this boot): nothing", LullRules.renewMinutes(720, left: nil, now: T0, until: T0 + 2 * H, travel: false) == nil)
@@ -336,7 +336,7 @@ do {
 }
 
 // ================= 5. the restart timer, the helper's own engine (no restart sooner than the person's own, never BFU) =====
-// Continuous seconds since boot (the helper's clock) start at 2 h; PS's wall ms follow them unless a clock change says not.
+// Continuous seconds since boot (the helper's clock) start at 2 h; Master's wall ms follow them unless a clock change says not.
 struct Sim {
   let own: Int                       // the person's own minutes (Active)
   var helper: RebootEngine
@@ -372,17 +372,17 @@ struct Sim {
   var left: Double? { helper.counting && helper.mode == .active && locked ? (helper.deadline - t) / 60 : nil }
   mutating func page(_ m: LullApplyN) { run(lull.apply(m, facts(wallMs, locked: locked, minutes: own, left: left))) }
   mutating func look() { run(lull.step(facts(wallMs, locked: locked, minutes: own, left: left))) }
-  /// `ps` false: PS is not running (quit, or not started again yet), so it never hears this lock or unlock.
+  /// `ps` false: Master is not running (quit, or not started again yet), so it never hears this lock or unlock.
   mutating func set(locked l: Bool, ps: Bool = true) {
     locked = l
     note(helper.step(.tick, session: session, now: t, wall: t), base.step(.tick, session: session, now: t, wall: t))
-    if ps { look() }   // PS hears the lock or unlock
+    if ps { look() }   // Master hears the lock or unlock
   }
   mutating func note(_ a: [RebootAction], _ b: [RebootAction]) {
     if restartAt == nil, a.contains(where: { if case .restart = $0 { return true }; return false }) { restartAt = t; if !locked { unlockedRestart = true } }
     if baseAt == nil, b.contains(where: { if case .restart = $0 { return true }; return false }) { baseAt = t }
   }
-  /// Minutes pass, a tick each minute in the helper, a look each minute in PS (the page's minute or LullSystem's tick).
+  /// Minutes pass, a tick each minute in the helper, a look each minute in Master (the page's minute or LullSystem's tick).
   mutating func pass(_ minutes: Int, ps: Bool = true) {
     for _ in 0..<minutes {
       t += 60
@@ -390,7 +390,7 @@ struct Sim {
       if ps { look() }
     }
   }
-  /// PS crashes and starts again: the state from its bytes, the alerts and power decided again from scratch.
+  /// Master crashes and starts again: the state from its bytes, the alerts and power decided again from scratch.
   mutating func crash() { lull = LullEngine(state: LullState.decode(lull.state.encode())); look() }
   /// rebootd is killed and launchd starts it again (same boot): its saved state and config.
   mutating func helperRestart() {
@@ -426,23 +426,23 @@ do {
   check("helper: then 12 h after that unlock, the same as with no Lullaby", s.restartAt != nil && s.restartAt == s.baseAt && s.fair())
 }
 do {
-  // PS crashes twice and the helper restarts mid sleep: the longer deadline holds.
+  // Master crashes twice and the helper restarts mid sleep: the longer deadline holds.
   var s = Sim(own: 720)
   s.page(msg("quiet", until: s.wallMs + 10 * H))
   s.set(locked: true)
   s.pass(3 * 60); s.crash()
-  s.pass(2 * 60, ps: false)   // PS gone a while
+  s.pass(2 * 60, ps: false)   // Master gone a while
   s.crash(); s.helperRestart()
   s.pass(4 * 60); s.helperRestart(); s.pass(8 * 60)
-  check("helper: PS crashes and a helper restart never bring it sooner", s.fair() && (s.restartAt ?? 0) >= 7200 + 14 * 3600)
+  check("helper: Master crashes and a helper restart never bring it sooner", s.fair() && (s.restartAt ?? 0) >= 7200 + 14 * 3600)
 }
 do {
-  // The clock jumps 12 h ahead while locked: PS thinks the sleep is over, the helper counts continuous time.
+  // The clock jumps 12 h ahead while locked: Master thinks the sleep is over, the helper counts continuous time.
   var s = Sim(own: 720)
   s.page(msg("quiet", until: s.wallMs + 10 * H))
   s.set(locked: true)
   s.pass(60); s.skew = 12 * H; s.pass(60); s.skew = -6 * H; s.pass(16 * 60)
-  // A clock put back 6 h makes PS see 18 h still to cover: the timer only ever grows while locked (later, never sooner).
+  // A clock put back 6 h makes Master see 18 h still to cover: the timer only ever grows while locked (later, never sooner).
   check("helper: clock changes never bring it sooner", s.fair() && (s.restartAt.map { $0 >= 7200 + 14 * 3600 - 60 } ?? true))
   s.pass(30 * 60)
   check("helper: and the restart still comes (never held off for good)", s.restartAt != nil && s.restartAt! <= 7200 + 72 * 3600 + 120)
@@ -481,19 +481,19 @@ do {
   check("helper: a postponed countdown is counted with its Postpone, and the sleep is still covered", s.restartAt.map { $0 >= start + 6 * 3600 - 60 } ?? false)
 }
 for own in [720, 4320] {
-  // Gate 2 round 2 finding 1: a renewal for an older lock period, then PS absent across an unlock and a new lock. The
+  // Gate 2 round 2 finding 1: a renewal for an older lock period, then Master absent across an unlock and a new lock. The
   // helper keeps whatever it was last given; the next lock period must never get less than the person's own setting.
   var s = Sim(own: own)
   s.set(locked: true); s.pass(own - 60)
   s.page(msg("quiet", until: s.wallMs + 2 * H))
   s.pass(30)
   check("helper (\(own) min): the renewal covers the sleep", s.restartAt == nil)
-  s.set(locked: false, ps: false)   // PS quit: it never hears this unlock
+  s.set(locked: false, ps: false)   // Master quit: it never hears this unlock
   s.pass(10, ps: false)
   let relock = s.t
   s.set(locked: true, ps: false)    // nor this new lock
   s.pass(own + 120, ps: false)
-  check("helper (\(own) min): PS absent across unlock and relock, the next lock still gets the own setting", s.restartAt.map { $0 >= relock + Double(own) * 60 } ?? false)
+  check("helper (\(own) min): Master absent across unlock and relock, the next lock still gets the own setting", s.restartAt.map { $0 >= relock + Double(own) * 60 } ?? false)
   check("helper (\(own) min): what the helper keeps is never under the own setting", s.helper.config.minutes >= own)
   check("helper (\(own) min): never sooner than the person's own", s.fair())
 }
@@ -517,7 +517,7 @@ do {
   check("helper: Before First Unlock never restarts, whatever the settings", !any)
 }
 do {
-  // Fuzz: random nights. Locks, unlocks, sleeps started and ended (on time, early, on the phone), PS crashes, helper
+  // Fuzz: random nights. Locks, unlocks, sleeps started and ended (on time, early, on the phone), Master crashes, helper
   // restarts, clock jumps. Never a restart sooner than the person's own setting, never one while unlocked.
   var rng = SystemRandomNumberGenerator()
   var bad = 0, runs = 0, restarts = 0

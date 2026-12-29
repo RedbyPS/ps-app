@@ -1,4 +1,4 @@
-/* Mac settings (MacSettings.tsx): PS > Settings, now in the Tab list. The window is the More settings
+/* Mac settings (MacSettings.tsx): Master > Settings, now in the Tab list. The window is the More settings
    shell (cstats.css .cs-*); the sections inside are the same ones the main window had, recoloured for
    the dark glass by redefining the theme tokens on the window only. */
 .mac-win {
@@ -33,5 +33,5 @@
 .ms-moved span { flex: 1 1 320px; }
 .ms-moved b { color: var(--k-fg, #FFFFFF); }
 @media (prefers-reduced-motion: reduce) { .mac-scroll .panel { animation: none; } }
-/* Mac settings > App name (PsSettings.tsx, V1.36): what is wrong with a typed name, in the bad colour. */
+/* Mac settings > App name (MasterSettings.tsx, V1.36): what is wrong with a typed name, in the bad colour. */
 .mac-scroll .an-err { color: var(--bad); }

@@ -1,5 +1,5 @@
 // Unit tests for Sources/SentryLid.swift against a fake helper that runs the helper's real rules (Helper/LidCore.swift)
-// on a fake kernel setting. Times are shrunk 300 times: 0.1 s here is PS's 30 s renewal, 0.3 s the helper's 90 s lease.
+// on a fake kernel setting. Times are shrunk 300 times: 0.1 s here is Master's 30 s renewal, 0.3 s the helper's 90 s lease.
 // Run: tests/sentrylid-test.sh
 import Foundation
 
@@ -23,7 +23,7 @@ final class FakeHelper: SentryLidLink {
   var ready = true, readyDelay = 0.0
   var mode = Mode.normal
   var replyDelay = 0.0
-  /// The kernel does not take on (the helper answers "failed"), as the helper of the previous PS did (V1.53 to V1.54).
+  /// The kernel does not take on (the helper answers "failed"), as the helper of the previous Master did (V1.53 to V1.54).
   var kernelRefuses = false
   var onSends = 0, offSends = 0
   // The Sentry restart deadline, run with the helper's real rules (SentryRestart).
@@ -58,7 +58,7 @@ final class FakeHelper: SentryLidLink {
     l.lock()
     let m = mode
     guard let j = try? JSONSerialization.jsonObject(with: json) as? [String: Any], let r = SentryRestartRequest.parse(j) else {
-      l.unlock(); print("FAIL: PS sent a restart request the helper would refuse: \(String(data: json, encoding: .utf8) ?? "")"); fails += 1; return done(.error("bad"))
+      l.unlock(); print("FAIL: Master sent a restart request the helper would refuse: \(String(data: json, encoding: .utf8) ?? "")"); fails += 1; return done(.error("bad"))
     }
     if m == .silent { l.unlock(); return }
     if m == .invalid { l.unlock(); return done(.missing) }
@@ -90,7 +90,7 @@ final class FakeHelper: SentryLidLink {
     l.lock()
     let m = mode
     guard let j = try? JSONSerialization.jsonObject(with: json) as? [String: Any], let r = LidRequest.parse(j) else {
-      l.unlock(); print("FAIL: PS sent a request the helper would refuse: \(String(data: json, encoding: .utf8) ?? "")"); fails += 1; return done(.error("bad"))
+      l.unlock(); print("FAIL: Master sent a request the helper would refuse: \(String(data: json, encoding: .utf8) ?? "")"); fails += 1; return done(.error("bad"))
     }
     if r.on { onSends += 1; sessions.insert(r.session) } else { offSends += 1 }
     if m == .silent { l.unlock(); return }
@@ -125,13 +125,13 @@ func make(_ h: FakeHelper) -> (SentryLid, () -> [String]) {
   return (s, { got })
 }
 
-// The contract: what PS sends is exactly what the helper accepts.
+// The contract: what Master sends is exactly what the helper accepts.
 check(LidRequest.parse((try! JSONSerialization.jsonObject(with: SentryLidCore.body(on: true, session: UUID().uuidString, battery: 10))) as! [String: Any]) != nil,
-      "PS's request body parses in the helper")
+      "Master's request body parses in the helper")
 check(SentryLidCore.batteryFloor(nil) == 10 && SentryLidCore.batteryFloor(25) == 25 && SentryLidCore.batteryFloor(4) == 10
       && SentryLidCore.batteryFloor(51) == 10 && SentryLidCore.batteryFloor(5) == 5 && SentryLidCore.batteryFloor(50) == 50, "battery floor: 5 to 50, else 10")
 for w in ["battery", "hot", "lease", "failed", "notAllowed", "safeMode", "off", "invalid"] {
-  check(LidStop(rawValue: w) != nil, "the helper has the why \(w) PS reads")
+  check(LidStop(rawValue: w) != nil, "the helper has the why \(w) Master reads")
 }
 check(SentryLidCore.describe(SentryLidCore.reason(why: "battery")) == "battery low", "why battery: batteryLow")
 check(SentryLidCore.describe(SentryLidCore.reason(why: "hot")) == "too hot", "why hot: tooHot")
@@ -167,12 +167,12 @@ do {
   check(h.sessions.count == 1, "set(true) twice is one session")
   s.set(enabled: false)
   check(wait(0.5) { !h.on }, "off in the helper")
-  check(!s.isActive && got().isEmpty, "off here, and no auto stop for an off PS asked for")
+  check(!s.isActive && got().isEmpty, "off here, and no auto stop for an off Master asked for")
   let n = h.sends; spin(0.3)
   check(h.sends == n, "no renewals after off")
 }
 
-// 3. Battery falls below the floor mid run: the helper stops it, PS is told batteryLow and stops renewing.
+// 3. Battery falls below the floor mid run: the helper stops it, Master is told batteryLow and stops renewing.
 do {
   let h = FakeHelper()
   let (s, got) = make(h)
@@ -181,7 +181,7 @@ do {
   h.set { $0.power = LidPower(onBattery: true, percent: 9, thermal: 0) }
   h.tick()
   check(!h.on, "the helper turned it off by itself")
-  check(wait(0.5) { got() == ["battery low"] }, "PS is told batteryLow")
+  check(wait(0.5) { got() == ["battery low"] }, "Master is told batteryLow")
   check(!s.isActive, "not active")
   let n = h.sends; spin(0.3)
   check(h.sends == n, "no renewals after the cutoff")
@@ -196,7 +196,7 @@ do {
   let h = FakeHelper(); h.power = LidPower(onBattery: false, percent: nil, thermal: 2)
   let (s, got) = make(h)
   s.set(enabled: true)
-  check(wait(0.5) { got() == ["too hot"] } && !s.isActive && !h.on, "seriously hot: never on, PS told tooHot")
+  check(wait(0.5) { got() == ["too hot"] } && !s.isActive && !h.on, "seriously hot: never on, Master told tooHot")
 }
 
 // 5. The helper goes quiet after it was on: given up after the lease, other("stopped answering").
@@ -246,24 +246,24 @@ do {
   check(wait(0.5) { !h.on }, "off")
 }
 
-// 9. The helper's lease with PS gone: PS renews, then stops renewing (as if it quit): the helper turns it off.
+// 9. The helper's lease with Master gone: Master renews, then stops renewing (as if it quit): the helper turns it off.
 do {
   let h = FakeHelper()
   var s: SentryLid? = SentryLid(link: h, renewEvery: 0.1, giveUpAfter: 0.3, replyWithin: 0.15)
   s!.set(enabled: true)
   check(wait(0.5) { s!.isActive }, "on")
-  h.set { $0.mode = .silent }   // nothing more reaches the helper, as if PS hung
+  h.set { $0.mode = .silent }   // nothing more reaches the helper, as if Master hung
   s = nil
   spin(0.35); h.tick()
   check(!h.on, "no renewal for over 90 helper seconds: off")
 }
 
 // ===== Sentry restart deadline (helper times x300: 8 h is 96 s here, 5 min is 1 s) =====
-check(SentryRestartRequest.parse((try! JSONSerialization.jsonObject(with: SentryLidCore.restartBody(.arm(28800)))) as! [String: Any]) == .arm(28800), "PS's arm body parses in the helper")
-check(SentryRestartRequest.parse((try! JSONSerialization.jsonObject(with: SentryLidCore.restartBody(.cancel))) as! [String: Any]) == .cancel, "PS's cancel body parses")
-check(SentryRestartRequest.parse((try! JSONSerialization.jsonObject(with: SentryLidCore.restartBody(.read))) as! [String: Any]) == .read, "PS's read body parses")
+check(SentryRestartRequest.parse((try! JSONSerialization.jsonObject(with: SentryLidCore.restartBody(.arm(28800)))) as! [String: Any]) == .arm(28800), "Master's arm body parses in the helper")
+check(SentryRestartRequest.parse((try! JSONSerialization.jsonObject(with: SentryLidCore.restartBody(.cancel))) as! [String: Any]) == .cancel, "Master's cancel body parses")
+check(SentryRestartRequest.parse((try! JSONSerialization.jsonObject(with: SentryLidCore.restartBody(.read))) as! [String: Any]) == .read, "Master's read body parses")
 
-// 10. Arm: the deadline shows; it fires with PS gone (killed or hung), and the restart clears it (no boot loop).
+// 10. Arm: the deadline shows; it fires with Master gone (killed or hung), and the restart clears it (no boot loop).
 do {
   let h = FakeHelper()
   var s: SentryLid? = make(h).0
@@ -275,10 +275,10 @@ do {
   check(!h.armed && h.restartCount == 0, "a restart some other way (power, update) clears it: nothing fires in the new boot")
   s!.armRestart(after: 300)
   check(wait(0.5) { h.armed }, "armed again for 5 min")
-  h.set { $0.mode = .silent }   // PS hangs: nothing more reaches the helper
+  h.set { $0.mode = .silent }   // Master hangs: nothing more reaches the helper
   s = nil                       // or is gone altogether
   spin(1.1); h.tick()
-  check(h.restartCount == 1, "fired with PS gone")
+  check(h.restartCount == 1, "fired with Master gone")
   h.set { $0.mode = .normal }
   h.reboot(); spin(1.1); h.tick()
   check(h.restartCount == 1, "after the restart nothing is left to fire: no boot loop")
@@ -327,7 +327,7 @@ do {
   check(wait(0.5) { !h.armed && s.restartDeadline == nil }, "and cancelled")
 }
 
-// 14. No helper: helperMissing; a time out of range: other; a PS started again reads the deadline.
+// 14. No helper: helperMissing; a time out of range: other; a Master started again reads the deadline.
 do {
   let h = FakeHelper(); h.ready = false
   let (s, got) = make(h)
@@ -340,8 +340,8 @@ do {
   check(wait(0.5) { got2().count == 1 } && got2().first?.contains("5 minutes") == true && !h2.armed, "1 minute: refused, told the range")
   s2.armRestart(after: 3600)
   check(wait(0.5) { h2.armed }, "an hour: armed")
-  let (s3, _) = make(h2)   // PS crashed and started again
-  check(wait(0.5) { s3.restartDeadline != nil }, "the new PS reads the deadline from the helper")
+  let (s3, _) = make(h2)   // Master crashed and started again
+  check(wait(0.5) { s3.restartDeadline != nil }, "the new Master reads the deadline from the helper")
   s3.cancelRestart()
   check(wait(0.5) { !h2.armed }, "and can cancel it")
   _ = s
@@ -356,13 +356,13 @@ do {
   check(s.restartDeadline == nil, "no deadline shown")
 }
 
-// 16. PS crashed and is never opened again: a real macOS lock and unlock cancels the restart in the helper by itself.
+// 16. Master crashed and is never opened again: a real macOS lock and unlock cancels the restart in the helper by itself.
 do {
   let h = FakeHelper()
   var s: SentryLid? = make(h).0
   s!.armRestart(after: 300)
   check(wait(0.5) { h.armed }, "armed")
-  s = nil; h.set { $0.mode = .silent }    // PS gone
+  s = nil; h.set { $0.mode = .silent }    // Master gone
   h.tick(); check(h.armed, "Sentry's own cover (unlocked all along): still armed")
   h.set { $0.console = .locked }; h.tick(); check(h.armed, "locked: still armed")
   h.set { $0.console = .unlocked }; h.tick()
@@ -371,7 +371,7 @@ do {
   check(h.restartCount == 0, "and nothing fires later")
 }
 
-// 17. V1.54: the helper of the previous PS still answering after an update (macOS says no), then PS switched on
+// 17. V1.54: the helper of the previous Master still answering after an update (macOS says no), then Master switched on
 //     again and the new helper answers: retried with fresh sessions, on, and never told it stopped.
 do {
   let h = FakeHelper(); h.kernelRefuses = true
@@ -440,7 +440,7 @@ do {
   check(wait(0.5) { !h.on && !h.kernel }, "the switch is back off after the check")
   check(h.sends == 1 && got().isEmpty && !s.isActive, "one on, no stop told, no session")
 }
-// 22. The previous PS's helper (macOS says no): retried for the check's few seconds, then refused.
+// 22. The previous Master's helper (macOS says no): retried for the check's few seconds, then refused.
 do {
   let h = FakeHelper(); h.kernelRefuses = true
   let (s, _) = make(h)

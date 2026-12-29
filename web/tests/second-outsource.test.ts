@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types tests/second-outsource.test.ts
 // Outsourcing from a chat (protocol v1.3, 2 Nov 2026, the developer: "outsource these to the M1"): scripts/second.ts against a
-// fake PS (a temp folder standing in for PS's CLI folder) for the batch, the plain refusals, wait, result and cancel;
+// fake Master (a temp folder standing in for Master's CLI folder) for the batch, the plain refusals, wait, result and cancel;
 // then the page code (src/second/store.ts, view.ts) with two fake Macs carrying sealed records it cannot read.
 // The sealing itself is native and tested there (ps-mac tests/second-outsource-test.swift). FICTIONAL data, no network.
 import assert from "node:assert/strict";
@@ -26,8 +26,8 @@ const state = (o: object = {}) => writeFileSync(join(DIR, "state.json"), JSON.st
   secondary: { device: "m1", name: "Home M1", online: true, lastSeen: Date.now(), outsource: true, suite: "xwing" }, ...o }));
 const res = (rid: string, o: object) => { const f = join(DIR, `res-${rid}.json`); writeFileSync(f + ".tmp", JSON.stringify({ id: rid, kind: "outsource", at: Date.now(), ...o })); renameSync(f + ".tmp", f); };
 
-/** A fake PS: seals nothing, but answers each outsource request as the real one would. */
-function fakePs(seen: Record<string, unknown>[], finish?: (rid: string, job: string, title: string) => void) {
+/** A fake Master: seals nothing, but answers each outsource request as the real one would. */
+function fakeMaster(seen: Record<string, unknown>[], finish?: (rid: string, job: string, title: string) => void) {
   let k = 0;
   const t = setInterval(() => {
     for (const f of readdirSync(DIR)) {
@@ -54,32 +54,32 @@ try {
     assert.equal(suiteWords("xwing"), "X-Wing (ML-KEM-768 + X25519, post-quantum)");
   });
 
-  await ok("never hangs: PS away, the M1 offline, or an M1 without the update: exit 3 at once in plain words", async () => {
+  await ok("never hangs: Master away, the M1 offline, or an M1 without the update: exit 3 at once in plain words", async () => {
     let r = await cli(["outsource", "Find fictional facts"]);
-    assert.equal(r.code, 3); assert.match(r.out, /not sent: PS is not running/);
+    assert.equal(r.code, 3); assert.match(r.out, /not sent: Master is not running/);
     state({ secondary: { device: "m1", name: "Home M1", online: false, lastSeen: Date.now() - 3_600_000, outsource: true } });
     r = await cli(["outsource", "Find fictional facts"]);
     assert.equal(r.code, 3); assert.match(r.out, /not sent: Home M1 is offline/);
     state({ secondary: { device: "m1", name: "Home M1", online: true, lastSeen: Date.now(), outsource: false } });
     r = await cli(["outsource", "Find fictional facts"]);
-    assert.equal(r.code, 3); assert.match(r.out, /PS on Home M1 needs the update that takes sealed research/);
+    assert.equal(r.code, 3); assert.match(r.out, /Master on Home M1 needs the update that takes sealed research/);
     state({ unlocked: false });
     r = await cli(["outsource", "Find fictional facts"]);
-    assert.equal(r.code, 3); assert.match(r.out, /PS is locked/);
-    assert.equal(readdirSync(DIR).filter((f) => f.startsWith("req-")).length, 0, "nothing was asked of PS");
+    assert.equal(r.code, 3); assert.match(r.out, /Master is locked/);
+    assert.equal(readdirSync(DIR).filter((f) => f.startsWith("req-")).length, 0, "nothing was asked of Master");
   });
 
   state();
-  await ok("PS not picking it up: exit 3 after 30 s at most, never a hang", async () => {
+  await ok("Master not picking it up: exit 3 after 30 s at most, never a hang", async () => {
     const t0 = Date.now();
     const r = await cli(["outsource", "Find fictional facts"]);
-    assert.equal(r.code, 3); assert.match(r.out, /PS did not pick it up within 30 s/);
+    assert.equal(r.code, 3); assert.match(r.out, /Master did not pick it up within 30 s/);
     assert.ok(Date.now() - t0 < 40_000);
   });
 
   await ok("a secret in a task: nothing goes, exit 1", async () => {
     const seen: Record<string, unknown>[] = [];
-    const stop = fakePs(seen);
+    const stop = fakeMaster(seen);
     const r = await cli(["outsource", "Look up pricing", "Check the API with AKIAABCDEFGHIJKLMNOP"]);
     stop();
     assert.equal(r.code, 1); assert.match(r.out, /looks like it holds an AWS key/); assert.equal(seen.length, 0);
@@ -87,7 +87,7 @@ try {
 
   await ok("a batch: each task its own sealed job, with titles, model and minutes; the chat is told how to wait", async () => {
     const seen: Record<string, unknown>[] = [];
-    const stop = fakePs(seen);
+    const stop = fakeMaster(seen);
     writeFileSync(join(root, "tasks.json"), JSON.stringify([{ title: "Fictional CRM prices", prompt: "Compare three fictional CRMs on price" }, "Summarise fictional reviews of a note app"]));
     const r = await cli(["outsource", "--model", "sonnet", "--minutes", "15", "--json", join(root, "tasks.json"), "Find three fictional coffee grinders under 200 dollars"]);
     stop();
@@ -117,7 +117,7 @@ try {
     const r = await cli(["result", "00000000-0000-4000-8000-000000000001"]);
     assert.equal(r.code, 0); assert.match(r.out, /# Fictional grinders/);
     const seen: Record<string, unknown>[] = [];
-    const stop = fakePs(seen);
+    const stop = fakeMaster(seen);
     const c = await cli(["cancel", "00000000-0000-4000-8000-000000000000"]);
     await new Promise((x) => setTimeout(x, 200)); stop();
     assert.equal(c.code, 0); assert.deepEqual(seen.map((s) => [s.type, (s.args as { job: string }).job]), [["ocancel", "00000000-0000-4000-8000-000000000000"]]);
@@ -126,7 +126,7 @@ try {
   await ok("wait: a task the M1 never opened ends as expired after 11 minutes, with the reason", async () => {
     res("old-1", { state: "sent", job: "00000000-0000-4000-8000-0000000000aa", title: "Old fictional task", at: Date.now() - 12 * 60_000 });
     const w = await cli(["wait", "00000000-0000-4000-8000-0000000000aa"]);
-    assert.equal(w.code, 1); assert.match(w.out, /"Old fictional task" expired: the other Mac never picked it up \(offline or PS closed there\)/);
+    assert.equal(w.code, 1); assert.match(w.out, /"Old fictional task" expired: the other Mac never picked it up \(offline or Master closed there\)/);
   });
 
   await ok("status lists outsourced jobs and the suite", async () => {
@@ -134,7 +134,7 @@ try {
     assert.match(r.out, /Outsourcing: sealed with X-Wing/); assert.match(r.out, /00000000-0000-4000-8000-000000000001 {2}done/);
   });
 
-  await ok("the window: sealed jobs show with their title, state, suite and report, from PS's list only", () => {
+  await ok("the window: sealed jobs show with their title, state, suite and report, from Master's list only", () => {
     const local = { ...EMPTY_LOCAL, native: true, me: { device: "m4", name: "M4", pub: "P", role: "primary" as const }, trusted: [{ device: "m1", pub: "Q", role: "secondary" as const }],
       ojobs: [{ job: "00000000-0000-4000-8000-0000000000b1", title: "Fictional grinders", state: "done" as const, suite: "xwing", at: 1000, endedAt: 2000, mine: true, summary: "Two sentences.", report: "# R", folder: "Downloads/From your other Mac/x" },
         { job: "00000000-0000-4000-8000-0000000000b2", title: "Fictional CRMs", state: "running" as const, step: "Researching", suite: "p256", at: 1500, mine: true }] };

@@ -48,13 +48,13 @@ export function listable(x: unknown, me: string): boolean {
 }
 
 /** The maker of the build this page runs, from what the build carries: the bundled What's new ("by", "shared"), or the
- *  build file (__PS_BUILD__, from the multiple developers build: ps-version.json's "made" for the running version,
+ *  build file (__MASTER_BUILD__, from the multiple developers build: ps-version.json's "made" for the running version,
  *  wherever it sits in that file). Null for builds from before V1.58. */
 export function madeOfBuild(whatsNew: unknown, build: unknown, version: string): Made | null {
   const direct = cleanMade(whatsNew);
   if (direct) return direct;
   const b = (build && typeof build === "object" ? build : {}) as Record<string, unknown>;
-  for (const holder of [b, b.version, b.psVersion, b["ps-version"]]) {
+  for (const holder of [b, b.version, b.masterVersion, b["ps-version"]]) {
     const h = (holder && typeof holder === "object" ? holder : {}) as Record<string, unknown>;
     const made = (h.made && typeof h.made === "object" ? h.made : {}) as Record<string, unknown>;
     const m = cleanMade(made[version]);

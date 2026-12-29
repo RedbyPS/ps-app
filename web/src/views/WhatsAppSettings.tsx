@@ -1,17 +1,17 @@
-// Settings, WhatsApp settings (PS 1.60): status and Test connection, Link WhatsApp (the guide), Unlink, the switches, the shared quick
+// Settings, WhatsApp settings (Master 1.60): status and Test connection, Link WhatsApp (the guide), Unlink, the switches, the shared quick
 // replies, and Who messages me. Nothing arrives until they link it. Only offered to the first owner of their own Supabase project
 // (the messages are sealed to that project's owner). The guide is views/WaGuide.tsx.
 // V1.62: the switch is on by default (the public build gets every feature), so the line says nothing shows until you link.
 import { useCallback, useEffect, useState } from "react";
-import { saveSettings } from "../core/actions";
+import { taskMapActions } from "./TaskMap";
 import { settingsData } from "../core/select";
 import { mailCan } from "../core/mailswitch";
 import { cleanSwitches } from "../core/features";
-import { mailSwitchChanged, sb } from "../core/vault";
+import { capacityQuiet, mailSwitchChanged, sb } from "../core/vault";
 import { WA_FEATURE, waAccount, waSwitch } from "../core/wasnap";
 import { prefsOf, setListed, normalizePhone, showPhone } from "../core/whatsapp";
 import { refreshWaTemplates, saveWaPrefs, waInvoke } from "../core/waactions";
-import { PS, psPost } from "../ps";
+import { MASTER_MAC, masterPost } from "../master";
 import { toast, useVault } from "../ui/kit";
 import { WaGuide } from "./WaGuide";
 import { WaMark } from "./WaMark";
@@ -19,7 +19,10 @@ import "./whatsapp.css";
 
 export const WA_NEEDS = "WhatsApp needs your own Supabase project, and you must be its first owner. Connect it in Settings, Sync and account.";
 export interface WaStatus { linked: boolean; number: string | null; verified_at: string | null; last_in_at: string | null; last_error: string | null }
-export async function readWaStatus(): Promise<WaStatus | null> {
+/** Capacity warnings (audit, 20 Dec 2026: about 12 an hour under the 402): an automatic read sends nothing while the
+ *  project is local only, paused or blocked (core/vault.ts capacityQuiet); a person's own button (byHand) still asks. */
+export async function readWaStatus(byHand = false): Promise<WaStatus | null> {
+  if (!byHand && capacityQuiet()) return null;
   try { const { data } = await sb.rpc("whatsapp_status"); return data && typeof data === "object" ? data as WaStatus : null; } catch { return null; }
 }
 
@@ -38,7 +41,7 @@ export function WhatsAppSettings() {
     <section className="panel stack" aria-labelledby="wa-h"><h2 className="h2" id="wa-h"><WaMark size={16} /> WhatsApp settings</h2><p className="small muted">{WA_NEEDS}</p></section>
   );
   const setOn = (v: boolean) => {
-    void saveSettings({ squadFeatures: { ...cleanSwitches(st.squadFeatures), [WA_FEATURE]: v }, wa: { ...p, on: v } })
+    void Promise.all([taskMapActions.looks({ squadFeatures: { ...cleanSwitches(st.squadFeatures), [WA_FEATURE]: v } }), saveWaPrefs({ on: v })])
       .then(() => { if (v) mailSwitchChanged(); toast(v ? "WhatsApp messages on" : "WhatsApp messages off"); }).catch(() => toast("Could not save."));
   };
   const test = async () => {
@@ -65,7 +68,7 @@ export function WhatsAppSettings() {
     <section className="panel stack" aria-labelledby="wa-h">
       <div className="stack tight" style={{ gap: 2 }}>
         <h2 className="h2" id="wa-h"><WaMark size={16} /> WhatsApp settings</h2>
-        <p className="small muted">Reply to WhatsApp messages from PS. Nothing shows until you link your number. {`Messages go through Meta's servers to your own Supabase, where Vogel seals them.`}</p>
+        <p className="small muted">Reply to WhatsApp messages from Master. Nothing shows until you link your number. {`Messages go through Meta's servers to your own Supabase, where Master seals them.`}</p>
       </div>
       <p className="small" role="status">{status?.linked ? <>Linked{status.number ? `: ${status.number}` : ""}</> : "Not linked"}{status?.last_error ? ` (last problem: ${status.last_error})` : ""}</p>
       <div className="wa-row">
@@ -80,8 +83,8 @@ export function WhatsAppSettings() {
       {on && (
         <div className="stack tight">
           {sw("notify", "Notifications")}{sw("sound", "Sound")}{sw("markRead", "Mark as read when I reply")}
-          <div className="small"><b>Quick replies</b> are the same list the email panel uses, one list for both. {PS
-            ? <button type="button" className="btn quiet sm" onClick={() => psPost({ type: "looks", patch: { replySetup: true } })}>Open</button>
+          <div className="small"><b>Quick replies</b> are the same list the email panel uses, one list for both. {MASTER_MAC
+            ? <button type="button" className="btn quiet sm" onClick={() => masterPost({ type: "looks", patch: { replySetup: true } })}>Open</button>
             : "Edit them in the email panel on your Mac."}</div>
           <label className="small">Who messages me: a number <input className="wa-input" value={num} onChange={(e) => setNum(e.target.value)} placeholder="+1 650 555 1234" inputMode="tel" aria-label="A phone number" /></label>
           {list("muted", "Muted numbers")}{list("always", "Always notify for")}

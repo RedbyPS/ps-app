@@ -86,7 +86,7 @@ for step in ["checking", "paste", "pick", "saving", "failed", "found", "done"] {
 var hidden = AssistLinkFlow()
 ok("Escape while hidden: not used", hidden.send(.escape) == [] && hidden.send(.close) == [])
 ok("blocked while hidden: forgets and ends any way back still playing", hidden.send(.blocked) == [.clearSecret, .hideNow])
-// PS 1.88 (review finding 2): Escape or settled starts the way back with the step already hidden; 1Password or Signal coming
+// Master 1.88 (review finding 2): Escape or settled starts the way back with the step already hidden; 1Password or Signal coming
 // forward during it must still end it at once (window out, monitors gone), not wait for the animation.
 for start in ["escape", "settled"] {
   var c = AssistLinkFlow(); _ = c.send(.open(nil)); _ = c.send(.checked([]))
@@ -94,7 +94,7 @@ for start in ["escape", "settled"] {
   ok("1Password or Signal during the way back after \(start): gone at once", c.step == .hidden && c.send(.blocked).contains(.hideNow))
 }
 
-// PS 1.88 (review finding 8): a sign in found at once is not hidden by a slow check of the other one
+// Master 1.88 (review finding 8): a sign in found at once is not hidden by a slow check of the other one
 var s8 = AssistLinkFlow(); _ = s8.send(.open(nil))
 ok("one sign in found while the other is checked: still checking", s8.send(.oneFound(.claude)) == [] && s8.step == .checking && s8.found == [.claude])
 ok("apple is never found", s8.send(.oneFound(.apple)) == [] && s8.found == [.claude])
@@ -107,7 +107,7 @@ var s8c = AssistLinkFlow(); _ = s8c.send(.open(nil)); _ = s8c.send(.checkSlow)
 ok("nothing found by the wait: the paste step as before", s8c.step == .paste && s8c.send(.oneFound(.claude)) == [] && s8c.step == .paste)
 
 // ---- rules
-// PS 1.88 (review finding 7): the assistant's Off switch governs the Mac's way in too
+// Master 1.88 (review finding 7): the assistant's Off switch governs the Mac's way in too
 ok("a link message that says the assistant is On may open", AssistLinkRules.pageSaysOn(["type": "assist:link", "on": true, "vol": 0.4]))
 ok("a link message without the switch, or with it Off, never opens", !AssistLinkRules.pageSaysOn(["type": "assist:link", "vol": 0.4])
    && !AssistLinkRules.pageSaysOn(["type": "assist:link", "on": false]) && !AssistLinkRules.pageSaysOn(["type": "assist:link", "on": "true"]))
@@ -117,7 +117,7 @@ ok("opens only unlocked, never over 1Password or Signal, Private hold or a locke
    && !AssistLinkRules.mayOpen(unlocked: true, protectedFront: true, privateHold: false, screenLocked: false)
    && !AssistLinkRules.mayOpen(unlocked: true, protectedFront: false, privateHold: true, screenLocked: false)
    && !AssistLinkRules.mayOpen(unlocked: true, protectedFront: false, privateHold: false, screenLocked: true))
-ok("the keyboard: only after a click in PS, never over 1Password or Signal, never in a test copy",
+ok("the keyboard: only after a click in Master, never over 1Password or Signal, never in a test copy",
    AssistLinkRules.mayTakeKeyboard(openedByClick: true, protectedFront: false, test: false)
    && !AssistLinkRules.mayTakeKeyboard(openedByClick: false, protectedFront: false, test: false)
    && !AssistLinkRules.mayTakeKeyboard(openedByClick: true, protectedFront: true, test: false)

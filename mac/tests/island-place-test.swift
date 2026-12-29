@@ -1,5 +1,5 @@
 // Offline test for Sources/IslandPlace.swift (V1.44, the island over full screen apps): where the notch is, the menu
-// bar height, full screen or not, and where the island's panel goes. Never starts PS, never opens a window.
+// bar height, full screen or not, and where the island's panel goes. Never starts Master, never opens a window.
 //   mkdir -p build/islandplace && cp tests/island-place-test.swift build/islandplace/main.swift && swiftc build/islandplace/main.swift Sources/IslandPlace.swift -o build/islandplace/test && build/islandplace/test
 import Foundation
 import CoreGraphics
@@ -244,16 +244,16 @@ check("rejoin-not-while-dragged", !IslandPlace.rejoin(visible: true, onActiveSpa
 check("rejoin-not-when-away", !IslandPlace.rejoin(visible: false, onActiveSpace: false, dragging: false))
 
 // MARK: over full screen apps at all (12 Nov 2026: a friend's island vanished in full screen; a Dock app's windows are never
-// drawn over another app's full screen Space, so PS steps out of the Dock while one is in front, and back after)
+// drawn over another app's full screen Space, so Master steps out of the Dock while one is in front, and back after)
 typealias P = IslandPlace.Presence
-check("presence-out-for-full-screen", IslandPlace.presence(fullScreen: true, islandOn: true, psFront: false, menuBarHere: false, now: .dock) == .overFullScreen)
-check("presence-back-when-it-ends", IslandPlace.presence(fullScreen: false, islandOn: true, psFront: false, menuBarHere: true, now: .overFullScreen) == .dock)
-check("presence-dock-on-desktop", IslandPlace.presence(fullScreen: false, islandOn: true, psFront: false, menuBarHere: true, now: .dock) == .dock)
-check("presence-island-off-stays-in-dock", IslandPlace.presence(fullScreen: true, islandOn: false, psFront: false, menuBarHere: false, now: .dock) == .dock)
-check("presence-island-off-goes-back", IslandPlace.presence(fullScreen: true, islandOn: false, psFront: false, menuBarHere: false, now: .overFullScreen) == .dock)
-check("presence-ps-front-over-full-screen-stays", IslandPlace.presence(fullScreen: true, islandOn: true, psFront: true, menuBarHere: false, now: .overFullScreen) == .overFullScreen)
-check("presence-ps-front-on-desktop-back", IslandPlace.presence(fullScreen: true, islandOn: true, psFront: true, menuBarHere: true, now: .overFullScreen) == .dock)
-check("presence-ps-front-never-leaves-dock", IslandPlace.presence(fullScreen: true, islandOn: true, psFront: true, menuBarHere: false, now: .dock) == .dock)
+check("presence-out-for-full-screen", IslandPlace.presence(fullScreen: true, islandOn: true, masterFront: false, menuBarHere: false, now: .dock) == .overFullScreen)
+check("presence-back-when-it-ends", IslandPlace.presence(fullScreen: false, islandOn: true, masterFront: false, menuBarHere: true, now: .overFullScreen) == .dock)
+check("presence-dock-on-desktop", IslandPlace.presence(fullScreen: false, islandOn: true, masterFront: false, menuBarHere: true, now: .dock) == .dock)
+check("presence-island-off-stays-in-dock", IslandPlace.presence(fullScreen: true, islandOn: false, masterFront: false, menuBarHere: false, now: .dock) == .dock)
+check("presence-island-off-goes-back", IslandPlace.presence(fullScreen: true, islandOn: false, masterFront: false, menuBarHere: false, now: .overFullScreen) == .dock)
+check("presence-ps-front-over-full-screen-stays", IslandPlace.presence(fullScreen: true, islandOn: true, masterFront: true, menuBarHere: false, now: .overFullScreen) == .overFullScreen)
+check("presence-ps-front-on-desktop-back", IslandPlace.presence(fullScreen: true, islandOn: true, masterFront: true, menuBarHere: true, now: .overFullScreen) == .dock)
+check("presence-ps-front-never-leaves-dock", IslandPlace.presence(fullScreen: true, islandOn: true, masterFront: true, menuBarHere: false, now: .dock) == .dock)
 
 // MARK: the glide (the developer: "a fancy animation")
 let toBar = IslandPlace.glide(from: home, to: bar, reduceMotion: false)
@@ -274,7 +274,7 @@ let lean = IslandPlace.leanScale(-1), none = IslandPlace.leanScale(0)
 check("glide-lean-shape", lean.x > 1 && lean.x <= 1.15 && lean.y < 1 && lean.y >= 0.9 && none == (1, 1))
 check("glide-dropped-only-drops", IslandPlace.glide(from: bar, to: dropped, reduceMotion: false).stretch == 0)
 
-// PS 1.69 Hatch: where the update animation aims at a kept spot (Island.hatchSpot: the resting pill on screen), bottom left origin.
+// Master 1.69 Hatch: where the update animation aims at a kept spot (Island.hatchSpot: the resting pill on screen), bottom left origin.
 func spotRect(_ s: CGPoint) -> CGRect {
   let l = IslandPlace.moved(s, red, pillW: 330, pillH: 34)
   let r = IslandPlace.movedShape(anchor: l.anchor, w: 330, h: 34, pillW: 330, pillH: 34, up: IslandPlace.opensUp(s))

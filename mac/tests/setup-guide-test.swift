@@ -83,11 +83,11 @@ check(GuideCore.all.first { $0.stage == .generate }?.url == "https://supabase.co
 check(GuideCore.all.filter { $0.url != nil }.count == 2, "only two pages are ever opened")
 check(GuideCore.all.allSatisfy { $0.url.map { $0.hasPrefix("https://supabase.com/") } ?? true }, "every page is on supabase.com over https")
 
-// Every word on the card: no em or en dashes, never an old name (1.91: Vogel; V1.49 to 1.90: PS app), the token's name is "Vogel".
+// Every word on the card: no em or en dashes, never an old name (1.91: Master; V1.49 to 1.90: Master app), the token's name is "Master".
 let words = GuideCore.all.flatMap { [$0.title, $0.text] } + [GuideCore.watchNote, GuideCore.caughtTitle, GuideCore.caughtText]
 check(words.allSatisfy { !$0.contains("\u{2014}") && !$0.contains("\u{2013}") }, "no em or en dashes")
-check(words.allSatisfy { $0.range(of: #"\bPS\b"#, options: .regularExpression) == nil }, "always Vogel, never PS or PS app")
-check(GuideCore.all.first { $0.stage == .name }!.text.contains("Type Vogel"), "the token's name to type is Vogel")
+check(words.allSatisfy { $0.range(of: #"\b(?:PS|Vogel)\b"#, options: .regularExpression) == nil }, "always Master, never an older name")
+check(GuideCore.all.first { $0.stage == .name }!.text.contains("Type Master"), "the token's name to type is Master")
 check(GuideCore.watchNote.contains("this step only") && GuideCore.watchNote.contains("1Password"), "the watch note says when and what")
 check(GuideCore.all.first { $0.stage == .name }!.text.contains("Expires in to Never"), "the token never expires, so updates keep working")
 check(!words.contains { $0.contains("Organization") || $0.contains("Full access") || $0.contains("Preset") }, "no organization scoped token any more")

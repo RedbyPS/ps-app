@@ -1,4 +1,4 @@
-/* Mac PS updates in the gear menu (views/MacUpdate.tsx): the phone's update card (src/gos/gos.css .gos-upd)
+/* Mac Master updates in the gear menu (views/MacUpdate.tsx): the phone's update card (src/gos/gos.css .gos-upd)
    in the Tab list's look. Only transform and opacity ever animate. */
 .mu-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: calc(10px * var(--k-dn, 1)); width: 100%; padding: calc(10px * var(--k-dn, 1)) calc(13px * var(--k-dn, 1)); border-radius: calc(14px * var(--k-rd, 1)); font-size: calc(13px * var(--k-fs, 1)); }
 .mu-row.avail { cursor: pointer; color: var(--k-fg, #FFFFFF); background: linear-gradient(90deg, color-mix(in srgb, var(--k-acc, #EC4E86) 26%, transparent), color-mix(in srgb, var(--k-acc, #EC4E86) 8%, transparent)); border: 1px solid color-mix(in srgb, var(--k-acc, #EC4E86) 50%, transparent);

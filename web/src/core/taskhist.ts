@@ -1,9 +1,9 @@
-// A fuller task history (PS 1.65, the developer's friend, 17 Nov 2026: "as much data as possible on what tasks are done every day,
+// A fuller task history (Master 1.65, the developer's friend, 17 Nov 2026: "as much data as possible on what tasks are done every day,
 // and when someone fails a task that must be recorded too"). Pure rules, tested in tests/taskhist.test.ts.
 //
 // Where it lives: inside the same day log record Reset already writes (kind "daylog", core/daylog.ts), so it is the same owner only
 // record, sealed with the vault key, synced to the person's own Supabase like every vault record. Nothing here goes to the G Squad,
-// the hub, or anyone else. A log from an older PS has none of the new fields and reads exactly as before.
+// the hub, or anyone else. A log from an older Master has none of the new fields and reads exactly as before.
 //
 // Per work day: done (the ticks, as before), missed (open at Reset and due that day, or Priority 1, or a repeating task not
 // ticked), added, deleted, moved to Dimension X, and the totals. Small on purpose: at most 60 of each list per day, titles cut to 80.
@@ -93,13 +93,13 @@ export function addEvent(existing: { date: string; items: any[]; updatedAt: stri
   return log;
 }
 
-/** Done and Priority 1 done come from the ticks themselves (an older PS adds ticks without touching the totals). */
+/** Done and Priority 1 done come from the ticks themselves (an older Master adds ticks without touching the totals). */
 const doneOf = (items: unknown, stored: number, p1 = false): number => {
   if (!Array.isArray(items)) return stored;
   return items.filter((i) => i && typeof i === "object" && !i.parentId && typeof i.todoId === "string" && !i.todoId.includes("/") && (!p1 || i.p1)).length;
 };
 
-/** Read any stored day log safely: the new fields are cleaned, a log from an older PS comes back with empty lists. */
+/** Read any stored day log safely: the new fields are cleaned, a log from an older Master comes back with empty lists. */
 export function readDay(log: unknown): { missed: MissedItem[]; added: EvItem[]; deleted: EvItem[]; dimx: EvItem[]; totals: DayTotals | null } {
   const o = (log && typeof log === "object" ? log : {}) as Record<string, unknown>;
   const arr = <T,>(v: unknown, ok: (x: any) => boolean): T[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object" && ok(x)) as T[] : []);

@@ -1,8 +1,8 @@
-// PS 1.67: the Dynamic Island on for everyone (the developer, 18 Nov 2026: "Make it on for everyone. But if they go in the settings
+// Master 1.67: the Dynamic Island on for everyone (the developer, 18 Nov 2026: "Make it on for everyone. But if they go in the settings
 // and actually turn off, then it turns off"; his answers: keep the quick hides, turn it back on once for people who have it off).
 // Once per account: island prefs saved as "off" go back to "notch" (a Mac without a notch draws the pill), and a marker
 // (settings.islandOn167) is saved with it, so a later Off in Settings stays off. Every other island choice is kept as saved.
-// Once per phone: "Island inside PS" switched off on this phone (localStorage ps.phone.inAppIsland) is cleared, with a per
+// Once per phone: "Island inside Master" switched off on this phone (localStorage ps.phone.inAppIsland) is cleared, with a per
 // phone marker. The quick hides on the island itself (grey line, right click) are untouched. Pure: no vault, no clock.
 import type { Settings } from "./model";
 

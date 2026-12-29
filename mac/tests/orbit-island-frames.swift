@@ -3,7 +3,7 @@ import SwiftUI
 import ImageIO
 import UniformTypeIdentifiers
 // Run: bash tests/orbit-island-frames.sh <out folder>. Frame proofs for the Dynamic Orb's island side, drawn OFFSCREEN only:
-// no window is ever made, nothing is put on a screen, no sound is played, PS is never started. The same pure numbers
+// no window is ever made, nothing is put on a screen, no sound is played, Master is never started. The same pure numbers
 // (Sources/OrbitIslandCore.swift, its Scene stepped 60 times a second) and the same views (Sources/OrbitIslandView.swift) the
 // live windows use are drawn into bitmaps on a fictional 1512 by 982 desktop, at a notch island and at a pill island (no notch).
 // For every run each frame is compared with the frame before it started: no pixel may change outside the animated area, and
@@ -55,7 +55,7 @@ struct Desk: View {
       RoundedRectangle(cornerRadius: 12).fill(Color(red: 0.15, green: 0.17, blue: 0.2)).frame(width: 460, height: 360).offset(x: 960, y: 240)
       VStack(alignment: .leading, spacing: 12) { ForEach(0..<9, id: \.self) { i in Capsule().fill(Color.black.opacity(0.16)).frame(width: CGFloat([420, 380, 500, 300, 460, 340, 520, 260, 400][i]), height: 9) } }.offset(x: 150, y: 190)
       Color.black.opacity(0.42).frame(width: W, height: p.bar)
-      Text("PS    File    Edit    View    Window    Help").font(.system(size: 13, weight: .medium)).foregroundColor(.white.opacity(0.9)).offset(x: 18, y: (p.bar - 16) / 2)
+      Text("Master    File    Edit    View    Window    Help").font(.system(size: 13, weight: .medium)).foregroundColor(.white.opacity(0.9)).offset(x: 18, y: (p.bar - 16) / 2)
       if p.notch { OrbitMorphShape(top: 0, bottom: 11).fill(Color.black).frame(width: 186, height: p.bar).offset(x: W / 2 - 93) }
     }
     .frame(width: W, height: H, alignment: .topLeading)

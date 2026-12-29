@@ -9,7 +9,7 @@ import ScreenCaptureKit
 //
 // 1Password and Signal (Protected.swift, the golden rule), checked on the bundle id only, exactly as the screen recorder does
 // (SRProtect in ScreenRecCore.swift):
-//  - Their windows are left out of the picture by ScreenCaptureKit itself (excludingApplications): their pixels never reach PS.
+//  - Their windows are left out of the picture by ScreenCaptureKit itself (excludingApplications): their pixels never reach Master.
 //    Nothing else about them is read: no window, title, bounds or name. The filter is renewed when an app launches.
 //  - While a protected app is in front, remote input is paused. The primary sees only that input is paused.
 //  - Never named in the log.
@@ -40,7 +40,7 @@ final class RSHost: NSObject, SCStreamOutput, SCStreamDelegate {
   var udpPort: UInt16?
   /// Remote commands (lock, restart, shut down) go to the same runner as Second Computer's signed `cmd` (RemoteCommand).
   var runCommand: (_ action: String, _ id: String, _ from: String, _ done: @escaping (Bool, String?) -> Void) -> Void = { _, _, _, d in d(false, "Not set up on this Mac") }
-  var log: (String) -> Void = { psLog($0) }
+  var log: (String) -> Void = { masterLog($0) }
   var onEnd: () -> Void = {}
 
   init(link: RSLink, q: DispatchQueue) {
@@ -62,8 +62,8 @@ final class RSHost: NSObject, SCStreamOutput, SCStreamDelegate {
     sendState()
     RSViewingSign.shared.show(by: link.peer.name)
     if !RSHost.screenAllowed {
-      log("PS screen: Screen Recording is not allowed for PS on this Mac yet")
-      _ = CGRequestScreenCaptureAccess()   // macOS adds PS to the list (asks once in its life)
+      log("Master screen: Screen Recording is not allowed for Master on this Mac yet")
+      _ = CGRequestScreenCaptureAccess()   // macOS adds Master to the list (asks once in its life)
       askForSettings()
     } else if !RSHost.accessAllowed { askForSettings() }
     if RSHost.screenAllowed { startCapture() }
@@ -80,15 +80,15 @@ final class RSHost: NSObject, SCStreamOutput, SCStreamDelegate {
     }
   }
 
-  /// Once per PS run (a reconnect must not stack cards).
+  /// Once per Master run (a reconnect must not stack cards).
   private static var asked = false
-  /// The plain card on the M1 itself (PS's own non modal panel, never over 1Password or Signal: SecondConfirm's rule).
+  /// The plain card on the M1 itself (Master's own non modal panel, never over 1Password or Signal: SecondConfirm's rule).
   private func askForSettings() {
     guard !Protected.front, !RSHost.asked else { return }
     RSHost.asked = true
     let needScreen = !RSHost.screenAllowed
-    SecondConfirm.shared.ask("Allow Vogel in System Settings",
-                             "\(link.peer.name) wants to see and control this Mac. Turn Vogel on under \(needScreen ? "Screen & System Audio Recording" : "Accessibility"), then come back. Nothing is recorded or saved.",
+    SecondConfirm.shared.ask("Allow Master in System Settings",
+                             "\(link.peer.name) wants to see and control this Mac. Turn Master on under \(needScreen ? "Screen & System Audio Recording" : "Accessibility"), then come back. Nothing is recorded or saved.",
                              "Open System Settings") { yes in
       if yes { NSWorkspace.shared.open(URL(string: needScreen ? RSHost.screenPane : RSHost.accessPane)!) }
     }
@@ -109,7 +109,7 @@ final class RSHost: NSObject, SCStreamOutput, SCStreamDelegate {
       DispatchQueue.main.async {
         guard let self, !self.stopped, self.stream == nil else { return }
         guard let content, let d = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first else {
-          self.log("PS screen: no display to capture (\(err.map { ($0 as NSError).code } ?? 0))"); return
+          self.log("Master screen: no display to capture (\(err.map { ($0 as NSError).code } ?? 0))"); return
         }
         self.display = d
         let mode = CGDisplayCopyDisplayMode(d.displayID)
@@ -128,11 +128,11 @@ final class RSHost: NSObject, SCStreamOutput, SCStreamDelegate {
         cfg.capturesAudio = false
         if #available(macOS 14.0, *) { cfg.captureResolution = .best }
         let s = SCStream(filter: self.filter(content, d), configuration: cfg, delegate: self)
-        do { try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: self.captureQ) } catch { self.log("PS screen: could not take the picture"); return }
+        do { try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: self.captureQ) } catch { self.log("Master screen: could not take the picture"); return }
         self.stream = s
         s.startCapture { [weak self] e in
-          if e != nil { self?.log("PS screen: the capture did not start"); DispatchQueue.main.async { self?.stream = nil } }
-          else { self?.log("PS screen: capturing \(w)x\(h)"); self?.link.sendJSON(.screen, info) }
+          if e != nil { self?.log("Master screen: the capture did not start"); DispatchQueue.main.async { self?.stream = nil } }
+          else { self?.log("Master screen: capturing \(w)x\(h)"); self?.link.sendJSON(.screen, info) }
         }
       }
     }
@@ -165,7 +165,7 @@ final class RSHost: NSObject, SCStreamOutput, SCStreamDelegate {
   }
 
   func stream(_ s: SCStream, didStopWithError error: Error) {
-    log("PS screen: the capture stopped (\((error as NSError).code))")
+    log("Master screen: the capture stopped (\((error as NSError).code))")
     DispatchQueue.main.async { [weak self] in
       guard let self, !self.stopped else { return }
       self.stream = nil
@@ -221,7 +221,7 @@ final class RSHost: NSObject, SCStreamOutput, SCStreamDelegate {
 
   private var bounds: CGRect { CGDisplayBounds(display?.displayID ?? CGMainDisplayID()) }
 
-  /// One input event, on its own queue. Never while PS lacks Accessibility (macOS would drop it anyway).
+  /// One input event, on its own queue. Never while Master lacks Accessibility (macOS would drop it anyway).
   private func replay(_ i: RSInput) {
     guard !stopped, RSHost.accessAllowed, !Protected.front else { return }
     let b = bounds

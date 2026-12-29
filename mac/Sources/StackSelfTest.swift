@@ -130,7 +130,7 @@ extension SelfTest {
         later(1.6) {
           r.append(("clear-all-hides-window", !t.panel.isVisible))
           t.onAction = keep
-          print("STACK CHECK:", r.map { "\($0.0)=\($0.1 ? "ok" : "FAIL")" }.joined(separator: " "), "wheel-events=\(sent) key=\(t.panel.isKeyWindow) activePS=\(NSApp.isActive)")
+          print("STACK CHECK:", r.map { "\($0.0)=\($0.1 ? "ok" : "FAIL")" }.joined(separator: " "), "wheel-events=\(sent) key=\(t.panel.isKeyWindow) activeMaster=\(NSApp.isActive)")
           done()
         }
       }

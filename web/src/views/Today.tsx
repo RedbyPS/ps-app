@@ -26,7 +26,7 @@ function softRel(iso: string) {
 }
 
 function tick(id: string, title: string) {
-  playTaskTick(id);   // PS 1.87: the Tab list's tick sound (ui/ticksfx.ts); its Undo is silent
+  playTaskTick(id);   // Master 1.87: the Tab list's tick sound (ui/ticksfx.ts); its Undo is silent
   void toggleTodo(id).then(() => toast(`Ticked off: ${title}`, { label: "Undo", run: () => { undoneTick(id, true); void toggleTodo(id); } }));
 }
 
@@ -373,7 +373,7 @@ export function TodayView() {
 
   return (
     <div className="stack loose">
-      {/* The Morning brief (the developer's daily report) and the personal numbers (Numerology) are the developer's own, like the PS Tab
+      {/* The Morning brief (the developer's daily report) and the personal numbers (Numerology) are the developer's own, like the Master Tab
           list's (core/account.ts RED_ONLY "brief", "numerology"). Anyone else gets the greeting alone. */}
       <TodayHero red={isRedAccount(s)}
         hero={

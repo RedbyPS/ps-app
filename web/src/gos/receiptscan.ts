@@ -1,5 +1,5 @@
-// Receipts (PS 1.65): the phone reads the text on a paper receipt. The page takes one still from its own camera view
-// (src/views/ReceiptScan.tsx) and hands it to PS GOS (ps-gos ReceiptScan.kt), which reads it with the same offline Tesseract as
+// Receipts (Master 1.65): the phone reads the text on a paper receipt. The page takes one still from its own camera view
+// (src/views/ReceiptScan.tsx) and hands it to Master GOS (ps-gos ReceiptScan.kt), which reads it with the same offline Tesseract as
 // the gym scan, with the Georgian and English models bundled in the app, and answers with the text. The picture is held in memory
 // until the person saves or cancels; nothing is sent anywhere. Where there is no shell (the Mac, the website) available() is
 // false: there the person can still add a receipt by typing it.

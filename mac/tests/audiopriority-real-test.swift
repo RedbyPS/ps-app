@@ -14,11 +14,11 @@ print("Default output:", outs.first { $0.uid == defOut }?.name ?? "(virtual or n
 check("at least one real speaker and one microphone are listed", !outs.isEmpty && !ins.isEmpty)
 check("every device has a usable id, none repeated in a list", outs.allSatisfy { APCore.okUID($0.uid) } && Set(outs.map(\.uid)).count == outs.count && Set(ins.map(\.uid)).count == ins.count)
 check("1Password and Signal are never listed", !(outs + ins).contains { Protected.matches($0.name) || Protected.matches($0.uid) })
-check("PS's own mixer devices are never listed", !(outs + ins).contains { $0.uid.hasPrefix("ps-mixer-") })
+check("Master's own mixer devices are never listed", !(outs + ins).contains { $0.uid.hasPrefix("ps-mixer-") })
 check("the default output is listed or is a virtual one the person chose", defOut == nil || outs.contains { $0.uid == defOut } || b.isAlive(defOut!))
 let first = APCore.merge([], outs, side: .speakers, now: 1, protected: Protected.matches)
 let firstMics = APCore.merge([], ins, side: .mics, now: 1, protected: Protected.matches)
-print("First order PS would make here. Speakers:", first.map(\.name).joined(separator: " > "), " Microphones:", firstMics.map(\.name).joined(separator: " > "))
+print("First order Master would make here. Speakers:", first.map(\.name).joined(separator: " > "), " Microphones:", firstMics.map(\.name).joined(separator: " > "))
 check("the first order holds every real device once", first.count == outs.count && firstMics.count == ins.count)
 check("ids are stable: a second read gives the same ids", Set(b.devices(.speakers).map(\.uid)) == Set(outs.map(\.uid)))
 

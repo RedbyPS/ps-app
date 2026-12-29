@@ -134,7 +134,7 @@ ok("the card's words are cut and a blank name is Someone; the discreet line has 
   assert.equal(c.title, "Someone"); assert.equal(c.body.length, N.NOTE_BODY_MAX); assert.ok(!c.discreetText.includes("y"));
 });
 
-// ---------- PS 1.63: the message on the Mac's island ----------
+// ---------- Master 1.63: the message on the Mac's island ----------
 ok("the island switch: the feature and the person's switch, missing = on", () => {
   assert.equal(N.ISLAND_FEATURE, "gsquad-island-reply");
   assert.equal(N.noteIsland(true, {}), true); assert.equal(N.noteIsland(true, null), true);

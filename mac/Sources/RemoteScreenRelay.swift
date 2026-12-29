@@ -233,7 +233,7 @@ final class RSTurnClient {
   private func refresh(_ seconds: UInt32) {
     var lt = RSWriter(); lt.u32(seconds)
     request(RSStun.refresh, [(RSStun.aLifetime, lt.data)]) { [weak self] r in
-      if case .failure(let w) = r, seconds > 0 { self?.log("PS screen: the relay refresh failed (\(w))"); self?.onLost(w.description) }
+      if case .failure(let w) = r, seconds > 0 { self?.log("Master screen: the relay refresh failed (\(w))"); self?.onLost(w.description) }
     }
   }
 
@@ -656,7 +656,7 @@ final class RSRelayDial {
   private func heard(_ m: [String: Any]) {
     guard !finished, pipe == nil, let offer, let allocation, let turn = allocation.client, let env = SecondEnv(m["env"]) else { return }
     switch RSRelayRules.checkAnswer(env, identity: identity, expected: secondary.device, offer: offer, nowMs: now(), allowLocal: loopback) {
-    case .failure(let w): log("PS screen: an answer through the relay did not check out (\(w.why))")
+    case .failure(let w): log("Master screen: an answer through the relay did not check out (\(w.why))")
     case .success(let peer):
       let p = RSRelayPipe(q: q) { [weak turn] data in turn?.send(data, to: peer) }
       pipe = p
@@ -692,7 +692,7 @@ final class RSRelayDial {
   private func fail(_ f: RSClient.Fail, _ why: String) {
     guard !finished else { return }
     finished = true
-    log("PS screen: \(why)")
+    log("Master screen: \(why)")
     if let pipe { pipe.closeRelay() } else { allocation?.close() }
     done(.failure(f))
   }
@@ -730,7 +730,7 @@ final class RSRelayAnswer {
       return
     }
     switch RSRelayRules.checkOffer(env, identity: identity, nowMs: now(), allowLocal: loopback) {
-    case .failure(let error): log("PS screen: refused an offer through the relay (\(error.why))")
+    case .failure(let error): log("Master screen: refused an offer through the relay (\(error.why))")
     case .success(let (_, relay)):
       activeOffer = env
       lastAnswer = nil
@@ -738,7 +738,7 @@ final class RSRelayAnswer {
       credentials? { [weak self] result in
         self?.q.async { [weak self] in
           guard let self, self.accepting(env) else { return }
-          guard case .success(let creds) = result else { self.log("PS screen: could not get host relay credentials"); return }
+          guard case .success(let creds) = result else { self.log("Master screen: could not get host relay credentials"); return }
           self.allocate(creds, offer: env, peer: relay)
         }
       }

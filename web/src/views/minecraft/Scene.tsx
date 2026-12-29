@@ -9,7 +9,7 @@
 //   </div>
 //
 // It stops completely (no animation frames, no audio) when `active` is false, the page is hidden, or the box is
-// off screen. It is silent when muted (remembered), while PS Do Not Disturb is on, or while a meeting is live.
+// off screen. It is silent when muted (remembered), while Master Do Not Disturb is on, or while a meeting is live.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import "./mc-theme.css";
 import { dndActive, type Dnd } from "../../core/dnd";
@@ -25,7 +25,7 @@ export interface McSceneProps {
   active?: boolean;
   /** "auto" follows the system light or dark setting. */
   theme?: "auto" | McTheme;
-  /** PS Do Not Disturb (settings.dnd). While it is on the crew is silent. */
+  /** Master Do Not Disturb (settings.dnd). While it is on the crew is silent. */
   dnd?: Dnd | null;
   /** The calendar's events (calendarSnap(s)?.data.events). While a timed one is live the crew is silent. */
   events?: CalEvent[] | null;
@@ -213,7 +213,7 @@ export function McScene({ active = true, theme = "auto", dnd, events, meeting, q
   const pick = async (f: File | undefined) => {
     setErr("");
     if (!f) return;
-    try { await saveOwnBg(f); } catch (e) { setErr(e instanceof Error ? e.message : "Vogel could not use that picture."); }
+    try { await saveOwnBg(f); } catch (e) { setErr(e instanceof Error ? e.message : "Master could not use that picture."); }
   };
 
   const why = run.quietWhy;

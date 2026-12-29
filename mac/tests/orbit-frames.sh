@@ -3,7 +3,7 @@
 # the History list of Sources/OrbitHistoryView.swift) moved
 # by the real engine (Sources/OrbitEngine.swift) over a made up desktop, drawn into PNG files with CALayer.render(in:), and a
 # pixel comparison of neighbouring frames (nothing changes outside the moving area). No window opens, nothing is put on screen,
-# no sound plays, PS is never started. Pictures go to the folder given (default: a temporary one).
+# no sound plays, Master is never started. Pictures go to the folder given (default: a temporary one).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="${1:-$(mktemp -d)/orbit-frames}"

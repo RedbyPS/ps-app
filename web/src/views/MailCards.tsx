@@ -1,7 +1,7 @@
-// The website's client email cards (top right, under the header): the same cards PS shows, from the
+// The website's client email cards (top right, under the header): the same cards Master shows, from the
 // same vault list (core/mailcards.ts). They stay until the developer clicks Dismiss; a Dismiss here clears the
-// card in PS too, and the reverse. Opening the email never dismisses it. Not shown inside PS (PS has
-// its own pop-up stack). On PS GOS they are the strip under the header.
+// card in Master too, and the reverse. Opening the email never dismisses it. Not shown inside Master (Master has
+// its own pop-up stack). On Master GOS they are the strip under the header.
 // "Remind me in 15 mins" hides the card on every device until then. With a mouse, the wheel over the
 // button changes the time (up adds 5 minutes, down takes 5); on the phone a drag up or down does,
 // with a light tap of the haptics per step. A click or a plain tap sets the time shown.
@@ -15,7 +15,7 @@ import { waOnSnap } from "../core/wasnap";
 import { prefsOf, waCards, nextWaRemind } from "../core/whatsapp";
 import { saveWaPrefs, setWaRemind, setWaSeen } from "../core/waactions";
 import { WaMark } from "./WaMark";
-import { PS } from "../ps";
+import { MASTER_MAC } from "../master";
 import { haptic } from "../gos/bridge";
 import "./mailcards.css";
 
@@ -28,7 +28,7 @@ export function MailCardsWeb() {
   // Gone a moment ago (Dismiss or Remind): hidden at once while the vault save is on its way.
   const [gone, setGone] = useState<Map<string, number>>(new Map());
   const [, setTick] = useState(0);
-  const ready = !PS && s.status === "unlocked" && s.role === "owner";
+  const ready = !MASTER_MAC && s.status === "unlocked" && s.role === "owner";
   const waOn = ready && waOnSnap(s), waPrefs = prefsOf(settingsData(s));
   useEffect(() => { if (waOn && !waPrefs.since) void saveWaPrefs({ since: new Date().toISOString() }); }, [waOn, waPrefs.since]);
   const since = ready ? settingsData(s).mailCardsSince : "x";
@@ -41,7 +41,7 @@ export function MailCardsWeb() {
     const t = window.setTimeout(() => setTick((n) => n + 1), Math.min(Math.max(next - Date.now() + 300, 300), 2 ** 31 - 1));
     return () => clearTimeout(t);
   }, [next]);
-  if (PS || s.status !== "unlocked" || s.role !== "owner") return null;
+  if (MASTER_MAC || s.status !== "unlocked" || s.role !== "owner") return null;
   const st = settingsData(s);
   if (!st.mailCardsSince && !(waOn && waPrefs.since)) return null;
   const now = Date.now();

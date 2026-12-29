@@ -1,16 +1,16 @@
-// "Remember me" on this Mac: after the developer signs in once, PS keeps the DERIVED keys (login hash and
+// "Remember me" on this Mac: after the developer signs in once, Master keeps the DERIVED keys (login hash and
 // key-encryption key from his passphrase, never the passphrase itself) in the macOS Keychain,
 // this Mac only (never iCloud Keychain), and signs in with them silently at launch.
-// The developer's rule (15th Oct): with "Remember me" ticked PS never signs him out (quit, restart, sleep,
+// The developer's rule (15th Oct): with "Remember me" ticked Master never signs him out (quit, restart, sleep,
 // Mac lock, update refresh). Since 27 Oct Lock turns this item into a locked one that only opens
 // after Touch ID (TouchLock.swift); "Sign out of this Mac" deletes both.
 //
-// Never a Keychain password prompt (the developer, 16th Oct: "PS wants to access key... enter the login
-// keychain password" kept appearing). PS is signed locally without an Apple team, so macOS ties
+// Never a Keychain password prompt (the developer, 16th Oct: "Master wants to access key... enter the login
+// keychain password" kept appearing). Master is signed locally without an Apple team, so macOS ties
 // each saved item to the exact build that saved it and asks for the Mac password when a newer
 // build reads it. So: every build keeps its own item (named after the build), every Keychain call
 // runs with prompts switched off, and an item from an older build simply counts as "not saved".
-// After a new PS build the developer signs in once more; plain restarts open silently.
+// After a new Master build the developer signs in once more; plain restarts open silently.
 import Foundation
 import Security
 
@@ -54,9 +54,9 @@ enum Remember {
     q[kSecValueData as String] = data
     q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
     q[kSecAttrSynchronizable as String] = false
-    q[kSecAttrLabel as String] = "PS sign-in (this Mac only)"
+    q[kSecAttrLabel as String] = "Master sign-in (this Mac only)"
     let st = quietly { SecItemAdd(q as CFDictionary, nil) }
-    psLog("PS remember: saved=\(st == errSecSuccess ? 1 : 0)")
+    masterLog("Master remember: saved=\(st == errSecSuccess ? 1 : 0)")
     if st == errSecSuccess { TouchLock.deleteLocked() }     // signed in or unlocked: no locked copy left
     cleanOld()
     refresh()
@@ -68,7 +68,7 @@ enum Remember {
     q[kSecMatchLimit as String] = kSecMatchLimitOne
     var out: CFTypeRef?
     let st = quietly { SecItemCopyMatching(q as CFDictionary, &out) }
-    guard st == errSecSuccess else { psLog("PS remember: read status \(st)"); return nil }
+    guard st == errSecSuccess else { masterLog("Master remember: read status \(st)"); return nil }
     return out as? Data
   }
 

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/clients-relay.test.ts
-// PS 1.74 check: every Clients save in the Mac's Tab list goes to the main page as an op (core/clientsop.ts). The Tab list
+// Master 1.74 check: every Clients save in the Mac's Tab list goes to the main page as an op (core/clientsop.ts). The Tab list
 // answers at once (the relay resolves before the main page has run it, and the screen says "added" or "removed"), but the Mac
 // passed it on with sendToMain, which has no answer and no retry: while the main page loads (an update reload, a wake, the
 // reload for a new web build) window.__ps is not there and the save was dropped without a word. main.swift says so itself

@@ -1,4 +1,4 @@
-// The goals timeline's shared rules (src/core/goals.ts), PS 1.72 (Jan, 21 Nov 2026): where a click's ghost goes, the To
+// The goals timeline's shared rules (src/core/goals.ts), Master 1.72 (Jan, 21 Nov 2026): where a click's ghost goes, the To
 // an AI's goal gets when only From is sent, which goals count as empty (not kept when closed), and the levels.
 // Also checks the Timeline's source for the one-click rule: a click only shows the ghost, "+ New goal" or Enter adds it.
 // Run: node --experimental-strip-types tests/goals.test.ts

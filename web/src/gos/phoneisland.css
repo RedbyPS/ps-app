@@ -1,4 +1,4 @@
-/* The island inside PS on the phone (PS 1.66, gos/PhoneIsland.tsx). A black pill just below the status bar, centred, in the row
+/* The island inside Master on the phone (Master 1.66, gos/PhoneIsland.tsx). A black pill just below the status bar, centred, in the row
    of the menu button, so it never covers the clock and never takes a tap meant for a header: it sits under every full screen
    panel (they draw above z 44) and steps aside while one is open. Grows into a wider card for a moment and shrinks back on a
    spring, like the Mac's. Only width, height, transform and opacity move; reduced motion: no movement. */
@@ -42,7 +42,7 @@ html.gos body:has(.fi-layer, .gos-menu.open, .gs-win, .nu-layer, .dx-layer, .cs-
 @keyframes gos-isl-in { from { opacity: 0; transform: scale(.55); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
 @keyframes gos-isl-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.5); } }
 @keyframes gos-isl-text { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-/* PS 1.72 (the developer, 21 Nov 2026), like the Mac's island. A reminder comes OUT: the pill springs wide with a squash and a glow in
+/* Master 1.72 (the developer, 21 Nov 2026), like the Mac's island. A reminder comes OUT: the pill springs wide with a squash and a glow in
    its colour, then goes back in to the task, which keeps a small bell while the reminder waits. */
 .gos-isl.pop { box-shadow: 0 12px 34px rgba(0, 0, 0, .5), 0 0 0 1.5px color-mix(in srgb, var(--isl-acc) 70%, transparent), 0 0 26px color-mix(in srgb, var(--isl-acc) 45%, transparent); }
 .gos-isl.pop .gos-isl-b { animation: gos-isl-pop .7s var(--isl-spring) both; }

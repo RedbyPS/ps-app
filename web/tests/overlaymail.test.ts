@@ -16,10 +16,10 @@ const ok = (name: string, fn: () => unknown) => { fn(); n++; console.log("ok -",
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
 // ---------- when the Reply button shows ----------
-ok("PS on the Mac, the developer's account, a Gmail client email: Reply shows", () => {
+ok("Master on the Mac, the developer's account, a Gmail client email: Reply shows", () => {
   assert.equal(O.replyButtonShows({ mode: "ps", mail: true, cardId: "m:r1" }), true);
 });
-ok("PS on the Mac, the developer's account, a lead reply from Instantly: Reply shows", () => {
+ok("Master on the Mac, the developer's account, a lead reply from Instantly: Reply shows", () => {
   assert.equal(O.replyButtonShows({ mode: "ps", mail: true, cardId: "n:e-123" }), true);
 });
 ok("the website's To-do page and the phone: no Reply (they cannot send; Open and Done stay)", () => {
@@ -28,7 +28,7 @@ ok("the website's To-do page and the phone: no Reply (they cannot send; Open and
 ok("not the developer's account: no Reply (the email feeds are his)", () => {
   assert.equal(O.replyButtonShows({ mode: "ps", mail: false, cardId: "m:r1" }), false);
 });
-ok("an email PS cannot answer (no id, or an odd one): no Reply", () => {
+ok("an email Master cannot answer (no id, or an odd one): no Reply", () => {
   for (const cardId of [null, undefined, "", "c:chat", "m:", "m:has space", "x:r1", "m:" + "a".repeat(39)]) assert.equal(O.replyButtonShows({ mode: "ps", mail: true, cardId }), false, String(cardId));
 });
 ok("sending not set up yet still shows Reply (the panel says what to do instead of the button hiding)", () => {
@@ -158,15 +158,15 @@ ok("the email panel has the Reply button, gated by replyRoute, before Open and D
   assert.match(panel, /replyRoute\(\{ mode: import\.meta\.env\.MODE, mail, cardId: r\.cardId, boxOn: inline, protonOn \}\)/);
   assert.match(panel, /taskMapActions\.replyOpen\(r\.cardId\)/);
   assert.ok(panel.indexOf(">Reply<") < panel.indexOf(">Open<") && panel.indexOf(">Open<") < panel.indexOf(">Done<"));
-  assert.match(t, /\(mailOnSnap\(s\) \|\| waOnSnap\(s\)\) && <Slot id="mail">\{mailOnSnap\(s\) && <ClientMail s=\{s\} mail \/>\}/);   // WhatsApp (PS 1.60) rides in the same place
+  assert.match(t, /\(mailOnSnap\(s\) \|\| waOnSnap\(s\)\) && <Slot id="mail">\{mailOnSnap\(s\) && <ClientMail s=\{s\} mail \/>\}/);   // WhatsApp (Master 1.60) rides in the same place
 });
-ok("the overlay posts Reply and a lead's Done to the main page as a looks patch (PS relays looks from the overlay)", () => {
-  const p = src("src/views/PsApp.tsx");
-  assert.match(p, /taskMapActions\.replyOpen = async \(cardId\) => psPost\(\{ type: "looks", patch: \{ replyOpen: cardId \} \}\)/);
-  assert.match(p, /taskMapActions\.leadDone = async \(cardId\) => psPost\(\{ type: "looks", patch: \{ leadDone: cardId \} \}\)/);
+ok("the overlay posts Reply and a lead's Done to the main page as a looks patch (Master relays looks from the overlay)", () => {
+  const p = src("src/views/MasterApp.tsx");
+  assert.match(p, /taskMapActions\.replyOpen = async \(cardId\) => masterPost\(\{ type: "looks", patch: \{ replyOpen: cardId \} \}\)/);
+  assert.match(p, /taskMapActions\.leadDone = async \(cardId\) => masterPost\(\{ type: "looks", patch: \{ leadDone: cardId \} \}\)/);
 });
 ok("the main page opens the panel for a checked id, dismisses only n: ids on Done, and mirrors lead rows for the developer only", () => {
-  const s = src("src/ps.ts");
+  const s = src("src/master.ts");
   assert.match(s, /const id = cleanReplyCardId\(patch\.replyOpen\); if \(id\) openReplyFor\(id\);/);
   assert.match(s, /cleanReplyCardId\(patch\.leadDone\); if \(id && id\.startsWith\("n:"\)\) mailCardMessage/);
   assert.match(s, /const leads = unlocked && mailOnSnap\(s\) \? leadRowsBoth\(/);
@@ -175,18 +175,18 @@ ok("the main page opens the panel for a checked id, dismisses only n: ids on Don
 ok("the card's Reply and the panel's Reply go the same way, and nothing in it sends", () => {
   const e = src("src/replyengine.ts");
   assert.match(e, /m\.action === "reply" && typeof m\.id === "string"\) \{ openReplyFor\(m\.id\); return true; \}/);
-  const fn = e.slice(e.indexOf("export function openReplyFor("), e.indexOf("/** Settings' \"Reply from PS\" row"));
+  const fn = e.slice(e.indexOf("export function openReplyFor("), e.indexOf("/** Settings' \"Reply from Master\" row"));
   assert.match(fn, /type: "reply:open"/);
   assert.doesNotMatch(fn, /reply:queue|reply:send|fetch\(/);
 });
-ok("the pop up cards keep their Reply on the Mac (mailcards.ts reply: true in PS mode)", () => {
+ok("the pop up cards keep their Reply on the Mac (mailcards.ts reply: true in Master mode)", () => {
   const m = src("src/mailcards.ts");
   assert.match(m, /const REPLY = import\.meta\.env\.MODE === "ps" \? \{ reply: true \} : \{\};/);
   assert.equal((m.match(/\.\.\.REPLY/g) || []).length, 3);   // client email, lead and WhatsApp cards;
 });
 ok("the Reply window route is still there after the V1.44 web app merge", () => {
   const a = src("src/App.tsx");
-  assert.match(a, /if \(PS && p === "\/reply-window"\) return "reply-window";/);
+  assert.match(a, /if \(MASTER_MAC && p === "\/reply-window"\) return "reply-window";/);
   assert.match(a, /if \(r === "reply-window"\) \{ startReplyWindow\(\); return <ReplyWindow \/>; \}/);
 });
 ok("the reply panel shows the setup line under From", () => {
@@ -195,7 +195,7 @@ ok("the reply panel shows the setup line under From", () => {
   assert.match(w, /\{setupHint && <div className="rw-hint rw-hint-row rw-setup" role="note">\{setupHint\}<\/div>\}/);
 });
 
-// ---------- PS 1.65: the panel's Reply opens the same reply window the pop up cards open ----------
+// ---------- Master 1.65: the panel's Reply opens the same reply window the pop up cards open ----------
 const R = (o: Partial<Parameters<typeof O.replyRoute>[0]>) => O.replyRoute({ mode: "ps", mail: true, cardId: "m:r1", boxOn: true, protonOn: false, ...o });
 ok("Mac: Gmail, Instantly and Proton rows all open the reply window, even with the small box switched on", () => {
   assert.equal(R({}), "window");

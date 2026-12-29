@@ -72,7 +72,7 @@ ok("editor drafts and patches", () => {
   assert.equal(R.cleanRepeat({ every: 2, unit: "fortnight" }, today), null);
 });
 
-// ---------- PS 1.68: the streak's words and when a round ends (feature task-streaks) ----------
+// ---------- Master 1.68: the streak's words and when a round ends (feature task-streaks) ----------
 ok("streak words say what the number is", () => {
   assert.equal(R.streakWords(7), "7 days in a row");
   assert.equal(R.streakWords(7, null, 12), "7 days in a row. Best: 12");

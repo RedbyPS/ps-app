@@ -1,4 +1,4 @@
-// V1.47 (the developer, 10 Nov 2026: "I'm going to be updating to macOS 27.2.1 ... make sure the PS app will work"):
+// V1.47 (the developer, 10 Nov 2026: "I'm going to be updating to macOS 27.2.1 ... make sure the Master app will work"):
 // one line at every start with the macOS version, and when it differs from the last start a clear
 // "macOS updated" line plus, a few seconds later, the state of everything an update can quietly switch off
 // (Accessibility and the keyboard tap). Read it in ~/Library/Logs/PS/ps.log.
@@ -14,7 +14,7 @@ enum MacOSWatch {
     let key = "macos.lastSeen"
     let last = IS_TEST_COPY ? nil : UserDefaults.standard.string(forKey: key)
     let n = MacOSWatchCore.note(now: now, last: last)
-    psLog(n.line)
+    masterLog(n.line)
     if !IS_TEST_COPY { UserDefaults.standard.set(now, forKey: key) }
     guard n.changed else { return }
     // Long enough for the tap to settle after login. The restart helper, the hotkey, Secure Input, the mixer and

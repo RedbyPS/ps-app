@@ -82,7 +82,7 @@ ok("no island: nil (the blob goes to the top centre)", HatchCore.pageRect(nil, s
 ok("an island on another screen: nil", HatchCore.pageRect(CGRect(x: 2307, y: 840, width: 330, height: 34), screen: screen) == nil)
 ok("an empty shape: nil", HatchCore.pageRect(CGRect(x: 10, y: 10, width: 0, height: 0), screen: screen) == nil)
 
-// PS 1.69: the replay, and where the blob flies
+// Master 1.69: the replay, and where the blob flies
 ok("the replay can be skipped", HatchCore.skippable(.update, replay: true))
 ok("the real update still cannot", !HatchCore.skippable(.update, replay: false) && !HatchCore.skippable(.update))
 ok("the replay starts at the first piece", near(HatchCore.replayBuilt(elapsed: 0), 0.04))

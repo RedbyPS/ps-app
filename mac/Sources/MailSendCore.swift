@@ -1,10 +1,10 @@
-// Reply from PS (V1.44), the parts with no AppKit and no network of their own, so tests/mailsend-test.swift runs them
+// Reply from Master (V1.44), the parts with no AppKit and no network of their own, so tests/mailsend-test.swift runs them
 // with fake Gmail and Instantly clients and never sends anything. The app's half is MailSend.swift.
 //
-// The developer's permission (8 Nov 2026): "I give PS permission to send emails for me", ONLY for replies he types and sends or
-// schedules himself in PS. So nothing here can start a send: a job exists only because the compose window handed one
+// The developer's permission (8 Nov 2026): "I give Master permission to send emails for me", ONLY for replies he types and sends or
+// schedules himself in Master. So nothing here can start a send: a job exists only because the compose window handed one
 // over after his click on Send or Schedule (web src/views/ReplyWindow.tsx). There are no auto replies.
-// A send that may or may not have gone out (PS stopped half way) is never sent again by itself: it waits for the developer.
+// A send that may or may not have gone out (Master stopped half way) is never sent again by itself: it waits for the developer.
 import Foundation
 
 // MARK: - the job
@@ -83,7 +83,7 @@ struct OutJob: Codable, Equatable {
     if let d = draft.data(using: .utf8), let o = try? JSONSerialization.jsonObject(with: d) { p["draft"] = o }
     return p
   }
-  /// One line for PS's log: time (the log adds it), account, to, subject. Never the words of the reply.
+  /// One line for Master's log: time (the log adds it), account, to, subject. Never the words of the reply.
   var logLine: String { "via \(via) from \(account) to \(to) subject \"\(subject.prefix(120))\"" }
 }
 
@@ -136,7 +136,7 @@ struct Outbox: Codable, Equatable {
     }
     return out.sorted { $0.sendAt < $1.sendAt }
   }
-  /// Marked before anything leaves, and saved: a PS that stops half way never sends it a second time by itself.
+  /// Marked before anything leaves, and saved: a Master that stops half way never sends it a second time by itself.
   mutating func markSending(_ id: String) -> Bool {
     guard let i = jobs.firstIndex(where: { $0.id == id }), jobs[i].state == .queued else { return false }
     jobs[i].state = .sending; jobs[i].tries += 1
@@ -157,13 +157,13 @@ struct Outbox: Codable, Equatable {
       jobs[i].state = .failed; jobs[i].error = error; jobs[i].doneAt = now
     }
   }
-  /// After PS starts again: a job caught half way may have gone. It is never sent again by itself.
+  /// After Master starts again: a job caught half way may have gone. It is never sent again by itself.
   mutating func afterRestart(now: Double) {
     for i in jobs.indices where jobs[i].state == .sending {
       jobs[i].state = .failed; jobs[i].doneAt = now
-      jobs[i].error = "Vogel stopped while sending. Look in your Sent folder before you send it again."
+      jobs[i].error = "Master stopped while sending. Look in your Sent folder before you send it again."
     }
-    // An Undo window that ran out while PS was not running: it was the developer's Send, so it goes now (within lateLimit).
+    // An Undo window that ran out while Master was not running: it was the developer's Send, so it goes now (within lateLimit).
     for i in jobs.indices where jobs[i].state == .queued && jobs[i].undo { jobs[i].undo = false }
   }
   /// Old done ones go.
@@ -314,12 +314,12 @@ final class GmailSender {
       switch t {
       case .failure(let e): done(.failed(e.text, retry: e.retry))
       case .success(let tok):
-        guard let tid = j.threadId, let url = MailEndpoints.gmailThread(tid) else { done(.failed("Vogel does not know the Gmail thread.", retry: false)); return }
+        guard let tid = j.threadId, let url = MailEndpoints.gmailThread(tid) else { done(.failed("Master does not know the Gmail thread.", retry: false)); return }
         var r = URLRequest(url: url); r.httpMethod = "GET"; r.setValue("Bearer \(tok)", forHTTPHeaderField: "Authorization")
         http.send(r) { [self] st, body, err in
           if let err { done(.failed(err, retry: true)); return }
           guard st == 200, let b = body, let json = (try? JSONSerialization.jsonObject(with: b)) as? [String: Any] else {
-            done(.failed(st == 404 ? "Gmail cannot find this thread in \(j.account)." : st == 401 || st == 403 ? "Gmail said no (sign in again in Settings, Reply from Vogel)." : "Gmail did not answer (\(st)).",
+            done(.failed(st == 404 ? "Gmail cannot find this thread in \(j.account)." : st == 401 || st == 403 ? "Gmail said no (sign in again in Settings, Reply from Master)." : "Gmail did not answer (\(st)).",
                          retry: st >= 500 || st == 429)); return
           }
           let th = MailThreading.pick(MailThreading.headers(fromThread: json), own: j.account, alsoOwn: j.replyFrom)
@@ -329,8 +329,8 @@ final class GmailSender {
           // 2026), so it stops and says how to fix it (a 400 means nothing was sent).
           func attempt(_ from: String) {
             let mime = MailMime.build(from: from, fromName: fromName(j.account), to: j.to, toName: j.toName, subject: j.subject, text: j.text, html: j.html,
-                                      inReplyTo: th.inReplyTo, references: th.references, date: now(), boundary: "ps-\(j.id.prefix(24))")
-            guard let payload = try? JSONSerialization.data(withJSONObject: ["raw": MailMime.base64url(Data(mime.utf8)), "threadId": tid]) else { done(.failed("Vogel could not build the email.", retry: false)); return }
+                                      inReplyTo: th.inReplyTo, references: th.references, date: now(), boundary: "master-\(j.id.prefix(24))")
+            guard let payload = try? JSONSerialization.data(withJSONObject: ["raw": MailMime.base64url(Data(mime.utf8)), "threadId": tid]) else { done(.failed("Master could not build the email.", retry: false)); return }
             var s = URLRequest(url: MailEndpoints.gmailSend); s.httpMethod = "POST"; s.httpBody = payload
             s.setValue("Bearer \(tok)", forHTTPHeaderField: "Authorization"); s.setValue("application/json", forHTTPHeaderField: "Content-Type")
             http.send(s) { st2, body2, err2 in
@@ -340,7 +340,7 @@ final class GmailSender {
                 done(.sent(id)); return
               }
               if st2 == 400 && from != j.account { done(.failed("Gmail would not send from \(from). Add it in Gmail, Settings, Accounts and Import, Send mail as, then try again.", retry: false)); return }
-              done(.failed(st2 == 401 || st2 == 403 ? "Gmail said no (sign in again in Settings, Reply from Vogel)." : st2 == 400 ? "Gmail refused this email." : "Gmail did not take it (\(st2)).",
+              done(.failed(st2 == 401 || st2 == 403 ? "Gmail said no (sign in again in Settings, Reply from Master)." : st2 == 400 ? "Gmail refused this email." : "Gmail did not take it (\(st2)).",
                            retry: st2 >= 500 || st2 == 429))
             }
           }
@@ -364,8 +364,8 @@ final class InstantlySender {
     ["eaccount": j.account, "reply_to_uuid": j.emailId ?? "", "subject": j.subject, "body": ["text": j.text, "html": j.html]]
   }
   func send(_ j: OutJob, _ done: @escaping (SendResult) -> Void) {
-    guard let k = key(), !k.isEmpty else { done(.failed("Add your Instantly API key in Settings, Reply from Vogel.", retry: false)); return }
-    guard j.emailId != nil, let body = try? JSONSerialization.data(withJSONObject: Self.payload(j)) else { done(.failed("Vogel does not know which Instantly email this answers.", retry: false)); return }
+    guard let k = key(), !k.isEmpty else { done(.failed("Add your Instantly API key in Settings, Reply from Master.", retry: false)); return }
+    guard j.emailId != nil, let body = try? JSONSerialization.data(withJSONObject: Self.payload(j)) else { done(.failed("Master does not know which Instantly email this answers.", retry: false)); return }
     var r = URLRequest(url: MailEndpoints.instantlyReply); r.httpMethod = "POST"; r.httpBody = body
     r.setValue("Bearer \(k)", forHTTPHeaderField: "Authorization"); r.setValue("application/json", forHTTPHeaderField: "Content-Type")
     http.send(r) { st, b, err in
@@ -423,7 +423,7 @@ enum GmailOAuth {
   }
 }
 
-/// The small card's line when PS cannot open the reply window for an email (main.swift "reply:cannot"). The page says which
+/// The small card's line when Master cannot open the reply window for an email (main.swift "reply:cannot"). The page says which
 /// service the email came through, so the line names the right place to answer it.
 enum ReplyCannot {
   static func line(via: String?) -> String {

@@ -49,7 +49,7 @@ import java.util.concurrent.Executors
  *    each ring stops by itself after 10 minutes and leaves a missed-gym notification; Later is quiet for
  *    5 minutes, then it rings again (again for at most 10); Acknowledge (here, on a notification, on the
  *    Mac) ends it at any time, ringing or snoozed. GymClock.ringNow decides, from the ring kept in prefs.
- *  - It is an alarm, so it rings through PS Do Not Disturb: nothing in this file asks Dnd (the Mac's cards
+ *  - It is an alarm, so it rings through Master Do Not Disturb: nothing in this file asks Dnd (the Mac's cards
  *    stay quiet under DND, web src/core/gym.ts gymQuiet).
  * Acknowledge is saved in the vault by the page ({type:"gymAck", day}), so the Mac's card goes too. While
  * it rings, the shell asks vault_probe every 20 s (a few hundred bytes): when the vault moved (the Mac's
@@ -63,7 +63,7 @@ import java.util.concurrent.Executors
  * replaces leaves a missed notice. An alarm's Acknowledge goes to the page as the reminder's {type:"remAct"} done
  * for that day, so the Mac's card goes too; the Mac's Acknowledge takes it out of the plan, which ends it here.
  *
- * PS 1.89 taps189: every plan names the account whose vault made it ("owner"). Each notification, Later wait and ring
+ * Master 1.89 taps189: every plan names the account whose vault made it ("owner"). Each notification, Later wait and ring
  * keeps the owner it was made for (in its action's identity and extras, and "ringOwner" for the ring), the days and
  * alarms acknowledged here are kept per owner, and an answer is kept on disk for that owner only (Taps.kt). A plan
  * from another account takes the old account's notifications and ring away; an answer that still comes from one of
@@ -78,7 +78,7 @@ object Gym {
     internal const val SNOOZED_ID = 34
     private const val GOLD = "#F5C542"
     private val main = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "ps-gym-alarm") }
+    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "master-gym-alarm") }
 
     private fun work(done: (() -> Unit)? = null, f: () -> Unit) {
         worker.execute {
@@ -93,7 +93,7 @@ object Gym {
     private fun sp(c: Context) = c.getSharedPreferences("gym", Context.MODE_PRIVATE)
     fun plan(c: Context): GymPlan? = GymClock.parse(sp(c).getString("plan", null))
     private fun fired(c: Context): Set<String> = sp(c).getStringSet("fired", emptySet())!!.toSet()
-    /** PS 1.89 taps189: the account whose vault sent the plan (null: none known yet). */
+    /** Master 1.89 taps189: the account whose vault sent the plan (null: none known yet). */
     internal fun planOwner(c: Context): String? = TapOwner.of(sp(c).getString("owner", null))
     private fun ringOwner(c: Context): String? = TapOwner.of(sp(c).getString("ringOwner", null))
     /** Days acknowledged on this phone, the plan's own owner's only ("<owner>|<day>" on disk; taps189). */
@@ -126,7 +126,7 @@ object Gym {
     // ---------- from the page ----------
     fun setPlan(c: Context, j: JSONObject) = work {
         val p = runCatching { GymClock.from(j) }.getOrNull() ?: return@work
-        // PS 1.89 taps189: whose plan. Another account's plan takes the old one's notifications and ring away, and starts its
+        // Master 1.89 taps189: whose plan. Another account's plan takes the old one's notifications and ring away, and starts its
         // own steps afresh. fix2 (Astra M7): what this phone kept before 1.89 (no owner) is never given to an account.
         val was = planOwner(c)
         val owner = TapOwner.of(if (j.isNull("account")) null else j.optString("account")) ?: was
@@ -160,7 +160,7 @@ object Gym {
         var f = fired(c)
         if (r != null && r != saved) saveRing(c, r)
         if (r?.priorityBatch == true) f = f + "${r.key}:${r.at}:${r.day}"
-        // PS 1.88 Lullaby (Lullaby.kt, contract D4 and D4b): while a sleep is open the gym ring, the gym reminders and the
+        // Master 1.88 Lullaby (Lullaby.kt, contract D4 and D4b): while a sleep is open the gym ring, the gym reminders and the
         // Priority 1 alarm stay quiet; alarms set at a time in Settings still ring. A gym ring kept quiet is remembered and
         // leaves the missed gym notice after waking (below).
         val hush = Lullaby.quiet(c, now)
@@ -168,7 +168,7 @@ object Gym {
         when {
             state == RingNow.DONE -> { Plog.i("gym: ring over (acknowledged or switched off)"); endRing(c) }
             // Going (or waiting after Later) as the sleep began, Later's 5 minutes up inside it, or its 10 minutes over while
-            // PS was not running: it stops and never rings again; a gym ring's missed notice waits until after waking.
+            // Master was not running: it stops and never rings again; a gym ring's missed notice waits until after waking.
             hush && r != null && LullClock.hushesRing(r.key) && state in setOf(RingNow.RINGING, RingNow.SNOOZED, RingNow.AGAIN, RingNow.MISSED) -> {
                 Plog.i("gym: ring stopped, a Lullaby sleep is open"); endRing(c); hushed(c, r)
             }
@@ -247,7 +247,7 @@ object Gym {
         val item = p.items.firstOrNull { it.day == s.day }
         val ringAt = item?.ring?.takeIf { it > 0 } ?: (s.at - p.ring * 60_000L)
         val n = Notification.Builder(c, NOTE)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor(GOLD))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor(GOLD))
             .setContentTitle(if (s.nag) "Going to the gym today?" else GymClock.title(s.at, System.currentTimeMillis()))
             .setContentText(if (s.nag) "Gym at ${hm(s.at)}. Your phone rings at ${hm(ringAt)} unless you say Yes." else "At ${hm(s.at)}. Your phone rings at ${hm(ringAt)}.")
             .setWhen(s.at).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
@@ -271,24 +271,24 @@ object Gym {
         if (!can(c)) return
         val alarm = r.key != GymClock.GYM
         val n = Notification.Builder(c, NOTE)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(colour(a?.accent, GOLD))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(colour(a?.accent, GOLD))
             .setContentTitle(if (alarm) "Missed alarm" else "Missed gym alarm")
             .setContentText(when {
                 alarm -> "${a?.title ?: "Alarm"} at ${hm(r.at)}. It rang for 10 minutes."
-                slept -> "Gym at ${hm(r.at)}. It stayed quiet while you slept."   // PS 1.88 Lullaby: it never rang
+                slept -> "Gym at ${hm(r.at)}. It stayed quiet while you slept."   // Master 1.88 Lullaby: it never rang
                 else -> "Gym at ${hm(r.at)}. It rang for 10 minutes."
             })
             .setCategory(Notification.CATEGORY_REMINDER)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(Notifier.openIntent(c, if (alarm) "list" else "fitness", 3105))
-            // PS 1.73: an alarm that wants its word typed (the Priority 1 alarm) is never stopped by one tap here.
+            // Master 1.73: an alarm that wants its word typed (the Priority 1 alarm) is never stopped by one tap here.
             .apply { if (!r.priorityBatch && (a == null || a.word.isEmpty())) addAction(Notification.Action.Builder(null, if (alarm) a?.yes ?: "Acknowledge" else YES, ackIntent(c, r.day, r.key, owner)).build()) }
             .setGroup("gym")
             .build()
         if (!alarm) sp(c).edit().putString("noteDay", r.day).putLong("noteAt", r.at).putString("noteOwner", owner).apply()
         nm(c).notify(missedId(r.key), n)
     }
-    /** PS 1.88 Lullaby: a gym ring the sleep kept quiet, remembered (the newest; one gym ring a day) for afterSleep. */
+    /** Master 1.88 Lullaby: a gym ring the sleep kept quiet, remembered (the newest; one gym ring a day) for afterSleep. */
     private fun hushed(c: Context, r: GymRing) {
         if (r.key != GymClock.GYM) return   // the Priority 1 alarm leaves no notice; its tasks are still in the list
         sp(c).edit().putString("lullDay", r.day).putLong("lullAt", r.at).apply()
@@ -315,7 +315,7 @@ object Gym {
         sp(c).edit().putString("ringOwner", planOwner(c)).apply()   // taps189: the ring answers for the plan's owner now
         nm(c).cancel(SNOOZED_ID)
         runCatching { c.startForegroundService(Intent(c, GymRingService::class.java)) }.onFailure {
-            // The exact alarm lets PS start the service; if the system refuses anyway, the card and one long buzz still come.
+            // The exact alarm lets Master start the service; if the system refuses anyway, the card and one long buzz still come.
             Plog.i("gym: no ring service (${it.javaClass.simpleName}), notification only")
             if (can(c)) nm(c).notify(RING_ID, ringNotice(c))
             Buzz.once(c)
@@ -345,7 +345,7 @@ object Gym {
         silence(c)
         // On the ring's channel: no sound and no buzz of its own, so the wait itself is quiet.
         if (can(c)) nm(c).notify(SNOOZED_ID, Notification.Builder(c, RING)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(colour(a?.accent, GOLD))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(colour(a?.accent, GOLD))
             .setContentTitle(if (a != null) "${a.title} again in 5 minutes" else "Gym alarm in 5 minutes")
             .setContentText(if (a != null) "Rings again at ${hm(s.snoozeAt)}." else "Gym at ${hm(r.at)}. Rings again at ${hm(s.snoozeAt)}.")
             .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -368,7 +368,7 @@ object Gym {
         val alarms = ringAlarms(c, r)
         val a = alarms.firstOrNull()
         return Notification.Builder(c, RING)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(colour(a?.accent, GOLD))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(colour(a?.accent, GOLD))
             .setContentTitle(if (a != null) "${a.title} at $time" else "Gym at $time")
             .setContentText(when {
                 r?.priorityBatch == true && alarms.size > 1 -> "${alarms.size} unfinished tasks"
@@ -381,9 +381,9 @@ object Gym {
             .setFullScreenIntent(full, true)
             .setContentIntent(full)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-            // PS 1.73: an alarm that wants a word typed (the Priority 1 alarm's "yes") has no stop button here: a tap opens its card.
+            // Master 1.73: an alarm that wants a word typed (the Priority 1 alarm's "yes") has no stop button here: a tap opens its card.
             .apply { if (r?.priorityBatch != true && (a == null || a.word.isEmpty())) addAction(Notification.Action.Builder(null, a?.yes ?: YES, ackIntent(c, day, r?.key ?: GymClock.GYM, ringOwner(c))).build()) }
-            .apply { if (r?.priorityBatch != true && a?.one != true) addAction(Notification.Action.Builder(null, a?.later ?: "Later", laterIntent(c)).build()) }   // PS 1.73: the P1 alarm has one button
+            .apply { if (r?.priorityBatch != true && a?.one != true) addAction(Notification.Action.Builder(null, a?.later ?: "Later", laterIntent(c)).build()) }   // Master 1.73: the P1 alarm has one button
             .build()
     }
     private fun laterIntent(c: Context) = PendingIntent.getBroadcast(c, 3107, Intent(c, GymAction::class.java).putExtra("op", "later"),
@@ -652,7 +652,7 @@ class GymRingActivity : ComponentActivity() {
                 setPadding(dp(10), dp(6), dp(10), dp(6))
             })
         } else null
-        // PS 1.73: the Priority 1 alarm wants its word ("yes") typed before its button stops it, the Annoying reminder's own box and
+        // Master 1.73: the Priority 1 alarm wants its word ("yes") typed before its button stops it, the Annoying reminder's own box and
         // words (RemRing.kt): "Type yes", and "Only yes clears this" after a wrong try. Other alarms and the gym: one tap, as before.
         val word = a?.word.orEmpty()
         val field = android.widget.EditText(this).apply {
@@ -690,7 +690,7 @@ class GymRingActivity : ComponentActivity() {
             }
         }
         val hint = TextView(this).apply {
-            text = if (a != null && a.one && word.isNotEmpty()) "Type $word, then ${a.yes}. It stops here and on your Mac."   // PS 1.73: the Priority 1 alarm
+            text = if (a != null && a.one && word.isNotEmpty()) "Type $word, then ${a.yes}. It stops here and on your Mac."   // Master 1.73: the Priority 1 alarm
                 else if (a != null && a.one) "${a.yes} stops it here and on your Mac."
                 else if (a != null) "${a.yes} stops it here and on your Mac. ${a.later} rings again in 5 minutes."
                 else "${Gym.YES} stops it here and on your Mac. Later rings again in 5 minutes."

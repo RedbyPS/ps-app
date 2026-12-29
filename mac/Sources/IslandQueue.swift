@@ -1,6 +1,6 @@
 import Foundation
 
-// The shared queue of island cards, the part with a clock and windows (PS 1.60). The rules are in IslandQueueCore.swift
+// The shared queue of island cards, the part with a clock and windows (Master 1.60). The rules are in IslandQueueCore.swift
 // (tested in tests/island-queue-test.sh). Every card that comes out of the island asks here first, so there is never one
 // on top of another: one is on screen, the rest wait.
 //
@@ -61,8 +61,9 @@ final class IslandQueue {
   func isActive(_ id: String) -> Bool { core.isActive(id) }
   func isWaiting(_ id: String) -> Bool { core.isWaiting(id) }
   var activeId: String? { core.active?.id }
+  var activeKind: String? { core.active?.kind }
   var waitingIds: [String] { core.waiting.map { $0.id } }
-  /// PS 1.91: the priorities of every card in the queue, active or waiting, but `id` (Vogel Intelligence drops its card
+  /// Master 1.91: the priorities of every card in the queue, active or waiting, but `id` (Master Intelligence drops its card
   /// rather than wait behind an urgent one, IntelCore.behindUrgent).
   func priorities(except id: String?) -> [IslandPriority] {
     ([core.active].compactMap { $0 } + core.waiting).filter { $0.id != id }.map { $0.priority }

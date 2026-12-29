@@ -1,4 +1,4 @@
-/* Voice capture in the Add task window (PS 1.65, views/VoiceCapture.tsx). Thin and calm: the same surface, accent and
+/* Voice capture in the Add task window (Master 1.65, views/VoiceCapture.tsx). Thin and calm: the same surface, accent and
    radius as the window, a red dot only while listening, the meter in soft bars. Reduced motion: nothing moves. */
 .vc-titlerow { display: flex; align-items: center; gap: calc(10px * var(--k-dn, 1)); min-width: 0; }
 .vc-titlerow > :first-child { flex: 1; min-width: 0; }

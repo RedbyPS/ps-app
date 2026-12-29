@@ -41,7 +41,7 @@ final class IslandColumn {
 
   /// Where this window goes under the island, or nil for its usual place (the caller then does what it always did).
   /// `replace`: how the window places itself again (the island moved, a window before it came or went).
-  /// PS 1.60: one pop up at a time (IslandQueue.swift). A window that is not first in line is kept out of sight and gets
+  /// Master 1.60: one pop up at a time (IslandQueue.swift). A window that is not first in line is kept out of sight and gets
   /// the same place when its turn comes (put() does nothing for it until then), so none is ever drawn over another.
   func frame(id: String, kind: String, size: CGSize, window: NSWindow, replace: @escaping () -> Void) -> NSRect? {
     guard wants(kind), let a = Island.shared.noteAnchor() else { leave(id); return nil }
@@ -83,7 +83,7 @@ final class IslandColumn {
     DispatchQueue.main.async { Toast.shared.islandChanged() }
   }
 
-  /// A window under the island goes away as a card shrinks back into it (PS 1.60): it slides up toward the island while it
+  /// A window under the island goes away as a card shrinks back into it (Master 1.60): it slides up toward the island while it
   /// fades, the island gulps it in (a soft bulge), and then the next pop up may come. False when the window is not under
   /// the island (the caller fades it out as it always did). Under Reduce Motion a short fade only.
   @discardableResult

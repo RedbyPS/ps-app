@@ -14,6 +14,7 @@
     "src/dev/cstats-fake.ts",
     "src/dev/radar-fake.ts",
     "src/rulegate.ts",
+    "src/ruleticks.ts",
     "src/views/BriefTab.tsx",
     "src/views/CampaignStats.tsx",
     "src/views/CampaignsLive.tsx",

@@ -1,4 +1,4 @@
-// PS 1.89 keep189 (the developer: Sign out and forget never loses a change): what is not on the server yet when the person
+// Master 1.89 keep189 (the developer: Sign out and forget never loses a change): what is not on the server yet when the person
 // chooses Sign out and forget stays on this device, sealed, under that account's own key, and goes up at that same
 // account's next sign in, merged through the per field change times (core/fieldtimes.ts) like any unsent change.
 // This file is the plain part: how the kept changes are added to and taken from. core/vault.ts runs it inside the
@@ -103,7 +103,7 @@ export function joinedSends(rows: KeptRow[]): { sent?: string[]; past?: string[]
 }
 
 /**
- * PS 1.89 review fix 2 (Astra High 3): one page's save of the account's outbox, entry by entry, against what the disk
+ * Master 1.89 review fix 2 (Astra High 3): one page's save of the account's outbox, entry by entry, against what the disk
  * holds now (`stored`, read in the same transaction). `mine`: this page's unsent copies. `known`: per record, the sealed
  * copy this page last saw on the disk (written or read by it). Every copy of this page is written. A record this page no
  * longer holds is removed only when the disk still holds exactly the copy this page knew (one it sent and saw confirmed,

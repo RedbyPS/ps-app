@@ -1,4 +1,4 @@
-// PS Fitness on the phone's island (V1.60): the rules, with no React and no vault, tested in tests/fitisland.test.ts.
+// Master Fitness on the phone's island (V1.60): the rules, with no React and no vault, tested in tests/fitisland.test.ts.
 // Moments the island shows during a workout: Scanning, Found, Not found, Workout added, a progress hint after a set, a
 // nudge before the next one, and the rest countdown. The page works out WHAT to say (here); the phone's shell draws it
 // (ps-gos IslandShow.kt, Island.kt) and plays each moment's own sound. Times are epoch ms on this device's clock.

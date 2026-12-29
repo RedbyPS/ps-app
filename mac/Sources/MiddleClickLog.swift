@@ -2,8 +2,8 @@ import Foundation
 
 // The middle click engine's own small log, ~/Library/Logs/PS/middleclick.log (never sent anywhere), as the helper
 // had its own. Only what the engine did ("middle click sent", "tap switched back on"), never what is on screen.
-// PS 1.90 safety review: the tap callbacks and everything under the engine's lock only ENQUEUE a line here (a serial
-// background queue does the file work), and never call psLog, whose file write is synchronous. Past 1 MB the log
+// Master 1.90 safety review: the tap callbacks and everything under the engine's lock only ENQUEUE a line here (a serial
+// background queue does the file work), and never call masterLog, whose file write is synchronous. Past 1 MB the log
 // moves to middleclick.previous.log (one kept).
 enum MiddleClickLog {
   static let q = DispatchQueue(label: "ps.middleclick.log", qos: .utility)
@@ -16,7 +16,7 @@ enum MiddleClickLog {
   }()
 
   /// Waits until every line written so far is on disk (at quit), but never longer than `timeout` seconds: a stalled
-  /// file write never holds up quit or an update restart (PS 1.90 Gate 2, finding 10). True: all on disk in time.
+  /// file write never holds up quit or an update restart (Master 1.90 Gate 2, finding 10). True: all on disk in time.
   @discardableResult
   static func flush(timeout: Double) -> Bool {
     let done = DispatchSemaphore(value: 0)
@@ -32,7 +32,7 @@ enum MiddleClickLog {
   private static var quietNow = false
   static func setQuiet(_ q: Bool) { quietMu.lock(); quietNow = q; quietMu.unlock() }
   static var quiet: Bool { quietMu.lock(); defer { quietMu.unlock() }; return quietNow }
-  /// Where lines go instead of the file (the test's injected sink). nil in PS: the file.
+  /// Where lines go instead of the file (the test's injected sink). nil in Master: the file.
   static var sink: ((String) -> Void)? = nil
 
   fileprivate static func write(_ s: String) {

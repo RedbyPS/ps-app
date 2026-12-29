@@ -151,7 +151,7 @@ final class SecondRunner {
   /// A job's status changed (state or step), from the runner's queue. Running jobs report steps often;
   /// the coordinator decides how often it is sent (protocol: at most every 15 s while running).
   var onStatus: (Status) -> Void = { _ in }
-  var log: (String) -> Void = { psLog($0) }
+  var log: (String) -> Void = { masterLog($0) }
 
   init(env: Env) {
     self.env = env
@@ -181,7 +181,7 @@ final class SecondRunner {
     let id = (body["id"] as? String).map { String($0.prefix(64)) } ?? ""
     switch SecondJobs.parse(body, allowProbe: env.allowProbe) {
     case .failure(let r):
-      log("PS second: refused a job (\(r.why))")
+      log("Master second: refused a job (\(r.why))")
       onStatus(Status(job: id, state: "refused", reason: r.why, endedAt: Date()))
       return false
     case .success(let j):
@@ -217,16 +217,16 @@ final class SecondRunner {
     return found
   }
 
-  /// Secondary mode off or PS quitting: nothing waits, the running job is stopped.
+  /// Secondary mode off or Master quitting: nothing waits, the running job is stopped.
   func stopAll(_ why: String) {
     lock.lock(); let ids = queue.map { $0.id }; queue.removeAll(); if let r = running?.id { cancelled.insert(r) }; lock.unlock()
     ids.forEach { onStatus(Status(job: $0, state: "cancelled", reason: why, endedAt: Date())) }
   }
 
-  /// PS is quitting: nothing waits and the running step is stopped now (2 s grace), so no job outlives PS.
+  /// Master is quitting: nothing waits and the running step is stopped now (2 s grace), so no job outlives Master.
   func quit() {
-    stopAll("Vogel quit")
-    stopChild(why: "Vogel quit", grace: 2)
+    stopAll("Master quit")
+    stopChild(why: "Master quit", grace: 2)
   }
 
   /// Another process holds the self test lock (a test copy the user or another session started).
@@ -248,7 +248,7 @@ final class SecondRunner {
     // Never next to someone else's self test copy: wait (a cancel still works).
     var told = false
     while lockHeld() && !isCancelled(j.id) {
-      if !told { told = true; report(Status(job: j.id, state: "queued", reason: "Waiting: a Vogel self test is running on this Mac")) }
+      if !told { told = true; report(Status(job: j.id, state: "queued", reason: "Waiting: a Master self test is running on this Mac")) }
       Thread.sleep(forTimeInterval: 2)
     }
     run(j)
@@ -271,7 +271,7 @@ final class SecondRunner {
     var st = Status(job: j.id, state: "running", startedAt: start)
     if isCancelled(j.id) { st.state = "cancelled"; st.endedAt = Date(); report(st); return }
     report(st)
-    log("PS second: job \(j.id) (\(j.kind.rawValue)) started")
+    log("Master second: job \(j.id) (\(j.kind.rawValue)) started")
     let plan = SecondJobs.plan(j, places: env.places)
     var end = End.ok, code: Int32?
     var steps = plan.prep + plan.run
@@ -340,7 +340,7 @@ final class SecondRunner {
     st.summary = summary(j, o, claudeJSON, st)
     o.note("\(st.state) in \(Int(Date().timeIntervalSince(start))) s")
     report(st)
-    log("PS second: job \(j.id) \(st.state) in \(Int(Date().timeIntervalSince(start))) s")
+    log("Master second: job \(j.id) \(st.state) in \(Int(Date().timeIntervalSince(start))) s")
   }
 
   /// Claude's final message from its JSON answer, secrets hidden.
@@ -407,7 +407,7 @@ final class SecondRunner {
         guard case .ok = r else { return r }
         let size = (try? fm.attributesOfItem(atPath: to)[.size] as? Int) ?? 0
         if size > 25 << 20 { o?.note("PS.zip is \(size >> 20) MB, over the 25 MB a file may be: not sent") }
-        else { st.result = (to, "PS-\(j.mac?.prefix(8) ?? "build").zip", "application/zip") }
+        else { st.result = (to, "Master-\(j.mac?.prefix(8) ?? "build").zip", "application/zip") }
         return .ok
       case .autoTests, .nodeTests, .report, .outsource, .selftest: return .ok
       }

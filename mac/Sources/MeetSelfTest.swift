@@ -5,7 +5,7 @@ import AppKit
 // src/meetwatch.ts does, main.swift hands them to the pop-up panel. Pictures of each look:
 // meet-booked.png, meet-cancel.png (above a plain message card in the list), meet-soon.png,
 // meet-discreet.png (a meeting is on), meet-revealed.png (clicked open). The panel must never take
-// the keyboard or bring PS forward.
+// the keyboard or bring Master forward.
 extension SelfTest {
   static func meetCards(_ a: App, _ dir: String, _ done: @escaping () -> Void) {
     let t = Toast.shared
@@ -81,7 +81,7 @@ extension SelfTest {
                                       t.reveal(false); post(["type": "meetPrivacy", "on": false])
                                       print("MEET CHECK:", "discreet-hides-names=\(!leaks && hidden.contains("New notification") ? "ok" : "FAIL")",
                                             "click-reveals=\(shown ? "ok" : "FAIL")", "private-mode-hides=\((p as? Int) == 1 ? "ok" : "FAIL")",
-                                            "tab-hold-shows=\((r as? Int) == 0 ? "ok" : "FAIL")", "key=\(t.panel.isKeyWindow)", "activePS=\(NSApp.isActive)")
+                                            "tab-hold-shows=\((r as? Int) == 0 ? "ok" : "FAIL")", "key=\(t.panel.isKeyWindow)", "activeMaster=\(NSApp.isActive)")
                                       clear { mailCards(a, dir, done) }
                                     }
                                   }

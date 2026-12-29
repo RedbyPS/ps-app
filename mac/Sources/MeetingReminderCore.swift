@@ -98,12 +98,12 @@ enum MeetingReminderRules {
     event.start - plan.idleLeadMinutes * 60_000
   }
 
-  /// The last moment the idle alarm may start: the two minute heads-up moment, included (PS 1.90).
+  /// The last moment the idle alarm may start: the two minute heads-up moment, included (Master 1.90).
   static func idleDeadline(_ event: MeetingReminderEvent, _ plan: MeetingReminderPlan) -> Double {
     event.start - activeLead
   }
 
-  /// PS 1.90 (Jan's missed alarm): the idle alarm starts as soon as the Mac has had no input for the idle threshold,
+  /// Master 1.90 (Jan's missed alarm): the idle alarm starts as soon as the Mac has had no input for the idle threshold,
   /// anywhere from the lead up to and including two minutes before the start. Before 1.90 the Mac had to be idle for the
   /// whole threshold already at the lead, while the heads-up needs it active at two minutes before, so a last input 12 to
   /// 20 minutes before a meeting (defaults) got neither. Input resets the idle time, so an active Mac never qualifies, and

@@ -1,8 +1,8 @@
 // The tick sound (V1.34, the developer 5 Nov 2026: "add different sound effects of the tasks ticking up as well in the
 // settings"). Settings, General, To do list: the sound a task makes when it is ticked, anywhere (the list, Overdue,
-// the right click menu), or Off. Every sound is made in code (Web Audio on the website and the phone; PS on
+// the right click menu), or Off. Every sound is made in code (Web Audio on the website and the phone; Master on
 // the Mac plays the same tones itself, ps-mac Sources/Sfx.swift "done-<id>"), no sound files. settings.tmTickSound,
-// synced like every setting, cleaned here on read and in ps.ts cleanLooks on save. Classic is the sound from before.
+// synced like every setting, cleaned here on read and in master.ts cleanLooks on save. Classic is the sound from before.
 import type { Settings } from "./model";
 
 /** One tone: start and end frequency, length and loudness, wave (0 sine, 1 triangle, 2 square), when it starts. */
@@ -27,11 +27,11 @@ const isId = (v: unknown): v is TickSoundId => typeof v === "string" && IDS.has(
 export function tickSoundOf(s: Pick<Settings, "tmTickSound"> | null | undefined): TickSoundId {
   return isId(s?.tmTickSound) ? s!.tmTickSound as TickSoundId : "classic";
 }
-/** The tick sound part of a settings patch, checked (ps.ts cleanLooks). */
+/** The tick sound part of a settings patch, checked (master.ts cleanLooks). */
 export function cleanTickSoundLooks(p: Record<string, unknown>): Partial<Settings> {
   return isId(p.tmTickSound) ? { tmTickSound: p.tmTickSound } : {};
 }
-/** The name PS on the Mac plays it by (ps-mac Sfx.swift): Classic keeps the old name, "done". */
+/** The name Master on the Mac plays it by (ps-mac Sfx.swift): Classic keeps the old name, "done". */
 export function nativeTickName(id: TickSoundId): string | null {
   return id === "off" ? null : id === "classic" ? "done" : `done-${id}`;
 }
@@ -39,7 +39,7 @@ export function tonesOf(id: TickSoundId): Tone[] {
   return TICK_SOUNDS.find((s) => s.id === id)?.tones ?? [];
 }
 
-// ---------- PS 1.87: one tick sound everywhere (the developer: "ticking a task anywhere must play the same tick sound as the Tab list") ----------
+// ---------- Master 1.87: one tick sound everywhere (the developer: "ticking a task anywhere must play the same tick sound as the Tab list") ----------
 // Every place a task is ticked by hand on this device asks ui/ticksfx.ts playTaskTick, which asks tickSoundDecide here: the
 // Tab list, its Overdue card, Complete all, mini tasks, Dimension X and its Lists, the CRM's tasks, the phone's island, the
 // website's and the iOS web app's lists, Mark done on a message from an AI and Done on a reminder. On the Mac the island and
@@ -90,7 +90,7 @@ export function tickSoundDecide(a: TickAsk): TickWhy {
   if (last !== undefined && a.now - last >= 0 && a.now - last < TICK_ONCE_MS) return "again";
   return "play";
 }
-/** PS 1.88 (review finding 12): the tick sound's key behind an Undo entry, so a successful Undo forgets it (here and on the
+/** Master 1.88 (review finding 12): the tick sound's key behind an Undo entry, so a successful Undo forgets it (here and on the
  *  Mac) and a quick real tick again plays. `tick`: the entry is a task's own tick (its id is the key). Otherwise only these are
  *  ticks: a mini task's Undo "mini:<task>/<mini>" (key "<task>/<mini>") and Complete all's "all:<first>:<n>" (key
  *  "all:<n>:<first>"). Anything else (a date moved, a delete, an edit, End day) is not a tick: null. */

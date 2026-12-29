@@ -1,4 +1,4 @@
-# Converts DB-IP's country lite CSV into PS's compact lookup file.
+# Converts DB-IP's country lite CSV into Master's compact lookup file.
 import sys, gzip, ipaddress, struct
 src, out = sys.argv[1], sys.argv[2]
 v4, v6 = [], []

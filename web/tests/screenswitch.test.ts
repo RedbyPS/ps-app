@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/screenswitch.test.ts
-// The remote screen's switch and settings (PS 1.69, core/screenswitch.ts): its features.json entry (off by default like
+// The remote screen's switch and settings (Master 1.69, core/screenswitch.ts): its features.json entry (off by default like
 // Second Computer, shared, web and Mac), what the Mac is told (Picture, Delay numbers, Hold key), and the words being one place.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

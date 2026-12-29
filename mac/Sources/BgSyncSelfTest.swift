@@ -69,7 +69,7 @@ extension SelfTest {
                   r.append(("added-broken-card", bad == nil && probs.contains("BG-ADD") && cards.contains("BG-ADD")))
                   bg.cardAction("bg:BG-ADD", "copy")
                   after(0.5) {
-                    r.append(("added-broken-code", bg.lastCopied.hasPrefix("PS error code BG-ADD\n") && !bg.lastCopied.contains(pickDir.path)))
+                    r.append(("added-broken-code", bg.lastCopied.hasPrefix("Master error code BG-ADD\n") && !bg.lastCopied.contains(pickDir.path)))
                     // taken out of the vault elsewhere: it goes from here too
                     bg.handle("bg:list", ["keep": ["test-clip"]])
                     after(1.0) { r.append(("added-removed-with-vault", copy.map { !FileManager.default.fileExists(atPath: $0.path) } ?? false)); finish() }
@@ -132,7 +132,7 @@ extension SelfTest {
                       bg.cardAction("bg:BG-FOLDER-GONE", "copy")
                       after(0.5) {
                         let t = bg.lastCopied
-                        r.append(("copied-code", t.hasPrefix("PS error code BG-FOLDER-GONE\n") && t.contains("Device: Mac")))
+                        r.append(("copied-code", t.hasPrefix("Master error code BG-FOLDER-GONE\n") && t.contains("Device: Mac")))
                         r.append(("copied-nothing-private", !t.contains(dir) && !t.contains("/Users/") && !t.contains("@")))
                         r.append(("copied-no-path", !t.contains(src.path) && !t.contains("bgsrc")))
                         bg.testLook { bg.testState { probs2, cards2, _ in

@@ -1,4 +1,4 @@
-// Offline test for which update channel a PS build follows (V1.58, multiple developers): the channel comes from the
+// Offline test for which update channel a Master build follows (V1.58, multiple developers): the channel comes from the
 // build's own profile (Resources/profile.json); no profile is today's channel, so nothing changes until a build says
 // otherwise. A note made for another channel is refused, a G Squad note may be signed by the developer's key or the G Squad key
 // once there is one, and a person's private channel trusts only its own key. Who made a release shows as "by Jan".
@@ -15,12 +15,12 @@ func profile(_ o: [String: Any]) -> Data { try! JSONSerialization.data(withJSONO
 let none = UpdateRoute.from(profile: nil)
 check("no-profile-is-gsquad", none.kind == .gsquad && none.id == "gsquad" && none.base?.absoluteString == UPDATE_CHANNEL)
 check("no-profile-keys-as-v157", none.keys == [UPDATE_PUBLIC_KEY] || none.keys == [UPDATE_PUBLIC_KEY, UPDATE_GSQUAD_PUBLIC_KEY])
-check("requirement-as-v157", UPDATE_GSQUAD_PUBLIC_KEY.isEmpty && PS_CERT_ROOT_GSQUAD.isEmpty
+check("requirement-as-v157", UPDATE_GSQUAD_PUBLIC_KEY.isEmpty && MASTER_CERT_ROOT_GSQUAD.isEmpty
       ? none.requirement == #"identifier "com.cincee.ps" and certificate root = H"b278d9d09dfed336675cfb367b2f8a3b51896689""# : true, none.requirement)
 // V1.71: this test copy has no profile and is signed by neither the developer nor the G Squad, so it takes no updates (its
 // requirement stays the G Squad one, for the sign in it may be handed).
 check("this-test-has-no-profile", UpdateRoute.current.kind == .local && UpdateRoute.current.base == nil && UpdateRoute.selfSigner == .other
-      && PS_REQUIREMENT == UpdateRoute.gsquad.requirement)
+      && MASTER_REQUIREMENT == UpdateRoute.gsquad.requirement)
 for bad in [profile(["name": "jan"]), profile(["name": "jan", "channel": ["kind": "ftp"]]), Data("not json".utf8),
             profile(["name": "Jan Smith", "channel": ["kind": "url", "url": "https://example.invalid/ps/"]]),
             profile(["name": "jan", "channel": ["kind": "url", "url": "http://example.invalid/ps/"]]),
@@ -38,11 +38,11 @@ check("private-url", jan.kind == .url && jan.id == "jan" && jan.base?.absoluteSt
 check("private-own-key-only", jan.keys == [janKey.publicKey.rawRepresentation.base64EncodedString()])
 check("private-own-cert", jan.requirement == #"identifier "com.cincee.ps" and certificate root = H""# + String(repeating: "a", count: 40) + #"""#)
 let redOwn = UpdateRoute.from(profile: profile(["name": "red", "channel": ["kind": "url", "url": "https://example.invalid/r/"]]))
-check("red-private-red-key-only", redOwn.keys == [UPDATE_PUBLIC_KEY] && redOwn.requirement.contains(PS_CERT_ROOT_RED) && !redOwn.requirement.contains(" or "))
+check("red-private-red-key-only", redOwn.keys == [UPDATE_PUBLIC_KEY] && redOwn.requirement.contains(MASTER_CERT_ROOT_RED) && !redOwn.requirement.contains(" or "))
 let local = UpdateRoute.from(profile: profile(["name": "mia", "channel": ["kind": "local"]]))
 check("local-has-no-channel", local.kind == .local && local.base == nil && local.id == "mia")
 let badKey = UpdateRoute.from(profile: profile(["name": "jan", "channel": ["kind": "url", "url": "https://example.invalid/j/", "key": "nonsense", "certRoot": "XYZ"]]))
-check("bad-key-falls-back-to-red", badKey.keys == [UPDATE_PUBLIC_KEY] && badKey.requirement.contains(PS_CERT_ROOT_RED))
+check("bad-key-falls-back-to-red", badKey.keys == [UPDATE_PUBLIC_KEY] && badKey.requirement.contains(MASTER_CERT_ROOT_RED))
 
 // 3. Which notes a channel takes.
 check("old-note-taken-everywhere", UpdateRoute.gsquad.takes(nil) && jan.takes(nil))
@@ -50,13 +50,13 @@ check("gsquad-note-on-gsquad", UpdateRoute.gsquad.takes("gsquad") && !UpdateRout
 check("jan-note-only-on-jan", jan.takes("jan") && !jan.takes("gsquad") && !jan.takes("red"))
 
 // 3b. V1.69 (the developer, 18 Nov 2026, after the G Squad's V1.68 reached his Mac): his private build carries its own channel
-// in Resources/channel.json and takes only his own releases; a PS signed with his certificate never trusts anything else.
+// in Resources/channel.json and takes only his own releases; a Master signed with his certificate never trusts anything else.
 let ownFile = profile(["name": "red", "channel": ["kind": "url", "url": "https://example.invalid/ps/own-0000/"]])
 let squadFile = profile(["name": "gsquad", "channel": ["kind": "gsquad"]])
 let own = UpdateRoute.resolve(profile: nil, channel: ownFile, signedByRed: true)
 check("own-channel-file-used", own.kind == .url && own.id == "red" && own.base?.absoluteString == "https://example.invalid/ps/own-0000/")
 check("own-red-key-only", own.keys == [UPDATE_PUBLIC_KEY] && !own.keys.contains(UPDATE_GSQUAD_PUBLIC_KEY))
-check("own-red-cert-only", own.requirement == #"identifier "com.cincee.ps" and certificate root = H""# + PS_CERT_ROOT_RED + #"""#, own.requirement)
+check("own-red-cert-only", own.requirement == #"identifier "com.cincee.ps" and certificate root = H""# + MASTER_CERT_ROOT_RED + #"""#, own.requirement)
 check("own-takes-only-own-notes", own.takes("red") && !own.takes("gsquad") && !own.takes("jan"))
 check("own-file-without-signature-same", UpdateRoute.resolve(profile: nil, channel: ownFile, signedByRed: false) == own)
 check("profile-wins-over-channel-file", UpdateRoute.resolve(profile: squadFile, channel: ownFile, signedByRed: false) == UpdateRoute.gsquad)
@@ -68,7 +68,7 @@ check("red-signed-gsquad-profile-red-only", UpdateRoute.resolve(profile: squadFi
 // G Squad builds (signed with the G Squad certificate) and friends' own builds: exactly as before.
 check("gsquad-build-unchanged", UpdateRoute.resolve(profile: squadFile, channel: nil, signedByRed: false) == UpdateRoute.gsquad
       && UpdateRoute.gsquad.keys == [UPDATE_PUBLIC_KEY, UPDATE_GSQUAD_PUBLIC_KEY].filter { !$0.isEmpty }
-      && UpdateRoute.gsquad.requirement.contains(PS_CERT_ROOT_GSQUAD) && UpdateRoute.gsquad.requirement.contains(PS_CERT_ROOT_RED))
+      && UpdateRoute.gsquad.requirement.contains(MASTER_CERT_ROOT_GSQUAD) && UpdateRoute.gsquad.requirement.contains(MASTER_CERT_ROOT_RED))
 check("no-files-unsigned-unchanged", UpdateRoute.resolve(profile: nil, channel: nil, signedByRed: false) == UpdateRoute.gsquad)
 check("bad-channel-file-unsigned-is-gsquad", UpdateRoute.resolve(profile: nil, channel: Data("{".utf8), signedByRed: false) == UpdateRoute.gsquad)
 check("this-test-is-not-red-signed", !UpdateRoute.selfSignedByRed)
@@ -105,7 +105,7 @@ let old = try! UpdateManifest.open(note(payload([:]), red), publicKeys: [pk(red)
 check("old-note-as-before", old.by == nil && old.shared == nil && old.channel == nil && old.name == "V1.59 · Harmony")
 check("weird-by-ignored", (try! UpdateManifest.open(note(payload(["by": "<b>Jan</b>"]), red), publicKeys: [pk(red)])).by == nil)
 check("weird-channel-refused", (try? UpdateManifest.open(note(payload(["channel": 7]), red), publicKeys: [pk(red)])) == nil)
-check("show-plain", PSVersion.show("1.57", "Momentum") == "V1.57 · Momentum" && PSVersion.show("V1.57", nil) == "V1.57")
+check("show-plain", MasterVersion.show("1.57", "Momentum") == "V1.57 · Momentum" && MasterVersion.show("V1.57", nil) == "V1.57")
 // V1.69: on the developer's own channel a G Squad note never opens, even a correctly signed one, and a note for his channel does.
 let ownNote = note(payload(["by": "red", "shared": true, "channel": "red"]), red)
 check("own-note-opens-with-red-key", (try? UpdateManifest.open(ownNote, publicKeys: [pk(red)])).map { own.takes($0.channel) } == true)

@@ -3,7 +3,7 @@ import AppKit
 // V1.58 the island's right click menu (Island.swift showMenu): the plain items run through IslandMenuTarget, and the
 // time item is IslandMinutesView, "Disappear for [30] minutes" in one row, the number changeable before choosing:
 // scroll up or down on the row to change it, or click the number and type a time (45, 1h, 1:30, 2h 15m). Enter or a
-// click on the row chooses it; Esc closes the menu. Closing the menu for another choice never chooses it (PS 1.87). The words wait for the developer's approval (v158-island-move.md).
+// click on the row chooses it; Esc closes the menu. Closing the menu for another choice never chooses it (Master 1.87). The words wait for the developer's approval (v158-island-move.md).
 
 /** Runs a closure per menu item (NSMenu needs an Objective C target). */
 final class IslandMenuTarget: NSObject {
@@ -36,7 +36,7 @@ final class IslandMinutesView: NSView, NSTextFieldDelegate {
     field.bezelStyle = .roundedBezel
     field.focusRingType = .none
     field.delegate = self
-    // PS 1.87: the field never sends an action of its own. With one, it fired when its editing ended, which happens
+    // Master 1.87: the field never sends an action of its own. With one, it fired when its editing ended, which happens
     // when the menu closes for ANY choice: Settings sent the island away for the minutes shown (the developer: the island
     // disappeared every time its settings opened, and he had to click Show it now). Return is handled below instead.
     field.target = nil

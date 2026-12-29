@@ -1,4 +1,4 @@
-// G Squad message cards on the Mac (PS 1.60, PR 10, feature "gsquad-notify"): the plain rules, no window and no page, so
+// G Squad message cards on the Mac (Master 1.60, PR 10, feature "gsquad-notify"): the plain rules, no window and no page, so
 // mac/tests/squad-message-test.sh checks them. The web page decides which message gets a card (src/core/squadnotify.ts) and
 // sends it as a card of tone "squad"; SquadMessageCard.swift draws the buttons and the reply box inside Toast's page.
 import Foundation

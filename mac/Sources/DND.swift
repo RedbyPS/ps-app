@@ -1,10 +1,10 @@
 import Foundation
 
-// PS Do Not Disturb, the native half (the developer, 30 Oct 2026). The web page decides (web
+// Master Do Not Disturb, the native half (the developer, 30 Oct 2026). The web page decides (web
 // src/core/dnd.ts) and says what is muted right now as {type:"dnd", state:{on, until, mute}}
 // (src/dnd.ts, main window only). This side holds what the Mac raises by itself: the pop-up cards
 // (Toast.swift keeps a muted card and shows it when DND ends), card sounds (Sfx.swift), the 2 am follow
-// up check (Reminders.swift) and the island's pop (Island.swift lights up instead). PS only: it never
+// up check (Reminders.swift) and the island's pop (Island.swift lights up instead). Master only: it never
 // reads or changes macOS Focus or any system setting. VPN and leak alarms always come through.
 // The last state is kept in defaults ("dnd.state", just on, until and which kinds), so a restart before
 // the vault opens stays quiet; a self test copy never reads or writes it.
@@ -15,9 +15,9 @@ final class DND {
   private var until: Date?
   private var mute: [String: Bool] = [:]
   private var sleepQuiet = false
-  /// PS 1.88 Lullaby (LullSystem.swift): while a Lullaby sleep is open PS drops its own alerts and sounds (contract D4).
+  /// Master 1.88 Lullaby (LullSystem.swift): while a Lullaby sleep is open Master drops its own alerts and sounds (contract D4).
   private var lullQuiet = false
-  /// PS 1.88 Gate 2 ruling (Astra 9, Fable 4): meeting reminders follow their own deadline, the wake time (LullCore meetQuiet).
+  /// Master 1.88 Gate 2 ruling (Astra 9, Fable 4): meeting reminders follow their own deadline, the wake time (LullCore meetQuiet).
   private var lullMeetQuiet = false
   private var moonRaw: [String: Any]?
   private var endTimer: Timer?
@@ -39,15 +39,15 @@ final class DND {
     lock.lock(); defer { lock.unlock() }
     return (kind == "sounds" && (sleepQuiet || lullQuiet)) || (kind == "meetings" && lullMeetQuiet) || (activeLocked && mute[kind] == true)
   }
-  /// PS 1.88 Gate 2 ruling: a meeting reminder's own sound follows the meetings deadline (the wake time), not the other
-  /// PS alerts' (a Night light sleep: 4 hours later). The person's own Do Not Disturb still mutes it as "sounds".
+  /// Master 1.88 Gate 2 ruling: a meeting reminder's own sound follows the meetings deadline (the wake time), not the other
+  /// Master alerts' (a Night light sleep: 4 hours later). The person's own Do Not Disturb still mutes it as "sounds".
   var mutesMeetingSound: Bool {
     lock.lock(); defer { lock.unlock() }
     return sleepQuiet || lullMeetQuiet || (activeLocked && mute["sounds"] == true)
   }
   var sleepSilencesSounds: Bool { lock.lock(); defer { lock.unlock() }; return sleepQuiet || lullQuiet }
   func setSleepQuiet(_ quiet: Bool) { lock.lock(); sleepQuiet = quiet; lock.unlock() }
-  /// PS 1.88: a Lullaby sleep opened or ended (main thread). The meeting reminders and the rest hear it through onChange.
+  /// Master 1.88: a Lullaby sleep opened or ended (main thread). The meeting reminders and the rest hear it through onChange.
   func setLullQuiet(_ quiet: Bool) {
     lock.lock(); let was = lullQuiet; lullQuiet = quiet; lock.unlock()
     if was != quiet { onChange.forEach { $0() } }
@@ -69,13 +69,13 @@ final class DND {
     return nil
   }
 
-  /// PS 1.80: the page's choice for the island's moon ({show, ask, words}, web core/dndisland.ts; IslandDndMoon.swift).
+  /// Master 1.80: the page's choice for the island's moon ({show, ask, words}, web core/dndisland.ts; IslandDndMoon.swift).
   /// nil from an older page.
   var moon: [String: Any]? { lock.lock(); defer { lock.unlock() }; return moonRaw }
 
   /// The card sounds Do Not Disturb mutes (never the Tab list's own hover and click sounds).
   /// The note- ones are the notification sounds the developer can pick per kind (V1.36, Sfx.swift, src/core/notelook.ts).
-  /// PS 1.90: tlw-chime, the Timeline widgets island reminder (TimelineReminder.swift).
+  /// Master 1.90: tlw-chime, the Timeline widgets island reminder (TimelineReminder.swift).
   static let cardSounds: Set<String> = ["chime", "meet-booked", "meet-alert", "meet-soon", "note-harp", "note-ding", "note-marimba", "note-drop", "note-twinkle", "tlw-chime"]
 
   /// From the main window page (main thread).
@@ -111,7 +111,7 @@ final class DND {
       RunLoop.main.add(t, forMode: .common)
       endTimer = t
     }
-    if changed { psLog("PS dnd: \(active ? "on" : "off")\(newUntil != nil && newOn ? " with an end time" : "")"); fire() }
+    if changed { masterLog("Master dnd: \(active ? "on" : "off")\(newUntil != nil && newOn ? " with an end time" : "")"); fire() }
   }
   private func fire() { onChange.forEach { $0() } }
   /// The moon's part, only plain values (so it can be kept in defaults): show, ask and the card's words.

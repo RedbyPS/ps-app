@@ -1,4 +1,4 @@
-// The Checklist reminder's clock (PS 1.65, rules in core/chkremind.ts). Runs on the page that holds the vault (the Mac's engine page, the
+// The Checklist reminder's clock (Master 1.65, rules in core/chkremind.ts). Runs on the page that holds the vault (the Mac's engine page, the
 // website). Every 5 seconds it looks at the facts (no task ticked for the whole interval, not in a meeting, not in Sleep mode, not under
 // Do Not Disturb, not away from the keyboard, something left to do) and, when it is time, shows the pop-up:
 //  - on the Mac it hands the card to the shell ("rem:chk", Sources/Reminders.swift), which draws it over any app with the same look as the
@@ -33,7 +33,7 @@ let clock = chkStart(Date.now());
 let up = false, upSince = 0, testing = false;
 let lastInput = Date.now();
 let started = false;
-/** The Sentry cover and the website's Posture pop-up. Loaded after start (plain imports would make a loop with ps.ts). */
+/** The Sentry cover and the website's Posture pop-up. Loaded after start (plain imports would make a loop with master.ts). */
 let sentryNow: () => boolean = () => false;
 let postureUp: () => boolean = () => false;
 /** The checklist and its newest tick, worked out again only when the tasks change or a minute passed (not every 5 seconds). */
@@ -54,7 +54,7 @@ export function checklistNow(): { tasks: Doc<Todo>[]; lastTickAt: number } {
   const s = vaultStore.get(), now = Date.now(), day = todayISO(), min = Math.floor(now / 60_000);
   if (memo && memo.s === s && memo.day === day && memo.min === min) return memo.v;
   const st = settingsData(s), all = todos(s);
-  // PS 1.75: as the Tab list shows it, so a task scheduled for a later day is not on the checklist yet (core/scheduled.ts).
+  // Master 1.75: as the Tab list shows it, so a task scheduled for a later day is not on the checklist yet (core/scheduled.ts).
   const lists = tabLists(all, cleanGroups(st.tmGroups), day, { now, tz: overdueZone(st.tmHomeTz) }, scheduledOn() ? landDayNow(s, now) : undefined);
   const v = { tasks: checklistTasks(lists), lastTickAt: lastTickOf(all) };
   memo = { s, day, min, v };
@@ -138,5 +138,5 @@ export function startChkWatch(p: Post | null) {
   for (const e of ["keydown", "pointerdown", "pointermove", "wheel", "touchstart"]) document.addEventListener(e, input, { passive: true, capture: true });
   (window as Window & { __psChkAnswered?: (o: unknown) => void }).__psChkAnswered = chkAnswered;
   void Promise.all([import("./views/Sentry"), import("./posturewatch")]).then(([a, b]) => { sentryNow = a.sentryUp; postureUp = () => b.postureView().open; }).catch(() => {});
-  lpInterval("alarms", tick, 5000);   // PS 1.65: rings in Low power mode while Keep reminders ringing is on (core/lowpower.ts)
+  lpInterval("alarms", tick, 5000);   // Master 1.65: rings in Low power mode while Keep reminders ringing is on (core/lowpower.ts)
 }

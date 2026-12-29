@@ -1,12 +1,12 @@
 // Settings > Add Telegram Bot (V1.47, the developer 10 Nov 2026: "Make it so other people can add a Telegram bot as well. Add
-// that in the Settings menu as a tab called Add Telegram Bot."). For every account, the public PS too.
-// Four steps: make a bot with BotFather, give PS its key (Mac: a small PS window that keeps it in the Keychain, the
+// that in the Settings menu as a tab called Add Telegram Bot."). For every account, the public Master too.
+// Four steps: make a bot with BotFather, give Master its key (Mac: a small Master window that keeps it in the Keychain, the
 // key never enters this page; phone: a box here, kept with the Keystore), link your own Telegram with a six digit
 // code, and a test. Then the rules as a cheat sheet, the start word, and Remove.
-// The website and the iPhone web app show the steps and the rules; the key and the reading live in PS on a Mac or
+// The website and the iPhone web app show the steps and the rules; the key and the reading live in Master on a Mac or
 // phone (src/tgbot.ts). The developer's own Daily report bot is separate and unchanged.
 import { useEffect, useState } from "react";
-import { PS, psPost, usePsSettings } from "../ps";
+import { MASTER_MAC, masterPost, useMasterSettings } from "../master";
 import { GOS } from "../gos/bridge";
 import { useVault } from "../ui/kit";
 import { settingsData } from "../core/select";
@@ -21,9 +21,9 @@ import "./telegrambot.css";
 type Where = "mac" | "phone" | "web";
 const NONE: TgView = { saved: null, bot: null, state: "off", problem: null, linkCode: null, test: "idle", testText: null };
 
-/** What this device knows: the Mac's Tab list hears it from PS (the main page reads the bot), the phone has it here. */
+/** What this device knows: the Mac's Tab list hears it from Master (the main page reads the bot), the phone has it here. */
 function useView(where: Where): TgView {
-  const ps = usePsSettings();
+  const ps = useMasterSettings();
   const phone = useTgView();
   if (where === "phone") return phone;
   if (where === "mac") { const t = ps?.tgBot; return t ? { ...NONE, ...t, saved: t.saved } : NONE; }
@@ -31,7 +31,7 @@ function useView(where: Where): TgView {
 }
 function act(where: Where, op: string) {
   sfx.click();
-  if (where === "mac") psPost({ type: "tg:op", op });
+  if (where === "mac") masterPost({ type: "tg:op", op });
   else if (where === "phone") void tgOp(op);
 }
 const STATE: Record<TgState, { t: string; c: "good" | "amber" | "bad" | "" }> = {
@@ -45,7 +45,7 @@ const STATE: Record<TgState, { t: string; c: "good" | "amber" | "bad" | "" }> = 
 };
 
 export function TelegramBotSettings() {
-  const where: Where = PS ? "mac" : GOS ? "phone" : "web";
+  const where: Where = MASTER_MAC ? "mac" : GOS ? "phone" : "web";
   const s = useVault();
   const prefs = cleanTgPrefs(settingsData(s)?.tgBot);
   const v = useView(where);
@@ -59,16 +59,16 @@ export function TelegramBotSettings() {
   const remove = () => {
     if (!sure) { sfx.click(); setSure(true); return; }
     setSure(false); sfx.click();
-    if (where === "mac") psPost({ type: "tg:remove" });
+    if (where === "mac") masterPost({ type: "tg:remove" });
     else if (where === "phone") void tgOp("remove");
     else taskMapActions.looks({ tgBot: { ...prefs, chatId: null, who: null } });
   };
   const st = STATE[v.state] ?? STATE.off;
-  const redNote = red ? "Your Daily report bot keeps working exactly as it does now: AT tasks still come into New tasks. A bot added here is a second, separate bot, read by Vogel itself." : null;
+  const redNote = red ? "Your Daily report bot keeps working exactly as it does now: AT tasks still come into New tasks. A bot added here is a second, separate bot, read by Master itself." : null;
 
   return (
     <div className="tg-wrap">
-      <p className="tg-intro">Text tasks to your own Telegram bot and they land on your Vogel list, with the same quick rules as the developer's bot. Vogel on your Mac or phone reads the bot while Vogel is running. No server in between, and the bot's key never leaves that device.</p>
+      <p className="tg-intro">Text tasks to your own Telegram bot and they land on your Master list, with the same quick rules as the developer's bot. Master on your Mac or phone reads the bot while Master is running. No server in between, and the bot's key never leaves that device.</p>
       {redNote ? <p className="tg-note">{redNote}</p> : null}
 
       {where !== "web" && saved && (
@@ -89,23 +89,23 @@ export function TelegramBotSettings() {
             <li>Give it a name, then a username that ends in <code>bot</code>, like <code>ann_tasks_bot</code>.</li>
             <li>BotFather sends you a key that looks like <code>123456789:AAH...</code>. Copy it.</li>
           </ol>
-          <p className="tg-soft">Anyone with that key can use your bot, so paste it only into Vogel.</p>
+          <p className="tg-soft">Anyone with that key can use your bot, so paste it only into Master.</p>
         </li>
 
         <li className={`tg-step${saved ? " done" : ""}`}>
-          <h4><i>2</i>Give Vogel the bot key</h4>
+          <h4><i>2</i>Give Master the bot key</h4>
           {where === "web" ? (
-            <p className="tg-soft">Do this in Vogel on your Mac or phone. The key stays on that device and never goes to the website or your vault.</p>
+            <p className="tg-soft">Do this in Master on your Mac or phone. The key stays on that device and never goes to the website or your vault.</p>
           ) : saved ? (
             <p className="tg-ok">Kept in {device}{v.bot?.username ? <>, for <b>@{v.bot.username}</b></> : null}.{" "}
               {where === "mac"
-                ? <button type="button" className="btn quiet sm" onClick={() => { sfx.click(); psPost({ type: "tg:key" }); }}>Use another key</button>
+                ? <button type="button" className="btn quiet sm" onClick={() => { sfx.click(); masterPost({ type: "tg:key" }); }}>Use another key</button>
                 : null}
             </p>
           ) : where === "mac" ? (
             <div className="tg-row">
-              <button type="button" className="btn sm" onClick={() => { sfx.click(); psPost({ type: "tg:key" }); }}>Paste bot key</button>
-              <span className="tg-soft">A small Vogel window opens. Vogel keeps the key in this Mac's Keychain and never shows it again.</span>
+              <button type="button" className="btn sm" onClick={() => { sfx.click(); masterPost({ type: "tg:key" }); }}>Paste bot key</button>
+              <span className="tg-soft">A small Master window opens. Master keeps the key in this Mac's Keychain and never shows it again.</span>
             </div>
           ) : <PhoneKey />}
         </li>
@@ -118,7 +118,7 @@ export function TelegramBotSettings() {
               <button type="button" className="btn quiet sm" onClick={() => { if (where === "web") taskMapActions.looks({ tgBot: { ...prefs, chatId: null, who: null } }); else act(where, "unlink"); }}>Unlink</button>
             </div>
           ) : where === "web" ? (
-            <p className="tg-soft">Link it in Vogel on your Mac or phone, after step 2.</p>
+            <p className="tg-soft">Link it in Master on your Mac or phone, after step 2.</p>
           ) : v.linkCode ? (
             <div className="tg-link">
               <p>Send this to your bot, or tap the link and press Start:</p>
@@ -130,14 +130,14 @@ export function TelegramBotSettings() {
           ) : (
             <div className="tg-row">
               <button type="button" className="btn sm" disabled={!saved} onClick={() => act(where, "link")}>Link my Telegram</button>
-              <span className="tg-soft">Vogel shows a code; you send it to your bot. From then on only your chat is listened to.</span>
+              <span className="tg-soft">Master shows a code; you send it to your bot. From then on only your chat is listened to.</span>
             </div>
           )}
         </li>
 
         <li className="tg-step">
           <h4><i>4</i>Test it</h4>
-          {where === "web" ? <p className="tg-soft">The Test button is in Vogel on your Mac or phone.</p> : (
+          {where === "web" ? <p className="tg-soft">The Test button is in Master on your Mac or phone.</p> : (
             <div className="tg-row">
               <button type="button" className="btn quiet sm" disabled={!saved || v.test === "busy"} onClick={() => act(where, "test")}>{v.test === "busy" ? "Testing..." : linked ? "Send a test message" : "Check the key"}</button>
               {v.testText ? <span className={v.test === "ok" ? "tg-ok" : "tg-bad"} role="status">{v.testText}</span> : null}

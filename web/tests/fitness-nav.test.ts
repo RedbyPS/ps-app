@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-nav.test.ts
-// PS Fitness navigation (src/fitness/nav-logic.ts, V1.43): the sections, the screen stack (home at the bottom, back one
+// Master Fitness navigation (src/fitness/nav-logic.ts, V1.43): the sections, the screen stack (home at the bottom, back one
 // step), personal bests, the day after next and the home summary words. FICTIONAL data.
 import assert from "node:assert/strict";
 const N = await import("../src/fitness/nav-logic.ts");

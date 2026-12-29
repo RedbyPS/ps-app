@@ -4,7 +4,7 @@ import org.json.JSONObject
 import java.security.MessageDigest
 
 /*
- * PS 1.89 (gospush): which state of the vault this phone's copy is up to date with, so a background check can tell
+ * Master 1.89 (gospush): which state of the vault this phone's copy is up to date with, so a background check can tell
  * whether the server has moved since. Plain JVM code, checked by PulseCoreTest and used by the latency test's model.
  *
  * The fault this closes (found while testing the 1.89 live link): Pulse kept the hash of a vault_probe it took itself

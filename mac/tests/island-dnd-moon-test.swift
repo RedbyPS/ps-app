@@ -1,6 +1,6 @@
 import Foundation
 import CoreGraphics
-// Run: bash tests/island-dnd-moon-test.sh. PS 1.80 the Do Not Disturb moon on the island (Sources/IslandDndMoonCore.swift).
+// Run: bash tests/island-dnd-moon-test.sh. Master 1.80 the Do Not Disturb moon on the island (Sources/IslandDndMoonCore.swift).
 // Fictional states only.
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool) { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)") } }
@@ -97,7 +97,7 @@ ok("Island.swift: one update hook and the moon first in each closed row",
 ok("the card's window: non activating, never key, on every desktop, ordered out when closed",
    moon$.contains("IslandPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel]") && moon$.contains("p.collectionBehavior = IslandPlace.spaces")
    && moon$.contains("self.win?.orderOut(nil)"))
-ok("Esc only from PS's own windows (no global key monitor)", !moon$.contains("addGlobalMonitorForEvents") && moon$.contains("addLocalMonitorForEvents"))
+ok("Esc only from Master's own windows (no global key monitor)", !moon$.contains("addGlobalMonitorForEvents") && moon$.contains("addLocalMonitorForEvents"))
 ok("checks 1Password or Signal and the lock before asking and while open", moon$.contains("protectedFront: Protected.front") && moon$.contains("MacState.locked()"))
 ok("the moon is drawn, not Apple's symbol", !moon$.contains("moon.fill") && moon$.contains("blendMode(.destinationOut)"))
 ok("DND.swift carries the page's choice and keeps it across a restart", dnd$.contains("let newMoon = DND.cleanMoon(d[\"moon\"])") && dnd$.contains("keep[\"moon\"] = newMoon"))

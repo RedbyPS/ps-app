@@ -1,6 +1,6 @@
-// "The camera is off" on the phone (PS 1.60, phone fixes). The old message told people to look in Settings, Apps, PS,
+// "The camera is off" on the phone (Master 1.60, phone fixes). The old message told people to look in Settings, Apps, MASTER_MAC,
 // Permissions, Camera, but on GrapheneOS the camera switch is in a different place and the page cannot open it. The page
-// now says the real path and shows a button that opens PS app's own settings page (the shell's "perm" message,
+// now says the real path and shows a button that opens Master app's own settings page (the shell's "perm" message,
 // which "app" opens: gos/bridge.ts, MainActivity.openPermission).
 //
 // Run: node --experimental-strip-types tests/camerahelp.test.ts

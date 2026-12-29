@@ -1,4 +1,4 @@
-// The real connection for Proton Mail through Bridge (PS 1.65): a socket to 127.0.0.1 (or ::1) only, with STARTTLS that accepts
+// The real connection for Proton Mail through Bridge (Master 1.65): a socket to 127.0.0.1 (or ::1) only, with STARTTLS that accepts
 // Bridge's self signed certificate and hands its fingerprint to the caller, who pins it (ProtonBridgeCore.swift). No AppKit, no
 // Keychain, so tests/proton-transport-test.sh runs it against a fake server of its own on loopback.
 import Foundation

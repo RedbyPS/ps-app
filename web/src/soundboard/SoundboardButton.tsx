@@ -6,7 +6,7 @@
 import { restBehind } from "../ui/screenrest";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { PS, psPost } from "../ps";
+import { MASTER_MAC, masterPost } from "../master";
 import { GOS, onShell } from "../gos/bridge";
 import { sfx } from "../ui/sfx";
 import { morph } from "../views/DimensionX";
@@ -17,7 +17,7 @@ import { stop, usePlayer } from "./player";
 import "./soundboard.css";
 
 const MORPH = { body: ".sb-body", tint: ".sb-morph" };
-const OPEN_EV = "ps-sb-open";
+const OPEN_EV = "master-sb-open";
 /** Opens the Soundboard from anywhere (the phone's dock, a notification's Open, Settings). */
 export function openSoundboard(from?: HTMLElement | null) { window.dispatchEvent(new CustomEvent(OPEN_EV, { detail: from ?? null })); }
 let isOpen = false;
@@ -59,11 +59,11 @@ export function SoundboardHost({ anchor, docked }: { anchor: () => HTMLElement |
     if (phase === "open") {
       isOpen = true;
       restBehind(root, "soundboard", true);   // the Tab list's moving looks rest while this covers them (ui/screenrest.ts)
-      if (PS) psPost({ type: "dimx", open: true }); else if (!GOS) taskMapActions.editing(true);
+      if (MASTER_MAC) masterPost({ type: "dimx", open: true }); else if (!GOS) taskMapActions.editing(true);
       void morph(win.current, from.current ?? anchor(), dim.current, "in", MORPH);
     } else if (phase === "closing") {
       isOpen = false;
-      if (PS) psPost({ type: "dimx", open: false }); else if (!GOS) taskMapActions.editing(false);
+      if (MASTER_MAC) masterPost({ type: "dimx", open: false }); else if (!GOS) taskMapActions.editing(false);
       const a = document.activeElement as HTMLElement | null;
       if (a && win.current?.contains(a)) a.blur();
       // Nothing plays in the background unless you chose it (Settings in the Soundboard).
@@ -74,7 +74,7 @@ export function SoundboardHost({ anchor, docked }: { anchor: () => HTMLElement |
       });
     }
   }, [phase]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (isOpen) { isOpen = false; if (PS) psPost({ type: "dimx", open: false }); } }, []);
+  useEffect(() => () => { if (isOpen) { isOpen = false; if (MASTER_MAC) masterPost({ type: "dimx", open: false }); } }, []);
 
   if (!host) return null;
   const layer = phase !== "closed";

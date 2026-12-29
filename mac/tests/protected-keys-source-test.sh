@@ -1,5 +1,5 @@
 #!/bin/bash
-# Source check (PS 1.88, review finding 2): every key monitor in PS (addGlobalMonitorForEvents and addLocalMonitorForEvents
+# Source check (Master 1.88, review finding 2): every key monitor in Master (addGlobalMonitorForEvents and addLocalMonitorForEvents
 # that hear keyDown, in every Sources file) looks at 1Password or Signal being in front FIRST, before the key's code is read or
 # the event is kept for later. Its first statement must be one of:
 #   guard !Protected.front ...                         (key only monitors)

@@ -1,12 +1,12 @@
 // This Mac's own Calendar for the Meetings panel (7 Nov 2026). The developer's meetings come from his Google calendar
-// through his own server; everyone else who uses the public PS gets theirs from the Calendar app on this Mac,
+// through his own server; everyone else who uses the public Master gets theirs from the Calendar app on this Mac,
 // through EventKit, read only. The main page asks ({type:"localCal", op:"read", ask, session}) when it is
 // not the developer's account. Every answer echoes that opaque token.
 // The page puts them in that person's own encrypted vault (the calendar record, only when something changed);
 // nothing else leaves the Mac. Never a note's text: notes and the location are only searched for a call link.
 // macOS asks for Calendar access once, only when the person switches Meetings from your Calendar on (the page sends
 // ask:true only then, G Squad); refused, the page says so in plain
-// words with a button to System Settings. Never on the developer's PS (Owner.red), never in a self test copy (no prompt
+// words with a button to System Settings. Never on the developer's Master (Owner.red), never in a self test copy (no prompt
 // may ever reach the developer's screen from a test), never on the main thread (the read runs on its own queue).
 import AppKit
 import EventKit
@@ -56,7 +56,7 @@ final class LocalCalendar {
     }
     guard op == "read" else { return }
     // An older page accepts any untagged calendar data into whichever vault is open. Finish
-    // its refresh with a status only. It must use the new bridge before PS can read Calendar.
+    // its refresh with a status only. It must use the new bridge before Master can read Calendar.
     guard let raw = msg["session"] else { reply(["status": test ? "test" : "error"], token: nil); return }
     guard let token = CalReadScope.token(raw) else { return }
     if test { reply(["status": "test"], token: token); return }
@@ -86,7 +86,7 @@ final class LocalCalendar {
         requesting = renewed
       }
       guard let request = scope.begin(.permission, in: requesting) else { return }
-      psLog("PS calendar: asking macOS for Calendar access (Meetings panel)")
+      masterLog("Master calendar: asking macOS for Calendar access (Meetings panel)")
       let done: (Bool, Error?) -> Void = { [weak self] _, _ in
         DispatchQueue.main.async {
           guard let self, self.scope.finish(request) else { return }
@@ -106,7 +106,7 @@ final class LocalCalendar {
     reply(["status": status], token: current.token)
   }
 
-  /// Reads the events on PS's own queue and hands the answer to the page on main.
+  /// Reads the events on Master's own queue and hands the answer to the page on main.
   private func fetch(_ session: CalReadScope.Session) {
     watch(session)
     guard let request = scope.begin(.fetch, in: session) else { return }

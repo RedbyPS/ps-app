@@ -1,8 +1,8 @@
 #!/bin/bash
-# Unit tests for PS 1.91 Vogel Intelligence on the Mac (Sources/IntelCore.swift): the pinned bridge's samples (a byte for byte
+# Unit tests for Master 1.91 Master Intelligence on the Mac (Sources/IntelCore.swift): the pinned bridge's samples (a byte for byte
 # copy of the web's samples.json), every field limit, the gate matrix, the island queue, the answers, the card and evidence view
 # state machine, cancel paths, stale pids, the gym Yes, Reduce Motion and the privacy rules. Then a source audit of the wiring
-# (main.swift bridge routing) and of IntelCard.swift. Pure values only: no window opens, no sound plays, PS is never started.
+# (main.swift bridge routing) and of IntelCard.swift. Pure values only: no window opens, no sound plays, Master is never started.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 WEB="${PS_WEB_REPO:-~/orca/workspaces/web/ps191-intel-web}/tests/fixtures/intel-bridge/samples.json"
@@ -40,8 +40,8 @@ check "no visible island is a gate where the card or evidence view would come ou
   "grep -q 'e.noAnchor = IslandCheckIn.islandNow() == nil' '$K' && [ \$(grep -c 'hold(env, spawning: true)' '$R') -eq 3 ]"
 # Privacy (manager review): no log, count or name of a gate, least of all 1Password or Signal.
 check "no log line names 1Password, Signal or protected" \
-  "! grep -nE '(psLog|\.log)\(' '$K' '$R' | grep -iE 'protect|1password|signal|private|locked|dnd'"
-check "no gate's name ever goes into a log (no rawValue in a log)" "! grep -nE '(psLog|\.log)\(.*rawValue' '$K' '$R'"
+  "! grep -nE '(masterLog|\.log)\(' '$K' '$R' | grep -iE 'protect|1password|signal|private|locked|dnd'"
+check "no gate's name ever goes into a log (no rawValue in a log)" "! grep -nE '(masterLog|\.log)\(.*rawValue' '$K' '$R'"
 check "drop() and silent() write no log at all" \
   "! awk '/private mutating func (drop|silent)\(\)/,/^    }/' '$R' | grep -q '\.log('"
 check "no counters of any kind in the intel files" "! grep -nE '(count|Count) *(\+=|= *[a-zA-Z_.]+ *\+ *1)' '$K' '$R'"

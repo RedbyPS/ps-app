@@ -4,7 +4,7 @@ import Foundation
 enum MacOSWatchCore {
   /// The line for this start, and whether macOS changed since the last one (nil or empty: the first start with this code).
   static func note(now: String, last: String?) -> (line: String, changed: Bool) {
-    guard let last, !last.isEmpty, last != now else { return ("PS start: macOS \(now)", false) }
-    return ("PS start: macOS updated from \(last) to \(now)", true)
+    guard let last, !last.isEmpty, last != now else { return ("Master start: macOS \(now)", false) }
+    return ("Master start: macOS updated from \(last) to \(now)", true)
   }
 }

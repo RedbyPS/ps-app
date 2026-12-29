@@ -53,7 +53,7 @@ ok("the order and the words (plain, no dashes, all in the words file)", () => {
   assert.equal(POPUP_WORDS.source.second, "Open");
   assert.match(POPUP_WORDS.approve.title, /^Also new: /);
   assert.equal(POPUP_STATUS.copiedTitle, "Copied");
-  assert.equal(fill("{app} is open source", "Vogel"), "Vogel is open source");
+  assert.equal(fill("{app} is open source", "Master"), "Master is open source");
   for (const f of ["../src/core/newpopupwords.ts", "../src/core/newpopups.ts", "../src/core/opensource.ts", "../src/views/NewPopups.tsx", "../src/views/popupstate.ts"]) {
     assert.doesNotMatch(read(f), /[–—]/, `no em or en dashes in ${f}`);
   }
@@ -67,7 +67,7 @@ ok("the order: API first, Auto approve a minute of open time later, open source 
   assert.equal(at.source - at.approve, 60);
 });
 
-ok("the timing: the wait counts only PS being open, and a sleeping Mac does not count", () => {
+ok("the timing: the wait counts only Master being open, and a sleeping Mac does not count", () => {
   assert.ok(waitDone(NO_WAIT), "nothing shown yet on this device: no wait");
   let w = afterShown();
   assert.ok(!waitDone(w));
@@ -80,7 +80,7 @@ ok("the timing: the wait counts only PS being open, and a sleeping Mac does not 
   assert.equal(openStep(T0, T0 + 1000), 1000);
   assert.equal(openStep(T0, T0 - 5000), 0);
   assert.equal(openStep(0, T0), 0, "the first look counts nothing");
-  // a quit PS keeps what it counted
+  // a quit Master keeps what it counted
   assert.deepEqual(cleanWait(JSON.parse(JSON.stringify({ armed: true, ms: 41_000 }))), { armed: true, ms: 41_000 });
   assert.deepEqual(cleanWait("junk"), { armed: false, ms: 0 });
   assert.deepEqual(cleanWait({ armed: true, ms: -5 }), { armed: true, ms: 0 });
@@ -93,8 +93,8 @@ ok("the timing: the wait counts only PS being open, and a sleeping Mac does not 
 ok("a restart in the middle of the minute carries on, it does not start again", () => {
   let w = afterShown();
   for (let i = 0; i < 40; i++) w = addWait(w, 1000);
-  const saved = JSON.stringify(w);                 // PS quits here
-  w = cleanWait(JSON.parse(saved));                // PS starts again
+  const saved = JSON.stringify(w);                 // Master quits here
+  w = cleanWait(JSON.parse(saved));                // Master starts again
   for (let i = 0; i < 19; i++) w = addWait(w, 1000);
   assert.ok(!waitDone(w));
   w = addWait(w, 1000);
@@ -156,7 +156,7 @@ ok("when the link is filled in later, the pop-up shows on the next launch for an
   // before: the person saw 1 and 2 weeks ago, the link was null
   const seen = { at: { api: "2026-11-14T12:00:00.000Z", approve: "2026-11-14T12:01:00.000Z" } };
   assert.equal(nextPopup(facts({ seen, sourceUrl: null, wait: { armed: true, ms: 60_000 } })), null);
-  // after: the link is live, they launch PS and it is calm
+  // after: the link is live, they launch Master and it is calm
   assert.equal(nextPopup(facts({ seen, sourceUrl: LIVE, wait: { armed: true, ms: 60_000 } })), "source");
   // someone who found and saw everything is left alone
   assert.equal(nextPopup(facts({ seen: { at: { api: "2026-11-14T12:00:00.000Z", approve: "2026-11-14T12:01:00.000Z", source: "2026-11-20T12:00:00.000Z" } }, sourceUrl: LIVE })), null);
@@ -167,7 +167,7 @@ ok("Mac only for the API and Auto approve; open source is for every platform", (
   assert.ok(!applies(facts(phone), "api") && !applies(facts(phone), "approve") && applies(facts(phone), "source"));
   assert.equal(nextPopup(facts(phone)), "source");
   assert.equal(nextPopup(facts({ ...phone, sourceUrl: null })), null, "a phone or website with no link sees nothing");
-  // an older PS app that never says anything about them: skipped, not stuck
+  // an older Master app that never says anything about them: skipped, not stuck
   assert.equal(nextPopup(facts({ api: "unknown", approve: "unknown", sourceUrl: LIVE })), "source");
   assert.deepEqual(foundNow(facts({ mac: false, api: "on", approve: "on" })), []);
 });
@@ -221,7 +221,7 @@ ok("the prompt for an AI is the repo's CHECK-WITH-AI.md, word for word", () => {
 });
 
 ok("the prompt for an AI and the link text", () => {
-  assert.match(CHECK_WITH_AI_PROMPT, /^This folder is the source code of PS/);
+  assert.match(CHECK_WITH_AI_PROMPT, /^This folder is the source code of Master/);
   assert.match(CHECK_WITH_AI_PROMPT, /skeptical security reviewer/);
   assert.ok((CHECK_WITH_AI_PROMPT.match(/^\d\. /gm) || []).length >= 7);
   const t = checkWithAiText(LIVE);
@@ -250,7 +250,7 @@ ok("source checks: one copy of the text, Esc, no focus, mounts, saving, quiet ru
   assert.equal((view.match(/tabIndex=\{-1\}/g) || []).length >= 4, true);
   assert.doesNotMatch(view, /\.focus\(\)|autoFocus/);
   // never a native window or a notification
-  assert.doesNotMatch(view, /Notification\(|psPost\(\{ type: "(win|notify|card)/);
+  assert.doesNotMatch(view, /Notification\(|masterPost\(\{ type: "(win|notify|card)/);
   // every quiet rule is the tips' (blocker), the open source link comes from one constant
   assert.match(view, /blocker\(facts\)/);
   assert.match(view, /hidesShowing\(block\)/);
@@ -261,10 +261,10 @@ ok("source checks: one copy of the text, Esc, no focus, mounts, saving, quiet ru
   assert.match(view, /openStep\(last, now\)/);
   assert.match(view, /pagehide/);
   // what is saved is merged with the vault's newest
-  assert.match(read("../src/ps.ts"), /o\.popupsSeen = mergePopupsSeen\(/);
+  assert.match(read("../src/master.ts"), /o\.popupsSeen = mergePopupsSeen\(/);
   assert.match(read("../src/core/model.ts"), /popupsSeen\?:/);
   // mounted on the Mac list, the website and the phone
-  assert.match(read("../src/views/PsApp.tsx"), /<NewPopupsHost \/>/);
+  assert.match(read("../src/views/MasterApp.tsx"), /<NewPopupsHost \/>/);
   assert.match(read("../src/App.tsx"), /<NewPopupsHost \/>/);
   assert.match(read("../src/gos/GosLayer.tsx"), /<NewPopupsHost \/>/);
   // the tips and the pop-ups never overlap, both ways

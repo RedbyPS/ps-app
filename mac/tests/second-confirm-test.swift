@@ -102,7 +102,7 @@ check("new-first-click-counts", c.panel.map { p in
   let b = all(p.contentView!).compactMap { $0 as? NSButton }
   return b.count == 2 && b.allSatisfy { $0.acceptsFirstMouse(for: nil) }
 } ?? false)
-// PS keeps working while the question is up: a click on the list still arrives.
+// Master keeps working while the question is up: a click on the list still arrives.
 clickList(); pump(0.3)
 check("new-list-click-still-arrives", list.clicks == clicksBefore + 1)
 // A second question waits its turn.
@@ -119,7 +119,7 @@ pump(0.1)
 check("new-nothing-left-up", !c.showing && c.panel == nil)
 // Return answers yes (the default button).
 c.ask("Unpair Home M1?", "It will no longer get jobs.", "Unpair") { yes in answers.append("unpair:\(yes)") }
-c.panel?.makeKey()   // in PS the question is the key window (a test copy never takes focus)
+c.panel?.makeKey()   // in Master the question is the key window (a test copy never takes focus)
 if let p = c.panel, let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: p.windowNumber, context: nil,
                                                characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36) {
   _ = p.performKeyEquivalent(with: e)

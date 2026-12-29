@@ -1,4 +1,4 @@
-// What the Dynamic Island is told about the task being worked on (PS 1.80): the check-ins (core/islandprogress.ts) and the
+// What the Dynamic Island is told about the task being worked on (Master 1.80): the check-ins (core/islandprogress.ts) and the
 // timer or stopwatch (core/islandclock.ts). Pure, so tests/islandwork.test.ts drives it the way src/island.ts does: Start or
 // Working on (settings.workingIds), the Time spent clock (core/timeest.ts live records), a controlled clock, and fictional tasks.
 // src/island.ts only gathers the inputs and sends the result.
@@ -25,7 +25,7 @@ export interface WorkIn {
   progressOn: boolean;
   teOn: boolean;
   quiet: boolean;
-  /** PS 1.87: the shown task's earlier times for its check-in card (core/checkin.ts taskTimes), or null. */
+  /** Master 1.87: the shown task's earlier times for its check-in card (core/checkin.ts taskTimes), or null. */
   hist?: TaskTimes | null;
 }
 export interface WorkOut { progress: ProgressIsland | null; clock: ClockIsland | null }

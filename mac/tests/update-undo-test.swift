@@ -126,7 +126,7 @@ check(P.actions(webBackup: false, swapped: false, helper: false, journal: false)
 check(P.actions(webBackup: true, swapped: false, helper: false, journal: false) == [.restoreWeb], "refused before the swap: the web files go back")
 check(P.actions(webBackup: true, swapped: true, helper: false, journal: false) == [.swapBack, .restoreWeb], "refused at the restart (before the helper): the app is swapped back, then the web files")
 check(P.actions(webBackup: true, swapped: true, helper: true, journal: true) == [.stopHelper, .restoreJournal, .swapBack, .restoreWeb],
-      "the helper could not finish starting: the helper stops first (it would end this PS), then the journal, the app, the web files")
+      "the helper could not finish starting: the helper stops first (it would end this Master), then the journal, the app, the web files")
 
 // The guarded steps.
 final class Run {

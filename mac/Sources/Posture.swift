@@ -1,4 +1,4 @@
-// The Posture reminder's card on a Mac (PS 1.65). The page (web src/posturewatch.ts, rules in core/posture.ts) decides WHEN:
+// The Posture reminder's card on a Mac (Master 1.65). The page (web src/posturewatch.ts, rules in core/posture.ts) decides WHEN:
 // this file only (1) reads how long the keyboard and mouse have been still and whether Sleep mode, Sentry mode or Do Not
 // Disturb covers the screen, and tells the page, and (2) draws the card the page asks for and tells the page when it was
 // answered. The card has the look of the Annoying 15 min reminder (Reminders.swift): dark glass, the pink accent, a pill,
@@ -57,7 +57,7 @@ final class Posture: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private func setSensor(on: Bool) {
     if !on { timer?.invalidate(); timer = nil; close(tell: false); return }
     guard timer == nil else { return }
-    let t = Timer(timeInterval: 10, repeats: true) { [weak self] _ in if !LowPower.shared.asleep("alarms") { self?.tick() } }   // PS 1.65 Low power mode
+    let t = Timer(timeInterval: 10, repeats: true) { [weak self] _ in if !LowPower.shared.asleep("alarms") { self?.tick() } }   // Master 1.65 Low power mode
     t.tolerance = 2
     RunLoop.main.add(t, forMode: .common)
     timer = t
@@ -131,7 +131,7 @@ final class Posture: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       })
     }
     if tell && was { onMessage?("{\"type\":\"postureAct\",\"act\":\"\(act)\"}") }
-    psLog("PS posture: \(tell ? act : "closed")")
+    masterLog("Master posture: \(tell ? act : "closed")")
   }
   /// Shown while up, except over 1Password or Signal (then hidden, and never holding the keyboard) or under a cover.
   func place() {

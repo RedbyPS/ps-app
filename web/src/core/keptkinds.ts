@@ -90,7 +90,7 @@ export function preview(kind: string | null, data: unknown): PreviewLine[] {
   }
   return out;
 }
-/** Web review r1 finding 1: kinds only Vogel itself writes (never a person's typing): only these keep just the first and the
+/** Web review r1 finding 1: kinds only Master itself writes (never a person's typing): only these keep just the first and the
  *  latest version of a record. A positive list; anything not on it (a device name, private project notes, a typed reply,
  *  every unknown kind) keeps every version. */
 export const MACHINE_ONLY = new Set(["screentime", "linkdev", "phonedev", "cstats", "iemail", "ithread", "irep", "meetfire", "meetdismiss", "sstat", "sidx"]);

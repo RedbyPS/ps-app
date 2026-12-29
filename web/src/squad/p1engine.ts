@@ -1,11 +1,11 @@
-// G Squad Priority 1 (PS 1.63, feature "squad-p1") on the page that holds the vault. The rules are in core/squadp1.ts; this only
+// G Squad Priority 1 (Master 1.63, feature "squad-p1") on the page that holds the vault. The rules are in core/squadp1.ts; this only
 // runs them and draws nothing itself:
 //  - the 24 hour clock: every P1 you share gets its start time (Todo.p1At), and a task that left P1 loses it;
 //  - the panel's data: while the panel is on, the hub's changes are read now and then even with the G Squad window closed (the
 //    same small "changes since" read the window does, never more than one every 5 minutes without the window open);
 //  - the cards: "<first name> did not complete their task" for other people's missed P1s, and your own gentle reminder two hours
-//    before your own deadline. Cards go the normal PS way (Mac: the top right card stack and the island when Island notifications
-//    is on; Android: the notification). PS never messages anyone: each person's own PS works their cards out from copies it holds.
+//    before your own deadline. Cards go the normal Master way (Mac: the top right card stack and the island when Island notifications
+//    is on; Android: the notification). Master never messages anyone: each person's own Master works their cards out from copies it holds.
 import { docs, syncStale, vaultStore } from "../core/vault";
 import { updateTodo } from "../core/actions";
 import { settingsData } from "../core/select";
@@ -19,20 +19,20 @@ import { P1_FEATURE, P1_GRACE_MS, alertCard, p1Clockable, p1On, p1PanelOn, p1Sta
 import { sleepState } from "../sleepmode/engine";
 import type { SquadRec } from "../core/squadrec";
 import type { SquadView } from "./view";
-import { lpClear, lpInterval } from "../core/lowpower.ts";   // PS 1.65 Low power mode: these timers stop while asleep
+import { lpClear, lpInterval } from "../core/lowpower.ts";   // Master 1.65 Low power mode: these timers stop while asleep
 import { landDayNow } from "../clients/clientsday";
 import { waitsToLand } from "../core/clientwork";
 import { schedCut, scheduledOn } from "../core/scheduled";
 
 type Post = (m: object) => void;
-const PS_PAGE = import.meta.env.MODE === "ps";
+const MASTER_PAGE = import.meta.env.MODE === "ps";
 const LEDGER_STORE = "ps-gsquad-p1-announced", SINCE_STORE = "ps-gsquad-p1-since";
 const TICK_MS = 60_000, QUIET_PULL_MS = 5 * 60_000;
 
 let phonePost: Post | null = null;
 /** The phone's page: where its notifications go (gos/bridge.ts hands its card poster, like the message cards). */
 export function setP1Post(p: Post | null) { phonePost = p; }
-const device = (): "mac" | "phone" | "web" => (PS_PAGE ? "mac" : phonePost ? "phone" : "web");
+const device = (): "mac" | "phone" | "web" => (MASTER_PAGE ? "mac" : phonePost ? "phone" : "web");
 
 let memLedger: Ledger = {}, memSince: string | null = null;
 // Read from storage each time, so two tabs of the website share one list; a blocked storage keeps this run's list in memory.
@@ -42,7 +42,7 @@ const getSince = (): string | null => { try { return localStorage.getItem(SINCE_
 const setSince = (v: string | null) => { memSince = v; try { if (v) localStorage.setItem(SINCE_STORE, v); else localStorage.removeItem(SINCE_STORE); } catch { /* storage blocked */ } };
 
 let sentryNow: () => boolean = () => false;
-if (PS_PAGE) void import("../views/Sentry").then((m) => { sentryNow = m.sentryUp; }).catch(() => { /* no Sentry here */ });
+if (MASTER_PAGE) void import("../views/Sentry").then((m) => { sentryNow = m.sentryUp; }).catch(() => { /* no Sentry here */ });
 
 export interface P1Hooks {
   post: Post | null;
@@ -54,13 +54,13 @@ export interface P1Hooks {
   pull: () => void;
   push: () => void;
   isOpen: () => boolean;
-  /** PS 1.68: every minute, so the Squad Priority 1 board sees a P1 run out without a pull. */
+  /** Master 1.68: every minute, so the Squad Priority 1 board sees a P1 run out without a pull. */
   tick?: () => void;
 }
 
 export function startP1(h: P1Hooks) {
   let hadRec = false, working = false, again = false, lastPull = 0, lastTick = Date.now();
-  // Clients (PS 1.73): a task still waiting for its do date is not in the list yet, so its P1 clock starts when it lands.
+  // Clients (Master 1.73): a task still waiting for its do date is not in the list yet, so its P1 clock starts when it lands.
   const myTodos = (): Doc<Todo>[] => { const day = landDayNow(vaultStore.get()); return docs<Todo>("todo").filter((d) => d.ws === null && !waitsToLand(d.data, day)); };
   let landSeen = "";
   const owner = () => { const s = vaultStore.get(); return s.status === "unlocked" && s.role === "owner" && s.userId !== "ps-overlay" && s.userId !== "dev"; };
@@ -92,10 +92,10 @@ export function startP1(h: P1Hooks) {
   const show = (cards: AlertCard[], own: boolean, now: number) => {
     if (!cards.length) return;
     const st = settingsData(vaultStore.get());
-    const send = h.post && PS_PAGE ? h.post : phonePost;
+    const send = h.post && MASTER_PAGE ? h.post : phonePost;
     if (!send) return;   // the website has no card stack: the panel itself shows the row as Missed
     for (const c of cards) send({ type: "meetCard", card: alertCard(c, own) });
-    if (PS_PAGE && h.post && noteSound(st, now, "mac")) h.post({ type: "sfx", name: "note-drop", vol: Math.max(0.3, (st.tmSound ?? 40) / 100), card: true });
+    if (MASTER_PAGE && h.post && noteSound(st, now, "mac")) h.post({ type: "sfx", name: "note-drop", vol: Math.max(0.3, (st.tmSound ?? 40) / 100), card: true });
   };
 
   /** Cards: other people's missed P1s, and your own reminder. Cheap; runs after every pull and every minute. */
@@ -128,7 +128,7 @@ export function startP1(h: P1Hooks) {
   function quietPull(now: number) {
     if (!h.rec() || h.isOpen() || !navigator.onLine) return;
     if (!p1PanelOn(feature(P1_FEATURE), settingsData(vaultStore.get()))) return;
-    if (document.visibilityState === "hidden" && !PS_PAGE) return;
+    if (document.visibilityState === "hidden" && !MASTER_PAGE) return;
     if (now - lastPull < QUIET_PULL_MS) return;
     lastPull = now;
     h.pull();

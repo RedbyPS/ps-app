@@ -1,15 +1,15 @@
-// Network monitor (PS only, the developer 18 Oct 2026): what this Mac sends and receives, which apps talk to
+// Network monitor (Master only, the developer 18 Oct 2026): what this Mac sends and receives, which apps talk to
 // where, whether the VPN holds, a speed test and the Wi-Fi signal. A "Network" button in the Tab
 // list's gear menu opens it with a CLICK (never on hover); it fills almost the whole screen like
 // Dimension X and Cincee Campaigns. Esc or the minimize button closes it (the Tab list stays).
 //
-// All the numbers come from PS on the Mac (ps-mac/Sources/NetMonitor.swift) through the bridge,
+// All the numbers come from Master on the Mac (ps-mac/Sources/NetMonitor.swift) through the bridge,
 // only while this window is open. Nothing here touches the vault, Supabase or any server: the page
-// only shows what PS hands it. 1Password and Signal never appear (PS drops them before anything
+// only shows what Master hands it. 1Password and Signal never appear (Master drops them before anything
 // reaches the page); only the whole-network totals include their bytes.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { PS, psPost, useAppIcons } from "../ps";
+import { MASTER_MAC, masterPost, useAppIcons } from "../master";
 import { sfx } from "../ui/sfx";
 import { morph } from "./DimensionX";
 import { vaultStore } from "../core/vault";
@@ -20,7 +20,7 @@ import "./cstats.css";
 import "./netmonitor.css";
 import { TopIcon } from "./topicons";
 
-// ---------- what PS sends ----------
+// ---------- what Master sends ----------
 type Pair = [number, number];                       // [received, sent]
 type Kind = "vpn" | "wifi" | "ethernet" | "other";
 type Iface = { name: string; kind: Kind; label: string; rx: number; tx: number; primary: boolean };
@@ -55,9 +55,9 @@ function apply(m: { kind?: string } & Record<string, unknown>) {
   else return;
   listeners.forEach((l) => l());
 }
-if (PS && typeof window !== "undefined") (window as { __psNet?: typeof apply }).__psNet = apply;
+if (MASTER_MAC && typeof window !== "undefined") (window as { __psNet?: typeof apply }).__psNet = apply;
 function useNet() { return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => net); }
-const ask = (op: string, extra: object = {}) => psPost({ type: "net", op, ...extra });
+const ask = (op: string, extra: object = {}) => masterPost({ type: "net", op, ...extra });
 
 // ---------- formatting ----------
 function rate(bytesPerSec: number, units: "bits" | "bytes") {
@@ -113,11 +113,11 @@ export function NetButton() {
 
   useLayoutEffect(() => {
     if (phase === "open") {
-      psPost({ type: "dimx", open: true });          // PS pins the list and gives it the keyboard (Esc comes back here)
+      masterPost({ type: "dimx", open: true });          // Master pins the list and gives it the keyboard (Esc comes back here)
       ask("open");
       void morph(win.current, btn.current, dim.current, "in", MORPH);
     } else if (phase === "closing") {
-      psPost({ type: "dimx", open: false });
+      masterPost({ type: "dimx", open: false });
       ask("close");
       void morph(win.current, btn.current, dim.current, "out", MORPH).then(() => setPhase((p) => (p === "closing" ? "closed" : p)));
     }
@@ -131,7 +131,7 @@ export function NetButton() {
     w.__psDimxClose = escape;
     return () => { window.removeEventListener("keydown", key, true); if (w.__psDimxClose === escape) delete w.__psDimxClose; };
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The list went away with the monitor open: PS stops polling by itself; this keeps the page in step.
+  // The list went away with the monitor open: Master stops polling by itself; this keeps the page in step.
   useEffect(() => () => { if (phaseRef.current === "open") ask("close"); }, []);
   // The self test opens it and picks a view without clicks.
   useEffect(() => {
@@ -143,7 +143,7 @@ export function NetButton() {
   return (
     <>
       <button ref={btn} type="button" className={`tm-pill-btn icon nm-btn${phase !== "closed" ? " on" : ""}`} onClick={(e) => { if (e.button === 0) open(); }} aria-expanded={phase === "open"} aria-label="Open the network monitor" title="Network monitor (this Mac only)">
-        {/* Up and down arrows, data out and in (PS 1.70: the old Ethernet port read as a plug), the menu's own (views/topicons.tsx) */}
+        {/* Up and down arrows, data out and in (Master 1.70: the old Ethernet port read as a plug), the menu's own (views/topicons.tsx) */}
         <TopIcon id="net" size={16} stroke={2.1} />
       </button>
       {phase !== "closed" && host && createPortal(
@@ -251,7 +251,7 @@ function Live({ snap, units }: { snap: Snap; units: "bits" | "bytes" }) {
         </Card>
       </div>
       <div className="cs-two">
-        <Card title="Totals" sub="Received and sent, counted while Vogel runs">
+        <Card title="Totals" sub="Received and sent, counted while Master runs">
           <table className="cs-table nm-table">
             <thead><tr><th>Network</th><th className="num">Today down</th><th className="num">Today up</th><th className="num">This week down</th><th className="num">This week up</th></tr></thead>
             <tbody>{rows.map((x) => (
@@ -356,7 +356,7 @@ function Apps({ snap, units, showConns }: { snap: Snap; units: "bits" | "bytes";
               </tbody>
             </table>
           </div>
-          <p className="cs-foot">"Open for" counts from when Vogel first saw the connection. Countries come from an offline database inside Vogel (IP Geolocation by DB-IP), never an online lookup.</p>
+          <p className="cs-foot">"Open for" counts from when Master first saw the connection. Countries come from an offline database inside Master (IP Geolocation by DB-IP), never an online lookup.</p>
         </Card>
       )}
     </>
@@ -400,7 +400,7 @@ function VpnView({ snap }: { snap: Snap }) {
             <dt>Under the tunnel</dt><dd>{v.physical ? `${v.physical} via ${v.gateway}` : "-"}</dd>
             <dt>DNS servers</dt><dd>{v.dns.length ? v.dns.join(", ") : "-"}</dd>
           </dl>
-          <p className="cs-foot">The server is the address the VPN's encrypted tunnel goes to (for a single hop VPN that is also where your traffic comes out). Finding the public exit address would need an online lookup, which Vogel never does.</p>
+          <p className="cs-foot">The server is the address the VPN's encrypted tunnel goes to (for a single hop VPN that is also where your traffic comes out). Finding the public exit address would need an online lookup, which Master never does.</p>
         </Card>
         <Card title="Leak alarm" sub={v.alarm ? "Checks every few seconds, even with this window closed" : "Off (switch it on in Settings)"}>
           {v.leaks.length > 0 ? <LeakList list={v.leaks} /> : <p className="cs-none">{v.alarm ? "Every app's traffic to the internet is going through the VPN." : "Not checking."}</p>}
@@ -490,7 +490,7 @@ function WifiView({ w }: { w?: Wifi }) {
           <div className="cs-tile t-purple big"><span className="cs-tile-l">Link rate</span><span className="cs-tile-v">{Math.round(w.rate || 0)} <small>Mb/s</small></span><span className="cs-tile-s">{w.phy}</span></div>
         </div>)}
       <Card title="Network name">
-        <p className="cs-note">macOS only gives an app the Wi-Fi network's name once it has Location Services, so Vogel does not show it and does not ask. If you want the name here, that would mean turning Location Services on for Vogel in System Settings: your call.</p>
+        <p className="cs-note">macOS only gives an app the Wi-Fi network's name once it has Location Services, so Master does not show it and does not ask. If you want the name here, that would mean turning Location Services on for Master in System Settings: your call.</p>
       </Card>
     </>
   );
@@ -523,7 +523,7 @@ function HistoryView({ h }: { h: History | null }) {
                 </li>);
             })}
           </ul>)}
-        <p className="cs-foot">Kept on this Mac only, sealed (AES-256) with a key in Vogel's own Keychain item. A new Vogel build cannot open the old key without a password prompt, so after a Vogel update the history starts again.</p>
+        <p className="cs-foot">Kept on this Mac only, sealed (AES-256) with a key in Master's own Keychain item. A new Master build cannot open the old key without a password prompt, so after a Master update the history starts again.</p>
       </Card>
     </>
   );
@@ -560,7 +560,7 @@ function UptimeView({ u }: { u: Uptime | null }) {
   const devices = useMemo(() => (vault.status === "unlocked" ? devicesSeen([...vault.docs.values()], secondLocal(), now) : []),
     // Recount when the vault copy changes or a minute passes ("online" turns to "last seen" with time).
     [vault.docs, Math.floor(now / 60_000)]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!u) return <p className="cs-none">Waiting for Vogel... (this needs the Vogel build that has Last online)</p>;
+  if (!u) return <p className="cs-none">Waiting for Master... (this needs the Master build that has Last online)</p>;
   const drops: (Drop & { also: Drop["cause"][] })[] = u.drops.map((d) => ({ ...d, cause: causeOf(d.cause), also: (d.also || []).map(causeOf) }));
   const open = !u.online ? drops.find((d) => d.end === undefined) : undefined;
   const cause = open ? CAUSES[open.cause] : u.cause ? CAUSES[causeOf(u.cause)] : null;
@@ -587,11 +587,11 @@ function UptimeView({ u }: { u: Uptime | null }) {
         <div className="cs-tile big"><span className="cs-tile-l">Longest, {u.keepDays} days</span><span className="cs-tile-v nm-tv">{st.longest ? dur(st.longestMs) : "None"}</span>
           {st.longest && <span className="cs-tile-s">{clock(st.longest.start)}, {CAUSES[st.longest.cause].label}</span>}</div>
       </div>
-      <Card title="Your devices" sub="Last seen, from what Vogel already has">
+      <Card title="Your devices" sub="Last seen, from what Master already has">
         <ul className="nm-devs">
           <li className={u.online ? "on" : "off"}>
             <span className="nm-devic"><MacIcon /></span>
-            <span className="nm-devn"><b>This Mac</b><em>Watched by PS every 10 s{lastSync ? ` · vault synced ${seenWhen(lastSync, now)}` : ""}</em></span>
+            <span className="nm-devn"><b>This Mac</b><em>Watched by Master every 10 s{lastSync ? ` · vault synced ${seenWhen(lastSync, now)}` : ""}</em></span>
             <span className={`nm-pill ${u.online ? "good" : "bad"}`}>{u.online ? "Online now" : `Offline ${dur(now - (open?.start ?? u.since))}`}</span>
             <span className="nm-devt">{u.online ? (u.goodAt ? `Last check ${hm(u.goodAt)}` : "") : `Last online ${hm(open?.start ?? u.since)}`}</span>
           </li>
@@ -603,15 +603,15 @@ function UptimeView({ u }: { u: Uptime | null }) {
               <span className="nm-devt">{d.at ? seenWhen(d.at, now) : ""}</span>
             </li>))}
         </ul>
-        {!devices.length && <p className="cs-none">{secondOnSnap(vault) ? "No other devices yet. The other Mac shows once Second Computer is set up there, the phone once Vogel GOS has saved something." : "No other devices yet. The phone shows once Vogel GOS has saved something."}</p>}
+        {!devices.length && <p className="cs-none">{secondOnSnap(vault) ? "No other devices yet. The other Mac shows once Second Computer is set up there, the phone once Master GOS has saved something." : "No other devices yet. The phone shows once Master GOS has saved something."}</p>}
         {(devices.length > 0 || !u.online) && <p className="cs-foot">{u.online
-          ? "The other Mac sends a heartbeat every 5 minutes; the phone is seen when Vogel GOS saves (screen time, a note, a command). Nothing new is fetched for this."
-          : "While this Mac is offline it cannot hear from the others: their times are what Vogel saw before the drop."}</p>}
+          ? "The other Mac sends a heartbeat every 5 minutes; the phone is seen when Master GOS saves (screen time, a note, a command). Nothing new is fetched for this."
+          : "While this Mac is offline it cannot hear from the others: their times are what Master saw before the drop."}</p>}
       </Card>
       <Card title="Every drop" sub={drops.length ? `${drops.length} in the last ${u.keepDays} days, newest first` : undefined}
         right={drops.length ? <button type="button" className={`cs-chip nm-x${sure ? " nm-sure" : ""}`} onMouseLeave={() => setSure(false)}
           onClick={() => { if (!sure) { setSure(true); return; } sfx.click(); setSure(false); ask("clearUptime"); }}>{sure ? "Click again to clear" : "Clear"}</button> : undefined}>
-        {!drops.length ? <p className="cs-none">No drops recorded yet. PS keeps them for {u.keepDays} days.</p> : (
+        {!drops.length ? <p className="cs-none">No drops recorded yet. Master keeps them for {u.keepDays} days.</p> : (
           <div className="nm-dropdays">
             {byDay(drops).map((g) => (
               <section key={g.day}>
@@ -627,14 +627,14 @@ function UptimeView({ u }: { u: Uptime | null }) {
                           {(d.also ?? []).length > 0 && <span className="nm-dim"> then {(d.also ?? []).map((a) => { const l = CAUSES[a].label; return /^[A-Z]{2}/.test(l) ? l : l.toLowerCase(); }).join(", ")}</span>}
                           {d.via && <span className="nm-dim"> · on {d.via}</span>}
                           {d.note === "slept" && <span className="nm-dim"> · ended when the Mac went to sleep</span>}
-                          {d.note === "ps-stopped" && <span className="nm-dim"> · Vogel was closed, so the end is its last check</span>}
+                          {d.note === "ps-stopped" && <span className="nm-dim"> · Master was closed, so the end is its last check</span>}
                         </span>
                       </li>);
                   })}
                 </ul>
               </section>))}
           </div>)}
-        <p className="cs-foot">How Vogel tells: a cable or Wi-Fi link, a router, the VPN not blocking, then one DNS look up of a made up name (so no cache can answer) once a minute, every 10 s during a drop. Vogel opens no connection for it: macOS asks, through the VPN. A drop counts once it is seen twice 8 s apart, and not in the first 40 s after a wake. Kept on this Mac only (times and causes, nothing else).</p>
+        <p className="cs-foot">How Master tells: a cable or Wi-Fi link, a router, the VPN not blocking, then one DNS look up of a made up name (so no cache can answer) once a minute, every 10 s during a drop. Master opens no connection for it: macOS asks, through the VPN. A drop counts once it is seen twice 8 s apart, and not in the first 40 s after a wake. Kept on this Mac only (times and causes, nothing else).</p>
       </Card>
     </>
   );
@@ -696,7 +696,7 @@ function SettingsView({ s }: { s: Settings }) {
       <div className="nm-col">
         <Card title="Data">
           <div className="nm-sws">
-            <Switch on={s.countries} label="Countries" sub="From the offline database inside Vogel" onChange={(v) => set({ countries: v })} />
+            <Switch on={s.countries} label="Countries" sub="From the offline database inside Master" onChange={(v) => set({ countries: v })} />
             <Switch on={s.rdns} label="Look up host names" sub="Reverse DNS: asks your DNS (through the VPN) for each address. Off by default" onChange={(v) => set({ rdns: v })} />
           </div>
           <Choice label="Refresh every" value={s.refresh} options={[1, 2, 5, 10].map((v) => ({ v, l: `${v} s` }))} onPick={(v) => set({ refresh: v })} />

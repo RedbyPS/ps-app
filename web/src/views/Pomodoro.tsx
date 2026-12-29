@@ -6,7 +6,7 @@
 // The rules are core/pomodoro.ts; the buttons run where the vault is (src/pomodoro.ts). Not on the phone.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { PS, psPost } from "../ps";
+import { MASTER_MAC, masterPost } from "../master";
 import { GOS } from "../gos/bridge";
 import { sfx } from "../ui/sfx";
 import { useVault } from "../ui/kit";
@@ -27,9 +27,9 @@ const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-r
 let isOpen = false;
 export const pomodoroIsOpen = () => isOpen;
 
-/** A button: on PS the Tab list sends it to the main window (it has the vault), the website runs it here. */
+/** A button: on Master the Tab list sends it to the main window (it has the vault), the website runs it here. */
 export function pomoAct(op: PomoOp) {
-  if (PS) void taskMapActions.looks({ pomoOp: { op } } as Partial<Settings>);
+  if (MASTER_MAC) void taskMapActions.looks({ pomoOp: { op } } as Partial<Settings>);
   else void runPomoOp(op);
 }
 
@@ -66,8 +66,8 @@ type Phase = "closed" | "open" | "closing";
 export function PomodoroButton({ docked }: { docked?: boolean }) {
   const btn = useRef<HTMLButtonElement>(null);
   const { st, prefs, run, now } = usePomo(false);
-  // The website runs its own Pomodoro (PS runs it in the main window, src/ps.ts): each phase saved as it ends.
-  useEffect(() => { if (!PS && !GOS) startPomodoro(); }, []);
+  // The website runs its own Pomodoro (Master runs it in the main window, src/master.ts): each phase saved as it ends.
+  useEffect(() => { if (!MASTER_MAC && !GOS) startPomodoro(); }, []);
   useWebSounds(run, prefs);
   if (GOS || !prefs.on) return null;
   const live = run && !run.wait;
@@ -84,20 +84,20 @@ export function PomodoroButton({ docked }: { docked?: boolean }) {
   );
 }
 
-/** The website plays the chimes itself (PS plays them from the island, ps-mac IslandPomo.swift, with Do Not Disturb). */
+/** The website plays the chimes itself (Master plays them from the island, ps-mac IslandPomo.swift, with Do Not Disturb). */
 function useWebSounds(run: PomoRun | null, prefs: PomoPrefs) {
   const last = useRef<string | null>(null);
   useEffect(() => {
     const key = run ? `${run.id}${run.wait ? "w" : ""}` : null;
     const was = last.current;
     last.current = key;
-    if (PS || GOS || !prefs.sound || !run || was === null || was === key) return;
+    if (MASTER_MAC || GOS || !prefs.sound || !run || was === null || was === key) return;
     if (!run.wait && run.phase === "work" && run.back) sfx.island("done");
     else if (isBreak(run.phase)) sfx.island("start");
   }, [run?.id, run?.wait]);   // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-const OPEN_EV = "ps-pomo-open";
+const OPEN_EV = "master-pomo-open";
 /** Opens the Pomodoro screen from anywhere (Settings, a search). */
 export function openPomodoro(from?: HTMLElement | null) { window.dispatchEvent(new CustomEvent(OPEN_EV, { detail: from ?? null })); }
 
@@ -115,7 +115,7 @@ function PomodoroHost({ anchor, docked, st }: { anchor: () => HTMLElement | null
   const open = (el?: HTMLElement | null) => {
     if (phaseRef.current === "open") return;
     from.current = el ?? anchor();
-    setIntro(PS && st.pomoIntro !== true);
+    setIntro(MASTER_MAC && st.pomoIntro !== true);
     sfx.click(); setPhase("open");
   };
   const close = () => { if (phaseRef.current !== "open") return; sfx.drop(); setPhase("closing"); };
@@ -129,11 +129,11 @@ function PomodoroHost({ anchor, docked, st }: { anchor: () => HTMLElement | null
     if (phase === "open") {
       isOpen = true;
       restBehind(root, "pomodoro", true);
-      if (PS) psPost({ type: "dimx", open: true }); else taskMapActions.editing(true);   // the list stays when Tab is let go
+      if (MASTER_MAC) masterPost({ type: "dimx", open: true }); else taskMapActions.editing(true);   // the list stays when Tab is let go
       void morph(win.current, from.current ?? anchor(), dim.current, "in", MORPH);
     } else if (phase === "closing") {
       isOpen = false;
-      if (PS) psPost({ type: "dimx", open: false }); else taskMapActions.editing(false);
+      if (MASTER_MAC) masterPost({ type: "dimx", open: false }); else taskMapActions.editing(false);
       const a = document.activeElement as HTMLElement | null;
       if (a && win.current?.contains(a)) a.blur();
       void morph(win.current, anchor(), dim.current, "out", MORPH).then(() => {
@@ -142,7 +142,7 @@ function PomodoroHost({ anchor, docked, st }: { anchor: () => HTMLElement | null
       });
     }
   }, [phase]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (isOpen) { isOpen = false; if (PS) psPost({ type: "dimx", open: false }); } }, []);
+  useEffect(() => () => { if (isOpen) { isOpen = false; if (MASTER_MAC) masterPost({ type: "dimx", open: false }); } }, []);
 
   const answer = (turnOn: boolean) => {
     setIntro(false);

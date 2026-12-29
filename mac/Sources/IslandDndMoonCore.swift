@@ -1,9 +1,9 @@
 import Foundation
 import CoreGraphics
 
-// PS 1.80 the Do Not Disturb moon on the island (the developer, 1 Dec 2026: "so you KNOW you're in DND"), the pure half: no window,
+// Master 1.80 the Do Not Disturb moon on the island (the developer, 1 Dec 2026: "so you KNOW you're in DND"), the pure half: no window,
 // no sound, no clock of its own, so tests/island-dnd-moon-test.swift can check every rule.
-// - The moon sits at the island's VERY far left, before the task (and before a left tick), whenever PS's Do Not Disturb is
+// - The moon sits at the island's VERY far left, before the task (and before a left tick), whenever Master's Do Not Disturb is
 //   on (DND.swift, with its own end time), unless the person said No or switched it off (web core/dndisland.ts,
 //   synced as settings.dndIsland; the page sends it inside the Do Not Disturb state as "moon").
 // - The first time it would show, a small card under the island asks "Show Do Not Disturb on your island?" with Yes and No.

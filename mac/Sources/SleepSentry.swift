@@ -1,6 +1,6 @@
 // AI Sentry mode from Sleep mode (V1.52; pure rules in SleepSentryCore.swift, the page's half in web
 // src/core/sentry.ts sleepSentry and src/views/Sentry.tsx). The developer, 12 Nov 2026: a little AI Sentry mode button on the sleep
-// screen (by default the left, half way up; where it sits is a Sleep look setting) that turns into the Protected by PS
+// screen (by default the left, half way up; where it sits is a Sleep look setting) that turns into the Protected by Master
 // shield and puts Sentry mode's protection under Sleep mode.
 //
 // How it works:
@@ -9,17 +9,17 @@
 //  - Pressing the button: the same restart check as the Tab list's AI button (no heat warning, the developer: never) (the page worked it out, it comes in the plan), each in a small panel drawn in the sleep screen's
 //    own colours with the same words and buttons; then Sentry.shared.startUnderSleep. Nothing blocks the main thread.
 //  - Engaged: the pill folds into the shield (the same shield as the Sentry screen, blue to violet) and stays as the
-//    indicator, with "Protected by PS" under it. Sleep mode's window stays the only cover on its screen; Sentry covers
+//    indicator, with "Protected by Master" under it. Sleep mode's window stays the only cover on its screen; Sentry covers
 //    the other screens. Its keep awake (on battery too, with its own battery stop), the lid, the restart if not unlocked,
 //    the guard process and the flag all run underneath (Sentry.swift).
 //  - Leaving while protected: Sentry locks the Mac with the real lock screen; once macOS says locked this screen goes
-//    with the reason the person gave (Wake up logs the wake time, Esc locks PS as always). Touch ID or the password on
+//    with the reason the person gave (Wake up logs the wake time, Esc locks Master as always). Touch ID or the password on
 //    the lock screen ends Sentry mode and cancels the restart deadline. Alarms keep ringing and Stop needs no Touch ID.
 // Golden rule: the button and its panels are drawn inside the sleep screen's own window, which already steps aside for
 // 1Password and Signal; nothing here reads or touches any other app.
 import Cocoa
 
-/// The button: a small pill ("AI Sentry mode" with a shield outline) that folds into the Protected by PS shield.
+/// The button: a small pill ("AI Sentry mode" with a shield outline) that folds into the Protected by Master shield.
 final class SleepSentryButton: NSView {
   enum Look: Equatable { case idle, busy, on }
   var onTap: (() -> Void)?
@@ -148,7 +148,7 @@ final class SleepSentryButton: NSView {
   }
 
   /// The pill folds into a round disc, its words fade, the shield draws itself in, the ring goes out once and
-  /// "Protected by PS" fades in under it.
+  /// "Protected by Master" fades in under it.
   private func fold(from: Look, reduceMotion: Bool) {
     let to = discRect
     if reduceMotion {
@@ -360,11 +360,11 @@ final class SleepSentry: NSObject, SleepGuard {
     noteL.frame = NSRect(x: left ? b.frame.minX : b.frame.maxX - 280, y: b.frame.minY - 44, width: 280, height: 46)
   }
   func escape() -> Bool {
-    if panel != nil { psLog("PS sleep sentry: Esc closes the panel"); closePanel(); return true }
+    if panel != nil { masterLog("Master sleep sentry: Esc closes the panel"); closePanel(); return true }
     if isOn { leave("esc"); return true }
     return false
   }
-  /// PS 1.65: the room the clock keeps free at both edges while the button is there (shown, or the shield while protected).
+  /// Master 1.65: the room the clock keeps free at both edges while the button is there (shown, or the shield while protected).
   func sideReserve(plan p: SleepPlanN) -> Double {
     let spot = SleepSentryRules.okSpot(p.look.sentry)
     let there = isOn || (SleepSentryN.parse(p.sentry) != nil && !p.alarmOnly && spot != "hidden")
@@ -391,7 +391,7 @@ final class SleepSentry: NSObject, SleepGuard {
     }
     let reason = SleepSentryRules.leaveReason(leaving?.why, requested: why)
     if leaving?.why != reason { leaving = (reason, SleepSentry.now()) }
-    psLog("PS sleep sentry: leaving (\(why)) through the lock screen")
+    masterLog("Master sleep sentry: leaving (\(why)) through the lock screen")
     Sentry.shared.leaveFromSleep(why)
   }
   func lines(onBattery: Bool) -> (battery: String, hint: String)? {
@@ -399,7 +399,7 @@ final class SleepSentry: NSObject, SleepGuard {
     return (SleepSentryRules.batteryLine(s, plan: onPlan, onBattery: onBattery) ?? "", s.word("hint"))
   }
 
-  // MARK: PS 1.65 it starts with Sleep mode by itself (the developer's friend, 17 Nov 2026), unless switched off in Sleep settings
+  // MARK: Master 1.65 it starts with Sleep mode by itself (the developer's friend, 17 Nov 2026), unless switched off in Sleep settings
 
   /// Tried once for this sleep screen (a failed or skipped try is never repeated: the button stays for a person).
   private var autoTried = false
@@ -409,7 +409,7 @@ final class SleepSentry: NSObject, SleepGuard {
   private var autoGen = 0
   /// The plan Sentry mode runs on under this screen (an automatic start's stricter one), for the battery line.
   private var onPlan: SentryPlanN?
-  /// PS 1.88 Lullaby: true while a Lullaby sleep is open. Its AI answer replaces "Start AI mode with Sleep mode" for that
+  /// Master 1.88 Lullaby: true while a Lullaby sleep is open. Its AI answer replaces "Start AI mode with Sleep mode" for that
   /// sleep (contract D7): No never engages Sentry mode, Yes only on a power cut (LullSystem.swift). Set by main.swift.
   var lullDecides: () -> Bool = { false }
   private func autoStartIfDue(_ p: SleepPlanN) {
@@ -417,7 +417,7 @@ final class SleepSentry: NSObject, SleepGuard {
           SleepSentryRules.autoGo(s, spot: spot, alarmOnly: p.alarmOnly, tried: autoTried, on: isOn, busy: busy, panel: panel != nil) else { return }
     autoTried = true
     autoQuiet = true
-    psLog("PS sleep sentry: starting by itself with Sleep mode")
+    masterLog("Master sleep sentry: starting by itself with Sleep mode")
     // Off the draw call (engage redraws). A sleep screen closed and opened again in between is a new one: nothing here for it.
     let gen = autoGen
     DispatchQueue.main.async { [weak self] in
@@ -426,20 +426,20 @@ final class SleepSentry: NSObject, SleepGuard {
     }
   }
 
-  /// PS 1.88 Lullaby (LullSystem.swift): an AI Yes sleep lost mains power while this sleep screen is up. Engages under it
+  /// Master 1.88 Lullaby (LullSystem.swift): an AI Yes sleep lost mains power while this sleep screen is up. Engages under it
   /// exactly as the automatic start does (no pop up, no focus; a lid gap starts without the lid), with LullSystem's plan.
   /// False when it cannot try now (no screen, already on, busy, a panel or Touch ID up): LullSystem tries again.
   @discardableResult
   func engageForLull(_ p: SentryPlanN) -> Bool {
     guard SleepScreen.shared.isUp, !SleepScreen.shared.authInProgress, SleepScreen.shared.plan?.alarmOnly != true, view != nil,
           !isOn, !busy, panel == nil else { return false }
-    psLog("PS sleep sentry: a Lullaby sleep (AI Yes) lost mains power, engaging under Sleep mode")
+    masterLog("Master sleep sentry: a Lullaby sleep (AI Yes) lost mains power, engaging under Sleep mode")
     autoTried = true; autoQuiet = true
     engage(p)
     return true
   }
 
-  /// PS 1.88 Gate 2 finding 6: Sentry mode's plan under this screen changed (a Lullaby sleep ended, its battery stop is
+  /// Master 1.88 Gate 2 finding 6: Sentry mode's plan under this screen changed (a Lullaby sleep ended, its battery stop is
   /// back): the battery line follows it.
   func planChanged(_ p: SentryPlanN) {
     guard isOn else { return }
@@ -453,7 +453,7 @@ final class SleepSentry: NSObject, SleepGuard {
     guard SleepScreen.shared.isUp, !isOn, !busy, panel == nil, spec != nil else { return }
     autoQuiet = false
     SleepScreen.shared.touched()
-    psLog("PS sleep sentry: AI Sentry mode pressed")
+    masterLog("Master sleep sentry: AI Sentry mode pressed")
     // V1.54 (HelperCheckCore): ask the restart helper fresh first (a few seconds at most, the button shows busy), so a
     // helper switched on a moment ago never reads as off. Nothing blocks: the answer comes back on the main thread.
     busy = true; helperOK = false
@@ -516,7 +516,7 @@ final class SleepSentry: NSObject, SleepGuard {
     SleepScreen.shared.redraw()
     let gen = autoGen
     SentryLid.shared.probe { [weak self] g in
-      guard let self, gen == self.autoGen else { return }   // PS 1.65: that sleep screen is gone, nothing here is for a new one
+      guard let self, gen == self.autoGen else { return }   // Master 1.65: that sleep screen is gone, nothing here is for a new one
       self.busy = false
       self.lidChecked = (SleepSentry.now(), g)
       SleepScreen.shared.redraw()
@@ -539,7 +539,7 @@ final class SleepSentry: NSObject, SleepGuard {
     p.alphaValue = 0
     v.addSubview(p)
     panel = p
-    psLog("PS sleep sentry: the restart check shows")
+    masterLog("Master sleep sentry: the restart check shows")
     NSAnimationContext.runAnimationGroup { c in c.duration = reduceMotion ? 0.12 : 0.28; c.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1); p.animator().alphaValue = 1 }
   }
   private func closePanel() {
@@ -549,25 +549,25 @@ final class SleepSentry: NSObject, SleepGuard {
     SleepScreen.shared.touched()
   }
 
-  @objc private func cancelTapped() { psLog("PS sleep sentry: panel cancelled"); lidChecked = nil; lidAnyway = false; closePanel() }
+  @objc private func cancelTapped() { masterLog("Master sleep sentry: panel cancelled"); lidChecked = nil; lidAnyway = false; closePanel() }
   @objc private func setUpTapped() {
     lidChecked = nil
     closePanel()
-    psLog("PS sleep sentry: Set up the helper, leaving Sleep mode for Security")
+    masterLog("Master sleep sentry: Set up the helper, leaving Sleep mode for Security")
     SleepScreen.shared.askFromGuard("security")
   }
   @objc private func turnOnTapped() {
     guard let s = spec else { closePanel(); return }
     turnedOn = true
     SleepScreen.shared.deliver?("window.__psSentryAsk && window.__psSentryAsk({\"do\":\"restartOn\"})")
-    psLog("PS sleep sentry: restart turned on (\(s.restartOn) h)")
+    masterLog("Master sleep sentry: restart turned on (\(s.restartOn) h)")
     // Nothing else missing: the fix was the last step, so engage now (as the AI button does). Otherwise what is left.
     if let left = currentCheck(s) { closePanelNow(); showCheck(left) } else { closePanel(); engage(planNow(s)) }
   }
   @objc private func anywayTapped() {
     lidAnyway = true   // the lid row, if any, was on this pop up
     closePanel()
-    if let s = spec { psLog("PS sleep sentry: Engage anyway"); engage(planNow(s)) }
+    if let s = spec { masterLog("Master sleep sentry: Engage anyway"); engage(planNow(s)) }
   }
   private func closePanelNow() { panel?.removeFromSuperview(); panel = nil }
 
@@ -581,7 +581,7 @@ final class SleepSentry: NSObject, SleepGuard {
     if !lidAnyway, p.lid, let s = spec, let lp = SleepSentryRules.lidPanel(nil, gap: lidGap, s) {
       // An automatic start never shows a pop up: the lid the person chose cannot be kept awake now, so it starts without it
       // (the closed Mac sleeps, as in Sleep mode alone).
-      if autoQuiet { var q = p; q.lid = false; lidChecked = nil; psLog("PS sleep sentry: the lid check has a gap, starting by itself without the lid"); engage(q); return }
+      if autoQuiet { var q = p; q.lid = false; lidChecked = nil; masterLog("Master sleep sentry: the lid check has a gap, starting by itself without the lid"); engage(q); return }
       showLidOnly(lp, s); return
     }
     autoQuiet = false
@@ -598,9 +598,9 @@ final class SleepSentry: NSObject, SleepGuard {
         guard let self, self.autoGen == gen else { return }
         self.busy = false
         if let r {
-          psLog("PS sleep sentry: not engaged (\(r))\(quiet ? ", quietly (it started by itself)" : "")")
+          masterLog("Master sleep sentry: not engaged (\(r))\(quiet ? ", quietly (it started by itself)" : "")")
           if r != "gone" && r != "engaged" && !quiet { self.note = (SleepSentryRules.refusedLine(self.spec, code: r), SleepSentry.now() + 6000) }
-        } else { psLog("PS sleep sentry: protected, the button is the shield now") }
+        } else { masterLog("Master sleep sentry: protected, the button is the shield now") }
         SleepScreen.shared.touched()
       }))
   }
@@ -636,13 +636,13 @@ final class SleepSentry: NSObject, SleepGuard {
       SleepScreen.shared.redraw()
     }
   }
-  /// The sleep screen goes. Only Wake up logs a wake time; Esc (and a lock Sentry made for its own reason) locks PS.
+  /// The sleep screen goes. Only Wake up logs a wake time; Esc (and a lock Sentry made for its own reason) locks Master.
   private func finish(_ why: String) {
     let at = leaving?.at ?? SleepSentry.now()
     leaving = nil
     guard SleepScreen.shared.isUp else { return }
-    psLog("PS sleep sentry: the sleep screen goes (\(why))")
+    masterLog("Master sleep sentry: the sleep screen goes (\(why))")
     SleepScreen.shared.closeFromGuard(why, woke: why == "wake" ? at : nil)
-    if SleepSentryRules.locksPS(why) { SleepScreen.shared.onEscaped?() }
+    if SleepSentryRules.locksMaster(why) { SleepScreen.shared.onEscaped?() }
   }
 }

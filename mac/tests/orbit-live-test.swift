@@ -1,4 +1,4 @@
-// A live run of the Dynamic Orb's feed (Sources/OrbitFeed.swift) with no PS, no window and no real file: the real feed
+// A live run of the Dynamic Orb's feed (Sources/OrbitFeed.swift) with no Master, no window and no real file: the real feed
 // object in a temp home, the real hook script run with made up events, a made up Orca answer, and every outside effect
 // (a program started, an Apple event, an app brought forward) recorded instead of done. It shows that the feed is event
 // driven (how long from the script's file to the orb's snapshot, and that nothing runs while nothing changes), that a
@@ -57,7 +57,7 @@ final class Rec {
   /// off, another app comes forward), run on main from inside the recorded effect, once.
   var during: (ask: (() -> Void)?, script: (() -> Void)?, run: (() -> Void)?) = (nil, nil, nil)
   /// Round 2 finding 9: something that happens at the last boundary, as the activation itself is carried out (run on
-  /// main, once). A script that activates is a process of its own: its activation takes effect after the hook. PS's
+  /// main, once). A script that activates is a process of its own: its activation takes effect after the hook. Master's
   /// native activation runs inside the main thread block that checked the click, so the hook can only come after it.
   var boundary: (() -> Void)?
   /// Every activation as it takes effect, and whether the click had been cancelled by then (1Password or Signal in
@@ -70,7 +70,7 @@ let rec = Rec()
 func makeFeed() -> OrbitFeed {
   let f = OrbitFeed(home: home, test: false)
   f.fx.watchApps = false
-  f.fx.defaults = UserDefaults(suiteName: "ps-orbit-live-test")!
+  f.fx.defaults = UserDefaults(suiteName: "master-orbit-live-test")!
   f.fx.orcaCLI = { "/fake/orca" }
   f.fx.run = { path, args, _ in
     let then = rec.sync { () -> (() -> Void)? in rec.runs.append([path] + args); if path.hasSuffix("/claude") || args.first == "-lc" || args.prefix(2) == ["agent", "list"] { return nil }; defer { rec.during.run = nil }; return rec.during.run }
@@ -128,7 +128,7 @@ func makeFeed() -> OrbitFeed {
   }
   return f
 }
-UserDefaults(suiteName: "ps-orbit-live-test")!.removePersistentDomain(forName: "ps-orbit-live-test")
+UserDefaults(suiteName: "master-orbit-live-test")!.removePersistentDomain(forName: "master-orbit-live-test")
 var feed = makeFeed()
 var changes = 0, notes: [OrbNote] = [], states = 0, changedAt = Date.distantPast, cards: [OrbLaunch.Card] = []
 func hookUp(_ f: OrbitFeed) { f.onChange = { _ in changes += 1; changedAt = Date() }; f.onNote = { notes.append($0) }; f.onState = { states += 1 }; f.onLaunchFailed = { cards.append($0) } }
@@ -205,7 +205,7 @@ ok("backups of both files as they were sit beside them", get(URL(fileURLWithPath
 ok("Claude Code's version was asked once, off the main thread, and Interrupt is registered for 2.1.341", rec.sync { rec.runs.filter { $0.last == "--version" }.count } == 1
    && ((try? JSONSerialization.jsonObject(with: Data(contentsOf: p.claudeSettings))) as? [String: Any]).flatMap { ($0["hooks"] as? [String: Any])?["Interrupt"] } != nil)
 ok("The developer's own hooks and Orca's are still in the settings", get(p.claudeSettings)!.contains("on-stop.mjs") && get(p.claudeSettings)!.contains("check-command.sh") && get(p.claudeSettings)!.contains(".orca/agent-hooks/claude-hook.sh"))
-ok("their own Codex notify still runs after PS's script", get(p.codexConfig)!.contains("\"codex-notify\", \"/Applications/Their Notify.app/Contents/MacOS/notify\", \"turn-ended\"]"))
+ok("their own Codex notify still runs after Master's script", get(p.codexConfig)!.contains("\"codex-notify\", \"/Applications/Their Notify.app/Contents/MacOS/notify\", \"turn-ended\"]"))
 // Q11 (1.88 orbfix): the Orca plugin route is prepared and OFF: no folder, and a poke is thrown away unread
 ok("Q11: off by default: no plugin folder was written", !fm.fileExists(atPath: OrbitOrcaPlugin.folder(p).path))
 settle(2)
@@ -323,7 +323,7 @@ ok("Terminal in front: its keys may count", wait { OrbitKeys.mappedFront })
 settle(0.3)
 sleep(1)                                   // the terminal's last input time has whole seconds on some systems
 var buf = [UInt8](repeating: 0, count: 16)
-write(master, "abc\n", 4); usleep(50_000); _ = read(slave, &buf, 16)   // "typed" into that terminal (the test reads it back; PS never does)
+write(master, "abc\n", 4); usleep(50_000); _ = read(slave, &buf, 16)   // "typed" into that terminal (the test reads it back; Master never does)
 feed.keys(4)
 ok("keys typed into that tab: it is the chat in front, typing, with a draft", wait { feed.chats.first { $0.id == "claude:\(C)" }.map { $0.active && $0.typingAt != nil && $0.draft } == true })
 ok("no other chat is marked", feed.chats.filter { $0.active }.count == 1 && feed.chats.filter { $0.typingAt != nil }.count == 1)
@@ -344,14 +344,14 @@ Protected.front = false; feed.protectedChanged()
 
 // ---------- clicks: exactly the scripts they should send (recorded, never sent) ----------
 settle(0.5)
-ok("with no click macOS is never asked anything: PS only looks up whether it already may", rec.sync { rec.asked.allSatisfy { !$0.1 } })
+ok("with no click macOS is never asked anything: Master only looks up whether it already may", rec.sync { rec.asked.allSatisfy { !$0.1 } })
 ok("with no click the only script ever sent reads which tab is in front (and only because macOS already allows it)", rec.sync { rec.scripts.allSatisfy { $0 == OrbitFeedCore.terminalFrontTtyScript } })
 func clicks() -> [String] { rec.sync { rec.scripts.filter { $0 != OrbitFeedCore.terminalFrontTtyScript } } }
 func asks() -> [String] { rec.sync { rec.asked.filter { $0.1 }.map { $0.0 } } }
 rec.sync { rec.scripts = []; rec.asked = []; rec.activated = [] }
 notes = []
 feed.open("claude:\(C)")
-ok("a click on a Terminal chat: macOS is asked once on that click, then one script selects the tab by its tty and PS's own step brings it forward", wait { notes.count == 1 } && wait { rec.sync { rec.activated } == [OrbitFeedCore.terminalBundle] } && clicks() == [OrbitFeedCore.terminalFocusScript(tty: tty)!]
+ok("a click on a Terminal chat: macOS is asked once on that click, then one script selects the tab by its tty and Master's own step brings it forward", wait { notes.count == 1 } && wait { rec.sync { rec.activated } == [OrbitFeedCore.terminalBundle] } && clicks() == [OrbitFeedCore.terminalFocusScript(tty: tty)!]
    && asks() == ["com.apple.Terminal"] && notes[0].kind == .opening && notes[0].app == "CLI" && !notes[0].fallback, "\(clicks().count) \(asks())")
 rec.sync { rec.may = OSStatus(errAEEventNotPermitted); rec.scripts = [] }; notes = []
 feed.open("claude:\(C)")
@@ -380,7 +380,7 @@ put(p.claudeProjects.appendingPathComponent("-proj/\(B).jsonl"), json(["type": "
 rec.sync { rec.scripts = []; rec.asked = []; rec.activated = [] }; notes = []; cards = []
 feed.reopen("claude:\(B)")
 let wantCmd = "cd \(OrbitFeedCore.shQuote(folderB.path)) && claude --resume \(B)"
-ok("Reopen an ended chat: Launch in CLI, one AppleScript do script to the CLI app with its folder safely quoted, then PS brings it forward", wait { notes.count == 1 } && clicks() == [OrbitFeedCore.launchScript(command: wantCmd)] && wait { rec.sync { rec.activated } == [OrbitFeedCore.terminalBundle] }
+ok("Reopen an ended chat: Launch in CLI, one AppleScript do script to the CLI app with its folder safely quoted, then Master brings it forward", wait { notes.count == 1 } && clicks() == [OrbitFeedCore.launchScript(command: wantCmd)] && wait { rec.sync { rec.activated } == [OrbitFeedCore.terminalBundle] }
    && notes[0].kind == .opening && notes[0].app == "CLI" && notes[0].fallback && cards.isEmpty, clicks().first ?? "none")
 // the other reasons, each through the card
 rec.sync { rec.claude = false; rec.scripts = [] }; cards = []
@@ -389,15 +389,15 @@ ok("Launch in CLI with Claude Code not installed: the card says so, nothing star
    && cards[0].transcript?.hasSuffix("/\(B).jsonl") == true && cards[0].messages == 2 && cards[0].lastRan != nil)
 rec.sync { rec.claude = true; rec.may = OSStatus(errAEEventNotPermitted); rec.scripts = [] }; cards = []
 feed.launchCLI("claude:\(B)")
-ok("Launch in CLI while PS may not control the CLI app: the card says how to allow it, no script sent", wait { cards.count == 1 } && cards[0].failure == .permissionOff && clicks().isEmpty
-   && cards[0].failure.reason == "PS may not control the CLI app. Allow it in System Settings, Privacy and Security, Automation.")
+ok("Launch in CLI while Master may not control the CLI app: the card says how to allow it, no script sent", wait { cards.count == 1 } && cards[0].failure == .permissionOff && clicks().isEmpty
+   && cards[0].failure.reason == "Master may not control the CLI app. Allow it in System Settings, Privacy and Security, Automation.")
 rec.sync { rec.may = noErr; rec.scriptAnswer = nil; rec.scripts = [] }; cards = []
 feed.launchCLI("claude:\(B)")
 ok("Launch in CLI when the CLI app does not take it: the card", wait { cards.count == 1 } && cards[0].failure == .didNotStart && clicks().count == 1)
 rec.sync { rec.scriptAnswer = "ok"; rec.scripts = [] }; cards = []
 let gone = home.appendingPathComponent("Projects/gone-folder")
 feed.launchCLI("claude:never-seen")
-ok("Launch in CLI for a chat PS no longer knows: the card says it cannot find it", wait { cards.count == 1 } && cards[0].failure == .notFound && clicks().isEmpty)
+ok("Launch in CLI for a chat Master no longer knows: the card says it cannot find it", wait { cards.count == 1 } && cards[0].failure == .notFound && clicks().isEmpty)
 _ = gone
 let aside = home.appendingPathComponent("Projects/aside-\(UUID().uuidString)")
 try! fm.moveItem(at: folderB, to: aside); cards = []
@@ -481,7 +481,7 @@ settle(0.6)
 ok("R2 finding 9 1Password forward between the tab script and the activation's main block: nothing comes forward",
    rec.sync { rec.landed.isEmpty && rec.activated.isEmpty } && clicks() == [focusC] && notes.isEmpty, "\(rec.sync { rec.landed })")
 Protected.front = false; feed.protectedChanged(); settle(0.2)
-ok("R2 finding 9 no script brings an app forward any more: PS's checked native step does", OrbitFeedCore.terminalFocusScript(tty: tty)!.contains("activate") == false
+ok("R2 finding 9 no script brings an app forward any more: Master's checked native step does", OrbitFeedCore.terminalFocusScript(tty: tty)!.contains("activate") == false
    && rec.sync { rec.scripts.allSatisfy { !$0.contains("to activate") } })
 fresh(); rec.sync { rec.landed = [] }
 
@@ -521,7 +521,7 @@ ok("Astra 5 the orb switched off while the CLI app starts: macOS is not asked, n
    rec.sync { rec.runs }.contains(["/usr/bin/open", "-g", "-b", OrbitFeedCore.terminalBundle]) && asks().isEmpty && clicks().isEmpty && cards.isEmpty && notes.isEmpty && !feed.enabled)
 rec.sync { rec.running.insert(OrbitFeedCore.terminalBundle); rec.during = (nil, nil, nil) }
 
-// ---------- off: everything PS added goes ----------
+// ---------- off: everything Master added goes ----------
 feed.setEnabled(false)
 ok("Off: no chats, the page is told", feed.chats.isEmpty && feed.stateJSON() == "{\"type\":\"orbit:state\",\"enabled\":false,\"chats\":0}")
 ok("Off: Claude Code's settings and the Codex config are exactly as they were, byte for byte (Q1)", wait { !inst.claudeOn() && !inst.codexOn() } && get(p.codexConfig) == ownToml
@@ -536,13 +536,13 @@ try! Data("y".utf8).write(to: wal); settle(2)
 ok("while off Orca is never asked", rec.sync { rec.runs.count } == callsOff)
 feed.setEnabled(true)
 ok("On again: the hooks are back", wait { inst.claudeOn() && inst.codexOn() && fm.fileExists(atPath: p.inbox.path) })
-// Q1 (1.88 orbfix): the person edits both files while the orb is on; Off keeps every edit and takes only PS's lines
+// Q1 (1.88 orbfix): the person edits both files while the orb is on; Off keeps every edit and takes only Master's lines
 let onSettings = get(p.claudeSettings)!, onToml = get(p.codexConfig)!
 ok("On again: the same files as the first On", onSettings.contains("\"model\":\"opus\"") && onToml.contains("codex-notify"))
 put(p.claudeSettings, onSettings.replacingOccurrences(of: "\"model\":\"opus\"", with: "\"model\":\"sonnet\",\"theme\":\"light\""))
 put(p.codexConfig, onToml + "\n[tui]\nnotifications = true\n")
 feed.setEnabled(false)
-ok("Off after an edit: every edit kept, PS's lines gone, their notify back, byte for byte", wait { !inst.claudeOn() && !inst.codexOn() }
+ok("Off after an edit: every edit kept, Master's lines gone, their notify back, byte for byte", wait { !inst.claudeOn() && !inst.codexOn() }
    && get(p.claudeSettings) == ownSettings.replacingOccurrences(of: "\"model\":\"opus\"", with: "\"model\":\"sonnet\",\"theme\":\"light\"")
    && get(p.codexConfig) == ownToml + "\n[tui]\nnotifications = true\n")
 ok("Off hides the orb: the feed shows no chat and says it is off", feed.chats.isEmpty && !feed.enabled)
@@ -569,7 +569,7 @@ ok("r2 refused Off: the next launch tries Off again, gives the file back and tak
 put(p.codexConfig, ownToml)
 
 // ---------- Q11: what switching the Orca plugin route on would do (the token set by hand, as the developer would) ----------
-let sd = UserDefaults(suiteName: "ps-orbit-live-test")!
+let sd = UserDefaults(suiteName: "master-orbit-live-test")!
 sd.set("approved: agent:read, workspace:write", forKey: OrbitOrcaPlugin.switchKey)
 feed.stop(); settle(0.2)
 feed = makeFeed(); hookUp(feed); feed.start(); feed.setEnabled(true)
@@ -578,12 +578,12 @@ feed.setEnabled(false); wait { !inst.claudeOn() }
 sd.set(OrbitOrcaPlugin.approvalToken, forKey: OrbitOrcaPlugin.switchKey)
 feed.stop(); settle(0.2)
 feed = makeFeed(); hookUp(feed); feed.start(); feed.setEnabled(true)
-ok("Q11: with the exact token, PS writes the plugin's two files (it still has to be loaded and approved in Orca by the developer)",
+ok("Q11: with the exact token, Master writes the plugin's two files (it still has to be loaded and approved in Orca by the developer)",
    wait { fm.fileExists(atPath: OrbitOrcaPlugin.folder(p).appendingPathComponent("main.mjs").path) } && get(OrbitOrcaPlugin.folder(p).appendingPathComponent("orca-plugin.json")) == OrbitOrcaPlugin.manifest())
 settle(2)
 let onCalls = rec.listCalls
 put(p.inbox.appendingPathComponent("124.5.orca.poke"), "")
-ok("Q11: on: a poke makes PS ask Orca's list at once", wait { rec.listCalls > onCalls } && !fm.fileExists(atPath: p.inbox.appendingPathComponent("124.5.orca.poke").path))
+ok("Q11: on: a poke makes Master ask Orca's list at once", wait { rec.listCalls > onCalls } && !fm.fileExists(atPath: p.inbox.appendingPathComponent("124.5.orca.poke").path))
 feed.setEnabled(false)
 ok("Q11: the orb off takes the plugin's folder away with the script", wait { !fm.fileExists(atPath: OrbitOrcaPlugin.folder(p).path) && !inst.claudeOn() })
 sd.removeObject(forKey: OrbitOrcaPlugin.switchKey)
@@ -591,14 +591,14 @@ sd.removeObject(forKey: OrbitOrcaPlugin.switchKey)
 // ---------- privacy: the log and the files ----------
 let log = logLock.withLock { LOG.joined(separator: "\n") }
 print(log.split(separator: "\n").map { "# log: \($0)" }.joined(separator: "\n"))
-ok("the log has lines of PS's own and no chat's name, folder, search or snippet", !LOG.isEmpty && !NAMES.contains { log.contains($0) } && !log.contains("Fix sync bug") && !log.contains("shop") && !log.contains(A))
+ok("the log has lines of Master's own and no chat's name, folder, search or snippet", !LOG.isEmpty && !NAMES.contains { log.contains($0) } && !log.contains("Fix sync bug") && !log.contains("shop") && !log.contains(A))
 let hist = get(p.history) ?? ""
 ok("History's file holds names and folders, never a chat's words", hist.contains("Fix sync bug") && hist.contains("\"shop\\\" $HOME site chat") && !hist.contains("zebra"), String(hist.prefix(300)))
 ok("nothing of Orca's last messages was written anywhere", { () -> Bool in
   guard let e = fm.enumerator(at: home.appendingPathComponent("Library/PS"), includingPropertiesForKeys: nil) else { return true }
   for case let u as URL in e { if let d = try? Data(contentsOf: u), String(decoding: d, as: UTF8.self).contains("zebra") { return false } }
   return true }())
-UserDefaults(suiteName: "ps-orbit-live-test")!.removePersistentDomain(forName: "ps-orbit-live-test")
+UserDefaults(suiteName: "master-orbit-live-test")!.removePersistentDomain(forName: "master-orbit-live-test")
 try? fm.removeItem(at: home)
 cleanup()
 print("\(passed) Dynamic Orb live checks passed")

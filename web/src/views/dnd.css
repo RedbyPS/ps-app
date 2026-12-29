@@ -11,7 +11,7 @@
   filter: drop-shadow(0 0 4px color-mix(in srgb, var(--k-glow, #FFFFFF) 80%, transparent)); }
 .dnd-btn.on svg { transform: rotate(-14deg); }
 .dnd-stars { transition: opacity .5s ease .15s; }
-/* The floating Tab list (PS): the moon is the far right of the row just under the top bar (taskmap.css .tm-tr2).
+/* The floating Tab list (Master): the moon is the far right of the row just under the top bar (taskmap.css .tm-tr2).
    The website's docked list keeps it in the bar. */
 /* Turning it on: one soft ring of light grows out of the moon and fades. */
 .dnd-burst { position: absolute; inset: -1px; border-radius: 50%; pointer-events: none; border: 1.5px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(90% * var(--k-ia, 1))), transparent);

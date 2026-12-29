@@ -1,5 +1,5 @@
 #!/bin/bash
-# 1.93 Grace round 3: the running Vogel's answer to a local install request (build.sh). Prints "ok" only when the file
+# 1.93 Grace round 3: the running Master's answer to a local install request (build.sh). Prints "ok" only when the file
 # holds a JSON object whose "ok" is the boolean true; anything else (false, a string, a number, no key, no file, not
 # JSON) prints "refused". The caller treats "refused" as the end of its run.
 #   bash tools/local-install-answer.sh <local-result.json>

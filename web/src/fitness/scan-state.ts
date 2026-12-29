@@ -1,4 +1,4 @@
-// PS Fitness, Gym scan (V1.60): the four things a scan goes through, as plain events anything can listen to. The Scan screen
+// Master Fitness, Gym scan (V1.60): the four things a scan goes through, as plain events anything can listen to. The Scan screen
 // (Scan.tsx) says them; the island moments (scanning, found, not found, workout added) hook in here without touching the
 // screen. Pure: no React, no DOM. Tested in tests/fitness-scanstate.test.ts.
 //   idle     nothing is happening (the scan screen is closed, or it is back to the camera)

@@ -1,15 +1,15 @@
-// The Claude widget connector (PS 1.91, local build only: nothing deployed, nothing registered in Claude), the rules on the
+// The Claude widget connector (Master 1.91, local build only: nothing deployed, nothing registered in Claude), the rules on the
 // Mac's side. Pure: no sockets, no Keychain, no windows, so tests/widgetconn-test.sh checks every rule on its own.
 // The tool schema and what each call may do are in the web layer (web core/widgetconn.ts): this side only carries
 // calls to the main page and back, and makes and hashes keys.
 //
 // Two ways in (WidgetConn.swift), both off until switched on in Settings, Claude widget:
-//  - the relay (the phone widget): PS keeps ONE outbound WebSocket to the person's own relay (web
+//  - the relay (the phone widget): Master keeps ONE outbound WebSocket to the person's own relay (web
 //    workers/widget-relay), signed with the bridge key; the relay sends {t:"req", id, auth, body} down it, auth being the
-//    SHA-256 of the connector key (the key itself never reaches the Mac), and PS answers {t:"res", id, status, body}.
+//    SHA-256 of the connector key (the key itself never reaches the Mac), and Master answers {t:"res", id, status, body}.
 //  - this Mac (Claude Desktop and Claude Code): tools/ps-widget-mcp.mjs connects to a Unix socket in a private folder
 //    (Application Support/PS/widget, 0700; the socket 0600; the peer must be this user) and sends one line,
-//    {"key": "psw_...", "body": "<JSON-RPC>"}; PS hashes the key here and answers one line, {"status": n, "body": ...}.
+//    {"key": "psw_...", "body": "<JSON-RPC>"}; Master hashes the key here and answers one line, {"status": n, "body": ...}.
 // Neither touches the task API (TaskApi.swift): not its 127.0.0.1:47836 listener, not its key, not its Keychain item.
 // Nothing here ever logs a body or a key.
 import CryptoKit
@@ -60,7 +60,7 @@ enum WidgetConnCore {
     return URL(string: "https://\(h.lowercased())")
   }
   static func validRoom(_ s: String) -> Bool { isHex(s, 32) }
-  /// The bridge key typed into PS (the same as the Worker's PS_WIDGET_BRIDGE_KEY secret): 32 to 256 visible characters.
+  /// The bridge key typed into Master (the same as the Worker's PS_WIDGET_BRIDGE_KEY secret): 32 to 256 visible characters.
   static func validBridgeKey(_ s: String) -> Bool {
     (32...256).contains(s.utf8.count) && s.unicodeScalars.allSatisfy { $0.value > 0x20 && $0.value < 0x7f }
   }

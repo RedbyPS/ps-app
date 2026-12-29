@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// PS 1.80 the island's grey bar (the developer, 1 Dec 2026): when the Dynamic Island is off (or hidden, or has nothing to show),
+// Master 1.80 the island's grey bar (the developer, 1 Dec 2026): when the Dynamic Island is off (or hidden, or has nothing to show),
 // a small grey bar stays where it was, at least while the Tab list is up ("When you go on the tab overlay, I want the
 // small grey bar to be visible"), and faint all the time with "Always, faint" chosen in Settings. Right click it: Turn
 // on brings the island back (the bar stretches, lights up and pinches into a dot the island is born from, with a sound).
@@ -9,7 +9,7 @@ import SwiftUI
 // and the bar grows out of where it was). The rules are IslandGhostBarCore.swift; the answers are saved by the page
 // (web src/island.ts islandMessage, src/core/islandbar.ts), so every Mac and the phone hear the same.
 //
-// Its window: a small non activating panel (never key, never main, PS never activates), only as big as the bar's click
+// Its window: a small non activating panel (never key, never main, Master never activates), only as big as the bar's click
 // target, ordered out whenever the bar is not wanted, so nothing invisible ever covers the screen (ScreenGuard.swift)
 // and Mission Control sees nothing. Never over 1Password or Signal (gone while either is in front, and its menu never
 // opens then). Not in a self test copy at all. Island.swift only calls in here (update, shapeChanged, protectedChanged,
@@ -240,7 +240,7 @@ final class IslandGhostBar {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: w)
     } else { hideTip() }
   }
-  /// A left click: a small shake and the hint at once (menus are on the right click, as everywhere in PS).
+  /// A left click: a small shake and the hint at once (menus are on the right click, as everywhere in Master).
   private func nudge() {
     guard !busy else { return }
     if calm { showTip(); return }
@@ -400,7 +400,7 @@ final class IslandGhostBar {
     answerWait?.cancel()
     let w = DispatchWorkItem { [weak self] in
       guard let self, self.turningOn || self.turningOff else { return }
-      psLog("PS island bar: no answer from the page, back as it was")
+      masterLog("Master island bar: no answer from the page, back as it was")
       self.turningOn = false; self.turningOff = false
       if self.heldByBar { self.heldByBar = false; Island.shared.hatchHold(false) }
       self.settle()
@@ -434,7 +434,7 @@ final class IslandGhostBar {
 }
 
 extension Island {
-  /// PS 1.80: where the island's grey line is on screen now (bottom left origin), its screen, and whether it is at home,
+  /// Master 1.80: where the island's grey line is on screen now (bottom left origin), its screen, and whether it is at home,
   /// for the grey bar to sit at when the island is off (IslandGhostBar.swift). Nil unless it rests on screen in its own
   /// place (not over a full screen app, not in Edit mode).
   func ghostLine() -> (CGPoint, CGRect, Bool)? {

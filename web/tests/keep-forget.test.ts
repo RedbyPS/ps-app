@@ -1,10 +1,10 @@
-// PS 1.89 keep189 (the developer: Sign out and forget never loses a change): every change not yet on the server when the person
+// Master 1.89 keep189 (the developer: Sign out and forget never loses a change): every change not yet on the server when the person
 // chooses Sign out and forget is kept on this device, sealed, for that account only, and goes up at that same account's
 // next sign in, merged through the per field change times. Gate 2 review (1.88, Astra r5 finding 2) found two ways the
 // 1.88 attempt still lost one: a second open page of the same account sharing the device database (its saved change was
 // erased with the copy), and a save admitted after the kept copy was taken (written while that copy waited on the disk).
 // These checks run those scenarios and the account isolation around them.
-// Two simulated devices, a Mac (the PS build, one or two pages on ONE device database) and a phone (the PS GOS build),
+// Two simulated devices, a Mac (the Master build, one or two pages on ONE device database) and a phone (the Master GOS build),
 // one fictional project. Real vault, real actions and REAL supabase-js; only fetch is fictional (a small PostgREST and
 // GoTrue with the records rules), and IndexedDB is a small in memory store WITH real transaction rules (one at a time in
 // order, a callback's requests join its transaction, the commit comes after the last callback, a held commit holds the
@@ -38,9 +38,9 @@ async function bundle(tree: string, mode: "ps" | "gos") {
   ` }, bundle: true, format: "cjs", platform: "browser", write: false, logLevel: "silent", jsx: "automatic",
     loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
     define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ MODE: mode, DEV: false, BASE_URL: "/client/", VITE_SUPABASE_URL: RED_PROJECT_URL, VITE_SUPABASE_KEY: KEY }),
-      __PS_VERSION__: JSON.stringify({ name: "V1.89", build: "fixture" }),
-      __PS_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(tree + (existsSync(tree + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
-      __PS_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
+      __MASTER_VERSION__: JSON.stringify({ name: "V1.89", build: "fixture" }),
+      __MASTER_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(tree + (existsSync(tree + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
+      __MASTER_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
   });
   return new vm.Script(outputFiles[0].text, { filename: `keep-${mode}.cjs` });
 }
@@ -136,7 +136,7 @@ type Rec = { id: string; workspace_id: null; author_id: string; ct: string; dele
 /** The fictional project: GoTrue sign in, records with the 001/025 rules (author only, server times), the probe. */
 function project(accounts: Account[]) {
   const s = { records: new Map<string, Rec>(), tokens: new Map<string, string>(), tick: 0, refuse: new Set<string>(), down: false,
-    /** PS 1.91 round 3: the role vault_role answers, the inbox's probe stamp, and how the inbox read fails (if it does). */
+    /** Master 1.91 round 3: the role vault_role answers, the inbox's probe stamp, and how the inbox read fails (if it does). */
     role: "owner", inboxTick: 0, inboxFault: null as null | "network" | "login" | "server", probeFault: false,
     /** Closeout (6): sealed inbox items, a hook when the inbox list is read, uploads that fail on the network (a count), and a
      *  record whose read by id fails on the network. */
@@ -145,7 +145,7 @@ function project(accounts: Account[]) {
     log: [] as { path: string; method: string; user: string | null; status: number; ids?: string[] }[] };
   const json = (status: number, body: unknown) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const b64u = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
-  // PS 1.89 syncmerge: the server's clock runs with the devices' (it was an hour ahead and a second a write, which the
+  // Master 1.89 syncmerge: the server's clock runs with the devices' (it was an hour ahead and a second a write, which the
   // change times would read as every device's clock being wrong). One millisecond a write keeps the order.
   const stamp = () => new Date(BASE + clock + ++s.tick).toISOString();
   function fetchFor(net: { onLine: boolean }) {
@@ -194,7 +194,7 @@ function project(accounts: Account[]) {
         const want = inIds(); return out(s.inbox.filter((x) => want.includes(x.id)));
       }
       if (table !== "records") return out([]);
-      // PostgREST: an update with filters (PS 1.89 review 2 High 1, core/vault.ts flush: a copy is replaced only while the
+      // PostgREST: an update with filters (Master 1.89 review 2 High 1, core/vault.ts flush: a copy is replaced only while the
       // server still holds the copy it was merged with). Only rows matching every filter change; the answer lists them.
       if (method === "PATCH") {
         const id = (url.searchParams.get("id") || "").replace(/^eq\./, ""), at = (url.searchParams.get("updated_at") || "").replace(/^eq\./, "");
@@ -569,7 +569,7 @@ await check("the kept changes are written with a strict disk flush, and only one
 });
 
 
-// ---------- PS 1.89 review fix 2 (Astra High 3, Medium 1) ----------
+// ---------- Master 1.89 review fix 2 (Astra High 3, Medium 1) ----------
 const outOnDisk = (d: Device, a: Account) => (disk(d).get(`${a.email}:outbox`) ?? {}) as Record<string, { ct: string }>;
 
 await check("Astra fix2 High 3: a second page closed after saving its offline change; the first page's own save keeps it, and Forget then keeps both", async () => {
@@ -665,14 +665,14 @@ await check("Astra fix2 Medium 1: a Forget whose transaction fails leaves the va
 
 // 1.90 Gate 2 r1 finding 5: several pages can leave distinct sealed copies of one task in the kept changes. The order
 // they were kept in is not when they were made: an edit comes back only when it is newer than every deletion kept with
-// it, and a deletion PS made by itself (or one from an older build) always stands.
+// it, and a deletion Master made by itself (or one from an older build) always stands.
 {
   const MIN = 60_000;
   type Kind = "edit" | "sys" | number;   // a number: a person's deletion made that many minutes past BASE
   const cases: { name: string; order: Kind[]; deleted: boolean; tomb?: number | "sys" }[] = [
     { name: "a 10:30 delete, a 10:20 edit, a 10:10 delete kept last", order: [30, "edit", 10], deleted: true, tomb: 30 },
     { name: "the same copies kept the other way round", order: [10, "edit", 30], deleted: true, tomb: 30 },
-    { name: "a deletion PS made by itself first, a 10:20 edit, a 10:10 delete kept last", order: ["sys", "edit", 10], deleted: true, tomb: "sys" },
+    { name: "a deletion Master made by itself first, a 10:20 edit, a 10:10 delete kept last", order: ["sys", "edit", 10], deleted: true, tomb: "sys" },
     { name: "a 10:15 delete, a 10:20 edit, a 10:10 delete kept last: the edit is newer than both", order: [15, "edit", 10], deleted: false },
     { name: "the same copies kept the other way round: the edit still comes back", order: [10, "edit", 15], deleted: false },
   ];
@@ -714,7 +714,7 @@ await check("Astra fix2 Medium 1: a Forget whose transaction fails leaves the va
   }
 }
 
-// ---------- PS 1.91 Gate 2 r1 (review 4): a guarded background write (the suggestions' recorder, PutOptions.drop) ----------
+// ---------- Master 1.91 Gate 2 r1 (review 4): a guarded background write (the suggestions' recorder, PutOptions.drop) ----------
 {
   const runsRec = (key: string) => ({ t: "runs", v: 1, mo: "2026-03", at: BASE, r: { [key]: { id: "fixtask", n: "Fictional run " + key, s: BASE - 60_000, f: BASE, m: 1, sp: [[BASE - 60_000, BASE]], by: "t", tk: "t", d: "2026-03-02", wd: 1 } }, b: {} });
   const shown = (d: Device, id: string) => d.v.vaultStore.get().docs.get(id)?.data as { r?: Record<string, unknown> } | undefined;
@@ -821,7 +821,7 @@ await check("Astra fix2 Medium 1: a Forget whose transaction fails leaves the va
     stop();
   });
 }
-// ---------- PS 1.91 round 2 review (8): the widget connector follows the vault's own link, not the system's network flag ----------
+// ---------- Master 1.91 round 2 review (8): the widget connector follows the vault's own link, not the system's network flag ----------
 await check("1.91 r2 (8): a failed download or login closes the widget connector while the system still says online; only a confirming download opens it", async () => {
   const p = project([A]);
   const mac = await device("Mac", "ps", p);
@@ -863,7 +863,7 @@ await check("1.91 r2 (8): back online, the connector waits for a confirming down
   mac.kill();
 });
 
-// ---------- PS 1.91 round 3 review (6): no part of a download that failed may confirm the account ----------
+// ---------- Master 1.91 round 3 review (6): no part of a download that failed may confirm the account ----------
 await check("1.91 r3 (6): the account and records come down but the inbox read fails: the connector stays closed until a download with no failure", async () => {
   const p = project([A]);
   p.s.role = "red";   // the developer's account reads the sealed inbox on every download that sees it moved
@@ -897,7 +897,7 @@ await check("1.91 r3 (6): the account and records come down but the inbox read f
   mac.kill();
 });
 
-// ---------- PS 1.91 closeout (6): a read that fails inside an upload the pull awaits reaches that pull ----------
+// ---------- Master 1.91 closeout (6): a read that fails inside an upload the pull awaits reaches that pull ----------
 await check("1.91 closeout (6): the conflict read of an upload inside the inbox step fails on the network: no confirmation, both ways in closed until a later clean pull", async () => {
   const p = project([A]);
   p.s.role = "red";   // the developer's account: the inbox (here a Fireflies item, whose step uploads) is read
@@ -962,7 +962,7 @@ await check("1.91 closeout (6): an upload fails on the network while the pull wa
   mac.kill();
 });
 
-// ---------- PS 1.91 round 3 review (7): a folded duplicate settings record is removed only as the copy that was checked ----------
+// ---------- Master 1.91 round 3 review (7): a folded duplicate settings record is removed only as the copy that was checked ----------
 await check("1.91 r3 (7): another device revokes a key on the duplicate settings record after it was checked: the removal is dropped, the revocation stays", async () => {
   const p = project([A]);
   const a = await device("Mac A", "ps", p), b = await device("Mac B", "ps", p);
@@ -999,7 +999,7 @@ await check("1.91 r3 (7): another device revokes a key on the duplicate settings
   a.kill(); b.kill();
 });
 
-// ---------- PS 1.91 Gate 2 r2 (review 7): a removal of one version only (remove `seen`) ----------
+// ---------- Master 1.91 Gate 2 r2 (review 7): a removal of one version only (remove `seen`) ----------
 {
   const month = (key: string, m: number) => ({ t: "month", v: 1, mo: "2026-03", at: BASE, r: { [key]: { n: "Fictional finish " + key, m, e: 0, at: BASE } } });
   const until = async (f: () => boolean) => { for (let i = 0; i < 400 && !f(); i++) await held(wait(5)); };
@@ -1067,7 +1067,7 @@ await check("1.91 r3 (7): another device revokes a key on the duplicate settings
   });
 }
 
-// ---------- PS 1.91 retest 2 (item 5): the correction mark's save never lets a stale live copy over a newer one ----------
+// ---------- Master 1.91 retest 2 (item 5): the correction mark's save never lets a stale live copy over a newer one ----------
 await check("1.91 retest2 item 5: while the correction mark is saved, another device's newer live record arrives through the real pull; the late span is taken in once and that record's interval survives (here, on the server, after a restart)", async () => {
   const { p, mac, phone, stop } = await pair();
   if (typeof mac.page.recoverTime !== "function") throw new Error("this build has no Time spent recovery");

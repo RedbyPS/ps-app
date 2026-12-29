@@ -1,10 +1,10 @@
-# Porting PS to Windows, Linux or iPhone
+# Porting Master to Windows, Linux or iPhone
 
 A port is a new native shell around the same web app, in its own folder, with its own build and its own tests.
 The web app is reused as is. Everything the Mac shell does natively is rebuilt with the new system's own tools.
 
 Read `architecture.md` first (the bridge especially). The Mac shell in `mac/Sources/` is the reference: when this
-guide and the Mac code disagree, the Mac code shows what PS really does.
+guide and the Mac code disagree, the Mac code shows what Master really does.
 
 ## The shape of a port
 
@@ -54,21 +54,21 @@ windows/            (or linux/, ios/)
 | Mac piece | What it does | Mac files |
 | --- | --- | --- |
 | Web view host | Loads the page from its own scheme (`ps://app/client/`) with a strict Content-Security-Policy; two pages: the main page (holds keys, saves) and the overlay page (the Tab list, holds no keys). | `main.swift`, `Project.swift` |
-| Bridge | Page to shell `window.webkit.messageHandlers.ps.postMessage(json)`; shell to page `window.__ps.apply(msg)`, `window.__psOverlay.load(state)`; every message checked by which page sent it. | `main.swift`, `web/src/ps.ts` |
+| Bridge | Page to shell `window.webkit.messageHandlers.ps.postMessage(json)`; shell to page `window.__ps.apply(msg)`, `window.__psOverlay.load(state)`; every message checked by which page sent it. | `main.swift`, `web/src/master.ts` |
 | Hold Tab overlay | A system wide key watch. Holding Tab shows the overlay over every app; a quick tap is passed on so Tab still moves between fields; custom hold keys and combos; the `/` then `.` chord. Runs on its own thread with a watchdog: if the app hangs, every key passes through. | `main.swift` (`tapCreate`), `OpenKeysCore.swift`, `TabHealthCore.swift` |
 | Overlay window | See-through, above every app, never steals focus from the app behind; clicks outside the drawn parts (`hitRects`) pass through; shrinks to 1x1 when hidden so it never covers the screen invisibly. | `main.swift`, `ScreenGuard.swift`, `ScreenFit.swift` |
-| Protected apps | Spots 1Password and Signal by app id only; the key watch switches off while they are in front; one plain Tab hotkey (and Esc while the list is up) still works there, so PS never sees a key typed in them. | `Protected.swift`, `SafePeek.swift`, `SafePeekCore.swift` |
-| Secure input | When the system hides keys from every app (macOS Secure Input), PS notices and says so instead of silently failing. | `SecureInput.swift`, `SecureInputCore.swift` |
-| Esc always exits | Three independent ways Esc reaches PS so one always works. | `EscAlways.swift` |
+| Protected apps | Spots 1Password and Signal by app id only; the key watch switches off while they are in front; one plain Tab hotkey (and Esc while the list is up) still works there, so Master never sees a key typed in them. | `Protected.swift`, `SafePeek.swift`, `SafePeekCore.swift` |
+| Secure input | When the system hides keys from every app (macOS Secure Input), Master notices and says so instead of silently failing. | `SecureInput.swift`, `SecureInputCore.swift` |
+| Esc always exits | Three independent ways Esc reaches Master so one always works. | `EscAlways.swift` |
 | Dynamic Island | A shape at the top centre showing the task you work on, with a tick; grows for notifications; dims over full screen apps; a grab line hides it for a few seconds; never takes the keyboard. | `Island.swift`, `IslandPlace.swift`, `IslandColumn.swift` |
-| Notifications | PS's own cards (not the system's), from the island or the top right; colours, sounds, Do Not Disturb, private mode. | `Toast.swift`, `Popup.swift`, `DND.swift`, `PrivateCore.swift` |
+| Notifications | Master's own cards (not the system's), from the island or the top right; colours, sounds, Do Not Disturb, private mode. | `Toast.swift`, `Popup.swift`, `DND.swift`, `PrivateCore.swift` |
 | Remember me and lock | Keeps the derived keys (never the passphrase) in the Keychain; unlock with Touch ID. | `Remember.swift`, `KeychainQuiet.swift`, `TouchLock.swift`, `LocalKey.swift` |
 | Updates | Signed manifest, hashes, signature check, atomic swap. A port has no update channel of its own until the owner sets one up. | `UpdateCore.swift`, `Updater.swift` |
 | System features | Screen time, AFK, network monitor, volume mixer, Calendar, Sleep mode, Sentry mode, keep awake, restart helper, Telegram bot, AI task API, Auto approve. Each is optional and has its switch. | see `architecture.md` |
 
 ## The bridge to implement
 
-Give the page the same objects the Mac gives it, so `web/src/ps.ts` works unchanged:
+Give the page the same objects the Mac gives it, so `web/src/master.ts` works unchanged:
 
 1. Before any page script runs, inject a small script that defines
    `window.webkit = { messageHandlers: { ps: { postMessage: (m) => <your native send>(m) } } }`. Do the same for
@@ -95,7 +95,7 @@ Give the page the same objects the Mac gives it, so `web/src/ps.ts` works unchan
 | Overlay window | A borderless top most window with `WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED`, a transparent WebView2 background (`DefaultBackgroundColor` with alpha 0); clicks outside `hitRects` pass through (toggle `WS_EX_TRANSPARENT`, or answer `WM_NCHITTEST` with `HTTRANSPARENT`). Shrink or hide it fully when not shown. |
 | Elevated windows | A normal app's hook gets no keys while an elevated (admin) window is in front: the Windows cousin of Secure Input. Detect it and tell the person, as the Mac does. |
 | Island | A small top centre top most pill window (there is no notch). Full screen detection: `SHQueryUserNotificationState`. |
-| Notifications | PS's own cards as top most no activate windows (same look as the Mac), optionally Windows toast notifications for when PS is in the background. |
+| Notifications | Master's own cards as top most no activate windows (same look as the Mac), optionally Windows toast notifications for when Master is in the background. |
 | Remember me | DPAPI (`ProtectedData`, current user) or Credential Manager (`CredWrite`); Windows Hello (`KeyCredentialManager` or `UserConsentVerifier`) for the Touch ID step. |
 | Screen time, AFK | Foreground app changes (the same `SetWinEventHook`); `GetLastInputInfo` for idle time. |
 | Volume mixer | Per app volume is built in: Core Audio `IAudioSessionManager2` and `ISimpleAudioVolume`. |
@@ -113,15 +113,15 @@ The big question is the desktop: **X11 or Wayland**.
 | Web view host | WebKitGTK (GTK 4) or Tauri/`wry`. WebKitGTK has `window.webkit.messageHandlers` natively (`WebKitUserContentManager`), so the Mac bridge script may not even need a shim. Serve from a custom URI scheme registered as secure, so WebCrypto works. |
 | Hold Tab on X11 | XInput2 raw key events (or XRecord) to watch keys; passing a tap through needs XTest. Works for every app on the X server. |
 | Hold Tab on Wayland | Apps cannot watch global keys by design. Use the `GlobalShortcuts` portal (xdg-desktop-portal), whose Activated and Deactivated signals give press and release for a hold; support depends on the desktop (KDE yes, others vary). Reading `/dev/input` (evdev) works everywhere but needs special rights and sees every key: do not ship that as the default, and if offered, say plainly what it can see. |
-| Protected apps | X11: the active window's `_NET_WM_PID` and its process name. Wayland: apps generally cannot see which app is in front; then the safest rule is that PS's key watch is portal only (it never sees other apps' keys anyway). Write down what your desktop allows. |
+| Protected apps | X11: the active window's `_NET_WM_PID` and its process name. Wayland: apps generally cannot see which app is in front; then the safest rule is that Master's key watch is portal only (it never sees other apps' keys anyway). Write down what your desktop allows. |
 | Overlay and island | X11: an override redirect or dock type window with an input shape for click through. Wayland: the `wlr-layer-shell` protocol (wlroots desktops, KDE) via `gtk4-layer-shell`; GNOME has no layer shell, so say so in the README. |
 | Remember me | The Secret Service API (`libsecret`), unlocked with the person's login keyring. |
-| Notifications | PS's own cards where the desktop allows overlays; otherwise `org.freedesktop.Notifications`. |
+| Notifications | Master's own cards where the desktop allows overlays; otherwise `org.freedesktop.Notifications`. |
 | Mixer, network | PipeWire or PulseAudio per stream volume; `/proc/net` or netlink for connections. |
 
 ## iPhone
 
-There is no system wide key watch or overlay on iPhone, so an iPhone PS is like the Android app, not the Mac one.
+There is no system wide key watch or overlay on iPhone, so an iPhone Master is like the Android app, not the Mac one.
 
 - **Today** iPhone users have the installable web app (`web/todolist-mobile/`, `web/src/mobile/`), signed in by QR
   from a Mac ("Link your iPhone or phone").
@@ -136,7 +136,7 @@ There is no system wide key watch or overlay on iPhone, so an iPhone PS is like 
 - Building needs a Mac with Xcode. A free Apple account can put a build on your own iPhone for a few days at a
   time; anything longer or for other people needs a paid Apple developer account. That is the porter's choice.
 - 1Password and Signal: an iPhone app cannot see other apps, so there is nothing to step aside from, but the rule
-  still means PS never tries to read anything about them.
+  still means Master never tries to read anything about them.
 
 ## Before offering a port as shared
 

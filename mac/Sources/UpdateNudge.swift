@@ -3,13 +3,13 @@ import Foundation
 // The update pop-up's rules (V1.40, the developer 7 Nov 2026: "make sure it actually pops up for him, saying hey, update's
 // available, so you don't have to go into the settings to look for it"). Pure, so tests/update-nudge-test.swift
 // runs it with no app around it; Updater.swift shows the card.
-//  - A new update (a build or web files PS has not offered on this Mac before) pops up by itself once, signed in
+//  - A new update (a build or web files Master has not offered on this Mac before) pops up by itself once, signed in
 //    or not. It names the version and shows the approved notes, with Update now and Later.
 //  - Later: quiet for a day (the gear's dot stays), then it pops up one more time. Later again, and only the
 //    gear's dot is left for that update (no nagging, as the card's Later since V1.33). Update now ends it.
 //  - It waits while Do Not Disturb is on, while 1Password or Signal is in front and while an install runs, and
-//    pops up as soon as that ends. Kept in PS's update folder, so a restart does not show it again.
-//  - PS > Check for Updates is the developer asking: that card always shows and is not counted here.
+//    pops up as soon as that ends. Kept in Master's update folder, so a restart does not show it again.
+//  - Master > Check for Updates is the developer asking: that card always shows and is not counted here.
 struct UpdateNudge: Codable, Equatable {
   var key = ""              // the update it is about ("a2611071200" for a build, "w<built>" for web files)
   var shown = 0             // how often it popped up by itself for `key`
@@ -65,8 +65,8 @@ struct UpdateNudge: Codable, Equatable {
 }
 
 /// After an update, the first launch offers the new setup menu (G Squad, V1.40): "See what's new and set it up".
-/// The Tab list page tells PS its setup menu exists and its generation ({type:"setup:can", gen}, web
-/// src/setuphook.ts); PS offers each generation once on this Mac, and only after an update (a fresh install shows
+/// The Tab list page tells Master its setup menu exists and its generation ({type:"setup:can", gen}, web
+/// src/setuphook.ts); Master offers each generation once on this Mac, and only after an update (a fresh install shows
 /// the menu by itself). Pure, like UpdateNudge.
 struct SetupOffer: Codable, Equatable {
   var offered = 0           // the newest setup generation already offered on this Mac

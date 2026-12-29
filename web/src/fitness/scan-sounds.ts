@@ -1,4 +1,4 @@
-// PS 1.80 Gym scan sounds (src/fitness/Scan.tsx): made of tones on the fly (ui/sfx.ts toneSfx), no sound files. Short and
+// Master 1.80 Gym scan sounds (src/fitness/Scan.tsx): made of tones on the fly (ui/sfx.ts toneSfx), no sound files. Short and
 // soft, so they sit under gym music: a shutter as the label is taken, a bright rising pair when it is found, a low soft
 // note when nothing matches, a small chord when the exercise goes in. Pure data: tests/fitness-scansound.test.ts.
 import type { EditTone } from "../core/editsounds";

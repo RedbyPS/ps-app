@@ -1,4 +1,4 @@
-/* Screen recordings (PS 1.60, pull request 12c): the list in the Soundboard and on the client's page. Falls back to neutral colours
+/* Screen recordings (Master 1.60, pull request 12c): the list in the Soundboard and on the client's page. Falls back to neutral colours
    outside the Soundboard. Only transform and opacity animate, and not with reduced motion. */
 .rc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .rc-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px; border-radius: 14px; background: var(--sb-card, color-mix(in srgb, currentColor 7%, transparent)); border: 1px solid var(--sb-line, color-mix(in srgb, currentColor 14%, transparent)); }

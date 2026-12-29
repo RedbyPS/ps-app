@@ -1,4 +1,4 @@
-// PS 1.90: Force Touch middle click in process. Part 1 is the engine's own click logic tests, ported unchanged
+// Master 1.90: Force Touch middle click in process. Part 1 is the engine's own click logic tests, ported unchanged
 // (~/Projects/middle-click 167969a, Tests/main.swift, types renamed): the click machine, the deaf rule, pauses and the
 // save box sheet rule. Its helper only parts (a fresh copy of itself, the helper's own permission ask, its source
 // layout) are replaced by part 2 (tests/middleclick-inproc-lifecycle.swift). Run: bash tests/middleclick-inproc-test.sh

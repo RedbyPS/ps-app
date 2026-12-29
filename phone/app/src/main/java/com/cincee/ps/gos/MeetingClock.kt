@@ -35,7 +35,7 @@ internal object MeetingClock {
             .put("dndUntil", dndUntil).put("idleLeadMinutes", lead / MINUTE)
             .put("events", JSONArray(events.map { it.json() })).put("quietUntil", quietUntil)
         fun alertsOff(now: Long) = alertMuted && (dndUntil == 0L || now < dndUntil)
-        /** PS 1.88 Lullaby, Gate 2 round 2 (Astra 6): the page keeps the non skipped schedule in the plan through a sleep and
+        /** Master 1.88 Lullaby, Gate 2 round 2 (Astra 6): the page keeps the non skipped schedule in the plan through a sleep and
          *  names its cutoff (the wake time); nothing is delivered before it. 0 when it is past (or not a real sleep). */
         fun quietEdge(now: Long) = quietUntil.takeIf { it > now && it <= now + QUIET_MAX } ?: 0L
         fun soundsOff(now: Long) = !audioEnabled || (soundMuted && (dndUntil == 0L || now < dndUntil))
@@ -107,12 +107,12 @@ internal object MeetingClock {
     fun matchesDismissal(plan: Plan?, dismissal: Dismissal) = plan?.account == dismissal.account &&
         plan.events.any { it.id == dismissal.id && it.start == dismissal.start }
 
-    /** PS 1.90: a deliberate Dismiss (the button, never a swipe, Clear all, a timeout, a tap, Join or Copy link) on the Mac's
+    /** Master 1.90: a deliberate Dismiss (the button, never a swipe, Clear all, a timeout, a tap, Join or Copy link) on the Mac's
      *  linked alarm or on this phone's two minute heads-up is a dismissal of that occurrence on every device. It is not tied
      *  to "Ring on linked phones", the same as the iPhone and browser card's X (coordinator decision D1). */
     fun syncsDismissal(step: Step) = step == Step.RING || step == Step.HEADS_UP
 
-    /** PS 1.90 Gate 2 (finding 8): a deliberate Dismiss, in this order. One that syncs is written to the sealed queue first
+    /** Master 1.90 Gate 2 (finding 8): a deliberate Dismiss, in this order. One that syncs is written to the sealed queue first
      *  (persist); only once it is there are the alerts silenced and the occurrence marked dismissed in the ledger. If it
      *  cannot be written nothing else happens: the heads-up stays up with its Dismiss button to try again, and the ledger
      *  never says dismissed for a dismissal the Mac would not get. True: done. */
@@ -123,7 +123,7 @@ internal object MeetingClock {
         return true
     }
 
-    /** PS 1.90 Gate 2 (finding 8): the stored dismissal queue. read gives the file's text, null when there is no file (an
+    /** Master 1.90 Gate 2 (finding 8): the stored dismissal queue. read gives the file's text, null when there is no file (an
      *  empty queue), and throws when a file is there but cannot be read or opened now. Such a file, or one that does not
      *  parse, is unreadable: null here, never taken for an empty queue, so nothing rewrites or deletes it. */
     fun storedDismissals(read: () -> String?, now: Long): List<Dismissal>? {

@@ -1,4 +1,4 @@
-// The one PS version for the Mac and the phone, with its numerology keyword (ps-version.json,
+// The one Master version for the Mac and the phone, with its numerology keyword (ps-version.json,
 // scripts/ps-keywords.json), and since V1.58 who made each release and whether it is shared.
 //   node scripts/ps-version.mjs        prints {"version","name","keyword","by","shared"} ("by" and "shared" only when known)
 //   node scripts/ps-version.mjs bump [--by <name>] [--private]
@@ -95,7 +95,7 @@ async function claimTool() {
  *  PS_CORE_DIR: a clone of the shared repo to claim from instead (its HEAD is tagged). */
 export async function claimNext(data, { by, shared, remote = process.env.PS_CORE_REMOTE || CORE_REMOTE, dryRun = false, coreDir = process.env.PS_CORE_DIR, log = () => {} } = {}) {
   const tool = await claimTool();
-  const tmp = coreDir ? null : mkdtempSync(join(tmpdir(), "ps-claim-"));
+  const tmp = coreDir ? null : mkdtempSync(join(tmpdir(), "master-claim-"));
   try {
     let commit = "HEAD";
     if (tmp) {

@@ -2,14 +2,14 @@
 // Minecraft mode, start a stopwatch of like power has been out for").
 //
 // How it works:
-// - macOS tells PS when the power source changes (IOPSNotificationCreateRunLoopSource). No polling. The
-//   notification run loop lives on PS's own "PS power" thread and the state lives on its own serial
+// - macOS tells Master when the power source changes (IOPSNotificationCreateRunLoopSource). No polling. The
+//   notification run loop lives on Master's own "Master power" thread and the state lives on its own serial
 //   queue, so nothing here ever runs on, or waits for, the main thread.
 // - Mains goes (the Mac now runs on its battery or a UPS): the start time is kept in UserDefaults
-//   (`power.since`), so the stopwatch carries on through a PS restart, an update and sleep.
+//   (`power.since`), so the stopwatch carries on through a Master restart, an update and sleep.
 // - Mains comes back: the outage (start, end, length) goes into a small local history (`power.history`,
 //   newest first, the last 50). A blip under 10 s (a cable wiggle) is not kept.
-// - PS was closed when mains came back: the next launch sees mains with a start time still stored, so it
+// - Master was closed when mains came back: the next launch sees mains with a start time still stored, so it
 //   keeps that outage with the launch as its end and marks it "approx".
 // - Battery percent and time left are sent when macOS gives them (time left is -1 while it is still
 //   working it out; that is sent as null).
@@ -39,7 +39,7 @@ struct PowerReading: Equatable {
 struct PowerOutage: Codable, Equatable {
   var start: Double
   var end: Double
-  var approx: Bool?            // true: PS was closed when power came back, so `end` is when PS started again
+  var approx: Bool?            // true: Master was closed when power came back, so `end` is when Master started again
   var duration: Double { max(0, end - start) }
 }
 
@@ -176,11 +176,11 @@ final class PowerWatch {
         self.refresh()
         CFRunLoopRun()
       } else {
-        psLog("PS power: no power source notifications")
+        masterLog("Master power: no power source notifications")
         self.refresh()
       }
     }
-    t.name = "PS power"
+    t.name = "Master power"
     t.qualityOfService = .utility
     thread = t
     t.start()
@@ -246,7 +246,7 @@ final class PowerWatch {
     r.append(("pct-update-keeps-start", c.since == t0 + 60 && obj(c)["minutesLeft"] as? Int == 180 && obj(c)["batteryPct"] as? Int == 95))
     r.append(("same-reading-quiet", !c.ingest(batt(95, 180), now: t0 + 601)))
 
-    // PS restarts in the middle of the cut: the start time survives.
+    // Master restarts in the middle of the cut: the start time survives.
     c = PowerCore(store: st)
     r.append(("restart-restores", c.since == t0 + 60))
     c.ingest(batt(90, 160), now: t0 + 900)
@@ -268,7 +268,7 @@ final class PowerWatch {
     c.ingest(mains, now: back + 103)
     r.append(("blip-ignored", c.history.count == 1 && c.since == nil))
 
-    // The cut ends while PS is closed: the next launch keeps it, marked approx.
+    // The cut ends while Master is closed: the next launch keeps it, marked approx.
     c.ingest(batt(99, nil), now: back + 1000)
     c = PowerCore(store: st)
     c.ingest(mains, now: back + 5000)

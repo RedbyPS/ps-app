@@ -3,7 +3,7 @@
 // a Reply button that opens a small reply box right there: the last message, a text box, Send and Cancel. The developer types
 // the words himself. Send asks nothing more, but shows "Sending in 10 s, Undo" first; only when that runs out does the
 // reply leave this page. It goes from the same account and in the same thread the email came in on (Gmail for Gmail,
-// Instantly for Instantly), through the one sender PS already has: the Mac's queue (ps-mac MailSend.swift), which
+// Instantly for Instantly), through the one sender Master already has: the Mac's queue (ps-mac MailSend.swift), which
 // holds the Gmail sign ins and the Instantly key in the Mac's Keychain.
 //  - On the Mac (main window or Tab list) the reply goes straight to that Mac's queue when the account can send there.
 //  - On the phone and the website, and on a Mac that cannot send from that account, the reply is written to the vault
@@ -11,7 +11,7 @@
 //    up, claims it, and hands it to its queue. Two Macs never both send it: a claim, a wait, a fresh read, and only the
 //    Mac whose claim stands sends it; a record handed over once is never handed over again.
 //  - The record says how it went (sent, or not sent and why), so every device shows "Replied" or the problem.
-// PS never sends by itself: a record exists only because the developer pressed Send in the box and let the Undo run out.
+// Master never sends by itself: a record exists only because the developer pressed Send in the box and let the Undo run out.
 // This file is pure (no DOM, no network, no vault): the rules, so they can be tested with a fake sender.
 import { makeJob, sigFor, fillPlaceholders, fillOf, UNDO_SECONDS, type MailReplyPrefs, type ReplyCtx, type ReplyJob, type Via } from "./mailreply.ts";
 
@@ -187,7 +187,7 @@ export function fromQueue(o: ReplyOut, row: { state: string; error?: string } | 
   return null;
 }
 export const markStale = (o: ReplyOut, now: number): ReplyOut =>
-  ({ ...o, state: "failed", doneAt: new Date(now).toISOString(), error: "No Mac sent it within 6 hours (Vogel on a Mac that can send from this account was off). Your words are still in the box." });
+  ({ ...o, state: "failed", doneAt: new Date(now).toISOString(), error: "No Mac sent it within 6 hours (Master on a Mac that can send from this account was off). Your words are still in the box." });
 
 // ---------- what the panel shows ----------
 export type RowStatus = { kind: "sending" | "replied" | "failed"; text: string; error?: string };

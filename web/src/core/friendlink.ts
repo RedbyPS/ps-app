@@ -1,6 +1,6 @@
 // Add friend (V1.44): the link inside the QR code, made and read here. Pure: no DOM, no network.
 //
-// Two kinds, both on the website's address so any phone camera opens PS in the browser:
+// Two kinds, both on the website's address so any phone camera opens Master in the browser:
 //   join  https://cincee.com/client/#add=<invite id>.<secret>
 //         Shown by the squad's admin: showing it IS the admin's yes. The secret is a one time G Squad invite
 //         (squadcrypto.ts squadInviteMaterial): 32 random bytes the hub never sees; it keeps only sha256 of a token
@@ -16,7 +16,7 @@ import { parseSquadInvite } from "./squadcrypto.ts";
 
 /** How long a shown code works (the developer: 24 hours). */
 export const FRIEND_TTL_MS = 24 * 60 * 60_000;
-/** The website PS opens in (the web app). */
+/** The website Master opens in (the web app). */
 export const FRIEND_BASE = "https://cincee.com/client/";
 /** "Get the Mac app" and "Get the phone app" (the Mac landing page and the phone web app). */
 export const GET_MAC_URL = "https://cincee.com/ps-app-mac/";

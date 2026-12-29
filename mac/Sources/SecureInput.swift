@@ -4,11 +4,11 @@ import Darwin
 import IOKit
 
 // Secure Input watch (V1.41, SecureInputCore.swift has the rules and the words). Every 2 s, off the main thread,
-// one cheap Carbon call: is Secure Input on? Only while it is on does PS ask macOS which process holds it (the
+// one cheap Carbon call: is Secure Input on? Only while it is on does Master ask macOS which process holds it (the
 // window server's session and the console user's record, which can name different ones) and whether that is the
-// app in front. Stuck for 6 s: one log line and the "PS is active" card with the fix and Open list. Off again:
+// app in front. Stuck for 6 s: one log line and the "Master is active" card with the fix and Open list. Off again:
 // the card's words go by themselves and the keyboard tap is checked (and switched back on if macOS had turned it
-// off). PS never reads keys or windows here; for 1Password or Signal only Protected's bundle id check runs.
+// off). Master never reads keys or windows here; for 1Password or Signal only Protected's bundle id check runs.
 final class SecureInputWatch {
   static let shared = SecureInputWatch()
   /// Whether any app has Secure Input on right now (one cheap Carbon call, any thread).
@@ -20,12 +20,12 @@ final class SecureInputWatch {
   /// Main thread (V1.44): stuck on in the background for 2 s (true), or not any more (false). SafePeek arms its plain
   /// Tab hotkey meanwhile, so holding Tab opens the list even though the keyboard tap hears nothing.
   var onStuck: ((Bool) -> Void)?
-  /// Main thread: the frontmost holder after the debounce. Never PS or a protected app.
+  /// Main thread: the frontmost holder after the debounce. Never Master or a protected app.
   var onFront: ((Int32?) -> Void)?
-  /// Main thread (PS 1.90): every read while Secure Input is on, and the first read after it goes off, with every
+  /// Main thread (Master 1.90): every read while Secure Input is on, and the first read after it goes off, with every
   /// process macOS names as holding it. SafePeek counts an approved app's episodes and re arms it without the debounce.
   var onRead: (([Int32]) -> Void)?
-  /// Main thread (PS 1.90): the process IDs named at the last read (empty: off, or nobody named).
+  /// Main thread (Master 1.90): the process IDs named at the last read (empty: off, or nobody named).
   private(set) var lastHolderPIDs: [Int32] = []
   /// Main thread: who holds Secure Input as last read (nil: off, or macOS names nobody). 1Password and Signal arrive
   /// here with no name (holders() drops it at the first read).
@@ -64,7 +64,7 @@ final class SecureInputWatch {
     let me = ProcessInfo.processInfo.processIdentifier
     let frontPid = NSWorkspace.shared.frontmostApplication?.processIdentifier
     let s = SecureInputCore.stuck(on: on, holders: hs, frontPid: frontPid)
-    // PS 1.70: held by the app in front (a password box, or one left on like DuckDuckGo's on 19 Nov).
+    // Master 1.70: held by the app in front (a password box, or one left on like DuckDuckGo's on 19 Nov).
     let fh = SecureInputCore.frontHolder(on: on, holders: hs, frontPid: frontPid, me: me, protectedFront: Protected.front)
     holder = s.stuck ? s.holder : (fh ?? hs.first)
     lastHolderPIDs = on ? hs.map(\.pid) : []
@@ -78,17 +78,17 @@ final class SecureInputWatch {
     let show = debounce.step(stuck: s.stuck, now: Date(), after: 6)
     if show {
       let label = SecureInputCore.label(s.holder, me: me, appName: AppName.current)
-      if label != told { psLog(SecureInputCore.logOn(label)); told = label }
+      if label != told { masterLog(SecureInputCore.logOn(label)); told = label }
       set(SecureInputCore.notice(label: label, appName: AppName.current))
     } else if told != nil && !on {
       told = nil
       let tap = onEnded?() ?? "not checked"
-      psLog("PS tab: macOS Secure Input is off again, keys reach PS (tap \(tap))")
+      masterLog("Master tab: macOS Secure Input is off again, keys reach Master (tap \(tap))")
       set(nil)
     } else if told != nil && !s.stuck {
       // Still on, but now held only by the app in front (a password box): not stuck any more.
       told = nil
-      psLog("PS tab: macOS Secure Input now only in the app in front, card cleared")
+      masterLog("Master tab: macOS Secure Input now only in the app in front, card cleared")
       set(nil)
     }
   }

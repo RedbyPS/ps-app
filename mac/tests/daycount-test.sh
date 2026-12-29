@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for the day countdown's island rules (Sources/DayCountdownCore.swift, PS 1.70). Pure values only: no window opens.
+# Unit tests for the day countdown's island rules (Sources/DayCountdownCore.swift, Master 1.70). Pure values only: no window opens.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// PS 1.90 Timeline widgets: Keep on desktop (task_3eef71ca57a6, interface.md 8). A widget the person chose to keep on the desktop
+// Master 1.90 Timeline widgets: Keep on desktop (task_3eef71ca57a6, interface.md 8). A widget the person chose to keep on the desktop
 // shows as a small card while the Tab list is closed (while it is open the map card is the one you see: no double). The page
 // sends the full list on change and every minute ({type:"tlw:desk"}); every word and number is the page's, and the Mac draws no
 // clock of its own. The rules are TimelineReminderCore.swift (tests/timeline-reminder-test.sh).
@@ -181,7 +181,7 @@ final class TimelineDesk {
                                     dragging: dragFrom?.wid == wid, locked: MacState.locked(), sentry: Sentry.shared.engaged,
                                     sleepScreen: SleepScreen.shared.isUp, now: Date().timeIntervalSince1970)
     let d = s.rejoin.step(i, why: why)
-    d.logs.forEach { psLog(TlwCore.deskLog($0)) }
+    d.logs.forEach { masterLog(TlwCore.deskLog($0)) }
     switch d.action {
     case .none, .wait: break
     case .rejoin:
@@ -257,7 +257,7 @@ final class TimelineDesk {
   private func hide(_ wid: String) {
     hiddenHere.insert(wid)
     Island.shared.onAction?("tlw", TlwCore.deskOff(wid, session: session))
-    psLog("PS timeline desk: hidden from desktop")
+    masterLog("Master timeline desk: hidden from desktop")
     refresh()
   }
 }

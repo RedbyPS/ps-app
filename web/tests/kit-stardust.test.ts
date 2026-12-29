@@ -1,4 +1,4 @@
-// PS 1.90 Nebula bundle: the personal project kit (supabase/ps-core.json, packed into the Mac app by scripts/ps-kit.mjs)
+// Master 1.90 Nebula bundle: the personal project kit (supabase/ps-core.json, packed into the Mac app by scripts/ps-kit.mjs)
 // is exactly the 1.89 Stardust kit (6925365c). A Mac linked to its own Supabase project applies a changed kit by itself
 // after launch (ps-mac Sources/ProjectSetup.swift), which would be a server change for other people's projects; the
 // bundle does not carry one (v190 release/gate1-status.md, decision 2). Remove or update this check only with the developer's yes

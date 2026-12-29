@@ -1,21 +1,21 @@
 // Staying signed in across an app update, and rolling back a build that does not start.
-// Why: PS is signed without an Apple team, so macOS ties each Keychain item to the exact build that
+// Why: Master is signed without an Apple team, so macOS ties each Keychain item to the exact build that
 // made it (a "cdhash" partition); a new build cannot read the old item without a password prompt,
 // and the developer had to sign in after every native rebuild (Remember.swift). Nothing about that is
 // weakened here. Instead the OLD build, which can read its own item, hands the saved sign in to the
 // NEW build directly, process to process:
-//  1. The old PS reads its item, starts a small helper (its own signed binary, --ps-update-helper)
+//  1. The old Master reads its item, starts a small helper (its own signed binary, --ps-update-helper)
 //     and passes the item to it through a pipe, then quits normally.
-//  2. The helper opens a private socket (a 0700 folder), starts the new PS and checks the code
+//  2. The helper opens a private socket (a 0700 folder), starts the new Master and checks the code
 //     signature of whoever connects (macOS's audit token: the developer's certificate, id com.cincee.ps, the
-//     installed PS.app). The new PS checks the helper the same way. Only then is the item sent,
-//     and the new PS saves it as its own Keychain item. It never touches disk in between.
-//  3. Health, separate from the hand over: the new PS is healthy once its page has loaded and its
+//     installed PS.app). The new Master checks the helper the same way. Only then is the item sent,
+//     and the new Master saves it as its own Keychain item. It never touches disk in between.
+//  3. Health, separate from the hand over: the new Master is healthy once its page has loaded and its
 //     keyboard tap is up (it writes "healthy" in the journal and says "ok" on the socket). If it
 //     quits, crashes or never gets there in its first 90 seconds, the helper swaps the previous
 //     build back into place and starts it (roll back). A sign in that does not arrive never does.
-// The new PS takes the hand over on its own thread while it finishes launching (27 Oct 2026 bug: a
-// real launch only reports back to the helper once the new PS has finished launching, so a new PS
+// The new Master takes the hand over on its own thread while it finishes launching (27 Oct 2026 bug: a
+// real launch only reports back to the helper once the new Master has finished launching, so a new Master
 // that waited for the helper first gave up after 3 s, and the helper then refused the dead call).
 // Test copies use fictional data only and never read or write the Keychain.
 import AppKit
@@ -27,7 +27,7 @@ enum UpdateHandoff {
 
   // MARK: checking the other end of the socket
 
-  /// The process on the other end: signed with the developer's certificate as PS (and, when `path` is
+  /// The process on the other end: signed with the developer's certificate as Master (and, when `path` is
   /// given, running from that app). Returns nil when good, else why not.
   static func peerProblem(_ fd: Int32, path: String?) -> String? {
     var token = audit_token_t()
@@ -36,9 +36,9 @@ enum UpdateHandoff {
     let data = withUnsafeBytes(of: &token) { Data($0) }
     var code: SecCode?, req: SecRequirement?
     guard SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributeAudit: data] as CFDictionary, [], &code) == errSecSuccess, let code else { return "peer code unknown" }
-    guard SecRequirementCreateWithString(PS_REQUIREMENT as CFString, [], &req) == errSecSuccess, let req else { return "bad requirement" }
-    guard SecCodeCheckValidity(code, [], req) == errSecSuccess else { return "peer is not PS signed by PS Local Signing" }
-    // Hardened runtime too (build.sh signs with it): without it anyone could start a genuine PS with
+    guard SecRequirementCreateWithString(MASTER_REQUIREMENT as CFString, [], &req) == errSecSuccess, let req else { return "bad requirement" }
+    guard SecCodeCheckValidity(code, [], req) == errSecSuccess else { return "peer is not Master signed by PS Local Signing" }
+    // Hardened runtime too (build.sh signs with it): without it anyone could start a genuine Master with
     // injected code (DYLD_INSERT_LIBRARIES) and pass the check above.
     var info: CFDictionary?
     let flags = SecCodeCopySigningInformation(unsafeBitCast(code, to: SecStaticCode.self), SecCSFlags(rawValue: kSecCSSigningInformation | kSecCSDynamicInformation), &info) == errSecSuccess
@@ -105,7 +105,7 @@ enum UpdateHandoff {
   private static let group = DispatchGroup()
   private static var started = false
 
-  /// Starts the hand over on its own thread and returns at once, so PS finishes launching meanwhile.
+  /// Starts the hand over on its own thread and returns at once, so Master finishes launching meanwhile.
   static func start(_ j: UpdateJournal) {
     started = true; group.enter()
     Thread.detachNewThread { receive(j); group.leave() }
@@ -116,7 +116,7 @@ enum UpdateHandoff {
   static func waitDone(_ timeout: Double) { if started { _ = group.wait(timeout: .now() + timeout) } }
 
   /// Connects to the helper, checks it, takes the saved sign in and keeps it as this build's own.
-  /// Keeps trying for up to 25 seconds: a helper only takes the call once macOS has told it this PS
+  /// Keeps trying for up to 25 seconds: a helper only takes the call once macOS has told it this Master
   /// has finished launching, and an older helper refuses a call it took too late and waits for the next.
   static func receive(_ j: UpdateJournal) {
     let begin = Date(), until = begin.addingTimeInterval(25)
@@ -127,7 +127,7 @@ enum UpdateHandoff {
       if last.hasPrefix("no helper") && Date().timeIntervalSince(begin) > 5 { break }
       usleep(250_000)
     }
-    psLog("PS update: no sign in hand over (\(last)); PS runs normally")
+    masterLog("Master update: no sign in hand over (\(last)); Master runs normally")
   }
 
   /// One call to the helper; the connected socket once the helper sent the sign in.
@@ -137,7 +137,7 @@ enum UpdateHandoff {
     let ok = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: Darwin.sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } } == 0
     guard ok else { why = "no helper (\(String(cString: strerror(errno))))"; close(fd); return nil }
     if let w = peerProblem(fd, path: nil) { why = "helper refused: \(w)"; close(fd); return nil }
-    _ = writeLine(fd, #"{"hello":\#(PSVersion.mine)}"#)
+    _ = writeLine(fd, #"{"hello":\#(MasterVersion.mine)}"#)
     guard readable(fd, until: until) else { why = "the helper sent nothing"; close(fd); return nil }
     return fd
   }
@@ -156,33 +156,33 @@ enum UpdateHandoff {
 
   private static func finish(_ fd: Int32, _ j: UpdateJournal) {
     guard let line = readLine(fd, timeout: 3), let o = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else {
-      psLog("PS update: the helper sent nothing readable"); close(fd); return
+      masterLog("Master update: the helper sent nothing readable"); close(fd); return
     }
     let remember = (o["remember"] as? String).flatMap { Data(base64Encoded: $0) }
-    let locked = (o["locked"] as? String).flatMap { Data(base64Encoded: $0) }    // a PS locked with Touch ID stays locked
+    let locked = (o["locked"] as? String).flatMap { Data(base64Encoded: $0) }    // a Master locked with Touch ID stays locked
     let netmon = (o["netmon"] as? String).flatMap { Data(base64Encoded: $0) }
     let second = o["second"] as? [String: String] ?? [:]   // Second Computer's key, id and pairing (2 Nov 2026)
-    let mail = o["mail"] as? [String: String] ?? [:]       // Reply from PS: Gmail and Instantly sign ins, replies waiting (V1.44)
+    let mail = o["mail"] as? [String: String] ?? [:]       // Reply from Master: Gmail and Instantly sign ins, replies waiting (V1.44)
     let tgbot = o["tgbot"] as? String                      // Add Telegram Bot: the bot key (V1.47)
     let taskapi = o["taskapi"] as? String                  // AI task API: its key
-    let assist = o["assist"] as? [String: String]          // Settings assistant: the Claude and OpenAI keys (PS 1.65)
+    let assist = o["assist"] as? [String: String]          // the Claude and OpenAI keys (Master 1.65)
     var tgSaved = false
-    let proton = o["proton"] as? String                    // Proton Mail through Bridge: the link (PS 1.65)
+    let proton = o["proton"] as? String                    // Proton Mail through Bridge: the link (Master 1.65)
     var mailSaved = 0
     var secondSaved = 0
     if UpdatePaths.test {
       // Fictional data only: written to the test folder, never to the Keychain.
       secondSaved = SecondHandoff.save(second, into: SecondFileStore(dir: env["PS_SELFTEST"]! + "/child-second-keys"))
-      let rec: [String: Any] = ["build": PSVersion.mine, "remember": remember?.base64EncodedString() ?? NSNull(), "locked": locked?.base64EncodedString() ?? NSNull(), "netmon": netmon?.base64EncodedString() ?? NSNull(),
+      let rec: [String: Any] = ["build": MasterVersion.mine, "remember": remember?.base64EncodedString() ?? NSNull(), "locked": locked?.base64EncodedString() ?? NSNull(), "netmon": netmon?.base64EncodedString() ?? NSNull(),
                                 "second": second, "secondSaved": secondSaved]
       if let d = try? JSONSerialization.data(withJSONObject: rec) { try? d.write(to: URL(fileURLWithPath: env["PS_SELFTEST"]!).appendingPathComponent("child-received.json")) }
     } else {
       if let remember { Remember.save(remember) } else if let locked { TouchLock.saveLocked(locked) }
       if let netmon, netmon.count == 32 { saveNetKey(netmon) }
-      // Second Computer is the developer's alone: on anyone else's PS its items are never written, even when an older build
+      // Second Computer is the developer's alone: on anyone else's Master its items are never written, even when an older build
       // (V1.41 and before ran it for everyone) hands some over. They stay exactly where they are, never read.
       if !second.isEmpty && SecondKeychain.mayTouch { secondSaved = SecondHandoff.save(second, into: SecondKeychain()) }
-      else if !second.isEmpty { psLog("PS update: Second Computer items not taken over (not the primary account's PS)") }
+      else if !second.isEmpty { masterLog("Master update: Second Computer items not taken over (not the primary account's Master)") }
       // The linked Supabase project's access token, when one is kept (ProjectSetup.swift, 5 Nov 2026).
       if let t = o["sbtoken"] as? String, SupabaseAPI.validToken(t) { SupabaseToken.save(t) }
       // Local first (LocalKey.swift, V1.44): the local vault's key, saved as this build's own copy (the old one stays).
@@ -190,13 +190,13 @@ enum UpdateHandoff {
       mailSaved = MailSend.handoffSave(mail)
       tgSaved = TelegramBot.handoffSave(tgbot)
       ProtonBridge.handoffSave(proton)
-      if TaskApi.handoffSave(taskapi) { psLog("PS update: AI task API key handed over") }
-      if WidgetConn.handoffSave(o["widgetrelay"] as? String) { psLog("PS update: Claude widget relay key handed over") }
+      if TaskApi.handoffSave(taskapi) { masterLog("Master update: AI task API key handed over") }
+      if WidgetConn.handoffSave(o["widgetrelay"] as? String) { masterLog("Master update: Claude widget relay key handed over") }
       AssistService.handoffSave(assist)
-      if let c = o["srcloud"] as? [String: String] { ScreenRecCloud.handoffSave(c) }   // screen recorder cloud: logins and the sealing key (PS 1.60)
+      if let c = o["srcloud"] as? [String: String] { ScreenRecCloud.handoffSave(c) }   // screen recorder cloud: logins and the sealing key (Master 1.60)
     }
     _ = writeLine(fd, #"{"saved":true}"#)
-    psLog("PS update: sign in handed over from build \(j.from) (remember=\(remember == nil ? 0 : 1) locked=\(locked == nil ? 0 : 1) netmon=\(netmon == nil ? 0 : 1) second=\(secondSaved)/\(second.count) mail=\(mailSaved)/\(mail.count) tgbot=\(tgSaved ? 1 : 0) localkey=\(o["localkey"] == nil ? 0 : 1))")
+    masterLog("Master update: sign in handed over from build \(j.from) (remember=\(remember == nil ? 0 : 1) locked=\(locked == nil ? 0 : 1) netmon=\(netmon == nil ? 0 : 1) second=\(secondSaved)/\(second.count) mail=\(mailSaved)/\(mail.count) tgbot=\(tgSaved ? 1 : 0) localkey=\(o["localkey"] == nil ? 0 : 1))")
     conn = fd
   }
 
@@ -218,7 +218,7 @@ enum UpdateHandoff {
       q[kSecValueData as String] = data
       q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
       q[kSecAttrSynchronizable as String] = false
-      q[kSecAttrLabel as String] = "PS network history key (this Mac only)"
+      q[kSecAttrLabel as String] = "Master network history key (this Mac only)"
       SecItemAdd(q as CFDictionary, nil)
     }
   }
@@ -233,18 +233,18 @@ enum UpdateHandoff {
       else if let l = TouchLock.readLocked() { o["locked"] = l.base64EncodedString() }   // locked: the new build stays locked
       if let k = NetKey.load() { o["netmon"] = k.withUnsafeBytes { Data($0) }.base64EncodedString() }
       // Second Computer's key, id and pairing (never re-paired): the developer only, like Second Computer itself. Anyone else's
-      // PS never reads them (SecondKeychain.mayTouch), so no Keychain question can come from here.
+      // Master never reads them (SecondKeychain.mayTouch), so no Keychain question can come from here.
       let second = SecondKeychain.mayTouch ? SecondHandoff.collect(SecondKeychain()) : [:]
       if !second.isEmpty { o["second"] = second }
       if let t = SupabaseToken.read() { o["sbtoken"] = t }   // a linked project's token: later releases can still update it
       if let k = LocalKey.collect() { o["localkey"] = k }      // local first: the key to the data on this Mac, so no Allow after updating
-      let mail = MailSend.handoffCollect()   // Reply from PS: sign ins and the queue, so a scheduled reply survives the update
+      let mail = MailSend.handoffCollect()   // Reply from Master: sign ins and the queue, so a scheduled reply survives the update
       if !mail.isEmpty { o["mail"] = mail }
       if let t = TelegramBot.handoffCollect() { o["tgbot"] = t }   // Add Telegram Bot: the bot key, so it keeps reading after the update
       if let p = ProtonBridge.handoffCollect() { o["proton"] = p }   // Proton Mail through Bridge: the link, so it keeps reading after the update
       if let k = TaskApi.handoffCollect() { o["taskapi"] = k }   // AI task API: the key, so AI tools keep working after the update
       if let k = WidgetConn.handoffCollect() { o["widgetrelay"] = k }   // Claude widget connector: the relay key, so the widget keeps working after the update
-      if let a = AssistService.handoffCollect() { o["assist"] = a }   // Settings assistant: the API keys, so they survive the update
+      if let a = AssistService.handoffCollect() { o["assist"] = a }   // the Claude or Codex API keys, so they survive the update
       let src = ScreenRecCloud.handoffCollect()   // screen recorder cloud: logins and the sealing key, so sealed recordings still open after the update
       if !src.isEmpty { o["srcloud"] = src }
     }
@@ -252,10 +252,10 @@ enum UpdateHandoff {
   }
 }
 
-// MARK: - The helper (the old build's own binary, after the old PS quit)
+// MARK: - The helper (the old build's own binary, after the old Master quit)
 
 enum UpdateHelper {
-  static func log(_ s: String) { psLog("PS update helper: \(s)") }
+  static func log(_ s: String) { masterLog("Master update helper: \(s)") }
 
   /// `--ps-update-helper <journal> <old pid>`, the sign in on stdin. Never returns.
   static func run(_ args: [String]) -> Never {
@@ -264,14 +264,14 @@ enum UpdateHelper {
     let journalURL = URL(fileURLWithPath: args[i + 1])
     let keys = FileHandle.standardInput.readDataToEndOfFile()
     log("started for build \(j.from) to \(j.to)")
-    // 1. The old PS quits first (two copies must never run at once).
-    //    (Only a real pid that still runs a PS build is ever signalled: SafeSignal.swift.)
+    // 1. The old Master quits first (two copies must never run at once).
+    //    (Only a real pid that still runs a Master build is ever signalled: SafeSignal.swift.)
     let until = Date().addingTimeInterval(15)
     let oldExe = [j.previous, j.target].map { $0 + "/Contents/MacOS/PS" }
     while SafeSignal.exists(oldPid) && Date() < until { usleep(50_000) }
     if SafeSignal.exists(oldPid) {
-      log("old PS still running, asking it to quit")
-      if SafeSignal.signal(oldPid, SIGTERM, expected: oldExe, why: "old PS did not quit for the update") { usleep(1_500_000) }
+      log("old Master still running, asking it to quit")
+      if SafeSignal.signal(oldPid, SIGTERM, expected: oldExe, why: "old Master did not quit for the update") { usleep(1_500_000) }
     }
     // 2. The private socket.
     let dir = (j.socket as NSString).deletingLastPathComponent
@@ -283,7 +283,7 @@ enum UpdateHelper {
           listen(srv, 4) == 0 else { log("no socket: \(String(cString: strerror(errno)))"); rollBack(&j, journalURL, pid: nil, why: "no socket") }
     chmod(j.socket, 0o600)
     defer { unlink(j.socket) }
-    // 3. Start the new build. A real launch only reports back once the new PS has finished
+    // 3. Start the new build. A real launch only reports back once the new Master has finished
     //    launching, so it runs beside the calls below, never before them (the 27 Oct 2026 bug).
     //    PS_SELFTEST_SYNCLAUNCH=1 starts it first instead, like the helper of build 2610270059.
     //    Its process id comes from macOS's launch report or, often sooner, from its call on the
@@ -364,8 +364,8 @@ enum UpdateHelper {
     return SafeSignal.exists(pid)
   }
 
-  /// Starts the installed PS: as a real app for the developer; a test copy instead runs it as a hidden
-  /// child that only does the hand over (never a second full PS, never a window).
+  /// Starts the installed Master: as a real app for the developer; a test copy instead runs it as a hidden
+  /// child that only does the hand over (never a second full Master, never a window).
   /// Starts a build. `ok`: macOS started it; `pid`: its process id when known (nil, never -1 or 0,
   /// when macOS reports none yet: the socket call usually tells it sooner).
   static func launch(_ j: UpdateJournal, role: String) -> (ok: Bool, pid: Int32?) {
@@ -383,7 +383,7 @@ enum UpdateHelper {
       try? FileManager.default.removeItem(at: checkin)
       guard (try? p.run()) != nil, SafeSignal.usable(p.processIdentifier) else { return (false, nil) }
       lock.lock(); children.insert(p.processIdentifier); lock.unlock()
-      // Like a real launch: report back only once the new PS has finished launching.
+      // Like a real launch: report back only once the new Master has finished launching.
       if role == "new" && e["PS_SELFTEST_SYNCLAUNCH"] == "1" {
         let until = Date().addingTimeInterval(20)
         while p.isRunning && Date() < until && !FileManager.default.fileExists(atPath: checkin.path) { usleep(50_000) }
@@ -394,7 +394,7 @@ enum UpdateHelper {
     c.arguments = role == "new" ? ["--ps-updated"] : ["--ps-rolled-back"]
     c.createsNewApplicationInstance = true
     if j.test {
-      // PS_SELFTEST_LSLAUNCH=1: a test child started the way the developer's PS is (macOS reports it once it
+      // PS_SELFTEST_LSLAUNCH=1: a test child started the way the developer's Master is (macOS reports it once it
       // has finished launching), never shown, never in front.
       var e = ProcessInfo.processInfo.environment
       e["PS_SELFTEST_CHILD"] = "1"; e["PS_SELFTEST_CHILD_ROLE"] = role
@@ -424,20 +424,20 @@ enum UpdateHelper {
   /// The previous build goes back into place and starts; the one that failed is kept aside.
   static func rollBack(_ j: inout UpdateJournal, _ url: URL, pid: Int32?, why: String) -> Never {
     log("rolling back: \(why)")
-    stopNewBuild(j, known: pid)                // first: two PS must never run at once
+    stopNewBuild(j, known: pid)                // first: two Master must never run at once
     restore(&j, url, why: why)
     _ = launch(j, role: "restored")
     exit(1)
   }
   /// Stops every copy of the new build and waits until they are gone: the one we know, the one macOS
-  /// may still be reporting (waited for), and (for the developer) any PS running from Applications or the
+  /// may still be reporting (waited for), and (for the developer) any Master running from Applications or the
   /// update folders. Test copies elsewhere on the Mac are never touched.
   static func stopNewBuild(_ j: UpdateJournal, known: Int32?) {
     let reportBy = Date().addingTimeInterval(10)
     while Date() < reportBy { lock.lock(); let done = launchDone; lock.unlock(); if done { break }; usleep(100_000) }
     // Only the new build itself: a pid above 1, not this helper, running exactly the new build's
     // executable (the installed PS.app, before the old one goes back), checked right before each
-    // signal (SafeSignal). Candidates: the pids we were told, plus any PS app macOS lists.
+    // signal (SafeSignal). Candidates: the pids we were told, plus any Master app macOS lists.
     let exe = j.target + "/Contents/MacOS/PS"
     lock.lock()
     var pids = Set([known, launchedPid, calledPid].compactMap { $0 }).union(children)
@@ -480,13 +480,13 @@ enum UpdateBoot {
     if args.contains("--ps-update-helper") { UpdateHelper.run(args) }
     let env = ProcessInfo.processInfo.environment
     if UpdatePaths.test && env["PS_SELFTEST_CHILD"] == "1" { testChild(env) }
-    // One PS at a time (27 Oct 2026: a roll back left two running, two keyboard taps). A second
-    // PS quits here, before any window, keyboard tap or hand over. The installer screen is exempt.
+    // One Master at a time (27 Oct 2026: a roll back left two running, two keyboard taps). A second
+    // Master quits here, before any window, keyboard tap or hand over. The installer screen is exempt.
     // Renamed in Settings (AppRename.swift, V1.36): the copy that renamed itself is still quitting, so wait for it.
     if !UpdatePaths.test && !Installer.shouldRun() && !SingleInstance.take(wait: args.contains("--ps-renamed") ? 15 : 0) {
-      psLog("PS: another PS is already running; this one quits (pid \(getpid()))"); exit(0)
+      masterLog("Master: another Master is already running; this one quits (pid \(getpid()))"); exit(0)
     }
-    guard var j = UpdateJournal.read(), j.phase == "swapped", j.to == PSVersion.mine,
+    guard var j = UpdateJournal.read(), j.phase == "swapped", j.to == MasterVersion.mine,
           URL(fileURLWithPath: j.target).standardizedFileURL.path == Bundle.main.bundleURL.standardizedFileURL.path else { return }
     j.attempts += 1; _ = try? j.write()
     if j.attempts > 3 {
@@ -507,12 +507,12 @@ enum UpdateBoot {
   static func testChild(_ env: [String: String]) -> Never {
     let role = env["PS_SELFTEST_CHILD_ROLE"] ?? "?"
     let dir = URL(fileURLWithPath: env["PS_SELFTEST"]!)
-    print("CHILD: \(role) build \(PSVersion.mine) from \(Bundle.main.bundlePath)")
+    print("CHILD: \(role) build \(MasterVersion.mine) from \(Bundle.main.bundlePath)")
     if role == "renamed" { try? Data(Bundle.main.bundlePath.utf8).write(to: dir.appendingPathComponent("child-renamed-path.txt")) }   // AppRename.swift
     if role == "new" && env["PS_SELFTEST_CHILD_FAIL"] == "1" { print("CHILD: failing on purpose"); exit(9) }
-    // One PS at a time, as for the developer (the lock lives in the test folder).
+    // One Master at a time, as for the developer (the lock lives in the test folder).
     if !SingleInstance.take() {
-      print("CHILD: \(role) refused, another PS holds the lock")
+      print("CHILD: \(role) refused, another Master holds the lock")
       try? Data().write(to: dir.appendingPathComponent("child-\(role)-refused")); exit(0)
     }
     let ls = env["PS_SELFTEST_LSLAUNCH"] == "1"
@@ -523,7 +523,7 @@ enum UpdateBoot {
     }
     if role == "new" && env["PS_SELFTEST_CHILD_HANG"] == "1" {
       // Starts but never gets healthy: the helper must stop it before the old build comes back.
-      try? Data("\(PSVersion.mine)".utf8).write(to: dir.appendingPathComponent("child-new.txt"))
+      try? Data("\(MasterVersion.mine)".utf8).write(to: dir.appendingPathComponent("child-new.txt"))
       try? Data("\(getpid())".utf8).write(to: dir.appendingPathComponent("child-new.pid"))
       checkIn(); sleep(60); exit(0)
     }
@@ -534,7 +534,7 @@ enum UpdateBoot {
         try? Data().write(to: dir.appendingPathComponent("child-two-at-once"))
       }
     }
-    if role == "new", var j = UpdateJournal.read(), j.phase == "swapped", j.to == PSVersion.mine {
+    if role == "new", var j = UpdateJournal.read(), j.phase == "swapped", j.to == MasterVersion.mine {
       j.attempts += 1; _ = try? j.write()
       // PS_SELFTEST_CHILD_NOHANDOVER=1: a healthy build that never takes the hand over.
       let handover = env["PS_SELFTEST_CHILD_NOHANDOVER"] != "1"
@@ -544,27 +544,27 @@ enum UpdateBoot {
       // (PS_SELFTEST_CHECKIN_DELAY): the hand over is often done before macOS reports the launch.
       if let d = Double(env["PS_SELFTEST_CHECKIN_DELAY"] ?? "") { usleep(useconds_t(d * 1_000_000)) }
       checkIn()
-      try? Data("\(PSVersion.mine)".utf8).write(to: dir.appendingPathComponent("child-new.txt"))
+      try? Data("\(MasterVersion.mine)".utf8).write(to: dir.appendingPathComponent("child-new.txt"))
       if !handover { sleep(2) }
-      Updater.markHealthy(PSVersion.mine)
+      Updater.markHealthy(MasterVersion.mine)
       UpdateHandoff.reportHealthy()
       if !handover { sleep(2) }
     }
-    try? Data("\(PSVersion.mine)".utf8).write(to: dir.appendingPathComponent("child-\(role).txt"))
+    try? Data("\(MasterVersion.mine)".utf8).write(to: dir.appendingPathComponent("child-\(role).txt"))
     exit(0)
   }
 }
 
-// MARK: - One PS at a time
+// MARK: - One Master at a time
 
 enum SingleInstance {
   private static var fd: Int32 = -1
-  /// Takes the PS lock (a file lock, freed by macOS the moment PS exits). False: another PS has it.
+  /// Takes the Master lock (a file lock, freed by macOS the moment Master exits). False: another Master has it.
   /// `wait`: seconds to keep trying (only at launch, before any window: the renamed copy waits for the old one).
   static func take(wait: Double = 0) -> Bool {
     try? FileManager.default.createDirectory(at: UpdatePaths.support, withIntermediateDirectories: true)
     let f = open(UpdatePaths.support.appendingPathComponent("ps.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
-    guard f >= 0 else { return true }                    // cannot tell: never stop PS for that
+    guard f >= 0 else { return true }                    // cannot tell: never stop Master for that
     let until = Date().addingTimeInterval(wait)
     while flock(f, LOCK_EX | LOCK_NB) != 0 {
       if Date() >= until { close(f); return false }

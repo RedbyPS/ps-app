@@ -1,7 +1,7 @@
 // Edit mode for the Tab list (G Squad release, the developer 7 Nov 2026): "move stuff around the screen so that it's not
 // just static... and also remove stuff... and maybe bring some stuff back". Pure functions only, so
 // tests/tablayout.test.ts can check them: the record, where a moved panel sits on any screen size, the snapping,
-// hiding and bringing back, and the op the PS Tab list sends to the main page.
+// hiding and bringing back, and the op the Master Tab list sends to the main page.
 //
 // Storage: ONE small encrypted vault record per account (kind "tablayout", owner private, vault key), never inside
 // the big settings record, so a move uploads a few hundred bytes and nothing else, and only when something changed.
@@ -18,8 +18,8 @@ export type SlotPos = { x: number; y: number; w: number; h: number };
  *  "g:<feed>": another Google calendar the developer linked to this panel; "m:<account>": one account of the Mac's Calendar).
  *  of: a button dragged out of a panel (the Meetings panel's three) remembers the panel it came from.
  *  open (V1.57): a Time zones panel kept open by a click (unset: it opens on hover only), each copy on its own. */
-export type InstCfg = { cal?: string; of?: string; open?: boolean; /** PS 1.68: how many people the Squad Priority 1 panel shows (1 to 12) */ rows?: number;
-  /** PS 1.80 (core/travel.ts): where the Travel mode button was put on 1.80's first look, "row" (bottom left) or "card"
+export type InstCfg = { cal?: string; of?: string; open?: boolean; /** Master 1.68: how many people the Squad Priority 1 panel shows (1 to 12) */ rows?: number;
+  /** Master 1.80 (core/travel.ts): where the Travel mode button was put on 1.80's first look, "row" (bottom left) or "card"
    *  (the person's layout was moved, so the 1.80 card asks them to drag it to its place). */
   place?: "row" | "card" };
 /** V1.55 adds, all optional so a record from before reads exactly as it did (core/tablayout.ts migration note):
@@ -44,20 +44,20 @@ export const MAX_EXTRA = 120;
  *  off: switched off in this build (core/features.ts), so never offered in the tray.
  *  keep: never removable (the gear opens Settings). red: the developer's own (other accounts never see it, so never in their tray). */
 export type SlotInfo = { id: string; label: string; keep?: boolean; red?: boolean; mail?: boolean; off?: boolean; inner?: string; ps?: boolean; wide?: boolean;
-  /** PS 1.65 (G Squad pieces): off the page until the person adds one from the Add panel gallery. The original is never drawn, only copies. */
+  /** Master 1.65 (G Squad pieces): off the page until the person adds one from the Add panel gallery. The original is never drawn, only copies. */
   optIn?: boolean;
-  /** PS 1.70 (the developer, 19 Nov 2026: "simplify it, kind of like Apple does"): the original lives in the top right menu
+  /** Master 1.70 (the developer, 19 Nov 2026: "simplify it, kind of like Apple does"): the original lives in the top right menu
    *  (views/TopMenu.tsx), drawn on every page but never on the page itself. A copy from the Add panel gallery is a button
    *  on the page, in the top right row. */
   menu?: boolean;
-  /** PS 1.70: its copies are drawn where its original sits (TaskMap.tsx InlineCopies), not at the end of the column. */
+  /** Master 1.70: its copies are drawn where its original sits (TaskMap.tsx InlineCopies), not at the end of the column. */
   inPlace?: boolean;
-  /** PS 1.87: the piece of a productivity feature (core/productivity.ts PRODUCTIVITY_PIECES). It exists (gallery, pages,
+  /** Master 1.87: the piece of a productivity feature (core/productivity.ts PRODUCTIVITY_PIECES). It exists (gallery, pages,
    *  tray) only while that feature is On here (setPiecesOn); a copy added earlier stays in the record either way. */
   feature?: boolean };
 export const SLOTS: readonly SlotInfo[] = [
   { id: "clocks", label: "Time zones" },
-  // V1.58: between Time zones and Sentry mode (views/Pomodoro.tsx). PS 1.70 (the developer, 19 Nov 2026): off the main screen for
+  // V1.58: between Time zones and Sentry mode (views/Pomodoro.tsx). Master 1.70 (the developer, 19 Nov 2026): off the main screen for
   // everyone, the developer too; added from Edit mode's Add panel, and then drawn in that same place.
   { id: "pomodoro", label: "Pomodoro", optIn: true, inPlace: true },
   { id: "sentry", label: "Sentry mode (AI)" },   // V1.48: between Time zones and Timelines
@@ -65,49 +65,49 @@ export const SLOTS: readonly SlotInfo[] = [
   { id: "series", label: "Series map" },
   { id: "numerology", label: "Numerology", red: true },
   { id: "meetings", label: "Meetings" },
-  // PS 1.80 Travel mode (core/travel.ts, views/Travel.tsx): the very bottom left, first in the row under Dimension X (the
-  // rest moves right). PS on a Mac only. A layout moved before 1.80 gets the 1.80 card instead of the button forced in.
+  // Master 1.80 Travel mode (core/travel.ts, views/Travel.tsx): the very bottom left, first in the row under Dimension X (the
+  // rest moves right). Master on a Mac only. A layout moved before 1.80 gets the 1.80 card instead of the button forced in.
   { id: "travel", label: "Travel mode", ps: true },
   { id: "campaigns", label: "Campaign stats", red: true, off: !CAMPAIGNS_ON },   // core/features.ts
   { id: "dimx", label: "Dimension X" },
   { id: "rules", label: "Rule book", red: true },
   { id: "fitness", label: "Fitness" },
-  // PS 1.72 (the developer, 21 Nov 2026): off the main screen for everyone, the developer too, like Pomodoro in 1.70: added from Edit mode's Add
+  // Master 1.72 (the developer, 21 Nov 2026): off the main screen for everyone, the developer too, like Pomodoro in 1.70: added from Edit mode's Add
   // panel, it is drawn right here, at the end of the row under Dimension X (TaskMap.tsx InlineCopies). The feature, its
   // sounds, settings and every ring that uses them stay.
-  // PS 1.73 (the developer, 21 Nov 2026): the Clients workspace takes the Soundboard's old place, on for everyone (clients/ClientsButton.tsx).
+  // Master 1.73 (the developer, 21 Nov 2026): the Clients workspace takes the Soundboard's old place, on for everyone (clients/ClientsButton.tsx).
   // A record from before has no word about it, so it shows here; removed in Edit mode it stays removed (hidden).
   { id: "clients", label: "CRM", inPlace: true },
   { id: "soundboard", label: "Soundboard", optIn: true, inPlace: true },
-  // PS 1.87 (the developer, 9 Dec 2026: "If a feature belongs on the screen as a panel, users add it through Edit Page"): the Plan
+  // Master 1.87 (the developer, 9 Dec 2026: "If a feature belongs on the screen as a panel, users add it through Edit Page"): the Plan
   // Today and Smart views buttons. Never on the page by themselves: added from Add panel once the feature is On in
   // Settings, then drawn where the 1.86 buttons were, at the top of the list (views/TaskViews.tsx).
   { id: "plantoday", label: "Plan Today", optIn: true, inPlace: true, feature: true },
   { id: "smartviews", label: "Smart views", optIn: true, inPlace: true, feature: true },
   { id: "glass", label: "Transparency slider, Keep overlay and Hover mode" },
-  // The top right (PS 1.70): only Screen time, the menu and the gear stay on the page. Every other button there lives in
+  // The top right (Master 1.70): only Screen time, the menu and the gear stay on the page. Every other button there lives in
   // the menu (menu: true); the Add panel gallery still offers each one as a button of its own.
   { id: "afk", label: "AFK timer", menu: true },
   { id: "screentime", label: "Screen time" },
   { id: "brief", label: "Morning brief", red: true, menu: true },
   { id: "endday", label: "End day", menu: true },
   { id: "net", label: "Network", menu: true },
-  { id: "activity", label: "Activity monitor", ps: true, menu: true },   // PS 1.65 (views/ActivityMonitor.tsx), Mac only
-  { id: "lowpower", label: "Low power mode", menu: true },   // PS 1.65 (views/LowPowerButton.tsx): the on/off button
+  { id: "activity", label: "Activity monitor", ps: true, menu: true },   // Master 1.65 (views/ActivityMonitor.tsx), Mac only
+  { id: "lowpower", label: "Low power mode", menu: true },   // Master 1.65 (views/LowPowerButton.tsx): the on/off button
   { id: "mixer", label: "Volume mixer", menu: true },
   { id: "clipboard", label: "Clear clipboard", menu: true },
-  { id: "menu", label: "Menu", keep: true },   // PS 1.70 (views/TopMenu.tsx): everything else in the top right; never removed
+  { id: "menu", label: "Menu", keep: true },   // Master 1.70 (views/TopMenu.tsx): everything else in the top right; never removed
   { id: "gear", label: "Settings", keep: true },
   { id: "security", label: "Security", menu: true },
-  { id: "second", label: "Second Computer", menu: true },   // PS 1.65: everyone's, once Second Computer is switched on (slotOk)
-  { id: "gsquad", label: "The G Squad" },   // PS 1.72 (Jan): its own button beside the menu, no longer in it
+  { id: "second", label: "Second Computer", menu: true },   // Master 1.65: everyone's, once Second Computer is switched on (slotOk)
+  { id: "gsquad", label: "The G Squad" },   // Master 1.72 (Jan): its own button beside the menu, no longer in it
   { id: "dnd", label: "Do Not Disturb", menu: true },
   { id: "pskeys", label: "Tab and Lock", keep: true, menu: true },
   { id: "mail", label: "Client emails", mail: true },
-  { id: "screenrec", label: "Record screen", ps: true },   // PS 1.60 (views/ScreenRec.tsx): right below the email panel, only after the person switched screen recording on
-  { id: "receipts", label: "Purchases" },   // PS 1.65 (views/Purchases.tsx): the receipts finance screen, below Record screen
-  { id: "squadp1", label: "Squad Priority 1" },   // PS 1.63 (views/SquadP1Panel.tsx): under the email panel and Record screen, above Sleep
-  // PS 1.65 G Squad pieces (core/squadpieces.ts, views/SquadPieces.tsx): parts of G Squad as panels of their own. Off the page until added in Edit mode.
+  { id: "screenrec", label: "Record screen", ps: true },   // Master 1.60 (views/ScreenRec.tsx): right below the email panel, only after the person switched screen recording on
+  { id: "receipts", label: "Purchases" },   // Master 1.65 (views/Purchases.tsx): the receipts finance screen, below Record screen
+  { id: "squadp1", label: "Squad Priority 1" },   // Master 1.63 (views/SquadP1Panel.tsx): under the email panel and Record screen, above Sleep
+  // Master 1.65 G Squad pieces (core/squadpieces.ts, views/SquadPieces.tsx): parts of G Squad as panels of their own. Off the page until added in Edit mode.
   { id: "sqchat", label: "Squad chat", optIn: true },
   { id: "sqconvs", label: "Conversations", optIn: true },
   { id: "sqboard", label: "Squad leaderboard", optIn: true },
@@ -127,7 +127,7 @@ export const SLOTS: readonly SlotInfo[] = [
 /** Panels wide enough to get a width handle in the overview (buttons only get the size handle). */
 const WIDE = new Set(["clocks", "timelines", "meetings", "campaigns", "dimx", "glass", "mail", "squadp1", "sqchat", "sqconvs", "sqboard", "sqdone", "sqnow", "meetnotes", "leftovers", "newtasks", "overdue", "series", "numerology"]);
 const KNOWN = new Map(SLOTS.map((s) => [s.id, s]));
-/** PS 1.70: the kinds that live in the top right menu and can be added as a button of their own (TaskMap.tsx draws
+/** Master 1.70: the kinds that live in the top right menu and can be added as a button of their own (TaskMap.tsx draws
  *  those copies in the top right row). */
 const slotAvailable = (s: SlotInfo) => s.id !== "activity" || featureAvailable(ACTIVITY_FEATURE);
 export const MENU_SLOT_IDS: readonly string[] = SLOTS.filter((s) => s.menu && !s.keep && slotAvailable(s)).map((s) => s.id);
@@ -138,9 +138,9 @@ export const slotLabel = (id: string) => KNOWN.get(kindOf(id))?.label ?? id;
 export const slotInfo = (id: string) => KNOWN.get(kindOf(id));
 /** Off the page by default: only copies of it are ever drawn (the original is not on any page). */
 export const isOptIn = (id: string) => !isCopy(id) && !!KNOWN.get(id)?.optIn;
-/** PS 1.70: an original that lives in the top right menu (never a copy: a copy is a button on the page). */
+/** Master 1.70: an original that lives in the top right menu (never a copy: a copy is a button on the page). */
 export const inMenu = (id: string) => !isCopy(id) && !!KNOWN.get(id)?.menu;
-/** PS 1.70: its copies are drawn where the original sits (TaskMap.tsx InlineCopies), or in the top right row for a
+/** Master 1.70: its copies are drawn where the original sits (TaskMap.tsx InlineCopies), or in the top right row for a
  *  menu one; the rest at the end of the original's column (EditMode.tsx CopySlots). */
 export const copiesInPlace = (kind: string) => !!(KNOWN.get(kind)?.inPlace || KNOWN.get(kind)?.menu);
 /** Drawn where there is no Edit mode (the website, the phone's own page): every panel but an opt in original, which is on no page. */
@@ -248,7 +248,7 @@ export const resetLayout = (at: string): TabLayout => ({ pos: {}, hidden: [], at
 
 /** The hidden panels this account can bring back, in screen order (the developer's own ones only on his account). */
 /** A panel the person may have: the developer's own ones need the developer's account, Client emails needs its switch (core/mailswitch.ts). */
-/** PS 1.87: the productivity pieces whose feature is On for the account showing (views/TaskViews.tsx keeps it current). */
+/** Master 1.87: the productivity pieces whose feature is On for the account showing (views/TaskViews.tsx keeps it current). */
 let piecesOn: ReadonlySet<string> = new Set();
 export function setPiecesOn(kinds: Iterable<string>) { piecesOn = new Set(kinds); }
 export const pieceOn = (kind: string) => !KNOWN.get(kind)?.feature || piecesOn.has(kind);
@@ -383,7 +383,7 @@ export function dropPage(l: TabLayout, page: string, at: string): TabLayout {
   return back.size ? tidy({ ...n, page: without(n.page, back), at }) : n;
 }
 /** The Add panel gallery: every panel and button this account can have, always (a removed one never leaves it),
- *  with how many sit on the page shown and on all pages. ps: running in PS on a Mac (some only work there). */
+ *  with how many sit on the page shown and on all pages. ps: running in Master on a Mac (some only work there). */
 export type GalleryItem = { kind: string; label: string; here: number; all: number; removed: boolean; inner?: string; menu?: boolean };
 export function gallery(l: TabLayout, page: string, red: boolean, ps: boolean, pages?: ReadonlySet<string>): GalleryItem[] {
   return SLOTS.filter((s) => !s.off && slotOk(s, red) && (ps || !s.ps) && !s.keep).map((s) => {
@@ -435,7 +435,7 @@ export const FOLLOW_GAP = 8;
 export function followStyle(l: TabLayout, id: string): Record<string, string> | null {
   const kind = kindOf(id), lead = FOLLOWS[kind];
   if (!lead || l.pos[id] || l.hidden.includes(lead)) return null;
-  // PS 1.70: Pomodoro is only ever a copy now (added in Edit mode). The first one on Time zones' page follows it, as the
+  // Master 1.70: Pomodoro is only ever a copy now (added in Edit mode). The first one on Time zones' page follows it, as the
   // original did; any more sit in the column.
   if (isCopy(id) && (l.extra ?? []).find((x) => kindOf(x) === kind && (l.page?.[x] ?? "main") === (l.page?.[lead] ?? "main")) !== id) return null;
   const p = l.pos[lead];
@@ -455,7 +455,7 @@ export function clampRect(r: Rect, vw: number, vh: number): Rect {
   return { ...r, left, top };
 }
 
-/** PS 1.68 (Jan, 18 Nov 2026: "I want the edit button to be visible there as well ... so that we know that we're not
+/** Master 1.68 (Jan, 18 Nov 2026: "I want the edit button to be visible there as well ... so that we know that we're not
  *  putting anything below it"): the Edit button's spot is taken. A panel dragged onto it is pushed off it, the short
  *  way (to its right or below it), and kept on screen. block: the button's rectangle, null when it is not there. */
 export const KEEP_CLEAR_GAP = 8;
@@ -495,16 +495,16 @@ export function snapRect(r: Rect, others: Rect[], vw: number, vh: number, near =
   return { left: s.left, top: s.top, gx: s.left === c.left + bx.move ? bx.line : null, gy: s.top === c.top + by.move ? by.line : null };
 }
 
-// ---------- PS 1.68: an update never moves, removes or resets anything (Jan, 18 Nov 2026) ----------
+// ---------- Master 1.68: an update never moves, removes or resets anything (Jan, 18 Nov 2026) ----------
 // "On every single update it resets my things ... It deletes all of it and moves it all on the main page." Two rules
 // here, used by core/actions.ts saveTabLayout and views/TaskMap.tsx:
-// 1. A save never drops what this build cannot show. A copy of a panel this build does not know (made by a newer PS, or
+// 1. A save never drops what this build cannot show. A copy of a panel this build does not know (made by a newer Master, or
 //    a kind an older or newer build renamed, or one switched off here), its place, page, size and settings, a removed
 //    panel this build does not know, and a panel setting this build does not know, all stay in the record exactly as
 //    they were. cleanLayout still leaves them out of what is drawn; the next save puts them back from the saved record.
 // 2. Nothing is saved before the account's own layout has loaded (layoutReady): a draw from the empty layout (the Tab
 //    list before the main page has handed the vault over, a first download still running) is never a base for a save.
-// 3. PS 1.71 (item 3): also a new top level field of the record, a newer value of a setting this build knows but cannot
+// 3. Master 1.71 (item 3): also a new top level field of the record, a newer value of a setting this build knows but cannot
 //    read (a calendar kind it has no word for) while this save leaves that panel's settings as they were, and a page id
 //    in a newer form. Nothing a newer build wrote is lost to an older build's save.
 const CFG_KNOWN = new Set(["cal", "of", "open", "rows", "place"]);
@@ -555,7 +555,7 @@ export function carryUnknown(stored: unknown, next: TabLayout): TabLayout {
     const x = cfgExtra(v);
     if (!x) continue;
     if (foreign(id, carried)) { if (!(id in cfg)) cfg[id] = x as InstCfg; continue; }
-    // A panel this build knows, with a setting this build does not: that setting stays (a newer PS made it). A value of
+    // A panel this build knows, with a setting this build does not: that setting stays (a newer Master made it). A value of
     // a setting it knows but could not read stays too, unless this save changed that panel's settings.
     if (!alive(id)) continue;
     const seen = (was.cfg?.[id] ?? {}) as Record<string, unknown>;
@@ -575,7 +575,7 @@ export function carryUnknown(stored: unknown, next: TabLayout): TabLayout {
  *  in. Until then the Tab list draws its panels where they start, but nothing can be moved, added or saved. */
 export const layoutReady = (unlocked: boolean, lastSync: string | null | undefined) => unlocked && !!lastSync;
 
-// ---------- the record and the PS Tab list's op ----------
+// ---------- the record and the Master Tab list's op ----------
 /** Several layout records can exist for a moment (two Macs saving at once): the newest wins, the rest are folded away. */
 export function pickLayout<D extends { id: string; data: unknown; updatedAt?: string | null }>(docs: D[]): { keep: D | null; extra: D[] } {
   if (!docs.length) return { keep: null, extra: [] };

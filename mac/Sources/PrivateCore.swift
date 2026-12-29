@@ -1,4 +1,4 @@
-// Private mode for every pop up on the Mac (V1.57). A friend of the developer's (on V1.56): "In private mode, PS still shows the
+// Private mode for every pop up on the Mac (V1.57). A friend of the developer's (on V1.56): "In private mode, Master still shows the
 // full cards with their sounds, covering the screen and showing what Claude finished." Private mode is settings.
 // privateMode (the mask on the Tab list's Meetings panel, or Yes to "Start private mode?"), sent here by the main page
 // ({type:"meetPrivacy"}, web src/meetwatch.ts). While it is on:

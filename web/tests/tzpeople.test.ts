@@ -1,7 +1,7 @@
 // Run: node --experimental-strip-types tests/tzpeople.test.ts
 // The Time zones screen's people (V1.39, core/tzpeople.ts): the forgiving name search, the city to zone lookup,
 // and how a person is stored (one small encrypted record each, never a client record, checked again when the
-// PS Tab list sends one to the main page). Names here are fictional.
+// Master Tab list sends one to the main page). Names here are fictional.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { cityOf, cleanName, cleanTzOp, cleanTzPerson, findZones, fold, gapWords, nameScore, searchPeople, zoneTitle, type PersonEntry } from "../src/core/tzpeople.ts";
@@ -123,7 +123,7 @@ ok("a person record keeps a tidy name and a real zone", () => {
   assert.equal(fresh?.at, "2026-11-07T00:00:00.000Z", "a bad date gets the time of saving");
   assert.deepEqual(Object.keys(cleanTzPerson({ name: "Kenji", tz: "Asia/Tokyo", extra: "x", email: "k@example.com" })!).sort(), ["at", "name", "tz"], "nothing else is kept");
 });
-ok("a save from the PS Tab list is checked again: only a person, only a good id", () => {
+ok("a save from the Master Tab list is checked again: only a person, only a good id", () => {
   const data = { name: "Kenji Watanabe", tz: "Asia/Tokyo", at: "2026-11-07T10:00:00.000Z" };
   assert.deepEqual(cleanTzOp({ op: "put", kind: "tzperson", id: "abcd1234-ef", data }), { op: "put", id: "abcd1234-ef", data });
   assert.deepEqual(cleanTzOp({ op: "put", id: "abcd1234-ef", data }), { op: "put", id: "abcd1234-ef", data });
@@ -148,8 +148,8 @@ ok("a person is its own owner-private vault record, never a client or a settings
   assert.doesNotMatch(block, /saveSettings|"client"|createWorkspace/, "the settings blob and client records are never touched");
   assert.match(block, /data\.name === d\.data\.name && data\.tz === d\.data\.tz\)\) return/, "an edit that changes nothing uploads nothing");
 });
-ok("PS: the Tab list gets the people and sends its saves to the main page, which checks them", () => {
-  const ps = src("ps.ts");
+ok("Master: the Tab list gets the people and sends its saves to the main page, which checks them", () => {
+  const ps = src("master.ts");
   assert.match(ps, /d\.kind === "tzperson"/, "people go to the Tab list's copy");
   assert.match(ps, /patch: \{ tzOp: w \}/, "its saves travel as a tzOp");
   const run = ps.slice(ps.indexOf("async function runTzOp"), ps.indexOf("async function runTzOp") + 500);

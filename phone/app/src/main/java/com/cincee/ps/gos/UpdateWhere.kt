@@ -2,10 +2,10 @@ package com.cincee.ps.gos
 
 /**
  * Where the phone asks for updates (V1.57, the developer, 13 Nov 2026: "Remove the IP address part so I can't see their IP
- * address when [PS] asks Cincee for updates"). The public PS repo's newest GitHub release holds the note
+ * address when [Master] asks Cincee for updates"). The public Master repo's newest GitHub release holds the note
  * (gos-version.json) and the APK side by side; GitHub sends each request on to its file host. No fallback to
  * cincee.com. Where the files come from changes nothing about the checks: the APK must still match the note's
- * SHA-256 and be signed with PS's own pinned certificate (Updater.verifySigner). Unit tested in UpdateWhereTest.
+ * SHA-256 and be signed with Master's own pinned certificate (Updater.verifySigner). Unit tested in UpdateWhereTest.
  */
 /**
  * Which update channel this build follows (V1.58, multiple developers): from the build's own profile

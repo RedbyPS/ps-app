@@ -2,7 +2,7 @@
 // The Fitness section IS Fitness's own squad screen (fitness/Squad.tsx SquadScreen): the gym boards, the squad's
 // personal bests with reactions and comments, challenges and the per exercise compare. Nothing is copied: the same
 // component, the same plain view (squad/gymclient.ts, no keys here) and the same ops. Wrapped in Fitness's root class
-// so its tokens (--f-*) come from the current PS look, with smaller targets for a mouse (views/gswin.css .gsf).
+// so its tokens (--f-*) come from the current Master look, with smaller targets for a mouse (views/gswin.css .gsf).
 import { useFitness } from "../fitness/store";
 import { SquadScreen } from "../fitness/Squad";
 import { registerSquadTab, TAB_ORDER } from "../squad/tabs";

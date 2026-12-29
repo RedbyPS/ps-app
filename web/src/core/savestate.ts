@@ -3,6 +3,7 @@
 import { KW, REUSED } from "./keptwords.ts";
 
 const SAVED_OFFLINE = "Offline. Changes are saved on this device and will sync.";
+const SHOWING_SAVED = "Offline. Showing your saved copy.";
 type S = { pendingCount: number; unsaved?: boolean; waitingCount?: number; syncError: string | null };
 /** The line under "Pending changes": zero, all waiting, mixed, pending, or not saved. */
 export function pendingLine(s: S): string {
@@ -13,9 +14,12 @@ export function pendingLine(s: S): string {
   if (w > 0) return KW.waitingSome;
   return REUSED.willSync;
 }
-/** The sync line (banner, badge tooltip): a refused save keeps its reason; the saved-offline promise yields to "not saved". */
-export function syncLine(s: S): string | null {
+/** The sync line (banner, badge tooltip): a refused save keeps its reason; the saved-offline promise yields to "not saved".
+ *  Capacity warnings: under the provider's confirmed block (`block`, its first line) the offline lines name the block instead
+ *  (they promised a sync the block holds back); Grace's "not saved" and a refused save's own reason still win. */
+export function syncLine(s: S, block?: string | null): string | null {
   if (s.unsaved && (!s.syncError || s.syncError === SAVED_OFFLINE)) return s.syncError ? KW.notSaved : null;
+  if (block && (s.syncError === SAVED_OFFLINE || s.syncError === SHOWING_SAVED)) return block;
   return s.syncError;
 }
 /** Web review r1: the pending number shown counts what will sync; rows waiting on another device's copy are in Kept versions. */

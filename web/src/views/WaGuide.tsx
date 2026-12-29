@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { activeProject } from "../core/project";
 import { newCode, sha256Hex, validRef } from "../core/mailsetup";
 import { DEMO, PRIVACY_LINE, WHICH, demoState, waSteps, whichAnswer, type Which } from "../core/wasetup";
-import { sb } from "../core/vault";
+import { capacityQuiet, sb } from "../core/vault";
 import { toast } from "../ui/kit";
 import { readWaStatus, type WaStatus } from "./WhatsAppSettings";
 import { WaMark } from "./WaMark";
@@ -31,7 +31,9 @@ export function WaGuide({ onClose, anchor }: { onClose: () => void; anchor?: Isl
   useEffect(() => { let live = true; if (code) void sha256Hex(code).then((h) => { if (live) setHash(h); }); else setHash(null); return () => { live = false; }; }, [code]);
   useEffect(() => { void Promise.resolve(sb.rpc("whatsapp_webhook_info")).then(({ data }) => setToken((data as { verify_token?: string } | null)?.verify_token ?? null)).catch(() => {}); }, []);
   // The live checks: the status is read every few seconds while the guide is open (the number, the webhook handshake, a message landing).
-  useEffect(() => { const t = window.setInterval(() => void readWaStatus().then(setStatus), 4000); void readWaStatus().then(setStatus); return () => clearInterval(t); }, []);
+  // Capacity warnings: no read while the project is local only, paused or blocked (readWaStatus sends nothing then and the
+  // last status stays shown); the guide's own checks go on by themselves once it answers again.
+  useEffect(() => { const t = window.setInterval(() => { if (!capacityQuiet()) void readWaStatus().then((v) => { if (v) setStatus(v); }); }, 4000); void readWaStatus().then(setStatus); return () => clearInterval(t); }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); } };
     const back = (e: Event) => { e.preventDefault(); onClose(); };

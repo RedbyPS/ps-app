@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Vogel</string>
-    <string name="tile_label">Vogel list</string>
-    <string name="widget_label">Vogel tasks</string>
+    <string name="app_name">Master</string>
+    <string name="tile_label">Master list</string>
+    <string name="widget_label">Master tasks</string>
 </resources>

@@ -10,7 +10,7 @@ import AppKit
 // moment it closes; nothing is written, logged, synced or sent.
 // 1Password and Signal: it never opens while either is in front and closes at once when one comes to the front; its key
 // monitor looks at Protected.front before anything else. It is the only Dynamic Orb surface that takes the keyboard, as a
-// panel that never activates PS, and only while it is open; Escape or a click anywhere else closes it. Once closed it is
+// panel that never activates Master, and only while it is open; Escape or a click anywhere else closes it. Once closed it is
 // ordered out and tucked to 1x1 (ScreenGuard, Mission Control).
 
 final class OrbHistoryPanel: NSPanel {
@@ -120,11 +120,11 @@ final class OrbitHistory {
     view.set(OrbitHistory.rows(OrbitFeed.shared.history, agent: OrbitFeed.shared.agentName(for:), app: OrbitFeed.shared.appName(for:), launch: OrbitFeed.shared.launchesInCLI), query: "", first: true)
     p.alphaValue = 0
     p.orderFrontRegardless()
-    if !test { p.makeKey() }                                 // the keyboard, without PS coming to the front (never a test copy's)
+    if !test { p.makeKey() }                                 // the keyboard, without Master coming to the front (never a test copy's)
     p.makeFirstResponder(view.field)
     NSAnimationContext.runAnimationGroup { c in c.duration = menuAt == nil ? 0.12 : OrbMenus.swap; p.animator().alphaValue = 1 }
     startMonitors()
-    psLog("PS orb: History open")
+    masterLog("Master orb: History open")
   }
 
   /// The self test: its window, the rows it shows, the Back button, and typing into the search field (the field's own
@@ -216,7 +216,7 @@ final class OrbitHistory {
     }) { monitors.append(g) }
     if let l = NSEvent.addLocalMonitorForEvents(matching: down, handler: { [weak self] e in
       guard !Protected.front else { return e }
-      if let self, self.isOpen, e.window !== self.panel { self.close() }                      // a click in another PS window
+      if let self, self.isOpen, e.window !== self.panel { self.close() }                      // a click in another Master window
       return e
     }) { monitors.append(l) }
   }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { NOT_IN_BACKUP } from "../core/backup";   // Rewind never leaves the vault (core/rewind.ts)
 import { KW } from "../core/keptwords";
 import { pendingLine, pendingShown, syncLine } from "../core/savestate";
+import { useCapacity } from "../capacity";
 import "./extra.css";
 import { GmailSettings } from "./Replies";
 import { ClientEmailsSettings } from "./ClientEmailsSettings";
@@ -22,7 +23,7 @@ import { DAY_ENDS_DEFAULT } from "../core/daylog";
 import { InviteOwners } from "./InviteOwners";
 import { AutoResetSetting } from "./AutoReset";
 import { isRedAccount } from "../core/account";
-import { PsDownloads } from "./PsDownloads";
+import { MasterDownloads } from "./MasterDownloads";
 
 export function SettingsView() {
   // Gmail and Claude access are the developer's own; Invite someone hides itself on every other account.
@@ -41,7 +42,7 @@ export function SettingsView() {
         <PassphrasePanel />
       </div>
       {mailCan(s) ? <ClientEmailsSettings /> : red && <GmailSettings />}
-      <ProtonBridgeSettings />{/* PS 1.65: Proton Mail through Bridge, Mac only, no Supabase needed */}
+      <ProtonBridgeSettings />{/* Master 1.65: Proton Mail through Bridge, Mac only, no Supabase needed */}
       {mailCan(s) && <WhatsAppSettings />}
       {red && <ClaudeAccess />}
       <InviteOwners />
@@ -51,7 +52,7 @@ export function SettingsView() {
         <ExportPanel />
         <InstallPanel />
       </div>
-      <PsDownloads />
+      <MasterDownloads />
       <DevicePanel />
     </div>
   );
@@ -60,6 +61,7 @@ export function SettingsView() {
 // ---------- security summary + status ----------
 function SecurityPanel() {
   const s = useVault();
+  const capLine = useCapacity().line, capBlock = capLine?.kind === "block" ? capLine.lines[0] : null;   // capacity warnings
   const points = [
     "Everything is locked with AES-256-GCM inside your browser before it goes anywhere.",
     "Your passphrase never leaves this device. It is stretched with PBKDF2 " + KDF_ITERS.toLocaleString() + " rounds, so guessing it is very slow.",
@@ -83,7 +85,7 @@ function SecurityPanel() {
         <div className={`stat${s.pendingCount || s.unsaved ? " alert" : ""}`}><span className="label">Pending changes</span><b className="num">{pendingShown(s)}</b><span className="small muted">{pendingLine(s)}</span></div>
         <div className="stat"><span className="label">Records</span><b className="num">{s.docs.size}</b><span className="small muted">Decrypted in memory only</span></div>
       </div>
-      {syncLine(s) && <div className="banner"><Icon name="wifi" /> {syncLine(s)}</div>}
+      {syncLine(s, capBlock) && <div className="banner"><Icon name="wifi" /> {syncLine(s, capBlock)}</div>}
       <div className="row wrap-ok">
         <button className="btn ghost" onClick={() => void sync()} disabled={s.syncing}><Icon name="sync" /> {s.syncing ? "Syncing" : "Sync now"}</button>
         <button className="btn ghost" onClick={lock}><Icon name="lock" /> Lock now</button>
@@ -142,7 +144,7 @@ function Preferences() {
   );
 }
 
-// Tab list hover and click sounds. Also shown in PS > Settings.
+// Tab list hover and click sounds. Also shown in Master > Settings.
 export function SoundSetting() {
   const st = settingsData(useVault());
   const saved = st.tmSound ?? TM_SOUND_DEFAULT;

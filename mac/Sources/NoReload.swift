@@ -2,11 +2,11 @@ import AppKit
 import WebKit
 import ObjectiveC
 
-// No "Reload" in any right click menu in PS (V1.34, the developer 5 Nov 2026: "currently it just says reload which I don't
-// like"). WebKit's own menu in every PS web view (the Tab list, the main page, the cards, the toasts, the AFK and Are
+// No "Reload" in any right click menu in Master (V1.34, the developer 5 Nov 2026: "currently it just says reload which I don't
+// like"). WebKit's own menu in every Master web view (the Tab list, the main page, the cards, the toasts, the AFK and Are
 // you sure screens, the Second Computer window) offered Reload, which reloads that page under the developer's hands. The web
-// pages now show PS's own task menu or nothing (web src/nocontext.ts, views/TaskMenu.tsx); this takes
-// Reload out of whatever WebKit still builds, for every WKWebView PS makes, in one place, so the native cards with
+// pages now show Master's own task menu or nothing (web src/nocontext.ts, views/TaskMenu.tsx); this takes
+// Reload out of whatever WebKit still builds, for every WKWebView Master makes, in one place, so the native cards with
 // their own small pages are covered too. Copy, Paste and Look Up in a text box stay.
 enum NoReload {
   private static var installed = false

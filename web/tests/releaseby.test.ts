@@ -47,7 +47,7 @@ ok("the running build's maker: from the bundled What's new, else from the build 
   const made = { made: { "1.59": { by: "gsquad", shared: true } } };
   assert.deepEqual(R.madeOfBuild({}, made, "1.59"), { by: "gsquad", shared: true });
   assert.deepEqual(R.madeOfBuild({}, { flavour: "gsquad", version: made }, "1.59")?.by, "gsquad");
-  assert.deepEqual(R.madeOfBuild({}, { psVersion: made }, "1.59")?.by, "gsquad");
+  assert.deepEqual(R.madeOfBuild({}, { masterVersion: made }, "1.59")?.by, "gsquad");
   assert.equal(R.madeOfBuild({}, made, "1.58"), null);
   assert.equal(R.madeOfBuild({ version: "1.57" }, undefined, "1.57"), null);
 });
@@ -75,7 +75,7 @@ ok("the panel and the history blocks show the by line (source check)", () => {
 });
 
 // ---------- the notes gate (scripts/ps-public.mjs), on a throwaway copy ----------
-const dir = mkdtempSync(join(tmpdir(), "ps-releaseby-test-"));
+const dir = mkdtempSync(join(tmpdir(), "master-releaseby-test-"));
 try {
   mkdirSync(join(dir, "scripts")); mkdirSync(join(dir, "ps-release"));
   copyFileSync(new URL("../scripts/ps-public.mjs", import.meta.url), join(dir, "scripts/ps-public.mjs"));

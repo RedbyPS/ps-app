@@ -1,4 +1,4 @@
-// PS 1.89: did a person write this email, or a machine? The real world part: Apple's on device model, the person's
+// Master 1.89: did a person write this email, or a machine? The real world part: Apple's on device model, the person's
 // connected Claude or Codex, and the bridge to the page. The rules are in MailKindCore.swift (tests/mailkind-test.sh).
 //
 // Nothing here runs on the main thread except taking the message. Every model call has a time limit. No window, no
@@ -45,7 +45,7 @@ final class MailKindService {
                                      cloud: AssistService.shared.linkedProvider(pick))
     let began = Date()
     MailKindRunner.run(item, steps: steps, cancel: AssistCancel()) { [self] kind, by in
-      psLog("PS mail kind: \(by.rawValue) said \(kind.rawValue) in \(Int(Date().timeIntervalSince(began) * 1000)) ms")
+      masterLog("Master mail kind: \(by.rawValue) said \(kind.rawValue) in \(Int(Date().timeIntervalSince(began) * 1000)) ms")
       answer(item, kind, by, reply)
       work.async { [self] in for i in line.finished() { run(i, reply) } }
     }

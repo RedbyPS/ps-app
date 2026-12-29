@@ -1,4 +1,4 @@
-// The mobile web app's sign in extras. Its settings sheet (the PS GOS gear sheet's place in the dock) is gone since V1.47:
+// The mobile web app's sign in extras. Its settings sheet (the Master GOS gear sheet's place in the dock) is gone since V1.47:
 // every switch it had (Home Screen, layout, NEW badges, vibration, alerts, the project, lock) is a row of the same Settings
 // as the Mac and the phone app (gos/PhoneRows.tsx, the "mweb" rows of core/settingsindex.ts), so public features keep their
 // controls visible.

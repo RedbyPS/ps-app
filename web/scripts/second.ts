@@ -1,6 +1,6 @@
-// Second Computer CLI, for Claude sessions on the developer's main Mac (the primary). It hands a job to the running PS
+// Second Computer CLI, for Claude sessions on the developer's main Mac (the primary). It hands a job to the running Master
 // app, which signs it, seals it into the vault with the code it needs and waits for the M1 (the secondary)
-// to run it. No keys, no network and no vault access here: PS does all of that (protocol.md section 11).
+// to run it. No keys, no network and no vault access here: Master does all of that (protocol.md section 11).
 //
 //   node scripts/second.ts status
 //   node scripts/second.ts selftest [--only <area>]
@@ -11,13 +11,13 @@
 //   node scripts/second.ts outsource [--model opus|sonnet] [--minutes 5..30] [--json tasks.json] "<task 1>" "<task 2>" ...
 //   node scripts/second.ts wait <job> [<job> ...]     (exits when every one has finished; run it in the background)
 //   node scripts/second.ts result <job>               (the report)
-//   node scripts/second.ts screen [open|close|status] (PS 1.69: the second Mac's screen in a PS window, seen and controlled)
+//   node scripts/second.ts screen [open|close|status] (Master 1.69: the second Mac's screen in a Master window, seen and controlled)
 // Common: --timeout <minutes> (default 45, wait 75), --no-wait (send and exit 0), --no-fallback.
 // outsource: each task is its own research job, sealed to the M1 (post-quantum X-Wing where both Macs can) and run
 // there up to 3 at once with web search and its own folder only. Reports land in ~/Downloads/From your other Mac.
 //
 // Exit codes: 0 done and passed, 1 failed, refused or timed out, 2 bad usage, 3 the second Mac cannot take it
-// (PS not running or locked, nothing paired, the M1 offline, no answer in 30 s): run it locally as before.
+// (Master not running or locked, nothing paired, the M1 offline, no answer in 30 s): run it locally as before.
 // For `test` the fallback runs the same preset here unless --no-fallback; for the others it only says so.
 // Code travels as a git bundle of HEAD (or `git stash create` when there are uncommitted changes, which never
 // touches the working tree). Untracked and ignored files never travel; secret looking files stop the send.
@@ -26,6 +26,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { FILE_MAX, looksSecret, OJOB_MAX_MINUTES, outsourceTitle, secretPath, suiteWords, TEST_PRESETS, isDone, type JobStatusBody } from "../src/core/second.ts";
 
 const DIR = process.env.PS_SECOND_DIR || join(homedir(), "Library/Application Support/PS/Second/cli");   // tests point these elsewhere
@@ -55,8 +56,8 @@ function readState(): State | null {
 }
 /** Why the second Mac cannot take a job right now (null when it can). */
 function unavailable(st: State | null): string | null {
-  if (!st || !st.at || Date.now() - st.at > 2 * 60_000) return "PS is not running on this Mac (or it is an older PS without Second Computer)";
-  if (!st.unlocked) return "PS is locked";
+  if (!st || !st.at || Date.now() - st.at > 2 * 60_000) return "Master is not running on this Mac (or it is an older Master without Second Computer)";
+  if (!st.unlocked) return "Master is locked";
   if (st.role !== "primary") return "this Mac is not set as the primary";
   if (!st.secondary) return "no second Mac is paired";
   if (!st.secondary.online) return `${st.secondary.name} is offline`;
@@ -154,8 +155,11 @@ function localTests(dir: string, preset: string): number {
     case "npm-test": return run("npm", ["test"]);
     case "node-tests": {
       const list = execFileSync("/bin/sh", ["-c", "ls tests/*.test.ts 2>/dev/null || true"], { cwd: dir, encoding: "utf8" }).split("\n").filter(Boolean);
+      // Under the silent harness (nothing plays, no browser starts): the project's own, else this copy's, which guards any project.
+      const guard = [join(dir, "tests/silent-preload.mjs"), fileURLToPath(new URL("../tests/silent-preload.mjs", import.meta.url))].find((f) => existsSync(f));
+      if (!guard) { say("[second] no silent harness here (tests/silent-preload.mjs), so the tests could be heard: none were run. Update this copy and try again."); return 1; }
       let code = 0;
-      for (const t of list) code = run("node", ["--experimental-strip-types", t]) || code;
+      for (const t of list) code = run("node", ["--import", pathToFileURL(resolve(guard)).href, "--experimental-strip-types", t]) || code;
       if (has("tsconfig.json")) code = run("npx", ["tsc", "--noEmit", "-p", "."]) || code;
       return code;
     }
@@ -184,7 +188,7 @@ const oresOf = (key: string) => oresAll().find((r) => r.job === key || r.id === 
 function outsourceBlock(st: State | null): string | null {
   const why = unavailable(st);
   if (why) return why;
-  if (!st!.secondary!.outsource) return `PS on ${st!.secondary!.name} needs the update that takes sealed research (in its Tab list gear: Update available, then Update)`;
+  if (!st!.secondary!.outsource) return `Master on ${st!.secondary!.name} needs the update that takes sealed research (in its Tab list gear: Update available, then Update)`;
   return null;
 }
 async function sendOutsource(st: State | null): Promise<never> {
@@ -223,7 +227,7 @@ async function sendOutsource(st: State | null): Promise<never> {
       if (r && r.state !== "sending") break;
       await new Promise((res) => setTimeout(res, 300));
     }
-    if (!r) { rmSync(join(DIR, `req-${id}.json`), { force: true }); say(`[second] not sent: PS did not pick it up within 30 s ("${title}").`); process.exit(3); }
+    if (!r) { rmSync(join(DIR, `req-${id}.json`), { force: true }); say(`[second] not sent: Master did not pick it up within 30 s ("${title}").`); process.exit(3); }
     if (r.state === "refused" || r.state === "failed") { say(`[second] not sent: "${title}": ${r.reason ?? "refused"}`); code = 1; continue; }
     sent.push(r.job!);
     say(`[second] sent ${r.job}  "${title}"  (sealed with ${suiteWords(r.suite)})`);
@@ -251,14 +255,14 @@ async function waitOutsource(keys: string[]): Promise<never> {
       if (last.get(k) !== line) {
         last.set(k, line);
         if (FINAL.has(state)) {
-          say(`[second] "${r.title}" ${state === "done" ? "finished" : state}${r.reason ? `: ${r.reason}` : state === "expired" ? ": the other Mac never picked it up (offline or PS closed there)" : ""}`);
+          say(`[second] "${r.title}" ${state === "done" ? "finished" : state}${r.reason ? `: ${r.reason}` : state === "expired" ? ": the other Mac never picked it up (offline or Master closed there)" : ""}`);
           if (r.summary) say(`  ${r.summary}`);
           if (r.report) say(`  report: ${r.report}`);
           if (state !== "done") failed++;
         } else if (state === "running") say(`[second] "${r.title}" running on the other Mac`);
         else if (state === "queued") say(`[second] "${r.title}" waiting for a free slot on the other Mac`);
       }
-      if (state === "sent" && Date.now() - start > 90_000 && !told.has(k + ":slow")) { told.add(k + ":slow"); say(`[second] "${r.title}": the other Mac has not opened it yet (offline, asleep or PS closed there?). It is good for 10 minutes.`); }
+      if (state === "sent" && Date.now() - start > 90_000 && !told.has(k + ":slow")) { told.add(k + ":slow"); say(`[second] "${r.title}": the other Mac has not opened it yet (offline, asleep or Master closed there?). It is good for 10 minutes.`); }
       if (!FINAL.has(state)) open++;
     }
     if (!open) process.exit(failed ? 1 : 0);
@@ -288,11 +292,11 @@ async function main() {
     process.exit(cmd ? 0 : 2);
   }
   if (cmd === "screen") {
-    // The remote screen (ps-mac RemoteScreen.swift): PS opens its window and connects straight to the second Mac on this
-    // network. Nothing goes through the vault; this only asks the running PS.
+    // The remote screen (ps-mac RemoteScreen.swift): Master opens its window and connects straight to the second Mac on this
+    // network. Nothing goes through the vault; this only asks the running Master.
     const action = pos[0] ?? "open";
     if (!["open", "close", "status"].includes(action)) fail("node scripts/second.ts screen [open|close|status]");
-    if (!st) { say("PS has not written its Second Computer state on this Mac (PS not running, or not the main Mac)."); process.exit(3); }
+    if (!st) { say("Master has not written its Second Computer state on this Mac (Master not running, or not the main Mac)."); process.exit(3); }
     const id = randomBytes(9).toString("hex");
     writeReq({ id, type: "screen", args: { action } }, id);
     const file = join(DIR, `res-${id}.json`), start = Date.now();
@@ -305,24 +309,24 @@ async function main() {
         if (r.status?.numbers) say(`[second] ${r.status.numbers}`);
         process.exit(0);
       }
-      if (Date.now() - start > 30_000) { rmSync(join(DIR, `req-${id}.json`), { force: true }); say("[second] PS did not pick it up within 30 s (needs PS 1.69)."); process.exit(3); }
+      if (Date.now() - start > 30_000) { rmSync(join(DIR, `req-${id}.json`), { force: true }); say("[second] Master did not pick it up within 30 s (needs Master 1.69)."); process.exit(3); }
       await new Promise((res) => setTimeout(res, 300));
     }
   }
   if (cmd === "status") {
     const why = unavailable(st);
-    if (!st) { say("PS has not written its Second Computer state on this Mac (PS not running, or older than V1.23)."); process.exit(3); }
+    if (!st) { say("Master has not written its Second Computer state on this Mac (Master not running, or older than V1.23)."); process.exit(3); }
     const s = st.secondary;
-    say(`This Mac: ${st.role ?? "not set"}${st.unlocked ? "" : " (PS locked)"}`);
+    say(`This Mac: ${st.role ?? "not set"}${st.unlocked ? "" : " (Master locked)"}`);
     say(s ? `Second Mac: ${s.name}, ${s.online ? "online" : "offline"}${s.lastSeen ? `, last seen ${new Date(s.lastSeen).toLocaleString()}` : ""}${s.busy ? `, busy with job ${s.busy}` : ""}` : "Second Mac: none paired");
     if (s?.have) for (const [p, h] of Object.entries(s.have)) say(`  has ${p} at ${h.slice(0, 10)}`);
     say(why ? `Jobs go: locally (${why})` : "Jobs go: to the second Mac");
-    if (s) say(s.outsource ? `Outsourcing: sealed with ${suiteWords(s.suite)}` : "Outsourcing: needs PS updated on the second Mac");
+    if (s) say(s.outsource ? `Outsourcing: sealed with ${suiteWords(s.suite)}` : "Outsourcing: needs Master updated on the second Mac");
     for (const r of oresAll().slice(0, 20)) say(`  ${r.job ?? r.id}  ${r.state.padEnd(9)} ${r.title ?? ""}`);
     process.exit(why ? 3 : 0);
   }
 
-  const id = randomBytes(9).toString("hex");   // PS takes lowercase letters, digits and dashes only (SecondJobs.isId)
+  const id = randomBytes(9).toString("hex");   // Master takes lowercase letters, digits and dashes only (SecondJobs.isId)
   const timeout = Math.max(1, Number(flag("timeout")) || 45);
   const noWait = flag("no-wait") === true;
   const fallback = flag("no-fallback") !== true;
@@ -383,7 +387,7 @@ async function main() {
   for (const b of bundles) rmSync(b.path, { force: true });
   if (code === 3) {
     rmSync(join(DIR, `req-${id}.json`), { force: true });
-    say("[second] PS did not pick it up within 30 s.");
+    say("[second] Master did not pick it up within 30 s.");
     if (local && fallback) { say("[second] running it here instead."); process.exit(local()); }
     say("[second] run it locally as before.");
   }

@@ -7,18 +7,18 @@ func ok(_ name: String, _ cond: Bool) { if cond { pass += 1 } else { fail += 1; 
 typealias C = OrbChoiceCore
 
 // ---- version boundaries (the Nebula start scene's own rule) ----
-ok("1.90 Nebula", C.applies(psVersionName: "V1.90 · Nebula"))
-ok("1.90 with no name", C.applies(psVersionName: "V1.90"))
-ok("1.90 friend's build", C.applies(psVersionName: "V1.90 by Jan"))
-ok("1.89 never", !C.applies(psVersionName: "V1.89 · Stardust"))
-ok("1.91 never, even named Nebula", !C.applies(psVersionName: "V1.91 · Nebula"))
-ok("2.00 never", !C.applies(psVersionName: "V2.00 · Nebula") && !C.applies(psVersionName: "V2.00"))
-ok("1.9 and 1.900 are not 1.90", !C.applies(psVersionName: "V1.9") && !C.applies(psVersionName: "V1.900"))
-ok("missing version: never on its own", !C.applies(psVersionName: "") && !C.applies(psVersionName: "PS"))
-ok("missing version: the Nebula name decides, as at startup", C.applies(psVersionName: "PS · Nebula")
+ok("1.90 Nebula", C.applies(masterVersionName: "V1.90 · Nebula"))
+ok("1.90 with no name", C.applies(masterVersionName: "V1.90"))
+ok("1.90 friend's build", C.applies(masterVersionName: "V1.90 by Jan"))
+ok("1.89 never", !C.applies(masterVersionName: "V1.89 · Stardust"))
+ok("1.91 never, even named Nebula", !C.applies(masterVersionName: "V1.91 · Nebula"))
+ok("2.00 never", !C.applies(masterVersionName: "V2.00 · Nebula") && !C.applies(masterVersionName: "V2.00"))
+ok("1.9 and 1.900 are not 1.90", !C.applies(masterVersionName: "V1.9") && !C.applies(masterVersionName: "V1.900"))
+ok("missing version: never on its own", !C.applies(masterVersionName: "") && !C.applies(masterVersionName: "Master"))
+ok("missing version: the Nebula name decides, as at startup", C.applies(masterVersionName: "Master · Nebula")
    == CakeCore.isNebula(releaseName: "Nebula", version: ""))
 for n in ["V1.89 · Stardust", "V1.90 · Nebula", "V1.91 · Nebula", "V2.00", "", "V1.90 by Jan"] {
-  ok("same rule as CakeCore.isNebula for \(n)", C.applies(psVersionName: n) == CakeCore.isNebula(releaseName: CakeCore.headline(n), version: HatchCore.versionText(n)))
+  ok("same rule as CakeCore.isNebula for \(n)", C.applies(masterVersionName: n) == CakeCore.isNebula(releaseName: CakeCore.headline(n), version: HatchCore.versionText(n)))
 }
 
 // ---- a model Mac: the stored switch (nil: never set, read as on), the record, what was written ----
@@ -34,7 +34,7 @@ struct Mac {
   /// OrbChoice.start, with `cut` stopping it right after the switch went on (before pending was written).
   mutating func launch(test: Bool = false, cut: Bool = false, now: Double = 1) {
     let r = C.decode(rec)
-    switch C.launch(applies: C.applies(psVersionName: name), testCopy: test, record: r, storedOn: on) {
+    switch C.launch(applies: C.applies(masterVersionName: name), testCopy: test, record: r, storedOn: on) {
     case .nothing: break
     case .settle(let a): if let d = C.answered(r, a, now: now) { rec = C.encode(d) }
     case .turnOnThenAsk(let t):
@@ -147,10 +147,10 @@ blockedMac.launch()
 ok("asked again after being held", blockedMac.cards == 2 && blockedMac.setEnabledCalls == [true])
 
 // the words (drafts): pinned, no long dashes
-let words = [C.title, C.body(app: "PS"), C.keep, C.off]
-ok("words pinned", words == ["The Dynamic Orb is on", "PS 1.90 turned on the Dynamic Orb. Keep it on, or turn it off? You can change this any time in Settings.", "Keep it on", "Turn it off"])
+let words = [C.title, C.body(app: "Master"), C.keep, C.off]
+ok("words pinned", words == ["The Dynamic Orb is on", "Master 1.90 turned on the Dynamic Orb. Keep it on, or turn it off? You can change this any time in Settings.", "Keep it on", "Turn it off"])
 ok("no em or en dashes", !words.joined().contains("\u{2014}") && !words.joined().contains("\u{2013}"))
-ok("a friend's app name", C.body(app: "Jan's PS").hasPrefix("Jan's PS 1.90 turned on"))
+ok("a friend's app name", C.body(app: "Jan's Master").hasPrefix("Jan's Master 1.90 turned on"))
 
 // ---- Gate 2 round 2, finding 6: no diagnostic for 1Password or Signal (an injected log sink, the same type OrbChoice uses) ----
 func run(_ looks: [C.Gate]) -> [String] {
@@ -162,9 +162,9 @@ func run(_ looks: [C.Gate]) -> [String] {
 let prot = C.Gate(protectedFront: true), lockedG = C.Gate(locked: true), dndG = C.Gate(dnd: true), clear = C.Gate()
 ok("protected in front: nothing written", run([prot, prot, prot]).isEmpty)
 ok("protected with other reasons too: nothing written", run([C.Gate(protectedFront: true, locked: true, dnd: true, stageBusy: true)]).isEmpty)
-ok("other waits keep their one line each", run([lockedG, lockedG, dndG, clear]) == ["PS orb choice: waiting (locked)", "PS orb choice: waiting (Do Not Disturb)"])
-ok("locked, then protected, then locked again: the line is not written again when they leave", run([lockedG, prot, prot, lockedG]) == ["PS orb choice: waiting (locked)"])
-ok("waiting, then protected, then free: nothing at the protected moments", run([dndG, prot, clear]) == ["PS orb choice: waiting (Do Not Disturb)"])
+ok("other waits keep their one line each", run([lockedG, lockedG, dndG, clear]) == ["Master orb choice: waiting (locked)", "Master orb choice: waiting (Do Not Disturb)"])
+ok("locked, then protected, then locked again: the line is not written again when they leave", run([lockedG, prot, prot, lockedG]) == ["Master orb choice: waiting (locked)"])
+ok("waiting, then protected, then free: nothing at the protected moments", run([dndG, prot, clear]) == ["Master orb choice: waiting (Do Not Disturb)"])
 // Every gate alone and in pairs, in sequences with protected periods put in anywhere: the lines are exactly those of the
 // same sequence without them (so no line, and no line's timing, marks when 1Password or Signal was used).
 let singles: [C.Gate] = [clear, lockedG, C.Gate(privateOn: true), C.Gate(sleepOrSentry: true), dndG, C.Gate(fullScreen: true),

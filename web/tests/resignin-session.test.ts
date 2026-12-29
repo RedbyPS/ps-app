@@ -1,8 +1,8 @@
-// PS 1.88 Gate 2 r2 (Astra 4): a request belongs to the unlock it was sent in.
+// Master 1.88 Gate 2 r2 (Astra 4): a request belongs to the unlock it was sent in.
 //  4. A request sent with the publishable key alone and refused (no login yet, cal401) is sent again with a login only
 //     while the same unlock is open and only with that account's own login: account A's slow refused upload is never
 //     replayed with account B's login after B opens. The ordinary case (A gets its login back) still retries as A.
-// Real vault and REAL supabase-js, in the PS (Mac) build. One Mac (one IndexedDB), one fictional
+// Real vault and REAL supabase-js, in the Master (Mac) build. One Mac (one IndexedDB), one fictional
 // project with two fictional owner accounts; only fetch is fictional (a small PostgREST and auth server that answers the
 // publishable key alone with 401 42501, as the developer's project does). FICTIONAL data only. Silent: no audio, no browser,
 // nothing left running.
@@ -29,9 +29,9 @@ const { outputFiles } = await build({ absWorkingDir: root, nodePaths: [here + "n
 ` }, bundle: true, format: "cjs", platform: "browser", write: false, logLevel: "silent", jsx: "automatic",
   loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ MODE: "ps", DEV: false, BASE_URL: "/client/", VITE_SUPABASE_URL: RED_PROJECT_URL, VITE_SUPABASE_KEY: KEY }),
-    __PS_VERSION__: JSON.stringify({ name: "V1.88", build: "fixture" }),
-    __PS_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
-    __PS_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
+    __MASTER_VERSION__: JSON.stringify({ name: "V1.88", build: "fixture" }),
+    __MASTER_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
+    __MASTER_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
 });
 const code = new vm.Script(outputFiles[0].text, { filename: "session-V1.88.cjs" });
 
@@ -122,7 +122,7 @@ function fakeServer(net: { onLine: boolean }, people: Person[]) {
     if (table === "user_keys") { const p = people.find((x) => x.user === user); return out(method === "GET" && p ? [p.keys] : []); }
     if (table === "records") {
       if ((method === "POST" || method === "PATCH") && s.refuse?.(user)) return done(json(403, { code: "42501", details: null, hint: null, message: "new row violates row-level security policy for table \"records\"" }));
-      // PostgREST: an update with filters (PS 1.89 review 2 High 1, core/vault.ts flush): only a row matching every filter changes.
+      // PostgREST: an update with filters (Master 1.89 review 2 High 1, core/vault.ts flush): only a row matching every filter changes.
       if (method === "PATCH") {
         const id = (url.searchParams.get("id") || "").replace(/^eq\./, ""), at = (url.searchParams.get("updated_at") || "").replace(/^eq\./, "");
         const b = JSON.parse(String(init.body)) as Record<string, unknown>;
@@ -160,7 +160,7 @@ async function mac() {
   return { a: people[0], b: people[1], idb, net, server, srv: server.s, storage };
 }
 type Mac = Awaited<ReturnType<typeof mac>>;
-/** A page of PS on that Mac. */
+/** A page of Master on that Mac. */
 function open(m: Mac) {
   const ev = new EventTarget();
   const el = () => ({ style: {}, classList: { add() {}, remove() {}, contains: () => false, toggle() {} }, dataset: {}, setAttribute() {}, appendChild() {}, remove() {}, addEventListener() {}, click() {} });
@@ -272,7 +272,7 @@ await check("r8 3: a refusal answered for the previous unlock of the same accoun
   const before = m.srv.log.length;
   await p.v.put("todo", { title: "Fictional task, edited after reopening", due: null, type: "once" }, { id, ws: null });
   await wait(800);
-  // PS 1.89 review 2 High 1: a record the server has goes up as a conditional update, its id in the address.
+  // Master 1.89 review 2 High 1: a record the server has goes up as a conditional update, its id in the address.
   const sent = m.srv.log.slice(before).filter((x) => x.path.endsWith("/records") && x.user === A && ((x.method === "POST" && x.body.includes(id)) || (x.method === "PATCH" && x.query.includes(id))));
   assert.ok(sent.length > 0, "the edit made in the new unlock was not uploaded (held by the old unlock's refusal)");
   assert.equal(p.v.vaultStore.get().pendingCount, 0, "a row still waits in the outbox");

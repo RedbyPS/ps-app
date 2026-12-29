@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/gsquad-164.test.ts
-// G Squad PS 1.64: replies (sealed with the message, older PS shows the words, an edit keeps the quote, finding the
+// G Squad Master 1.64: replies (sealed with the message, older Master shows the words, an edit keeps the quote, finding the
 // original far up), the members list (sealed gym time, the developer's online rules, never a guess), and Past boards (the file
 // format, the owner only sync plan, sealing). Names are fictional.
 import assert from "node:assert/strict";
@@ -34,7 +34,7 @@ ok("a reply travels sealed inside the message, bound to it like the words", asyn
   assert.deepEqual(await openMessage(raw, SQ, 1, ID(1), ID(60), ct), body);
   assert.equal(await openMessage(raw, SQ, 1, ID(1), ID(61), ct), null, "moved to another id: does not open");
 });
-ok("older PS (before 1.64) drops the reply part and still shows the words", () => {
+ok("older Master (before 1.64) drops the reply part and still shows the words", () => {
   // The pre 1.64 cleanBody kept only t and a: the same message reads as an ordinary one.
   const old = (v: Record<string, unknown>) => { const t = typeof v.t === "string" ? v.t.trim() : ""; return t ? { t } : null; };
   assert.deepEqual(old({ t: "Agreed", q: { id: ID(50), w: ID(2), s: "Gym at 8?" } }), { t: "Agreed" });

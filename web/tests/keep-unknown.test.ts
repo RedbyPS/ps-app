@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/keep-unknown.test.ts
-// PS 1.71 (item 3): no build ever deletes, collapses or saves over ids, pages or fields it does not know. For every
+// Master 1.71 (item 3): no build ever deletes, collapses or saves over ids, pages or fields it does not know. For every
 // synced record with a cleaner (the settings lists, the Tab layout, the phone layout) a record from a newer build
 // survives a save by this build untouched, what the person removed stays removed, and a list changed on an old copy
 // never drops what another device made meanwhile. Jan's report (19 Nov 2026) is the first case. FICTIONAL data only.
@@ -163,7 +163,7 @@ ok("Tab layout: a setting the person changed here is theirs; a panel they remove
 
 // ---------- the phone layout ----------
 const phone = { phone: "gos", at: "2026-11-18T10:00:00.000Z", grid: { dense: true },
-  // given: a newer build's navbar has had the PS 1.73 Clients button put in once (core/phonelayout.ts ONE_TIME_NAV), and this one took it out.
+  // given: a newer build's navbar has had the Master 1.73 Clients button put in once (core/phonelayout.ts ONE_TIME_NAV), and this one took it out.
   nav: { edge: "bottom", align: "full", items: ["plan", "list", "hologram", "page:pnotes1", "settings"], blur: 3, given: ["clients", "holodeck"] },
   pages: [{ id: "plan", kind: "plan" }, { id: "list", kind: "list", pin: true }, { id: "inbox", kind: "inbox" },
     { id: "pnotes1", kind: "notes", name: "Notes" },
@@ -199,7 +199,7 @@ ok("lost pages of panels come back with their panels; never a deleted one, never
   assert.deepEqual(lostPanelPages(l.page, { tmPages: full }, name), []);
 });
 
-// ---------- PS 1.87 saved colours (core/lookfx.ts): its carry is the operation applied to the stored record ----------
+// ---------- Master 1.87 saved colours (core/lookfx.ts): its carry is the operation applied to the stored record ----------
 ok("saved colours: a newer swatch kind and field survive an add and a remove; a removed one stays removed", () => {
   const stored = { swatches: [{ id: "aaaa1111", c: "#ff7a9c", name: "Dusk" }, { id: "grad0001", c: "linear(#f00,#00f)", kind: "gradient" }], islandFx: "aurora", later: 1 };
   const a = applyLookFx(json(stored), { addSwatch: "#3dff7a", id: "cccc3333" }) as any;
@@ -224,9 +224,9 @@ ok("every settings, Tab layout and phone layout write carries what it cannot rea
   assert.match(src("views/ListPager.tsx"), /const panelPageName = \(n: number\) => `Page \$\{n\}`;/, "the name a page made with + gets, nothing else");
 });
 
-// PS 1.89 human or automated (core/mailkind.ts): settings.mailKind (the senders marked as a person, the Mac's results for
+// Master 1.89 human or automated (core/mailkind.ts): settings.mailKind (the senders marked as a person, the Mac's results for
 // Instantly replies), its two switches, and the result fields on a Gmail reply record.
-ok("PS 1.89: settings.mailKind survives a save of anything else, and a newer build's entries survive this build's own writes", () => {
+ok("Master 1.89: settings.mailKind survives a save of anything else, and a newer build's entries survive this build's own writes", () => {
   const t0 = Date.now() - 60_000;   // results are kept for a month, so these are recent
   const future = { people: { "maya@northwindsilk.example": { p: true, at: "2026-12-11T10:00:00.000Z" }, "odd": { later: 1 } },
     v: { e1: { k: "human", by: "apple", at: t0 }, e7: { k: "auto", by: "gemini", at: t0 } }, engine: { next: true } };
@@ -251,7 +251,7 @@ ok("PS 1.89: settings.mailKind survives a save of anything else, and a newer bui
   assert.deepEqual(Object.keys(cleanMailKind(r).v!).sort(), ["e1", "e2"], "reading leaves out what it cannot read");
   assert.deepEqual((mergeMailKind(undefined, future, now) as unknown as typeof future).v.e7, future.v.e7);
 });
-ok("PS 1.89: a reply record keeps the Mac's result and fields it does not know through a fold and a merge", () => {
+ok("Master 1.89: a reply record keeps the Mac's result and fields it does not know through a fold and a merge", () => {
   const rec = { clientId: "c1", account: "sam@gmail.example", threadId: "t1", msgIds: ["g1"], lastKey: "mid:a@x", from: "maya@northwindsilk.example", subject: "Hi", snippet: "Hi", date: "2026-12-11T10:00:00.000Z",
     count: 1, handled: false, kind: "auto", kindBy: "apple", kindAt: 1765447200000, kindFor: "mid:a@x", hints: { lu: 1 }, hintsFor: "mid:a@x", later: { field: 1 } } as never;
   // An older email arriving late: the newest email's result and marks stay, and so does a newer build's field.
@@ -265,8 +265,8 @@ ok("PS 1.89: a reply record keeps the Mac's result and fields it does not know t
   assert.equal(mergeReply(bare as never, rec).kindBy, "apple"); assert.equal(mergeReply(rec, bare as never).kindBy, "apple");
 });
 
-// ---------- PS 1.89 syncmerge (core/fieldtimes.ts): a record's change times are unknown fields to an older build ----------
-ok("PS 1.89 change times: a build that knows nothing of them keeps them through a save and a merge, and its save is recognised", () => {
+// ---------- Master 1.89 syncmerge (core/fieldtimes.ts): a record's change times are unknown fields to an older build ----------
+ok("Master 1.89 change times: a build that knows nothing of them keeps them through a save and a merge, and its save is recognised", () => {
   const task = { title: "Fictional task", notes: "", done: false, subtasks: [{ id: "s1", title: "Fictional step", done: false }] };
   const first = splitTimes(json(joinTimes(task, stampEdit(null, task, 1000), "devaaa")));
   const edited = { ...(first.data as object), title: "Fictional task, renamed", subtasks: [{ id: "s1", title: "Fictional step", done: true }] };
@@ -286,7 +286,7 @@ ok("PS 1.89 change times: a build that knows nothing of them keeps them through 
   assert.equal(stored._h, checkOf(splitTimes(stored).data));
 });
 
-// ---------- PS 1.89 link, second review M13: the "last seen" record (kind linkdev, src/devicebeat.ts) ----------
+// ---------- Master 1.89 link, second review M13: the "last seen" record (kind linkdev, src/devicebeat.ts) ----------
 const DAY = 86_400_000, NOW_LD = Date.parse("2026-12-12T09:00:00Z");
 ok("link: a device's beat keeps a field a newer build added to its record, and puts in only its own four", () => {
   const stored = { dev: "macfixture001", kind: "mac", name: "Old name", seen: new Date(NOW_LD - 2 * 3_600_000).toISOString(), future: { battery: 81 }, v: 2 };

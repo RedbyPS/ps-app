@@ -3,7 +3,7 @@
 // require all the permissions."). It IS the Tab list (views/TaskMap.tsx Overlay, `docked web`): the same list,
 // priorities, Completed with Resurrect, Coming up, Timelines, G Squad, Fitness, Dimension X, Goals, Time zones, Sleep
 // mode, Settings with search, hover cards, looks and backgrounds, filling the browser window under the site's bar.
-// What needs PS on a Mac is left out (core/webtodo.ts WEB_HIDDEN), with one quiet "Get the Mac app" note at the end.
+// What needs Master on a Mac is left out (core/webtodo.ts WEB_HIDDEN), with one quiet "Get the Mac app" note at the end.
 // Esc steps back one window at a time (ui/escape.ts, started for the website in escstart.ts) and so does the
 // browser's Back button (ui/webback.ts).
 import { useEffect, useState } from "react";
@@ -42,7 +42,7 @@ function MacNote() {
 export function WebTodoView() {
   useEffect(() => { startWebSquad(MWEB); }, []);
   useEffect(() => startWebBack(), []);
-  // The page itself never scrolls behind the list: the list scrolls in its own layer, as in PS (webtodo.css).
+  // The page itself never scrolls behind the list: the list scrolls in its own layer, as in Master (webtodo.css).
   useEffect(() => {
     const root = document.documentElement;
     root.classList.add("web-todo");

@@ -1,4 +1,4 @@
-/* G Squad pieces (PS 1.65, views/SquadPieces.tsx): parts of G Squad as panels of the Tab list. They wear the window's own look (.gsw tokens,
+/* G Squad pieces (Master 1.65, views/SquadPieces.tsx): parts of G Squad as panels of the Tab list. They wear the window's own look (.gsw tokens,
    light or dark, v3 colours), but sit in the page like any panel: no fixed position, a thin rounded card. Sizes: they fill the width they
    are given (small or large) and the lists scroll inside. Only transform and opacity animate (the window's own rows). */
 .gsw.sqpiece { position: relative; inset: auto; z-index: auto; display: flex; flex-direction: column; flex: none; width: 100%; box-sizing: border-box; min-width: 0; max-width: 100%;

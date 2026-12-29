@@ -1,16 +1,16 @@
-// "Are you sure" mode (the developer, 24 Oct 2026). When YouTube or Netflix (PS > Settings, his list) comes
+// "Are you sure" mode (the developer, 24 Oct 2026). When YouTube or Netflix (Master > Settings, his list) comes
 // to the front in a browser, a card in the middle of the screen asks "Are you sure?" with a 10
 // second countdown. Leaving the site during it cancels it quietly. When it runs out, "Continue"
-// lets him in. Typing his phrase ("I am sure, I swear on PS") lets him in at once. Either way he
+// lets him in. Typing his phrase ("I am sure, I swear on Master") lets him in at once. Either way he
 // gets a 30 minute pass, then it asks again even if he is still watching. A forced pause, not a block.
 //
-// How it knows: only the title of the front browser window, read through Accessibility (which PS
+// How it knows: only the title of the front browser window, read through Accessibility (which Master
 // already has), and only while a browser is in front: when the app in front changes, and every
 // couple of seconds while a browser stays there. The title is matched and dropped at once: never
 // kept, logged or sent anywhere. Nothing is read while 1Password or Signal is in front (golden
 // rule), and the card never shows over them.
 // Never in a meeting: while a calendar meeting with attendees or a Meet link is on (the main
-// window tells PS), while the microphone is in use (a call in Zoom, Meet, Teams or FaceTime),
+// window tells Master), while the microphone is in use (a call in Zoom, Meet, Teams or FaceTime),
 // or while a meeting app or a Meet tab is in front, the mode is off and an open card closes.
 // The card takes the keyboard only for its phrase box while it is up, and hands it back after.
 // Everything runs on its own queue; only the card itself is drawn on the main thread.
@@ -27,7 +27,7 @@ final class AysPanel: NSPanel {
 final class AreYouSure: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   static let shared = AreYouSure()
 
-  /// Settings changed or a count went up: PS > Settings redraws.
+  /// Settings changed or a count went up: Master > Settings redraws.
   var onSettings: (() -> Void)?
 
   // ---------- settings (this Mac only) ----------
@@ -36,20 +36,20 @@ final class AreYouSure: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     var sites = ["YouTube", "Netflix"]
     var countdown = 10          // seconds
     var pass = 30               // minutes
-    var phrase = "I am sure, I swear on PS"
+    var phrase = AysPhrase.today
     /// The card's button words, set in Settings (the developer, 10 Nov 2026). nil = the default; {site} is the site's name.
     var button: String? = nil
   }
   static let defaultButton = "Continue to {site}"
   /// The developer's phrase is his own; everyone else sees and types this one (the developer, 10 Nov 2026).
-  static let publicPhrase = "Yes, I am absolutely sure"
-  static func shownPhrase(_ p: String) -> String { (!Owner.red && p == Prefs().phrase) ? publicPhrase : p }
+  static let publicPhrase = AysPhrase.publicOne
+  static func shownPhrase(_ p: String) -> String { AysPhrase.shown(p, red: Owner.red) }
   struct Counts: Codable { var day = ""; var prompts = 0; var passes = 0 }
   private(set) var prefs = Prefs()
   private var counts = Counts()
   private var passUntil: Date?
   private var testDir: String?
-  private let q = DispatchQueue(label: "PS are you sure", qos: .utility)
+  private let q = DispatchQueue(label: "Master are you sure", qos: .utility)
   private var timer: DispatchSourceTimer?
 
   // ---------- what it looks at (a self test swaps these for fakes; never the developer's real windows) ----------
@@ -60,6 +60,10 @@ final class AreYouSure: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   var titleNow: (pid_t) -> String? = { AreYouSure.focusedTitle($0) }
   var micNow: () -> Bool = { Mic.inUse }   // the audio queue's last known state (AudioQueue.swift), never waits
   var clock: () -> Date = { Date() }
+  /// 2.00: website rules decide whether this question runs at all (SiteRules.swift). nil, a build without them: its own switch, as always.
+  private var rule: (() -> Bool)?
+  private var runs: Bool { rule?() ?? prefs.on }
+  func obey(_ r: @escaping () -> Bool) { q.async { self.rule = r } }
   /// A calendar meeting is on right now (from the main window). Read and written on q.
   private var meeting = false
 
@@ -97,7 +101,7 @@ final class AreYouSure: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     return nil
   }
   /// A site typed as a domain ("youtube.com", "https://www.x.com/home") counts by its name ("youtube", "x"),
-  /// because PS only sees the tab title, never the address (the developer, 10 Nov 2026: type in domain names).
+  /// because Master only sees the tab title, never the address (the developer, 10 Nov 2026: type in domain names).
   static func siteName(_ site: String) -> String {
     var t = site.lowercased().trimmingCharacters(in: .whitespaces)
     if let r = t.range(of: "://") { t = String(t[r.upperBound...]) }
@@ -121,21 +125,26 @@ final class AreYouSure: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   }
 
   // ---------- reading the title and the microphone (off the main thread) ----------
-  static func focusedTitle(_ pid: pid_t) -> String? {
-    guard pid > 0 else { return nil }
+  static func focusedTitle(_ pid: pid_t) -> String? { askTitle(pid).title }
+  /// late: the browser did not answer in time. That is not the same as a window without a title.
+  static func askTitle(_ pid: pid_t) -> (title: String?, late: Bool) {
+    guard pid > 0 else { return (nil, false) }
     let app = AXUIElementCreateApplication(pid)
-    AXUIElementSetMessagingTimeout(app, 0.5)
+    AXUIElementSetMessagingTimeout(app, 1)
     var win: CFTypeRef?
-    guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &win) == .success, let w = win else { return nil }
+    let a = AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &win)
+    guard a == .success, let w = win else { return (nil, a == .cannotComplete) }
+    if Protected.closure.value { return (nil, false) }   // they came between the two questions: the second is not asked
+    AXUIElementSetMessagingTimeout(w as! AXUIElement, 1)   // each element has its own patience, six seconds unless it is told
     var t: CFTypeRef?
-    guard AXUIElementCopyAttributeValue(w as! AXUIElement, kAXTitleAttribute as CFString, &t) == .success else { return nil }
-    return t as? String
+    let b = AXUIElementCopyAttributeValue(w as! AXUIElement, kAXTitleAttribute as CFString, &t)
+    return b == .success ? (t as? String, false) : (nil, b == .cannotComplete)
   }
   // ---------- start ----------
   func start(testDir: String? = nil) {
     self.testDir = testDir
     if testDir == nil {
-      if let d = UserDefaults.standard.data(forKey: "ays.prefs"), let p = try? JSONDecoder().decode(Prefs.self, from: d) { prefs = p }
+      if let d = UserDefaults.standard.data(forKey: "ays.prefs"), var p = try? JSONDecoder().decode(Prefs.self, from: d) { p.phrase = AysPhrase.loaded(p.phrase); prefs = p }
       if let d = UserDefaults.standard.data(forKey: "ays.counts"), let c = try? JSONDecoder().decode(Counts.self, from: d) { counts = c }
       passUntil = UserDefaults.standard.object(forKey: "ays.passUntil") as? Date
     } else {
@@ -157,7 +166,7 @@ final class AreYouSure: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   /// Every second: the countdown while the card is up (and a look at the site); otherwise a look
   /// every two seconds, only while a browser is in front.
   private func tick() {
-    guard prefs.on || cardStart != nil else { return }
+    guard runs || cardStart != nil else { return }
     if cardStart != nil { check(); sendCard(); return }
     let now = Date()
     if now.timeIntervalSince(lastPoll) < 1.9 { return }
@@ -167,13 +176,14 @@ final class AreYouSure: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
   /// The one decision, on q. Leaves no trace of what the title said.
   private func check() {
-    guard prefs.on else { if cardStart != nil { close(pass: false) }; return }
+    guard runs else { if cardStart != nil { close(pass: false) }; return }
     let front = frontNow()
     // Golden rule: nothing is read while 1Password or Signal is in front, and the card goes.
     if Protected.matches(front.id) { if cardStart != nil { close(pass: false) }; return }
     if meeting || micNow() || AreYouSure.meetingApps.contains(front.id ?? "") { if cardStart != nil { close(pass: false) }; return }
     guard AreYouSure.isBrowser(front.id) else { if cardStart != nil { close(pass: false) }; return }   // left the site: cancelled
     let title = titleNow(front.pid)
+    if testDir == nil, Protected.closure.value { if cardStart != nil { close(pass: false) }; return }   // they came while the browser answered
     if AreYouSure.isMeetTab(title) { if cardStart != nil { close(pass: false) }; return }
     let hit = AreYouSure.site(in: title, sites: prefs.sites)
     guard let hit else { if cardStart != nil { close(pass: false) }; return }          // another tab: cancelled
@@ -198,11 +208,17 @@ final class AreYouSure: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private func open(site: String, pid: pid_t) {
     cardStart = clock(); self.site = site; returnTo = pid
     bump(prompt: true)
-    psLog("PS are you sure: card")
+    masterLog("Master are you sure: card")
     sendCard()
     DispatchQueue.main.async { self.present() }
   }
   /// pass: he chose to go in (Continue or the phrase).
+  /// 1Password or Signal came to the front (main.swift, Protected.onChange): off the screen in this moment, without the fade. The queue follows.
+  func protectedChanged() {
+    guard testDir == nil, Protected.front else { return }
+    panel?.orderOut(nil); dim?.orderOut(nil)
+    q.async { self.check() }
+  }
   private func close(pass: Bool) {
     guard cardStart != nil else { return }
     cardStart = nil
@@ -226,7 +242,7 @@ final class AreYouSure: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     DispatchQueue.main.async { [self] in if ready { web?.evaluateJavaScript("window.__ays.set(\(s))", completionHandler: nil) } else { queued = s } }
   }
 
-  // ---------- from PS > Settings and the main window ----------
+  // ---------- from Master > Settings and the main window ----------
   func handle(_ msg: [String: Any]) {
     q.async { [self] in
       var p = prefs
@@ -256,10 +272,13 @@ final class AreYouSure: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   /// A calendar meeting with attendees or a Meet link started or ended (the main window says so).
   func setMeeting(_ on: Bool) { q.async { [self] in if meeting != on { meeting = on; check() } } }
 
-  // What PS > Settings shows, kept ready so the main thread never waits on the queue (a title read can take a moment).
+  // What Master > Settings shows, kept ready so the main thread never waits on the queue (a title read can take a moment).
   private let shownLock = NSLock()
   private var shown: (prefs: Prefs, counts: Counts, pass: Date?) = (Prefs(), Counts(), nil)
   private func publish() { shownLock.lock(); shown = (prefs, counts, passUntil); shownLock.unlock() }
+  /// The one list of sites, for both ways, and the switch as it was kept (SiteRules.swift).
+  var sitesNow: [String] { shownLock.lock(); defer { shownLock.unlock() }; return shown.prefs.sites }
+  var keptOn: Bool { shownLock.lock(); defer { shownLock.unlock() }; return shown.prefs.on }
   func settingsJSON() -> [String: Any] {
     shownLock.lock(); let s = shown; shownLock.unlock()
     let d = today()
@@ -306,7 +325,7 @@ final class AreYouSure: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
   private func present() {
     setUp()
-    guard let panel, let dim else { return }
+    guard let panel, let dim, testDir != nil || !Protected.front else { return }
     let sf = screen.frame
     let to = NSRect(x: sf.midX - AreYouSure.size.width / 2, y: sf.midY - AreYouSure.size.height / 2 + 40, width: AreYouSure.size.width, height: AreYouSure.size.height)
     dim.setFrame(sf, display: false)
@@ -328,7 +347,7 @@ final class AreYouSure: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     // The keyboard, for the phrase box only (never over 1Password or Signal: the card is not up then).
     if !Protected.front { panel.keyable = true; panel.makeKey(); web?.evaluateJavaScript("window.__ays && window.__ays.focus()", completionHandler: nil) }
   }
-  /// V1.41 Esc always backs out (EscAlways.swift). The card is a timed pause, not a PS screen: closing it would only
+  /// V1.41 Esc always backs out (EscAlways.swift). The card is a timed pause, not a Master screen: closing it would only
   /// start it again two seconds later while the site is still open. So Esc gives the keyboard back to the browser and
   /// the countdown carries on (leaving the site still cancels it, as before). Never 1Password or Signal.
   func escape() {

@@ -1,5 +1,5 @@
 // The alarm's sound on this device (V1.44; the rules and the maths in core/alarmsound.ts):
-//  - Your own sound. On a Mac PS picks and keeps the file itself (ps-mac Sources/SleepSound.swift: "sleep:sound:pick",
+//  - Your own sound. On a Mac Master picks and keeps the file itself (ps-mac Sources/SleepSound.swift: "sleep:sound:pick",
 //    "sleep:sound:remove"); on the phone and in a browser this page reads the file, makes it one channel at the one
 //    level, and keeps the WAV: the phone in its own app folder ("sleep:sound:save", ps-gos Sleep.kt), a browser in
 //    this browser's own storage (IndexedDB). It never goes to the vault or anywhere else: it stays on that device.
@@ -9,14 +9,14 @@
 //    and Stop stop it at once.
 // The shell's answers come back as {own, testing} (window.__psAlarm on a Mac, {type:"sleep:sound"} on the phone).
 import { useSyncExternalStore } from "react";
-import { PS, psPost } from "../ps";
+import { masterPost } from "../master";
 import { GOS, gosPost, onShell } from "../gos/bridge";
 import { OWN_RATE, RATE, TEST_FOR, builtInSound, checkOwnFile, cleanOwn, okLevel, ownName, ownSound, ringLevel, wavSamples, type BuiltIn, type OwnSound } from "../core/alarmsound";
 import { WAKE_SPEC, ringVolume, type WakeStyle } from "../core/sleepwake";
 import { fadeAt } from "../core/alarmlist";
 import { webFileUrl } from "./list";
 
-const WHERE: "mac" | "phone" | "web" = PS ? "mac" : GOS ? "phone" : "web";
+const WHERE: "mac" | "phone" | "web" = import.meta.env.MODE === "ps" ? "mac" : GOS ? "phone" : "web";
 export interface AlarmSoundState {
   own: OwnSound | null;     // your own sound on this device
   testing: WakeStyle | null;   // Test (or a Preview's sound) is playing
@@ -48,7 +48,7 @@ function start() {
   started = true;
   if (WHERE === "mac") {
     (window as Window & { __psAlarm?: (m: Record<string, unknown>) => void }).__psAlarm = (m) => { if (m && typeof m === "object") fromShell(m); };
-    psPost({ type: "sleep:sound:get" });
+    masterPost({ type: "sleep:sound:get" });
   } else if (WHERE === "phone") {
     onShell((m) => { if (m.type === "sleep:sound") fromShell(m); });
     gosPost({ type: "sleep:sound:get" });
@@ -56,9 +56,9 @@ function start() {
 }
 
 // ---------- your own sound ----------
-/** The Mac picks the file itself (PS's own Open panel). Elsewhere the page's file picker hands a File to importOwn. */
+/** The Mac picks the file itself (Master's own Open panel). Elsewhere the page's file picker hands a File to importOwn. */
 export const picksNatively = () => WHERE === "mac";
-export function pickOwnOnMac() { set({ note: null, busy: true }); psPost({ type: "sleep:sound:pick" }); window.setTimeout(() => { if (st.busy) set({ busy: false }); }, 120_000); }
+export function pickOwnOnMac() { set({ note: null, busy: true }); masterPost({ type: "sleep:sound:pick" }); window.setTimeout(() => { if (st.busy) set({ busy: false }); }, 120_000); }
 /** A file picked on the phone or in a browser: checked, read, made one channel at the one level, kept on this device. */
 export async function importOwn(file: File): Promise<void> {
   set({ note: null });
@@ -71,17 +71,17 @@ export async function importOwn(file: File): Promise<void> {
     const buf = await new OfflineAudioContext(1, 1, OWN_RATE).decodeAudioData(await file.arrayBuffer());
     const chans = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
     const s = ownSound(chans, buf.sampleRate);
-    if (!s) { set({ busy: false, note: "That file has no sound in it Vogel can hear." }); return; }
+    if (!s) { set({ busy: false, note: "That file has no sound in it Master can hear." }); return; }
     const own = { name: ownName(file.name), secs: s.secs };
     if (WHERE === "phone") gosPost({ type: "sleep:sound:save", name: own.name, secs: own.secs, b64: b64(s.wav) });
     else { await webSave(own, s.wav); set({ own, busy: false }); }
   } catch {
-    set({ busy: false, note: "Vogel could not read that file. Try an mp3, m4a or wav." });
+    set({ busy: false, note: "Master could not read that file. Try an mp3, m4a or wav." });
   }
 }
 export function removeOwn() {
   stopTest();
-  if (WHERE === "mac") psPost({ type: "sleep:sound:remove" });
+  if (WHERE === "mac") masterPost({ type: "sleep:sound:remove" });
   else if (WHERE === "phone") gosPost({ type: "sleep:sound:remove" });
   else { void webSave(null, null); ownBuf = null; }
   set({ own: null, note: null });
@@ -196,7 +196,7 @@ export function testSound(style: WakeStyle, level: number, track?: string | null
   set({ testing: style, testTrack: track ?? null });
   const lv = okLevel(level);
   const t = track ? { track } : {};
-  if (WHERE === "mac") psPost({ type: "sleep:test", style, level: lv, ms, ...t });
+  if (WHERE === "mac") masterPost({ type: "sleep:test", style, level: lv, ms, ...t });
   else if (WHERE === "phone") gosPost({ type: "sleep:test", style, level: lv, ms, ...t });
   else { page ??= pagePlayer(); page.play(style, lv, true, track ? { id: track, fade: 0, loop: false, onEnd: stopTest } : null); }
   testEnd = window.setTimeout(stopTest, ms);
@@ -204,7 +204,7 @@ export function testSound(style: WakeStyle, level: number, track?: string | null
 export function stopTest() {
   window.clearTimeout(testEnd);
   if (!st.testing) return;
-  if (WHERE === "mac") psPost({ type: "sleep:testStop" });
+  if (WHERE === "mac") masterPost({ type: "sleep:testStop" });
   else if (WHERE === "phone") gosPost({ type: "sleep:testStop" });
   else page?.stop();
   set({ testing: null, testTrack: null });

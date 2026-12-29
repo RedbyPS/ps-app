@@ -1,5 +1,5 @@
 #!/bin/bash
-# 1.93 Grace closeout: after the running Vogel took a local build (build.sh), the update journal's final word. Prints
+# 1.93 Grace closeout: after the running Master took a local build (build.sh), the update journal's final word. Prints
 # "ok" only when the journal's phase is the string "ok" AND its "to" is the intended build (the new app started and the
 # helper confirmed it). Otherwise prints why not: rolledBack, failed, unconfirmed (still swapped or healthy, or no
 # readable journal) or another build. The caller treats anything but "ok" as a failure: no web install, no "Installed".

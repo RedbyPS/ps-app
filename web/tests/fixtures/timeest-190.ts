@@ -1,9 +1,9 @@
 // Verbatim copy of src/core/timeest.ts at d08b7b06 (the released 1.90, Gate 2 r3), only its two imports repointed. Used by
 // tests/timesave-r2.test.ts as a 1.90 device: its own clean, fold and merge of the Time spent records. Do not edit.
-// Time estimates, real time spent and the overload warning (PS 1.65, request from the developer's AI, 17 Nov 2026: "A task can have
-// an estimate (15 min, 30 min, 1 h, 2 h, or typed). PS measures how long a task really takes: from when the person starts it to the
+// Time estimates, real time spent and the overload warning (Master 1.65, request from the developer's AI, 17 Nov 2026: "A task can have
+// an estimate (15 min, 30 min, 1 h, 2 h, or typed). Master measures how long a task really takes: from when the person starts it to the
 // tick, minus AFK breaks, plus Pomodoro time spent on it. Kept only in the person's own vault, sealed ... Learning: when a task with
-// the same or a very similar name is added again, PS shows 'Usually takes about 40 min' and fills in the estimate ... Overload
+// the same or a very similar name is added again, Master shows 'Usually takes about 40 min' and fills in the estimate ... Overload
 // warning: today's estimates against the free time today (working hours minus meetings). A line in the list, never a pop-up, never
 // repeated.")
 //
@@ -40,8 +40,8 @@ const mins = (hm: string) => { const [h, m] = hm.split(":").map(Number); return 
 
 // ---------- the words (every one for the developer's approval) ----------
 export const TE_WORDS = {
-  estimate: "Expected time",      // PS 1.77 (the developer: "expected time"); was "Estimate"
-  noEstimate: "No time set",      // PS 1.77; was "No estimate"
+  estimate: "Expected time",      // Master 1.77 (the developer: "expected time"); was "Estimate"
+  noEstimate: "No time set",      // Master 1.77; was "No estimate"
   other: "Other",
   typeHint: "Type it, like 45 or 1h 30",
   set: "Set",
@@ -49,10 +49,10 @@ export const TE_WORDS = {
   stop: "Stop",
   running: "Timing",
   usually: (m: number) => `Usually takes about ${estLabel(m)}`,
-  past: "Recent times",                   // PS 1.77; was "Past times"
-  // PS 1.77 learning from real times (learnFrom): every one waits for the developer's approval
+  past: "Recent times",                   // Master 1.77; was "Past times"
+  // Master 1.77 learning from real times (learnFrom): every one waits for the developer's approval
   learned: (n: number, m: number) => `Learned from your last ${n} times: ${estLabel(m)}`,
-  learnsAfter: (n: number) => `PS learns the expected time after ${LEARN.need} times (${n} so far)`,
+  learnsAfter: (n: number) => `Master learns the expected time after ${LEARN.need} times (${n} so far)`,
   learnIt: "Learn it",
   leftOut: "Left out",
   quick: "too quick",
@@ -73,7 +73,7 @@ export const TE_WORDS = {
 } as const;
 
 // ---------- the estimate ----------
-/** The quick picks (PS 1.77, the developer 23 Nov 2026: "10 min, 20 min, 30 min, 45 min, 1 h, 2 h, 5 h", and a box to type any time).
+/** The quick picks (Master 1.77, the developer 23 Nov 2026: "10 min, 20 min, 30 min, 45 min, 1 h, 2 h, 5 h", and a box to type any time).
  *  Before 1.77: 15 min, 30 min, 1 h, 2 h. A stored 15 still shows, as a typed time. */
 export const EST_CHOICES = [10, 20, 30, 45, 60, 120, 300] as const;
 export const EST_MAX = 24 * 60;
@@ -277,7 +277,7 @@ export function stopClock(l: TLive, id: string, now: number): TLive | null {
 export function spentMin(l: TLive, id: string, now: number, away: Span[]): number {
   return Math.max(0, Math.round(spentMs(l, id, now, away) / 60_000));
 }
-/** The same in milliseconds (PS 1.77, the island's progress check-ins and task timers, core/islandprogress.ts): the island counts
+/** The same in milliseconds (Master 1.77, the island's progress check-ins and task timers, core/islandprogress.ts): the island counts
  *  on from it by itself, so it must not jump by the rounding each time the page sends it. Carried minutes count as whole minutes. */
 export function spentMs(l: TLive, id: string, now: number, away: Span[]): number {
   const end = l.end[id] ?? 0;
@@ -432,7 +432,7 @@ export function nameWords(title: string): string[] {
     .split(/\s+/).filter((w) => w && !STOP.has(w)).map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
 }
 export const nameKey = (title: string) => nameWords(title).join(" ");
-/** PS 1.88 (review finding 9): the same words, but letters and digits of every script are kept (nameWords keeps only a to z and
+/** Master 1.88 (review finding 9): the same words, but letters and digits of every script are kept (nameWords keeps only a to z and
  *  0 to 9, so "Письмо 1" and "Тренировка 1" were both "1"). An ASCII title gives exactly nameKey. Used by the check-ins' history. */
 export function nameKeyAll(title: string): string {
   return String(title || "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ")
@@ -474,7 +474,7 @@ export function allDone(months: Iterable<TMonth>): (TDone & { id: string })[] {
 }
 /** The past times of tasks with this name (the same task's earlier rounds count too), newest first, at most `n`. Same name first;
  *  only when there is none, the most alike very similar name. */
-/** Each title's key, worked out once and kept (titles repeat a lot; PS 1.77 relearns every open task after a finish). */
+/** Each title's key, worked out once and kept (titles repeat a lot; Master 1.77 relearns every open task after a finish). */
 const keyMemo = new Map<string, string>();
 function memoKey(t: string): string {
   let v = keyMemo.get(t);
@@ -509,7 +509,7 @@ export function usualMin(times: number[]): number | null {
   const step = mid < 120 ? 5 : mid < 240 ? 10 : 15;
   return Math.max(5, Math.round(mid / step) * step);
 }
-// ---------- learning from how long a task really took (PS 1.77, the developer, 23 Nov 2026) ----------
+// ---------- learning from how long a task really took (Master 1.77, the developer, 23 Nov 2026) ----------
 // "after lets say 5 times of you completing the same task, it will say the expected time on the task which is the most common/
 // average time you usually complete that same task. Also ignore abnormalies ... if you tick it in 2 mins then ignore that, pick
 // the most accurate data."
@@ -544,8 +544,8 @@ export function learnFrom(times: number[]): Learned {
 /** The learned time for a task: its own earlier rounds and tasks with the same (or, with none, a very similar) name. */
 export const learnedFor = (done: (TDone & { id: string })[], title: string, id?: string): Learned => learnFrom(pastTimes(done, title, { n: LEARN.look, id }));
 
-/** Whose expected time a task has: "own" (picked or typed, or No time set picked: PS never touches it), "learned" (PS's, from real
- *  times), or "none" yet (PS may learn one). */
+/** Whose expected time a task has: "own" (picked or typed, or No time set picked: Master never touches it), "learned" (Master's, from real
+ *  times), or "none" yet (Master may learn one). */
 export function estOwner(t: Pick<Todo, "est" | "estBy">): "own" | "learned" | "none" {
   if (t.estBy === "off") return "own";
   if (t.estBy === "past") return cleanEst(t.est) ? "learned" : "none";

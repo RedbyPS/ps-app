@@ -1,9 +1,9 @@
 import AppKit
 import WebKit
 
-// Reply from PS (V1.44): the compose window around the page /reply-window (web src/views/ReplyWindow.tsx).
+// Reply from Master (V1.44): the compose window around the page /reply-window (web src/views/ReplyWindow.tsx).
 // One see through panel with three looks the page picks: the compose screen in the middle of the screen (takes the
-// keyboard, PS comes to the front so Tab moves between the fields), the pill at the bottom while a reply waits, and
+// keyboard, Master comes to the front so Tab moves between the fields), the pill at the bottom while a reply waits, and
 // the queue it opens (neither takes the keyboard). Like the Tab list it holds no keys and no vault: the main page
 // sends the email being answered and the developer's signatures and responses ({type:"reply:open"}), MailSend.swift sends the
 // sign in status and the queue. Its "looks" messages (a saved response, a signature) go to the main page.
@@ -86,7 +86,7 @@ final class ReplyWindow: NSObject {
     if let job { o["job"] = job }
     status(); queue()
     call("open", o)
-    psLog("PS reply: compose window opened")
+    masterLog("Master reply: compose window opened")
   }
   func prefs(_ p: Any) { if panel != nil { call("prefs", p) } }
   func status() { if panel != nil { call("status", MailSend.shared.settingsJSON()) } }
@@ -122,7 +122,7 @@ final class ReplyWindow: NSObject {
     case "reply:connect": connect(msg)
     case "reply:close": giveBack()
     case "looks": app?.sendToMain(text)   // a signature or a saved response: the main page saves it (src/replyengine.ts)
-    case "log": if let t = msg["text"] as? String { psLog("PS reply window: " + String(t.prefix(200))) }
+    case "log": if let t = msg["text"] as? String { masterLog("Master reply window: " + String(t.prefix(200))) }
     default: break
     }
   }

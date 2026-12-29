@@ -115,7 +115,7 @@ ok("The developer only settings stay hidden from friends, in search, in the menu
   // V1.47: the phone sheet's two the developer only pieces became rows: Your Macs (through Second Computer) and his own videos.
   // V1.55: Sign in your phone is the the developer's project twin of Link your iPhone (friends get the same sign in from that row).
   assert.equal(SETTINGS.filter((e) => e.red).length, 4, "the the developer only list is a decision: invite, claude-access, phone-videos, mac-phone-signin");
-  // PS 1.65: Second Computer is everyone's on a Mac (its row holds its On/Off); the phone's Your Macs shows once it is on.
+  // Master 1.65: Second Computer is everyone's on a Mac (its row holds its On/Off); the phone's Your Macs shows once it is on.
   assert.ok(!settingById("second")!.red, "Second Computer's row (its On/Off) is not the developer only");
   assert.ok(settingById("phone-macs")!.second && !settingById("phone-macs")!.red);
   assert.ok(SETTINGS.some((e) => e.id === "link-iphone" && !e.red), "friends keep Link your iPhone, which signs the phone in too");
@@ -134,7 +134,7 @@ ok("Mac only settings never show on the website or phone, phone ones only on the
 });
 ok("the side menu has the developer's groups in order, each with something in it", () => {
   const mac = groupsFor(FRIEND_MAC).map((g) => g.id);
-  assert.deepEqual(mac, ["about", "friend", "list", "productivity", "controls", "assistant", "looks", "notify", "remind", "chkremind", "telegram", "api", "time", "countdown", "shortcuts", "keys", "island", "mac", "power", "sync", "privacy", "fitness", "pomodoro", "standup", "posture", "sleep", "sentry", "travel", "gsquad"]);   // PS 1.80: Travel mode after Sentry mode. PS 1.70: Countdown text after Time and reset. V1.58: the Dynamic island, Pomodoro timer and Stand-up reminders, tabs of their own
+  assert.deepEqual(mac, ["about", "friend", "list", "productivity", "controls", "looks", "notify", "remind", "chkremind", "telegram", "api", "time", "countdown", "shortcuts", "keys", "island", "mac", "power", "sync", "privacy", "fitness", "pomodoro", "standup", "posture", "sleep", "sentry", "travel", "gsquad"]);   // Master 1.80: Travel mode after Sentry mode. Master 1.70: Countdown text after Time and reset. V1.58: the Dynamic island, Pomodoro timer and Stand-up reminders, tabs of their own
   for (const ctx of [FRIEND_MAC, FRIEND_WEB, PHONE, RED_MAC]) for (const g of groupsFor(ctx)) {
     const r = rowsOf(g.id, ctx);
     assert.ok(r.main.length > 0, `${ctx.where} ${g.id}: a row before More`);

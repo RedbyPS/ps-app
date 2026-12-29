@@ -1,6 +1,6 @@
-// Checklist reminder (PS 1.65). Three pieces, all thin: the rules are core/chkremind.ts, the clock is src/chkwatch.ts.
+// Checklist reminder (Master 1.65). Three pieces, all thin: the rules are core/chkremind.ts, the clock is src/chkwatch.ts.
 //  - ChecklistReminderHost (the website): starts the clock and draws the pop-up, the same pink card as the Annoying 15 minute reminder
-//    (views/remind.css rm-card). On the Mac the card is the shell's (Sources/Reminders.swift) and the clock runs in PS's engine page.
+//    (views/remind.css rm-card). On the Mac the card is the shell's (Sources/Reminders.swift) and the clock runs in Master's engine page.
 //  - ChecklistScreens (inside the Tab list, Mac and website): "Rethink to do list" (the big headline, the counter, every task with
 //    Delete and Send to Dimension X, an Undo) and "I forgot" (pick one task, then "Add it to the Dynamic Island?").
 // Every change goes through the list's own actions (taskMapActions.remove and restore, the same Dimension X write as dragging a task out

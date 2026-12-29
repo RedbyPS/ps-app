@@ -16,7 +16,7 @@ ok("the settings line is one plain sentence that says the risk", () => {
 ok("three switches: AI mode, Sleep mode and Always", () => {
   assert.deepEqual(APPROVE_ROWS.map((r) => r.key), ["ai", "sleep", "always"]);
 });
-ok("an older PS app (no state) shows Checking, never a switch that does nothing", () => {
+ok("an older Master app (no state) shows Checking, never a switch that does nothing", () => {
   assert.equal(cleanApprove(undefined), undefined);
   assert.equal(approveNow(undefined), "Checking this Mac…");
 });

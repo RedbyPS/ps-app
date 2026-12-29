@@ -1,6 +1,6 @@
 #!/bin/bash
 # Checks the verdict of tests/selftest.sh without the real app: a fake "test copy" (a shell script in a scratch
-# folder, never PS itself) prints log lines, and selftest.sh must call the run clean or not clean from them.
+# folder, never Master itself) prints log lines, and selftest.sh must call the run clean or not clean from them.
 # An indented check line ("  card-has-update-button=FAIL", as some areas print them) must fail the run (4 Nov 2026).
 #   bash tests/selftest-verdict-test.sh
 set -uo pipefail

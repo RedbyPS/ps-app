@@ -16,13 +16,13 @@ import QuartzCore
 //  - Shown only while switched on and two or more chats run. Gone at once, and deaf, while 1Password or Signal is in front,
 //    while Sleep, Lullaby or Sentry cover the screen, during the screen saver and on the lock screen: the panel is ordered
 //    out and tucked to 1x1 (ScreenGuard, Mission Control), its mouse monitors are removed and its display link is stopped.
-//  - One borderless panel that never becomes key or main and never activates PS, at the island's level, on every desktop.
+//  - One borderless panel that never becomes key or main and never activates Master, at the island's level, on every desktop.
 //    It is only as big as the circle, its chats and their shadows; while the circle is dragged or flies it travels with it.
 //    Clicks count only on the drawn shapes: everywhere else the panel ignores the mouse and the click reaches the app below.
 //  - Nothing waits on the main thread: opening a chat, the feed and History's search run on the feed's own queues.
 //  - No work while it rests: the display link runs only while a spring moves and is stopped the moment the engine says
 //    everything rests. Spinners and the other parts that move by themselves are Core Animation animations.
-//  - Low Power Mode (the Mac's or PS's own) and Reduce motion: the self moving parts rest, no sparks, and frames are capped.
+//  - Low Power Mode (the Mac's or Master's own) and Reduce motion: the self moving parts rest, no sparks, and frames are capped.
 // Local only (contract O1): the choices live in UserDefaults under "orbit.prefs", and the chats placed by hand (zero gravity)
 // under "orbit.free" (OrbFreeSaved, written only when the arrangement changes). Nothing is synced or sent anywhere.
 
@@ -36,7 +36,7 @@ final class OrbPanel: NSPanel {
 /// The panel's one view: it hosts the scene's layers and hands every mouse event to Orbit.
 final class OrbView: NSView {
   var down: ((NSEvent) -> Void)?, dragged: ((NSEvent) -> Void)?, up: ((NSEvent) -> Void)?, rightDown: ((NSEvent) -> Void)?
-  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }   // the first click counts: PS is never the active app
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }   // the first click counts: Master is never the active app
   override func mouseDown(with e: NSEvent) { down?(e) }
   override func mouseDragged(with e: NSEvent) { dragged?(e) }
   override func mouseUp(with e: NSEvent) { up?(e) }
@@ -104,7 +104,7 @@ final class Orbit {
   /// Sleep, Lullaby or Sentry cover the screen (main.swift answers: App.sleepUp).
   var coverUp: () -> Bool = { false }
   private var saverUp = false, locked = false
-  /// Stepped aside: 1Password or Signal in front, a cover over the screen, the screen saver, the lock screen, or (PS 1.90
+  /// Stepped aside: 1Password or Signal in front, a cover over the screen, the screen saver, the lock screen, or (Master 1.90
   /// follow-up) the island hidden on purpose by its grab line or sent away for a time or a meeting.
   private(set) var blocked = false
   private enum Press { case none, orb, pill(String) }
@@ -121,7 +121,7 @@ final class Orbit {
     prefs = test ? OrbitPrefs() : OrbitPrefs.load()            // the switch is the same kept field the feed reads
     pickScreen()
     let e = OrbitEngine(prefs: prefs, zones: zones())
-    // the chats placed by hand before PS restarted (a test copy keeps none, but the orbit area's own suite: OrbitSelfTest.swift)
+    // the chats placed by hand before Master restarted (a test copy keeps none, but the orbit area's own suite: OrbitSelfTest.swift)
     e.restoreFree(test ? (OrbitTest.on ? OrbFreeSaved.load(OrbitTest.defaults) : nil) : OrbFreeSaved.load())
     let s = OrbitScene(engine: e)
     engine = e; scene = s
@@ -153,12 +153,12 @@ final class Orbit {
     OrbitIsland.onBlobFling = { [weak self] v in self?.blobFling(v) }
     OrbitIsland.onBlobMenu = { [weak self] at in self?.orbMenu(at: at) }
     OrbitIsland.onDockChange = { [weak self] in self?.placeChanged("island") }
-    // PS 1.90 follow-up: the island hidden or back on purpose: the orb steps aside or comes back with it at once
+    // Master 1.90 follow-up: the island hidden or back on purpose: the orb steps aside or comes back with it at once
     OrbitIsland.onHiddenChange = { [weak self] in self?.islandHiddenChanged() }
 
     let nc = NotificationCenter.default, ws = NSWorkspace.shared.notificationCenter, dn = DistributedNotificationCenter.default()
     nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.placeChanged("screens changed") }
-    // a desktop change, also into or out of a full screen app: placed again, and the every desktop watchdog looks (PS 1.90)
+    // a desktop change, also into or out of a full screen app: placed again, and the every desktop watchdog looks (Master 1.90)
     ws.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.placeChanged("desktop change"); self?.contextChanged() }
     ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.contextChanged() }
     ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.contextChanged(); self?.followSpaceSoon("screens woke") }
@@ -172,12 +172,12 @@ final class Orbit {
     dn.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.locked = true; self?.contextChanged() }
     dn.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.locked = false; self?.saverUp = false; self?.contextChanged(); self?.followSpaceSoon("unlock") }
 
-    // PS has just started: the island may be a moment late. A tucked in orb waits for it (so the first appearance can pop
+    // Master has just started: the island may be a moment late. A tucked in orb waits for it (so the first appearance can pop
     // out of the island) rather than showing up beside an island that is about to come.
     feedHeld = e.docked && OrbitIsland.dockRect() == nil
     islandCheck()
     feedChanged(OrbitFeed.shared.chats)
-    psLog("PS orb: ready (\(prefs.enabled ? "on" : "off"), \(prefs.docked ? "in the island" : "out"), layout \(prefs.layout.rawValue))")
+    masterLog("Master orb: ready (\(prefs.enabled ? "on" : "off"), \(prefs.docked ? "in the island" : "out"), layout \(prefs.layout.rawValue))")
   }
 
   private func wire(_ e: OrbitEngine) {
@@ -221,7 +221,7 @@ final class Orbit {
   // MARK: - the screen it lives on, and what it must keep clear of
 
   /// The island's screen (the one with the camera, else the main one), so the orb can tuck into the island.
-  /// PS 1.90: true when that is now another display, or the same one moved or resized (OrbScreenCore.moved).
+  /// Master 1.90: true when that is now another display, or the same one moved or resized (OrbScreenCore.moved).
   @discardableResult private func pickScreen() -> Bool {
     screen = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens.first
     if let s = screen { screenFrame = s.frame }
@@ -243,7 +243,7 @@ final class Orbit {
     return OrbRect(r.minX - screenFrame.minX, screenFrame.maxY - r.maxY, w: r.width, h: r.height)
   }
   /// The screens, the desktop, the Dock, the menu bar or the island changed: everything is placed again by the same rules.
-  /// PS 1.90: on another display the display link starts again there (one made for a display that is gone may never
+  /// Master 1.90: on another display the display link starts again there (one made for a display that is gone may never
   /// tick), and the every desktop watchdog looks, since nothing else here would look again by itself.
   private func placeChanged(_ why: String) {
     guard let e = engine else { return }
@@ -254,9 +254,9 @@ final class Orbit {
     followSpace(why)
   }
   /// Tucked in, with no island to be in (switched off, sent away, hidden over a full screen app): the orb stays out as a
-  /// free orb meanwhile, and goes back in when the island is back. An island that is only late (PS just started, a card
+  /// free orb meanwhile, and goes back in when the island is back. An island that is only late (Master just started, a card
   /// taking its place for a moment) is waited for a few seconds first.
-  /// PS 1.90 follow-up: hidden ON PURPOSE (OrbIslandHide) is not waited for and never parks the orb out: the orb only
+  /// Master 1.90 follow-up: hidden ON PURPOSE (OrbIslandHide) is not waited for and never parks the orb out: the orb only
   /// steps aside (blocked), docked or free, and is back as it was when the island is.
   private var awayWait: DispatchWorkItem?
   private func islandCheck() {
@@ -283,7 +283,7 @@ final class Orbit {
 
   /// The privacy reasons: 1Password or Signal, a cover over the screen, the screen saver, the lock screen.
   private var privacyBlocked: Bool { Protected.front || coverUp() || saverUp || locked }
-  /// PS 1.90 follow-up: also while the island is hidden on purpose (OrbIslandHide.blocked).
+  /// Master 1.90 follow-up: also while the island is hidden on purpose (OrbIslandHide.blocked).
   private func isBlocked() -> Bool { OrbIslandHide.blocked(privacy: privacyBlocked, hiddenByUser: OrbitIsland.hiddenByUser()) }
   /// The island hidden on purpose, or back: step aside or come back first, then the dock (no wait, no pop out, no sound).
   private func islandHiddenChanged() {
@@ -322,7 +322,7 @@ final class Orbit {
 
   // MARK: - the feed
 
-  /// Held for the first moments after PS starts while a tucked in orb waits for the island to come up.
+  /// Held for the first moments after Master starts while a tucked in orb waits for the island to come up.
   private var feedHeld = false
   private func releaseFeed() { if feedHeld { feedHeld = false; feedChanged(OrbitFeed.shared.chats) } }
   private func feedChanged(_ list: [OrbChat]) {
@@ -371,7 +371,7 @@ final class Orbit {
     keep(e.prefs)
     feedChanged(OrbitFeed.shared.chats)
   }
-  /// Other parts of PS: switch the Dynamic Orb on or off.
+  /// Other parts of Master: switch the Dynamic Orb on or off.
   func setEnabled(_ on: Bool) { OrbitFeed.shared.setEnabled(on) }
 
   private func keep(_ p: OrbitPrefs) {
@@ -384,7 +384,7 @@ final class Orbit {
   // MARK: - sounds (soft, the island's way: never in a test copy, never while Do Not Disturb mutes sounds)
 
   fileprivate func play(_ s: OrbSfx) {
-    guard s.plays else { return }   // PS 1.89: only into and out of the island
+    guard s.plays else { return }   // Master 1.89: only into and out of the island
     if test { if !blocked { OrbitTest.heard.append(s.name) }; return }   // a test copy only writes the sound's name down
     guard !blocked, (engine?.prefs ?? prefs).sound else { return }
     BigIslandSound.play(s.name, s.tones.map { Sfx.Tone(f: $0.f, to: $0.to == $0.f ? nil : $0.to, dur: $0.dur, peak: $0.peak, wave: $0.wave, at: $0.at) }, 1)
@@ -468,9 +468,9 @@ final class Orbit {
     p.setFrame(NSRect(x: p.frame.minX, y: p.frame.maxY - 1, width: 1, height: 1), display: false)
   }
 
-  // MARK: - every desktop (PS 1.90, OrbScreenCore.swift: the island's watchdog, IslandRejoinCore, shared)
+  // MARK: - every desktop (Master 1.90, OrbScreenCore.swift: the island's watchdog, IslandRejoinCore, shared)
 
-  private var rejoin = IslandRejoinCore(who: "PS orb")
+  private var rejoin = IslandRejoinCore(who: "Master orb")
   private var rejoinCheck: DispatchWorkItem?
   /// The pointer has it: pressed, held, dragged, or a chat picked up (the pointer owns the panel then).
   private var held: Bool {
@@ -486,7 +486,7 @@ final class Orbit {
     let i = OrbScreenCore.rejoinInput(panelVisible: p.isVisible, onActiveSpace: p.isOnActiveSpace, orbOn: e.orbOn,
                                       blocked: blocked || isBlocked(), held: held, now: Date().timeIntervalSince1970)
     let d = rejoin.step(i, why: why)
-    d.logs.forEach { psLog($0) }
+    d.logs.forEach { masterLog($0) }
     switch d.action {
     case .none, .wait: break
     case .rejoin: joinAllSpaces(p)
@@ -513,7 +513,7 @@ final class Orbit {
     }
   }
   /// Put back on every desktop (the behaviour cleared and set again, so AppKit really tells macOS), then ordered out and
-  /// straight back in on the desktop in front. Same window, frame and level; never key, PS never activates.
+  /// straight back in on the desktop in front. Same window, frame and level; never key, Master never activates.
   private func joinAllSpaces(_ p: OrbPanel) {
     p.collectionBehavior = []
     p.collectionBehavior = IslandPlace.spaces
@@ -601,7 +601,7 @@ final class Orbit {
     }
     press = .none
     kick()
-    followAfterRelease("drag")   // the watchdog rests while the pointer holds the orb: it looks again on release (PS 1.90)
+    followAfterRelease("drag")   // the watchdog rests while the pointer holds the orb: it looks again on release (Master 1.90)
   }
   private func rightDown(_ ev: NSEvent) {
     guard let e = engine, !blocked else { return }
@@ -759,11 +759,11 @@ final class Orbit {
     feedChanged(OrbitFeed.shared.chats)
   }
 
-  /// Other parts of PS: a hint above the circle (plain words).
+  /// Other parts of Master: a hint above the circle (plain words).
   func hint(_ text: String) { guard !blocked, let e = engine else { return }; e.showHint(text, now: now, seconds: 2.6); kick() }
 }
 
-// PS 1.90 Nebula launch scene (Cake.swift): where the orb is right now, read only, so the scene's orb ends where the real one
+// Master 1.90 Nebula launch scene (Cake.swift): where the orb is right now, read only, so the scene's orb ends where the real one
 // is. Nothing here changes the orb, its prefs, its placement or its docking.
 extension Orbit {
   func launchLook() -> CakeCore.OrbLook {

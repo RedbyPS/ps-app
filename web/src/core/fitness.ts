@@ -1,4 +1,4 @@
-// PS Fitness (the developer, 31 Oct 2026: "a new fitness tab in the PS app ... log my workouts ... track the sets,
+// Master Fitness (the developer, 31 Oct 2026: "a new fitness tab in the Master app ... log my workouts ... track the sets,
 // track what weight I'm doing ... a timer between sets ... asked me if it was hard or not"). NOT a calorie
 // tracker (he uses MyFitnessPal for that). Mainly the phone in the gym, readable on the Mac too.
 //
@@ -6,7 +6,7 @@
 // which day is next, what each set is prefilled with, rest defaults, RIR, the "add weight" hint, new
 // bests, history numbers and the offline merge of two devices' copies of one workout.
 //
-// Records (all owner private, AES-256-GCM under the vault key like the rest of PS):
+// Records (all owner private, AES-256-GCM under the vault key like the rest of Master):
 //   "fprog"  one per program (a week of days, each with exercises and targets)
 //   "fwork"  one per workout (a day done in the gym: every set with its kg, reps and RIR)
 //   "fit"    one record of Fitness settings (style, active program, day lock, rest choices)
@@ -92,7 +92,7 @@ export interface FitWorkout {
   note?: string | null;
   at: string;                 // when the header (end, note, day) last changed
   device?: "phone" | "mac" | "web";
-  /** PS 1.60: when "Workout complete" was shown on a Mac (core/workoutsummary.ts). Synced with the workout, so no other Mac shows it again. */
+  /** Master 1.60: when "Workout complete" was shown on a Mac (core/workoutsummary.ts). Synced with the workout, so no other Mac shows it again. */
   macShown?: string | null;
 }
 export interface FitLock { programId: string; dayId: string; week?: number | null }
@@ -104,7 +104,7 @@ export interface OpenSleep {
   brk?: { from: string; until: string; dev: "mac" | "phone" | "web" } | null;
   breaks?: { start: string; end: string }[] | null;
   timer?: { at: string; mins: number; style: "chime" | "sunrise" | "alert" | "wave" | "white" | "strobe" | "light" | "loud" } | null;   // V1.43 "Wake me up in"
-  lull?: import("./lullaby").Lull | null;   // PS 1.88 Lullaby (core/lullaby.ts): the mode, wake time, AI answer and silenced meetings. Absent: a classic sleep
+  lull?: import("./lullaby").Lull | null;   // Master 1.88 Lullaby (core/lullaby.ts): the mode, wake time, AI answer and silenced meetings. Absent: a classic sleep
 }
 export interface FitPrefs {
   style?: FitStyle;
@@ -501,7 +501,7 @@ export function mergeWorkout(a: FitWorkout, b: FitWorkout): FitWorkout {
   }
   for (const e of b.exercises) if (!seen.has(e.id)) exercises.push(e);
   exercises.sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
-  // PS 1.60: shown on a Mac once. The earliest mark wins, so a mark one device made is never lost to a newer header.
+  // Master 1.60: shown on a Mac once. The earliest mark wins, so a mark one device made is never lost to a newer header.
   const shown = [a.macShown, b.macShown].filter((x): x is string => !!x).sort()[0];
   return {
     ...head,

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/protonmail.test.ts
-// Proton Mail through Bridge (src/core/protonmail.ts): the rows PS hands over, who gets a row, the mirror and the words. FICTIONAL people only.
+// Proton Mail through Bridge (src/core/protonmail.ts): the rows Master hands over, who gets a row, the mirror and the words. FICTIONAL people only.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const P = await import("../src/core/protonmail.ts");
@@ -59,7 +59,7 @@ ok("rows are newest first", () => {
 ok("the card id and its key round trip, and Gmail or Instantly ids are not Proton's", () => {
   assert.equal(P.protonKeyOf(P.protonCardId("h1a2b3")), "h1a2b3");
   assert.equal(P.protonKeyOf("m:abc"), null); assert.equal(P.protonKeyOf("n:abc"), null); assert.equal(P.protonKeyOf("p:"), null); assert.equal(P.protonKeyOf("p:a b"), null);
-  // PS 1.65 panel Reply: a Proton row now opens the same reply window, on its own "proton" route (the Mac pairs via "proton"
+  // Master 1.65 panel Reply: a Proton row now opens the same reply window, on its own "proton" route (the Mac pairs via "proton"
   // only with a "p:" card and never sends a "p:" card through Gmail or Instantly: MailSendCore.swift)
   assert.equal(O.cleanReplyCardId("p:h1"), "p:h1");
   assert.equal(O.replyRoute({ mode: "ps", mail: true, cardId: "p:h1", boxOn: false, protonOn: false }) === "window" || O.replyRoute({ mode: "ps", mail: true, cardId: "p:h1", boxOn: false, protonOn: true }) === "window", true);
@@ -70,7 +70,7 @@ ok("a Proton row sits in the panel's list with the others, newest first", () => 
   assert.deepEqual(O.mailRows([...gmail, ...proton], []).map((r) => r.cardId), ["p:h1", "m:r1"]);
   assert.equal(MO.newestOf(O.mailRows([...gmail, ...proton], []), "gmail"), "m:r1");
 });
-ok("the mirror takes rows and status from PS, ignores other messages, and tells listeners only on a change", () => {
+ok("the mirror takes rows and status from Master, ignores other messages, and tells listeners only on a change", () => {
   P.protonMirror.reset();
   let calls = 0;
   const off = P.protonMirror.subscribe(() => calls++);
@@ -111,10 +111,10 @@ ok("the panel sends a Proton reply only from inside the Undo callback, and the p
   const tm = readFileSync(new URL("../src/views/TaskMap.tsx", import.meta.url), "utf8");
   const sends = tm.match(/type: "proton:reply"/g) || [];
   assert.equal(sends.length, 1, "one place posts a Proton reply");
-  assert.match(tm, /startUndoSend\(\(\) => \{ dropUndo\(r\.cardId\); clearProtonSent\(pk\); psPost\(\{ type: "proton:reply", key: pk, text \}\); \}\)/);
-  assert.ok(!/proton:reply[^\n]*\bto:/.test(tm), "the page never says who it goes to: PS uses its own copy of the email");
+  assert.match(tm, /startUndoSend\(\(\) => \{ dropUndo\(r\.cardId\); clearProtonSent\(pk\); masterPost\(\{ type: "proton:reply", key: pk, text \}\); \}\)/);
+  assert.ok(!/proton:reply[^\n]*\bto:/.test(tm), "the page never says who it goes to: Master uses its own copy of the email");
 });
-ok("Settings: Link never says Linking for ever when PS does not answer (the button comes back)", () => {
+ok("Settings: Link never says Linking for ever when Master does not answer (the button comes back)", () => {
   const v = readFileSync(new URL("../src/views/ProtonBridgeSettings.tsx", import.meta.url), "utf8");
   assert.match(v, /if \(!busy\) return; const t = setTimeout\(\(\) => setBusy\(false\), 45_000\)/);
 });

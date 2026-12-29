@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** PS 1.73 swipe leak: the edge strips PS asks Android to leave to its own page swipes (EdgeGuard.kt). */
+/** Master 1.73 swipe leak: the edge strips Master asks Android to leave to its own page swipes (EdgeGuard.kt). */
 class EdgeGuardTest {
     // A Pixel sized screen: 1080 x 2400 px, density 2.625, gesture insets 63 px each side.
     private val d = 2.625f

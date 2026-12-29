@@ -1,10 +1,10 @@
 import AppKit
 import WebKit
 
-// PS 1.67 "Hatch": the update scene and the start scene (the rules: HatchCore.swift; the drawing: ui/hatch.html).
-// One see-through window over the island's screen, above the island, that never becomes key, never activates PS and
+// Master 1.67 "Hatch": the update scene and the start scene (the rules: HatchCore.swift; the drawing: ui/hatch.html).
+// One see-through window over the island's screen, above the island, that never becomes key, never activates Master and
 // never shows while 1Password or Signal is in front. Everything that moves runs in WebKit's own process (transform and
-// opacity only), so PS's main thread only passes a few short messages.
+// opacity only), so Master's main thread only passes a few short messages.
 //
 // The update, split across the relaunch:
 //  - Update now (Updater.fromPage "macUpdate:start", or the pop-up's Install): updateStarted. The island leaves and the
@@ -14,11 +14,11 @@ import WebKit
 //  - The new build (Updater.afterLaunch): afterUpdate. It holds the island off at once, takes the island queue's turn
 //    (so What's new waits for it), picks the icon up where the old build stopped, finishes it and plays the rest.
 //    A web only update (no relaunch) does the same in the same run.
-// The start scene (atLaunch): every start of PS, unless switched off in Settings or this start follows an update.
+// The start scene (atLaunch): every start of Master, unless switched off in Settings or this start follows an update.
 // Esc: the start scene skips on Esc or a click. The update scene does NOT (the developer, 18 Nov 2026: the update animation must be
 // watched; his own exception to "Esc always exits", HatchCore.skippable): its window lets every click through and never
 // takes the keyboard, so nothing outside it is blocked, and it ends by itself within HatchCore.maxSeconds.
-// The island in the scene is PS's REAL island (Island.hatchExit, hatchBorn): its own shape, looks, tick side and task. It
+// The island in the scene is Master's REAL island (Island.hatchExit, hatchBorn): its own shape, looks, tick side and task. It
 // pinches into a dot before the page carries a dot down, and at the end it grows out of the blob and its row fades in.
 final class HatchPanel: NSPanel {
   override var canBecomeKey: Bool { false }
@@ -53,7 +53,7 @@ final class Hatch: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private(set) var holding = false
   /// The page said the island has settled: the real one is back.
   private var islandBack = true
-  /// PS 1.69: Settings, "Replay the update animation": the update scene with made up progress. Nothing is downloaded or
+  /// Master 1.69: Settings, "Replay the update animation": the update scene with made up progress. Nothing is downloaded or
   /// installed, What's new does not follow, and Esc skips it.
   private(set) var replaying = false
   private var replayTimer: Timer?
@@ -98,14 +98,14 @@ final class Hatch: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     present()
   }
 
-  // MARK: the replay (PS 1.69)
+  // MARK: the replay (Master 1.69)
 
   /// Settings > About and updates > Replay the update animation. The whole update scene again: the island leaves, the icon
   /// builds with made up progress, then it cracks, falls and hatches the island, and the number reads 'Updated to'. No
   /// restart, no download, no What's new. Never while another scene is on screen, or over 1Password or Signal.
   func replay() {
-    guard !test, mode == nil, Cake.shared.kind == nil, !Updater.shared.busy, HatchCore.mayShow(protectedFront: Protected.front) else { psLog("PS hatch: replay not started"); return }
-    psLog("PS hatch: replay")
+    guard !test, mode == nil, Cake.shared.kind == nil, !Updater.shared.busy, HatchCore.mayShow(protectedFront: Protected.front) else { masterLog("Master hatch: replay not started"); return }
+    masterLog("Master hatch: replay")
     replaying = true
     mode = .update; dismissed = false; built = HatchCore.replayBuilt(elapsed: 0)
     phase = .building
@@ -171,7 +171,7 @@ final class Hatch: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
   /// The app was swapped in: the new build starts in a moment. How far the icon got goes with it.
   func relaunching(to build: Int, version: String?) {
-    let v = HatchCore.versionText(version ?? PSVersion.name)
+    let v = HatchCore.versionText(version ?? MasterVersion.name)
     let c = HatchCarry(to: build, version: v, built: mode == .update ? built : 0, at: Date().timeIntervalSince1970)
     if let d = HatchCore.encode(c) { try? d.write(to: Hatch.carryURL, options: .atomic) }
   }
@@ -182,12 +182,12 @@ final class Hatch: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   /// The new version is running (after the relaunch, or a web only update in this same run). True when the scene plays.
   @discardableResult func afterUpdate(sameRun: Bool) -> Bool {
     guard !test else { return false }
-    let name = PSVersion.name
+    let name = MasterVersion.name
     guard HatchCore.playUpdate(played: UserDefaults.standard.string(forKey: HatchCore.playedKey), version: name) else { return false }
     UserDefaults.standard.set(name, forKey: HatchCore.playedKey)   // marked before it plays: never twice, even after a crash
     if !sameRun {
       let carry = HatchCore.decode(try? Data(contentsOf: Hatch.carryURL))
-      built = HatchCore.resume(carry, mine: PSVersion.mine, now: Date().timeIntervalSince1970)
+      built = HatchCore.resume(carry, mine: MasterVersion.mine, now: Date().timeIntervalSince1970)
       try? FileManager.default.removeItem(at: Hatch.carryURL)
     }
     mode = .update
@@ -195,7 +195,7 @@ final class Hatch: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     take()
     return true
   }
-  /// Every start of PS. PS Cake: no longer called; the Cake boot animation (Cake.swift) took the start scene's place and its
+  /// Every start of Master. Master Cake: no longer called; the Cake boot animation (Cake.swift) took the start scene's place and its
   /// Settings switch (hatch.launch). Kept so the launch mode and its tests stay whole.
   func atLaunch() {
     guard mode == nil, HatchCore.playLaunch(on: launchOn, afterUpdate: holding, test: test, install: INSTALL_MODE) else { return }
@@ -221,7 +221,7 @@ final class Hatch: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     waitTimer?.invalidate()
     waitTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
       guard let self, let since = self.waitSince else { return }
-      if HatchCore.giveUp(m, waited: Date().timeIntervalSince(since)) { psLog("PS hatch: 1Password or Signal stayed in front, the \(m.rawValue) scene is skipped"); self.reset() }
+      if HatchCore.giveUp(m, waited: Date().timeIntervalSince(since)) { masterLog("Master hatch: 1Password or Signal stayed in front, the \(m.rawValue) scene is skipped"); self.reset() }
     }
     phase = .waiting
   }
@@ -231,16 +231,16 @@ final class Hatch: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     ensure(sc)
     phase = .finishing
     var extra: [String: Any] = ["built": built]
-    if m == .update { extra["ver"] = HatchCore.versionText(PSVersion.name) }
+    if m == .update { extra["ver"] = HatchCore.versionText(MasterVersion.name) }
     call("finish", opts(sc, mode: m, extra: extra))
     present()
     if HatchCore.skippable(m, replay: replaying) { startEsc() }
     // A page that never says it is done must not leave a stuck scene (the update scene is about 11 s, the start one 3 s).
     safety?.cancel()
-    let w = DispatchWorkItem { [weak self] in if self?.phase == .finishing { psLog("PS hatch: the scene reached its longest, ended"); self?.end() } }
+    let w = DispatchWorkItem { [weak self] in if self?.phase == .finishing { masterLog("Master hatch: the scene reached its longest, ended"); self?.end() } }
     safety = w
     DispatchQueue.main.asyncAfter(deadline: .now() + HatchCore.maxSeconds(m), execute: w)
-    psLog("PS hatch: \(m.rawValue) scene (from \(Int(built * 100)) %)")
+    masterLog("Master hatch: \(m.rawValue) scene (from \(Int(built * 100)) %)")
   }
 
   // MARK: Esc, a click, 1Password and Signal
@@ -279,7 +279,7 @@ final class Hatch: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
   /// The scene is over (done, skipped, given up): the island back, the window gone, the queue moves on (What's new).
   private func end() {
-    psLog("PS hatch: \(mode?.rawValue ?? "") scene over")
+    masterLog("Master hatch: \(mode?.rawValue ?? "") scene over")
     reset()
   }
   private func reset() {
@@ -338,13 +338,13 @@ final class Hatch: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     for (k, v) in extra { o[k] = v }
     return o
   }
-  /// Where the blob flies, as of now. PS 1.69 (the developer, 18 Nov 2026: it flew to the top under the notch although his island was
+  /// Where the blob flies, as of now. Master 1.69 (the developer, 18 Nov 2026: it flew to the top under the notch although his island was
   /// moved): the real island on screen, else where it will rest, else the kept spot (a relaunch: the page has not told the
   /// island what to show yet, so it has no rest place, and this used to fall through to the top), else the top centre.
   private func targetNow(_ sc: NSScreen) -> [String: Double] {
     HatchCore.aim(shown: HatchCore.pageRect(Island.shared.shapeOnScreen(), screen: sc.frame),
                   rest: HatchCore.pageRect(Island.shared.restShape(), screen: sc.frame),
-                  spot: HatchCore.pageRect(Island.shared.startShape(), screen: sc.frame),   // PS 1.74: also before the island has a window
+                  spot: HatchCore.pageRect(Island.shared.startShape(), screen: sc.frame),   // Master 1.74: also before the island has a window
                   fallback: fallbackTarget(sc))
   }
   /// Where the island will be when it is not on screen yet (a start: the page has not sent it anything): around the
@@ -409,7 +409,7 @@ final class Hatch: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     case "arrive": born(blob: (o["blob"] as? Double) ?? 24)   // the blob is at the island's place
     case "tucked": tucked()
     case "done": if phase == .finishing { end() }
-    case "error": psLog("PS hatch: the page stopped (\(String(describing: o["why"] ?? "").prefix(120)))"); end()
+    case "error": masterLog("Master hatch: the page stopped (\(String(describing: o["why"] ?? "").prefix(120)))"); end()
     case "click": if phase == .finishing { skip() }  // the start scene only (skip says no to the update scene)
     case "sfx": if let n = HatchCore.sound(o["name"]) { play(n) }
     default: break
@@ -420,19 +420,19 @@ final class Hatch: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     decisionHandler(a.request.url?.isFileURL == true ? .allow : .cancel)
   }
   /// WebKit's page process went away: the scene ends rather than sticking.
-  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { psLog("PS hatch: page process ended"); end() }
+  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { masterLog("Master hatch: page process ended"); end() }
 
   // MARK: Esc (the window never takes the keyboard: it listens, as the big island does)
 
   private func startEsc() {
     guard monitors.isEmpty, !Protected.front else { return }
     if let l = NSEvent.addLocalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
-      guard !Protected.front else { return e }   // PS 1.88: 1Password or Signal in front: passed on, never read
+      guard !Protected.front else { return e }   // Master 1.88: 1Password or Signal in front: passed on, never read
       if e.keyCode == 53, self?.escapable == true { self?.skip() }
       return e   // never swallowed: the same Esc still backs out of the Tab list (EscAlways.swift)
     }) { monitors.append(l) }
     if let g = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
-      guard !Protected.front else { return }   // PS 1.88: 1Password or Signal in front: dropped at once, never read
+      guard !Protected.front else { return }   // Master 1.88: 1Password or Signal in front: dropped at once, never read
       if e.keyCode == 53 { DispatchQueue.main.async { if self?.escapable == true && !Protected.front { self?.skip() } } }
     }) { monitors.append(g) }
   }

@@ -9,7 +9,7 @@ import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 
 /**
- * PS 1.89 taps189: a tap on a notification action (Done on a reminder, the gym's Yes, an alarm's Acknowledge, the day
+ * Master 1.89 taps189: a tap on a notification action (Done on a reminder, the gym's Yes, an alarm's Acknowledge, the day
  * countdown's answers, Mark done, Dismiss and Remind me in on a mail, chat or G Squad card) is never lost and never lands
  * in the wrong account. 1.88 built this and took it back (Gate 2, Astra r5 findings 3, 4, 5); this is the rebuilt one.
  *

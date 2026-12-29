@@ -133,7 +133,7 @@ internal object MeetingReminders {
     private fun hasRingingAlarm(c: Context) = Gym.ringing(c) || Remind.ringing(c) || Sleep.ringing(c) ||
         c.getSystemService(NotificationManager::class.java).activeNotifications.any { parseTag(it.tag, Action.SHOW)?.step == MeetingClock.Step.RING }
 
-    // PS 1.88 Lullaby: no meeting reminder while a sleep is open (Lullaby.kt); one that is up goes (refresh), one due meanwhile
+    // Master 1.88 Lullaby: no meeting reminder while a sleep is open (Lullaby.kt); one that is up goes (refresh), one due meanwhile
     // is used up like under Do Not Disturb, and the later ones come again after waking. Gate 2 ruling: a Night light sleep
     // nobody woke from brings them back at the wake time (Lullaby.meetQuiet), not 4 h later with the other alerts.
     // Gate 2 round 2 (Astra 6): the page keeps the non skipped schedule in the plan through the sleep with its cutoff
@@ -324,7 +324,7 @@ internal object MeetingReminders {
             .putExtra("meetingAction", card.action.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    /** The heads-up's Dismiss: a broadcast to the private alarm receiver, so no unlock, no activity, PS never opens. The data
+    /** The heads-up's Dismiss: a broadcast to the private alarm receiver, so no unlock, no activity, Master never opens. The data
      *  makes it its own PendingIntent per occurrence (the step checks on the same receiver have none). */
     private fun dismissIntent(c: Context, card: Card) = PendingIntent.getBroadcast(c, Notifier.nid(tag(card) + "dismiss"),
         Intent(c, Receivers.Alarm::class.java).setData(Uri.fromParts("ps-meeting-dismiss", tag(card), null))
@@ -343,11 +343,11 @@ internal object MeetingReminders {
             due.event.start - now >= 100_000 -> "Meeting in two minutes"
             else -> "Meeting starts soon"
         }
-        // PS 1.90: the heads-up's Dismiss is on the lock screen's public copy too (it shows nothing about the meeting).
+        // Master 1.90: the heads-up's Dismiss is on the lock screen's public copy too (it shows nothing about the meeting).
         val headsUpDismiss = if (ring) null else Notification.Action.Builder(null, "Dismiss", dismissIntent(c, card)).build()
-        val pub = Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_ps).setContentTitle(title)
+        val pub = Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_master).setContentTitle(title)
             .apply { headsUpDismiss?.let { addAction(it) } }.build()
-        val b = Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_ps).setColor(MeetingRingCard.COLOR)
+        val b = Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_master).setColor(MeetingRingCard.COLOR)
             .setCategory(if (ring) Notification.CATEGORY_ALARM else Notification.CATEGORY_EVENT)
             .setContentTitle(title).setShowWhen(false)
             .setContentText(if (ring && !discreet) "Your Mac rang for an upcoming meeting." else "Your meeting starts soon.")

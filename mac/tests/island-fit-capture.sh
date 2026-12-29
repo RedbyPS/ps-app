@@ -1,5 +1,5 @@
 #!/bin/bash
-# Offline frame captures of the open Dynamic Island (PS 1.88 islandfit): the island's own SwiftUI views drawn into PNG files
+# Offline frame captures of the open Dynamic Island (Master 1.88 islandfit): the island's own SwiftUI views drawn into PNG files
 # by a small test executable (tests/island-fit-capture.swift appended to Sources/main.swift cut before its launch code).
 # No window is shown, the app never runs, no network, nothing of the developer's is read. Takes the shared build lock.
 #   bash tests/island-fit-capture.sh <out dir> <tag> [<ps-mac tree to build, default this one>]

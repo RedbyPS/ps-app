@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/mobile-sw.test.ts
-// PS 1.80 iPhone web app speed (todolist-mobile/static/sw.js): the service worker opens the saved page after 1.5 s when the
+// Master 1.80 iPhone web app speed (todolist-mobile/static/sw.js): the service worker opens the saved page after 1.5 s when the
 // network is slow, takes a fast network answer as before, falls back when offline, and keeps the Gym scan reader's files
 // (/client/ocr/) after their first use. The real file runs in a sandbox with a fake network and fake caches.
 import assert from "node:assert/strict";

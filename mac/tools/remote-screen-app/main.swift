@@ -1,18 +1,18 @@
-// "Remote Screen", the remote screen's own app in the Dock (PS 1.69 part 2). A tiny app with no window: PS installs it
+// "Remote Screen", the remote screen's own app in the Dock (Master 1.69 part 2). A tiny app with no window: Master installs it
 // (the app icon button at the top left of the remote screen window copies it to ~/Applications and opens it once), and the
-// person keeps it in the Dock with one right click (Options, Keep in Dock): PS never edits the Dock or any setting itself.
-//  - Clicking it (opening it, or clicking its Dock icon while it runs) asks PS to open the remote screen and connect.
-//  - Its Dock menu (right click): Lock, Sentry mode, Shut down, Restart, the same four as in the window. PS carries them out
-//    (Shut down and Restart ask first, in PS).
-// It talks only to PS, over a Unix socket in PS's own folder (0700). PS checks that the caller is this exact app (its
-// executable's SHA-256 against the copy inside PS) before it does anything. No network, no keys, nothing saved.
-// If PS is not running it opens PS and tries again for a few seconds.
+// person keeps it in the Dock with one right click (Options, Keep in Dock): Master never edits the Dock or any setting itself.
+//  - Clicking it (opening it, or clicking its Dock icon while it runs) asks Master to open the remote screen and connect.
+//  - Its Dock menu (right click): Lock, Sentry mode, Shut down, Restart, the same four as in the window. Master carries them out
+//    (Shut down and Restart ask first, in Master).
+// It talks only to Master, over a Unix socket in Master's own folder (0700). Master checks that the caller is this exact app (its
+// executable's SHA-256 against the copy inside Master) before it does anything. No network, no keys, nothing saved.
+// If Master is not running it opens Master and tries again for a few seconds.
 import Cocoa
 
 let SOCKET = FileManager.default.homeDirectoryForCurrentUser.path + "/Library/Application Support/PS/Screen/dock.sock"
-let PS_ID = "com.cincee.ps"
+let MASTER_ID = "com.cincee.ps"
 
-/// Sends one word to PS. True when PS took it.
+/// Sends one word to Master. True when Master took it.
 func send(_ verb: String) -> Bool {
   let fd = socket(AF_UNIX, SOCK_STREAM, 0)
   guard fd >= 0 else { return false }
@@ -36,10 +36,10 @@ final class Launcher: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ n: Notification) { ask("open") }
   func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { ask("open"); return false }
 
-  /// Sends it; if PS is not there yet, opens PS and tries again every half second for 10 seconds.
+  /// Sends it; if Master is not there yet, opens Master and tries again every half second for 10 seconds.
   private func ask(_ verb: String) {
     if send(verb) { tries = 0; return }
-    if tries == 0, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: PS_ID) {
+    if tries == 0, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: MASTER_ID) {
       NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, _ in }
     }
     tries += 1

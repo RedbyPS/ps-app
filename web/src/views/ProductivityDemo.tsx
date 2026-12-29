@@ -3,7 +3,7 @@ import type { ProductivityFeature } from "../core/productivity";
 import { dndMutes } from "../core/dnd";
 import { settingsData } from "../core/select";
 import { vaultStore } from "../core/vault";
-import { PS } from "../ps";
+import { MASTER_MAC } from "../master";
 import { isPhoneBuild } from "../squad/phonehost";
 import { frontIsProtected } from "./Tips";
 import { primeSfx, sfxAudio } from "../ui/sfx";
@@ -17,7 +17,7 @@ const demos = {
   "map-blocks": [
     ["In Map, choose Block task time or Add event.", "Map", "Tuesday", "Team check-in", "10:00 to 10:30", "Write the brief", "New block"],
     ["If it overlaps, choose the suggested free time or pick your own.", "Map", "Available at 10:30", "Team check-in", "10:00 to 10:30", "Write the brief", "10:30 to 11:00"],
-    ["Save the block in Vogel. For an event, you can also choose Google Calendar.", "Map", "Saved in Vogel", "Team check-in", "10:00 to 10:30", "Write the brief", "10:30 to 11:00"],
+    ["Save the block in Master. For an event, you can also choose Google Calendar.", "Map", "Saved in Master", "Team check-in", "10:00 to 10:30", "Write the brief", "10:30 to 11:00"],
   ],
   "resume-context": [
     ["Open a task editor and enter the next thing you want to do.", "Edit task", "Draft", "Review designs", "Next step", "Check the mobile mockup", ""],
@@ -30,13 +30,13 @@ const demos = {
     ["Select Short tasks from your list to open the saved view.", "Pinned views", "Short tasks", "Review designs", "30 min", "", ""],
   ],
 } as const satisfies Record<ProductivityFeature, readonly (readonly [string, string, string, string, string, string, string])[]>;
-const PLAY = "ps:productivity-demo-play";
+const PLAY = "master:productivity-demo-play";
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
 function cue(step: number, tones: OscillatorNode[]) {
   const st = settingsData(vaultStore.get());
-  const device = isPhoneBuild() ? "phone" : PS ? "mac" : "web";
-  if (st.privateMode || (PS && frontIsProtected()) || dndMutes(st.dnd, "sounds", Date.now(), device)) return;
+  const device = isPhoneBuild() ? "phone" : MASTER_MAC ? "mac" : "web";
+  if (st.privateMode || (MASTER_MAC && frontIsProtected()) || dndMutes(st.dnd, "sounds", Date.now(), device)) return;
   const { a, v } = sfxAudio();
   if (!a || a.state !== "running") return;
   const notes = [[330, 440], [392, 523], [440, 587, 659]][step] ?? [];
@@ -56,7 +56,7 @@ function cue(step: number, tones: OscillatorNode[]) {
   });
 }
 
-/** PS 1.87: only ever started by a click on "Watch how it works" in Settings. Nothing opens or plays it by itself. */
+/** Master 1.87: only ever started by a click on "Watch how it works" in Settings. Nothing opens or plays it by itself. */
 export function ProductivityDemo({ feature }: { feature: ProductivityFeature }) {
   const stageId = useId();
   const scenes = demos[feature];

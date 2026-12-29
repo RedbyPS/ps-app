@@ -1,10 +1,10 @@
 import Foundation
 import CoreGraphics
-// Run: bash tests/island-fit-test.sh. How tall the open Dynamic Island is (Sources/IslandFitCore.swift, PS 1.88 islandfit):
+// Run: bash tests/island-fit-test.sh. How tall the open Dynamic Island is (Sources/IslandFitCore.swift, Master 1.88 islandfit):
 // as tall as what it shows up to the room on the screen, then closed up, then scrolling with a soft fade. Pure values and
-// the sources read as text: no window opens, PS is never started.
+// the sources read as text: no window opens, Master is never started.
 //
-// The developer's case (11 Dec 2026, PS 1.87, fictional data here): the mail count, a timer line, four tasks and an ongoing meeting.
+// The developer's case (11 Dec 2026, Master 1.87, fictional data here): the mail count, a timer line, four tasks and an ongoing meeting.
 // Its open list was 296 points and the island's window only 270, so the window's edge cut the meeting row in half.
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool, _ info: String = "") { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)\(info.isEmpty ? "" : " (\(info))")") } }
@@ -200,7 +200,7 @@ let rowsFn = body("func listRows() -> [CGFloat] {", "func listRoom()")
 for (what, key) in [("the counts", "IslandModel.badgeH"), ("the timers line", "IslandCloseCore.lineH"), ("the private line", "IslandModel.privH"), ("the tasks", "IslandModel.rowH"), ("the meeting", "IslandModel.meetRowH"), ("Undo", "IslandModel.undoH"), ("the clock row", "IslandTimerDock.hoverRowH - 8")] {
   ok("listRows counts \(what)", rowsFn.contains(key))
 }
-let view = body("var tasksExpanded: some View {", "/// PS 1.66: the meeting kept in the open island")
+let view = body("var tasksExpanded: some View {", "/// Master 1.66: the meeting kept in the open island")
 ok("the view draws the gaps and padding the fit chose", view.contains("spacing: f.gap") && view.contains(".padding(.top, f.padTop).padding(.bottom, f.padBottom)"))
 ok("the view draws each row at the height listRows counts (the counts at their natural height, under badgeH)", view.contains(".frame(height: IslandCloseCore.lineH)") && view.contains(".frame(height: IslandModel.rowH)") && view.contains(".frame(height: IslandModel.undoH)"))
 ok("the view scrolls only when the fit says so", view.contains("if f.scroll { IslandFitScroll(fit: f)"))

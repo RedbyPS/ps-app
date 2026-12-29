@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-plan.test.ts
-// PS Fitness, the Program screen's helpers (src/fitness/plan-logic.ts): moving days and exercises, the set
+// Master Fitness, the Program screen's helpers (src/fitness/plan-logic.ts): moving days and exercises, the set
 // count, per set reps and kg, the card's words, beginner hints, typed numbers, import checks and the
 // weeks to export. FICTIONAL data.
 import assert from "node:assert/strict";
@@ -143,7 +143,7 @@ ok("weekList: weeks with a set done, per program, newest first", () => {
   assert.equal(l[2].last, "2026-10-22T10:00:00Z");
 });
 ok("csvName and rowKind", () => {
-  assert.equal(L.csvName(2), "PS week 2.csv");
+  assert.equal(L.csvName(2), "Master week 2.csv");
   assert.equal(L.rowKind(["DAY 1", "", "", ""]), "day");
   assert.equal(L.rowKind(["Exercise", "Sets and Reps", "Weight", "RIR"]), "head");
   assert.equal(L.rowKind(["", "", "", ""]), "gap");

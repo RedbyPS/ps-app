@@ -1,8 +1,8 @@
 // Where each device keeps the key that opens its local vault (local first, V1.44; core/localstore.ts KeyHolder):
-// - PS on the Mac: the macOS Keychain (ps-mac Sources/LocalKey.swift), this Mac only, never iCloud. The page asks the
+// - Master on the Mac: the macOS Keychain (ps-mac Sources/LocalKey.swift), this Mac only, never iCloud. The page asks the
 //   app; the key comes back in memory only. A Keychain the app may not read yet (a new build before it is allowed)
-//   answers "denied", never "missing", so PS asks the person to Allow instead of ever making a new key.
-// - PS GOS on the phone: the Android Keystore (ps-gos Keys.kt, the device key, sealed file "localvault.key"), and
+//   answers "denied", never "missing", so Master asks the person to Allow instead of ever making a new key.
+// - Master GOS on the phone: the Android Keystore (ps-gos Keys.kt, the device key, sealed file "localvault.key"), and
 //   also the browser key below, so an older phone app still opens it.
 // - The mobile web app (and the phone too): a non extractable WebCrypto key kept in the browser's own database. The
 //   page can use it but never read it out.
@@ -15,7 +15,7 @@ type Answer = { status: "ok"; key: string } | { status: "missing" } | { status: 
 type Op = "get" | "create" | "allow" | "forget";
 const waiting = new Map<string, (a: Answer) => void>();
 
-/** The shell's answer (`{type:"localkey", req, status, key?}`); true when it was one. ps.ts and gos/bridge.ts call it. */
+/** The shell's answer (`{type:"localkey", req, status, key?}`); true when it was one. master.ts and gos/bridge.ts call it. */
 export function localKeyMessage(m: { type?: string; req?: unknown; status?: unknown; key?: unknown; error?: unknown }): boolean {
   if (m?.type !== "localkey") return false;
   const f = typeof m.req === "string" ? waiting.get(m.req) : undefined;

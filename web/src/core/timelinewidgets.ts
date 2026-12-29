@@ -1,4 +1,4 @@
-// PS 1.90 Timeline widgets and Dynamic Island reminders (task_3eef71ca57a6; the cross branch contract is
+// Master 1.90 Timeline widgets and Dynamic Island reminders (task_3eef71ca57a6; the cross branch contract is
 // ps-handover-notes/v190/timeline-widgets/interface.md). Pure rules only: no React, no DOM, no clock of its own, so the Mac's
 // Tab list, the main window and the unit tests (tests/timelinewidgets.test.ts) all use the very same code.
 //

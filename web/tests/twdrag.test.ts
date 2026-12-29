@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/twdrag.test.ts
-// PS 1.90 Timeline widgets, the drag's decisions (core/twdrag.ts), driven through a stand in for the view that keeps what the real
+// Master 1.90 Timeline widgets, the drag's decisions (core/twdrag.ts), driven through a stand in for the view that keeps what the real
 // one changes: the flags (the page edge and dot hints, the body class, the hint line), the Timelines panel (stepped aside or not,
 // open or closed), the page showing and the saved widgets (through core/timelinewidgets.ts applyWidgetOp, as the main window does).
 // The rule (option b, accepted 13 Dec 2026): letting go commits at once; Esc, blur, the Tab list closing or a cancelled pointer

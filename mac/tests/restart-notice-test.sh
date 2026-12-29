@@ -1,9 +1,9 @@
 #!/bin/bash
-# Unit tests for the PS 1.89 restart notice (Sources/RestartNoticeCore.swift): the decision table (the timer's own restart
+# Unit tests for the Master 1.89 restart notice (Sources/RestartNoticeCore.swift): the decision table (the timer's own restart
 # against a manual restart, an update, a crash, a power loss, a remote Restart, Shut down, Sentry mode, Watch only, Travel
 # mode, an older boot, already shown, the first run, clock changes), the words, the timer's limits and the read back.
 # The restart helper's own engine (Helper/RebootCore.swift) and Travel mode's rules are compiled as shipped and driven on a
-# fictional clock. No helper is asked, nothing restarts, no window opens, no sound plays, PS is never started.
+# fictional clock. No helper is asked, nothing restarts, no window opens, no sound plays, Master is never started.
 # It also checks that the helper itself is byte for byte what 1.88 shipped (no new verb, no new approval).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

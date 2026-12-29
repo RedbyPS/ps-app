@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/phonestay.test.ts
-// PS 1.71: the iPhone web app stays signed in after one passphrase sign in (core/phonestay.ts, vault.ts keepPhoneSignIn,
+// Master 1.71: the iPhone web app stays signed in after one passphrase sign in (core/phonestay.ts, vault.ts keepPhoneSignIn,
 // phoneCheck, setPhoneStay). The pure parts run here; the vault's wiring is checked in its source (no IndexedDB or
 // Supabase in node). Passphrases and usernames are made up.
 import assert from "node:assert/strict";
@@ -38,7 +38,7 @@ await ok("Stay signed in is on by default, off only when this phone switched it 
 await ok("keep only on the phone web app, switch on, online, a project account, not kept yet, with keys to keep", () => {
   const base = { mobilePage: true, stay: true, online: true, local: false, kept: false, haveKeys: true };
   assert.equal(shouldKeep(base), true);
-  assert.equal(shouldKeep({ ...base, mobilePage: false }), false, "never the website, Vogel on the Mac or Vogel GOS");
+  assert.equal(shouldKeep({ ...base, mobilePage: false }), false, "never the website, Master on the Mac or Master GOS");
   assert.equal(shouldKeep({ ...base, stay: false }), false, "switch off");
   assert.equal(shouldKeep({ ...base, online: false }), false, "offline: the list row comes first");
   assert.equal(shouldKeep({ ...base, local: true }), false, "local first has no passphrase");
@@ -57,7 +57,7 @@ await ok("the check: only a clear answer ends it; offline or a failed request ke
   assert.equal(phoneVerdict({ listed: null, opens: true }), "keep");
 });
 
-await ok("the check runs when PS app opens, then at most every 5 minutes", () => {
+await ok("the check runs when Master app opens, then at most every 5 minutes", () => {
   assert.equal(PHONE_CHECK_MS, 5 * 60_000);
   assert.equal(checkDue(0, 1_000_000), true);
   assert.equal(checkDue(1_000_000, 1_000_000 + 60_000), false);
@@ -97,7 +97,7 @@ await ok("a new passphrase: the kept key no longer opens the vault key, the prev
   assert.equal(phoneVerdict({ listed: true, opens: await opens(oldD.kek, [now, null]) }), "new-passphrase");
 });
 
-await ok("the vault keeps a sign in only on the phone web app, never the website, PS on the Mac or PS GOS", () => {
+await ok("the vault keeps a sign in only on the phone web app, never the website, Master on the Mac or Master GOS", () => {
   assert.match(V, /const MOBILE_PAGE = \(globalThis as \{ __psMobile\?: unknown \}\)\.__psMobile === true && !NATIVE;/);
   const u = fn("unlock");
   assert.match(u, /acctDerive\(passphrase, username, undefined, ps \|\| MOBILE_PAGE\)/);
@@ -107,7 +107,7 @@ await ok("the vault keeps a sign in only on the phone web app, never the website
   assert.match(fn("phoneCheck"), /if \(!MOBILE_PAGE \|\| snap\.status !== "unlocked" \|\| !meta \|\| meta\.local \|\| !navigator\.onLine\) return;/);
   assert.match(fn("setPhoneStay"), /^export async function setPhoneStay\(on: boolean\): Promise<void> \{\n  if \(!MOBILE_PAGE\) return;/);
   // The Mac's own Remember me is unchanged.
-  assert.match(u, /if \(ps && \(opts\.remember \?\? !derived\) && psRememberHook && kekRaw\)/);
+  assert.match(u, /if \(ps && \(opts\.remember \?\? !derived\) && masterRememberHook && kekRaw\)/);
   assert.match(V, /function holdLinkCreds\(username: string, auth: string, kek: string\) \{\n  if \(import\.meta\.env\.MODE === "ps"\) linkCreds/);
 });
 
@@ -150,8 +150,8 @@ await ok("Lock, Remove on the Mac, a new passphrase, the switch off and Change p
   assert.match(rp, /void phoneCheck\(true\);/);
 });
 
-await ok("when PS app comes back to the front: the check runs, and a kept phone never locks by itself", () => {
-  assert.match(V, /function onVisible\(\) \{ if \(document\.visibilityState === "visible"\) \{ checkAutoLock\(\); void sync\(\); void phoneCheck\(\); \} \}/);
+await ok("when Master app comes back to the front: the check runs, and a kept phone never locks by itself", () => {
+  assert.match(V, /function onVisible\(\) \{ if \(document\.visibilityState === "visible"\) \{ checkAutoLock\(\); void sync\(\); void phoneCheck\(\); (try \{ capacityHook\?\.\("visible"\); \} catch \{ \/\* capacity \*\/ \} )?\} \}/);
   assert.match(fn("checkAutoLock"), /if \(phoneDevice && MOBILE_PAGE\) return;/);
   assert.match(fn("keepNow"), /phoneDevice = d;/);
   assert.match(fn("phoneCheck"), /if \(!phoneDevice\) \{ if \(stayOn\(\) && phoneCreds\) void keepPhoneSignIn\(\); return; \}/, "signed in offline: kept once online");
@@ -172,7 +172,7 @@ await ok("the switch: approved words, the phone web app only, beside Lock now, a
   const e = SETTINGS.find((x) => x.id === "mweb-stay")!;
   assert.ok(e);
   assert.equal(e.name, "Stay signed in");
-  assert.equal(e.line, "Vogel opens straight away with no passphrase, and never locks by itself.");
+  assert.equal(e.line, "Master opens straight away with no passphrase, and never locks by itself.");
   assert.equal(e.shell, "mweb");
   assert.equal(e.group, "privacy");
   assert.ok(!e.red, "for everyone (public build too)");
@@ -186,7 +186,7 @@ await ok("the switch: approved words, the phone web app only, beside Lock now, a
   const pr = read("src/gos/PhoneRows.tsx");
   assert.ok(pr.includes('"mweb-stay": function MwebStay'));
   assert.ok(pr.includes('"Your sign in stays on this phone. Lock, Remove on your Mac or a new passphrase ends it."'));
-  assert.ok(pr.includes('"Your passphrase every time Vogel opens, and it locks after a while unused."'));
+  assert.ok(pr.includes('"Your passphrase every time Master opens, and it locks after a while unused."'));
   assert.ok(pr.includes("<Note>This phone stays signed in. Lock forgets that here, and your passphrase opens it again.</Note>"));
   assert.ok(!pr.includes("Signed in from your Mac:"));
   assert.ok(read("src/views/LinkPair.tsx").includes("<b>Phones that stay signed in</b>"));

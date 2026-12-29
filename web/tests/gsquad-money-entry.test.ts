@@ -89,7 +89,7 @@ ok("Leaderboard: Money switched off shows no entry and no dot", () => {
   assert.match(src("views/GSquadBoard.tsx"), /dot: \(v\) => !!\(v\.board\?\.due && v\.board\.mine\.on\)/);
 });
 ok("the hint is only a quiet dot on the Leaderboard tab: no pop-up, no sound, no notification, no Tab list opening", () => {
-  const g = src("views/GSquadBoard.tsx"), board = src("squad/board.ts"), ps = src("ps.ts"), tab = src("views/GSquadWindow.tsx"), row = src("squad/window.ts");
+  const g = src("views/GSquadBoard.tsx"), board = src("squad/board.ts"), ps = src("master.ts"), tab = src("views/GSquadWindow.tsx"), row = src("squad/window.ts");
   assert.ok(!/createPortal|registerSquadLayer|How much did you make|Remind me in an hour/.test(g), "no pop-up left");
   assert.ok(!/openList|post\(|dndMutes|inCall|askTimer/.test(board), "the main page never opens the Tab list for it");
   assert.match(ps, /startSquadBoard\(\);/);
@@ -100,7 +100,7 @@ ok("the hint is only a quiet dot on the Leaderboard tab: no pop-up, no sound, no
   assert.ok(!/sfx|cardShow|notify/.test(g.slice(g.indexOf("registerSquadTab({ id: \"leaderboard\""))), "the dot makes no sound");
 });
 ok("no em or en dashes in anything this change touched", () => {
-  for (const p of ["core/squadboard.ts", "squad/board.ts", "squad/boardmirror.ts", "squad/tabs.ts", "views/GSquadBoard.tsx", "views/gsquadboard.css", "views/gsquad.css", "views/GSquad.tsx", "ps.ts"]) {
+  for (const p of ["core/squadboard.ts", "squad/board.ts", "squad/boardmirror.ts", "squad/tabs.ts", "views/GSquadBoard.tsx", "views/gsquadboard.css", "views/gsquad.css", "views/GSquad.tsx", "master.ts"]) {
     assert.ok(!/[–—]/.test(src(p)), p);
   }
 });

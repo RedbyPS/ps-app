@@ -1,6 +1,6 @@
 import Foundation
 
-// PS 1.88 (review finding 3): the bedtime card belongs to one unlock of one owner (web src/core/bedcheck.ts
+// Master 1.88 (review finding 3): the bedtime card belongs to one unlock of one owner (web src/core/bedcheck.ts
 // bedMessage). Each {type:"bedCheck"} names its session; "drop" means the vault locked or no owner is in it. A drop, or a
 // session other than the one the Mac's card came from, takes away every card at once: the one on screen, one waiting, and
 // one held for 1Password or Signal. A page from before 1.88 names no session: nothing changes for it.

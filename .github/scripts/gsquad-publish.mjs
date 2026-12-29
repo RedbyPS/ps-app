@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Publishes a signed G Squad build to the G Squad channel (PS V1.58, release.yml, job "publish").
+// Publishes a signed G Squad build to the G Squad channel (Master V1.58, release.yml, job "publish").
 // The channel is the update repo every G Squad build asks (the design, section 5): a GitHub release named after the
 // version, marked latest, holding exactly the files the update notes name. Every file is checked against the size and
-// SHA-256 its note gives before anything goes up. Signs nothing: PS checks the signatures on the Mac and the phone.
+// SHA-256 its note gives before anything goes up. Signs nothing: Master checks the signatures on the Mac and the phone.
 //
 //   node gsquad-publish.mjs <signed folder> <tag> [--dry-run]
 //     <signed folder> holds ps-release/ (from gsquad-sign-mac.sh) and gos-release/ (from gsquad-sign-phone.sh)
@@ -40,7 +40,7 @@ const pub = join(dir, "ps-release"), gos = join(dir, "gos-release");
 const noteFile = join(pub, "ps-update.json");
 if (!existsSync(noteFile)) stop(`${noteFile} is missing`);
 const signed = JSON.parse(Buffer.from(String(readJson(noteFile).signed || ""), "base64").toString("utf8"));
-if (signed.format !== 1 || !signed.web || !signed.app) stop("ps-update.json is not a PS app update note");
+if (signed.format !== 1 || !signed.web || !signed.app) stop("ps-update.json is not a Master app update note");
 if (signed.channel !== "gsquad" || signed.shared === false) stop("the Mac note is not for the shared G Squad channel");
 if (signed.name !== `V${tag.slice(1)}`) stop(`ps-update.json is for ${signed.name}, the tag is ${tag}`);
 const assets = [
@@ -63,7 +63,7 @@ assets.push(named(gos, g.apk, g.size, g.sha256, "phone APK"));
 
 const names = assets.map((a) => a.name);
 if (new Set(names).size !== names.length) stop(`two files would have the same name: ${names.join(", ")}`);
-const title = `Vogel ${g.versionName}${g.keyword ? ` · ${g.keyword}` : ""}`;   // Vogel 1.93 (the developer, form B): the public release title says Vogel; file names stay
+const title = `Master ${g.versionName}${g.keyword ? ` · ${g.keyword}` : ""}`;   // Master 1.93 (the developer, form B): the public release title says Master; file names stay
 // The release text: only the approved notes the build carried (no new words are written here).
 const notes = Array.isArray(signed.notes) ? signed.notes.join("\n") : "";
 

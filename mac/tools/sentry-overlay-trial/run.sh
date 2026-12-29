@@ -7,7 +7,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 if pgrep -f 'swift-build|swiftc|xcodebuild' >/dev/null; then echo "Another Swift build is running. Try again in a minute."; exit 1; fi
-OUT="${TMPDIR:-/tmp}/ps-sentry-overlay-trial"
+OUT="${TMPDIR:-/tmp}/master-sentry-overlay-trial"
 mkdir -p "$OUT"
 swiftc -O -target arm64-apple-macos13 "$HERE/TrialCore.swift" "$HERE/main.swift" -o "$OUT/sentry-overlay-trial"
 if [ "${1:-}" = "--build-only" ]; then echo "Built $OUT/sentry-overlay-trial (nothing run)."; exit 0; fi

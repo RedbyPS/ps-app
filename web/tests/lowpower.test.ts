@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/lowpower.test.ts
-// Low power mode (core/lowpower.ts, PS 1.65): which timers stop, that nothing polls while asleep (a fake clock and a
+// Low power mode (core/lowpower.ts, Master 1.65): which timers stop, that nothing polls while asleep (a fake clock and a
 // fake fetch that fails the test if called), the staggered catch up on wake, and that every feed in core is wired.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -69,7 +69,7 @@ ok("feed ids are unique and well formed, names short", () => {
   assert.equal(new Set(FEEDS.map((f) => f.id)).size, FEEDS.length);
   for (const f of FEEDS) { assert.match(f.id, /^[a-z0-9]+(-[a-z0-9]+)*$/); assert.ok(f.name.length > 0 && f.name.length <= 40, f.id); }
   for (const id of ["gsquad", "squad-chat", "squad-dms", "squad-board", "squad-gym", "squad-p1", "squad-notify", "gmail", "instantly", "proton", "campaigns",
-    "calendar", "updates", "second", "net", "mixer", "activity", "backgrounds", "assistant", "receipts", "history", "alarms"]) assert.ok(FEEDS.some((f) => f.id === id), id);
+    "calendar", "updates", "second", "net", "mixer", "activity", "backgrounds", "receipts", "history", "alarms"]) assert.ok(FEEDS.some((f) => f.id === id), id);
 });
 ok("the line: three names, then a count", () => {
   assert.equal(asleepLine([]), "Nothing is asleep");
@@ -264,18 +264,18 @@ ok("web: the feeds use the low power API, no bare setInterval left in them", () 
     "squad/p1engine.ts": "squad-p1", "squad/direngine.ts": "squad-join", "squad/autoengine.ts": "squad-auto", "calrefresh.ts": "calendar", "mailcards.ts": "mail-cards",
     "replyengine.ts": "gmail", "meetwatch.ts": "alarms", "remwatch.ts": "alarms", "remweb.ts": "alarms", "chkwatch.ts": "alarms", "posturewatch.ts": "alarms",
     "pomodoro.ts": "alarms", "sleepmode/engine.ts": "alarms", "gymwatch.ts": "alarms", "notescard.ts": "checks", "notelook.ts": "checks", "dnd.ts": "checks",
-    "sentryprefs.ts": "checks", "psstatus.ts": "devices", "core/bgvault.ts": "backgrounds", "fitness/sync.ts": "fitness", "tgbot.ts": "telegram",
-    "rewind.ts": "history", "views/WebUpdateNote.tsx": "updates", "ps.ts": "screentime", "gos/calm.ts": "checks",
+    "sentryprefs.ts": "checks", "masterstatus.ts": "devices", "core/bgvault.ts": "backgrounds", "fitness/sync.ts": "fitness", "tgbot.ts": "telegram",
+    "rewind.ts": "history", "views/WebUpdateNote.tsx": "updates", "master.ts": "screentime", "gos/calm.ts": "checks",
   };
   for (const [f, id] of Object.entries(wired)) {
     const s = src(f);
     assert.ok(s.includes(`"${id}"`) && /lpInterval|lowPower\./.test(s), `${f} asks low power for ${id}`);
   }
-  for (const f of Object.keys(wired).filter((f) => f.startsWith("squad/") || ["calrefresh.ts", "mailcards.ts", "replyengine.ts", "meetwatch.ts", "remwatch.ts", "chkwatch.ts", "posturewatch.ts", "pomodoro.ts", "notescard.ts", "notelook.ts", "dnd.ts", "sentryprefs.ts", "psstatus.ts"].includes(f)))
+  for (const f of Object.keys(wired).filter((f) => f.startsWith("squad/") || ["calrefresh.ts", "mailcards.ts", "replyengine.ts", "meetwatch.ts", "remwatch.ts", "chkwatch.ts", "posturewatch.ts", "pomodoro.ts", "notescard.ts", "notelook.ts", "dnd.ts", "sentryprefs.ts", "masterstatus.ts"].includes(f)))
     assert.ok(!/window\.setInterval\(/.test(src(f)), `${f} has a bare setInterval`);
 });
 ok("web: every call to the G Squad hub goes through hubAwake", () => {
-  for (const f of ["squad/hub.ts", "squad/chathub.ts", "squad/dmhub.ts", "squad/boardhub.ts", "squad/featreqhub.ts"]) assert.ok(src(f).includes("hubAwake();"), f);
+  for (const f of ["squad/hub.ts", "squad/chathub.ts", "squad/dmhub.ts", "squad/boardhub.ts"]) assert.ok(src(f).includes("hubAwake();"), f);
   assert.ok(src("core/vault.ts").includes("lowPower.syncEvery(pace())"), "vault sync slows down");
   assert.ok(src("island.ts").includes("lowPowerWake"), "the island's Wake everything");
 });

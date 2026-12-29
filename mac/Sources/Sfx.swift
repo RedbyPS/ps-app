@@ -42,7 +42,7 @@ final class Sfx {
     "note-drop": [Tone(f: 900, to: 1900, dur: 0.09, peak: 0.2, wave: 0, at: 0), Tone(f: 1400, to: 2500, dur: 0.08, peak: 0.12, wave: 0, at: 0.14)],
     "note-twinkle": [Tone(f: 2637, to: nil, dur: 0.16, peak: 0.08, wave: 0, at: 0), Tone(f: 3136, to: nil, dur: 0.16, peak: 0.08, wave: 0, at: 0.07),
                      Tone(f: 3951, to: nil, dur: 0.18, peak: 0.07, wave: 0, at: 0.14), Tone(f: 3520, to: nil, dur: 0.4, peak: 0.07, wave: 0, at: 0.21)],
-    // PS 1.67 Hatch (Hatch.swift, ui/hatch.html, the demo the developer picked): short and quiet, played at HatchCore.volume and only when
+    // Master 1.67 Hatch (Hatch.swift, ui/hatch.html, the demo the developer picked): short and quiet, played at HatchCore.volume and only when
     // the island's sound switch, Do Not Disturb and private mode allow. wave 3 is the soft noise (a crack, a whoosh, a thud's body).
     "hatch-tick0": [Tone(f: 523.25, to: nil, dur: 0.14, peak: 0.05, wave: 1, at: 0), Tone(f: 1046.5, to: nil, dur: 0.08, peak: 0.012, wave: 0, at: 0)],
     "hatch-tick1": [Tone(f: 659.25, to: nil, dur: 0.14, peak: 0.05, wave: 1, at: 0), Tone(f: 1318.5, to: nil, dur: 0.08, peak: 0.012, wave: 0, at: 0)],
@@ -92,7 +92,7 @@ final class Sfx {
                     Tone(f: 3135.96, to: nil, dur: 0.3, peak: 0.025, wave: 0, at: 0.25), Tone(f: 392, to: nil, dur: 0.7, peak: 0.04, wave: 0, at: 0.24)],
     "island-start": [Tone(f: 1174.66, to: 1108.73, dur: 0.38, peak: 0.08, wave: 0, at: 0), Tone(f: 880, to: 830.61, dur: 0.55, peak: 0.08, wave: 0, at: 0.13),
                      Tone(f: 440, to: nil, dur: 0.5, peak: 0.03, wave: 0, at: 0.13)],
-    // PS 1.80 the Do Not Disturb moon (web src/core/dndisland.ts DND_TONES, the same numbers; IslandDndMoon.swift): a low airy rise
+    // Master 1.80 the Do Not Disturb moon (web src/core/dndisland.ts DND_TONES, the same numbers; IslandDndMoon.swift): a low airy rise
     // into two quiet glass notes as it turns on, the same falling away as it turns off.
     "dnd-on": [Tone(f: 500, to: 1700, dur: 0.32, peak: 0.035, wave: 3, at: 0), Tone(f: 739.99, to: nil, dur: 0.42, peak: 0.05, wave: 0, at: 0.06),
                Tone(f: 1108.73, to: nil, dur: 0.6, peak: 0.04, wave: 0, at: 0.16), Tone(f: 2217.46, to: nil, dur: 0.3, peak: 0.01, wave: 0, at: 0.17)],
@@ -104,24 +104,24 @@ final class Sfx {
     "tz-back": [Tone(f: 1046.5, to: 784, dur: 0.22, peak: 0.05, wave: 0, at: 0)],
     "tz-up": [Tone(f: 2200, to: 2600, dur: 0.022, peak: 0.05, wave: 1, at: 0)],
     "tz-down": [Tone(f: 1900, to: 1500, dur: 0.022, peak: 0.05, wave: 1, at: 0)],
-    // PS 1.65 Audio priority (web src/core/audiopriority.ts AP_TONES, the same numbers): a device row picked up, passing a
+    // Master 1.65 Audio priority (web src/core/audiopriority.ts AP_TONES, the same numbers): a device row picked up, passing a
     // place, settling, used now, forgotten.
     "ap-lift": [Tone(f: 520, to: 660, dur: 0.07, peak: 0.05, wave: 0, at: 0)],
     "ap-slot": [Tone(f: 1760, to: 1600, dur: 0.018, peak: 0.025, wave: 1, at: 0)],
     "ap-drop": [Tone(f: 660, to: 440, dur: 0.09, peak: 0.06, wave: 0, at: 0), Tone(f: 1320, to: nil, dur: 0.05, peak: 0.015, wave: 0, at: 0.01)],
     "ap-use": [Tone(f: 784, to: nil, dur: 0.18, peak: 0.05, wave: 0, at: 0), Tone(f: 1174.66, to: nil, dur: 0.3, peak: 0.045, wave: 0, at: 0.06)],
     "ap-forget": [Tone(f: 880, to: 520, dur: 0.16, peak: 0.04, wave: 0, at: 0)],
-    // PS 1.65 the Activity monitor (web src/core/activitymon.ts AM_SOUNDS, the same numbers): opening (a rising whoosh with a soft
+    // Master 1.65 the Activity monitor (web src/core/activitymon.ts AM_SOUNDS, the same numbers): opening (a rising whoosh with a soft
     // two note lift), closing (it falls back), a tab (a tiny tick) and End task (a low soft thud). Short and quiet on purpose.
     "am-open": [Tone(f: 900, to: 2400, dur: 0.26, peak: 0.05, wave: 3, at: 0), Tone(f: 523.25, to: 784, dur: 0.16, peak: 0.06, wave: 0, at: 0.05), Tone(f: 1568, to: nil, dur: 0.22, peak: 0.035, wave: 0, at: 0.17)],
     "am-close": [Tone(f: 2200, to: 700, dur: 0.24, peak: 0.045, wave: 3, at: 0), Tone(f: 784, to: 440, dur: 0.18, peak: 0.05, wave: 0, at: 0.04)],
     "am-tab": [Tone(f: 1760, to: 1480, dur: 0.03, peak: 0.04, wave: 1, at: 0)],
     "am-end": [Tone(f: 330, to: 140, dur: 0.16, peak: 0.12, wave: 0, at: 0), Tone(f: 1200, to: 600, dur: 0.06, peak: 0.03, wave: 1, at: 0.01)],
-    // PS 1.65 voice capture (web src/core/voicecapture.ts VOICE_TONES, the same numbers): starts listening, stops.
+    // Master 1.65 voice capture (web src/core/voicecapture.ts VOICE_TONES, the same numbers): starts listening, stops.
     "voice-start": [Tone(f: 660, to: nil, dur: 0.12, peak: 0.06, wave: 0, at: 0), Tone(f: 990, to: nil, dur: 0.18, peak: 0.055, wave: 0, at: 0.07)],
     "voice-stop": [Tone(f: 990, to: nil, dur: 0.12, peak: 0.05, wave: 0, at: 0), Tone(f: 660, to: nil, dur: 0.2, peak: 0.05, wave: 0, at: 0.07)],
     "edit-reset": [Tone(f: 880, to: 440, dur: 0.3, peak: 0.08, wave: 0, at: 0), Tone(f: 1500, to: 300, dur: 0.28, peak: 0.04, wave: 3, at: 0)],
-    // PS 1.80 the island's grey bar (IslandGhostBar.swift): Turn on (a soft whoosh up into a bright three note rise and a
+    // Master 1.80 the island's grey bar (IslandGhostBar.swift): Turn on (a soft whoosh up into a bright three note rise and a
     // glassy bell as the island is born), and Turn off (a falling sweep into a low soft settle as it pinches away).
     "islbar-on": [Tone(f: 600, to: 2400, dur: 0.22, peak: 0.05, wave: 3, at: 0), Tone(f: 659.25, to: nil, dur: 0.16, peak: 0.07, wave: 1, at: 0.08),
                   Tone(f: 987.77, to: nil, dur: 0.16, peak: 0.07, wave: 1, at: 0.15), Tone(f: 1318.51, to: nil, dur: 0.2, peak: 0.07, wave: 1, at: 0.22),
@@ -129,7 +129,7 @@ final class Sfx {
                   Tone(f: 329.63, to: nil, dur: 0.6, peak: 0.04, wave: 0, at: 0.3)],
     "islbar-off": [Tone(f: 2200, to: 500, dur: 0.26, peak: 0.045, wave: 3, at: 0), Tone(f: 1174.66, to: 880, dur: 0.16, peak: 0.06, wave: 0, at: 0.04),
                    Tone(f: 659.25, to: 440, dur: 0.3, peak: 0.06, wave: 0, at: 0.16), Tone(f: 220, to: 140, dur: 0.25, peak: 0.08, wave: 0, at: 0.3)],
-    // PS 1.90 Timeline widgets (interface.md 7; the page's preview TONES are the same numbers). A card picked up (a very soft
+    // Master 1.90 Timeline widgets (interface.md 7; the page's preview TONES are the same numbers). A card picked up (a very soft
     // rising tick) and put down (a soft low thump with a faint sparkle), asked for by the Tab list; the island reminder's own two
     // note chime (E5, then A5 0.17 s later, each with a faint octave), played once per card by TimelineReminder.swift.
     "tlw-lift": [Tone(f: 420, to: 640, dur: 0.07, peak: 0.05, wave: 0, at: 0)],

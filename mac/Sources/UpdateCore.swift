@@ -1,10 +1,10 @@
-// PS's own installer and updater, the plain parts (the developer, 27 Oct 2026: "one download file in my Drive,
-// and PS on any of my Macs offers Download and install").
-// One channel for everyone (public PS, 27 Oct 2026): a release puts a small signed manifest and the
-// update files in one place (UpdateChannel below). Since V1.57 that place is the public PS repo's newest
+// Master's own installer and updater, the plain parts (the developer, 27 Oct 2026: "one download file in my Drive,
+// and Master on any of my Macs offers Download and install").
+// One channel for everyone (public Master, 27 Oct 2026): a release puts a small signed manifest and the
+// update files in one place (UpdateChannel below). Since V1.57 that place is the public Master repo's newest
 // GitHub release, not cincee.com (the developer, 13 Nov 2026: "Remove the IP address part so I can't see their IP
-// address when [PS] asks Cincee for updates"). Where the files come from does not matter to the checks:
-// PS reads the manifest, checks its signature, then downloads what it names into its own
+// address when [Master] asks Cincee for updates"). Where the files come from does not matter to the checks:
+// Master reads the manifest, checks its signature, then downloads what it names into its own
 // folder, checks every hash and goes on exactly as it did from the Drive folder before. The developer's Macs
 // use the same channel as everyone else, so he is always the first to meet any update. (Builds before
 // this one read your sync folder; releases still write there so they move on to this.)
@@ -28,13 +28,13 @@ let UPDATE_PUBLIC_KEY = "Pc6Z49PnFmrf7frRS7d+W2RzpI/bR756v10J8b44/eU="
 /// ones by themselves; a build on a private channel trusts only its own key (UpdateRoute.keys).
 let UPDATE_GSQUAD_PUBLIC_KEY = "caMPQq7AM4+Ol5Ynh9na7pO/BwTsutaFhLuCu9R3bWE="
 /// The developer's own signing certificate ("PS Local Signing"), its root's SHA-1.
-let PS_CERT_ROOT_RED = "b278d9d09dfed336675cfb367b2f8a3b51896689"
+let MASTER_CERT_ROOT_RED = "b278d9d09dfed336675cfb367b2f8a3b51896689"
 /// V1.58: the G Squad build's signing certificate root (SHA-1, 40 hex). Empty until it is made.
-let PS_CERT_ROOT_GSQUAD = "c0e302f2ce304d062a50d6ebdaff97d5f7d4b6e6"
-/// What may be installed, and who may be handed the sign in: PS signed with the developer's own certificate, and on the G Squad
-/// channel also PS signed with the G Squad certificate once there is one (UpdateRoute.requirement). A PS that is itself
+let MASTER_CERT_ROOT_GSQUAD = "c0e302f2ce304d062a50d6ebdaff97d5f7d4b6e6"
+/// What may be installed, and who may be handed the sign in: Master signed with the developer's own certificate, and on the G Squad
+/// channel also Master signed with the G Squad certificate once there is one (UpdateRoute.requirement). A Master that is itself
 /// signed with the developer's certificate only ever takes the developer's certificate (V1.69, UpdateRoute.pinnedToRed).
-let PS_REQUIREMENT = UpdateRoute.current.requirement
+let MASTER_REQUIREMENT = UpdateRoute.current.requirement
 
 struct UpdateError: Error, CustomStringConvertible {
   let description: String
@@ -48,7 +48,7 @@ enum UpdatePaths {
   static let test = env["PS_SELFTEST"] != nil
   static let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
 
-  /// The Applications folder PS is installed in. A test copy only ever gets a folder it was given
+  /// The Applications folder Master is installed in. A test copy only ever gets a folder it was given
   /// (and never /Applications itself); without one its updater stays off.
   static let apps: URL? = {
     if test {
@@ -68,14 +68,14 @@ enum UpdatePaths {
     return apps.appendingPathComponent("PS.app", isDirectory: true)
   }
 
-  /// PS's own Application Support folder (web files, backgrounds, update work).
+  /// Master's own Application Support folder (web files, backgrounds, update work).
   static let support: URL = {
     if test, let t = env["PS_SELFTEST"] { return URL(fileURLWithPath: t, isDirectory: true).appendingPathComponent("support", isDirectory: true) }
     return home.appendingPathComponent("Library/Application Support/PS", isDirectory: true)
   }()
   static var work: URL { support.appendingPathComponent("update", isDirectory: true) }
   static var journal: URL { work.appendingPathComponent("journal.json") }
-  /// Where the web files PS runs are installed (webRoot() in main.swift reads the same place).
+  /// Where the web files Master runs are installed (webRoot() in main.swift reads the same place).
   static var web: URL {
     if test, let w = env["PS_SELFTEST_WEB"] { return URL(fileURLWithPath: w, isDirectory: true) }
     return support.appendingPathComponent("web", isDirectory: true)
@@ -100,7 +100,7 @@ enum UpdatePaths {
 /// The channel comes from the build's own profile (Contents/Resources/profile.json, put there by build.sh from the
 /// G Squad profile or the person's layer), nothing else. The profile is inside the signed app, so it cannot be changed
 /// without breaking the app's signature.
-///   {"name": "gsquad", "channel": {"kind": "gsquad"}}        the G Squad channel (the public PS repo's GitHub releases)
+///   {"name": "gsquad", "channel": {"kind": "gsquad"}}        the G Squad channel (the public Master repo's GitHub releases)
 ///   {"name": "jan", "channel": {"kind": "url", "url": "https://.../", "key": "<Ed25519 public key, base64>",
 ///                               "certRoot": "<40 hex>"}}       that person's own channel, their own keys
 ///   {"name": "jan", "channel": {"kind": "local"}}             no update channel (they install their own builds)
@@ -113,12 +113,12 @@ enum UpdatePaths {
 ///    channel part alone, in the same shape ({"name": "red", "channel": {"kind": "url", "url": "https://.../"}}), written
 ///    by build.sh from the person's layer profile. Nothing else of the profile comes with it, so every other answer
 ///    stays exactly as with no profile. A profile.json, when there is one, wins.
-///  - A PS that is itself signed with the developer's certificate trusts only the developer's update key and the developer's certificate, whatever
+///  - A Master that is itself signed with the developer's certificate trusts only the developer's update key and the developer's certificate, whatever
 ///    its channel says (pinnedToRed). So even a build of the developer's that lost its channel file can never take a G Squad
 ///    note or install an app signed with another certificate (macOS would drop Accessibility and Input Monitoring,
 ///    and the private features would be gone). G Squad builds are signed with the G Squad certificate: unchanged.
 /// V1.71 (item 3, three releases never blended):
-///  - A PS with no profile and no channel file (or one not understood) that is signed by neither the developer nor the G Squad
+///  - A Master with no profile and no channel file (or one not understood) that is signed by neither the developer nor the G Squad
 ///    (a person's own certificate, ad hoc, unsigned) takes NO updates (the developer's yes, 20 Nov 2026). It used to follow the
 ///    G Squad channel, so the next G Squad release replaced a person's own build (their private features gone, macOS
 ///    dropping its permissions). A profile that says "gsquad" still follows the G Squad channel, as G Squad builds do.
@@ -127,7 +127,7 @@ enum UpdatePaths {
 ///                                  "key": "<Ed25519 public key, base64>", "certRoot": "<40 hex>"}}
 ///    Read like a web channel (the same signed note, its channel name, each file's size and SHA-256, the certificate),
 ///    only from a folder inside this Mac user's Library/Application Support. Their watcher (core tools/follow.mjs)
-///    stages each new version there; PS shows Update available and waits for the click, like the developer's own channel.
+///    stages each new version there; Master shows Update available and waits for the click, like the developer's own channel.
 struct UpdateRoute: Equatable {
   enum Kind: String { case gsquad, url, local, folder }
   let kind: Kind
@@ -142,7 +142,7 @@ struct UpdateRoute: Equatable {
 
   static let gsquad = UpdateRoute(kind: .gsquad, id: "gsquad", base: URL(string: UPDATE_CHANNEL),
                                   keys: [UPDATE_PUBLIC_KEY, UPDATE_GSQUAD_PUBLIC_KEY].filter { !$0.isEmpty },
-                                  certRoots: [PS_CERT_ROOT_RED, PS_CERT_ROOT_GSQUAD].filter { !$0.isEmpty })
+                                  certRoots: [MASTER_CERT_ROOT_RED, MASTER_CERT_ROOT_GSQUAD].filter { !$0.isEmpty })
 
   /// The route a profile gives (nil data: no profile).
   static func from(profile data: Data?) -> UpdateRoute {
@@ -152,7 +152,7 @@ struct UpdateRoute: Equatable {
     guard let name = o["name"] as? String, name.range(of: #"^[a-z][a-z0-9-]{0,30}$"#, options: .regularExpression) != nil, name != "gsquad" else { return gsquad }
     // Their own key and certificate when the profile names them, else the developer's (the developer's own profile names neither).
     let key = (ch["key"] as? String).flatMap { k in Data(base64Encoded: k).flatMap { (try? Curve25519.Signing.PublicKey(rawRepresentation: $0)) != nil ? k : nil } } ?? UPDATE_PUBLIC_KEY
-    let root = (ch["certRoot"] as? String).flatMap { $0.range(of: #"^[0-9a-f]{40}$"#, options: .regularExpression) != nil ? $0 : nil } ?? PS_CERT_ROOT_RED
+    let root = (ch["certRoot"] as? String).flatMap { $0.range(of: #"^[0-9a-f]{40}$"#, options: .regularExpression) != nil ? $0 : nil } ?? MASTER_CERT_ROOT_RED
     if kind == .local { return UpdateRoute(kind: .local, id: name, base: nil, keys: [key], certRoots: [root]) }
     if kind == .folder {
       guard let p = ch["path"] as? String, let u = ownFolder(p) else { return gsquad }
@@ -173,15 +173,15 @@ struct UpdateRoute: Equatable {
     guard full.hasPrefix(root), full.count > root.count else { return nil }
     return URL(fileURLWithPath: full, isDirectory: true)
   }
-  /// Who signed this running PS: the developer's certificate, the G Squad's, or anything else (V1.71).
+  /// Who signed this running Master: the developer's certificate, the G Squad's, or anything else (V1.71).
   enum Signer { case red, gsquad, other }
   /// V1.69: the route for a build's bundled files. `profile` (Resources/profile.json) wins; else `channel`
-  /// (Resources/channel.json); neither: the G Squad channel. `signedByRed`: this PS itself carries the developer's certificate.
+  /// (Resources/channel.json); neither: the G Squad channel. `signedByRed`: this Master itself carries the developer's certificate.
   /// (Kept for the tests of V1.69: an unsigned build counts as a G Squad one there.)
   static func resolve(profile: Data?, channel: Data?, signedByRed: Bool) -> UpdateRoute {
     resolve(profile: profile, channel: channel, signer: signedByRed ? .red : .gsquad)
   }
-  /// V1.71: the same, with who signed this PS. Signed by neither the developer nor the G Squad, with no profile or channel file
+  /// V1.71: the same, with who signed this Master. Signed by neither the developer nor the G Squad, with no profile or channel file
   /// that names the G Squad channel: no updates at all (its own channel, if its profile names one, as before).
   static func resolve(profile: Data?, channel: Data?, signer: Signer) -> UpdateRoute {
     let data = profile ?? channel
@@ -197,15 +197,15 @@ struct UpdateRoute: Equatable {
     return ch["kind"] as? String == "gsquad"
   }
   /// The same channel, but only the developer's update key and only the developer's certificate.
-  var pinnedToRed: UpdateRoute { UpdateRoute(kind: kind, id: id, base: base, keys: [UPDATE_PUBLIC_KEY], certRoots: [PS_CERT_ROOT_RED]) }
+  var pinnedToRed: UpdateRoute { UpdateRoute(kind: kind, id: id, base: base, keys: [UPDATE_PUBLIC_KEY], certRoots: [MASTER_CERT_ROOT_RED]) }
   static let current: UpdateRoute = resolve(profile: bundled("profile"), channel: bundled("channel"), signer: selfSigner)
   private static func bundled(_ name: String) -> Data? {
     Bundle.main.url(forResource: name, withExtension: "json").flatMap { try? Data(contentsOf: $0) }
   }
-  /// Is this running PS signed with the developer's own certificate? (A test copy or an unsigned build: no.)
-  static let selfSignedByRed: Bool = selfSigned(by: PS_CERT_ROOT_RED)
-  /// V1.71: who signed this running PS (a test copy or an unsigned build: other).
-  static let selfSigner: Signer = selfSignedByRed ? .red : selfSigned(by: PS_CERT_ROOT_GSQUAD) ? .gsquad : .other
+  /// Is this running Master signed with the developer's own certificate? (A test copy or an unsigned build: no.)
+  static let selfSignedByRed: Bool = selfSigned(by: MASTER_CERT_ROOT_RED)
+  /// V1.71: who signed this running Master (a test copy or an unsigned build: other).
+  static let selfSigner: Signer = selfSignedByRed ? .red : selfSigned(by: MASTER_CERT_ROOT_GSQUAD) ? .gsquad : .other
   private static func selfSigned(by root: String) -> Bool {
     guard root.range(of: #"^[0-9a-f]{40}$"#, options: .regularExpression) != nil else { return false }
     var me: SecCode?, req: SecRequirement?
@@ -215,7 +215,7 @@ struct UpdateRoute: Equatable {
     return SecCodeCheckValidity(me, [], req) == errSecSuccess
   }
 
-  /// The code requirement for an installed or handed over PS on this channel.
+  /// The code requirement for an installed or handed over Master on this channel.
   var requirement: String {
     let roots = certRoots.map { #"certificate root = H""# + $0 + #"""# }
     return #"identifier "com.cincee.ps" and "# + (roots.count == 1 ? roots[0] : "(" + roots.joined(separator: " or ") + ")")
@@ -224,10 +224,10 @@ struct UpdateRoute: Equatable {
   func takes(_ channel: String?) -> Bool { channel == nil || channel == id }
 }
 
-// MARK: - The channel (the public PS repo's newest GitHub release)
+// MARK: - The channel (the public Master repo's newest GitHub release)
 
-/// Where every PS since V1.57 asks for updates: the newest release of the public PS repo on GitHub. GitHub sends
-/// the request on to the release's files; the developer sees a download count there and no addresses. PS V1.56 and older
+/// Where every Master since V1.57 asks for updates: the newest release of the public Master repo on GitHub. GitHub sends
+/// the request on to the release's files; the developer sees a download count there and no addresses. Master V1.56 and older
 /// still ask https://cincee.com/client/ps/, which releases keep filling so they can move on to this one.
 /// No other place is tried when GitHub cannot be reached (no fallback to cincee.com): the check just fails and
 /// is tried again later.
@@ -247,7 +247,7 @@ enum UpdateChannel {
     }
     return UpdateRoute.current.base
   }()
-  /// Who answers, for the messages PS shows when a look fails.
+  /// Who answers, for the messages Master shows when a look fails.
   static var who: String { base?.isFileURL == false ? (base?.host == "github.com" ? "GitHub" : (base?.host ?? "the update server")) : "the update folder" }
   /// The address of a file the signed note names ("updates/PS-app-N.zip"). A release on GitHub holds its files
   /// side by side with no folders, so there only the last part of the name is asked for; a test folder keeps
@@ -263,10 +263,10 @@ enum UpdateChannel {
     c.timeoutIntervalForResource = 30 * 60
     c.requestCachePolicy = .reloadIgnoringLocalCacheData
     c.httpCookieStorage = nil; c.urlCache = nil
-    c.httpAdditionalHeaders = ["User-Agent": "PS"]
+    c.httpAdditionalHeaders = ["User-Agent": "Master"]
     return URLSession(configuration: c)
   }()
-  /// Files that failed their check this run: not downloaded again until PS restarts.
+  /// Files that failed their check this run: not downloaded again until Master restarts.
   private static var bad = Set<String>()
 
   /// The mirror folder once it holds a signed manifest and every file it would offer (nil: no channel).
@@ -288,7 +288,7 @@ enum UpdateChannel {
     }
     let raw = try fresh ?? get(base.appendingPathComponent("ps-update.json"), max: 64 << 10)
     let m = try UpdateManifest.open(raw, publicKeys: UpdatePaths.publicKeys)
-    guard UpdateRoute.current.takes(m.channel) else { throw UpdateError("the update note is for another Vogel build") }
+    guard UpdateRoute.current.takes(m.channel) else { throw UpdateError("the update note is for another Master build") }
     let want = files(UpdatePlan.decide(m, myBuild: myBuild, web: web))
     for (file, size, sha) in want {
       let to = dir.appendingPathComponent(file)
@@ -326,7 +326,7 @@ enum UpdateChannel {
   /// V1.69 hotfix: a web server that answers a missing file with its web page (status 200, text/html; the website's
   /// page fallback did this for the first look right after the developer's 1.69, before the deploy was live) has no update file
   /// there yet. Said plainly, and never taken as a file: a zip that is really a web page would otherwise fail its
-  /// hash and be refused until PS restarts.
+  /// hash and be refused until Master restarts.
   static func isWebPage(_ contentType: String?) -> Bool {
     (contentType ?? "").lowercased().trimmingCharacters(in: .whitespaces).hasPrefix("text/html")
   }
@@ -398,7 +398,7 @@ enum UpdateChannel {
 
 // MARK: - Versions
 
-enum PSVersion {
+enum MasterVersion {
   /// This build's number (CFBundleVersion, stamped by build.sh as yymmddHHMM in UTC).
   static var mine: Int {
     if UpdatePaths.test, let b = UpdatePaths.env["PS_SELFTEST_MYBUILD"].flatMap(Int.init) { return b }
@@ -442,7 +442,7 @@ enum PSVersion {
     return (v, keyword(o["keyword"]))
   }
   /// A short release title made of words separated by single spaces.
-  /// Letters in words of one space, each word may end in one full stop (PS 1.91 "Dr. Vogel"), at most 20 characters.
+  /// Letters in words of one space, each word may end in one full stop (Master 1.91 "Dr. Vogel"), at most 20 characters.
   static func keyword(_ x: Any?) -> String? {
     guard let s = x as? String, s.count <= 20,
           s.range(of: #"\A[A-Za-z]+\.?(?: [A-Za-z]+\.?)*\z"#, options: .regularExpression) != nil else { return nil }
@@ -478,7 +478,7 @@ struct NoteBlock: Equatable {
   let notes: [String]
   var by: String? = nil      // V1.58: who made it ("jan", "gsquad"); none before V1.58
   /// "V1.50 · Curiosity", "V1.59 by Jan · Harmony"
-  var title: String { PSVersion.show(version, keyword.isEmpty ? nil : keyword, by: by) }
+  var title: String { MasterVersion.show(version, keyword.isEmpty ? nil : keyword, by: by) }
 }
 
 struct UpdateManifest: Equatable {
@@ -509,18 +509,18 @@ struct UpdateManifest: Equatable {
       return key.isValidSignature(sig, for: signed)
     }) else { throw UpdateError("the update note's signature is wrong") }
     guard let p = try? JSONSerialization.jsonObject(with: signed) as? [String: Any], (p["format"] as? Int) == 1,
-          let w = p["web"] as? [String: Any], let web = Web(w) else { throw UpdateError("the update note is not one Vogel knows") }
+          let w = p["web"] as? [String: Any], let web = Web(w) else { throw UpdateError("the update note is not one Master knows") }
     var app: App?
-    if let a = p["app"] as? [String: Any] { guard let x = App(a) else { throw UpdateError("the update note is not one Vogel knows") }; app = x }
-    let version = (p["name"] as? String).flatMap { $0.hasPrefix("V") && PSVersion.hundredths(String($0.dropFirst())) > 0 ? $0 : nil }
-    let keyword = version == nil ? nil : PSVersion.keyword(p["keyword"])
+    if let a = p["app"] as? [String: Any] { guard let x = App(a) else { throw UpdateError("the update note is not one Master knows") }; app = x }
+    let version = (p["name"] as? String).flatMap { $0.hasPrefix("V") && MasterVersion.hundredths(String($0.dropFirst())) > 0 ? $0 : nil }
+    let keyword = version == nil ? nil : MasterVersion.keyword(p["keyword"])
     // V1.58: who made it ("V1.59 by Jan · Harmony") and which channel it is for. A "channel" that is there but is not a
     // plain name is refused (never read as "no channel", which every build would take).
-    let by = PSVersion.byName(p["by"]) == nil ? nil : p["by"] as? String
-    let name = version.map { PSVersion.show($0, keyword, by: by) }
+    let by = MasterVersion.byName(p["by"]) == nil ? nil : p["by"] as? String
+    let name = version.map { MasterVersion.show($0, keyword, by: by) }
     var channel: String?
     if let c = p["channel"] {
-      guard let s = c as? String, s.range(of: #"^[a-z][a-z0-9-]{0,30}$"#, options: .regularExpression) != nil else { throw UpdateError("the update note is not one Vogel knows") }
+      guard let s = c as? String, s.range(of: #"^[a-z][a-z0-9-]{0,30}$"#, options: .regularExpression) != nil else { throw UpdateError("the update note is not one Master knows") }
       channel = s
     }
     return UpdateManifest(kind: p["kind"] as? String ?? "web", made: p["made"] as? String ?? "", app: app, web: web, name: name,
@@ -534,7 +534,7 @@ struct UpdateManifest: Equatable {
     var seen = Set<String>(), out: [NoteBlock] = []
     for e in ((x as? [Any]) ?? []) {
       guard let o = e as? [String: Any], let v = o["version"] as? String,
-            PSVersion.hundredths(v) > 0, !seen.contains(v) else { continue }
+            MasterVersion.hundredths(v) > 0, !seen.contains(v) else { continue }
       let lines = ((o["notes"] as? [Any]) ?? []).compactMap { $0 as? String }.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
       let bad = CharacterSet(charactersIn: "\u{2013}\u{2014}<>")
       guard !lines.isEmpty, lines.count == ((o["notes"] as? [Any]) ?? []).count,
@@ -542,22 +542,22 @@ struct UpdateManifest: Equatable {
       let kw = (o["keyword"] as? String).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
       guard kw.rangeOfCharacter(from: bad) == nil else { continue }
       seen.insert(v)
-      out.append(NoteBlock(version: v, keyword: String(kw.prefix(30)), notes: lines.prefix(maxNotes).map(shortenNote), by: PSVersion.byName(o["by"]) == nil ? nil : o["by"] as? String))
+      out.append(NoteBlock(version: v, keyword: String(kw.prefix(30)), notes: lines.prefix(maxNotes).map(shortenNote), by: MasterVersion.byName(o["by"]) == nil ? nil : o["by"] as? String))
     }
-    return Array(out.sorted { PSVersion.hundredths($0.version) > PSVersion.hundredths($1.version) }.prefix(20))
+    return Array(out.sorted { MasterVersion.hundredths($0.version) > MasterVersion.hundredths($1.version) }.prefix(20))
   }
   /// What an update across versions shows: this update's own notes first, then every earlier version newer than the
   /// one running (V1.52). `installed` is "V1.49" or "1.49"; with none known only the newest shows.
   func catchUp(installed: String?) -> [NoteBlock] {
     var blocks: [NoteBlock] = []
     if let v = version, !notes.isEmpty { blocks.append(NoteBlock(version: String(v.dropFirst()), keyword: keyword ?? "", notes: notes, by: by)) }
-    guard let inst = installed.map({ $0.hasPrefix("V") ? String($0.dropFirst()) : $0 }), PSVersion.hundredths(inst) > 0 else { return blocks }
-    let top = version.map { PSVersion.hundredths(String($0.dropFirst())) } ?? Int.max
-    for h in history where PSVersion.hundredths(h.version) > PSVersion.hundredths(inst) && PSVersion.hundredths(h.version) < top
+    guard let inst = installed.map({ $0.hasPrefix("V") ? String($0.dropFirst()) : $0 }), MasterVersion.hundredths(inst) > 0 else { return blocks }
+    let top = version.map { MasterVersion.hundredths(String($0.dropFirst())) } ?? Int.max
+    for h in history where MasterVersion.hundredths(h.version) > MasterVersion.hundredths(inst) && MasterVersion.hundredths(h.version) < top
       && !blocks.contains(where: { $0.version == h.version }) { blocks.append(h) }
-    return blocks.sorted { PSVersion.hundredths($0.version) > PSVersion.hundredths($1.version) }
+    return blocks.sorted { MasterVersion.hundredths($0.version) > MasterVersion.hundredths($1.version) }
   }
-  /// The most lines one version's notes may have on the Mac (the update card, the gear menu). PS 1.88: nine (the developer approved
+  /// The most lines one version's notes may have on the Mac (the update card, the gear menu). Master 1.88: nine (the developer approved
   /// nine 1.88 lines; at six the three Dynamic Orb lines never showed). The card grows with them and then scrolls inside
   /// (ui/update.html), so no line is ever cut.
   static let maxNotes = 9
@@ -708,7 +708,7 @@ enum UpdateFiles {
   static func signatureProblem(_ app: URL) -> String? {
     var code: SecStaticCode?, req: SecRequirement?
     guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code else { return "no code signature" }
-    guard SecRequirementCreateWithString(PS_REQUIREMENT as CFString, [], &req) == errSecSuccess, let req else { return "bad requirement" }
+    guard SecRequirementCreateWithString(MASTER_REQUIREMENT as CFString, [], &req) == errSecSuccess, let req else { return "bad requirement" }
     var err: Unmanaged<CFError>?
     let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate)
     let st = SecStaticCodeCheckValidityWithErrors(code, flags, req, &err)
@@ -721,13 +721,13 @@ enum UpdateFiles {
   /// If `b` does not exist yet, `a` simply moves there.
   static func swap(_ a: URL, _ b: URL) throws {
     if !FileManager.default.fileExists(atPath: b.path) {
-      guard rename(a.path, b.path) == 0 else { throw UpdateError("could not move Vogel into place (\(String(cString: strerror(errno))))") }
+      guard rename(a.path, b.path) == 0 else { throw UpdateError("could not move Master into place (\(String(cString: strerror(errno))))") }
       return
     }
     guard renamex_np(a.path, b.path, UInt32(RENAME_SWAP)) == 0 else {
-      // macOS's App Management protection says no: the developer allows PS once in System Settings.
-      if errno == EPERM || errno == EACCES { throw UpdateError("macOS did not let Vogel replace itself. Turn Vogel on in System Settings > Privacy & Security > App Management, then try again") }
-      throw UpdateError("could not swap Vogel (\(String(cString: strerror(errno))))")
+      // macOS's App Management protection says no: the developer allows Master once in System Settings.
+      if errno == EPERM || errno == EACCES { throw UpdateError("macOS did not let Master replace itself. Turn Master on in System Settings > Privacy & Security > App Management, then try again") }
+      throw UpdateError("could not swap Master (\(String(cString: strerror(errno))))")
     }
   }
   static func sameVolume(_ a: URL, _ b: URL) -> Bool {
@@ -737,8 +737,8 @@ enum UpdateFiles {
 
   /// Installs a web build like install-web.sh: every file but index.html first (old hashed files
   /// stay so an open page never breaks), then index.html in one rename.
-  /// PS 1.88 (review finding 4): the version notes (version.json, which says these files are current, and ps-version.json)
-  /// go in only after index.html, so a copy cut short (PS quit, the disk full) never leaves a new note over old pages: the
+  /// Master 1.88 (review finding 4): the version notes (version.json, which says these files are current, and ps-version.json)
+  /// go in only after index.html, so a copy cut short (Master quit, the disk full) never leaves a new note over old pages: the
   /// next launch or update sees the older note and copies again.
   static let webNotes = ["ps-version.json", "version.json"]   // in this order; version.json last
   static func installWeb(from src: URL, to dest: URL) throws {
@@ -770,7 +770,7 @@ enum UpdateFiles {
   }
 }
 
-// MARK: - PS 1.88 Gate 2 finding 13: the launch time web copy, off the main thread
+// MARK: - Master 1.88 Gate 2 finding 13: the launch time web copy, off the main thread
 
 /// A PS.app replaced by hand copies its newer bundled web files into Application Support at launch (main.swift). That
 /// copy runs on its own background queue, after Sentry recovery has started, so slow or failing storage never holds the
@@ -800,9 +800,9 @@ final class LaunchWeb {
   /// The installer's rule (no readable note counts as older): the bundled files go in only when they were built later,
   /// so a newer web only update that came after this app is kept. Any thread. Returns the line for the log, nil: nothing.
   static func copyIfNewer(bundled: URL, to dest: URL) -> String? {
-    guard let b = PSVersion.web(at: bundled), (PSVersion.web(at: dest)?.built ?? "") < b.built else { return nil }
-    do { try UpdateFiles.installWeb(from: bundled, to: dest); return "PS launch: bundled web \(b.built) replaced the older installed one" }
-    catch { return "PS launch: bundled web not installed: \(error)" }
+    guard let b = MasterVersion.web(at: bundled), (MasterVersion.web(at: dest)?.built ?? "") < b.built else { return nil }
+    do { try UpdateFiles.installWeb(from: bundled, to: dest); return "Master launch: bundled web \(b.built) replaced the older installed one" }
+    catch { return "Master launch: bundled web not installed: \(error)" }
   }
 }
 

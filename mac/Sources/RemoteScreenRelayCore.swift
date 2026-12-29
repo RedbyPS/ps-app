@@ -1,13 +1,13 @@
 import CryptoKit
 import Foundation
 
-// Remote screen from anywhere (PS 1.77), the plain rules: values and bytes only, no network, so tests/remote-screen-test.swift
+// Remote screen from anywhere (Master 1.77), the plain rules: values and bytes only, no network, so tests/remote-screen-test.swift
 // checks every rule here. The network half is RemoteScreenRelay.swift.
 //
-// The developer's two Macs never share a network and both run the VPN app, so a direct link cannot be made between them. PS then goes
+// The developer's two Macs never share a network and both run the VPN app, so a direct link cannot be made between them. Master then goes
 // through a relay (Cloudflare Realtime TURN, RFC 8656): the main Mac asks Cloudflare for a relay address (an "allocation"),
 // lets ONLY the second Mac's internet address in (a "permission"), and the second Mac sends straight to that address. Both Macs
-// dial out; nothing listens on the internet. The relay passes on packets that PS already sealed (AES-256-GCM, keys from the
+// dial out; nothing listens on the internet. The relay passes on packets that Master already sealed (AES-256-GCM, keys from the
 // pairing and a fresh X25519 per session, RemoteScreenCore.swift): it never sees the picture, the keys or a key press.
 // One Mac holds the allocation and the other sends to it, so the picture is billed once (Cloudflare bills only what it sends
 // to a TURN client).

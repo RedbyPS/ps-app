@@ -1,13 +1,13 @@
-// PS Fitness: the rest timer between sets (the developer: "currently in the gym I have a stopwatch on my phone and I
+// Master Fitness: the rest timer between sets (the developer: "currently in the gym I have a stopwatch on my phone and I
 // do it on and off. Often I forget about it"). Ticking a set starts it by itself.
-// Phone (PS GOS): the shell owns it (src/gos/fitness.ts, ps-gos Fitness.kt): a lock screen countdown that
+// Phone (Master GOS): the shell owns it (src/gos/fitness.ts, ps-gos Fitness.kt): a lock screen countdown that
 // keeps running with the screen off, a strong buzz at zero, +15 s and Skip on the notification. This page
-// only mirrors what the shell says. Mac PS and the website: an in-page timer that ends with PS's own
+// only mirrors what the shell says. Mac Master and the website: an in-page timer that ends with Master's own
 // sound and a card (Toast.swift "cardShow"), or a sound and a buzz in a browser.
 // Times are absolute (endsAt, epoch ms): a reload, sleep or a paused WebView never makes it drift.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { fitness, type FitnessEvent } from "../gos/fitness";
-import { PS, psInOverlay, psPost } from "../ps";
+import { MASTER_MAC, masterInOverlay, masterPost } from "../master";
 import { sfx } from "../ui/sfx";
 import { restNudge, type RestState } from "../core/fitness";
 
@@ -52,14 +52,14 @@ function ended() {
   const r = cur;
   set({ ...r, over: true, overAt: Date.now() });
   if (sound) { sfx.done(); window.setTimeout(() => sfx.done(), 260); }
-  // Fitness lives in the Tab list on the Mac: PS's main page shows the card for it (ps.ts fitCard).
+  // Fitness lives in the Tab list on the Mac: Master's main page shows the card for it (master.ts fitCard).
   const card = { title: "Rest over: next set", sub: `${r.exercise}: set ${Math.min(r.set + 1, r.of || r.set + 1)}${r.of ? ` of ${r.of}` : ""}` };
-  if (PS && psInOverlay()) psPost({ type: "looks", patch: { fitCard: card } });
-  else if (PS) psPost({ type: "cardShow", card: { id: "f-rest", ...card } });
+  if (MASTER_MAC && masterInOverlay()) masterPost({ type: "looks", patch: { fitCard: card } });
+  else if (MASTER_MAC) masterPost({ type: "cardShow", card: { id: "f-rest", ...card } });
   else try { navigator.vibrate?.([300, 120, 300, 120, 500]); } catch { /* no vibration here */ }
   endListeners.forEach((f) => f(r));
 }
-const hideCard = () => { if (PS && psInOverlay()) psPost({ type: "looks", patch: { fitCard: { hide: true } } }); else if (PS) psPost({ type: "cardHide", id: "f-rest" }); };
+const hideCard = () => { if (MASTER_MAC && masterInOverlay()) masterPost({ type: "looks", patch: { fitCard: { hide: true } } }); else if (MASTER_MAC) masterPost({ type: "cardHide", id: "f-rest" }); };
 
 // ---------- the phone shell's word is final ----------
 let started = false;

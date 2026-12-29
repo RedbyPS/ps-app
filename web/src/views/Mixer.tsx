@@ -1,13 +1,13 @@
-// Tab list, top right (PS only): the volume mixer (the developer, 24 Oct 2026, "like Windows 10's"). One row
+// Tab list, top right (Master only): the volume mixer (the developer, 24 Oct 2026, "like Windows 10's"). One row
 // per app making sound: icon, name, a slider from 0 to 150%, Mute and "Keep out of recordings"; a
-// master row for the Mac's own volume. The PS app does the audio (Sources/Mixer.swift) and keeps every
+// master row for the Mac's own volume. The Master app does the audio (Sources/Mixer.swift) and keeps every
 // level on this Mac. Click only, except slider drags.
-// PS 1.65 (the developer's friend, 17 Nov 2026: "Just make one default and get rid of all the fluff"): one look, no gear
+// Master 1.65 (the developer's friend, 17 Nov 2026: "Just make one default and get rid of all the fluff"): one look, no gear
 // (rows, icons, slider, colour, show, sort, meters and see through are gone, the Mac no longer reads them), no Speakers |
 // Headphones switch and no auto switch. In their place, at the top: Audio priority, the ordered Speakers and
 // Microphones lists (views/AudioPriority.tsx, feature "audio-priority").
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { PS, psPost } from "../ps";
+import { MASTER_MAC, masterPost } from "../master";
 import { sfx } from "../ui/sfx";
 import { AirPodsFix } from "./AirPodsFix";
 import { AudioPriorityLists } from "./AudioPriority";
@@ -32,9 +32,9 @@ if (typeof window !== "undefined") {
     listeners.forEach((l) => l());
   };
 }
-const send = (m: Record<string, unknown>) => psPost({ type: "mixer", ...m });
+const send = (m: Record<string, unknown>) => masterPost({ type: "mixer", ...m });
 function useMixer() { return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => state); }
-/** macOS's answer for the mixer's permission (the setup menu, views/Welcome.tsx): "ok", "denied", "unknown", or null before PS said. */
+/** macOS's answer for the mixer's permission (the setup menu, views/Welcome.tsx): "ok", "denied", "unknown", or null before Master said. */
 export function useMixerPermission() { const st = useMixer(); return st ? st.permission : null; }
 
 function Slider({ value, max, onLive, onDone, label, disabled }: { value: number; max: number; onLive: (v: number) => void; onDone: (v: number) => void; label: string; disabled?: boolean }) {
@@ -92,7 +92,7 @@ export function MixerButton() {
     window.addEventListener("keydown", key, true);
     return () => { window.removeEventListener("mousedown", away, true); window.removeEventListener("keydown", key, true); send({ op: "close" }); };
   }, [open]);
-  if (!PS) return null;
+  if (!MASTER_MAC) return null;
   // One look: the apps playing now and any with a level of their own, by name.
   const rows = (st?.rows || []).filter((r) => r.playing || r.gain !== 1 || r.muted || r.hide).sort((a, b) => a.name.localeCompare(b.name));
   const prio = feature("audio-priority");
@@ -102,7 +102,7 @@ export function MixerButton() {
     <div className={`tm-pop-wrap mix-wrap${open ? " open" : ""}`} ref={ref}>
       <button type="button" className={`tm-pill-btn icon mix-btn${open ? " on" : ""}`} aria-expanded={open} aria-label="Volume mixer" title="Volume mixer"
         onClick={(e) => { if (e.button !== 0) return; sfx.click(); setOpen((x) => !x); }}>
-        <TopIcon id="mixer" size={16} stroke={2} />   {/* a speaker with sound waves (PS 1.70), the menu's own */}
+        <TopIcon id="mixer" size={16} stroke={2} />   {/* a speaker with sound waves (Master 1.70), the menu's own */}
       </button>
       {open && (
         <div className="tm-pop mix-pop" role="dialog" aria-label="Volume mixer">

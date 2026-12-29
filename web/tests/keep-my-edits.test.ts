@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/keep-my-edits.test.ts
-// PS 1.74 (21 Nov 2026): "When i make updates to my checklist, on update it sometimes deletes the updates i made
+// Master 1.74 (21 Nov 2026): "When i make updates to my checklist, on update it sometimes deletes the updates i made
 // recently", "I just titled these months and it got deleted" (the Map's Year view) and "I still cant delete mini tasks
 // separately". Each loss is reproduced first with the old behaviour, then shown fixed (core/keepedits.ts, wired in
 // core/vault.ts). FICTIONAL data only.
@@ -223,7 +223,7 @@ ok("checksFirst: every kind a person edits looks at the server first, machine wr
 // ---------- the wiring in core/vault.ts ----------
 const vault = src("../src/core/vault.ts");
 ok("vault.ts: put shows the new copy at once and queues the encrypted copies per record", () => {
-  // PS 1.74 (core/savenow.ts): put is now a tracked wrapper around putRecord, where the work happens.
+  // Master 1.74 (core/savenow.ts): put is now a tracked wrapper around putRecord, where the work happens.
   const put = vault.slice(vault.indexOf("async function putRecord<T>"), vault.indexOf("export function remove("));
   assert.ok(put.length > 500, "putRecord found");
   assert.ok(put.indexOf("emit({ docs: docsMap })") < put.indexOf("C.encryptJson"), "memory first, then encrypt");
@@ -253,7 +253,7 @@ ok("vault.ts: a newer server copy is merged into every unsent change that has th
 
 // ---------- the Year view's month titles ----------
 ok("the Tab list's Map gets the journal: a title typed there no longer looks deleted when the map opens again", () => {
-  const ps = src("../src/ps.ts");
+  const ps = src("../src/master.ts");
   const send = ps.slice(ps.indexOf("const send = () => {"), ps.indexOf("if (cal) docs.push(cal);"));
   assert.match(send, /d\.kind === "journal"/);
 });
@@ -288,7 +288,7 @@ ok("removing one mini task keeps every other one, and Undo puts it back in its p
   assert.deepEqual(back.map((s) => s.id), ["s1", "s2", "s3", "s4"]);
   assert.deepEqual(Sub.cleanSubOp({ op: "remove", id: "s2" }), { op: "remove", id: "s2" });
 });
-// The mini task's own right click menu is from PS 1.73 (tests/mini-delete.test.ts).
+// The mini task's own right click menu is from Master 1.73 (tests/mini-delete.test.ts).
 
 for (const [name, fn] of tests) { await fn(); n++; console.log("ok -", name); }
 console.log(`\n${n} passed`);

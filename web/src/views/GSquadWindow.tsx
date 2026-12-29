@@ -1,17 +1,17 @@
 // G Squad screen (V1.47), the developer 10 Nov 2026: "Redesign the G Squad interface on the macOS app. It looks like a macOS app
 // pop up, a bit weird. Make it a full screen thing, a bit like a Telegram chat, but make everything much bigger, make
 // the settings more intuitive so it's simpler and easier to navigate, and let you adjust appearance options."
-// PS's own messenger layout (no other app's name, logo, icons or colours). It fills the Tab list's screen (no Mac window
+// Master's own messenger layout (no other app's name, logo, icons or colours). It fills the Tab list's screen (no Mac window
 // buttons, no small size): on the left the squad and one big row per section (Chat, Tasks, Fitness, Leaderboard, Screen
 // time, Members) with Squad settings at the bottom; the open section on the right under its own header, Close at the
 // top right. It grows out of the G Squad button and shrinks back into it. Esc (and the phone's back gesture) steps
 // back one layer (a Fitness sheet, an edit or a form step, a settings page, the list on a narrow screen), then closes.
-// On a phone (GOS, the iPhone web app) the same screens show one at a time. Colours come from the PS look (--k-*),
+// On a phone (GOS, the iPhone web app) the same screens show one at a time. Colours come from the Master look (--k-*),
 // unless Appearance in Squad settings picks light or dark, a colour, bubbles, text size or a background.
 // The rules live in squad/window.ts, squad/single.ts and squad/looks.ts; this file only draws.
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { psPost } from "../ps";
+import { masterPost } from "../master";
 import { squadOp } from "../squad/mirror";
 import { onSquadTabs, squadTabs, type SquadTabProps } from "../squad/tabs";
 import { workingLine, type SquadView } from "../squad/view";
@@ -67,7 +67,7 @@ const rowTime = (iso: string) => listTime(iso);
 
 // ---------- what stays between openings (memory only) ----------
 let lastSection: string | null = null;
-let lastLine: LastLine | null = null;          // the newest chat message seen in this PS run; never written to disk
+let lastLine: LastLine | null = null;          // the newest chat message seen in this Master run; never written to disk
 const FIT_SEEN = "gsquad.fitSeen";              // the day you last opened Fitness here (no squad data, just a date)
 const readSeen = () => { try { return localStorage.getItem(FIT_SEEN); } catch { return null; } };
 const markSeen = () => { try { localStorage.setItem(FIT_SEEN, todayISO()); } catch { /* storage off */ } };
@@ -75,8 +75,8 @@ const markSeen = () => { try { localStorage.setItem(FIT_SEEN, todayISO()); } cat
 const safeLocal = (): Storage | null => { try { return localStorage; } catch { return null; } };
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const EASE = "cubic-bezier(.22, 1, .36, 1)";
-/** PS's own text size (core/looks.ts puts it on the page); Appearance's text size multiplies it. */
-const psFs = () => { try { return parseFloat(document.documentElement.style.getPropertyValue("--k-fs")) || 1; } catch { return 1; } };
+/** Master's own text size (core/looks.ts puts it on the page); Appearance's text size multiplies it. */
+const masterFs = () => { try { return parseFloat(document.documentElement.style.getPropertyValue("--k-fs")) || 1; } catch { return 1; } };
 const PHONE = import.meta.env.MODE === "gos" || (globalThis as { __psMobile?: unknown }).__psMobile === true;
 
 export interface GSquadWindowProps {
@@ -92,7 +92,7 @@ export interface GSquadWindowProps {
   welcome: ReactNode;
   /** Requests to join, pinned under every section's header but Members (which lists them itself). */
   asks: ReactNode;
-  /** Pinned under every section's header: Set up The G Squad (the developer's PS), the older squad card. */
+  /** Pinned under every section's header: Set up The G Squad (the developer's Master), the older squad card. */
   pins?: ReactNode;
 }
 
@@ -109,11 +109,11 @@ export function GSquadWindow({ anchor, onClose, v, props, asked, onAsked, Icon, 
   const [page, setPage] = useState<SettingsPage | null>(null);
   const [list, setList] = useState(() => PHONE && !asked);   // narrow screens: the list instead of the section (the phone opens on the list)
   const [seen, setSeen] = useState(readSeen);
-  const [grp, setGrp] = useState<null | "new" | "info">(null);   // PS 1.65: the new group card, or the open group's card
-  const [people, setPeople] = useState(false);   // PS 1.64: the members list from the pictures at the top right
+  const [grp, setGrp] = useState<null | "new" | "info">(null);   // Master 1.65: the new group card, or the open group's card
+  const [people, setPeople] = useState(false);   // Master 1.64: the members list from the pictures at the top right
   const leaving = useRef(false);
   const narrow = PHONE || vw < NARROW_PX;
-  // PS 1.65 (feature gsquad-v3): the Signal style window. On a wide screen it is a window of its own size that grows out of
+  // Master 1.65 (feature gsquad-v3): the Signal style window. On a wide screen it is a window of its own size that grows out of
   // the G Squad button and can be resized (the size is kept on this device); on a phone it fills the screen.
   const v3 = v3On() && looks.look === "new";
   const float = v3 && floats(narrow, PHONE);
@@ -197,12 +197,12 @@ export function GSquadWindow({ anchor, onClose, v, props, asked, onAsked, Icon, 
   const listRef = useRef({ narrow, list, inSquad: v.in });
   listRef.current = { narrow, list, inSquad: v.in };
 
-  // Open: the main page pulls now and every 20 s; PS keeps the list up and gives it the keyboard (the dimx flag).
+  // Open: the main page pulls now and every 20 s; Master keeps the list up and gives it the keyboard (the dimx flag).
   // Esc: a Fitness sheet first, then a step inside (an edit, a form, a settings page), then the list on a narrow
   // screen, then close. The phone's back gesture does the same (its Fitness sheets answer it before this does).
   useEffect(() => {
     squadOp({ op: "open", on: true });
-    psPost({ type: "dimx", open: true });
+    masterPost({ type: "dimx", open: true });
     const w = window as Window & { __psDimxClose?: () => boolean };
     let asking = false;
     const step = (fromBack = false) => {
@@ -226,14 +226,14 @@ export function GSquadWindow({ anchor, onClose, v, props, asked, onAsked, Icon, 
     window.addEventListener("gos-back", back, true);
     return () => {
       squadOp({ op: "open", on: false });
-      psPost({ type: "dimx", open: false });
+      masterPost({ type: "dimx", open: false });
       if (w.__psDimxClose) delete w.__psDimxClose;
       window.removeEventListener("keydown", key, true);
       window.removeEventListener("gos-back", back, true);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const style = { ...looksVars(looks, psFs()) } as CSSProperties;
+  const style = { ...looksVars(looks, masterFs()) } as CSSProperties;
   const cls = `gsw${narrow ? " narrow" : ""}${PHONE ? " phone" : ""} ${looksClass(looks)}${looks.look === "new" && signalOn() ? " sg" : ""}${v3 ? " v3" : ""}${float ? " float" : ""}`;
   const closeBtn = (
     <button type="button" className="gsw-x" onClick={() => { sfx.click(); leave(); }} aria-label="Close" data-tip="Close" data-tip-line="Closes G Squad. Or press Esc">

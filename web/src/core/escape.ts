@@ -1,21 +1,21 @@
-// Esc always backs out of PS (V1.41, the developer, 8 Nov 2026: "No matter what screen you're on, no matter what's going on in
-// the PS app, make sure the escape button always works to back you out of the PS app, no matter what.").
+// Esc always backs out of Master (V1.41, the developer, 8 Nov 2026: "No matter what screen you're on, no matter what's going on in
+// the Master app, make sure the escape button always works to back you out of the Master app, no matter what.").
 //
 // How it works, on the Mac (ps-mac main.swift escKey, and its own key monitor when the keyboard tap is off):
-//  1. PS takes the Esc itself and asks the Tab list page first (window.__psEscape, src/ui/escape.ts): the page
+//  1. Master takes the Esc itself and asks the Tab list page first (window.__psEscape, src/ui/escape.ts): the page
 //     closes the top screen or pop-up (a text box being edited, a menu, a sheet, the screen) and answers true.
-//  2. Nothing open (false): PS hides the list and gives the keyboard back to the app you were in.
-//  3. The page is busy or broken and has not answered after PAGE_WAIT_MS: PS hides the list anyway.
-//  4. Esc pressed BURST_COUNT times within BURST_MS: PS hides the list whatever the page says.
-//  5. Sleep mode: Esc always leaves the sleep screen, with no Touch ID, and locks PS like the padlock.
-//  6. Sentry mode (V1.48, ps-mac Sentry.swift): Esc leaves the PS cover and locks the Mac at once with the real macOS
+//  2. Nothing open (false): Master hides the list and gives the keyboard back to the app you were in.
+//  3. The page is busy or broken and has not answered after PAGE_WAIT_MS: Master hides the list anyway.
+//  4. Esc pressed BURST_COUNT times within BURST_MS: Master hides the list whatever the page says.
+//  5. Sleep mode: Esc always leaves the sleep screen, with no Touch ID, and locks Master like the padlock.
+//  6. Sentry mode (V1.48, ps-mac Sentry.swift): Esc leaves the Master cover and locks the Mac at once with the real macOS
 //     lock screen (the keep awake stays on); unlocking the Mac ends Sentry mode. It never leaves the Mac open.
 // These rules have no DOM and no AppKit, so the unit test checks them directly. The Mac copies the numbers
 // (tests/esc-always.test.ts checks they match when ps-mac is next to this checkout).
 
-/** How long PS waits for the page's answer before hiding the list anyway. */
+/** How long Master waits for the page's answer before hiding the list anyway. */
 export const PAGE_WAIT_MS = 700;
-/** Esc this many times within BURST_MS hides PS, whatever is open. */
+/** Esc this many times within BURST_MS hides Master, whatever is open. */
 export const BURST_COUNT = 3;
 export const BURST_MS = 1500;
 /** After the page's Esc, how long it watches for a screen to leave (React redraws after the key). */

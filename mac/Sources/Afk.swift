@@ -1,4 +1,4 @@
-// AFK timer (the developer, 22 Oct 2026, "kind of a screen time addition"). After 10 minutes (PS > Settings)
+// AFK timer (the developer, 22 Oct 2026, "kind of a screen time addition"). After 10 minutes (Master > Settings)
 // with no keyboard, mouse or trackpad input, a card swoops in at the top centre of the screen:
 // "AFK for 10:00 minutes" and a stopwatch counting the WHOLE time away since the last input. It
 // keeps counting through any typing or mouse movement (the developer, 22 Oct: "continue until I literally
@@ -8,7 +8,7 @@
 //
 // Input: only the system's time since the last input (CGEventSource, the same reading screen time
 // uses), polled once a second on its own queue. Never the keyboard tap, never which key.
-// Not counted: while an exempt app is in front (PS > Settings), while 1Password or Signal is in
+// Not counted: while an exempt app is in front (Master > Settings), while 1Password or Signal is in
 // front (always, golden rule: never named, never listed), and (optional) while a video keeps the
 // display awake. Sleep, lock and display sleep keep the true time: the start is kept on disk and
 // a stretch that spanned a sleep is found from the last input before it and the first after.
@@ -46,7 +46,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
   /// Hands a finished stretch (JSON) to the main window; false when the vault is not open yet (kept for later).
   var deliver: ((String) -> Bool)?
-  /// Settings changed: PS > Settings redraws.
+  /// Settings changed: Master > Settings redraws.
   var onSettings: (() -> Void)?
 
   // Test hooks (a self test fakes the idle clock, the app in front and video playback).
@@ -64,7 +64,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   }
   private(set) var prefs = Prefs()
   private var testDir: String?
-  private let q = DispatchQueue(label: "PS afk", qos: .utility)
+  private let q = DispatchQueue(label: "Master afk", qos: .utility)
   private var timer: DispatchSourceTimer?
 
   // ---------- state (persisted, so a restart keeps it) ----------
@@ -127,7 +127,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: nil) { [weak self] _ in self?.gap() }
     q.async { [self] in
       lastActive = Date().addingTimeInterval(-idleNow())
-      if let c = current { DispatchQueue.main.async { self.show(c, animate: false) } }   // PS restarted while a card was up
+      if let c = current { DispatchQueue.main.async { self.show(c, animate: false) } }   // Master restarted while a card was up
       else if notice != nil { DispatchQueue.main.async { self.showNotice() } }
       pushStatus()
       let t = DispatchSource.makeTimerSource(queue: q)
@@ -160,7 +160,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let inputAt = now.addingTimeInterval(-idle)
     let limit = TimeInterval(max(30, prefs.threshold))
     if let w = meetingNow(now) { inMeeting(w, now: now, inputAt: inputAt); return }   // a calendar meeting is on: no card
-    if inMeetingLogged { inMeetingLogged = false; psLog("PS afk: meeting over, timing again") }
+    if inMeetingLogged { inMeetingLogged = false; masterLog("Master afk: meeting over, timing again") }
     // The clock starts at the last input, or at the end of a meeting that ended since (MeetingTime.swift).
     let from = meetingTime.after(inputAt, now: now)
     if let until = watcherUntil {
@@ -193,7 +193,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       if inputAt.timeIntervalSince(left) >= limit && allowed() {
         let c = Stretch(start: left, back: inputAt, passive: prefs.startPassive == true ? true : nil)
         current = c; save(); pushStatus()
-        psLog("PS afk: away across a sleep or lock (\(Int(inputAt.timeIntervalSince(left))) s)")
+        masterLog("Master afk: away across a sleep or lock (\(Int(inputAt.timeIntervalSince(left))) s)")
         DispatchQueue.main.async { self.show(c, animate: true) }
       }
       lastActive = inputAt
@@ -202,7 +202,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     if now.timeIntervalSince(from) >= limit && allowed() {
       let c = Stretch(start: from, back: nil, passive: prefs.startPassive == true ? true : nil)
       current = c; save(); pushStatus()
-      psLog("PS afk: away")
+      masterLog("Master afk: away")
       // V1.57: the stretch card's sound is skipped in private mode (PrivateCore.swift).
       DispatchQueue.main.async { self.show(c, animate: true); if self.prefs.sound && PrivateCore.cardSound(privateOn: PrivateHold.shared.on) { Sfx.shared.play("meet-soon", volume: 0.5) } }
       return
@@ -219,7 +219,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   /// before the meeting is kept as a break, nothing inside the meeting is. "Watcher mode ended" goes too, and a
   /// Watcher that runs out during the meeting just ends.
   private func inMeeting(_ w: MeetingTime.Win, now: Date, inputAt: Date) {
-    if !inMeetingLogged { inMeetingLogged = true; psLog("PS afk: meeting on, no AFK card until it ends") }
+    if !inMeetingLogged { inMeetingLogged = true; masterLog("Master afk: meeting on, no AFK card until it ends") }
     var changed = false, close = false
     if var c = current {
       current = nil; changed = true; close = true
@@ -231,7 +231,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         if testDir == nil { DispatchQueue.main.async { ScreenTime.shared.addAway(s0, e0) } }
         flush()
       }
-      psLog("PS afk: card closed, a meeting started")
+      masterLog("Master afk: card closed, a meeting started")
     }
     if notice != nil { notice = nil; changed = true; close = true }
     if let until = watcherUntil, now >= until { watcherUntil = nil; changed = true }
@@ -250,7 +250,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       current = nil
       pending.append(c)
       save()
-      psLog("PS afk: back in the game (\(Int(c.end!.timeIntervalSince(c.start))) s)")
+      masterLog("Master afk: back in the game (\(Int(c.end!.timeIntervalSince(c.start))) s)")
       let (s0, e0) = (c.start, c.end!)
       if testDir == nil { DispatchQueue.main.async { ScreenTime.shared.addAway(s0, e0) } }   // the timeline shows it as a break
       flush()
@@ -274,7 +274,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       watcherUntil = Date().addingTimeInterval(TimeInterval(m * 60))
       lastWatch = m
       save(); pushStatus()
-      psLog("PS afk: watcher for \(m) min")
+      masterLog("Master afk: watcher for \(m) min")
       DispatchQueue.main.async { self.hide() }
     }
   }
@@ -297,7 +297,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     lastActive = max(lastActive, inputAt)
     afterGap = false
     save(); pushStatus()
-    psLog("PS afk: watcher ended\(c != nil ? ", away since" : "")")
+    masterLog("Master afk: watcher ended\(c != nil ? ", away since" : "")")
     DispatchQueue.main.async { if let c { self.show(c, animate: true) } else { self.showNotice() } }
   }
 
@@ -335,7 +335,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
   }
 
-  // ---------- settings from PS > Settings ----------
+  // ---------- settings from Master > Settings ----------
   func handle(_ msg: [String: Any]) {
     q.async { [self] in
       var p = prefs
@@ -348,7 +348,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       if let ids = msg["exempt"] as? [String] { p.exempt = Array(Set(ids.filter { !$0.isEmpty && !Protected.matches($0) }.map { String($0.prefix(200)) })).sorted() }
       if msg["pick"] as? Bool == true { DispatchQueue.main.async { self.pickApp() }; return }
       let wasOn = prefs.on
-      if p.meetingsOn != prefs.meetingsOn { psLog("PS afk: stay off during meetings \(p.meetingsOn ? "on" : "off")") }
+      if p.meetingsOn != prefs.meetingsOn { masterLog("Master afk: stay off during meetings \(p.meetingsOn ? "on" : "off")") }
       prefs = p
       meetingTime.setEnabled(p.meetingsOn)
       if testDir == nil && !IS_TEST_COPY, let d = try? JSONEncoder().encode(p) { UserDefaults.standard.set(d, forKey: "afk.prefs") }
@@ -358,7 +358,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         DispatchQueue.main.async { self.hide(); self.setUp() }   // the card's page loads before the first picture
       }
       if p.on && !wasOn { lastActive = Date().addingTimeInterval(-idleNow()); afterGap = false }   // time spent switched off is not "away"
-      if p.on != wasOn { psLog("PS afk: switched \(p.on ? "on" : "off")"); pushStatus() }
+      if p.on != wasOn { masterLog("Master afk: switched \(p.on ? "on" : "off")"); pushStatus() }
       DispatchQueue.main.async { self.onSettings?() }
     }
   }
@@ -375,12 +375,12 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       guard applied != role else { return }
       if test { testRoleApplied = role } else { UserDefaults.standard.set(role, forKey: "afk.roleDefaultApplied") }
       guard !test || (testRoleDefaults && testDir != nil) else { return }
-      if role == "secondary" && prefs.on { psLog("PS afk: off by default on the second computer"); handle(["on": false]) }
+      if role == "secondary" && prefs.on { masterLog("Master afk: off by default on the second computer"); handle(["on": false]) }
       if role == "primary" && !prefs.on { handle(["on": true]) }
     }
   }
 
-  /// Exempt an app from /Applications (the running apps are offered in PS > Settings too).
+  /// Exempt an app from /Applications (the running apps are offered in Master > Settings too).
   private func pickApp() {
     let p = NSOpenPanel()
     p.directoryURL = URL(fileURLWithPath: "/Applications")
@@ -509,7 +509,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let v = (m == .full || m == .gear) ? home.visibleFrame : home.visibleFrame
     switch m {
     case .full:
-      let h = Afk.size.height + (asking ? Afk.askH : 0)   // PS 1.66: the one question sits under the buttons
+      let h = Afk.size.height + (asking ? Afk.askH : 0)   // Master 1.66: the one question sits under the buttons
       return NSRect(x: v.midX - Afk.size.width / 2, y: v.maxY - h - 6, width: Afk.size.width, height: h)
     case .gear:
       let h = min(Afk.gearSize.height, v.height - 12)
@@ -678,7 +678,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     applyAlpha()
     lastInside = Date()
     NotesCard.shared.relayout()
-    psLog("PS afk: stopwatch moved")
+    masterLog("Master afk: stopwatch moved")
   }
 
   /// "Passive" on the big card, or "Full card" in the pop-up. Kept with the stretch (restart, sleep).
@@ -701,11 +701,11 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     guard let panel else { return }
     kind = c.watcher == true ? "ended" : "afk"
     let want: Mode = mode == .gear ? .gear : (c.passive == true && kind == "afk" ? (mode == .pop ? .pop : .mini) : .full)   // an open pop-up stays open: the pointer decides
-    // PS 1.66: the first full AFK card (and the first after updating) asks once whether to keep the AFK timer.
+    // Master 1.66: the first full AFK card (and the first after updating) asks once whether to keep the AFK timer.
     let wasAsking = asking
     if !asking, kind == "afk", want == .full, askWords != nil, testDir == nil, !IS_TEST_COPY, !UserDefaults.standard.bool(forKey: Afk.askedKey) {
       asking = true
-      psLog("PS afk: asking once whether to keep the AFK timer")
+      masterLog("Master afk: asking once whether to keep the AFK timer")
     }
     send(["kind": kind, "start": c.start.timeIntervalSince1970 * 1000, "back": c.back.map { $0.timeIntervalSince1970 * 1000 } ?? NSNull(),
           "threshold": prefs.threshold, "lastWatch": lastWatch])
@@ -713,7 +713,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     if asking != wasAsking { refit() }
   }
 
-  // ---------- PS 1.66: the AFK timer asks once (web core/afkask.ts; the same question as the posture reminder's) ----------
+  // ---------- Master 1.66: the AFK timer asks once (web core/afkask.ts; the same question as the posture reminder's) ----------
   // The page tells the words while the question is still due for the person (the island state's afkAsk, synced settings), nil once
   // answered on any device. Turn off switches this Mac's AFK timer off (its own setting); Keep it on just carries on. Either answer is
   // saved by the page for every device, and kept here too. A card that goes without an answer (Back in the game, Esc) asks again
@@ -736,7 +736,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     guard asking, a == "off" || a == "keep" else { return }
     asking = false
     if testDir == nil && !IS_TEST_COPY { UserDefaults.standard.set(true, forKey: Afk.askedKey) }
-    psLog("PS afk: question answered \(a)")
+    masterLog("Master afk: question answered \(a)")
     Island.shared.onAction?("afkAsk", a)
     if a == "off" { handle(["on": false]) } else { refit() }
   }
@@ -988,7 +988,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   .gb button{border:0;border-radius:99px;padding:8px 14px;font-weight:800;font-size:12.5px;color:#fff;cursor:pointer}
   #gdone{background:linear-gradient(135deg,#8B5CF6,#EC4E86)}
   #greset{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
-  /* PS 1.66: the one question under the buttons (the posture reminder's look). */
+  /* Master 1.66: the one question under the buttons (the posture reminder's look). */
   #ask{display:none;position:absolute;left:18px;right:18px;bottom:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.14)}
   body.full[data-kind=afk][data-ask="1"] #ask{display:block;animation:fade .45s ease both}
   body.full[data-kind=afk][data-ask="1"] .acts{bottom:94px}
@@ -1109,7 +1109,7 @@ final class Afk: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       else{var n=d>0?PRESETS.filter(function(p){return p>wmin})[0]:PRESETS.filter(function(p){return p<wmin}).pop();if(n)wmin=n}draw()}
     document.getElementById('wpick').addEventListener('wheel',function(e){e.preventDefault();acc+=e.deltaY;var now=Date.now();
       if(Math.abs(acc)<4||now-lastW<90)return;lastW=now;step(acc>0?1:-1);acc=0},{passive:false});
-    // Dragging the stopwatch (or its pop-up): once the mouse moves with the button down, PS moves the
+    // Dragging the stopwatch (or its pop-up): once the mouse moves with the button down, Master moves the
     // window and the click that ends the drag is swallowed, so a drag never presses a button.
     var down=null,dragged=false;
     document.addEventListener('mousedown',function(e){if(e.button!==0)return;dragged=false;down=(mode==='mini'||mode==='pop')?{x:e.screenX,y:e.screenY}:null},true);
@@ -1392,7 +1392,7 @@ extension SelfTest {
       }
     }
     /// Holds the mouse down on an element, moves it (real mouse down and dragged events, plus the pointer
-    /// and button state PS reads), lets go at a spot (on screen), then sends the mouse up.
+    /// and button state Master reads), lets go at a spot (on screen), then sends the mouse up.
     func dragFrom(_ sel: String, to target: NSPoint, _ f: @escaping () -> Void) {
       spotQ(sel) { pt in
         guard let pt, let p = k.panel else { f(); return }
@@ -1793,7 +1793,7 @@ extension SelfTest {
                                   snap(k.web!, "\(dir)/afk-sleep.png") {
                                     clickBack { passiveCheck { clickCheck { moreCheck {
                                       print("AFK CHECK:", r.map { "\($0.0)=\($0.1 ? "ok" : "FAIL")" }.joined(separator: " "),
-                                            "key=\(k.panel?.isKeyWindow ?? false)", "activePS=\(NSApp.isActive)")
+                                            "key=\(k.panel?.isKeyWindow ?? false)", "activeMaster=\(NSApp.isActive)")
                                       (k.idleNow, k.frontNow, k.videoNow, k.deliver) = keep
                                       k.pointerNow = { NSEvent.mouseLocation }; k.buttonsNow = { NSEvent.pressedMouseButtons }
                                       var off = p; off.on = false; k.setPrefsForTest(off)

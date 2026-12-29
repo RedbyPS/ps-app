@@ -1,6 +1,6 @@
-# PS Claude widget relay Worker (PS 1.91). NOT deployed: deploy only on the developer's yes (v191/widget-report.md lists the steps).
+# Master Claude widget relay Worker (Master 1.91). NOT deployed: deploy only on the developer's yes (v191/widget-report.md lists the steps).
 # No secret lives in this file, and it has no KV, D1, R2, Queue or cache binding: the relay keeps nothing.
-# The one secret (the Mac's bridge key, typed into PS on the Mac too):
+# The one secret (the Mac's bridge key, typed into Master on the Mac too):
 #   npx wrangler secret put PS_WIDGET_BRIDGE_KEY
 name = "ps-widget-relay"
 main = "src/index.js"

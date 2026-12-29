@@ -1,8 +1,8 @@
 package com.cincee.ps.gos
 
 /**
- * PS 1.89 (gospush, the developer: notifications late and in batches, sometimes none for 4 hours): the one time question about
- * battery optimisation. GrapheneOS has no Google push, so PS app keeps its own quiet connection (LiveLink.kt). Without
+ * Master 1.89 (gospush, the developer: notifications late and in batches, sometimes none for 4 hours): the one time question about
+ * battery optimisation. GrapheneOS has no Google push, so Master app keeps its own quiet connection (LiveLink.kt). Without
  * the exception GrapheneOS still lets that connection look only now and then while the phone sleeps (LivePace: every 10
  * minutes); with it the connection is held and a card comes within seconds. GrapheneOS's own advice for apps like this
  * is a foreground service plus this optional exception (v189/gospush/RESEARCH.md).
@@ -17,12 +17,12 @@ object BatteryHelp {
     const val TITLE = "Notifications on time"
     const val OPEN = "Continue"
     const val LATER = "Not now"
-    const val MESSAGE = "GrapheneOS puts apps to sleep to save battery. That can make Vogel tell you about a new client email or message late, sometimes hours late.\n\n" +
-        "Let Vogel run in the background and they come within seconds, also while your phone sleeps. Vogel keeps one small, quiet connection open for this. It uses a little more battery.\n\n" +
-        "Tap Continue, then Allow. You can change it later in Settings, Apps, Vogel, App battery usage."
+    const val MESSAGE = "GrapheneOS puts apps to sleep to save battery. That can make Master tell you about a new client email or message late, sometimes hours late.\n\n" +
+        "Let Master run in the background and they come within seconds, also while your phone sleeps. Master keeps one small, quiet connection open for this. It uses a little more battery.\n\n" +
+        "Tap Continue, then Allow. You can change it later in Settings, Apps, Master, App battery usage."
 
     /**
-     * Show the card now? liveOn and backgroundOn: the two switches the live link needs. exempt: PS app is already
+     * Show the card now? liveOn and backgroundOn: the two switches the live link needs. exempt: Master app is already
      * excluded. asked: the card was shown before. unlocked: the vault is open (never over the sign in). islandOwed: the
      * island's own first time card has not been shown yet; it goes first, this one waits for a later open.
      */

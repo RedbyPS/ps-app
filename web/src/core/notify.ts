@@ -1,19 +1,19 @@
 import { CAMPAIGNS_ON } from "./features.ts";
 // Notification pop-ups: one line saying what just changed in the vault from outside (Claude's
 // packages, the calendar refresh). The app decides where they show (a toast on the web, a small
-// pop-up at the top right of the screen in PS) and whether the developer has them switched on.
-/** A richer card for PS's pop-ups: headline, a line under it, a short preview, a Gmail link. */
+// pop-up at the top right of the screen in Master) and whether the developer has them switched on.
+/** A richer card for Master's pop-ups: headline, a line under it, a short preview, a Gmail link. */
 export interface NoteCard { title: string; sub?: string; body?: string; url?: string }
 let sink: ((text: string, card?: NoteCard) => void) | null = null;
 export function setNotifySink(fn: ((text: string, card?: NoteCard) => void) | null) { sink = fn; }
-/** `text` is the one line kept in the history (and shown on the website); `card` is PS's pop-up. */
+/** `text` is the one line kept in the history (and shown on the website); `card` is Master's pop-up. */
 export function notify(text: string, card?: NoteCard) { try { sink?.(text, card); } catch { /* a pop-up must never break a sync */ } }
 
 type OpLike = { op: string; name?: string };
 /** Steps that change nothing the developer reads in the vault: a finished chat (it has its own card, core/chatdone.ts)
  *  trimming old Instantly preview copies, and the developer's private release notes (the What's new panel is their notice,
  *  core/privatenotes.ts). They never count toward "Claude updated your vault". */
-const QUIET_OPS = new Set(["chatDone", "pruneInstantly", "psPrivateNotes", "rewindMoney"]);   // rewindMoney: Rewind is never announced (src/rewind.ts)
+const QUIET_OPS = new Set(["chatDone", "pruneInstantly", "psPrivateNotes", "rewindMoney", "lessonDays"]);   // rewindMoney: Rewind is never announced (src/rewind.ts)
 export const quietOp = (op: string) => QUIET_OPS.has(op);
 /** "Claude updated your vault: Sample Vintage's dashboard, your Morning Brief, 2 to-do items". */
 export function describeOps(ops: OpLike[]) {

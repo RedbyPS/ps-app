@@ -1,8 +1,8 @@
-// Gear menu > Meeting alerts (PS only): each card type on or off, its sound on or off, and "Hide
+// Gear menu > Meeting alerts (Master only): each card type on or off, its sound on or off, and "Hide
 // details during meetings" (on by default: the developer may be sharing his screen). Click only, like the
-// rest of the gear menu. Saved in the vault settings (settings.meetAlerts); the PS main window
+// rest of the gear menu. Saved in the vault settings (settings.meetAlerts); the Master main window
 // reads them in src/meetwatch.ts. In the floating list the change goes to the main window.
-import { PS, psPost } from "../ps";
+import { MASTER_MAC, masterPost } from "../master";
 import { saveSettings } from "../core/actions";
 import { settingsData } from "../core/select";
 import { useVault } from "../ui/kit";
@@ -25,7 +25,7 @@ export function MeetPrefsPanel() {
   const set = (patch: Partial<Prefs>) => {
     sfx.click();
     const next = { ...p, ...patch };
-    if (PS && document.documentElement.classList.contains("ps-overlay")) psPost({ type: "meetPrefs", prefs: patch });
+    if (MASTER_MAC && document.documentElement.classList.contains("ps-overlay")) masterPost({ type: "meetPrefs", prefs: patch });
     else void saveSettings({ meetAlerts: next });
   };
   return (

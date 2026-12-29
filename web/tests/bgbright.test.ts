@@ -36,8 +36,8 @@ ok("a synced setting in the model", () => {
   assert.match(src("src/core/model.ts"), /tmBgVideoBright\?: number;/);
 });
 
-ok("the Tab list window's looks patch keeps it, cleaned (ps.ts cleanLooks)", () => {
-  const ps = src("src/ps.ts");
+ok("the Tab list window's looks patch keeps it, cleaned (master.ts cleanLooks)", () => {
+  const ps = src("src/master.ts");
   const body = ps.slice(ps.indexOf("export function cleanLooks"), ps.indexOf("return o;", ps.indexOf("export function cleanLooks")));
   assert.match(body, /o\.tmBgVideoBright = bgBright\(p\.tmBgVideoBright\)/);
   assert.match(ps, /import \{ bgBright \} from "\.\/core\/bgbright"/);

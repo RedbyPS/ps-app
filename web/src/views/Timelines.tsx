@@ -12,7 +12,7 @@ import {
   KINDS, allLines, copyOfBuiltIn, countOf, kindInfo, kindOf, nextLine, okDate, okTime, phaseOf, pillText, progressOf,
   repeatsOf, sortLines, whenOf, wordsOf, type Line,
 } from "../core/timelines";
-import { psPost } from "../ps";
+import { masterPost } from "../master";
 import { sfx } from "../ui/sfx";
 import { cleanWidgets, widgetOf, type TimelineWidget, type WidgetOp } from "../core/timelinewidgets";
 import { TimelineGrip, cancelTimelineDrag, placedOn, registerTimelinesPanel, timelineDragActive } from "./TimelineWidgets";
@@ -23,7 +23,7 @@ type Props = {
   onSave: (list: TimelineItem[]) => void; onOrder: (ids: string[]) => void; onHide: (ids: string[]) => void; onMap?: () => void;
   /** The list's own Undo (and Cmd+Z), for a removed timeline. */
   undo?: (id: string, title: string, run: () => void) => void;
-  /** PS 1.90 Timeline widgets (views/TimelineWidgets.tsx), the Mac's Tab list only: a handle on each countdown drags it onto the
+  /** Master 1.90 Timeline widgets (views/TimelineWidgets.tsx), the Mac's Tab list only: a handle on each countdown drags it onto the
    *  map. widgets: the saved cards (for the "On <page>" tag, and so removing or replacing a timeline keeps its card in step). */
   widgetsOn?: boolean; widgets?: Record<string, TimelineWidget>; onWidgetOp?: (op: WidgetOp) => void;
 };
@@ -40,7 +40,7 @@ function useNow(fast: boolean) {
   return now;
 }
 
-/** What you just saved shows at once, until the vault sends it back (on the Mac that goes through PS and back). */
+/** What you just saved shows at once, until the vault sends it back (on the Mac that goes through Master and back). */
 function useOpt<T>(value: T): [T, (v: T) => void] {
   const [opt, setOpt] = useState<{ v: T } | null>(null);
   const key = JSON.stringify(value);
@@ -213,7 +213,7 @@ function Win({ lines, now, items, hidden, order, birthday, from, save, hide, reo
   const body = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
   const closeNow = useRef(onClose); closeNow.current = onClose;
-  // PS 1.90: a countdown dragged out by its handle: the panel steps aside (fades and sinks) and closes once it is put down.
+  // Master 1.90: a countdown dragged out by its handle: the panel steps aside (fades and sinks) and closes once it is put down.
   useEffect(() => registerTimelinesPanel({
     lift: (on) => { const l = layerRef.current; if (!l) return; l.classList.add("tw-settled"); l.classList.toggle("tw-lifted", on); },
     close: () => closeNow.current(),
@@ -230,12 +230,12 @@ function Win({ lines, now, items, hidden, order, birthday, from, save, hide, reo
     const quick = matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.setTimeout(onClose, quick ? 0 : 220);
   };
-  // Esc steps back: a form or the kind picker goes back to the cards, then the panel closes. PS's own Esc asks here first.
+  // Esc steps back: a form or the kind picker goes back to the cards, then the panel closes. Master's own Esc asks here first.
   const esc = useRef(() => {});
   esc.current = () => { if (view.v !== "grid") { sfx.click(); setView({ v: "grid" }); } else close(); };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || timelineDragActive()) return;   // PS 1.90: a countdown in hand: its own Esc puts it back
+      if (e.key !== "Escape" || timelineDragActive()) return;   // Master 1.90: a countdown in hand: its own Esc puts it back
       e.preventDefault(); e.stopImmediatePropagation();
       esc.current();
     };
@@ -249,10 +249,10 @@ function Win({ lines, now, items, hidden, order, birthday, from, save, hide, reo
       if (g.__psDimxClose === mine) { if (before) g.__psDimxClose = before; else delete g.__psDimxClose; }
     };
   }, []);
-  // PS: keep the list up and give it the keyboard while the panel is open (typing a name), let go when it closes.
+  // Master: keep the list up and give it the keyboard while the panel is open (typing a name), let go when it closes.
   useLayoutEffect(() => {
-    psPost({ type: "dimx", open: true });
-    return () => { psPost({ type: "dimx", open: false }); };
+    masterPost({ type: "dimx", open: true });
+    return () => { masterPost({ type: "dimx", open: false }); };
   }, []);
   // The pop: the panel grows out of the Timelines pill into the middle of the screen.
   useLayoutEffect(() => {
@@ -276,7 +276,7 @@ function Win({ lines, now, items, hidden, order, birthday, from, save, hide, reo
       hide([...hidden, l.id]);
       run = () => latest.hide(latest.hidden.filter((x) => x !== l.id));
     }
-    // PS 1.90: its card on the map goes with it, and the same Undo brings both back.
+    // Master 1.90: its card on the map goes with it, and the same Undo brings both back.
     const card = tw ? widgetOf(cleanWidgets(tw.widgets), l.id) : null;
     if (card && tw) { tw.op({ op: "remove", id: card[0] }); const run0 = run; run = () => { run0(); tw.op({ op: "restore", id: card[0], w: card[1] }); }; }
     const once = { done: false };
@@ -303,7 +303,7 @@ function Win({ lines, now, items, hidden, order, birthday, from, save, hide, reo
       // A built in one (your birthday, New Year...): your copy takes its place, the built in one is hidden.
       save([...items, base]);
       hide([...hidden, editing.id]);
-      tw?.op({ op: "retarget", from: editing.id, to: base.id });   // PS 1.90: its card on the map now follows your copy
+      tw?.op({ op: "retarget", from: editing.id, to: base.id });   // Master 1.90: its card on the map now follows your copy
       if (mine) reorder(order.map((x) => (x === editing.id ? base.id : x)));
     } else save([...items, base]);
     setView({ v: "grid" });
@@ -405,7 +405,7 @@ function Win({ lines, now, items, hidden, order, birthday, from, save, hide, reo
 function Card({ l, now, i, big, dragging, bind, onEdit, onRemove, grip, on }: {
   l: Line; now: number; i: number; big: boolean; dragging: boolean;
   bind: ReturnType<ReturnType<typeof useGridDrag>["card"]> | null; onEdit?: () => void; onRemove?: () => void;
-  /** PS 1.90: the handle that puts it on the map, and the page it is already on. */
+  /** Master 1.90: the handle that puts it on the map, and the page it is already on. */
   grip?: ReactNode; on?: string | null;
 }) {
   const ph = phaseOf(l.at, now);

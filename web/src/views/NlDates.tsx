@@ -1,4 +1,4 @@
-// Dates in plain words in the add boxes (PS 1.65, rules in core/nldates.ts). useNlDates follows one box's text: the words it
+// Dates in plain words in the add boxes (Master 1.65, rules in core/nldates.ts). useNlDates follows one box's text: the words it
 // recognises are painted and shown as a small chip ("Tomorrow, 10:00", "Every other Fri, 15:00") by PrioInput
 // (views/TypedPrio.tsx), Add takes the date, the repeat and the cleaned title, and a click on the chip keeps the words as text.
 // A typed time also puts ONE reminder on the new task, 15 minutes before that time (core/nlremind.ts, sent with the add), unless Settings, Your
@@ -49,14 +49,14 @@ export type NlCtl = {
 };
 
 /** One add box's typed date, following its text. `once`: only one-off dates (a box that cannot hold a repeat).
- *  `existing` (PS 1.75, editing a task): the name as it was; its date words start as said no to, so only a date typed now counts.
+ *  `existing` (Master 1.75, editing a task): the name as it was; its date words start as said no to, so only a date typed now counts.
  *  `off`: nothing is read (a repeating task being edited). */
 export function useNlDates(text: string, opts: { once?: boolean; existing?: string; off?: boolean; dateOnly?: boolean } = {}): NlCtl {
   const vault = useVault();
   const st = settingsData(vault);
   const on = nlDatesOn() && !opts.off;
   const tz = overdueZone(st.tmHomeTz);
-  // PS 1.75: with scheduled tasks on, dates typed in numbers ("25.11", "25/11") are read too (core/nldates.ts numDates). "Today"
+  // Master 1.75: with scheduled tasks on, dates typed in numbers ("25.11", "25/11") are read too (core/nldates.ts numDates). "Today"
   // and "tomorrow" stay the calendar's, as in 1.74 (break-it 1.75: the land day can lag the calendar by hours, and `due` is a date).
   const parseOpts = { dayEndsHour: st.dayEndsHour ?? DAY_ENDS_DEFAULT, hour12: HOUR12, dayFirst: DAY_FIRST, numDates: scheduledOn() };
   const ref = useRef<NlState>(null as unknown as NlState);

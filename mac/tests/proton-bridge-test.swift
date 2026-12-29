@@ -1,4 +1,4 @@
-// Offline test for Sources/ProtonBridgeCore.swift (Proton Mail through Bridge, PS 1.65). FICTIONAL people and addresses only.
+// Offline test for Sources/ProtonBridgeCore.swift (Proton Mail through Bridge, Master 1.65). FICTIONAL people and addresses only.
 // The only connection is FakeBridge: it answers from a script, records what it was sent and never opens a socket.
 //   bash tests/proton-bridge-test.sh
 import Foundation

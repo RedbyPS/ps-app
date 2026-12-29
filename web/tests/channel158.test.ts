@@ -17,7 +17,7 @@ const here = join(import.meta.dirname, "..");
 
 /** A staged channel with a fictional signed note (the note's own `extra` keys) and ps-version.json `made`. */
 function staged(extra: Record<string, unknown>, made?: Record<string, unknown>) {
-  const root = mkdtempSync(join(tmpdir(), "ps-ch158-test-"));
+  const root = mkdtempSync(join(tmpdir(), "master-ch158-test-"));
   mkdirSync(join(root, "ps-release/updates"), { recursive: true }); mkdirSync(join(root, "dist/client"), { recursive: true });
   const web = Buffer.from("fictional web");
   writeFileSync(join(root, "ps-release/updates/PS-web-1.zip"), web);
@@ -36,7 +36,7 @@ ok("GitHub channel: an old style release (no maker) plans as in V1.57", () => {
 
 ok("GitHub channel: a shared release by the developer plans, and says who made it", () => {
   const root = staged({ by: "red", shared: true, channel: "gsquad" }, { by: "red", shared: true });
-  try { const p = G.plan(root); assert.equal(p.by, "red"); assert.equal(p.title, "PS V1.58 · Test"); } finally { rmSync(root, { recursive: true, force: true }); }
+  try { const p = G.plan(root); assert.equal(p.by, "red"); assert.equal(p.title, "Master V1.58 · Test"); } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 ok("GitHub channel: a private release never goes up", () => {
@@ -51,7 +51,7 @@ ok("GitHub channel: a note signed for someone's own channel never goes up", () =
 
 /** release.sh in a throwaway folder with only what it reads before the first build step. */
 function release(made?: Record<string, unknown>) {
-  const root = mkdtempSync(join(tmpdir(), "ps-ch158-rel-"));
+  const root = mkdtempSync(join(tmpdir(), "master-ch158-rel-"));
   mkdirSync(join(root, "scripts"));
   for (const f of ["release.sh", "ps-version.mjs", "ps-keywords.json"]) copyFileSync(join(here, "scripts", f), join(root, "scripts", f));
   // ps-private.ts is the next thing release.sh runs: a fictional stand in that says where the release got to.

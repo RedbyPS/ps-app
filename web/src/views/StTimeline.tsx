@@ -2,6 +2,7 @@
 // rises while the developer is on the Mac, coloured by the app in front, and drops to the floor while he is
 // away. Each app stretch shows its time, each break shows how long it lasted. Scroll or pinch to
 // zoom on a moment, drag (or scroll sideways) to move, double click to see it all again.
+// `plain` (2.00, src/master/screentime/): one colour and no legend; an app picked in the list above stands out. Without it nothing here is new.
 // The same view draws the phone's line (V1.31, from GrapheneOS's usage events), where a break is the
 // screen being off, and the other device's line from the vault, where `upTo` marks how far it was sent.
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -10,15 +11,16 @@ import type { ScreenTimeDevice } from "../core/model";
 import { fmtDur } from "./ScreenTime";
 
 const COLORS = ["#EC4E86", "#A855F7", "#38BDF8", "#34D399", "#FBBF24", "#F97316", "#F472B6", "#818CF8", "#2DD4BF", "#A3E635", "#FB7185", "#C084FC"];
-const H = 190, TOP = 34, BASE = 136, MIN_SPAN = 5 * 60_000;
+const MIN_SPAN = 5 * 60_000;
 const hm = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const STEPS = [5, 10, 15, 30, 60, 120, 180, 360].map((m) => m * 60_000);
 
 type Seg = { app: number; s: number; e: number };
 
-export function StTimeline({ tl, icons, reasonOf, onPickAway, device = "mac" }: {
-  tl: Timeline; icons: Record<string, string>; reasonOf: (startMs: number) => string | undefined; onPickAway?: (gap: [number, number]) => void; device?: ScreenTimeDevice;
+export function StTimeline({ tl, icons, reasonOf, onPickAway, device = "mac", plain }: {
+  tl: Timeline; icons: Record<string, string>; reasonOf: (startMs: number) => string | undefined; onPickAway?: (gap: [number, number]) => void; device?: ScreenTimeDevice; plain?: { hit: string | null };
 }) {
+  const [H, TOP, BASE] = plain ? [130, 26, 104] : [190, 34, 136];
   const phone = device === "gos";
   const awayWord = phone ? "screen off" : "away";
   // The other device's line ends where it was last sent; the rest up to now is not known yet.
@@ -103,6 +105,7 @@ export function StTimeline({ tl, icons, reasonOf, onPickAway, device = "mac" }: 
     const t = tAt(e.clientX - r.left);
     const away = tl.away.find(([s, e2]) => s <= t && e2 >= t);
     if (away && onPickAway) onPickAway([away[0], away[1]]);
+    if (plain) say(e);   // a finger has no hover: a tap says what was there
   };
   const onMove = (e: React.PointerEvent) => {
     const r = wrap.current!.getBoundingClientRect();
@@ -112,11 +115,15 @@ export function StTimeline({ tl, icons, reasonOf, onPickAway, device = "mac" }: 
       setTip(null);
       return;
     }
+    say(e);
+  };
+  const say = (e: React.PointerEvent) => {
+    const r = wrap.current!.getBoundingClientRect();
     const t = tAt(e.clientX - r.left);
     const g = segs.find((s) => s.s <= t && s.e >= t);
     const away = tl.away.find(([s, e2]) => s <= t && e2 >= t);
     if (g) setTip({ x: e.clientX - r.left, text: `${tl.apps[g.app]?.name}  ${fmtDur((g.e - g.s) / 1000)}`, sub: `${hm(g.s)} to ${hm(g.e)}` });
-    else if (away) setTip({ x: e.clientX - r.left, text: `${reasonOf(away[0]) || (phone ? "Screen off" : "Away")} ${fmtDur((away[1] - away[0]) / 1000)}`, sub: `${hm(away[0])} to ${hm(away[1])}${onPickAway ? " · click to add a reason" : ""}` });
+    else if (away) setTip({ x: e.clientX - r.left, text: `${reasonOf(away[0]) || (phone ? "Screen off" : "Away")} ${fmtDur((away[1] - away[0]) / 1000)}`, sub: `${hm(away[0])} to ${hm(away[1])}${onPickAway && !plain ? " · click to add a reason" : ""}` });
     else if (later && t >= later) setTip({ x: e.clientX - r.left, text: "Not sent yet", sub: `The ${phone ? "phone" : "Mac"} last sent its line at ${hm(later)}` });
     else setTip(null);
   };
@@ -150,13 +157,13 @@ export function StTimeline({ tl, icons, reasonOf, onPickAway, device = "mac" }: 
   const legend = [...inView].sort((a, b) => b[1] - a[1]).slice(0, 8);
 
   return (
-    <div className="stl">
-      <div className="stl-head">
+    <div className={plain ? "stl one" : "stl"}>
+      <div className="stl-head" hidden={!!plain && !zoomed}>
         <span className="tm-panel-h">{zoomed ? `${hm(v0)} to ${hm(v1)}` : `Last ${Math.round(full / 3600_000)} hours`}</span>
         {zoomed && <button type="button" className="tm-ed-chip" onClick={() => setView([tl.from, tl.now])}>Show all</button>}
       </div>
       <div className="stl-chart" ref={wrap} onPointerDown={onDown} onPointerMove={onMove}
-        onPointerUp={onUp} onPointerLeave={() => { drag.current = null; setTip(null); }}
+        onPointerUp={onUp} onPointerLeave={(e) => { drag.current = null; if (!plain || e.pointerType !== "touch") setTip(null); }}
         onDoubleClick={() => setView([tl.from, tl.now])} role="img" aria-label={`When you were on your ${phone ? "phone" : "Mac"} and which app was in front`}>
         <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`}>
           <defs>
@@ -187,7 +194,7 @@ export function StTimeline({ tl, icons, reasonOf, onPickAway, device = "mac" }: 
             <g key={"h" + i} clipPath={`url(#stl-c${i})`}>
               {h.parts.map((g, j) => {
                 const a = x(Math.max(g.s, v0)), b = x(Math.min(g.e, v1));
-                return <rect key={j} x={a} y={TOP} width={Math.max(0.5, b - a)} height={BASE - TOP} fill={colorOf(g.app)} className="stl-seg" />;
+                return <rect key={j} x={a} y={TOP} width={plain ? Math.max(1, b - a - (b - a > 5 ? 1 : 0)) : Math.max(0.5, b - a)} height={BASE - TOP} fill={plain ? undefined : colorOf(g.app)} className={plain?.hit && tl.apps[g.app]?.id !== plain.hit ? "stl-seg off" : "stl-seg"} />;
               })}
               <rect x={x(Math.max(h.s, v0))} y={TOP} width={Math.max(0.5, x(Math.min(h.e, v1)) - x(Math.max(h.s, v0)))} height={BASE - TOP} className="stl-shine" />
             </g>
@@ -205,7 +212,7 @@ export function StTimeline({ tl, icons, reasonOf, onPickAway, device = "mac" }: 
               </g>
             );
           })}
-          {ticks.map((t) => <text key={"t" + t} x={x(t)} y={H - 32} className="stl-tick">{hm(t)}</text>)}
+          {ticks.map((t) => <text key={"t" + t} x={plain ? Math.max(26, Math.min(w - 26, x(t))) : x(t)} y={plain ? BASE + 19 : H - 32} className="stl-tick">{hm(t)}</text>)}
           {v1 >= tl.now - 1000 && <line x1={w - 1} x2={w - 1} y1={TOP - 10} y2={BASE} className="stl-now" />}
         </svg>
         {tip && (
@@ -219,7 +226,7 @@ export function StTimeline({ tl, icons, reasonOf, onPickAway, device = "mac" }: 
         <input type="range" min={0} max={100} value={zoomPct} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Zoom the timeline" className="tm-pop-range" />
         <span className="tm-pop-note">Scroll or pinch on the line, drag to move</span>
       </div>
-      {legend.length > 0 && (
+      {!plain && legend.length > 0 && (
         <ul className="stl-legend">
           {legend.map(([a, ms]) => (
             <li key={a}><i style={{ background: colorOf(a) }} />{tl.apps[a]?.name}<span className="num">{fmtDur(ms / 1000)}</span></li>

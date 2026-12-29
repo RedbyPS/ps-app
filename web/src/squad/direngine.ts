@@ -1,14 +1,14 @@
-// G Squad directory (V1.42) on the page that holds the vault (PS's main page on the Mac, the phone app's page).
+// G Squad directory (V1.42) on the page that holds the vault (Master's main page on the Mac, the phone app's page).
 // It adds to the plain squad view (squad/engine.ts patchSquadView): `dir` (See available squads and your request)
 // and `asks` (requests waiting for you, the admin). Keys stay here, like the rest of the engine.
 //
-// V1.49 one squad, everyone in: nobody asks any more (squad/autoengine.ts joins by itself). This stays only for PS
-// versions before V1.49 that still send Ask to join: the admin's PS lets each checked request in by itself, with no
+// V1.49 one squad, everyone in: nobody asks any more (squad/autoengine.ts joins by itself). This stays only for Master
+// versions before V1.49 that still send Ask to join: the admin's Master lets each checked request in by itself, with no
 // card and no button, and nobody lists or claims a squad from here any more.
 //
-// V1.57 invite only (the developer, 13 Nov 2026): Approve and Decline are back, for people whose PS joined The G Squad by itself
-// (their Ask to join, hub wait_list). Approve (admit) lets them in, and members' PS then hand them the squad key;
-// Decline (turn_away) removes the ask and keeps that PS from asking again by itself. Nothing is let in by itself.
+// V1.57 invite only (the developer, 13 Nov 2026): Approve and Decline are back, for people whose Master joined The G Squad by itself
+// (their Ask to join, hub wait_list). Approve (admit) lets them in, and members' Master then hand them the squad key;
+// Decline (turn_away) removes the ask and keeps that Master from asking again by itself. Nothing is let in by itself.
 //
 // Egress: the directory is read only when you open See available squads. A request waiting for approval is
 // checked every 3 minutes (every 20 s while the pop-up is open), a few dozen bytes. The admin's requests are read
@@ -20,7 +20,7 @@ import type { SquadRec } from "../core/squadrec";
 import type { HubApi } from "./hub";
 import { askToJoin, cancelAsk, checkAsk, listSquads, sayDir } from "./dirflows";
 import type { DirView, SquadOp, SquadView } from "./view";
-import { lpClear, lpInterval } from "../core/lowpower.ts";   // PS 1.65 Low power mode: these timers stop while asleep
+import { lpClear, lpInterval } from "../core/lowpower.ts";   // Master 1.65 Low power mode: these timers stop while asleep
 
 type Post = (m: object) => void;
 export interface DirCtx {
@@ -32,7 +32,7 @@ export interface DirCtx {
   pull: () => void;
   post: Post | null;
 }
-const PS_PAGE = import.meta.env?.MODE === "ps";
+const MASTER_PAGE = import.meta.env?.MODE === "ps";
 const WAIT_MS = 3 * 60_000, OPEN_MS = 20_000;
 
 let ctx: DirCtx | null = null;
@@ -144,7 +144,7 @@ export function dirOpen(on: boolean) {
 // ---------- the request card on the Mac (top right, Approve and Decline; it stays until answered) ----------
 function showCards(squad: string, mine: { id: string; name: string; code: string; ok: boolean }[]) {
   const post = ctx?.post;
-  if (!post || !PS_PAGE) return;
+  if (!post || !MASTER_PAGE) return;
   const want = new Map<string, string>();
   for (const a of mine) {
     const id = `sqa:${a.id}`;
@@ -238,7 +238,7 @@ export function startDir(c: DirCtx) {
       return;
     }
     readAsk();
-    // V1.49: a request from before (Ask to join) is called off; this PS joins The G Squad by itself instead.
+    // V1.49: a request from before (Ask to join) is called off; this Master joins The G Squad by itself instead.
     if (ask && !retiring) {
       retiring = true;
       const a = ask;

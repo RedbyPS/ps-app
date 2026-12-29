@@ -1,4 +1,4 @@
-// Time estimates on screen (PS 1.65; the rules are core/timeest.ts, the saving core/timesave.ts):
+// Time estimates on screen (Master 1.65; the rules are core/timeest.ts, the saving core/timesave.ts):
 //  - EstPicker: the calm picker (15 min, 30 min, 1 h, 2 h, or typed), in a task's right click menu and in its Edit,
 //  - EstBadge and EstHint: the small estimate on a task ("30m", a soft dot while its clock runs) and, for a minute and a half after a
 //    task was added with a name used before, "Usually takes about 40 min" under its name,
@@ -18,7 +18,7 @@ import { eventBlocks } from "../core/tzfree";
 import { checklistTasks } from "../core/chkremind";
 import * as T from "../core/timeest";
 import { runTimeOp, type TimeOp } from "../core/timesave";
-import { psInOverlay } from "../ps";
+import { masterInOverlay } from "../master";
 import { openChkScreen } from "../chkscreen";
 import { sfx } from "../ui/sfx";
 import { todayISO } from "../ui/kit";
@@ -61,7 +61,7 @@ export const useEstOn = () => useTimeSel((v) => v.on && v.prefs.est);
 
 /** Start or Stop, here or from the Tab list (the main window holds the vault). */
 export function timeAct(o: TimeOp) {
-  if (psInOverlay()) void taskMapActions.looks({ timeOp: o } as Partial<Settings>);
+  if (masterInOverlay()) void taskMapActions.looks({ timeOp: o } as Partial<Settings>);
   else void runTimeOp(o);
 }
 
@@ -100,7 +100,7 @@ export function EstPicker({ value, onPick, compact }: { value: number | null; on
 
 /** The estimate from a task's right click menu: saved at once, with the same Undo as a new date. */
 export function setTaskEst(d: Doc<Todo>, m: number | null) {
-  void taskMapActions.update(d.id, { est: m, estBy: m === null ? "off" : null } as Partial<Todo>);   // PS 1.77: No time set picked stays none
+  void taskMapActions.update(d.id, { est: m, estBy: m === null ? "off" : null } as Partial<Todo>);   // Master 1.77: No time set picked stays none
 }
 
 // ---------- on the task ----------
@@ -140,13 +140,13 @@ function useNow(on: boolean, ms: number): number {
 
 /** Inside a task's Edit: the estimate (saved with Save), the usual time and the past times, and Start or Stop (at once). */
 export function EditTime({ d, title, est, setEst, every, setEvery }: { d: Doc<Todo>; title: string; est: number | null; setEst: (m: number | null) => void;
-  /** PS 1.77 the task's island check-in interval (core/islandprogress.ts), saved with Save. */
+  /** Master 1.77 the task's island check-in interval (core/islandprogress.ts), saved with Save. */
   every: number | null; setEvery: (m: number | null) => void }) {
   const v = timeView(useVaultSnap());
   const estOn = v.on && v.prefs.est, track = v.on && v.prefs.track;
   const running = track && T.isRunning(v.live, d.id);
   const now = useNow(running, 15_000);
-  // PS 1.77: what PS learned from this task's real times (5 or more clean finishes), what it used and what it left out.
+  // Master 1.77: what Master learned from this task's real times (5 or more clean finishes), what it used and what it left out.
   const learned = useMemo(() => (v.on ? T.learnedFor(v.done(), title || d.data.title, d.id) : { min: null, used: [], out: [] }), [v, title, d.id, d.data.title]);
   const past = learned.used;
   const own = T.estOwner(d.data) === "own";
@@ -166,7 +166,7 @@ export function EditTime({ d, title, est, setEst, every, setEvery }: { d: Doc<To
           {estOn && learned.min !== null && (
             <span className="te-usual">
               {T.TE_WORDS.learned(past.length, learned.min)}
-              {/* His own time wins; Learn it hands the task back to PS's learned time (saved at once, like Start). */}
+              {/* His own time wins; Learn it hands the task back to Master's learned time (saved at once, like Start). */}
               {own && <button type="button" className="te-link" onClick={() => { sfx.click(); setEst(learned.min); void taskMapActions.update(d.id, { est: learned.min, estBy: "past" } as Partial<Todo>); }}>{T.TE_WORDS.learnIt}</button>}
             </span>
           )}
@@ -188,14 +188,14 @@ export function EditTime({ d, title, est, setEst, every, setEvery }: { d: Doc<To
 }
 const useVaultSnap = () => useSyncExternalStore(vaultStore.subscribe, vaultStore.get, vaultStore.get);
 
-/** PS 1.68: the estimate in the Add a task window's Advanced, the same picker as a task's Edit (Jan, 18 Nov 2026: adding a task
+/** Master 1.68: the estimate in the Add a task window's Advanced, the same picker as a task's Edit (Jan, 18 Nov 2026: adding a task
  *  offers what editing does). Left on No estimate, a name used before still gets its usual time when it is added. Only with
  *  estimates switched on. `row`: drawn as a label and a cell of the Advanced grid. */
 export function AddTime({ title, est, setEst, every, setEvery, label, rowCls }: { title: string; est: number | null; setEst: (m: number | null) => void;
   every: number | null; setEvery: (m: number | null) => void; label: string; rowCls: string }) {
   const v = timeView(useVaultSnap());
   const estOn = v.on && v.prefs.est;
-  const usual = useMemo(() => (estOn && title.trim() ? T.learnedFor(v.done(), title).min : null), [estOn, v, title]);   // PS 1.77: 5 or more clean finishes
+  const usual = useMemo(() => (estOn && title.trim() ? T.learnedFor(v.done(), title).min : null), [estOn, v, title]);   // Master 1.77: 5 or more clean finishes
   if (!estOn) return null;
   return (
     <>

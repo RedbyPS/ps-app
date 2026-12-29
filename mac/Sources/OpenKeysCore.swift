@@ -4,7 +4,7 @@ import Foundation
 // shortcuts or change shortcuts, if someone doesn't want the Tab button to open the overlay. People with keyboards in
 // different languages won't have the same keys in the same place, so I want to be able to pick different keys. Also
 // hold down a key and then press another key, for example hold P then press O and the overlay pops up. Make it so you
-// can create your own rhythm for how you open PS.")
+// can create your own rhythm for how you open Master.")
 //
 // The rules only, plain values, so tests/openkeys-test.swift checks every case without macOS. The keyboard tap
 // (TabWatch in main.swift) and SafePeek ask the Plan made here what a key means.
@@ -12,7 +12,7 @@ import Foundation
 // Three kinds, each saved by macOS key code (the physical key, so any keyboard layout works; the label shown is
 // what that key types on the layout in use, KeyLayout.label):
 //  - hold:  hold one key (today's hold Tab, or a modifier alone like Right Option). A quick tap still types the key.
-//  - combo: tap a key with modifiers (Control Option Space). macOS matches it (a Carbon hotkey), so PS reads no key.
+//  - combo: tap a key with modifiers (Control Option Space). macOS matches it (a Carbon hotkey), so Master reads no key.
 //  - chord: hold one key, then press another (today's / then . , or P then O). Letting go of the first without the
 //           second types it as normal.
 // Never saved: no list at all. Until someone changes the list, the old two settings (hold Tab or Right Option, and
@@ -136,7 +136,7 @@ enum OpenKeysCore {
     }
     return m
   }
-  /// A key PS may grab with a hotkey while it is held: grabbing takes that key from the app in front for as long as
+  /// A key Master may grab with a hotkey while it is held: grabbing takes that key from the app in front for as long as
   /// the hotkey is armed, so never a key that types (that would eat letters typed in 1Password or Signal) or one held
   /// to repeat. Tab (today's accepted cost) and the F keys only.
   static func grabSafe(_ code: Int) -> Bool { code == TAB || fKeys.contains(code) }
@@ -159,11 +159,11 @@ enum OpenKeysCore {
   }
 
   // ---------- checks ----------
-  /// A shortcut PS will not save, and why. nil: fine.
+  /// A shortcut Master will not save, and why. nil: fine.
   static func refusal(_ s: Shortcut) -> String? {
     let k = s.key
     if k < 0 || k > 127 { return "That key cannot be used." }
-    if k == ESC || s.first == ESC { return "Esc always closes Vogel, so it cannot open it." }
+    if k == ESC || s.first == ESC { return "Esc always closes Master, so it cannot open it." }
     if k == CAPS || s.first == CAPS { return "Caps Lock cannot be used." }
     switch s.kind {
     case .hold:
@@ -201,7 +201,7 @@ enum OpenKeysCore {
     return ka == kb   // a hold key that also starts a chord: no way to know which you meant
   }
 
-  /// macOS's own shortcuts a combo would take over (the common ones; a hotkey another app holds is found when PS
+  /// macOS's own shortcuts a combo would take over (the common ones; a hotkey another app holds is found when Master
   /// tries to register it). nil: none known.
   static func systemClash(_ s: Shortcut) -> String? {
     if s.kind == .hold && s.key == FN { return "macOS uses holding fn (Globe) for dictation or emoji." }
@@ -224,12 +224,12 @@ enum OpenKeysCore {
     return nil
   }
 
-  /// A plain warning PS shows but still allows.
+  /// A plain warning Master shows but still allows.
   static func warning(_ s: Shortcut) -> String? {
     if let sys = systemClash(s) { return sys }
     switch s.kind {
     case .hold where isTyping(s.key):
-      return "Holding a letter or other typing key slows typing a little: Vogel waits a moment to see if you are holding it. Quick taps still type it. A modifier like Right Option, or a key you rarely use (F13 to F19), works better."
+      return "Holding a letter or other typing key slows typing a little: Master waits a moment to see if you are holding it. Quick taps still type it. A modifier like Right Option, or a key you rarely use (F13 to F19), works better."
     case .hold where isLeftModifier(s.key):
       return "You hold this key for other shortcuts, so the list may pop up when you only meant a shortcut. The right side keys are safer."
     case .chord where isTyping(s.first ?? -1):
@@ -252,7 +252,7 @@ enum OpenKeysCore {
     for (i, s) in list.enumerated() {
       if let r = refusal(s) { out.append(Problem(index: i, error: true, text: r)); continue }
       if let j = list.indices.first(where: { $0 < i && refusal(list[$0]) == nil && clash(list[$0], s) }) {
-        out.append(Problem(index: i, error: true, text: list[j] == s ? "This shortcut is already in the list." : "This clashes with shortcut \(j + 1): Vogel could not tell which you meant."))
+        out.append(Problem(index: i, error: true, text: list[j] == s ? "This shortcut is already in the list." : "This clashes with shortcut \(j + 1): Master could not tell which you meant."))
         continue
       }
       if let w = warning(s) { out.append(Problem(index: i, error: false, text: w)) }

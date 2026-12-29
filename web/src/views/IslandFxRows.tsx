@@ -1,4 +1,4 @@
-// PS 1.87 (the developer): the island's text colour and effects, in its settings' Look section (views/IslandSettings.tsx) and
+// Master 1.87 (the developer): the island's text colour and effects, in its settings' Look section (views/IslandSettings.tsx) and
 // Settings, Dynamic Island. Every choice is saved at once, so the real island changes while the settings stay open; a
 // colour dragged on the wheel is saved once it rests (not on every step, so the vault is not written dozens of times).
 // The small preview shows the same colours and the same effect drawing (views/LookFx.tsx) on every device, including
@@ -9,7 +9,7 @@ import { notchTones, pillTones, textTones } from "../core/islandlook";
 import { pillShown, type IslandPrefs } from "../core/island";
 import { saveSettings } from "../core/actions";
 import { settingsData } from "../core/select";
-import { PS, cleanLooks, psInOverlay, psPost } from "../ps";
+import { MASTER_MAC, cleanLooks, masterInOverlay, masterPost } from "../master";
 import { useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
 import { useLpAsleep } from "../lowpower";
@@ -17,9 +17,9 @@ import { FxLayer, SwatchPicker } from "./LookFx";
 import { noNotch } from "./IslandLook";
 
 /** One change to the shared colours and effects (core/lookfx.ts): the Mac's Tab list asks the main page, which applies
- *  it to the stored record (src/ps.ts cleanLooks), so nothing another build saved there is lost. */
+ *  it to the stored record (src/master.ts cleanLooks), so nothing another build saved there is lost. */
 export function saveLookFx(op: LookFxOp) {
-  if (PS && psInOverlay()) { psPost({ type: "looks", patch: { lookFx: op } }); return; }
+  if (MASTER_MAC && masterInOverlay()) { masterPost({ type: "looks", patch: { lookFx: op } }); return; }
   void saveSettings(() => { const o = cleanLooks({ lookFx: op }); return Object.keys(o).length ? o : null; });
 }
 

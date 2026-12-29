@@ -33,7 +33,7 @@ ok("the phone reads the whole link, the bare # part and location.hash alike", ()
     assert.deepEqual(r.ok, { url: URL1, key: PUB, schema: "public" });
   }
 });
-ok("a project that keeps PS in the ps schema survives the trip", () => {
+ok("a project that keeps Master in the ps schema survives the trip", () => {
   const r = phoneLinkUrl(URL1, PUB, "ps"); assert.ok("ok" in r);
   assert.ok(r.ok.endsWith("&s=ps"));
   const back = readLinkText(r.ok); assert.ok(back && "ok" in back); assert.equal(back.ok.schema, "ps");

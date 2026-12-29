@@ -1,4 +1,4 @@
-/* PS 1.77 progress check-ins and task timers: Settings, Dynamic Island (views/IslandProgressSettings.tsx). The island previews
+/* Master 1.77 progress check-ins and task timers: Settings, Dynamic Island (views/IslandProgressSettings.tsx). The island previews
    are black like the island itself; everything else uses the list's own colours. */
 .ip-body { display: grid; gap: calc(12px * var(--k-dn, 1)); padding: calc(4px * var(--k-dn, 1)) 0 calc(6px * var(--k-dn, 1)); }
 .ip-part { display: grid; gap: calc(7px * var(--k-dn, 1)); min-width: 0; }

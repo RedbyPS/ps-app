@@ -61,7 +61,7 @@ const none = { el: node("div", ["card", "t-ai"]), inner: { querySelector: () => 
 AiMsg.made(none);
 ok("no detail: nothing made, nothing opens", !none.aiMore && AiMsg.click(none, node("div")) === false);
 
-// PS 1.74 Mark done: only when the page said so, first and main, sending "done", words as text.
+// Master 1.74 Mark done: only when the page said so, first and main, sending "done", words as text.
 const withDone = card(40, 40); withDone.c.data = { tone: "ai", markDone: true };
 const row = node("div", ["acts"]);
 AiMsg.buttons(withDone.c, row);

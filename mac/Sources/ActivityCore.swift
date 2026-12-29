@@ -1,6 +1,6 @@
 import Foundation
 
-// Activity monitor, the pure rules (PS 1.65, the developer's request of 17 Nov 2026). No windows, no clock, no reading of the
+// Activity monitor, the pure rules (Master 1.65, the developer's request of 17 Nov 2026). No windows, no clock, no reading of the
 // Mac: ActivityMonitor.swift reads the numbers and hands them in here, tests/activity-test.swift checks every rule.
 //
 // What lives here: CPU percent from two samples (per core and per process), the memory sums, which process is a helper of which
@@ -182,27 +182,27 @@ enum ActivityCore {
   }
 
   // ---------- End task ----------
-  /// May PS end this process? Only the person's own, never pid 0 or 1, never macOS's own processes, never PS itself, its
-  /// helpers or anything that folds under PS, never 1Password or Signal (they never reach the list at all).
+  /// May Master end this process? Only the person's own, never pid 0 or 1, never macOS's own processes, never Master itself, its
+  /// helpers or anything that folds under Master, never 1Password or Signal (they never reach the list at all).
   struct EndFacts {
     var pid: Int32, uid: UInt32, myUid: UInt32, myPid: Int32
     var path: String?, bundle: String?, name: String
     var groupTop: Int32?
-    var psBundlePath: String, psBundleId: String
+    var masterBundlePath: String, masterBundleId: String
   }
   static func canEnd(_ f: EndFacts) -> Bool {
     guard f.pid > 1, f.uid == f.myUid, f.pid != f.myPid else { return false }
     if let t = f.groupTop, t == f.myPid { return false }
     if isProtected(name: f.name, path: f.path, bundles: f.bundle.map { [$0] } ?? []) { return false }
-    if isPS(path: f.path, bundle: f.bundle, psBundlePath: f.psBundlePath, psBundleId: f.psBundleId) { return false }
+    if isMaster(path: f.path, bundle: f.bundle, masterBundlePath: f.masterBundlePath, masterBundleId: f.masterBundleId) { return false }
     if isSystem(path: f.path, bundle: f.bundle) { return false }
     return true
   }
-  /// PS, a test copy of PS, or any helper inside PS's bundle.
-  static func isPS(path: String?, bundle: String?, psBundlePath: String, psBundleId: String) -> Bool {
-    let base = psBundlePath.hasSuffix("/") ? psBundlePath : psBundlePath + "/"
-    if let p = path, !psBundlePath.isEmpty, p.hasPrefix(base) || p == psBundlePath { return true }
-    if let b = bundle?.lowercased(), !psBundleId.isEmpty, b == psBundleId.lowercased() || b.hasPrefix(psBundleId.lowercased() + ".") { return true }
+  /// Master, a test copy of Master, or any helper inside Master's bundle.
+  static func isMaster(path: String?, bundle: String?, masterBundlePath: String, masterBundleId: String) -> Bool {
+    let base = masterBundlePath.hasSuffix("/") ? masterBundlePath : masterBundlePath + "/"
+    if let p = path, !masterBundlePath.isEmpty, p.hasPrefix(base) || p == masterBundlePath { return true }
+    if let b = bundle?.lowercased(), !masterBundleId.isEmpty, b == masterBundleId.lowercased() || b.hasPrefix(masterBundleId.lowercased() + ".") { return true }
     return false
   }
   /// The same process: its start time (ms) as read now and as the page sent it back. The page's copy went through JSON and a JS number,
@@ -217,7 +217,7 @@ enum ActivityCore {
   struct Startup: Equatable {
     var label: String, program: String, folder: String, runAtLoad: Bool, keepAlive: Bool, disabled: Bool
   }
-  /// One launch agent's plist, or nil when it is not one PS may show (unreadable, no program, 1Password or Signal).
+  /// One launch agent's plist, or nil when it is not one Master may show (unreadable, no program, 1Password or Signal).
   static func launchAgent(_ plist: [String: Any], file: String, folder: String) -> Startup? {
     let label = plist["Label"] as? String ?? (file as NSString).deletingPathExtension
     let program = (plist["Program"] as? String) ?? ((plist["ProgramArguments"] as? [Any])?.first as? String) ?? ""

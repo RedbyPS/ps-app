@@ -1,0 +1,14 @@
+/* Moving from page to page, the new way (views/pageflow.ts). Only while a way is on: the marks below are set by views/ListPager.tsx and
+   views/EditMode.tsx in a quiet moment, never at the start of a move. */
+/* The lists beside the one showing: built and painted, not seen. They never make the list longer to scroll. */
+.tl-near.pf-park { opacity: 0; height: calc(100% + var(--pf-rest, 0px)); overflow-x: visible; overflow-y: clip; will-change: transform, opacity; }
+/* Their panels. */
+.ed-slot.ed-hidden[data-park] { display: contents; }
+.ed-slot.ed-moved.ed-hidden[data-park] { display: flex; }
+.ed-slot.ed-hidden.ed-box[data-park] * { visibility: inherit !important; }
+.ed-slot[data-park] > *, .tw-page[data-park] > * { opacity: 0; will-change: transform, opacity; pointer-events: none; transition: none !important; }
+.tw-page { display: contents; }
+.pf-bg { opacity: 0; will-change: opacity; }
+/* The light between the two pages: one soft band in the look's own accent, moved and faded only. */
+.pf-light { position: absolute; z-index: 1; left: -26vw; top: -10vh; width: 52vw; height: 120vh; opacity: 0; pointer-events: none; will-change: transform, opacity;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--k-acc, #EC4E86) 20%, transparent), color-mix(in srgb, var(--k-acc, #EC4E86) 7%, transparent) 46%, transparent); }

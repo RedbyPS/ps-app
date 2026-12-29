@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-startlast.test.ts
-// PS Fitness, "New sets start at your last weight" (src/core/fitness.ts setStart, addSet, extraSet, V1.60): a new set starts with the
+// Master Fitness, "New sets start at your last weight" (src/core/fitness.ts setStart, addSet, extraSet, V1.60): a new set starts with the
 // weight and reps of the last set done on that exercise, this workout first, else the last time. FICTIONAL data.
 import assert from "node:assert/strict";
 const F = await import("../src/core/fitness.ts");

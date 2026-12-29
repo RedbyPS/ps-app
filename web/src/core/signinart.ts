@@ -1,7 +1,7 @@
-// The sign in picture's size on the Mac's Sign in window (PS 1.70, views/SignInArt.tsx, views/PsSignIn.tsx). Pure, so
+// The sign in picture's size on the Mac's Sign in window (Master 1.70, views/SignInArt.tsx, views/MasterSignIn.tsx). Pure, so
 // tests/signinart.test.ts checks it.
 //
-// PS makes the window exactly as tall as the page, capped at the screen less 40 px, and the page has no scrollbar. So a
+// Master makes the window exactly as tall as the page, capped at the screen less 40 px, and the page has no scrollbar. So a
 // page taller than the screen allows would hide Unlock. The full picture adds about 240 px, the band about 120: on a
 // smaller screen it starts smaller, and if the page is still too tall (a long form) it steps down again.
 

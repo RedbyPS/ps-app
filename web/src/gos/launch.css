@@ -1,4 +1,4 @@
-/* What the phone menu launches (gos/launch.ts; the wheel's in PS 1.67, the top left menu's since 1.72, gos/navitems.ts).
+/* What the phone menu launches (gos/launch.ts; the wheel's in Master 1.67, the top left menu's since 1.72, gos/navitems.ts).
    Scoped to html.gos[data-gos-launch], set by gos/GosLayer.tsx on the phone, so the Mac and the website never see it. */
 
 /* The card that zooms a closing screen back into its spot. */

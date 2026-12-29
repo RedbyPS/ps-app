@@ -1,18 +1,18 @@
-// What's new (V1.36): the panel that pops up once after an update, on the Mac (the Tab list, PS) and on the
+// What's new (V1.36): the panel that pops up once after an update, on the Mac (the Tab list, MASTER_MAC) and on the
 // website. "What's new in V1.36 · Keyword", up to 6 points, Got it. Esc or a click beside it also closes it.
 // The rules (which words, once per version, never on a first install) are in core/whatsnew.ts.
 // On the Mac it only ever shows while the Tab list is on screen: with the list hidden it waits for the next
 // time the developer opens the list, so it never takes the keyboard or the screen from the app he is in. While it shows
-// it asks PS for the keyboard the same way Settings does ("dimx": PS pins the list and never gives the list
+// it asks Master for the keyboard the same way Settings does ("dimx": Master pins the list and never gives the list
 // the keyboard over 1Password or Signal), so Esc and Enter come here.
 // "What's new" in the gear menu (website) and in Settings > General (Mac) opens the same panel again.
 // The developer's own account also gets his private notes for the version under the public ones, as "For you" (the developer, 7 Nov
 // 2026). They are never in this build: they come from his vault (core/privatenotes.ts); everyone else has none.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { PS, psPost, useOverlayShown } from "../ps";
+import { MASTER_MAC, masterPost, useOverlayShown } from "../master";
 import { useVault } from "../ui/kit";
-import { settingsData } from "../core/select";
+import { calendarSnap, settingsData } from "../core/select";
 import { accountOlderThan, attachedLayout, cleanWhatsNew, deviceRan, ISLAND_ASK_MS, ISLAND_QUEUED_MS, islandReply, LOCAL_KEY, seenToSave, whatsNewPlan, type IslandAnchor, type WhatsNew } from "../core/whatsnew";
 import { feature } from "../core/features";
 import { blocksFor, cleanBlocks, type NoteBlock } from "../core/notehistory";
@@ -26,18 +26,26 @@ import { vaultStore } from "../core/vault";
 import { PRIVATE_LABEL, privateNotesFor } from "../core/privatenotes";
 import { useWelcomeShowing } from "./Welcome";
 import { byLine, listable, madeOfBuild } from "../core/releaseby";
+import { eachDeviceOnce, nameTurns, quietNow, startTurned } from "../core/nameturn";
+import { NameTurn } from "./NameTurn";
+import { afkMeetWindows } from "../core/afkmeet";
+import { meetingEvents } from "../core/calpick";
+import type { CalendarSnap } from "../core/model";
+import { fitnessNow } from "../fitness/store";
+import { sleepState } from "../sleepmode/engine";
+import { sentryUp } from "./Sentry";
 import { setWhatsNewShowing, useFaceShowing, useIslandTurn } from "../updateface";
 
-const RAW = typeof __PS_WHATSNEW__ === "object" ? __PS_WHATSNEW__ : { version: "", keyword: "", notes: [], code: "", built: "", history: [] };
+const RAW = typeof __MASTER_WHATSNEW__ === "object" ? __MASTER_WHATSNEW__ : { version: "", keyword: "", notes: [], code: "", built: "", history: [] };
 // V1.58: the multiple developers build file (vite.config.ts defines it when the build has one; older builds do not).
-declare const __PS_BUILD__: unknown;
+declare const __MASTER_BUILD__: unknown;
 /** Who made the build this page runs ("V1.59 by Jan"): null for builds from before V1.58. */
-const MADE = madeOfBuild(RAW, typeof __PS_BUILD__ !== "undefined" ? __PS_BUILD__ : null, /^V(\d+\.\d+)$/.exec(__PS_VERSION__.name)?.[1] || "");
+const MADE = madeOfBuild(RAW, typeof __MASTER_BUILD__ !== "undefined" ? __MASTER_BUILD__ : null, /^V(\d+\.\d+)$/.exec(__MASTER_VERSION__.name)?.[1] || "");
 /** This build's approved notes (null: none, so no panel and no menu entry). The version must be the one this
  *  build runs, so notes can never show under another version's name. */
 let bundle: WhatsNew | null = (() => {
   const w = cleanWhatsNew(RAW);
-  return w && __PS_VERSION__.name === `V${w.version}` ? { ...w, ...(MADE ? { by: MADE.by } : {}) } : null;
+  return w && __MASTER_VERSION__.name === `V${w.version}` ? { ...w, ...(MADE ? { by: MADE.by } : {}) } : null;
 })();
 const BUILT = RAW.built;
 /** The approved notes of the earlier versions (V1.52), newest first: what a jump across several versions lists.
@@ -47,7 +55,7 @@ let history: NoteBlock[] = cleanBlocks((Array.isArray(RAW.history) ? RAW.history
 
 /** The notes of every version newer than `since` (the one last handled) up to the one this page runs, newest
  *  first, approved ones only (a version without approved notes is simply not there). With no `since` only this
- *  version's own. With `back` (V1.53: this device ran PS before but kept no record of which version) the last
+ *  version's own. With `back` (V1.53: this device ran Master before but kept no record of which version) the last
  *  `back` versions instead, or every one after `since` when that reaches further back. */
 export function updateBlocks(since: string | null, back = 0): NoteBlock[] {
   const cur = runningVersion();
@@ -58,21 +66,40 @@ export function updateBlocks(since: string | null, back = 0): NoteBlock[] {
 const syncedNow = () => { const s = vaultStore.get(); return s.status === "unlocked" ? settingsData(s).whatsNewSeen : undefined; };
 const deviceNow = () => { try { return deviceRan(localStorage); } catch { return undefined; } };
 /** What this device should show for the version it runs now: the plan (core/whatsnew.ts) from this device's own
- *  record, the synced one and whether the device ran PS before. The account's data older than this build stands in only where the device left no marker. */
-/** PS 1.87: does the version this page runs bring notes of its own (approved public ones, or the developer's private ones)?
+ *  record, the synced one and whether the device ran Master before. The account's data older than this build stands in only where the device left no marker. */
+/** Master 1.87: does the version this page runs bring notes of its own (approved public ones, or the developer's private ones)?
  *  Without them an update shows nothing and lists no older versions either: it only records the version as handled
  *  (a 1.85 device updating to a version with no notes never gets the 1.86 notes it skipped). */
 const ownNotes = () => !!bundle || privateNow().length > 0;
 function planNow(hasNotes = ownNotes()) {
   const s = vaultStore.get();
   const older = s.status === "unlocked" ? accountOlderThan(BUILT, [...s.docs.values()].map((d) => d.updatedAt)) : false;
-  return whatsNewPlan({ version: runningVersion(), hasNotes, localSeen: readLocal(), syncedSeen: syncedNow(), accountOlder: older, deviceRan: deviceNow() });
+  const i = { version: runningVersion(), hasNotes, localSeen: readLocal(), syncedSeen: syncedNow(), accountOlder: older, deviceRan: deviceNow() };
+  return eachDeviceOnce(whatsNewPlan(i), { ...i, name: appName(), keeps: keeps() });   // 1.94: the turn once on every device
 }
 /** The versions the update card's "Updated to" lists: the same ones the panel would (empty when there is nothing to
  *  catch up on, so the card shows this version's own lines). Read when the card appears. */
 export function catchUpNow(): NoteBlock[] {
   const p = planNow();
   return p.step === "show" ? updateBlocks(p.since, p.back) : [];
+}
+
+/** The update card's "Updated to" stands in for the panel on the Mac: does it show the old bird turning into the M (core/nameturn.ts)? Read when the card appears.
+ *  Not when this Mac's start scene showed it already (turned). */
+export const nameTurnNow = () => !startTurned.here && nameTurns({ version: runningVersion(), name: appName(), plan: planNow() });
+
+/** Is this a quiet moment on a phone or the website (core/nameturn.ts quietNow)? Read from what is on this device now, nothing is asked. */
+function quietHere(): boolean {
+  const s = vaultStore.get();
+  if (s.status !== "unlocked") return false;
+  const now = Date.now(), st = settingsData(s), cal = calendarSnap(s), at = document.activeElement as HTMLElement | null;
+  return quietNow({
+    startScene: !!document.querySelector("[data-start-scene]"),
+    workout: !!fitnessNow().open,
+    call: afkMeetWindows(meetingEvents(cal ? (cal.data as CalendarSnap).events : [], st.calChoices), st.meetHidden, now).some(([a, b]) => now >= a && now < b),
+    sleep: sleepState().here, sentry: sentryUp(),
+    typing: !!at && (at.isContentEditable ? !!at.textContent : at.matches("textarea, input:not([type=checkbox], [type=radio], [type=range], [type=button])") && !!(at as HTMLInputElement).value),
+  });
 }
 
 // ---------- the open request (the menu entry) and the dev server's picture mode ----------
@@ -83,7 +110,7 @@ const useManual = () => useSyncExternalStore((f) => { subs.add(f); return () => 
 const useBundle = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => bundle);
 
 /** The version this page runs ("1.39"). */
-const runningVersion = () => bundle?.version ?? (/^V(\d+\.\d+)$/.exec(__PS_VERSION__.name)?.[1] || "");
+const runningVersion = () => bundle?.version ?? (/^V(\d+\.\d+)$/.exec(__MASTER_VERSION__.name)?.[1] || "");
 /** The developer's private notes for the version this page runs, from his vault (none for anyone else). */
 function privateNow(): string[] {
   const s = vaultStore.get();
@@ -101,7 +128,7 @@ function usePrivate(): string[] {
 function shown(w: WhatsNew | null, mine: string[], earlier = false): WhatsNew | null {
   if (w) return w;
   const version = runningVersion();
-  return (mine.length || earlier) && version ? { version, keyword: __PS_VERSION__.keyword || "", notes: [], ...(MADE ? { by: MADE.by } : {}) } : null;
+  return (mine.length || earlier) && version ? { version, keyword: __MASTER_VERSION__.keyword || "", notes: [], ...(MADE ? { by: MADE.by } : {}) } : null;
 }
 
 /** True when this version has approved notes, or the developer has private ones (the menu entry shows only then). */
@@ -122,7 +149,7 @@ let handled = 0;
 const useHandled = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => handled);
 
 /** The menu entry: shows the panel for this version again. With Settings open (the Mac), Settings goes back
- *  into the gear first and the panel comes when it has gone (they never ask PS for the keyboard at once). */
+ *  into the gear first and the panel comes when it has gone (they never ask Master for the keyboard at once). */
 export function openWhatsNew() {
   if (!bundle && !privateNow().length) return;
   if (!settingsWanted()) { manual++; emit(); return; }
@@ -144,6 +171,10 @@ if (import.meta.env.DEV && (DEV_WN === "demo" || DEV_WN === "demo3" || DEV_WN ==
   void import("../dev/whatsnew-demo").then((m) => { bundle = cleanWhatsNew(m.DEMO_WHATSNEW); history = cleanBlocks(DEV_WN === "demo8" ? m.DEMO_LONG : m.DEMO_HISTORY); if (DEV_WN !== "auto") manual++; if (DEV_WN === "demo3") demoSince = m.DEMO_SINCE; if (DEV_WN === "demo8") demoBack = 5; emit(); });
 }
 
+/** Can this device remember what it showed? Tried with a word of its own, which goes again. */
+function keeps(): boolean {
+  try { localStorage.setItem("ps.keeps", "1"); const ok = localStorage.getItem("ps.keeps") === "1"; localStorage.removeItem("ps.keeps"); return ok; } catch { return false; }
+}
 const readLocal = () => { try { return localStorage.getItem(LOCAL_KEY); } catch { return null; } };
 /** Handled: this device and the synced settings (never backwards) remember the version. */
 function record(version: string, synced: string | null | undefined) {
@@ -152,19 +183,19 @@ function record(version: string, synced: string | null | undefined) {
   if (save) void taskMapActions.looks({ whatsNewSeen: save });
 }
 
-/** Mounted once: in PS's Tab list window (views/PsApp.tsx) and on the website's owner pages (App.tsx). */
+/** Mounted once: in Master's Tab list window (views/MasterApp.tsx) and on the website's owner pages (App.tsx). */
 export function WhatsNewHost() {
   const s = useVault();
   const pub = useBundle();
   const mine = usePrivate();
-  const listShown = useOverlayShown();   // PS: the Tab list is on screen. The website: always true.
+  const listShown = useOverlayShown();   // Master: the Tab list is on screen. The website: always true.
   const req = useManual();
   const [auto, setAuto] = useState(false);
   const [asked, setAsked] = useState(0);
   // V1.52: the version this device last handled when the automatic panel was decided: the panel lists every
   // version after it, up to this one (1.49 to 1.52 shows 1.50, 1.51 and 1.52).
   const [since, setSince] = useState<string | null>(null);
-  // V1.53: a device that ran PS before but kept no record of its version lists the last few versions (`back`).
+  // V1.53: a device that ran Master before but kept no record of its version lists the last few versions (`back`).
   const [back, setBack] = useState(0);
   const decided = useRef(false);
   // What the panel lists: after an update every version since the last one handled; from the menu entry this one.
@@ -184,7 +215,7 @@ export function WhatsNewHost() {
       decided.current = true;
       const cur = runningVersion();
       if (!cur) return;
-      // V1.53: where this device came from. Its own record first; with none, a device that ran PS before lists the
+      // V1.53: where this device came from. Its own record first; with none, a device that ran Master before lists the
       // last few versions; a brand new device lists nothing old (core/whatsnew.ts, whatsNewPlan).
       const first = planNow();
       const p = first.step === "show" && !updateBlocks(first.since, first.back).length && !privateNow().length ? { ...first, step: "record" as const } : first;
@@ -195,9 +226,9 @@ export function WhatsNewHost() {
   }, [s.status, s.lastSync, s.status === "unlocked" && s.syncing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The website: only while the tab is in front.
-  const [front, setFront] = useState(() => PS || document.visibilityState === "visible");
+  const [front, setFront] = useState(() => MASTER_MAC || document.visibilityState === "visible");
   useEffect(() => {
-    if (PS) return;
+    if (MASTER_MAC) return;
     const v = () => setFront(document.visibilityState === "visible");
     document.addEventListener("visibilitychange", v);
     return () => document.removeEventListener("visibilitychange", v);
@@ -206,17 +237,30 @@ export function WhatsNewHost() {
   const want = !!w && (auto || asked > 0);
   const tour = useWelcomeShowing();       // the welcome tour (views/Welcome.tsx) goes first; this waits for it
   const face = useFaceShowing();          // the update card's "Updated to" (views/UpdateFace.tsx) says it first
-  const open = want && listShown && front && !tour && !face;
-  // PS 1.60: one card at a time (core/islandqueue.ts): the panel takes its turn after any other island card of this page.
+  const free = want && listShown && front && !tour && !face;
+  // On a phone and the website the panel that comes by itself waits for a quiet moment; once it is up it stays up. On the Mac it only comes with the list.
+  const [quiet, setQuiet] = useState(MASTER_MAC);
+  const waits = !MASTER_MAC && auto && !asked;
+  useEffect(() => {
+    if (MASTER_MAC) return;
+    if (!waits || !free) { setQuiet(false); return; }
+    if (quiet) return;
+    const look = () => { if (quietHere()) setQuiet(true); };
+    look();
+    const t = window.setInterval(look, 3000);
+    return () => window.clearInterval(t);
+  }, [waits, free, quiet]);
+  const open = free && (!waits || quiet);
+  // Master 1.60: one card at a time (core/islandqueue.ts): the panel takes its turn after any other island card of this page.
   const showing = useIslandTurn("whatsnew", open, "low");
   useEffect(() => { setWhatsNewShowing(showing); return () => setWhatsNewShowing(false); }, [showing]);
 
   // Seen on another device before it got its turn here: it stays away.
-  useEffect(() => { if (auto && !back && w && !open && seenToSave(w.version, synced) === null) setAuto(false); }, [auto, back, w, open, synced]);   // (not for a device with no record of its own: it never showed these itself)
+  useEffect(() => { if (auto && !back && w && !open && seenToSave(w.version, synced) === null) { const p = planNow(); if (p.step === "show") { setSince(p.since); setBack(p.back); } else setAuto(false); } }, [auto, back, w, open, synced]);   // (1.94 still comes here once, core/nameturn.ts)   // (not for a device with no record of its own: it never showed these itself)
 
   // A click on the menu entry.
   useEffect(() => { if (req) setAsked(req); }, [req]);
-  // The list went away (PS hid it, the Mac locked): an automatic one waits for next time, a clicked one is done.
+  // The list went away (Master hid it, the Mac locked): an automatic one waits for next time, a clicked one is done.
   useEffect(() => { if (!listShown && asked) setAsked(0); }, [listShown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const done = () => {
@@ -224,14 +268,14 @@ export function WhatsNewHost() {
     setAuto(false); setAsked(0);
   };
   if (!showing || !w) return null;
-  return <WhatsNewGate w={w} mine={mine} fresh={auto} blocks={blocks} since={auto && !back ? since : auto ? null : demoSince} onDone={done} />;
+  return <WhatsNewGate w={w} mine={mine} turn={!(auto && startTurned.here) && nameTurns({ version: w.version, name: appName(), plan: auto ? { step: "show", since, back } : "asked" })} fresh={auto} blocks={blocks} since={auto && !back ? since : auto ? null : demoSince} onDone={done} />;
 }
 
-/** PS 1.60: on the Mac the panel comes out of the island. The page asks first (the Mac's island queue says when it is the panel's
+/** Master 1.60: on the Mac the panel comes out of the island. The page asks first (the Mac's island queue says when it is the panel's
  *  turn and the island squeezes, bounces and says "What's new"); the answer carries where the island is, and the panel then
  *  hangs from it. No answer in 2 seconds, the setting off, Reduce Motion, or the website: the panel opens in the middle, as it always did. */
-function WhatsNewGate(p: { w: WhatsNew; mine: string[]; fresh: boolean; blocks: NoteBlock[]; since: string | null; onDone: () => void }) {
-  const viaIsland = PS && feature("island-moments");
+function WhatsNewGate(p: { w: WhatsNew; mine: string[]; turn: boolean; fresh: boolean; blocks: NoteBlock[]; since: string | null; onDone: () => void }) {
+  const viaIsland = MASTER_MAC && feature("island-moments");
   const [st, setSt] = useState<{ go: boolean; anchor: IslandAnchor | null }>({ go: !viaIsland, anchor: null });
   useEffect(() => {
     if (!viaIsland) return;
@@ -244,14 +288,14 @@ function WhatsNewGate(p: { w: WhatsNew; mine: string[]; fresh: boolean; blocks: 
       if (r.phase === "queued") timer = window.setTimeout(() => setSt({ go: true, anchor: null }), ISLAND_QUEUED_MS);
       else setSt({ go: true, anchor: r.anchor });
     };
-    psPost({ type: "island:whatsnew", start: true });
-    return () => { window.clearTimeout(timer); delete g.__psWnIsland; psPost({ type: "island:whatsnew", start: false }); };
+    masterPost({ type: "island:whatsnew", start: true });
+    return () => { window.clearTimeout(timer); delete g.__psWnIsland; masterPost({ type: "island:whatsnew", start: false }); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!st.go) return null;
   return <WhatsNewPanel {...p} anchor={st.anchor} />;
 }
 
-function WhatsNewPanel({ w, mine, fresh, blocks, since, onDone, anchor }: { w: WhatsNew; mine: string[]; fresh: boolean; blocks: NoteBlock[]; since: string | null; onDone: () => void; anchor: IslandAnchor | null }) {
+function WhatsNewPanel({ w, mine, turn, fresh, blocks, since, onDone, anchor }: { w: WhatsNew; mine: string[]; turn: boolean; fresh: boolean; blocks: NoteBlock[]; since: string | null; onDone: () => void; anchor: IslandAnchor | null }) {
   // V1.52: more than one version to list (a jump such as 1.49 to 1.52): one block per version, newest open first.
   const many = blocks.length > 1;
   const cur = blocks[0]?.notes ?? w.notes;
@@ -268,13 +312,13 @@ function WhatsNewPanel({ w, mine, fresh, blocks, since, onDone, anchor }: { w: W
     const quick = matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.setTimeout(onDone, quick ? 0 : anchor ? 340 : 240);   // out of the island: it shrinks back up into it
   };
-  // PS: keep the list up and give it the keyboard while the panel is open (never over 1Password or Signal,
-  // PS checks), and let go when it closes. A no-op on the website.
+  // Master: keep the list up and give it the keyboard while the panel is open (never over 1Password or Signal,
+  // Master checks), and let go when it closes. A no-op on the website.
   useLayoutEffect(() => {
-    psPost({ type: "dimx", open: true });
-    return () => { psPost({ type: "dimx", open: false }); };
+    masterPost({ type: "dimx", open: true });
+    return () => { masterPost({ type: "dimx", open: false }); };
   }, []);
-  // Esc closes the panel (and only the panel). PS's own Esc asks here first too.
+  // Esc closes the panel (and only the panel). Master's own Esc asks here first too.
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
     const g = window as Window & { __psDimxClose?: () => boolean };
@@ -297,6 +341,7 @@ function WhatsNewPanel({ w, mine, fresh, blocks, since, onDone, anchor }: { w: W
       <div className="wn-dim" onMouseDown={(e) => { if (e.button === 0) close(); }} aria-hidden="true" />
       <section className="wn-card" role="dialog" aria-modal="true" aria-labelledby="wn-title">
         <div className="wn-glow" aria-hidden="true" />
+        {turn && <NameTurn />}
         <header className="wn-head">
           <span className="wn-orb" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -352,7 +397,13 @@ export function WhatsNewEntry({ onOpen, className }: { onOpen?: () => void; clas
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z" />
       </svg>
-      <span><b>What's new</b><em>The changes in {__PS_VERSION__.name}</em></span>
+      <span><b>What's new</b><em>The changes in {__MASTER_VERSION__.name}</em></span>
     </button>
   );
+}
+
+/** Beside the version in Settings, on every device, in the new design and the old: the same panel for the version it runs. Hidden without notes. */
+export function WhatsNewButton() {
+  const ready = useWhatsNewReady();
+  return ready ? <button type="button" className="wn-open" onClick={() => { sfx.click(); openWhatsNew(); }}>What's new</button> : null;
 }

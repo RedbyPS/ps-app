@@ -123,7 +123,7 @@ ok("Mac Later: the card is put away 5 minutes, then back (the next look is armed
   assert.equal(G.gymNextWake(P, at("07:31"), TZ, [], ["2026-11-03:30"], s), at("07:36"));
   assert.equal(G.gymNextWake(P, at("07:37"), TZ, [], ["2026-11-03:30"], s), at("07:50"));
 });
-ok("PS Do Not Disturb: the Mac card stays quiet, the ring never does (it is an alarm)", () => {
+ok("Master Do Not Disturb: the Mac card stays quiet, the ring never does (it is an alarm)", () => {
   const all = D.dndApply(undefined, { op: "on" }, at("07:00"));          // everything muted
   assert.equal(G.gymQuiet("card", all, at("07:30")), true);
   assert.equal(G.gymQuiet("ring", all, at("07:44")), false);
@@ -282,7 +282,7 @@ ok("1.72: a gym reminder never saved is off, the developer's too: no 07:44 morni
   assert.equal(G.gymPrefs({ time: "23:00" }, true).on, true, "a saved record without on keeps the account's default");
 });
 
-ok("PS 1.68 Fitness loads faster: a pull opens its sealed rows at once and a pull asked for during a pull runs right after", async () => {
+ok("Master 1.68 Fitness loads faster: a pull opens its sealed rows at once and a pull asked for during a pull runs right after", async () => {
   const { readFileSync } = await import("node:fs");
   const g = readFileSync(new URL("../src/squad/gym.ts", import.meta.url), "utf8");
   const pull = g.slice(g.indexOf("async function pull()"), g.indexOf("function keepPulling"));

@@ -1,4 +1,4 @@
-// PS 1.89 link: the engine half (core/linkhealth.ts decides and words it; views/LinkLine.tsx draws it).
+// Master 1.89 link: the engine half (core/linkhealth.ts decides and words it; views/LinkLine.tsx draws it).
 // Runs on the page that holds the vault (the Mac's main page, the phone, the website, the iPhone web app), as the owner
 // of a synced account, from unlock to lock. core/vault.ts hands it a small port and tells it what the live channel
 // hears; nothing here reaches into the vault.
@@ -16,7 +16,7 @@
 // - Who is there. A device says hello when it joins and the others answer once, each sealed with the vault key.
 //
 // Egress: no new polling and no new table. The messages are about 100 bytes each (a sealed hello about 250) on a
-// socket PS already keeps open, and the downloads they start are the change only ones (a probe of a few hundred bytes).
+// socket Master already keeps open, and the downloads they start are the change only ones (a probe of a few hundred bytes).
 import { BACKOFF_MS, ECHO_EVERY_MS, ECHO_WAIT_KICK_MS, ECHO_WAIT_MS, FORCE_EVERY_MS, FORCE_MAX, GAP_MS, GRACE_MS, HERE_MS, LOOK_EVERY_MS, SEEN_KEEP_MS, backoff, cleanBeat, cleanLinkView,
   linkHealth, makeBeat, mergeSeen, seenFromDocs, type LinkFacts, type LinkRole, type LinkView, type NativeLive, type Seen } from "./linkhealth.ts";
 import { checksFirst } from "./keepedits.ts";
@@ -86,7 +86,7 @@ let chan: LinkFacts["live"] = "none", liveDownSince = 0, lastHeardAt = 0, echoBu
 let errorSince = 0, lastError: string | null = null, pendingSince = 0, lastPending = 0, onlineSince = 0, wasOnline = true;
 let tries = 0, nextTryAt = 0, mending = false, lastTickAt = 0, helloAt = 0, askAt = 0;
 let mends = 0;                            // silent tries since the unlock (for tests and the report)
-let peerAt = 0;                           // another device was last heard on the live channel (its PS open now)
+let peerAt = 0;                           // another device was last heard on the live channel (its Master open now)
 let lookAt = 0;                           // this device's last "look now"
 let saidAt = 0;                           // this device was last heard by the server (an acknowledged message of its own)
 let forcedN = 0, forcedAt = 0;            // forced sign ins by the silent tries since the link was last healthy (review L1)
@@ -270,7 +270,7 @@ export function linkKick(_why: "wake" | "online" | "visible" | "unlock" | "net" 
   void mend();
 }
 
-/** From the vault's own nudge: every 5 s, and PS's 20 s one, which still runs when a hidden page's timers are slowed. */
+/** From the vault's own nudge: every 5 s, and Master's 20 s one, which still runs when a hidden page's timers are slowed. */
 export function linkTick() {
   const p = port;
   if (!p) return;
@@ -374,7 +374,7 @@ const QUIET_KINDS = new Set(["screentime", "stline", "sstat", "linkdev", "bgdev"
  *  feeds, the Second Computer's jobs and messages: core/keepedits.ts checksFirst). Those reach the other device with
  *  its ordinary paced check, as they did before 1.89. */
 const lookKind = (k: string) => !QUIET_KINDS.has(k) && checksFirst(k);
-/** Another device was heard within the beat: its PS is open now and listening. */
+/** Another device was heard within the beat: its Master is open now and listening. */
 const otherHere = () => peerAt > 0 && T() - peerAt < HERE_MS;
 /** core/vault.ts: changes of these kinds just reached the server. One "look now" for a burst, at most one per 5 s
  *  (a save inside that time is carried by one message at its end), and none while no other device is here now. */

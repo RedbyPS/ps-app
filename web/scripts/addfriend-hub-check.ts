@@ -1,6 +1,6 @@
 // Live check of Add friend (V1.44): node --experimental-strip-types scripts/addfriend-hub-check.ts
 // Talks ONLY to the hub project (zxhvchchfrkfqxuyorqo) with a fictional squad ("QR Check Squad") and fictional
-// members ("Alex" the admin, "Sam", "Kit", "Eve" who should never get in). Runs the same code PS runs
+// members ("Alex" the admin, "Sam", "Kit", "Eve" who should never get in). Runs the same code Master runs
 // (src/squad/addfriend.ts), then everyone leaves, which deletes the test squad and its unused invites. Never touches
 // any vault project or any other squad. Prints the sha256 of each test key so their replay nonces can be cleared.
 // PAUSE_MS=<ms> waits after making one last open code, so its 24 hour expiry can be checked on the hub with SQL.

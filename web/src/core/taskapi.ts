@@ -1,7 +1,7 @@
-// The Task API (the developer's friend: "api so that my claude code can add tasks into the ps app"; the developer: "make the API have a
+// The Task API (the developer's friend: "api so that my claude code can add tasks into the Master app"; the developer: "make the API have a
 // dedicated tab in settings and set up the scope with everything changeable via API").
 //
-// How it runs: PS on the Mac (ps-mac TaskApi.swift) listens on 127.0.0.1 only, while PS is open. It checks the key,
+// How it runs: Master on the Mac (ps-mac TaskApi.swift) listens on 127.0.0.1 only, while Master is open. It checks the key,
 // the Host and that no browser sent the request, keeps a rate limit, then hands the request to the main page as
 // {type:"api:req"} with this Mac's switches. The main page (src/taskapi.ts) runs handleApi below against the open
 // vault, through the same actions the Tab list uses, and answers {type:"api:res"}. The vault stays end to end
@@ -42,7 +42,7 @@ export interface ScopeDef { id: ScopeId; group: "where" | "what"; label: string;
 export const SCOPES: ScopeDef[] = [
   { id: "inbox", group: "where", label: "AI Inbox", line: "Tasks in the AI Inbox, its own section in Dimension X.", def: true },
   { id: "lists", group: "where", label: "All lists and pages", line: "Every list, page and section you have, not just the AI Inbox.", def: false },
-  // PS 1.72 (Jan, 21 Nov 2026: "make sure that you can edit this with API as well, add and delete"). Off unless switched
+  // Master 1.72 (Jan, 21 Nov 2026: "make sure that you can edit this with API as well, add and delete"). Off unless switched
   // on; Read, Add, Edit, Tick done and Delete below then say what it may do there, as they do for tasks.
   { id: "goals", group: "where", label: "Goals timeline", line: "Your goals on the Timeline. The What switches below say what it may do there.", def: false },
   { id: "crm", group: "where", label: "CRM", line: "Your private client records, projects, activity, documents and CRM appearance. The What switches apply here too.", def: false },
@@ -53,15 +53,15 @@ export const SCOPES: ScopeDef[] = [
   { id: "done", group: "what", label: "Tick tasks done", line: "Tick a task done or open it again.", def: false },
   { id: "delete", group: "what", label: "Delete tasks", line: "Delete tasks for good.", def: false },
   { id: "remind", group: "what", label: "Set reminders", line: "Manage recurring reminders and reminders on tasks.", def: false },
-  // PS 1.74 (Jan, 21 Nov 2026, for his AI coach: "read and set the working on task"). Its own switch, like Sentry mode and the gym:
+  // Master 1.74 (Jan, 21 Nov 2026, for his AI coach: "read and set the working on task"). Its own switch, like Sentry mode and the gym:
   // it changes what the island shows and starts the task's clock, which is neither editing a task nor ticking it.
   { id: "focus", group: "what", label: "Working on", line: "See and set the task you are working on, the one the island shows.", def: false },
-  // The developer, 13 Nov 2026: "tell Claude Code to deploy Sentry Mode and it will get the PS app to deploy Sentry mode too". Start only.
+  // The developer, 13 Nov 2026: "tell Claude Code to deploy Sentry Mode and it will get the Master app to deploy Sentry mode too". Start only.
   { id: "sentry", group: "what", label: "Start Sentry mode", line: "Lock this Mac and keep it awake for AI jobs. An AI can never turn it off.", def: false },
   // The developer, 13 Nov 2026 (V1.57): "a new switch "gym" ... (off by default) ... The API can never answer Yes for me."
   { id: "gym", group: "what", label: "Gym reminder", line: "Read and change your gym reminder times. An AI can never say Yes for you.", def: false },
   // The developer, 13 Nov 2026 (V1.57): Invert swipe "accessible via the API as well, so you can just tell your Claude to do it".
-  // PS 1.74: also the automatic Reset (on or off, its time) and the countdown's Day ends (Jan, 21 Nov 2026).
+  // Master 1.74: also the automatic Reset (on or off, its time) and the countdown's Day ends (Jan, 21 Nov 2026).
   { id: "settings", group: "what", label: "Change settings", line: "Read and change the settings listed for AI: Invert swipe, the automatic Reset and its time, and Day ends.", def: false },
   // V1.58 (the developer, 13 Nov 2026: "I want the AI to write to me at the end of each chat instead of the AI completion cards").
   { id: "message", group: "what", label: "Send you messages", line: "Pop a short message up on the Dynamic Island, like what it finished. Words only.", def: false },
@@ -83,13 +83,13 @@ export interface ApiRes { status: number; body: unknown }
 /** What the endpoints need from the vault (src/taskapi.ts gives the real one). */
 export interface ApiStore {
   crm?: CrmStore;
-  /** ok: the vault is open. locked: PS is open but signed out or locked. */
+  /** ok: the vault is open. locked: Master is open but signed out or locked. */
   state(): "ok" | "locked";
   todos(): Doc<Todo>[];               // every task not cleared by a reset
   settings(): Partial<Settings>;
   remind(): RemindRec | null;
   today(): string;                    // YYYY-MM-DD in the user's day
-  /** Clients (PS 1.73): the person's day by their day end (clients/clientsday.ts landDayNow), the day client tasks land on.
+  /** Clients (Master 1.73): the person's day by their day end (clients/clientsday.ts landDayNow), the day client tasks land on.
    *  Missing: nothing waits, as before 1.74. */
   land?(): string;
   now(): number;
@@ -103,7 +103,7 @@ export interface ApiStore {
   saveSettings(patch: Partial<Settings>): Promise<void>;
   saveRemind(change: (rec: RemindRec | null) => RemindRec | null): Promise<void>;
   newGroupId(): string;
-  /** PS 1.74: the tasks being worked on, in order (the first is the island's), as clicks on tasks make them: clocks start
+  /** Master 1.74: the tasks being worked on, in order (the first is the island's), as clicks on tasks make them: clocks start
    *  for the new ones and stop for the ones taken off. core/taskapi.ts keeps the ones outside the AI's reach in the list. */
   setFocus(ids: string[]): Promise<void>;
   /** Sentry mode, started exactly as the AI button starts it (views/Sentry.tsx startSentryForApi). There is no stop. */
@@ -118,22 +118,22 @@ export type ErrCode = "bad_request" | "bad_field" | "unknown_field" | "not_found
 export const fail = (status: number, code: ErrCode, message: string, extra: Record<string, unknown> = {}): ApiRes =>
   ({ status, body: { error: { code, message, ...extra } } });
 const ok = (body: unknown, status = 200): ApiRes => ({ status, body });
-const scopeOff = (id: ScopeId): ApiRes => fail(403, "scope_off", `The "${scopeLabel(id)}" switch is off in PS (Settings, AI task API). Ask the person to switch it on if they want this.`, { scope: id });
+const scopeOff = (id: ScopeId): ApiRes => fail(403, "scope_off", `The "${scopeLabel(id)}" switch is off in Master (Settings, AI task API). Ask the person to switch it on if they want this.`, { scope: id });
 
 // ---------- the task as the API shows it ----------
 export interface ApiTask {
   id: string; title: string; notes: string | null; kind: "once" | "daily"; done: boolean; doneAt: string | null; due: string | null;
   p1: boolean; list: string; listName: string; section: string; sectionName: string; addedByAi: boolean; inInbox: boolean;
   createdAt: string | null; subtasks: { title: string; done: boolean }[];
-  /** Clients (PS 1.73): the do date of a task that waits out of the list until then (core/clientwork.ts waitsToLand), else null.
-   *  PS 1.75: also the day a scheduled task lands on (core/scheduled.ts), with `scheduled` true. */
+  /** Clients (Master 1.73): the do date of a task that waits out of the list until then (core/clientwork.ts waitsToLand), else null.
+   *  Master 1.75: also the day a scheduled task lands on (core/scheduled.ts), with `scheduled` true. */
   waitsUntil: string | null;
-  /** PS 1.83: the repeat rule of a task that repeats on a longer rule than every day (every week, month, year...), else null
+  /** Master 1.83: the repeat rule of a task that repeats on a longer rule than every day (every week, month, year...), else null
    *  (a one-off, or kind "daily" with no rule: every day). `from` is the first day; months keep its day of the month. */
   repeat: { every: number; unit: string; from: string; days?: number[] } | null;
-  /** PS 1.83: 48 hours past its due, so PS shows it on the Overdue card instead of its list (core/overdue.ts). */
+  /** Master 1.83: 48 hours past its due, so Master shows it on the Overdue card instead of its list (core/overdue.ts). */
   overdue: boolean;
-  /** PS 1.75: scheduled for a later day (its `due`), so not in any list and not a task to work on yet. Only while the
+  /** Master 1.75: scheduled for a later day (its `due`), so not in any list and not a task to work on yet. Only while the
    *  "scheduled-tasks" switch is on (off: the task looks as in 1.74). */
   scheduled?: boolean;
   reminder: { date: string | null; time: string; until: string; on: boolean; message: string | null } | null;
@@ -162,7 +162,7 @@ const listName = (c: Ctx, id: string): string => (id === INBOX ? INBOX_NAME : al
 export function sectionOf(t: Todo, known: Set<string>): string {
   if (inInbox(t)) return INBOX;
   if (t.group && known.has(t.group)) return groupKey(t.group);
-  // Clients (PS 1.73, core/groups.ts tabLists): a repeating client task with P1 on lands in Priority 1 on its days. PS 1.83: so does a
+  // Clients (Master 1.73, core/groups.ts tabLists): a repeating client task with P1 on lands in Priority 1 on its days. Master 1.83: so does a
   // repeating task with P1 on, while "repeat-p1" is on (core/repeatp1.ts).
   if (t.type === "daily") return t.p1 === true && (isClientTask(t) || isRepeatP1(t)) ? "p1" : "daily";
   return t.p1 ? "p1" : "prio";
@@ -184,14 +184,14 @@ function view(d: Doc<Todo>, c: Ctx): ApiTask {
     ...(scheduledOn() ? { scheduled: !!c.land && !isISODay(t.doOn) && landsOn(t, c.land) !== null } : {}),
   };
 }
-/** PS 1.91 (the Claude widget connector, core/widgetconn.ts): one task as the API shows it, read now and synchronously, so a
+/** Master 1.91 (the Claude widget connector, core/widgetconn.ts): one task as the API shows it, read now and synchronously, so a
  *  check can run right before a queued write with no await in between. No switches: the caller decides what may be seen. */
 export function taskViewOf(store: ApiStore, id: string): ApiTask | null {
   const c = makeCtx(store);
   const d = c.all.find((x) => x.id === id);
   return d ? view(d, c) : null;
 }
-/** PS 1.83: a repeating task with a longer rule waits out of sight until its day (core/repeat.ts isDueNow): that day, else null. */
+/** Master 1.83: a repeating task with a longer rule waits out of sight until its day (core/repeat.ts isDueNow): that day, else null. */
 function repeatWaits(t: Todo, day: string): string | null {
   // Break-it 1.83: a repeating Priority 1 task is in Priority 1 from 00:00 on its own calendar date, even while the person's day has
   // not ended yet (core/groups.ts tabLists, core/scheduled.ts schedCut), so it waits by that day, as the list shows it.
@@ -281,11 +281,11 @@ const ENDPOINTS = [
   "GET /v1/goals", "POST /v1/goals", "GET /v1/goals/{id}", "PATCH /v1/goals/{id}", "DELETE /v1/goals/{id}",
 ];
 /** The settings an AI may read and change (GET and PATCH /v1/settings): the API name, the settings record's field.
- *  PS 1.74: autoReset (true or false: settings.autoReset "midnight" or "off"), autoResetAt ("HH:MM", core/resetday.ts) and
+ *  Master 1.74: autoReset (true or false: settings.autoReset "midnight" or "off"), autoResetAt ("HH:MM", core/resetday.ts) and
  *  dayEnds (the countdown's Day ends beside the reset time, settings.countdown mode and at, core/daycount.ts). */
 export const API_SETTINGS = { invertSwipe: "swipeInvert", autoReset: "autoReset", autoResetAt: "autoResetAt", dayEnds: "countdown" } as const;
 /** The countdown's Day ends as the API says it: "reset" (it follows the reset time), "HH:MM" (Every day at), or "week"
- *  (a time for each day, set in PS only). */
+ *  (a time for each day, set in Master only). */
 export function apiDayEnds(cd: Pick<CdPrefs, "mode" | "at">): string {
   return cd.mode === "reset" ? "reset" : cd.mode === "week" ? "week" : cd.at;
 }
@@ -295,7 +295,7 @@ export const SENTRY_NO_STOP = "Sentry mode can only be started through the API, 
 /** One request, start to end. Never throws: a broken write answers 500 with no task text in it. */
 export async function handleApi(req: ApiReq, scopesIn: unknown, store: ApiStore): Promise<ApiRes> {
   try { return await route(req, cleanScopes(scopesIn), store); }
-  catch { return fail(500, "internal", "PS could not do that just now. Nothing was half done on purpose; read the task again before retrying."); }
+  catch { return fail(500, "internal", "Master could not do that just now. Nothing was half done on purpose; read the task again before retrying."); }
 }
 
 async function route(req: ApiReq, sc: Scopes, store: ApiStore): Promise<ApiRes> {
@@ -314,7 +314,7 @@ async function route(req: ApiReq, sc: Scopes, store: ApiStore): Promise<ApiRes> 
     const no = allow("GET"); if (no) return no;
     return ok({ app: "PS", api: API_VERSION, version: store.version(), vault: store.state() === "ok" ? "open" : "locked", scopes: sc, inbox: { id: INBOX, name: INBOX_NAME }, endpoints: ENDPOINTS });
   }
-  if (store.state() !== "ok") return fail(423, "locked", "PS is open but signed out or locked, so it cannot read or change tasks. Ask the person to unlock PS, then try again.");
+  if (store.state() !== "ok") return fail(423, "locked", "Master is open but signed out or locked, so it cannot read or change tasks. Ask the person to unlock Master, then try again.");
 
   if (seg[1] === "crm") return handleCrmApi(method, seg.slice(2), req, sc, store);
   if (seg[1] === "reminders") return regularReminderRoute(method, seg, body, sc, store);
@@ -400,10 +400,10 @@ async function route(req: ApiReq, sc: Scopes, store: ApiStore): Promise<ApiRes> 
     const r = await store.startSentry();
     if (r.result === "engaged") return ok({ sentry: { started: true, phase: r.phase, note: SENTRY_NO_STOP } });
     if (r.result === "already") return ok({ sentry: { started: false, alreadyOn: true, phase: r.phase, note: SENTRY_NO_STOP } });
-    if (r.result === "blocked") return fail(409, "sentry_checks", `PS did not start Sentry mode. ${r.title}: ${r.lines.join(" ")} Ask the person to fix this (PS Settings, Sentry mode, or Security), or to start Sentry mode in PS themselves.`, { title: r.title, lines: r.lines });
+    if (r.result === "blocked") return fail(409, "sentry_checks", `Master did not start Sentry mode. ${r.title}: ${r.lines.join(" ")} Ask the person to fix this (Master Settings, Sentry mode, or Security), or to start Sentry mode in Master themselves.`, { title: r.title, lines: r.lines });
     if (r.result === "refused") return fail(409, "sentry_refused", r.note);
-    if (r.result === "notStarted") return fail(409, "sentry_refused", "PS did not start Sentry mode just now (Sleep mode may be up). Ask the person.");
-    return fail(503, "not_ready", r.result === "unavailable" ? "Sentry mode runs only in the PS app on a Mac." : "PS did not say whether Sentry mode started. Ask the person to look at the Mac before trying again.");
+    if (r.result === "notStarted") return fail(409, "sentry_refused", "Master did not start Sentry mode just now (Sleep mode may be up). Ask the person.");
+    return fail(503, "not_ready", r.result === "unavailable" ? "Sentry mode runs only in the Master app on a Mac." : "Master did not say whether Sentry mode started. Ask the person to look at the Mac before trying again.");
   }
 
   // GET and PATCH /v1/gym (V1.57): the gym reminder's times. Never a Yes: no field, path or method says Yes for the person.
@@ -443,7 +443,7 @@ async function route(req: ApiReq, sc: Scopes, store: ApiStore): Promise<ApiRes> 
     if ("autoReset" in b && typeof b.autoReset !== "boolean") return badField("autoReset", "autoReset must be true (your list resets by itself at autoResetAt) or false (only when you press Reset).");
     if ("autoResetAt" in b && !okResetAt(b.autoResetAt)) return badField("autoResetAt", "autoResetAt is a 24 hour time like 04:00, from 00:00 (midnight) to 23:59.");
     if ("dayEnds" in b && b.dayEnds !== "reset" && !okHm(b.dayEnds))
-      return badField("dayEnds", b.dayEnds === "week" ? "A time for each day is set in PS itself (Settings, Countdown text). Send \"reset\" or a time like 23:00." : "dayEnds is \"reset\" (the day ends at the reset time) or a 24 hour time like 23:00.");
+      return badField("dayEnds", b.dayEnds === "week" ? "A time for each day is set in Master itself (Settings, Countdown text). Send \"reset\" or a time like 23:00." : "dayEnds is \"reset\" (the day ends at the reset time) or a 24 hour time like 23:00.");
     const st = store.settings();
     const patch: Partial<Settings> = {};
     if (typeof b.invertSwipe === "boolean") patch.swipeInvert = b.invertSwipe;
@@ -463,7 +463,7 @@ async function route(req: ApiReq, sc: Scopes, store: ApiStore): Promise<ApiRes> 
     return islandMessage(body, sc, store);
   }
 
-  // GET and PUT /v1/focus (PS 1.74): the task the person is working on, the one the island shows (a click on a task in the
+  // GET and PUT /v1/focus (Master 1.74): the task the person is working on, the one the island shows (a click on a task in the
   // Tab list, settings.workingIds). Setting it is what that click does: the island shows it and its clock starts.
   if (seg[1] === "focus") {
     if (seg.length !== 2) return fail(404, "not_found", "The focus endpoints are GET /v1/focus and PUT /v1/focus.");
@@ -472,7 +472,7 @@ async function route(req: ApiReq, sc: Scopes, store: ApiStore): Promise<ApiRes> 
     return method === "GET" ? getFocus(sc, store) : putFocus(body, sc, store);
   }
 
-  // /v1/goals (PS 1.72): the goals timeline, kept in the encrypted settings record like everything else.
+  // /v1/goals (Master 1.72): the goals timeline, kept in the encrypted settings record like everything else.
   if (seg[1] === "goals") {
     if (seg.length > 3) return fail(404, "not_found", "The goals endpoints are /v1/goals and /v1/goals/{id}.");
     if (!sc.goals) return scopeOff("goals");
@@ -554,7 +554,7 @@ async function islandMessage(body: unknown, sc: Scopes, store: ApiStore): Promis
   const u = unknownField(body, [...AI_MSG_FIELDS]); if (u) return u;
   const r = checkAiMsg(body);
   if ("field" in r) return badField(r.field, r.message);
-  // PS 1.74: a task for the card's Mark done, kept only when that click may tick it. Otherwise the message is shown as
+  // Master 1.74: a task for the card's Mark done, kept only when that click may tick it. Otherwise the message is shown as
   // before, with no button, and the AI is told why (never an error: the message itself is fine).
   let noDone: string | null = null;
   const asSent = { ...r.msg };   // the same message sent again is found by what the AI sent, before any task is taken off
@@ -572,8 +572,8 @@ async function islandMessage(body: unknown, sc: Scopes, store: ApiStore): Promis
   const mode = aiNotesMode(st.aiNotes);
   // The person chose plain finished cards, or nothing: nothing is kept or shown, and the AI is told so (no error).
   if (mode !== "messages") return ok({ message: null, shown: false, note: mode === "plain"
-    ? "The person chose plain finished cards in PS, so messages are not shown. Nothing to fix; carry on."
-    : "The person switched AI pop ups off in PS. Nothing to fix; carry on." });
+    ? "The person chose plain finished cards in Master, so messages are not shown. Nothing to fix; carry on."
+    : "The person switched AI pop ups off in Master. Nothing to fix; carry on." });
   const again = sameAiMsg(st.aiMsgs, asSent, now) ?? sameAiMsg(st.aiMsgs, r.msg, now);
   if (again) {
     // Dismissed already: not on screen any more, so no button either (break-it 1.74). A reason for no button is kept.
@@ -672,7 +672,7 @@ function listTasks(q: Record<string, string>, sc: Scopes, store: ApiStore): ApiR
   return ok({ tasks: rows.slice(0, limit), count: rows.length, more: rows.length > limit });
 }
 
-// ---------- PS 1.83: repeats (core/repeat.ts) through the API ----------
+// ---------- Master 1.83: repeats (core/repeat.ts) through the API ----------
 // Jan, 7 Dec 2026: "tasks that repeat every month on a set day ... It should work in the app and through the local API (so a chat
 // can create one)". The rule is the one the Tab list's Repeat picker saves: {every, unit, from} (+ days for chosen weekdays), with
 // `due` the round it waits on. Through the API: repeat {"every": 1, "unit": "month"} and due = the first day (required, never
@@ -753,7 +753,7 @@ function checkNew(b: unknown, c: Ctx, at: string): NewTask | ApiRes {
   }
   const dest = destOf(b, c);
   if ("status" in dest) return dest;
-  // Checked before anything is added, so a batch is all or nothing (PS 1.83).
+  // Checked before anything is added, so a batch is all or nothing (Master 1.83).
   if (!dest.inbox && dest.key !== null && !sectionTakes(dest.key, moveKind({ type: kind, repeat: t.repeat ?? null })))
     return fail(409, "wrong_section", `${at}: "${secName(c, dest.key)}" does not take this kind of task. Priorities takes one-offs, Every day repeating tasks${repeatP1On() ? ", Priority 1 one-offs and repeating tasks" : ", Priority 1 one-offs"}, task groups any.`, { field: "section" });
   return { t, dest, warn };
@@ -793,7 +793,7 @@ async function addTasks(body: unknown, sc: Scopes, store: ApiStore): Promise<Api
       if ("status" in p) return made.length ? { ...p, body: { ...(p.body as object), added: made } } : p;
       place = p;
       if (t.p1 && (place.group || (t.type === "daily" && !canBeP1(t as Todo)))) delete t.p1;   // Priority 1 is a section of its own
-      // PS 1.83: a repeating task sent with p1 true goes to the end of Priority 1, wherever the section said.
+      // Master 1.83: a repeating task sent with p1 true goes to the end of Priority 1, wherever the section said.
       if (t.p1 && t.type === "daily") place = intoSection("p1", c.lists);
       if (t.p1) place.p1 = true;
     }
@@ -829,7 +829,7 @@ async function editTask(d: Doc<Todo>, body: unknown, sc: Scopes, store: ApiStore
   if ("due" in body && body.due !== null && (typeof body.due !== "string" || !okDay(body.due))) return badField("due", "due is a date like 2026-11-20, or null to clear.");
   if ("done" in body && typeof body.done !== "boolean") return badField("done", "done is true or false.");
   if ("p1" in body && typeof body.p1 !== "boolean") return badField("p1", "p1 is true or false.");
-  // PS 1.83: the kind, rule and date it ends up with (core/repeat.ts). repeat null makes it a one-off; a rule makes it repeat from
+  // Master 1.83: the kind, rule and date it ends up with (core/repeat.ts). repeat null makes it a one-off; a rule makes it repeat from
   // its first day (due, else the day it already has); due alone on a repeating task moves the rule to start on that day.
   const dueIn = "due" in body ? (body.due as string | null) || null : undefined;
   let nType: Todo["type"] = t.type, nRepeat: Repeat | null = t.repeat ?? null, nDue: string | null = t.due ?? null;
@@ -894,7 +894,7 @@ async function editTask(d: Doc<Todo>, body: unknown, sc: Scopes, store: ApiStore
       }
     }
   } else if (nType !== t.type && !inInbox(t) && !(t.group && c.known.has(t.group))) {
-    // PS 1.83: a new kind moves it where that kind lives (Priority 1 stays Priority 1 when it can).
+    // Master 1.83: a new kind moves it where that kind lives (Priority 1 stays Priority 1 when it can).
     if (!(p1After && canBeP1(next))) Object.assign(patch, intoSection(nType === "daily" ? "daily" : "prio", c.lists));
   }
   if ("p1" in body) {
@@ -938,7 +938,7 @@ async function reminder(d: Doc<Todo>, method: string, body: unknown, store: ApiS
     if (next === base) { full = true; return null; }
     return next;
   });
-  if (full) return fail(409, "too_many", "PS holds at most 60 reminders on tasks. Ask the person to clear some first.");
+  if (full) return fail(409, "too_many", "Master holds at most 60 reminders on tasks. Ask the person to clear some first.");
   return ok({ task: fresh(d.id, store, d, {}) });
 }
 const hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -1096,7 +1096,7 @@ async function dueReminders(method: string, body: unknown, scopes: Scopes, store
   return ok({ reminder: view(saved) });
 }
 
-// ---------- the goals timeline (PS 1.72) ----------
+// ---------- the goals timeline (Master 1.72) ----------
 /** A goal as the API shows it (the words the Timeline's editor uses: name, level, colour, From, To, notes, done). */
 export interface ApiGoal { id: string; title: string; level: Goal["level"]; levelName: string; color: string; from: string; to: string; notes: string | null; done: boolean; createdAt: string | null }
 const goalView = (g: Goal): ApiGoal => ({ id: g.id, title: g.title, level: g.level, levelName: levelName(g.level), color: g.color, from: g.start, to: g.end, notes: g.note ?? null, done: g.done === true, createdAt: g.createdAt ?? null });

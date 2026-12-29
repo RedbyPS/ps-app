@@ -42,7 +42,7 @@ export function currentMeetingPlan(s: Snapshot, now: number, device: "mac" | "ph
   const st = settingsData(s);
   const account = accountOf(s);
   const events = meetingEventsFor(s, device);
-  // PS 1.88 Lullaby: the meetings answered "okay to miss" drop out while the sleep is open (D3), and every reminder
+  // Master 1.88 Lullaby: the meetings answered "okay to miss" drop out while the sleep is open (D3), and every reminder
   // waits until the wake time (D4).
   const open = fitnessNow().prefs.sleepOpen;
   return reminderPlan(account, reminderEvents(events, st, now, skipNow(open, now)), st, device, now, autoOpen, !lowPower.asleep("alarms") && !lullQuiet(open, now));

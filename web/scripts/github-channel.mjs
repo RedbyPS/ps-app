@@ -1,10 +1,10 @@
 // The update channel on GitHub (V1.57, the developer, 13 Nov 2026: "Remove the IP address part so I can't see their IP address
-// when [PS] asks Cincee for updates"). PS V1.57 and newer ask the public PS repo on GitHub for updates, never cincee.com:
+// when [Master] asks Cincee for updates"). Master V1.57 and newer ask the public Master repo on GitHub for updates, never cincee.com:
 //   Mac    https://github.com/RedbyPS/ps/releases/latest/download/ps-update.json  and the two zips it names
 //   phone  https://github.com/RedbyPS/ps/releases/latest/download/gos-version.json and the APK it names
 //   web    https://raw.githubusercontent.com/RedbyPS/ps/channel/web-version.json   (the website's "New version" note)
 // GitHub shows the repo's owner download counts and visitor counts, no addresses.
-// PS V1.56 and older still ask cincee.com/client/ps/ and /client/gos/: scripts/postbuild.mjs keeps filling those.
+// Master V1.56 and older still ask cincee.com/client/ps/ and /client/gos/: scripts/postbuild.mjs keeps filling those.
 //
 //   node scripts/github-channel.mjs plan                what would go up (reads ps-release/, gos-release/, dist/)
 //   node scripts/github-channel.mjs publish [--dry-run] a GitHub release v<version> with exactly the files the notes
@@ -56,7 +56,7 @@ export function plan(root = process.cwd()) {
   if (!existsSync(noteFile)) throw new Error(`${noteFile} is missing: nothing to publish`);
   const outer = readJson(noteFile);
   const signed = JSON.parse(Buffer.from(String(outer.signed || ""), "base64").toString("utf8"));
-  if (signed.format !== 1 || !signed.web) throw new Error("ps-update.json is not a PS update note");
+  if (signed.format !== 1 || !signed.web) throw new Error("ps-update.json is not a Master update note");
   const assets = [{ from: noteFile, name: "ps-update.json" }];
   if (signed.app) assets.push(named(pub, signed.app.file, signed.app.size, signed.app.sha256, "Mac app"));
   assets.push(named(pub, signed.web.file, signed.web.size, signed.web.sha256, "Mac web files"));
@@ -93,14 +93,14 @@ export function plan(root = process.cwd()) {
   if (made && made.shared === false) throw new Error(`V${v.version} is a private release by ${made.by}: it never goes to the G Squad channel`);
   if (signed.channel !== undefined && signed.channel !== "gsquad") throw new Error(`the signed note is for the ${JSON.stringify(signed.channel)} channel, not the G Squad one`);
   const by = made && typeof made.by === "string" ? made.by : null;
-  return { tag: `v${v.version}`, title: `PS V${v.version}${keyword ? ` · ${keyword}` : ""}`, assets, web, phone, mac: signed.name || null, by };
+  return { tag: `v${v.version}`, title: `Master V${v.version}${keyword ? ` · ${keyword}` : ""}`, assets, web, phone, mac: signed.name || null, by };
 }
 
 /** The gh calls for a plan, in order. `run(args, input?)` runs gh (or prints it on a dry run) and returns its output. */
 export function publish(p, run, notes = "") {
   const dir = mkdtempSync(join(tmpdir(), "ps-gh-channel-"));
   try {
-    // Each file under the name PS asks for (GitHub keeps no folders).
+    // Each file under the name Master asks for (GitHub keeps no folders).
     const files = p.assets.map((a) => { const to = join(dir, a.name); copyFileSync(a.from, to); return to; });
     const notesFile = join(dir, "notes.txt"); writeFileSync(notesFile, notes);
     let exists = true;

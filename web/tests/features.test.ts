@@ -184,9 +184,9 @@ ok("the picker saves the person's switch with their settings, and the Mac keeps 
   const v = file("src/views/FromTheSquad.tsx");
   assert.ok(v.includes("taskMapActions.looks({ squadFeatures: { ...mine, [id]: on } })"));
   assert.ok(v.includes("SQUAD_WORDS.empty") && v.includes("SQUAD_WORDS.by(f)"));
-  const ps = file("src/ps.ts");
+  const ps = file("src/master.ts");
   assert.ok(ps.includes("o.squadFeatures = cleanSwitches(p.squadFeatures)"));
-  assert.ok(ps.includes("startFeatureSync(psPost)"));
+  assert.ok(ps.includes("startFeatureSync(masterPost)"));
   const sync = file("src/featuresync.ts");
   assert.ok(sync.includes(`post({ type: "features", on })`));
 });

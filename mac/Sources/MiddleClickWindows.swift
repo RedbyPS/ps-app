@@ -1,8 +1,8 @@
 import Cocoa
 
-// PS 1.90: vendored from the engine (~/Projects/middle-click 167969a, Sources/MiddleClickWindows.swift), in process.
-// Changes for PS (safety review, 14 Dec 2026): each window's owner pid is looked at FIRST, and 1Password or Signal
-// (PS's own Protected rules) are skipped before any other field of their windows (level, frame, on screen) is read;
+// Master 1.90: vendored from the engine (~/Projects/middle-click 167969a, Sources/MiddleClickWindows.swift), in process.
+// Changes for Master (safety review, 14 Dec 2026): each window's owner pid is looked at FIRST, and 1Password or Signal
+// (Master's own Protected rules) are skipped before any other field of their windows (level, frame, on screen) is read;
 // they stay unknown, so their clicks pass straight through. No scan runs while one of them is in front. Each known
 // browser window keeps its owner pid, for the delivery check (MiddleClickCore.mayDeliver).
 //
@@ -71,7 +71,7 @@ final class MiddleClickWindows {
   private let gate: MiddleClickGate
   /// The process lookups of a scan (Gate 2 round 4, finding 3: each one admitted by the gate on its own).
   private let identity: MiddleClickIdentity
-  /// Runs after the window list came back, before any lookup (the test pauses there; PS passes nothing).
+  /// Runs after the window list came back, before any lookup (the test pauses there; Master passes nothing).
   private let afterList: () -> Void
   /// The closed state this cache's gate shares (MiddleClickTap's gate uses the same one).
   var closedState: MiddleClickGate.Closed { gate.state }
@@ -187,7 +187,7 @@ final class MiddleClickWindows {
     var bundleID: String? = nil; var launched: Double? = nil
   }
 
-  /// PS's own Protected rules (Protected.swift): only the bundle id is read, never a name or a window. launched is asked
+  /// Master's own Protected rules (Protected.swift): only the bundle id is read, never a name or a window. launched is asked
   /// only for an app already identified as a browser (Gate 2 round 3, finding 6): never for 1Password, Signal or any
   /// other app (BuildRules: no timing of a protected process is read).
   static func appInfo(bundleID id: String?, launched: @autoclosure () -> Double? = nil) -> App {

@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.json.JSONObject
 import org.junit.Test
 
-/** V1.57: the phone asks the public PS repo's GitHub release for updates, never cincee.com. */
+/** V1.57: the phone asks the public Master repo's GitHub release for updates, never cincee.com. */
 class UpdateWhereTest {
     private val gh = "https://github.com/RedbyPS/ps/releases/latest/download/"
 

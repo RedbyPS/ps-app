@@ -6,7 +6,7 @@ import QuartzCore
 // scaled and faded by the compositor; the branches, sparks and glows that change shape every frame are one canvas layer that is
 // redrawn only while something moves. Things that move by themselves for as long as they show (spinners, the red ping, the
 // typing bead, the light running along a working branch, the dots circling) are Core Animation animations: the window server
-// plays them, so PS does no work for them and its display link stays stopped while the orb rests.
+// plays them, so Master does no work for them and its display link stays stopped while the orb rests.
 // No window here: tests/orbit-frames.swift builds this same layer tree with no window at all and draws it into pictures with
 // CALayer.render(in:), which ignores animations, so `still` gives those self moving parts a fixed moment instead.
 // The look is the approved prototype's (ps-handover-notes/orbit-prototype/dist/index.html): its colours, sizes, radii and shadows.

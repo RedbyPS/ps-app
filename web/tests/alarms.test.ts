@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/alarms.test.ts
-// V1.57 alarms at any time (src/core/remind.ts, the developer 13 Nov 2026: "PS can ring the phone like an alarm at any time I pick,
+// V1.57 alarms at any time (src/core/remind.ts, the developer 13 Nov 2026: "Master can ring the phone like an alarm at any time I pick,
 // like today's 07:44 gym ring"): the record, the rings the phone gets (times, days, zones, a Yes on either device),
 // the Mac's card window, the limits, and that the page, the phone and the Mac each take their part. FICTIONAL times only.
 import assert from "node:assert/strict";
@@ -124,8 +124,8 @@ ok("two devices: a merge keeps the alarm an alarm", () => {
 ok("every part takes its part: the phone rings them, the Mac shows the card, nobody gets them twice", () => {
   const gw = src("src/gymwatch.ts"), rw = src("src/remwatch.ts");
   assert.match(gw, /\.\.\.alarmRings\(remindRec\(s\)/, "the gym plan carries the rings to the phone");
-  assert.match(gw, /duePlan\(s, now\)\.rings/, "PS 1.73: and the Priority 1 alarms (core/duealerts.ts)");
-  assert.match(gw, /gymPlan\(p, now, tz, acked\), alarms(, account: s\.userId)? \}/, "both go in the plan's alarms (PS 1.89 taps189: with the plan's account)");
+  assert.match(gw, /duePlan\(s, now\)\.rings/, "Master 1.73: and the Priority 1 alarms (core/duealerts.ts)");
+  assert.match(gw, /gymPlan\(p, now, tz, acked\), alarms(, account: s\.userId)? \}/, "both go in the plan's alarms (Master 1.89 taps189: with the plan's account)");
   assert.match(rw, /PHONE && alarms\.size/, "the phone's reminder notifications leave them out");
   // The phone side (alarm rings, Acknowledge, missed) is checked by ps-gos GymClockTest.
 });

@@ -1,19 +1,19 @@
-// PS > Settings > AFK timer (the developer, 22 Oct 2026). Kept by the PS app on this Mac (Sources/Afk.swift):
+// Master > Settings > AFK timer (the developer, 22 Oct 2026). Kept by the Master app on this Mac (Sources/Afk.swift):
 // on or off, after how long with no input, a sound, apps where it never starts, and an optional
 // "don't count while a video is playing". 1Password and Signal are always exempt and never listed.
 // "Stay off during meetings" (V1.40, on unless switched off): no card while a calendar meeting is on
 // (src/core/afkmeet.ts for what counts, Sources/MeetingTime.swift on the Mac), and that time is not away.
 // Click only: every change is a click on a button or a choice in a list.
 import { useState } from "react";
-import { psPost, usePsSettings, type PsSettings } from "../ps";
+import { masterPost, useMasterSettings, type MasterSettings } from "../master";
 import { appName } from "../core/appname";
 
 type AfkPrefs = { on: boolean; threshold: number; sound: boolean; video: boolean; startPassive?: boolean; meetings?: boolean; exempt: { id: string; name: string }[] };
 const TIMES: [number, string][] = [[60, "1 min"], [120, "2 min"], [180, "3 min"], [300, "5 min"], [600, "10 min"], [900, "15 min"], [1800, "30 min"]];
-const set = (patch: Record<string, unknown>) => psPost({ type: "afk", ...patch });
+const set = (patch: Record<string, unknown>) => masterPost({ type: "afk", ...patch });
 
 export function AfkSettings() {
-  const st = usePsSettings() as (PsSettings & { afk?: AfkPrefs }) | null;
+  const st = useMasterSettings() as (MasterSettings & { afk?: AfkPrefs }) | null;
   const a = st?.afk;
   const [pick, setPick] = useState("");
   const exempt = a?.exempt ?? [];
@@ -74,7 +74,7 @@ export function AfkSettings() {
           </select>
           <button className="btn ghost sm" disabled={!pick} onClick={() => { set({ exempt: [...ids, pick] }); setPick(""); }}>Add</button>
           <button className="btn ghost sm" disabled={!a} onClick={() => set({ pick: true })}>Choose an app...</button>
-          <button className="btn quiet sm" onClick={() => psPost({ type: "psSettings:get" })}>Refresh list</button>
+          <button className="btn quiet sm" onClick={() => masterPost({ type: "psSettings:get" })}>Refresh list</button>
         </div>
       </div>
     </section>

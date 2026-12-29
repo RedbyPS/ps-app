@@ -36,7 +36,7 @@ const SNOOZE_QUICK = [5, 10, 15, 30, 60];
 const plusDay = (n: number) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toLocaleDateString("en-CA"); };
 const WHERE_LINE = remSoundWhere === "mac" ? "Cards pop up on this Mac and notifications on your phone, from the same list."
   : remSoundWhere === "phone" ? "Notifications on this phone and cards on your Mac, from the same list."
-  : "They pop up as cards in Vogel on your Mac and as notifications in Vogel on your phone.";
+  : "They pop up as cards in Master on your Mac and as notifications in Master on your phone.";
 
 const ALARM_LINE = `Your phone rings like an alarm at the time you pick, full screen, even in Do Not Disturb, for up to ${ALARM_RING_MIN} minutes. ${ALARM_LATER} rings again in 5. Your Mac shows a card too. ${ALARM_YES} on either one stops both.`;
 
@@ -121,7 +121,7 @@ export function RemindSettings() {
           Add alarm
         </button>
       </div>
-      {/* PS 1.73: the nag for every task due today and the Priority 1 alarm (core/duealerts.ts). */}
+      {/* Master 1.73: the nag for every task due today and the Priority 1 alarm (core/duealerts.ts). */}
       <DueSection rec={rec} red={red} ready={ready} open={open} setOpen={setOpen} change={change} />
       {/* V1.55: reminders on tasks (added from a task's right click menu or its edit), changed here too. */}
       <h4 className="rm-h">On your tasks</h4>
@@ -229,7 +229,7 @@ export function useTaskTitle(task: string | undefined): string | undefined {
 }
 
 /** The editor of one reminder (Settings, and the pop-up on a task: `taskTitle` set). `whenExtra`: more under When. */
-/** PS 1.73: the nag for tasks due today and the Priority 1 alarm use these editors with their own When (`due.when`), their words
+/** Master 1.73: the nag for tasks due today and the Priority 1 alarm use these editors with their own When (`due.when`), their words
  *  filled in from an example task (`due.fill`), and their own placeholder and note under the words. */
 export interface DueEd { when: ReactNode; fill: (r: Reminder) => string; placeholder: string; note: string }
 export function RemEditor({ r, red, set, ready, taskTitle, whenExtra, due }: { r: Reminder; red: boolean; set: (p: Partial<Reminder>) => void; ready: boolean; taskTitle?: string; whenExtra?: ReactNode; due?: DueEd }) {
@@ -571,10 +571,10 @@ export function RemTestCard() {
   );
 }
 
-// ---------- PS 1.73: tasks due today and the Priority 1 alarm ----------
+// ---------- Master 1.73: tasks due today and the Priority 1 alarm ----------
 // The developer, 21 Nov 2026. Every word here waits for the developer's yes (ps-handover-notes/p1-alarms-173.md lists them).
 const HOURS_QUICK = [1, 2, 3, 4, 6];
-const LEAD_QUICK = [15, 30, 50, 60, 120, 180];   // PS 1.90: 50 minutes, the 24 hour timer's suggestion (the developer, 14 Dec 2026)
+const LEAD_QUICK = [15, 30, 50, 60, 120, 180];   // Master 1.90: 50 minutes, the 24 hour timer's suggestion (the developer, 14 Dec 2026)
 const EXAMPLE_TASK = "Send the invoice";
 export const DUE_WORDS = {
   head: "Due today",
@@ -587,7 +587,7 @@ export const DUE_WORDS = {
   p1Title: "Priority 1 alarm",
   p1Sum: (lead: string) => `Rings ${lead} before a Priority 1 task is due: its 24 hours or your day end, whichever comes first`,
   p1When: (endHm: string) => `Every Priority 1 task that is not done rings: ${"before its 24 hours run out (from when it became Priority 1, shared with the squad or not) or before your day ends at "}${endHm}, whichever comes first. Your phone rings full screen like an alarm, your Mac shows a card that rings, and the iPhone web app sends a notification. Only typing the word stops it, then it stops on every device.`,
-  // PS 1.90 (the developer, 14 Dec 2026): the 24 hour timer.
+  // Master 1.90 (the developer, 14 Dec 2026): the 24 hour timer.
   p1Sum24: (lead: string) => `Rings once, ${lead} before a Priority 1 task's 24 hours run out`,
   p1When24: "Every Priority 1 task that is not done rings once, before its own 24 hours run out (from when it became Priority 1, shared with the squad or not). Its date and your day end are not used. Once its 24 hours are over it does not ring again. Your phone rings full screen like an alarm, your Mac shows a card that rings, and the iPhone web app sends a notification. Only typing the word stops it, then it stops on every device.",
   timing: "When it rings",
@@ -606,7 +606,7 @@ function DueSection({ rec, red, ready, open, setOpen, change }: {
   const cfg = dueCfgOf(rec, red);
   const endHm = s.status === "unlocked" ? dayView(s, Date.now()).endHm : "12:00";
   const set = (c: Parameters<typeof patchDue>[2]) => change((x) => patchDue(x, red, c, Date.now()));
-  // PS 1.90: the Priority 1 alarm's timing and the 24 hour timer's lead live in the synced settings (core/duealerts.ts p1TimingOf).
+  // Master 1.90: the Priority 1 alarm's timing and the 24 hour timer's lead live in the synced settings (core/duealerts.ts p1TimingOf).
   const st = s.status === "unlocked" ? settingsData(s) : null;
   const timing = p1TimingOf(st, red), lead = p1LeadOf(st, rec, red);
   const setTiming = (v: P1Timing) => { void saveSettings({ dueP1Timing: v }).catch(() => {}); };

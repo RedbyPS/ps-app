@@ -1,5 +1,5 @@
 import Foundation
-// Run: bash tests/screenrec-orb-test.sh. The recording orb and its panel (Sources/ScreenRecOrbCore.swift, PS 1.90). Pure values, a fake
+// Run: bash tests/screenrec-orb-test.sh. The recording orb and its panel (Sources/ScreenRecOrbCore.swift, Master 1.90). Pure values, a fake
 // recorder that FAILS the test if anything but pause, resume or stop is called, a fake capture and fake permissions that fail on any
 // start or request made from the orb. Nothing records, no permission is asked, no window opens, no sound plays.
 setvbuf(stdout, nil, _IOLBF, 0)

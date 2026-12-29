@@ -1,4 +1,4 @@
-// The timing of every island moment (PS 1.60, the developer 14 Nov 2026: "the island squeezes in a tiny bit, then bounces out
+// The timing of every island moment (Master 1.60, the developer 14 Nov 2026: "the island squeezes in a tiny bit, then bounces out
 // into the card", "when dismissed it shrinks back in"). Pure numbers: no windows, no sounds, no clock. Island.swift
 // plays the steps with SwiftUI springs, tests/island-motion-test.sh checks them. The reference is SetupIsland.swift:
 // a tiny squeeze before anything grows, a spring that overshoots, things stay attached to the island.
@@ -13,7 +13,7 @@ enum IslandMoment: String, CaseIterable {
   case updateDone     // an update finished installing
   case dbLoaded       // the database finished loading: a green tick
   case whatsNew       // the island says "What's new", then the panel comes out
-  case welcomeBack    // the island shrinks a little, then grows into the Welcome back panel (PS 1.60, WelcomeBackCore.swift)
+  case welcomeBack    // the island shrinks a little, then grows into the Welcome back panel (Master 1.60, WelcomeBackCore.swift)
   case workoutDone    // "Workout complete": a squeeze and a big pop before the summary grows out (WorkoutSummaryCore.swift)
   case faceID         // Done on Welcome back: the Face ID style tick, a soft pop
   case featureIntro   // a "Did you know?" intro (WhatsApp messages now supported): squeeze, bounce, a soft chime, the card hangs from the island

@@ -8,7 +8,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * PS 1.89 (gospush): how long a new client email takes from the server's signal to the notification, measured through
+ * Master 1.89 (gospush): how long a new client email takes from the server's signal to the notification, measured through
  * the link's real code (LiveCore, LiveSocket, VaultProbe, NoteLedger) against a fake Realtime server and a fake vault on
  * local sockets, on a model phone that sleeps, dozes, loses its network and loses its process (LiveSim.kt says what is
  * real and what is a model). The 1.88 link runs on the same model as the baseline (Live188.kt).
@@ -113,7 +113,7 @@ class LiveLatencyTest {
         val windows = DozePlan.deep(w.sim, w.phone, w.at(10_000), w.at(9 * HOUR))
         DozePlan.ambient(w.sim, w.at(10_000), w.at(9 * HOUR))
         w.mails(MIN, 9 * HOUR - MIN, 54)
-        // PS's own timed alarms (a meeting reminder, the gym) in the middle of deep Doze: on time.
+        // Master's own timed alarms (a meeting reminder, the gym) in the middle of deep Doze: on time.
         val late = ArrayList<Long>()
         for (h in listOf(2.2, 3.4, 5.1, 6.6)) w.phone.timedAlarm(w.at((h * HOUR).toLong())) { late.add(it) }
         w.run(9 * HOUR)
@@ -172,7 +172,7 @@ class LiveLatencyTest {
             w.sim.at(w.at(10_000)) { w.phone.screen(false) }
             for (i in 1..20) { val t = i * 4 * MIN; w.sim.at(w.at(t)) { w.phone.kill() }; w.sim.at(w.at(t + (w.sim.rnd.nextDouble() * 2_000).toLong())) { w.phone.newMail() } }
             w.run(82 * MIN)
-            val (_, p95, _) = row("07 The PS process is ended, an email within 2 s; battery exception", "1.89", w.phone)
+            val (_, p95, _) = row("07 The Master process is ended, an email within 2 s; battery exception", "1.89", w.phone)
             assertEquals(0, w.phone.lost()); assertTrue("p95 $p95", p95 < 6_000)
         }
         // Without it GrapheneOS refuses that restart; the exact alarm brings the service back six seconds later.
@@ -180,7 +180,7 @@ class LiveLatencyTest {
             w.phone.open()
             for (i in 1..20) { val t = i * 4 * MIN; w.sim.at(w.at(t)) { w.phone.kill() }; w.sim.at(w.at(t + (w.sim.rnd.nextDouble() * 2_000).toLong())) { w.phone.newMail() } }
             w.run(82 * MIN)
-            val (_, p95, _) = row("08 The PS process is ended, an email within 2 s; no exception (screen on)", "1.89", w.phone)
+            val (_, p95, _) = row("08 The Master process is ended, an email within 2 s; no exception (screen on)", "1.89", w.phone)
             assertEquals(0, w.phone.lost()); assertTrue("p95 $p95", p95 < 12_000)
             assertTrue(w.sim.log.any { it.contains("live service: trying again from an alarm in 6 s") })
         }
@@ -279,7 +279,7 @@ class LiveLatencyTest {
         w.phone.open(); w.phone.startJobs()
         w.mails(20_000, 4 * HOUR - 20 * MIN, 24)
         w.run(4 * HOUR)
-        val (p50, _, max) = row("22 Screen on for 4 h, PS closed", "1.88", w.phone)
+        val (p50, _, max) = row("22 Screen on for 4 h, Master closed", "1.88", w.phone)
         synchronized(logs) { logs["sim-1.88-screen-on-log.txt"] = w.sim.log.toList() }
         assertTrue("live while the token lasts: p50 $p50", p50 < 5_000)
         // After an hour the token is out, and the link is down until the next 15 minute check renews it.
@@ -293,7 +293,7 @@ class LiveLatencyTest {
         w.sim.at(w.at(2 * MIN)) { w.phone.kill() }
         w.mails(3 * MIN, 60 * MIN, 12, 60_000)
         w.run(80 * MIN)
-        val (_, p95, _) = row("23 The PS process is ended once, no exception (screen on)", "1.88", w.phone)
+        val (_, p95, _) = row("23 The Master process is ended once, no exception (screen on)", "1.88", w.phone)
         assertTrue(w.sim.log.any { it.contains("live service: foreground start denied") })
         assertTrue("only the 15 minute check is left: p95 $p95", p95 > 5 * MIN)
         assertEquals("the link never came back", 1, w.rt.accepted.get())
@@ -400,7 +400,7 @@ class LiveLatencyTest {
         assertTrue("page wakes ${w.phone.pageWakes - wakesBefore}", w.phone.pageWakes - wakesBefore <= 2)
     }
 
-    /** A Lullaby sleep is open: PS shows no card, so the link only looks every 30 minutes, and holds again after. */
+    /** A Lullaby sleep is open: Master shows no card, so the link only looks every 30 minutes, and holds again after. */
     @Test fun lullabySleepOnlyLooks() = World().use { w ->
         w.phone.exempt = true
         w.phone.open()

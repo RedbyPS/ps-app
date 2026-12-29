@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// PS 1.60 (item 26), Welcome back on the island. Pure rules, no window, no sound, no clock of its own:
+// Master 1.60 (item 26), Welcome back on the island. Pure rules, no window, no sound, no clock of its own:
 // tests/welcome-back-test.sh checks them while someone uses the Mac.
 //
 // After the Mac was left for more than 15 minutes (adjustable, with a switch, Settings), when the person unlocks it, it wakes,
@@ -56,7 +56,7 @@ struct AwayTracker: Equatable {
   private(set) var lastSample: Double?
 
   /// One look. `idle`: seconds since the last input. `locked`: the screen is locked (the keys that unlock it must not
-  /// count as time at the keys). A look after a gap (the Mac slept, or PS was stuck) is not trusted either: it is the
+  /// count as time at the keys). A look after a gap (the Mac slept, or Master was stuck) is not trusted either: it is the
   /// way back, and the trigger handler reads the tracker before the next look.
   mutating func sample(now: Double, idle: Double, locked: Bool) {
     defer { lastSample = now }
@@ -65,7 +65,7 @@ struct AwayTracker: Equatable {
     let t = now - max(0, idle)
     lastInput = max(lastInput ?? t, t)
   }
-  /// How long they were away at `now`. Unknown (PS just started): zero, never a welcome at launch.
+  /// How long they were away at `now`. Unknown (Master just started): zero, never a welcome at launch.
   func away(now: Double) -> Double { lastInput.map { max(0, now - $0) } ?? 0 }
   /// They are back: a new stretch starts (a second trigger straight after, like wake then unlock, is no longer away).
   mutating func returned(now: Double) { lastInput = now }
@@ -118,7 +118,7 @@ enum WelcomeBackCore {
     return i
   }
 
-  /// The whole rule. `sinceLastShown`: seconds since it last showed (nil: never since PS started).
+  /// The whole rule. `sinceLastShown`: seconds since it last showed (nil: never since Master started).
   static func decide(trigger: WelcomeTrigger, away: Double, input: WelcomeInput, featureOn: Bool, islandOn: Bool, block: WelcomeBlock, sinceLastShown: Double?) -> WelcomeDecision {
     if !featureOn || !islandOn { return .skip(.featureOff) }
     if !input.on { return .skip(.off) }

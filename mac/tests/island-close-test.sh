@@ -1,6 +1,6 @@
 #!/bin/bash
-# Unit tests for what the closed Dynamic Island shows (PS 1.74, Sources/IslandCloseCore.swift): only the task when closed,
-# the rest on hover. Pure values only: no window opens, no sound plays, PS is never started.
+# Unit tests for what the closed Dynamic Island shows (Master 1.74, Sources/IslandCloseCore.swift): only the task when closed,
+# the rest on hover. Pure values only: no window opens, no sound plays, Master is never started.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/clientwork.test.ts
-// The Clients workspace's scheduling rules (PS 1.73, core/clientwork.ts): which day it is by the day end (the developer's 12:00 GST, a
+// The Clients workspace's scheduling rules (Master 1.73, core/clientwork.ts): which day it is by the day end (the developer's 12:00 GST, a
 // midnight person, an evening day end, week mode, the countdown off), weekday repeats, one day tasks, do date against the
 // deadline, P1 landing, no duplicates, templates and the stage line. FICTIONAL data only.
 import assert from "node:assert/strict";

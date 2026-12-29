@@ -1,4 +1,4 @@
-// PS Remote screen relay Worker (PS 1.77, "From anywhere"). NOT deployed: the developer deploys it himself, on his yes
+// Master Remote screen relay Worker (Master 1.77, "From anywhere"). NOT deployed: the developer deploys it himself, on his yes
 // (~/Projects/ps-handover-notes/remote-anywhere-177.md lists the steps).
 //
 // Two small jobs, text only, never a picture:
@@ -10,8 +10,8 @@
 //     The socket hibernates while idle, so a second Mac waiting all day costs nothing.
 //
 // Who may use it: a request must carry the time and an HMAC-SHA256 of the time, method, path and body made with the relay
-// key (secret PS_RELAY_KEY, the same key typed once into PS on each Mac). The key itself never travels.
-// The screen picture never comes here: it goes through Cloudflare's TURN relay, sealed by PS (AES-256-GCM).
+// key (secret PS_RELAY_KEY, the same key typed once into Master on each Mac). The key itself never travels.
+// The screen picture never comes here: it goes through Cloudflare's TURN relay, sealed by Master (AES-256-GCM).
 //
 // Secrets (wrangler secret put, never in this file): TURN_KEY_ID, TURN_KEY_API_TOKEN, PS_RELAY_KEY.
 
@@ -33,7 +33,7 @@ async function sha256hex(buf) {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** The signature PS makes (ps-mac RemoteScreenRelayCore.swift RSRelayRules.requestSignature, the same two test vectors). */
+/** The signature Master makes (ps-mac RemoteScreenRelayCore.swift RSRelayRules.requestSignature, the same two test vectors). */
 export async function sign(key, time, method, path, body) {
   const msg = `ps-relay-v1\n${time}\n${method.toUpperCase()}\n${path}\n${await sha256hex(body)}`;
   const k = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);

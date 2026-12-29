@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/mailreply.test.ts
-// Reply from PS (src/core/mailreply.ts, V1.44) with FICTIONAL people and mail: placeholders, the subject, the bodies,
+// Reply from Master (src/core/mailreply.ts, V1.44) with FICTIONAL people and mail: placeholders, the subject, the bodies,
 // the email a card is for (Gmail and Instantly), the job handed to the Mac, the schedule times and wheel, saved
 // responses and signatures, and a FAKE Mac that plays the queue (Send with Undo, Schedule, Edit, Cancel). Nothing here
 // can send: there is no network and no Mac. The Mac's own half (threading headers, the queue, fake Gmail and
@@ -76,7 +76,7 @@ ok("Gmail card with no client: the company comes from the sender's own domain, n
   assert.equal(M.ctxFromGmail("m:r2", rep, undefined)!.company, "Northwind");
   assert.equal(M.ctxFromGmail("m:r3", { ...rep, from: "person9@mail.example" }, undefined)!.company, "");
 });
-ok("a card PS cannot answer gives nothing (no thread, no sender address)", () => {
+ok("a card Master cannot answer gives nothing (no thread, no sender address)", () => {
   assert.equal(M.ctxFromGmail("m:x", { ...rep, threadId: "" }, client), null);
   assert.equal(M.ctxFromGmail("m:x", { ...rep, from: "nobody" }, client), null);
 });
@@ -335,7 +335,7 @@ ok("quick replies: ticks change when edited; no ticks means General again", () =
 });
 
 // ---------- who sees it ----------
-ok("Settings: Reply from PS only for people whose PS shows client email cards, on a Mac", () => {
+ok("Settings: Reply from Master only for people whose Master shows client email cards, on a Mac", () => {
   const e = S.settingById("reply-from-ps")!;
   assert.ok(e);
   assert.equal(S.visibleTo(e, { red: false, where: "mac", mail: true }), true);

@@ -1,4 +1,4 @@
-// PS Fitness: Sleep (V1.40). The developer: "add how many hours sleep did you get last night ... I do want just the ability
+// Master Fitness: Sleep (V1.40). The developer: "add how many hours sleep did you get last night ... I do want just the ability
 // to log your sleep, so you can see someone slept eight hours a day, five days in a row, for example."
 // Pure rules here (tests/sleep.test.ts); the saving is in fitness/sleep-store.ts and the drawing in fitness/Sleep.tsx.
 // Built on ~/Projects/ps-handover-notes/research-sleep-science.md (V1.40 research):

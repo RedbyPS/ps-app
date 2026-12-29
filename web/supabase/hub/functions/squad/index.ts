@@ -8,25 +8,25 @@
 //
 // V1.42 squad directory (migration dir_001_directory.sql): See available squads, Ask to join, the admin's Approve
 // and Decline. Listing a squad needs the developer's one-time claim code (only its hash is on the hub, spent on use), so no
-// other PS can list one. An ask is signed with the asker's own new key; their name is sealed to the admin.
+// other Master can list one. An ask is signed with the asker's own new key; their name is sealed to the admin.
 //
-// V1.49 one squad, everyone in (migration auto_001_one_squad.sql): The G Squad exists by itself and every PS joins it
+// V1.49 one squad, everyone in (migration auto_001_one_squad.sql): The G Squad exists by itself and every Master joins it
 // by itself (auto_join), with no claim code, no Ask to join and no approval. The squad key is still made only on a
-// member's device: the first PS in makes it (auto_start); after that any PS in the squad that is running hands it to
-// people waiting (auto_waiting, auto_drop), sealed to their box key, as a re-key does. The developer is the admin: his PS sends
+// member's device: the first Master in makes it (auto_start); after that any Master in the squad that is running hands it to
+// people waiting (auto_waiting, auto_drop), sealed to their box key, as a re-key does. The developer is the admin: his Master sends
 // a token of his own vault session once (admin) and this function asks his vault project vault_role() with it; only
 // 'red' makes him admin. The token is used for that one question and never stored or logged. Make a new squad
-// (create) is refused now: PS has one squad.
+// (create) is refused now: Master has one squad.
 //
 // V1.55 never stuck (migration auto_002_never_stuck.sql): the hub heals The G Squad by itself when nobody who is in
-// holds the squad key (it starts over and the next PS makes a new key), room for 200 people, and a second device of
+// holds the squad key (it starts over and the next Master makes a new key), room for 200 people, and a second device of
 // the same person no longer throws out the first one.
 //
-// V1.57 invite only (migration invite_001_invite_only.sql, rules in gate.ts): a PS that joins by itself gets a WAITING
+// V1.57 invite only (migration invite_001_invite_only.sql, rules in gate.ts): a Master that joins by itself gets a WAITING
 // row (its Ask to join). Nobody hands a waiting row the squad key, and it can do nothing but wait, leave its name for
 // the admin, or give up. A one time invite (Add friend) lets someone straight in; otherwise the admin lets them in
 // (admit) or turns them away (turn_away). Everyone in before stays in. The old Ask to join and Approve are closed:
-// V1.49+ admin PS approved those by itself.
+// V1.49+ admin Master approved those by itself.
 // V1.81: signed explicit enrollment, read-only directory discovery and durable declines (invite_003).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { allowedWhileWaiting, leaveRoute, pulseCounts, waitingKey } from "./gate.ts";
@@ -39,13 +39,13 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "86400",
 };
-const WORKING_MS = 7 * 60_000;          // a beat every 3 minutes while PS runs; gone 7 minutes after the last one
-const SEEN_MS = 14 * 86_400_000;        // PS 1.64 members list: "Last seen" goes back 14 days
+const WORKING_MS = 7 * 60_000;          // a beat every 3 minutes while Master runs; gone 7 minutes after the last one
+const SEEN_MS = 14 * 86_400_000;        // Master 1.64 members list: "Last seen" goes back 14 days
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PUB = /^[A-Za-z0-9+/]{86}[A-Za-z0-9+/=]{2}$/;
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
-// The developer's vault project: the same owner signal PS uses for Numerology and PS Rules (vault_role() = 'red').
+// The developer's vault project: the same owner signal Master uses for Numerology and Master Rules (vault_role() = 'red').
 const RED_VAULT = "https://mxusokxekkecebwqgeru.supabase.co";
 const JWT = /^[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}$/;
 const ANON = /^(eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|sb_publishable_[A-Za-z0-9_-]{10,200})$/;
@@ -59,9 +59,9 @@ async function isRed(token: unknown, anon: unknown): Promise<boolean> {
   } catch { return false; }
 }
 
-/** PS 1.68: true only when this vault session is a PS account that owns its own vault (vault_role() 'owner' or 'red') on the
- *  developer's vault project AND its join id is the one PS makes from that account (core/squadauto.ts whoHash). Fails closed. */
-async function isPsAccount(token: unknown, anon: unknown, who: string): Promise<boolean> {
+/** Master 1.68: true only when this vault session is a Master account that owns its own vault (vault_role() 'owner' or 'red') on the
+ *  developer's vault project AND its join id is the one Master makes from that account (core/squadauto.ts whoHash). Fails closed. */
+async function isMasterAccount(token: unknown, anon: unknown, who: string): Promise<boolean> {
   if (typeof token !== "string" || token.length > 4000 || !JWT.test(token) || typeof anon !== "string" || !ANON.test(anon)) return false;
   try {
     const h = { "Content-Type": "application/json", apikey: anon, Authorization: `Bearer ${token}` };
@@ -116,7 +116,7 @@ async function pulse(m: Me) {
   const [n, hands, sq, asks] = await Promise.all([workingCount(m.squad_id),
     db.from("squad_handoffs").select("id", { count: "exact", head: true }).eq("to_member", m.id).eq("state", "open"), squadOf(m.squad_id),
     db.from("dir_requests").select("id", { count: "exact", head: true }).eq("squad_id", m.squad_id).eq("state", "open")]);
-  // k (V1.49): people waiting for the squad key, so a member's PS knows to hand it over (0 for anyone without it).
+  // k (V1.49): people waiting for the squad key, so a member's Master knows to hand it over (0 for anyone without it).
   // V1.57: admitted people only. w: people asking to join (the admin only).
   const admin = sq.created_by === m.id;
   const [kw, ask] = await Promise.all([
@@ -174,12 +174,12 @@ async function handle(body: Record<string, unknown>) {
 
   switch (act) {
     case "create":
-      // V1.49: PS has one squad, The G Squad, and everyone is in it. Nobody makes another one (older PS versions).
+      // V1.49: Master has one squad, The G Squad, and everyone is in it. Nobody makes another one (older Master versions).
       throw new Fail(403, "one squad");
     case "auto_join": {
       const who = typeof args.who === "string" && HEX64.test(args.who) ? args.who : null;
       // Legacy clients may resume their exact row. Only a signed explicit action can start enrollment.
-      const mode = args.request !== true ? "resume" : who && await isPsAccount(args.vault, args.anon, who) ? "account" : "request";
+      const mode = args.request !== true ? "resume" : who && await isMasterAccount(args.vault, args.anon, who) ? "account" : "request";
       return await dirRpc("auto_enroll", { p_sign_pub: args.sign, p_box_pub: args.box, p_who: who, p_mode: mode });
     }
     case "join": {
@@ -197,7 +197,7 @@ async function handle(body: Record<string, unknown>) {
       return { squads: await dirRpc("dir_list", {}), gs: config?.listed_squad ?? null };
     }
     case "ask": {
-      // V1.57: the old Ask to join is closed (the database refuses it too). Older PS: "not open to join right now".
+      // V1.57: the old Ask to join is closed (the database refuses it too). Older Master: "not open to join right now".
       throw new Fail(404, "unlisted");
     }
     case "ask_status": {
@@ -218,7 +218,7 @@ async function handle(body: Record<string, unknown>) {
   const m = me!;
   switch (act) {
     case "beat": {
-      // PS 1.64 members list (migration presence_001_seen.sql): presence_at marks the change for the others' change only
+      // Master 1.64 members list (migration presence_001_seen.sql): presence_at marks the change for the others' change only
       // pulls. st: the member's gym time sealed with the squad key ("" clears it); the hub never sees what is inside.
       const now = new Date().toISOString();
       const upd: Record<string, unknown> = { last_beat: now, presence_at: now, presence_off: false };
@@ -229,7 +229,7 @@ async function handle(body: Record<string, unknown>) {
       if (r.error) must(await db.from("squad_members").update({ last_beat: now }).eq("id", m.id));
       return await pulse(m);
     }
-    // PS 1.64: the member switched "working" off: the others' lists show no last beat and no gym time for them. last_beat
+    // Master 1.64: the member switched "working" off: the others' lists show no last beat and no gym time for them. last_beat
     // itself stays (auto_join reads it to keep a second device of the same person in), only presence_off hides it.
     case "away": {
       must(await db.from("squad_members").update({ presence_off: true, presence_ct: null, presence_gen: null, presence_at: new Date().toISOString() }).eq("id", m.id));
@@ -256,7 +256,7 @@ async function handle(body: Record<string, unknown>) {
         .or(`from_member.eq.${m.id},to_member.eq.${m.id}`).order("updated_at").limit(200);
       if (at("h")) hq = hq.gt("updated_at", at("h")!); else hq = hq.eq("state", "open");
       const myGen = Number.isInteger(args.gen) ? args.gen as number : 0;
-      // PS 1.64 members list: last beats (and the sealed gym time) that changed since `since.p`; the first time, everyone
+      // Master 1.64 members list: last beats (and the sealed gym time) that changed since `since.p`; the first time, everyone
       // seen in the last 14 days. Change only: a beat touches presence_at, never updated_at.
       let pq = db.from("squad_members").select("id, last_beat, presence_ct, presence_gen, presence_off").eq("squad_id", m.squad_id).eq("admitted", true).is("left_at", null).limit(300);
       pq = at("p") ? pq.gt("presence_at", at("p")!) : pq.gt("last_beat", new Date(Date.now() - SEEN_MS).toISOString()).eq("presence_off", false);
@@ -267,7 +267,7 @@ async function handle(body: Record<string, unknown>) {
         pq,
       ]);
       return { now, squad: sq, members: must(members), tasks: must(tasks), hands: must(hands), drops: must(drops), working: (must(working) as { id: string }[]).map((r) => r.id),
-        // No `seen` at all while the columns are missing (presence_001_seen.sql not applied yet): PS then shows "Online"
+        // No `seen` at all while the columns are missing (presence_001_seen.sql not applied yet): Master then shows "Online"
         // from `working` only, as it would with the hub before 1.64.
         ...(seen.error ? {} : { seen: (seen.data as { id: string; last_beat: string | null; presence_ct: string | null; presence_gen: number | null; presence_off: boolean }[])
           .map((r) => (r.presence_off ? { id: r.id, at: null, ct: null, gen: null } : { id: r.id, at: r.last_beat, ct: r.presence_ct, gen: r.presence_gen })) }) };
@@ -357,7 +357,7 @@ async function handle(body: Record<string, unknown>) {
       return { rows: must(await db.from("dir_requests").select("id, sign_pub, box_pub, admin_box, sealed, created_at").eq("squad_id", m.squad_id).eq("state", "open").order("created_at").limit(20)) };
     }
     case "approve": {
-      // V1.57: closed. V1.49 to V1.56 admin PS sent this by itself, with no button, for every old style Ask to join.
+      // V1.57: closed. V1.49 to V1.56 admin Master sent this by itself, with no button, for every old style Ask to join.
       throw new Fail(403, "admin");
     }
     case "rename": {
@@ -372,10 +372,10 @@ async function handle(body: Record<string, unknown>) {
     }
     // ---------- V1.49: one squad, everyone in ----------
     case "auto_key": {
-      // Waiting for the squad key: your drop once a member's PS sealed it to you, and whether the squad has no key at
+      // Waiting for the squad key: your drop once a member's Master sealed it to you, and whether the squad has no key at
       // all (then you make the first one with auto_start). A few dozen bytes.
       // V1.55 (auto_002_never_stuck.sql): first the heal, so a squad where nobody in holds the key starts over and this
-      // PS can make the new one. Only a drop for the key in use now: never an old one from before a re-key.
+      // Master can make the new one. Only a drop for the key in use now: never an old one from before a re-key.
       // V1.57: a waiting row (asked, not let in yet) just keeps waiting: no key, never "make the first one".
       if (!m.admitted) return waitingKey((await squadOf(m.squad_id)).gen);
       await db.rpc("auto_heal", { p_squad: m.squad_id });
@@ -397,7 +397,7 @@ async function handle(body: Record<string, unknown>) {
       return await dirRpc("auto_drop", { p_member: m.id, p_gen: int(args.gen, 1, 1e6), p_drops: drops });
     }
     case "admin": {
-      // The developer's PS only: the hub asks his vault project whether this session is his. Anything else: refused.
+      // The developer's Master only: the hub asks his vault project whether this session is his. Anything else: refused.
       if (!(await isRed(args.token, args.anon))) throw new Fail(403, "admin");
       return await dirRpc("auto_admin", { p_member: m.id });
     }
@@ -419,7 +419,7 @@ async function handle(body: Record<string, unknown>) {
         .eq("admitted", false).not("ask_ct", "is", null).order("joined_at").limit(20)) };
     }
     case "admit": case "turn_away": {
-      // Let in (members' PS then hand them the key as before), or no (the row goes, that join id cannot ask again).
+      // Let in (members' Master then hand them the key as before), or no (the row goes, that join id cannot ask again).
       const sq = await squadOf(m.squad_id);
       if (sq.created_by !== m.id) throw new Fail(403, "admin");
       return await dirRpc(act === "admit" ? "invite_admit" : "invite_turn_away", { p_admin: m.id, p_target: uuid(args.id) });

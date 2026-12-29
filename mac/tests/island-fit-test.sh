@@ -1,7 +1,7 @@
 #!/bin/bash
-# Unit tests for how tall the open Dynamic Island is (PS 1.88 islandfit, Sources/IslandFitCore.swift): sized to what it
+# Unit tests for how tall the open Dynamic Island is (Master 1.88 islandfit, Sources/IslandFitCore.swift): sized to what it
 # shows up to the room on the screen, then closed up, then scrolling with a soft fade. Pure values and the sources read
-# as text: no window opens, PS is never started, safe while someone uses the Mac.
+# as text: no window opens, Master is never started, safe while someone uses the Mac.
 # PLACE=/path/to/IslandPlace.swift runs it against another window size (the 1.87 tree's fails the window checks).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

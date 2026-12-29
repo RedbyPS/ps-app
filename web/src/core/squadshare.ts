@@ -22,7 +22,7 @@ export type ShareOpts = Partial<Record<SharePiece, boolean>>;
 export const SHARE_PIECES: { id: SharePiece; label: string; line: string; ready: boolean }[] = [
   { id: "tasks", label: "Tasks", line: "Only the tasks you mark Share with G Squad: title, priority, date and done.", ready: true },
   { id: "p1", label: "Priority 1 tasks", line: "Your Priority 1 tasks: title, date, done and the 24 hour clock. Hide any one from the squad.", ready: true },
-  { id: "working", label: "Working status", line: "Whether Vogel is running on your Mac or phone right now.", ready: true },
+  { id: "working", label: "Working status", line: "Whether Master is running on your Mac or phone right now.", ready: true },
   { id: "money", label: "Money", line: "What you made each month, for the leaderboard.", ready: true },
   { id: "screen", label: "Screen time", line: "Your daily total only, never which apps.", ready: true },
   { id: "fitness", label: "Fitness", line: "Gym days, personal bests, challenges, and your best and recent sets per exercise.", ready: true },
@@ -32,7 +32,7 @@ export const isPiece = (v: unknown): v is SharePiece => SHARE_PIECES.some((p) =>
 
 export function shareOn(opts: ShareOpts | null | undefined, piece: SharePiece): boolean {
   if (piece === "tasks") return opts?.tasks === true;   // V1.43: off unless switched on (never set = off)
-  if (piece === "p1") return opts?.p1 !== false;        // PS 1.63: on unless the person turned it off (the developer's friend asked for shared by default, opt out). One notice tells them.
+  if (piece === "p1") return opts?.p1 !== false;        // Master 1.63: on unless the person turned it off (the developer's friend asked for shared by default, opt out). One notice tells them.
   return !opts || opts[piece] !== false;
 }
 /** One task the squad may see (with the Tasks switch on): you marked it Share with G Squad, and not Not shared.

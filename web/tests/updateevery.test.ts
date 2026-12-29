@@ -47,7 +47,7 @@ ok("one synced setting, read by all three: the field, the row, the pill and the 
   const g = rd("../src/views/SettingsGroups.tsx");
   assert.ok(/"update-every": function UpdateEvery/.test(g) && /save\(\{ updateEvery: m \}\)/.test(g) && /GOS \? `\$\{e\.line\} With the app closed/.test(g), "the grey phone line only on the GrapheneOS phone");
   const rt = rd("../src/updateevery.ts");
-  assert.ok(/psPost\(\{ type: "update:every", min \}\)/.test(rt) && /gosPost\(\{ type: "update:every", min \}\)/.test(rt));
+  assert.ok(/masterPost\(\{ type: "update:every", min \}\)/.test(rt) && /gosPost\(\{ type: "update:every", min \}\)/.test(rt));
   assert.ok(/s\.status !== "unlocked"\) return;/.test(rt), "nothing is sent while locked");
   const pill = rd("../src/views/WebUpdateNote.tsx");
   assert.ok(/lookDelay\(fails, updateEvery\(\)\)/.test(pill) && /onUpdateEvery\(repace\)/.test(pill));

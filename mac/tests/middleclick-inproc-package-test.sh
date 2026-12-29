@@ -1,5 +1,5 @@
 #!/bin/bash
-# PS 1.90 packaging audit for the in process Force Touch middle click (source level; builds nothing, signs nothing,
+# Master 1.90 packaging audit for the in process Force Touch middle click (source level; builds nothing, signs nothing,
 # installs nothing). build.sh must no longer build, copy or sign the old helper app or read a middle click source
 # folder; Info.plist must carry the in process marker that Jan's watcher and the export checks read; signing keeps
 # its no --deep rule and its strict verify. With PS_APP=<path to a built PS.app> it also checks that app.
@@ -17,10 +17,10 @@ ok "build.sh runs no other build.sh for a helper"        '! grep -qE "build\.sh\
 ok "Info.plist: PSMiddleClickInProcess is true"          '[ "$(plutil -extract PSMiddleClickInProcess raw -o - "$HERE/Info.plist" 2>/dev/null)" = true ]'
 ok "build.sh copies that Info.plist into the app"        'grep -q "cp \"\$HERE/Info.plist\" \"\$APP/Contents/Info.plist\"" "$B"'
 ok "build.sh never deletes or rewrites the marker"       '! grep -q "PSMiddleClickInProcess" <(grep -E "PlistBuddy|plutil" "$B")'
-# Signing: PS itself is signed without --deep (both paths), then verified strictly and deeply.
+# Signing: Master itself is signed without --deep (both paths), then verified strictly and deeply.
 CODE="$(sed 's/#.*//' "$B")"   # the commands without their comments
-ok "PS signed without --deep (keychain path)"            'grep -E "codesign .*--identifier com.cincee.ps \"\\\$APP\"" <<<"$CODE" | grep -v -- "--deep" | grep -q -- "--keychain"'
-ok "PS signed without --deep (ad hoc path)"              'grep -E "codesign --force --sign - --identifier com.cincee.ps \"\\\$APP\"" <<<"$CODE" | grep -v -- "--deep" | grep -q .'
+ok "Master signed without --deep (keychain path)"            'grep -E "codesign .*--identifier com.cincee.ps \"\\\$APP\"" <<<"$CODE" | grep -v -- "--deep" | grep -q -- "--keychain"'
+ok "Master signed without --deep (ad hoc path)"              'grep -E "codesign --force --sign - --identifier com.cincee.ps \"\\\$APP\"" <<<"$CODE" | grep -v -- "--deep" | grep -q .'
 ok "no codesign --force --deep anywhere"                 '! grep -E "codesign[^#]*--force[^#]*--deep|codesign[^#]*--deep[^#]*--force" "$B" | grep -q .'
 ok "strict deep verify still runs"                       'grep -q "codesign --verify --strict --deep \"\$APP\"" "$B"'
 # The sources: no helper is launched, registered or asked for; the helper sources are gone.

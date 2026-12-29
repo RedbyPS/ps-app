@@ -1,12 +1,12 @@
 #!/bin/bash
-# Puts a PS release where PS looks for it (Sources/Updater.swift). Called by
+# Puts a Master release where Master looks for it (Sources/Updater.swift). Called by
 # web/scripts/release.sh; never run by a self test.
 #   publish.sh web <dist-ps>             a web-only update (the app is not touched)
 #   publish.sh app <dist-ps> <PS.app>    an app update (with its web files) plus a fresh PS.dmg
 # Writes: updates/PS-web-*.zip, updates/PS-app-*.zip, PS.dmg, then ps-update.json last (the
 # signed note, Ed25519, key in signing/update-ed25519.key). Each file goes in as .part then a rename,
 # so Drive never syncs half a file.
-# Where (27 Oct 2026, public PS):
+# Where (27 Oct 2026, public Master):
 #   default                  the developer's your sync folder (builds before the cincee.com
 #                            channel read only this; it moves them on to it)
 #   PS_RELEASE_OUT=<folder>  the public channel's staging folder (web/ps-release, which the
@@ -14,7 +14,7 @@
 #   PS_RELEASE_DRIVE=<folder> the same, kept for older tests
 # V1.58 (multiple developers): the note also says who made the release ("by", "shared": from dist-ps/ps-version.json,
 # which web/scripts/ps-version.mjs writes) and which channel it is for ("channel"): PS_UPDATE_CHANNEL, default
-# "gsquad" (today's channel, everyone's), or a person's profile name for their own private channel. PS refuses a note
+# "gsquad" (today's channel, everyone's), or a person's profile name for their own private channel. Master refuses a note
 # made for another channel. A private release is never signed for the G Squad channel. PS_UPDATE_KEY: another
 # signing key file (the G Squad release workflow's own key); default the developer's, as before. PS_FLAVOUR: which build made it
 # ("red", "gsquad", "jan"), written into the note when given.
@@ -33,7 +33,7 @@ CHANNEL="${PS_UPDATE_CHANNEL:-gsquad}"
 [[ "$CHANNEL" =~ ^[a-z][a-z0-9-]{0,30}$ ]] || { echo "publish.sh: PS_UPDATE_CHANNEL must be gsquad or a profile name"; exit 1; }
 
 if [ -z "${PS_RELEASE_DRIVE:-}" ] && [ ! -d "$MYDRIVE" ]; then
-  echo "PS updates: Google Drive is not mounted, skipping the Drive update (the release itself is fine)"; exit 0
+  echo "Master updates: Google Drive is not mounted, skipping the Drive update (the release itself is fine)"; exit 0
 fi
 [ -f "$KEY" ] || { echo "STOP: the signing key for this update is missing."; exit 1; }
 mkdir -p "$OUT/updates"
@@ -53,7 +53,7 @@ CHECK_PIN=1; PIN_KEY=""; PIN_CERT=""
 RESOURCES="$APP/Contents/Resources"
 if [ "$CHANNEL" = red ]; then
   PIN_KEY="$(pin UPDATE_PUBLIC_KEY)"
-  PIN_CERT="$(pin PS_CERT_ROOT_RED)"
+  PIN_CERT="$(pin MASTER_CERT_ROOT_RED)"
   if [ "$KIND" = app ]; then
     URL="$(node "$WEB/../scripts/own-channel.mjs" url "$WEB/../ps-layer/profile.json")"
     BUNDLED="$(node "$WEB/../scripts/own-channel.mjs" installed "$APP")"
@@ -66,7 +66,7 @@ if [ "$CHANNEL" = red ]; then
 elif [ "$CHANNEL" = gsquad ] && [ "$KIND" = app ] && [ -n "${PS_RELEASE_OUT:-}" ]; then
   node -e 'const p=require(process.argv[1]); if(p.name !== "gsquad" || p.channel?.kind !== "gsquad") process.exit(1)' "$(cd "$RESOURCES" && pwd)/profile.json"
   PIN_KEY="$(pin UPDATE_GSQUAD_PUBLIC_KEY)"
-  PIN_CERT="$(pin PS_CERT_ROOT_GSQUAD)"
+  PIN_CERT="$(pin MASTER_CERT_ROOT_GSQUAD)"
 elif [ "$KIND" = app ] && [ "$CHANNEL" != gsquad ]; then
   # A personal folder build carries its own public key and certificate. Match
   # them to the signer used today, including for builds made by a watcher.
@@ -107,9 +107,9 @@ WEBSHA="$("$TOOL" sha256 "$TMP/web.zip")"; WEBSIZE="$(stat -f %z "$TMP/web.zip")
 APPJSON="null"
 if [ "$KIND" = app ]; then
   [ -d "$APP" ] || { echo "publish.sh app needs the built PS.app"; exit 1; }
-  # 1.91 (Vogel): the update zip's root folder stays PS.app, whatever the app is called: the 1.90 and older updaters
-  # unzip it and take <zip>/PS.app (Updater.swift), and swap it into the folder they already run from. Only the
-  # DMG for a new Mac holds Vogel.app (release/dmg/make-dmg.sh). tests/release-names-test.sh checks both.
+  # The update zip's root folder keeps its first name, PS.app, whatever the app is called: every installed updater
+  # unzips it and takes <zip>/PS.app (Updater.swift), and swaps it into the folder it already runs from. Only the
+  # DMG for a new Mac holds Master.app (release/dmg/make-dmg.sh). tests/release-names-test.sh checks both.
   [ "$(basename "$APP")" = PS.app ] || { echo "STOP: publish.sh app needs the build folder PS.app (older updaters look for PS.app in the zip), not $(basename "$APP")"; exit 1; }
   codesign --verify --strict --deep "$APP"
   BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")"
@@ -137,7 +137,7 @@ node -e '
   // Older builds read only the keys they know, so they skip these.
   if (ver) p.name = "V" + ver;
   if (ver && kw) p.keyword = kw;
-  const lines = (notes || "").split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 9);   // PS 1.88: nine (UpdateCore.maxNotes); at six the Mac note lost the last three approved lines
+  const lines = (notes || "").split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 9);   // Master 1.88: nine (UpdateCore.maxNotes); at six the Mac note lost the last three approved lines
   if (lines.some((s) => /[\u2013\u2014<>]/.test(s))) { console.error("publish.sh: a long dash or HTML in the notes"); process.exit(1); }
   if (lines.length) p.notes = lines;
   // The approved notes of the earlier versions. Checked again here: a real version, plain lines, no long dash or HTML;
@@ -158,9 +158,9 @@ node -e '
 put "$TMP/web.zip" "$WEBNAME"
 if [ "$KIND" = app ]; then
   put "$TMP/app.zip" "$APPNAME"
-  # PS.dmg for a Mac that has no PS yet: PS, an Applications shortcut and a "Drag PS app to Applications"
+  # PS.dmg for a Mac that has no Master yet: Master, an Applications shortcut and a "Drag Master app to Applications"
   # picture (release/dmg/make-dmg.sh, only once the developer approved its words: release/dmg/approve.sh; until then
-  # the app alone, as before); double-clicking it there opens its Install screen. V1.49: the volume and the app in the image are called "PS app" (1.91: "Vogel"). The
+  # the app alone, as before); double-clicking it there opens its Install screen. The volume and the app in the image are called "Master". The
   # first-open steps for Gatekeeper live on the download page (web ps-download/).
   bash "$HERE/release/dmg/make-dmg.sh" "$APP" "$TMP/PS.dmg"
   put "$TMP/PS.dmg" "PS.dmg"
@@ -174,4 +174,4 @@ for f in "$OUT"/updates/PS-*.zip; do
   rel="updates/$(basename "$f")"
   if ! grep -qxF "$rel" <<<"$KEEP" && [ -z "$(find "$f" -mmin -1440)" ]; then rm -f "$f"; fi
 done
-echo "PS updates: $KIND release${VER:+ V$VER}${KW:+ $KW}${BY:+ by $BY} for the $CHANNEL channel in $OUT (web $BUILT$([ "$KIND" = app ] && echo ", app $BUILD"))"
+echo "Master updates: $KIND release${VER:+ V$VER}${KW:+ $KW}${BY:+ by $BY} for the $CHANNEL channel in $OUT (web $BUILT$([ "$KIND" = app ] && echo ", app $BUILD"))"

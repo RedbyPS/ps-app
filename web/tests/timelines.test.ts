@@ -1,7 +1,7 @@
 // Run: node --experimental-strip-types tests/timelines.test.ts
 // V1.43 Timelines (core/timelines.ts, the developer: "add the ability to add new timelines like a birthday or a special event,
 // like someone's wedding"): kinds, birthdays and anniversaries coming back every year with the age or the years,
-// the order (soonest first, or yours), old timelines with no kind, and the list the Mac hands over (ps.ts).
+// the order (soonest first, or yours), old timelines with no kind, and the list the Mac hands over (master.ts).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
@@ -186,7 +186,7 @@ ok("the kind, the time and the repeat come through; junk is dropped; at most 100
   assert.deepEqual(cleanTimelines("nope"), []);
 });
 ok("the Mac's main page saves the overlay's list through cleanTimelines (so the new fields are not stripped)", () => {
-  const ps = readFileSync(new URL("../src/ps.ts", import.meta.url), "utf8");
+  const ps = readFileSync(new URL("../src/master.ts", import.meta.url), "utf8");
   assert.match(ps, /m\.type === "timelines" && Array\.isArray\(m\.list\)\) \{[\s\S]{0,200}saveSettings\(\{ timelines: cleanTimelines\(m\.list\) \}\)/);
 });
 ok("no em or en dashes in the Timelines files", () => {

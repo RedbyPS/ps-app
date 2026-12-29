@@ -2,11 +2,11 @@ import CoreGraphics
 import CryptoKit
 import Foundation
 
-// Second Computer remote screen, the plain rules (PS 1.69: full control of the second Mac, like
+// Second Computer remote screen, the plain rules (Master 1.69: full control of the second Mac, like
 // TeamViewer, with the lowest delay possible). Values and bytes only, no window, no screen, no network, so tests/remote-screen-test.swift
 // checks every rule here without macOS asking anything.
 //
-// The link is direct, Mac to Mac on the same network or a Thunderbolt or USB-C cable (PS 1.77: or, when that cannot be made,
+// The link is direct, Mac to Mac on the same network or a Thunderbolt or USB-C cable (Master 1.77: or, when that cannot be made,
 // through a relay both Macs dial out to, which only ever passes on these sealed packets: RemoteScreenRelayCore.swift):
 //  - TCP (no delay) carries the handshake, then input, cursor, pings and commands, encrypted.
 //  - UDP carries the video, encrypted per packet, with a replay window. If UDP cannot get through, the video rides on TCP.
@@ -46,7 +46,7 @@ struct RSReader {
 
 enum RSName {
   /// Bonjour service type. The name never says whose Mac it is: it is a hash of the secondary's device id, which only a
-  /// paired primary knows (from the pairing), so the network sees a meaningless "ps-1a2b..." and nothing else.
+  /// paired primary knows (from the pairing), so the network sees a meaningless "master-1a2b..." and nothing else.
   static let type = "_psscreen._tcp"
   static func service(device: String) -> String {
     let h = SHA256.hash(data: Data("ps-screen-name-v1\n\(device)".utf8))
@@ -256,7 +256,7 @@ struct RSScreenInfo: Codable, Equatable {
 struct RSState: Codable, Equatable {
   /// Screen Recording and Accessibility allowed on the secondary.
   var screen: Bool, access: Bool
-  /// 1Password or Signal is in front on the secondary: its keys are not replayed (Protected.swift's rule), and PS says so
+  /// 1Password or Signal is in front on the secondary: its keys are not replayed (Protected.swift's rule), and Master says so
   /// without naming the app.
   var guarded: Bool
 }
@@ -576,9 +576,9 @@ enum RSFlags {
   static func clean(_ f: UInt64) -> UInt64 { f & mask }
 }
 
-// MARK: leaving the window with Esc (PS's rule: every PS screen closes on Esc)
+// MARK: leaving the window with Esc (Master's rule: every Master screen closes on Esc)
 
-/// On the remote screen a single Esc must reach the other Mac (dialogs, editors, full screen video there all need it), so PS's
+/// On the remote screen a single Esc must reach the other Mac (dialogs, editors, full screen video there all need it), so Master's
 /// own "close on Esc" is two Escs within `gap` seconds: the first goes to the other Mac as usual, the second closes the window
 /// here (or leaves full screen first).
 struct RSEscape {
@@ -615,7 +615,7 @@ enum RSHoldKeys {
 struct RSHold {
   enum State: Equatable { case idle, pending, showing, swallowUp, passUp }
   enum Mode: Equatable { case show, hide }
-  /// What the tap does with this event, and what PS does next.
+  /// What the tap does with this event, and what Master does next.
   struct Out: Equatable {
     enum Event: Equatable { case notMine, pass, swallow, repostHeldThenThis }
     var event: Event

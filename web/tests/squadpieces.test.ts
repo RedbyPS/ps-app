@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/squadpieces.test.ts
-// G Squad pieces (PS 1.65, core/squadpieces.ts + core/tablayout.ts optIn): the registry (which view each piece needs), that every piece
+// G Squad pieces (Master 1.65, core/squadpieces.ts + core/tablayout.ts optIn): the registry (which view each piece needs), that every piece
 // is a placeable Edit mode panel that is OFF the page by default, the open counter (one chat open for the window and every piece), the
 // conversation click rule, and the rows of the leaderboard, tasks done and who is working. Made up names and ids only.
 import assert from "node:assert/strict";

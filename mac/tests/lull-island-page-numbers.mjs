@@ -1,4 +1,4 @@
-// The page's own answers for tests/lull-island-test.swift (PS 1.88 Lullaby): runs web src/core/lullaby.ts (and
+// The page's own answers for tests/lull-island-test.swift (Master 1.88 Lullaby): runs web src/core/lullaby.ts (and
 // sleepmode.ts nextAt through it) on a fixed set of cases and prints them as JSON. Pure: no network, no files written.
 // Run by tests/lull-island-test.sh: node --experimental-strip-types tests/lull-island-page-numbers.mjs <web>/src/core/lullaby.ts
 import { pathToFileURL } from "node:url";

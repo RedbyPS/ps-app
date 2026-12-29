@@ -1,4 +1,4 @@
-// Second Computer: a file dropped on the floating Tab list (which holds no vault) is handed to the main PS window
+// Second Computer: a file dropped on the floating Tab list (which holds no vault) is handed to the main Master window
 // through IndexedDB, which both windows share (same origin, same data store). Only the key crosses the bridge.
 // The main window deletes the entry as soon as it has read it.
 const DB = "ps-second", STORE = "drops";

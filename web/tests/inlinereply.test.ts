@@ -128,7 +128,7 @@ await ok("the box: Cancel, Esc and Back keep the words; typing saves them; only 
   assert.match(box, /e\.key === "Escape"/); assert.match(box, /"gos-back"/);
   assert.match(box, /const type = \(v: string\) => \{ setText\(v\); setErr\(""\); drafts\.set\(cardId, v\); \}/);
   assert.doesNotMatch(box, /drafts\.clear/, "the box never throws a draft away");
-  assert.doesNotMatch(box, /replyInline|sendInline|reply:queue|psPost/, "the box itself cannot send");
+  assert.doesNotMatch(box, /replyInline|sendInline|reply:queue|masterPost/, "the box itself cannot send");
 });
 
 // ---------- never sends by itself ----------
@@ -209,7 +209,7 @@ await ok("records from other devices are checked; the Tab list's Send is checked
   assert.ok(I.cleanOut(I.failedOut("m:r1", "No thread", "web", NOW)), "a Not sent record reads back");
 });
 await ok("the main window: a reply from the Tab list is built there; the Mac takes a job only from the main window", () => {
-  const ps = src("src/ps.ts"), eng = src("src/replyengine.ts");
+  const ps = src("src/master.ts"), eng = src("src/replyengine.ts");
   assert.match(ps, /const r = cleanInlineSend\(patch\.replyInline\); if \(r\) void sendInlineOrSay\(r\.cardId, r\.text, r\.id, "mac"\)/);
   assert.match(eng, /await put\("rout", handed\(o, me\(\), Date\.now\(\)\), \{ id, ws: null \}\);\s*post\(\{ type: "reply:queue"/, "saved as handed before it goes to the queue");
   assert.match(eng, /const c = await freshServerCopy\(id\);/, "a fresh server read before a relay handover (closeout)");
@@ -245,7 +245,7 @@ await ok("Settings: 'Reply in the email panel' is on unless switched off, and sh
   const e = S.SETTINGS.find((x) => x.id === "reply-in-panel")!;
   assert.ok(e); assert.equal(e.name, "Reply in the email panel"); assert.equal(e.red, undefined); assert.equal(e.on, undefined); assert.equal(e.mail, undefined);
   assert.match(src("src/views/SettingsGroups.tsx"), /"reply-in-panel": function ReplyInPanel/);
-  assert.match(src("src/ps.ts"), /if \(typeof p\.replyInPanel === "boolean"\) o\.replyInPanel = p\.replyInPanel;/, "the Tab list can switch it");
+  assert.match(src("src/master.ts"), /if \(typeof p\.replyInPanel === "boolean"\) o\.replyInPanel = p\.replyInPanel;/, "the Tab list can switch it");
   assert.match(src("src/views/TaskMap.tsx"), /const inline = replyInPanelOn\(settingsData\(s\)\);/);
 });
 await ok("no em or en dashes in the new code", () => {

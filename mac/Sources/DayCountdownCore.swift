@@ -1,6 +1,6 @@
 import Foundation
 
-// The day countdown on the Mac (PS 1.70; the rules are web src/core/daycount.ts, the engine src/daycount.ts). Pure values only,
+// The day countdown on the Mac (Master 1.70; the rules are web src/core/daycount.ts, the engine src/daycount.ts). Pure values only,
 // so tests/daycount-test.sh checks them without a window:
 //  - DayIn: the island state's "day" part. The countdown in the island's task area, right of the task name, and the shown task's own
 //    Priority 1 timer on its left (Settings, Countdown text: Countdown on the island, Priority 1 timers).
@@ -48,12 +48,14 @@ struct DayCard: Equatable {
   var confirmsClose = false
   var closing = false
   var note: String?
+  /// Master: Yes has rules to check first. The card then never says the day is ending; the list opens on the rules (App.openEndDay).
+  var check = false
   /// A reminder's end of day (ms), so its words keep moving while it is up.
   var end: Double?
-  /// PS 1.91: the snooze length the page takes back (DaySnoozePick), and the card's id (its page session, one unlock of one owner, and which showing).
-  /// PS 1.91: both or neither; a page from before 1.91 sends neither, and the card keeps its fixed 15 more mins.
+  /// Master 1.91: the snooze length the page takes back (DaySnoozePick), and the card's id (its page session, one unlock of one owner, and which showing).
+  /// Master 1.91: both or neither; a page from before 1.91 sends neither, and the card keeps its fixed 15 more mins.
   var pick: DaySnoozePick?
-  var sid: String?   // PS 1.91
+  var sid: String?   // Master 1.91
 
   static func from(_ v: Any?) -> DayCard? {
     guard let d = v as? [String: Any], let k = Kind(rawValue: (d["kind"] as? String) ?? "") else { return nil }
@@ -69,6 +71,7 @@ struct DayCard: Equatable {
     c.ack = str(d["ack"], 30, DayCore.wAck)
     c.confirmsClose = k == .end && d["confirmsClose"] as? Bool == true
     c.closing = c.confirmsClose && d["closing"] as? Bool == true
+    c.check = c.confirmsClose && !c.closing && d["check"] as? Bool == true
     let note = str(d["note"], 200, "")
     c.note = c.confirmsClose && !note.isEmpty ? note : nil
     if let n = (d["end"] as? NSNumber)?.doubleValue, n.isFinite, n > 0 { c.end = n }
@@ -81,6 +84,11 @@ struct DayCard: Equatable {
 }
 
 enum DayCore {
+  /// Master: the right click menu's way to end the day (the same words as the page, web core/daycount.ts WORDS). At zero it is not early.
+  static let wEndEarly = "End my day early", wEndNow = "End my day"
+  static func endWords(_ d: DayIn?) -> String? { d?.end == nil ? nil : d!.zero ? wEndNow : wEndEarly }
+  /// May the list come up to end the day? Only with the vault open, and never over 1Password or Signal: there the card keeps its note.
+  static func mayOpenEnd(unlocked: Bool, protectedFront: Bool) -> Bool { unlocked && !protectedFront }
   static let feature = "day-countdown"
   static let wEnd = "End day now?", wYes = "Yes", wSnooze = "Give me 15 more mins", wAck = "Acknowledged", wMissed = "Missed"
   static func isHex(_ s: String) -> Bool { s.count == 7 && s.hasPrefix("#") && s.dropFirst().allSatisfy { $0.isHexDigit } }
@@ -106,7 +114,7 @@ enum DayCore {
 
   /// What goes back to the page (web src/island.ts, islandAction): ("dayEnd", "yes|<key>") or ("dayEnd", "snooze|<key>"), ("dayRem", key).
   static func answer(_ c: DayCard, _ act: String, mins: Int? = nil) -> (action: String, id: String)? {
-    if let a = DaySnoozeCore.answer(c, act, mins: mins) { return a }   // PS 1.91: a card with a snooze length
+    if let a = DaySnoozeCore.answer(c, act, mins: mins) { return a }   // Master 1.91: a card with a snooze length
     switch (c.kind, act) {
     case (.end, "yes"): return ("dayEnd", "yes|\(c.key)")
     case (.end, "snooze"), (.end, "esc"): return ("dayEnd", "snooze|\(c.key)")
@@ -125,7 +133,7 @@ enum DayCore {
   static let standInW: Double = 128, standInH: Double = 34, standInStays: Double = 0.85
 }
 
-// ---------- PS 1.91: how long "Give me 15 more mins" snoozes (the developer, 17 Dec 2026) ----------
+// ---------- Master 1.91: how long "Give me 15 more mins" snoozes (the developer, 17 Dec 2026) ----------
 // With the pointer on the snooze button, the wheel (or two fingers on a trackpad) changes it in 5 minute steps, from 15, and
 // VoiceOver's increment and decrement do too; a click snoozes for the length shown. Scrolling never snoozes. Escape stays 15.
 // No key is read for it (the card never has keyboard focus): the arrow keys stay the app in front's. The page checks the length

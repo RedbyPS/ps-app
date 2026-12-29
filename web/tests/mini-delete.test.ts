@@ -1,4 +1,4 @@
-// PS 1.73 (the developer, 21 Nov 2026): "when you have a mini task under a task and you delete the mini task, I don't want you to
+// Master 1.73 (the developer, 21 Nov 2026): "when you have a mini task under a task and you delete the mini task, I don't want you to
 // delete the whole task. I want you to delete just the mini task." Every way a mini task can be deleted takes ONLY that
 // mini task; the task, its other mini tasks, its priority, level, timers and Priority 1 clock stay. Undo puts back just
 // that mini task. Deleting the task on purpose still takes its mini tasks with it.
@@ -36,7 +36,7 @@ ok("Undo: restore puts back just that mini task, in its old place, once", () => 
   assert.deepEqual(applySubOp(back, { op: "restore", item: subs[1], index: 1 }, AT), subs, "a second Undo adds no copy");
 });
 ok("the Mac bridge: a mini task op from the Tab list is applied as a mini task op, never as a task delete", () => {
-  const ps = src("ps.ts");
+  const ps = src("master.ts");
   const subAt = ps.indexOf('"subOp" in m.patch'), rmAt = ps.indexOf('m.type === "remove" && typeof m.id === "string") void deleteTodo');
   assert.ok(subAt > 0 && rmAt > subAt, "the mini task branch comes first");
   assert.match(ps.slice(subAt, subAt + 400), /void subtaskOp\(m\.id, op\)/);
@@ -88,7 +88,7 @@ ok("deleting the task on purpose still takes its mini tasks with it, and its Und
   assert.match(del, /taskMapActions\.restore\(id, data\)/);
   assert.match(del, /void taskMapActions\.remove\(id\);/);
 });
-// ---------- PS 1.74: the Menu key, the bin, and the phone ----------
+// ---------- Master 1.74: the Menu key, the bin, and the phone ----------
 ok("1.74 keys: the Menu key and Shift+F10 open a menu, nothing else does", () => {
   assert.equal(isMenuKey({ key: "ContextMenu" }), true);
   assert.equal(isMenuKey({ key: "F10", shiftKey: true }), true);

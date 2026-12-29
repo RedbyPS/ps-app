@@ -1,7 +1,7 @@
-// Screen recordings in the Soundboard and on the client's page (PS 1.60, pull request 12c). The rules are in core/recordings.ts (tested),
+// Screen recordings in the Soundboard and on the client's page (Master 1.60, pull request 12c). The rules are in core/recordings.ts (tested),
 // the bridge in src/recstore.ts, the uploading, checking, deleting and playing in the Mac app (ScreenRecCloud.swift).
 // One list for every device: this Mac shows its own list, the phone and the website show the small details that sync through the
-// encrypted vault (never the media). Play: on the Mac it opens PS's own player; elsewhere it opens the cloud's own player when that cloud
+// encrypted vault (never the media). Play: on the Mac it opens Master's own player; elsewhere it opens the cloud's own player when that cloud
 // allows it without a server of ours, else it says "Play on your Mac".
 // Esc closes the delete question and the rename box (the newest first). Reduced motion: the progress bar does not animate.
 import { useEffect, useMemo, useState } from "react";

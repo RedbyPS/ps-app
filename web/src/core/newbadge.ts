@@ -83,9 +83,9 @@ export function dismissPatch(gone: Record<string, number>, id: string, t: Pick<T
   return { newGone: { ...pruneGone(gone, now), [id]: Math.floor(c / 1000) } };
 }
 
-/** The badge part of a "looks" patch from the Tab list, the phone or the website (ps.ts cleanLooks calls this):
+/** The badge part of a "looks" patch from the Tab list, the phone or the website (master.ts cleanLooks calls this):
  *  newBadges on or off, newBadgeMin kept to 5 to 240, and newGoneId (a badge clicked away) turned into the newGone
- *  record from the newest settings, so the PS main window applies it to its own copy. An unknown task is ignored. */
+ *  record from the newest settings, so the Master main window applies it to its own copy. An unknown task is ignored. */
 export function cleanNewLooks(p: Record<string, unknown>, cur: Partial<NewSettings> | null | undefined,
   taskCreated: (id: string) => string | null | undefined, now: number): Partial<NewSettings> {
   const o: Partial<NewSettings> = {};

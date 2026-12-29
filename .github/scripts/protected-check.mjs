@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The "protected files" check (PS V1.58). Pull requests merge by themselves once every check passes, so the checks
+// The "protected files" check (Master V1.58). Pull requests merge by themselves once every check passes, so the checks
 // and the release machinery must not be changeable by those same pull requests. A pull request that touches one of
 // the files below passes only when it comes from a branch of this repo whose name starts with the owner's prefix
 // ("red/"), and a ruleset lets only the developer push such branches. Everything else in core stays open to everyone.

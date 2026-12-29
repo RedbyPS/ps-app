@@ -1,4 +1,4 @@
-/* PS GOS touch polish, one file per area (each owned by its own session). */
+/* Master GOS touch polish, one file per area (each owned by its own session). */
 @import "./list.css";
 @import "./boards.css";
 @import "./panels.css";

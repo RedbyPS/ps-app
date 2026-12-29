@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/pagedots.test.ts
-// PS 1.60 phone fixes: the iPhone style page dots (core/pagedots.ts, views/ListPager.tsx, views/listpager.css).
+// Master 1.60 phone fixes: the iPhone style page dots (core/pagedots.ts, views/ListPager.tsx, views/listpager.css).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { LONG_MS, MIN_H, PLUS_GAP, SLIDE_PX, dotAt, move, press, release, tapTarget, type Geo } from "../src/core/pagedots.ts";

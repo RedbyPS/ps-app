@@ -26,9 +26,9 @@ final class AlarmOutputLease {
     let level: (Route) -> Level
     let setVolume: (Route, Float) -> Bool
     let setMute: (Route, Bool) -> Bool
-    /// PS 1.88 Lullaby: every output device (with its uid) PS may mute for a Lullaby sleep. Empty: none known.
+    /// Master 1.88 Lullaby: every output device (with its uid) Master may mute for a Lullaby sleep. Empty: none known.
     var outputs: () -> [Route] = { [] }
-    /// PS 1.88 Gate 2 finding 11: calls back (any queue) whenever the list of devices changes, until the returned
+    /// Master 1.88 Gate 2 finding 11: calls back (any queue) whenever the list of devices changes, until the returned
     /// cancel is called. Nil: this backend cannot watch.
     var watchOutputs: (@escaping () -> Void) -> (() -> Void)? = { _ in nil }
   }
@@ -43,7 +43,7 @@ final class AlarmOutputLease {
   // Accessed on queue only.
   private var applied: (token: UUID, route: Route, before: Level, expected: Level)?
   private var routeWatch: (token: UUID, timer: DispatchSourceTimer)?
-  /// PS 1.88 Lullaby: work waiting for the output to be free (main thread).
+  /// Master 1.88 Lullaby: work waiting for the output to be free (main thread).
   private var idleWaiters: [() -> Void] = []
 
   init(backend: Backend) { self.backend = backend }
@@ -95,7 +95,7 @@ final class AlarmOutputLease {
     current = nil
     setDesired(nil)
     queue.async { [self] in restore(token) }
-    // PS 1.88: Lullaby's mute or restore that waited for this sound runs after its restore, in order on the queue.
+    // Master 1.88: Lullaby's mute or restore that waited for this sound runs after its restore, in order on the queue.
     let waiting = idleWaiters
     idleWaiters = []
     for w in waiting { queue.async(execute: w) }
@@ -204,7 +204,7 @@ final class AlarmOutputLease {
     }
   }
 
-  // MARK: PS 1.88 Lullaby (LullSystem.swift, the rules in LullCore.swift)
+  // MARK: Master 1.88 Lullaby (LullSystem.swift, the rules in LullCore.swift)
   // Every output is muted while a Lullaby sleep is open and its own level from before is put back after. The reads and
   // writes run on this queue and only while no alarm or meeting sound holds the output (a wake alarm rings through the
   // mute: its own restore puts the mute back first, then Lullaby's restore runs, so the two never undo each other).
@@ -319,7 +319,7 @@ final class AlarmOutputLease {
       return write(route.id, kAudioDevicePropertyMute, &value)
     },
     outputs: {
-      // PS 1.88 Lullaby: every device with an output stream (never a private aggregate: macOS does not list those).
+      // Master 1.88 Lullaby: every device with an output stream (never a private aggregate: macOS does not list those).
       var a = address(kAudioHardwarePropertyDevices, scope: kAudioObjectPropertyScopeGlobal)
       var size: UInt32 = 0
       guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, &size) == noErr, size > 0 else { return [] }
@@ -333,7 +333,7 @@ final class AlarmOutputLease {
       }
     },
     watchOutputs: { changed in
-      // PS 1.88 Gate 2 finding 11: the device list, while a kept level waits for its output to come back.
+      // Master 1.88 Gate 2 finding 11: the device list, while a kept level waits for its output to come back.
       var a = address(kAudioHardwarePropertyDevices, scope: kAudioObjectPropertyScopeGlobal)
       let q = DispatchQueue(label: "ps.lull.outputs", qos: .utility)
       let block: AudioObjectPropertyListenerBlock = { _, _ in changed() }

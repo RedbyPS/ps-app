@@ -594,7 +594,7 @@ enum OrbitIslandCore {
   static func sourceName(_ raw: String) -> String {
     switch raw { case "claude": return "Claude Code"; case "codex": return "Codex"; case "orca": return "Orca"; default: return "CLI" }   // The developer: never "Terminal"
   }
-  static let listTitle = "Chats Vogel thinks you are working on", listEmpty = "No chats running right now."
+  static let listTitle = "Chats Master thinks you are working on", listEmpty = "No chats running right now."
   static func counts(_ chats: [Chat]) -> (working: Int, done: Int, need: Int) {
     (chats.filter { $0.state == .working }.count, chats.filter { $0.state == .done }.count, chats.filter { $0.state == .need }.count)
   }
@@ -705,7 +705,7 @@ enum OrbitIslandCore {
   private static func hiss(_ f0: Double, _ f1: Double, _ dur: Double, _ vol: Double, at: Double = 0) -> Tone { Tone(f: f0, to: f1, dur: dur, peak: vol, wave: 3, at: at) }
   private static let popTones = [tone(520, 1040, 0.12, 0.045), tone(1040, 1560, 0.1, 0.018, at: 0.035)]
   enum Sound: String, CaseIterable { case receive, absorb, press, drag, squeeze, swell, pop, open, close, click, list }
-  /// PS 1.89 (the developer): the island's only orb sound is the orb leaving it on a click or on the first run (the pop as it lets go).
+  /// Master 1.89 (the developer): the island's only orb sound is the orb leaving it on a click or on the first run (the pop as it lets go).
   /// Going in and a drag out are the orb view's sounds (OrbSfx.plays); everything else is silent.
   static func plays(_ s: Sound) -> Bool { s == .pop }
   static func tones(_ s: Sound) -> [Tone] {

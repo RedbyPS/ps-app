@@ -1,4 +1,4 @@
-/* PS GOS touch polish for the List pane: tasks, Priority 1 group, Every day, mini tasks, Urgent, New tasks, the Add task window.
+/* Master GOS touch polish for the List pane: tasks, Priority 1 group, Every day, mini tasks, Urgent, New tasks, the Add task window.
    Owned by one polish session (Urgent is styled in inbox.css, where its pane is); every rule is scoped to html.gos so the website and the Mac never see it.
    Sized for a Pixel 10a (412 x 915 CSS px): every control is a 44 px target (small looks get an invisible
    ring that reaches 44), titles read at 17 px, and only transform and opacity animate. */

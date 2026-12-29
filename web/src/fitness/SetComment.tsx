@@ -1,4 +1,4 @@
-// PS Fitness V1.59 (the developer: "after a set is done I can add a comment, like 'left knee felt off' or 'seat at 4'").
+// Master Fitness V1.59 (the developer: "after a set is done I can add a comment, like 'left knee felt off' or 'seat at 4'").
 // A small comment button on a done set, a short text box under the set, the comment shown under the set in the
 // gym and in History. The comment is a field of the set, so it is saved, synced and sealed with the workout
 // (core/fitness.ts setComment). Esc and the phone's Back close the box and keep what was typed.

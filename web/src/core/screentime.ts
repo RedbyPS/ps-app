@@ -1,4 +1,4 @@
-// Screen time, one record per local day per device: the Mac (PS, bundle ids) and the phone (PS GOS,
+// Screen time, one record per local day per device: the Mac (Master, bundle ids) and the phone (Master GOS,
 // "gos:" + Android package names). Pure helpers so saving, the selectors and the one time split of
 // the days both devices wrote into one record can be tested without a vault.
 import type { Doc, ScreenTimeApp, ScreenTimeDay, ScreenTimeDevice } from "./model";
@@ -40,7 +40,7 @@ export function mergeApps(old: ScreenTimeApp[], incoming: ScreenTimeApp[], devic
 
 /**
  * The app list to save for a day, or null if nothing changed. A count from the phone's usage events
- * (`exact`, PS GOS V1.31) replaces, once, a count of the same day made the old way: the old way
+ * (`exact`, Master GOS V1.31) replaces, once, a count of the same day made the old way: the old way
  * could hold too much (yesterday's evening) and "keep the larger" would have kept that all day.
  * After that the larger count per app wins again, as before.
  */
@@ -88,13 +88,13 @@ export function planSplit(docs: Doc<ScreenTimeDay>[], device: ScreenTimeDevice, 
   return [...[...phoneWrites.values()].filter((w) => w.data.apps.length), ...out];
 }
 
-// ---- What the Mac's screen time pop-up says (public PS, 7 Nov 2026) ----
-// A friend's PS showed "under 1m", 0m and an empty week: screen time was off on that Mac (ps-mac ScreenTime.swift; until
-// V1.40 it was off until someone switched it on) and nothing said so. `on` is PS's switch as PS last reported it
-// (psSettings.screenTime): undefined while not known (the website, or a PS too old to say).
+// ---- What the Mac's screen time pop-up says (public Master, 7 Nov 2026) ----
+// A friend's Master showed "under 1m", 0m and an empty week: screen time was off on that Mac (ps-mac ScreenTime.swift; until
+// V1.40 it was off until someone switched it on) and nothing said so. `on` is Master's switch as Master last reported it
+// (psSettings.screenTime): undefined while not known (the website, or a Master too old to say).
 
 /** Screen time is known to be off on this Mac: the pop-up shows the off note with Turn on, the button reads Off. */
-export const macStOff = (isPsMac: boolean, on: boolean | undefined) => isPsMac && on === false;
+export const macStOff = (isMasterMac: boolean, on: boolean | undefined) => isMasterMac && on === false;
 /** The top bar button: today's total, Off when it is off and nothing was counted, else 0m. */
 export const macStChip = (secs: number, off: boolean, fmt: (s: number) => string) => secs ? fmt(secs) : off ? "Off" : "0m";
 /** The off note, above the Turn on button. */

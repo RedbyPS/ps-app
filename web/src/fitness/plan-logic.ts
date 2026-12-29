@@ -1,4 +1,4 @@
-// PS Fitness, the Program screen's pure helpers (no React, no vault), tested in tests/fitness-plan.test.ts:
+// Master Fitness, the Program screen's pure helpers (no React, no vault), tested in tests/fitness-plan.test.ts:
 // moving days and exercises, changing the set count while keeping each set's reps, "same for all",
 // the plain words on an exercise card, the beginner hints, the weeks the developer can export and the import checks.
 import { clampRest, fmtClock, fmtKg, uidF, type FitDay, type FitKind, type FitPlanEx, type FitPrefs, type FitProgram, type FitTarget, type FitWorkout } from "../core/fitness.ts";
@@ -143,7 +143,7 @@ export function weekList(workouts: Dated[]): WeekPick[] {
   }
   return [...m.values()].sort((a, b) => b.last.localeCompare(a.last));
 }
-export const csvName = (week: number) => `PS week ${week}.csv`;
+export const csvName = (week: number) => `Master week ${week}.csv`;
 /** What a row of the trainer's layout is, so the preview can draw it like the sheet. */
 export function rowKind(r: string[]): "day" | "head" | "gap" | "ex" {
   if (r.every((c) => !c)) return "gap";

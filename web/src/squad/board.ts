@@ -1,4 +1,4 @@
-// G Squad Leaderboard and Screen time (V1.40), on PS's main page on the Mac (the page
+// G Squad Leaderboard and Screen time (V1.40), on Master's main page on the Mac (the page
 // that holds the vault). The Tab list gets only the finished view (view.board, core/squadboard.ts buildBoard) and
 // sends its buttons back as a `boardOp`. The rules (revenue or profit, ranking or exact) are BOARD_RULES in
 // core/squadboard.ts.
@@ -26,7 +26,7 @@ import { HubError } from "./hub";
 import { boardApi, takeBoardRows } from "./boardhub";
 import { onSquad, patchSquadView, squadMemberIds, squadOpen, squadRecNow, squadView } from "./engine";
 import { cleanPastDoc, openPast, planPastSync, type PastDoc, type PastMonth } from "../core/squadpast";
-import { lpClear, lpInterval } from "../core/lowpower.ts";   // PS 1.65 Low power mode: these timers stop while asleep
+import { lpClear, lpInterval } from "../core/lowpower.ts";   // Master 1.65 Low power mode: these timers stop while asleep
 
 const PUSH_MS = 20_000, SCREEN_EVERY_MS = 15 * 60_000, PULL_MS = 60_000, ROLL_MS = 60 * 60_000;
 
@@ -38,7 +38,7 @@ let have: Map<string, string> | null = null;
 let loaded = false, pulling = false, pushing = false;
 let pushTimer: number | undefined, pullTimer: number | undefined;
 let lastScreenPut = 0, pushAll = false;
-// PS 1.64 Past boards: the months as opened, the change only cursor, and (the owner's PS) what was last published.
+// Master 1.64 Past boards: the months as opened, the change only cursor, and (the owner's Master) what was last published.
 let past = new Map<string, PastMonth>();
 let pastSince: string | null = null, pastPulling = false, pastPushing = false;
 const PAST_SENT = "ps.sqPastSent";   // this device: the signature of the vault's months last published (owner only)
@@ -107,11 +107,11 @@ function setOpen(on: boolean) {
   lpClear(pullTimer); pullTimer = undefined;
   if (!on) return;
   void pull();
-  void pullPast();   // PS 1.64: once per opening (they rarely change): nothing new is a few dozen bytes
+  void pullPast();   // Master 1.64: once per opening (they rarely change): nothing new is a few dozen bytes
   pullTimer = lpInterval("squad-board", () => void pull(), PULL_MS);
 }
 
-// ---------- PS 1.64 Past boards (core/squadpast.ts) ----------
+// ---------- Master 1.64 Past boards (core/squadpast.ts) ----------
 async function pullPast() {
   if (!rec || !api || pastPulling || !navigator.onLine) return;
   pastPulling = true;
@@ -140,7 +140,7 @@ function pastDocs(): PastDoc[] {
   return [...by.values()].map((x) => x.d);
 }
 const pastSig = (list: PastDoc[]) => JSON.stringify([rec?.squadId, rec ? currentKey(rec).gen : 0, [...list].sort((a, b) => a.month.localeCompare(b.month))]);
-/** The owner's PS only: what changed in the vault's months goes to the hub (sealed, by fingerprint). Nothing at all
+/** The owner's Master only: what changed in the vault's months goes to the hub (sealed, by fingerprint). Nothing at all
  *  while there are no records, or when this device already published this exact set under this key. */
 async function pushPast() {
   if (!rec || !api || pastPushing || !navigator.onLine || !squadView().creator) return;
@@ -164,7 +164,7 @@ async function pushPast() {
 }
 
 // ---------- the view (the month to add comes ready made in it: board.due) ----------
-// Month history (PS 1.65, core/monthhist.ts): a private copy of your earnings and the boards you saw, in your own vault only.
+// Month history (Master 1.65, core/monthhist.ts): a private copy of your earnings and the boards you saw, in your own vault only.
 let monthBusy = false;
 async function saveMonths(members: { id: string; me: boolean }[]) {
   const s = vaultStore.get();
@@ -208,7 +208,7 @@ export async function runBoardOp(raw: unknown): Promise<void> {
   schedulePush(false, 3_000);
 }
 
-// ---------- start (PS's main page on the Mac only) ----------
+// ---------- start (Master's main page on the Mac only) ----------
 let started = false;
 export function startSquadBoard() {
   if (started) return;
@@ -230,7 +230,7 @@ export function startSquadBoard() {
       else if (d.kind === "screentime") b += `${d.id}:${d.updatedAt};`;
       else if (d.kind === "sqpast") c0 += `${d.id}:${d.updatedAt};`;
     }
-    if (c0 !== sigPast) { sigPast = c0; if (c0) void pushPast(); }   // PS 1.64: the owner's Past boards changed in the vault
+    if (c0 !== sigPast) { sigPast = c0; if (c0) void pushPast(); }   // Master 1.64: the owner's Past boards changed in the vault
     // Only the settings that change a card (what you share, the months you added).
     const st = settingsData(s);
     const c = JSON.stringify([st.squadShare ?? null, st.squadMoney ?? null]);

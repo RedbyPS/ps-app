@@ -1,27 +1,27 @@
 // The Mac's half of "sign in by scanning the Mac" (V1.55, src/core/phonepair.ts), inside Settings, Link your iPhone, and
 // Edit mode's Link your phone card. While the code is on screen, the Mac keeps one open offer at a time (a new one every
-// minute), watches it, and when a phone claims it shows the six digit code with Allow and Not my phone: a PS panel,
+// minute), watches it, and when a phone claims it shows the six digit code with Allow and Not my phone: a Master panel,
 // never a pop-up that blocks anything. Allow seals this Mac's sign in to that phone (core/vault.ts sealLinkFor). Below
 // it, the phones signed in this way, each with Remove.
-// V1.57 (phone-link-fast): the engine is core/pairengine.ts. In PS's Tab list (no keys there) the main window runs it
+// V1.57 (phone-link-fast): the engine is core/pairengine.ts. In Master's Tab list (no keys there) the main window runs it
 // and the Tab list shows the mirror (core/pairmac.ts); before, the Tab list quietly showed a code with no sign in in it.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { listPhones, removePhone, type LinkedPhone } from "../core/vault";
 import { PAIR_PING_MS, PairEngine } from "../core/pairengine";
 import { pairMirror, vaultPairDeps } from "../core/pairmac";
-import { PS, psInOverlay, psPost } from "../ps";
+import { MASTER_MAC, masterInOverlay, masterPost } from "../master";
 import { sfx } from "../ui/sfx";
 
 export type { PairPhase as Phase } from "../core/pairengine";
 
 /** The offer to put in the QR ("" when there is none) and the panel's state. Only while `on`. */
 export function usePhonePairing(on: boolean) {
-  const viaMain = PS && psInOverlay();
+  const viaMain = MASTER_MAC && masterInOverlay();
   const local = useMemo(() => (viaMain ? null : new PairEngine(vaultPairDeps(() => sfx.click()))), [viaMain]);
   const store = local ?? pairMirror;
   const view = useSyncExternalStore(useCallback((f: () => void) => store.subscribe(f), [store]), () => store.get());
   const who = useRef(Math.random().toString(36).slice(2, 12).padEnd(8, "0"));
-  const ask = useCallback((op: string) => psPost({ type: "looks", patch: { pairOp: { op, who: who.current } } }), []);
+  const ask = useCallback((op: string) => masterPost({ type: "looks", patch: { pairOp: { op, who: who.current } } }), []);
 
   useEffect(() => {
     if (!on) return;
@@ -48,7 +48,7 @@ export function PairPanel({ p }: { p: ReturnType<typeof usePhonePairing> }) {
       {ph.k === "confirm" ? (<>
         <b>A phone scanned your code</b>
         <span className="li-pair-code" aria-label={`Code ${ph.code}`}>{ph.code}</span>
-        <span>Does your phone show this same code? Allow signs it in to your Vogel, with no typing. Only press Allow for your own phone.</span>
+        <span>Does your phone show this same code? Allow signs it in to your Master, with no typing. Only press Allow for your own phone.</span>
         <div className="li-pair-btns">
           <button type="button" className="gs-go" onClick={() => void p.allow()}>Allow</button>
           <button type="button" className="gs-ghost" onClick={p.deny}>Not my phone</button>

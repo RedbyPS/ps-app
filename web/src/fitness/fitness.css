@@ -1,4 +1,4 @@
-/* PS Fitness: the three looks (the developer: "a different style to what the actual PS app right now is ... a nice big
+/* Master Fitness: the three looks (the developer: "a different style to what the actual Master app right now is ... a nice big
    screen, very readable"). Every Fitness screen draws with these tokens only, so a switch in Fitness
    settings changes everything at once. The look is a data attribute on the Fitness root
    (.fit[data-fit-style]); nothing outside Fitness changes. Only transform and opacity animate.
@@ -99,7 +99,7 @@
   .fit, .fit * { animation-duration: .01s !important; transition-duration: .01s !important; }
 }
 
-/* The Tab list's Fitness button (FitnessButton.tsx): sits with Dimension X in the bottom left row. Gold, not PS pink. */
+/* The Tab list's Fitness button (FitnessButton.tsx): sits with Dimension X in the bottom left row. Gold, not Master pink. */
 .fit-tab-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: calc(7px * var(--k-dn, 1)); height: 38px; padding: 0 calc(14px * var(--k-dn, 1)) 0 calc(11px * var(--k-dn, 1)); border-radius: 999px; cursor: pointer;
   font: 650 calc(13px * var(--k-fs, 1))/1 var(--k-font, "Inter Variable", Inter, system-ui, sans-serif); color: var(--k-warn-t, #FFE7A3); background: color-mix(in srgb, var(--k-warn, #F5C542) 12%, transparent); border: 1px solid color-mix(in srgb, var(--k-warn, #F5C542) 42%, transparent);
   transition: background .2s ease, border-color .2s ease, transform .2s cubic-bezier(.34, 1.56, .64, 1); }
@@ -108,7 +108,7 @@
 .tm-light-on .fit-tab-btn { color: #6B4D00; background: rgba(201, 151, 28, .14); border-color: rgba(150, 108, 8, .5); }
 .tm-light-on .fit-tab-btn:hover, .tm-light-on .fit-tab-btn.on { background: rgba(201, 151, 28, .24); border-color: #96700A; }
 .fit-tab-btn:active { transform: scale(.94); }
-/* PS on the Mac (V1.24, the developer: "cramped"): the row is wider than its 300px column, so centring it squeezed Fitness
+/* Master on the Mac (V1.24, the developer: "cramped"): the row is wider than its 300px column, so centring it squeezed Fitness
    (its word spilled out of the pill) and pushed the mail button off the left edge. The row now starts at the
    column's edge, nothing in it shrinks, and Fitness sits a little further right. Where the screen is too narrow
    for the full pill to clear the list (under 1700px wide), Fitness is the round gold button, like its neighbours.
@@ -139,7 +139,7 @@
 .fit-sheet-x:active { transform: scale(.9); }
 .fit-sheet-b { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: calc(14px * var(--k-dn, 1)) calc(14px * var(--k-dn, 1)) var(--fit-bottom, 20px); }
 
-/* Desk (PS's main window on the Mac, the website): tabs on top, the screen under them. */
+/* Desk (Master's main window on the Mac, the website): tabs on top, the screen under them. */
 .fit-desk { border-radius: var(--f-r); min-height: calc(100vh - 140px); padding: calc(18px * var(--k-dn, 1)) calc(22px * var(--k-dn, 1)) calc(28px * var(--k-dn, 1)); }
 .fit-desk-top { display: flex; align-items: center; gap: calc(18px * var(--k-dn, 1)); flex-wrap: wrap; margin-bottom: 18px; }
 .fit-desk-brand { display: flex; align-items: center; gap: calc(9px * var(--k-dn, 1)); font: var(--f-title-w) calc(22px * var(--k-fs, 1))/1 var(--f-font); letter-spacing: -.02em; color: var(--f-ink); }
@@ -154,7 +154,7 @@
 .fit-desk-body { animation: fit-in var(--f-mid) var(--f-ease) both; }
 @keyframes fit-in { from { opacity: 0; transform: translate3d(0, 8px, 0); } }
 .fit-stub { padding: calc(40px * var(--k-dn, 1)); font: 800 calc(28px * var(--k-fs, 1))/1 var(--f-font); }
-/* The website and PS's main window give Fitness the whole page width. */
+/* The website and Master's main window give Fitness the whole page width. */
 .page:has(> .fit-page), .fit-page { max-width: none; }
 html.fit-test, html.fit-test body { background: var(--k-base, #000000); margin: 0; }
 html.fit-test .fit-page .fit-phone, html.fit-test .fit-page .fit-desk { min-height: 100vh; border-radius: 0; }
@@ -186,7 +186,7 @@ html.fit-test .fit *, html.fit-test .fit *::before, html.fit-test .fit *::after,
 }
 
 /* ---------- Fitness inside the Tab list (FitnessButton.tsx, 2 Nov 2026): a near full screen window that grows
-   out of the button, like Dimension X. It replaces the separate PS Fitness window. ---------- */
+   out of the button, like Dimension X. It replaces the separate Master Fitness window. ---------- */
 .fit-scr-layer { z-index: 40; }
 .fit-scr-dim { position: absolute; inset: 0; background: color-mix(in srgb, var(--k-base, #000000) 62%, transparent); pointer-events: auto; }
 .fit-scr {
@@ -341,7 +341,7 @@ html.fit-test .fit *, html.fit-test .fit *::before, html.fit-test .fit *::after,
 .fit-chrome-b:active { transform: scale(.96); }
 .fit-chrome-b.close { background: var(--f-ink); color: var(--f-bg); border-color: var(--f-ink); }
 
-/* ---------- The phone pop up (FitnessPop.tsx): large, over PS, grows out of the Gym button ---------- */
+/* ---------- The phone pop up (FitnessPop.tsx): large, over Master, grows out of the Gym button ---------- */
 .fit-pop-layer { position: fixed; inset: 0; z-index: 66; }
 .fit-pop-dim { position: absolute; inset: 0; background: color-mix(in srgb, var(--k-base, #000000) 58%, transparent); }
 .fit-pop {
@@ -381,7 +381,7 @@ html.gos .fit-mini-gos.early.over { animation: fg-pulse 1.8s ease-in-out .5s inf
 .fit-mini-ring .prog { stroke: var(--f-accent); transition: stroke-dashoffset var(--f-slow) var(--f-ease); }
 .fit-mini-ring .rest { stroke: var(--f-accent); animation-name: fit-mini-drain; animation-timing-function: linear; animation-fill-mode: both; }
 .fit[data-fit-style="chalk"].fit-mini .fit-mini-ring .prog, .fit[data-fit-style="chalk"].fit-mini .fit-mini-ring .rest { stroke: var(--f-ink); }
-/* PS 1.89: the dumbbell in a box of its own, and the number the ring shows in its place when the card is folded on the
+/* Master 1.89: the dumbbell in a box of its own, and the number the ring shows in its place when the card is folded on the
    phone (gos/corner.css). Unseen everywhere else. */
 .fit-mini-ic { display: grid; place-items: center; }
 .fit-mini-n { display: none; position: relative; font-size: 13px; font-weight: 800; line-height: 1; letter-spacing: -.02em; color: var(--f-ink); }

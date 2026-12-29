@@ -1,7 +1,7 @@
 // Stand ins for the Sleep screen unit test (tests/sleepscreen-test.sh): nothing real is read, shown or asked.
 import Foundation
 import AppKit
-func psLog(_ s: String) {}
+func masterLog(_ s: String) {}
 enum UpdatePaths { static let test = true }
 enum Protected { static var front = false; static func matches(_ bundleId: String?) -> Bool { bundleId == "test.protected" } }
 final class LowPower { static let shared = LowPower(); func asleep(_ kind: String) -> Bool { false } }

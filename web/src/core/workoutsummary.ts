@@ -1,4 +1,4 @@
-// Workout summary on the Mac (PS 1.60, item 27). After a workout was finished on the phone, the first time the person
+// Workout summary on the Mac (Master 1.60, item 27). After a workout was finished on the phone, the first time the person
 // is back at the Mac and using it, the island says "Workout complete" and shows a small summary. The maths is here
 // (best set, up, same or down against the last time, days ago, total time); ps-mac WorkoutSummaryCore.swift decides when
 // it shows and how it is laid out. Once per workout, never again on another Mac: the mark (`macShown`) is saved on the

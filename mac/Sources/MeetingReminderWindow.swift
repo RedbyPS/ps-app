@@ -11,7 +11,7 @@ final class MeetingReminderWindow {
     let events: [Event]
     var selected: Event
     let status: String
-    /// PS 1.90: the idle card's first line counts the real minutes left, and its second line says how long the Mac has
+    /// Master 1.90: the idle card's first line counts the real minutes left, and its second line says how long the Mac has
     /// been inactive (MeetingReminderRules.minutesLeftText and inactiveText).
     let live: Bool
     let inactive: Int?
@@ -99,7 +99,7 @@ final class MeetingReminderWindow {
     guard let content = model.content, let panel else { return }
     let size = content.size
     let column = IslandColumn.shared
-    // A ringing alarm needs immediate Dismiss access. It can use the same corner as other PS cards.
+    // A ringing alarm needs immediate Dismiss access. It can use the same corner as other Master cards.
     if content.mode == .headsUp, !DND.shared.mutes("island"),
        let target = column.frame(id: Self.id, kind: "meeting-reminder", size: size, window: panel, replace: { [weak self] in self?.place() }) {
       column.put(panel, target)

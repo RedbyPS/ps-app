@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types tests/gsquad-single.test.ts
 // V1.47 G Squad, the developer 10 Nov 2026: one squad ("only one squad and it's already created, called The G Squad. Get rid of
-// any features to add new squads ... Anyone that downloads the PS app can automatically see the squad and click Ask to
+// any features to add new squads ... Anyone that downloads the Master app can automatically see the squad and click Ask to
 // join"), a full screen messenger screen with simpler Squad settings and Appearance options, and the phone entry point.
 // The rules in src/squad/single.ts and src/squad/looks.ts, and the source checks that matter.
 import assert from "node:assert/strict";
@@ -26,7 +26,7 @@ ok("Squad settings: six simple pages in a fixed order (V1.62 adds Link my AI)", 
 
 // ---------- Appearance ----------
 const mem = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } }; };
-ok("appearance: defaults follow PS, Large text (bigger than before), Round bubbles, Glow", () => {
+ok("appearance: defaults follow Master, Large text (bigger than before), Round bubbles, Glow", () => {
   assert.deepEqual(L.DEFAULT_LOOKS, { look: "new", theme: "ps", accent: "ps", bubbles: "round", text: "l", bg: "glow" });
   assert.ok(L.textScale("l") > 1.15, "much bigger by default");
   assert.ok(L.textScale("m") < L.textScale("l") && L.textScale("l") < L.textScale("xl") && L.textScale("xl") < L.textScale("xxl"));
@@ -48,12 +48,12 @@ ok("appearance: kept on this device; broken storage never breaks it", () => {
   assert.doesNotThrow(() => L.saveLooks(L.DEFAULT_LOOKS, bad));
   assert.deepEqual(L.readLooks(null), L.DEFAULT_LOOKS);
 });
-ok("appearance: classes and variables (text size times PS's own; the accent only when chosen)", () => {
+ok("appearance: classes and variables (text size times Master's own; the accent only when chosen)", () => {
   assert.equal(L.looksClass(L.DEFAULT_LOOKS), "lk-new th-ps bb-round bg-glow");
   assert.equal(L.looksClass({ ...L.DEFAULT_LOOKS, theme: "dark", accent: "green", bubbles: "soft", bg: "plain" }), "lk-new th-dark bb-soft bg-plain acc-own");
   assert.deepEqual(L.looksVars(L.DEFAULT_LOOKS, 1), { "--k-fs": "1.22" });
   assert.equal(L.looksVars({ ...L.DEFAULT_LOOKS, text: "m" }, 1.5)["--k-fs"], "1.62");
-  assert.equal(L.looksVars(L.DEFAULT_LOOKS, Number.NaN)["--k-fs"], "1.22", "no PS size: 1");
+  assert.equal(L.looksVars(L.DEFAULT_LOOKS, Number.NaN)["--k-fs"], "1.22", "no Master size: 1");
   const v = L.looksVars({ ...L.DEFAULT_LOOKS, accent: "amber" }, 1);
   assert.equal(v["--k-acc"], "#F5A524");
   assert.equal(v["--k-on-acc"], "#2A1700", "dark text on a light colour");
@@ -92,7 +92,7 @@ ok("full screen: no Mac window buttons, no small size; grows from the button; Es
   const css = src("views/gswin.css");
   assert.match(css, /\.gsw \{[^}]*position: fixed; inset: 0;/, "fills the screen");
   for (const c of ["th-light", "th-dark", "bg-glow", "bg-dots", "bg-wash", "bg-plain", "bb-soft", "bb-square"]) assert.ok(css.includes(`.gsw.${c}`), c);
-  assert.ok(!/isRedAccount|\bred\b/.test(w), "the same in private and public PS");
+  assert.ok(!/isRedAccount|\bred\b/.test(w), "the same in private and public Master");
 });
 ok("the phone: one host, mounted on the phone's home, starts G Squad there; openGSquad is the menu's entry point", () => {
   const g = src("views/GSquad.tsx");

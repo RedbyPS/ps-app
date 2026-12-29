@@ -1,4 +1,4 @@
-// PS Fitness, History > Days (V1.44, a friend's request passed on by the developer: "see history, like the sleep data, fitness
+// Master Fitness, History > Days (V1.44, a friend's request passed on by the developer: "see history, like the sleep data, fitness
 // data ... to be able to see it nicely, day by day and export it" and "obviously compete"). A month calendar where each
 // day shows its sleep and training, the chosen day in full, the month's numbers and charts (hours asleep, bed and wake
 // times, training volume), each week, new bests, the squad boards for this week, and Export (Copy for Claude, CSV per
@@ -330,7 +330,7 @@ function Compete({ today, onSquad }: { today: string; onSquad?: () => void }) {
     return (
       <section className="fd-card fd-vs" aria-label="Compete">
         <h3 className="fd-h">Compete</h3>
-        <p className="fd-muted">Join or make a G Squad with the G Squad button in Vogel, then this week's boards show here.</p>
+        <p className="fd-muted">Join or make a G Squad with the G Squad button in Master, then this week's boards show here.</p>
       </section>
     );
   }
@@ -362,9 +362,9 @@ function Compete({ today, onSquad }: { today: string; onSquad?: () => void }) {
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th"}`;
 
 // ======================================================================================================
-// Export: Copy for Claude, CSV per kind, one JSON. Made here; PS never sends it anywhere.
+// Export: Copy for Claude, CSV per kind, one JSON. Made here; Master never sends it anywhere.
 // ======================================================================================================
-/** Saves a text file the way the Fitness week export does (PS on the Mac shows its own Save panel). */
+/** Saves a text file the way the Fitness week export does (Master on the Mac shows its own Save panel). */
 function saveFile(text: string, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement("a");
@@ -409,7 +409,7 @@ export function ExportSheet({ h, today, month, onClose }: { h: HealthData; today
       {() => (
         <div className="fd-exp">
           <h2 className="fd-title">Export</h2>
-          <p className="fd-muted">For your trainer, a sheet, or Claude as your coach. Made on this device: Vogel never sends it anywhere, you paste or save it yourself.</p>
+          <p className="fd-muted">For your trainer, a sheet, or Claude as your coach. Made on this device: Master never sends it anywhere, you paste or save it yourself.</p>
           <h3 className="fd-h">Which days</h3>
           <div className="fd-chips" role="radiogroup" aria-label="Which days">
             {month && month !== monthOf(today) && <Chip on={range === "shown"} onClick={() => { setRange("shown"); setMsg(""); }}>{monthLabel(month)}</Chip>}

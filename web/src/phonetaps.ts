@@ -1,4 +1,4 @@
-// PS 1.89 taps189: each kind of phone notification tap the shell keeps on its disk, applied in the vault of the account it
+// Master 1.89 taps189: each kind of phone notification tap the shell keeps on its disk, applied in the vault of the account it
 // belongs to (core/phonetaps.ts has the rules; gos/bridge.ts wires it). Every part answers "saved" only once it is saved.
 import type { TapMsg, TapResult } from "./core/phonetaps";
 import { gymTap } from "./gymwatch";

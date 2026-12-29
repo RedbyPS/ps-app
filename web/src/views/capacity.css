@@ -1,0 +1,48 @@
+/* Capacity warnings (views/Capacity.tsx): the Settings panel, the list line and the lock note. Quiet like the link line. */
+.cap-body { display: grid; gap: calc(12px * var(--k-dn, 1)); min-width: 0; }
+.cap-set { display: grid; gap: calc(6px * var(--k-dn, 1)); }
+.cap-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: calc(13px * var(--k-fs, 1)); }
+.cap-field select { font: inherit; padding: 4px 8px; border-radius: calc(8px * var(--k-rd, 1)); }
+.cap-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(10px * var(--k-dn, 1)); }
+.cap-row { display: grid; gap: 2px; padding: calc(10px * var(--k-dn, 1)) calc(12px * var(--k-dn, 1)); border-radius: calc(12px * var(--k-rd, 1));
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.cap-name { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.cap-name b { font-size: calc(13.5px * var(--k-fs, 1)); }
+.cap-name span { font-size: calc(11.5px * var(--k-fs, 1)); opacity: 0.6; }
+.cap-value { margin: 0; font-size: calc(13px * var(--k-fs, 1)); line-height: 1.45; }
+.cap-note { margin: 0; font-size: calc(12px * var(--k-fs, 1)); line-height: 1.45; opacity: 0.66; }
+.cap-actions, .cap-line-row { display: flex; flex-wrap: wrap; gap: calc(8px * var(--k-dn, 1)); }
+.cap-btn { font: inherit; font-size: calc(12.5px * var(--k-fs, 1)); font-weight: 600; cursor: pointer; color: inherit; text-decoration: none;
+  padding: calc(6px * var(--k-dn, 1)) calc(12px * var(--k-dn, 1)); border-radius: calc(9px * var(--k-rd, 1));
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent); background: color-mix(in srgb, currentColor 8%, transparent);
+  transition: background-color 160ms ease, transform 160ms ease, opacity 160ms ease; }
+.cap-btn:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.cap-btn:active { transform: scale(0.985); }
+.cap-btn:disabled { opacity: 0.55; cursor: default; }
+.cap-btn.ghost { background: transparent; }
+.cap-btn.sm { font-size: calc(12px * var(--k-fs, 1)); padding: calc(4px * var(--k-dn, 1)) calc(10px * var(--k-dn, 1)); }
+.cap-line { --cap-c: var(--warn, #B26A00); display: grid; gap: calc(4px * var(--k-dn, 1)); margin: 2px 0 10px; animation: cap-in 300ms cubic-bezier(.2, .8, .2, 1); }
+.cap-line-block { --cap-c: var(--bad, #C2352E); }
+.cap-line-main { margin: 0; display: flex; align-items: baseline; gap: calc(7px * var(--k-dn, 1)); min-width: 0; font-size: calc(12px * var(--k-fs, 1)); line-height: 1.4; }
+.cap-line-text { min-width: 0; flex: 1; overflow-wrap: anywhere; opacity: 0.92; }
+.cap-line-block .cap-line-text { font-weight: 600; }
+.cap-dot { flex: none; width: calc(6px * var(--k-fs, 1)); height: calc(6px * var(--k-fs, 1)); border-radius: 50%; background: var(--cap-c); transform: translateY(-1px); }
+.cap-line-block .cap-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--cap-c) 22%, transparent); }
+.cap-line-more { margin: 0; padding-left: calc(13px * var(--k-fs, 1)); font-size: calc(12px * var(--k-fs, 1)); line-height: 1.45; opacity: 0.72; }
+.cap-line-row { padding-left: calc(13px * var(--k-fs, 1)); margin-top: 2px; }
+.cap-x { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; opacity: 0.55; cursor: pointer; transition: opacity 160ms ease, background-color 160ms ease; }
+.cap-x:hover { opacity: 0.9; background: color-mix(in srgb, currentColor 10%, transparent); }
+.cap-lock { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--bad, #C2352E); }
+@keyframes cap-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cap-line { animation: none; } .cap-btn { transition: none; } }
+
+/* The new design (Mac data-mm, phone data-master): one calm row like the next meeting, large enough to read, a line above and below. */
+:is(html[data-mm], html[data-master]) .cap-line { --cap-c: #FFC857; margin: 18px 0 0; padding: 14px 0; gap: 8px; border: solid color-mix(in srgb, currentColor 13%, transparent); border-width: 1px 0; }
+:is(html[data-mm], html[data-master]) .cap-line-block { --cap-c: #FF5A4F; }
+:is(html[data-mm], html[data-master]) .cap-line-main { gap: 10px; align-items: center; font-size: calc(16px * var(--k-fs, 1)); line-height: 1.35; }
+:is(html[data-mm], html[data-master]) .cap-line-text { opacity: 1; font-weight: 600; }
+:is(html[data-mm], html[data-master]) .cap-dot { width: 9px; height: 9px; transform: none; }
+:is(html[data-mm], html[data-master]) .cap-line-more { padding-left: 19px; font-size: calc(15px * var(--k-fs, 1)); }
+:is(html[data-mm], html[data-master]) .cap-line-row { padding-left: 19px; gap: 10px; }
+:is(html[data-mm], html[data-master]) :is(.cap-line, .cap-actions) .cap-btn { min-height: 40px; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 12px; font-size: calc(15px * var(--k-fs, 1)); background: none; }
+:is(html[data-mm], html[data-master]) .cap-x { width: 40px; height: 40px; margin: -10px -10px -10px 0; }

@@ -1,9 +1,9 @@
-// Rewind (PS 1.64), the page half: collects the person's year into their own vault for the recap on 1 January
+// Rewind (Master 1.64), the page half: collects the person's year into their own vault for the recap on 1 January
 // (core/rewind.ts says what is kept and how two devices merge). Runs in the main page on the Mac, the phone and the
 // website; never in the Tab list window (it cannot write) and only for the vault's owner.
 //
 // Quiet and cheap:
-// - the first look after the vault's first download goes over the whole year (the backfill: everything PS already holds),
+// - the first look after the vault's first download goes over the whole year (the backfill: everything Master already holds),
 //   then again every 6 hours; in between only the last few days are looked at, a while after something changes;
 // - a record is written only when it changed, today's at most once every 30 minutes (and when the page is hidden), so
 //   the egress stays tiny: about one small sealed record per day;
@@ -102,7 +102,7 @@ const wakeRewind = () => schedule(0);
 function schedule(ms: number) {
   if (!started) return;
   clearTimeout(timer);
-  if (lowPower.asleep("history")) { lowPower.onWake("history", wakeRewind); return; }   // PS 1.65 Low power mode: one look on wake
+  if (lowPower.asleep("history")) { lowPower.onWake("history", wakeRewind); return; }   // Master 1.65 Low power mode: one look on wake
   const due = Math.max(ms, wantFull ? 0 : lastToday + TODAY_EVERY - Date.now());
   timer = window.setTimeout(() => void run(), Math.min(due, TODAY_EVERY));
 }
@@ -162,7 +162,7 @@ async function run() {
 }
 
 /** Months of money in from the squad's board (a sealed op from the person's own drop): added into the year record, write
- *  only, never lowering what PS has. Skipped when Rewind is off, or for months before Delete my Rewind data. */
+ *  only, never lowering what Master has. Skipped when Rewind is off, or for months before Delete my Rewind data. */
 export async function rewindAddMoney(list: unknown) {
   const c = context();
   if (!c) return;
@@ -173,10 +173,22 @@ export async function rewindAddMoney(list: unknown) {
   for (const id of p.removes) await remove(id);
 }
 
+let relay: ((what: boolean | "delete") => void) | null = null;
+/** The Mac's Tab list holds no keys: it hands the switch, and Delete, to the main page (src/master.ts). */
+export function setRewindRelay(f: (what: boolean | "delete") => void) { relay = f; }
+/** In the Tab list: Delete is done when the settings say so (the main page writes `since` first, then takes the records away). */
+async function deleteThere(ask: () => void): Promise<number> {
+  const was = R.rewindSince(settingsData(vaultStore.get()).rewind);
+  ask();
+  for (let i = 0; i < 100; i++) { await new Promise((r) => setTimeout(r, 100)); if (R.rewindSince(settingsData(vaultStore.get()).rewind) > was) return 0; }
+  throw new Error("Could not delete it. Try again.");
+}
+
 /** Delete my Rewind data: every Rewind record goes, and nothing from before now is collected again. */
 export async function deleteRewind(): Promise<number> {
   const s = vaultStore.get();
-  if (s.status !== "unlocked" || s.role !== "owner") throw new Error("Open Vogel first.");
+  if (s.status !== "unlocked" || s.role !== "owner") throw new Error("Open Master first.");
+  if (relay) return deleteThere(() => relay!("delete"));
   deleting = true;
   deltas.clear();
   try {
@@ -193,6 +205,7 @@ export async function deleteRewind(): Promise<number> {
 }
 /** The switch. Off: nothing more is collected (what is kept stays until deleted). On again: from now on. */
 export async function setRewindOn(on: boolean) {
+  if (relay) { relay(on); return; }
   const cur = settingsData(vaultStore.get()).rewind;
   if (!on) deltas.clear();
   await saveSettings({ rewind: R.rewindSwitch(cur, on, new Date().toISOString()) });

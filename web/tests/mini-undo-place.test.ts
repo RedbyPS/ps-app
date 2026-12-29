@@ -1,4 +1,4 @@
-// PS 1.74 check: a deleted mini task comes back in its own place, and the Menu key in a name being typed stays with the box.
+// Master 1.74 check: a deleted mini task comes back in its own place, and the Menu key in a name being typed stays with the box.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";

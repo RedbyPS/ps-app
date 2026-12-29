@@ -1,4 +1,4 @@
-// PS 1.89 link (the developer, 11 Dec 2026): one quiet line under the day bar of the list, on the Mac's Tab list, the website,
+// Master 1.89 link (the developer, 11 Dec 2026): one quiet line under the day bar of the list, on the Mac's Tab list, the website,
 // the iPhone web app and the phone (its top area): when this device last synced and when the other device (the Mac or
 // the phone) was last seen syncing. Healthy, it is one muted line and nothing else: no sound, no notification, no card.
 // Broken, it says so calmly at once with the action that mends it; after 10 minutes it opens into a card (C2).

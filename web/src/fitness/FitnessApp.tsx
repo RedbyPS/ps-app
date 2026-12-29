@@ -1,4 +1,4 @@
-// PS Fitness: one app on every device. The phone (PS GOS, the "Gym" button in the dock) opens it as a big pop up, the Mac
+// Master Fitness: one app on every device. The phone (Master GOS, the "Gym" button in the dock) opens it as a big pop up, the Mac
 // as a screen inside the Tab list (FitnessButton.tsx) and the website at #/fitness.
 // V1.43 (the developer: "The Fitness tab on mobile and desktop is just very complicated to look at. I never know how to navigate
 // it."): one home with the big Start (or Continue) and a short summary; one round menu button (a donut ring) in the
@@ -8,7 +8,7 @@
 import { feature } from "../core/features";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useLookActive } from "../looks/engine";
-import { useFitness } from "./store";
+import { fitnessNow, useFitness } from "./store";
 import { fitIslandPrefs, startFitIsland } from "./fitisland";
 import { islandOn, islandSoundOn } from "../core/fitisland";
 import { rest } from "./rest";
@@ -33,7 +33,14 @@ import { useFitPulls, useFitSync } from "./sync";
 import { savePrefs } from "./store";
 import { haptic } from "../gos/bridge";
 import "./fitness.css";
+import { MAC_SWITCH } from "../master/mac/on";
+import { MacGym } from "../master/mac/MacGym";
+import { useMacDesign } from "../master/mac/store";   // the Master Mac design: the Gym's shared look on the Mac too
 import "./nav.css";
+import { MASTER_GYM } from "../gos/master/on";
+import { GymScreen } from "../gos/master/GymScreen";
+import { GX, GX_SECTIONS } from "../gos/master/gymwords";
+import "./gym-look.css";
 import { appName } from "../core/appname";
 
 /** The old tab names (the self test's ?tab=, Gym's "Build my program"): each is a section now. */
@@ -44,7 +51,8 @@ const STYLE_KEY = "fit.style";
 export interface FitChrome { onMin: () => void; onClose: () => void }
 
 export function FitnessApp({ desk = false, onBack, backLabel = `Back to ${appName()}`, chrome }: { desk?: boolean; onBack?: () => void; backLabel?: string; chrome?: FitChrome }) {
-  const v = useFitness();
+  const v = useFitness(), mm = useMacDesign();
+  const mx = MASTER_GYM && !!chrome && !desk;   // the Master Gym: the phone's pop up only (gos/master/GymScreen.tsx)
   const test = location.pathname.endsWith("/fitview");
   // The self test (FitnessTestView) opens a screen with ?tab=; Settings' search asks for one (fitask.ts, V1.43);
   // a workout in progress opens on Today; else home.
@@ -68,7 +76,7 @@ export function FitnessApp({ desk = false, onBack, backLabel = `Back to ${appNam
   useEffect(() => { rest.setSound(v.prefs.sound !== false); }, [v.prefs.sound]);
   // V1.60 the phone's island in workouts (fitisland.ts): the two switches, and start listening to the scan and the rest.
   useEffect(() => { fitIslandPrefs({ on: feature("fitness-island") && islandOn(v.prefs), sound: islandSoundOn(v.prefs) }); startFitIsland(); }, [v.prefs.island, v.prefs.islandSound]); // eslint-disable-line react-hooks/exhaustive-deps
-  // A PS look other than the default (Settings > Appearance) dresses Fitness too: its own looks wait under the default.
+  // A Master look other than the default (Settings > Appearance) dresses Fitness too: its own looks wait under the default.
   const lookOn = useLookActive();
   const ownTheme = useFitTheme(style);
   const theme = lookOn ? "dark" : ownTheme;
@@ -92,12 +100,12 @@ export function FitnessApp({ desk = false, onBack, backLabel = `Back to ${appNam
       setStack((st) => (st.length === 1 ? [...st, { s: "setup" }] : st));
     }
   }, [v.ready]); // eslint-disable-line react-hooks/exhaustive-deps
-  // First launch on this device: Pick your look, once (never on the self test page, never under a PS look).
+  // First launch on this device: Pick your look, once (never on the self test page, never under a Master look).
   useEffect(() => { if (v.ready && !test && !lookOn && !lookSeen()) setLook("first"); }, [v.ready, test, lookOn]);
 
   const top = stack[stack.length - 1];
   const cur = top.s;
-  const go = (s: FitSection, arg?: FitArg) => { setMenu(false); setStack((st) => (arg ? push(st, s, arg) : goTo(st, s))); };
+  const go = (s: FitSection, arg?: FitArg) => { setMenu(false); setStack((st) => (arg || (mx && v.open && st[st.length - 1].s === "gym") ? push(st, s, arg) : goTo(st, s))); };   // Master: a screen opened from a workout goes back to the workout
   const pick = (s: FitSection) => setStack((st) => goTo(st, s));
   const backOne = () => { const b = stepBack(stackRef.current); if (b) { haptic("press"); setStack(b); return true; } return false; };
 
@@ -108,7 +116,14 @@ export function FitnessApp({ desk = false, onBack, backLabel = `Back to ${appNam
   // run in the order they were added, so this one may run first: it steps back only when none of them is open
   // (ownsBack), and leaves the event to them otherwise. Found headless 8 Nov: Back closed Today, not its day sheet.
   useEffect(() => {
-    const f = (e: Event) => { if (e.defaultPrevented || ownsBack()) return; if (backOne()) e.preventDefault(); };
+    const f = (e: Event) => {
+      if (e.defaultPrevented || ownsBack()) return;
+      if (mx && fitnessNow().open && stackRef.current[stackRef.current.length - 1].s === "gym") return;   // from a workout Back is Minimise (FitnessPop.tsx)
+      if (backOne()) e.preventDefault();
+    };
+    // Master: the pop up's own Back was added first, so it runs first (window events go in that order) and closed the whole
+    // Gym from any screen inside it. It asks here for one step before it goes away (FitnessPop.tsx).
+    if (mx) { fitBack.step = () => { const e = new Event("step", { cancelable: true }); f(e); return e.defaultPrevented; }; return () => { fitBack.step = null; }; }
     window.addEventListener("gos-back", f);
     return () => window.removeEventListener("gos-back", f);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -136,7 +151,7 @@ export function FitnessApp({ desk = false, onBack, backLabel = `Back to ${appNam
   const info = sectionInfo(cur);
   // A screen a section opened on top of itself (a program's exercise, a workout in History) names the top bar.
   const inner = useFitSubTitle();
-  const title = inner ?? (cur === "gym" && v.open ? "Workout" : info.title);
+  const title = inner ?? (cur === "gym" && v.open ? "Workout" : mm && info.title === "Fitness" ? "Gym" : info.title);
   const tools = (
     <>
       <SyncButton />
@@ -169,12 +184,15 @@ export function FitnessApp({ desk = false, onBack, backLabel = `Back to ${appNam
     set();
     const ro = new ResizeObserver(set); ro.observe(h);
     return () => ro.disconnect();
-  }, []);
+  }, [mx && cur]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Home and Today are one page there: a workout when one is open, else the session with its Start.
+  const mxMain = mx && (cur === "home" || cur === "gym");
   let body: ReactNode;
   switch (cur) {
     case "home": body = <Home v={v} go={go} />; break;
-    case "gym": body = <Gym v={v} desk={desk} onOpen={(t) => go(t)} pick={top.arg?.k === "pick"} />; break;
+    case "gym": body = MAC_SWITCH && desk && chrome ? <MacGym v={v} desk={desk} theme={lookOn ? null : theme} go={go} chrome={chrome} pick={top.arg?.k === "pick"} />   // 2.00 on the Mac: both designs (master/mac/)
+      : <Gym v={v} desk={desk} onOpen={(t) => go(t)} pick={top.arg?.k === "pick"} />; break;
     case "plan": body = <Programs v={v} desk={desk} />; break;
     case "history": body = <History v={v} desk={desk} start={top.arg && top.arg.k !== "pick" ? top.arg : null} onSquad={() => go("squad")} onContinue={() => go("gym")} />; break;
     case "bests": body = <Bests v={v} onOpen={(key) => go("history", { k: "x", key })} />; break;
@@ -185,8 +203,24 @@ export function FitnessApp({ desk = false, onBack, backLabel = `Back to ${appNam
     case "setup": body = <Setup v={v} desk={desk} go={go} onExit={() => setStack([{ s: "home" }])} />; break;
   }
   const depth = stack.length - 1;
+  if (mx) return (
+    <div ref={rootRef} className="fit fit-app fit-phone fit-in-pop gym-look" data-fit-style={lookOn ? "volt" : style} data-fit-theme={theme} data-fit-section={cur}>
+      <div className="fit-main">
+        {!mxMain && (
+          <header ref={headRef} className="gx-head">
+            <button type="button" className="gx-ic" onClick={backTap} aria-label={GX.back}><BackIcon /></button>
+            <h1 className="gy-h">{inner ?? GX_SECTIONS.find((x) => x.k === cur)?.t ?? title}</h1>
+          </header>
+        )}
+        <div className={`fit-view fit-view-${mxMain ? "main" : cur}`} key={mxMain ? "main" : `${cur}:${depth}:${top.arg ? JSON.stringify(top.arg) : ""}`}>
+          {mxMain ? <GymScreen v={v} live={cur === "gym"} theme={lookOn ? null : theme} go={go} onHome={() => setStack([{ s: "home" }])} chrome={chrome!} /> : body}
+        </div>
+      </div>
+      {look && <LookPicker style={lookOn ? "volt" : style} theme={theme} first={look === "first"} onPick={chooseLook} onDone={() => { markLookSeen(); setLook(null); }} />}
+    </div>
+  );
   return (
-    <div ref={rootRef} className={`fit fit-app ${desk ? "fit-desk" : "fit-phone"}${chrome ? " fit-in-pop" : ""}`} data-fit-style={lookOn ? "volt" : style} data-fit-theme={theme} data-fit-section={cur}>
+    <div ref={rootRef} className={`fit fit-app ${desk ? "fit-desk" : "fit-phone"}${chrome ? " fit-in-pop" : ""}${desk && mm ? " gym-look" : ""}`} data-fit-style={lookOn ? "volt" : style} data-fit-theme={theme} data-fit-section={cur}>
       {desk && <FitRail cur={cur} onPick={pick} onMenu={() => setMenu((m) => !m)} menuOpen={menu} warn={sync.tone === "warn"} foot={tools} />}
       <div className="fit-main">
         <header ref={headRef} className="fit-head">
@@ -201,7 +235,7 @@ export function FitnessApp({ desk = false, onBack, backLabel = `Back to ${appNam
             {chrome ? <ChromeButtons chrome={chrome} compact={!desk} live={!!v.open} /> : onBack && <button type="button" className="fit-desk-back" onClick={onBack}>{backLabel}</button>}
           </div>
         </header>
-        {chrome && v.open && minHint && <MinHint onDone={() => setMinHint(false)} />}
+        {chrome && v.open && minHint && !mm && <MinHint onDone={() => setMinHint(false)} />}
         <div className={`fit-view fit-view-${cur}`} key={`${cur}:${depth}:${top.arg ? JSON.stringify(top.arg) : ""}`}>{body}</div>
       </div>
       {menu && <FitMenu cur={cur} onPick={pick} onClose={() => setMenu(false)} foot={menuFoot} />}
@@ -213,6 +247,8 @@ export function FitnessApp({ desk = false, onBack, backLabel = `Back to ${appNam
   );
 }
 
+/** One step back inside the Master Gym, or false when there is none. */
+export const fitBack: { step: (() => boolean) | null } = { step: null };
 /** A layer inside Fitness that closes on back by itself is open: a gym sheet, a squad sheet, an exercise card, a
  *  program panel or its question, the menu, the look picker, or a screen that marks itself (History's own steps). */
 const OWN_BACK = ".fit-app .fg-ov:not(.out), .xp-card:not(.out), .fi-card, .fsu-sheet:not(.out), .fq-ov:not(.out), .fp-layer.in, .fp-ask-layer, .fit-menu-layer:not(.out), .fit-look-layer:not(.out), [data-fit-owns-back]";

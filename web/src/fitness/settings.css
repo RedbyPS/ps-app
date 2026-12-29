@@ -1,4 +1,4 @@
-/* PS Fitness: Fitness settings. Tokens only (var(--f-...)), so all three looks work. Only transform and
+/* Master Fitness: Fitness settings. Tokens only (var(--f-...)), so all three looks work. Only transform and
    opacity animate. */
 
 .fs { padding: calc(4px * var(--k-dn, 1)) calc(16px * var(--k-dn, 1)) calc(var(--fit-bottom, 24px) + 24px); color: var(--f-ink); }

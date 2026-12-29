@@ -22,7 +22,7 @@ import kotlinx.coroutines.sync.withLock
 object Remember {
     private const val FP = "remember.fp"
     private const val BG = "remember.bg"
-    private const val STAY = "remember.stay"   // Stay signed in: sealed by the device key, opens PS without the fingerprint
+    private const val STAY = "remember.stay"   // Stay signed in: sealed by the device key, opens Master without the fingerprint
     fun exists(c: Context) = Keys.file(c, FP).exists()
 
     // Never on the main thread (Keys): the step after the fingerprint talks to the Keystore too.
@@ -44,7 +44,7 @@ object Remember {
     fun background(c: Context): JSONObject? = if (Prefs.background(c)) Keys.read(c, BG)?.let { runCatching { JSONObject(it) }.getOrNull() } else null
     fun backgroundReady(c: Context) = Prefs.background(c) && Keys.file(c, BG).isFile
     fun dropBackground(c: Context) = Keys.delete(c, BG)
-    /** The keys without the fingerprint: only with Stay signed in on and PS not locked by hand. */
+    /** The keys without the fingerprint: only with Stay signed in on and Master not locked by hand. */
     fun stayKeys(c: Context): JSONObject? = if (Prefs.stay(c) && !Prefs.handLocked(c) && exists(c)) Keys.read(c, STAY)?.let { runCatching { JSONObject(it) }.getOrNull() } else null
     fun dropStay(c: Context) = Keys.delete(c, STAY)
     /** Forget or permanent biometric key loss revokes the phone's local meeting authority too. */
@@ -122,7 +122,7 @@ object Pulse {
         val done = WebHost.pulse(c, keys)
         val ok = done.ok
         Plog.i("pulse ($why): ${PulseCore.word(state, before, now0)} -> ${if (ok) "ok" else "failed"}${if (done.retry) ", a part to read again" else ""} in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
-        // PS 1.89: what is kept is the probe the page said it synced against, not one taken now, 3.5 seconds and more after
+        // Master 1.89: what is kept is the probe the page said it synced against, not one taken now, 3.5 seconds and more after
         // that sync: a change that landed in between is then seen by the next check instead of being taken for known
         // (ProbeMark.kt has the fault and the rules; a page from before 1.89 names no probe and all stays as it was).
         // Review fixes 2: the whole decision is PulseCore.done (PulseCoreTest, PulseInboxHttpTest run the same code).
@@ -136,7 +136,7 @@ object Pulse {
 
     /** vault_probe with the saved token: the answer's hash, or null when it could not ask. */
     fun probe(c: Context): String? = probeBody(c)?.let { ProbeMark.whole(it) }
-    /** The answer itself (PS 1.89: the call is in LiveCore.kt, so the latency test runs it too). */
+    /** The answer itself (Master 1.89: the call is in LiveCore.kt, so the latency test runs it too). */
     private fun probeBody(c: Context): ByteArray? {
         val token = Session.token(c) ?: return null
         return VaultProbe.read(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY, token)
@@ -167,12 +167,12 @@ object PulseNow {
     private var againForce = false
     fun start(c: Context, force: Boolean, why: String) {
         val app = c.applicationContext
-        // PS 1.89: a request from the live link ("live back", "live start": it was away and may have missed a signal)
+        // Master 1.89: a request from the live link ("live back", "live start": it was away and may have missed a signal)
         // that arrives during a run makes the run after it a forced one. That run would otherwise compare against the
         // probe the first run stores at its end, which can already hold the very change the link missed.
         synchronized(lock) { if (busy) { again = true; againForce = againForce || force || why.startsWith("live"); return }; busy = true }
         scope.launch {
-            val wl = app.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "ps:pulse")
+            val wl = app.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "master:pulse")
             runCatching { wl.acquire(100_000) }
             var f = force; var w = why
             try {

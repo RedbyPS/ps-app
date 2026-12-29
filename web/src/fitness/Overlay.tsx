@@ -1,4 +1,4 @@
-// PS Fitness: a panel that slides up over the screen (and back down). Escape and the phone's Back close it. Moved out of Gym.tsx in V1.60
+// Master Fitness: a panel that slides up over the screen (and back down). Escape and the phone's Back close it. Moved out of Gym.tsx in V1.60
 // so the Scan sheet can open from any exercise search (Scan.tsx ScanSearch).
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { picCardOpen } from "./ExPic";

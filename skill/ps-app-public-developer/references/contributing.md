@@ -27,7 +27,7 @@ Be honest with the person about all of this:
 - **"Up to date" is required.** After every merge, GitHub merges `main` into every waiting pull request so the
   checks always run on the combined code.
 - **Waiting on the owner's GitHub step.** The checks, auto merge, the branch updates and the G Squad release
-  workflow are written but go live only once the owner has finished setting up GitHub (the PS bot app, the rules,
+  workflow are written but go live only once the owner has finished setting up GitHub (the Master bot app, the rules,
   write access for friends). Check with `gh api repos/RedbyPS/ps-app/contents/.github/workflows`: if it finds
   nothing, none of it runs yet, the owner merges by hand, and a merged change reaches friends' apps with the
   owner's next release. Say so; never claim a pull request "will merge by itself" before that.
@@ -135,7 +135,7 @@ Most clashes are avoided before they start:
 - **Small changes.** One feature or fix per branch and per pull request. Big work is split into steps that each
   build and pass tests on their own.
 - **Stay in your area.** Prefer new files (a new `web/src/core/<feature>.ts`, a new test file, a new Swift file)
-  over editing shared hot spots. The busiest shared files are `web/src/ps.ts`, `web/src/App.tsx`,
+  over editing shared hot spots. The busiest shared files are `web/src/master.ts`, `web/src/App.tsx`,
   `web/src/views/TaskMap.tsx`, `web/src/core/model.ts`, `web/src/core/actions.ts`, `mac/Sources/main.swift`,
   `features.json` and `FEATURES.md`. When you must touch one, keep the edit short and in one place.
 - **Update from main before you start and again before you submit.**

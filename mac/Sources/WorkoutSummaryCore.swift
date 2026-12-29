@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// PS 1.60 (item 27), the workout summary on the Mac. The maths (best set, up, same or down, days ago, total time) is
+// Master 1.60 (item 27), the workout summary on the Mac. The maths (best set, up, same or down, days ago, total time) is
 // in the page (web core/workoutsummary.ts, tested there); the page sends the finished summary in the island's state as
 // {workout: {...}}. This file checks it, decides WHEN it shows on this Mac, and holds the layout and the timing.
 // Pure: no window, no sound, no clock of its own (tests/workout-summary-test.sh).

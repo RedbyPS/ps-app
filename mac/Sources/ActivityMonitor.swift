@@ -1,4 +1,4 @@
-// Activity monitor (PS 1.65, the developer's request of 17 Nov 2026): what this Mac is doing right now, in the Tab list (the chart
+// Activity monitor (Master 1.65, the developer's request of 17 Nov 2026): what this Mac is doing right now, in the Tab list (the chart
 // button next to Network). The pure rules are in ActivityCore.swift (tests/activity-test.sh); this file reads the Mac and hands the
 // numbers to the page (web views/ActivityMonitor.tsx). It copies the Network monitor's whole pattern:
 //
@@ -10,10 +10,10 @@
 // - GOLDEN RULE: 1Password and Signal are dropped at the very first read (a process's short name, then its path and every bundle id
 //   on it, then anything macOS holds them responsible for), before any other number about them is read, kept or sent. Only the whole
 //   Mac totals (CPU, memory, disk, network) include them, unavoidably.
-// - End task: only the person's own processes, never macOS's own, PS or its helpers (ActivityCore.canEnd, checked again here on a
+// - End task: only the person's own processes, never macOS's own, Master or its helpers (ActivityCore.canEnd, checked again here on a
 //   fresh read of the process right before anything is sent). A normal quit first, a force quit only after a second click.
 // - A self test copy (PS_SELFTEST) shows made up numbers (ActivityCore.fake) and never reads a real process.
-// - App history: CPU time per app per day rides screen time's minute (ScreenTime.swift), only while PS runs and screen time is on.
+// - App history: CPU time per app per day rides screen time's minute (ScreenTime.swift), only while Master runs and screen time is on.
 //   Kept on this Mac only (Application Support/PS/activity-history.json), 8 days, never a protected app.
 import Cocoa
 import IOKit
@@ -28,8 +28,8 @@ final class ActivityMonitor {
   /// Hands JSON to the Tab list page (set by App; called on the main thread, only while open).
   var deliver: ((String) -> Void)?
 
-  private let q = DispatchQueue(label: "PS activity monitor", qos: .utility)
-  private let volQ = DispatchQueue(label: "PS activity volumes", qos: .utility)
+  private let q = DispatchQueue(label: "Master activity monitor", qos: .utility)
+  private let volQ = DispatchQueue(label: "Master activity volumes", qos: .utility)
   private var timer: DispatchSourceTimer?
   private var isOpen = false
   /// The page's switch (Settings, Mac, Activity monitor), sent on every change. Off: nothing runs at all.
@@ -213,7 +213,7 @@ final class ActivityMonitor {
     var rows: [[Double]] = [], meta: [String: [String: Any]] = [:], seen = Set<Int32>(), threads = 0
     var nextProcs: [Int32: (start: Double, cpu: UInt64, dr: UInt64, dw: UInt64, en: UInt64)] = [:]
     let groups = ActivityCore.groups(procsRead.map(\.proc))
-    let me = getpid(), psPath = Bundle.main.bundlePath, psId = Bundle.main.bundleIdentifier ?? "com.cincee.ps"
+    let me = getpid(), masterPath = Bundle.main.bundlePath, masterId = Bundle.main.bundleIdentifier ?? "com.cincee.ps"
     for r in procsRead {
       let p = r.proc
       seen.insert(p.pid)
@@ -235,16 +235,16 @@ final class ActivityMonitor {
         let bundle = p.bundles.last
         let sys = ActivityCore.isSystem(path: p.path, bundle: p.bundles.first)
         let end = ActivityCore.canEnd(ActivityCore.EndFacts(pid: p.pid, uid: p.uid, myUid: getuid(), myPid: me, path: p.path, bundle: bundle, name: p.name,
-                                                            groupTop: top, psBundlePath: psPath, psBundleId: psId))
-        let isPS = p.pid == me || ActivityCore.isPS(path: p.path, bundle: bundle, psBundlePath: psPath, psBundleId: psId)
-        v = (r.start, top ?? 0, sys, end, isPS)
+                                                            groupTop: top, masterBundlePath: masterPath, masterBundleId: masterId))
+        let isMaster = p.pid == me || ActivityCore.isMaster(path: p.path, bundle: bundle, masterBundlePath: masterPath, masterBundleId: masterId)
+        v = (r.start, top ?? 0, sys, end, isMaster)
         verdicts[p.pid] = v
       }
-      let sys = v.sys, end = v.end, isPS = v.ps
+      let sys = v.sys, end = v.end, isMaster = v.ps
       let sig = MetaSig(display: r.display, iconId: r.iconId, top: top ?? 0, regular: p.regular, sys: sys, end: end, start: r.start)
       if sentMeta[p.pid] != sig {
         sentMeta[p.pid] = sig
-        meta["\(p.pid)"] = ["n": r.display, "id": r.iconId, "g": top.map { Int($0) } ?? 0, "app": p.regular, "sys": sys, "end": end, "ps": isPS, "st": r.start]
+        meta["\(p.pid)"] = ["n": r.display, "id": r.iconId, "g": top.map { Int($0) } ?? 0, "app": p.regular, "sys": sys, "end": end, "ps": isMaster, "st": r.start]
       }
     }
     verdicts = verdicts.filter { seen.contains($0.key) }
@@ -548,9 +548,9 @@ final class ActivityMonitor {
     let top = ActivityCore.groups(all.map(\.proc))[pid]
     let p = fresh.proc
     let allowed = ActivityCore.canEnd(ActivityCore.EndFacts(pid: pid, uid: p.uid, myUid: getuid(), myPid: getpid(), path: p.path, bundle: p.bundles.last, name: p.name,
-                                                            groupTop: top, psBundlePath: Bundle.main.bundlePath, psBundleId: Bundle.main.bundleIdentifier ?? "com.cincee.ps"))
-    guard allowed else { psLog("PS activity: End task refused"); send(["kind": "ended", "pid": Int(pid), "step": step.rawValue, "ok": false, "alive": true]); return }
-    psLog("PS activity: End task (\(step.rawValue))")
+                                                            groupTop: top, masterBundlePath: Bundle.main.bundlePath, masterBundleId: Bundle.main.bundleIdentifier ?? "com.cincee.ps"))
+    guard allowed else { masterLog("Master activity: End task refused"); send(["kind": "ended", "pid": Int(pid), "step": step.rawValue, "ok": false, "alive": true]); return }
+    masterLog("Master activity: End task (\(step.rawValue))")
     DispatchQueue.main.async { [weak self] in
       let app = NSRunningApplication(processIdentifier: pid)
       let sent: Bool

@@ -1,7 +1,7 @@
-// Time estimates, real time spent and the overload warning (PS 1.65, request from the developer's AI, 17 Nov 2026: "A task can have
-// an estimate (15 min, 30 min, 1 h, 2 h, or typed). PS measures how long a task really takes: from when the person starts it to the
+// Time estimates, real time spent and the overload warning (Master 1.65, request from the developer's AI, 17 Nov 2026: "A task can have
+// an estimate (15 min, 30 min, 1 h, 2 h, or typed). Master measures how long a task really takes: from when the person starts it to the
 // tick, minus AFK breaks, plus Pomodoro time spent on it. Kept only in the person's own vault, sealed ... Learning: when a task with
-// the same or a very similar name is added again, PS shows 'Usually takes about 40 min' and fills in the estimate ... Overload
+// the same or a very similar name is added again, Master shows 'Usually takes about 40 min' and fills in the estimate ... Overload
 // warning: today's estimates against the free time today (working hours minus meetings). A line in the list, never a pop-up, never
 // repeated.")
 //
@@ -38,8 +38,8 @@ const mins = (hm: string) => { const [h, m] = hm.split(":").map(Number); return 
 
 // ---------- the words (every one for the developer's approval) ----------
 export const TE_WORDS = {
-  estimate: "Expected time",      // PS 1.77 (the developer: "expected time"); was "Estimate"
-  noEstimate: "No time set",      // PS 1.77; was "No estimate"
+  estimate: "Expected time",      // Master 1.77 (the developer: "expected time"); was "Estimate"
+  noEstimate: "No time set",      // Master 1.77; was "No estimate"
   other: "Other",
   typeHint: "Type it, like 45 or 1h 30",
   set: "Set",
@@ -47,10 +47,10 @@ export const TE_WORDS = {
   stop: "Stop",
   running: "Timing",
   usually: (m: number) => `Usually takes about ${estLabel(m)}`,
-  past: "Recent times",                   // PS 1.77; was "Past times"
-  // PS 1.77 learning from real times (learnFrom): every one waits for the developer's approval
+  past: "Recent times",                   // Master 1.77; was "Past times"
+  // Master 1.77 learning from real times (learnFrom): every one waits for the developer's approval
   learned: (n: number, m: number) => `Learned from your last ${n} times: ${estLabel(m)}`,
-  learnsAfter: (n: number) => `Vogel learns the expected time after ${LEARN.need} times (${n} so far)`,
+  learnsAfter: (n: number) => `Master learns the expected time after ${LEARN.need} times (${n} so far)`,
   learnIt: "Learn it",
   leftOut: "Left out",
   quick: "too quick",
@@ -71,7 +71,7 @@ export const TE_WORDS = {
 } as const;
 
 // ---------- the estimate ----------
-/** The quick picks (PS 1.77, the developer 23 Nov 2026: "10 min, 20 min, 30 min, 45 min, 1 h, 2 h, 5 h", and a box to type any time).
+/** The quick picks (Master 1.77, the developer 23 Nov 2026: "10 min, 20 min, 30 min, 45 min, 1 h, 2 h, 5 h", and a box to type any time).
  *  Before 1.77: 15 min, 30 min, 1 h, 2 h. A stored 15 still shows, as a typed time. */
 export const EST_CHOICES = [10, 20, 30, 45, 60, 120, 300] as const;
 export const EST_MAX = 24 * 60;
@@ -127,7 +127,7 @@ export function unionSpans(list: Span[], now = Infinity): Span[] {
   return out;
 }
 export const spanTotal = (l: Span[]) => unionSpans(l).reduce((n, [s, e]) => n + (e - s), 0);
-/** PS 1.91 r3: `a` without `b` (both closed spans), as disjoint spans. */
+/** Master 1.91 r3: `a` without `b` (both closed spans), as disjoint spans. */
 export function minusSpans(a: Span[], b: Span[]): Span[] {
   const x = unionSpans(a), y = unionSpans(b), out: Span[] = [];
   for (const [s0, e0] of x) {
@@ -159,7 +159,7 @@ export const awaySpans = (log: AwayEntry[] | undefined): Span[] =>
 // ---------- the live record: the clocks running now ----------
 /** One task's clock: its title (for the month record) and its spans since it was last finished. */
 export interface TClock { n: string; sp: Span[]; by?: Record<string, "t" | "a" | "r"> }
-// by (PS 1.91 Vogel Intelligence, core/intelrec.ts): who started each span, by the span's start in base 36 ("t" a click in PS, "a" the
+// by (Master 1.91 Master Intelligence, core/intelrec.ts): who started each span, by the span's start in base 36 ("t" a click in Master, "a" the
 // Task API, "r" a routine). Only written while Settings, Your list, Next task suggestions is on; an older build drops it, which only
 // makes those spans "not known" (never counted by the suggestions).
 /** A Pomodoro phase that ended: [start, end, 1 for a break, the tasks being worked on]. Keyed by the phase id (core/pomodoro.ts),
@@ -173,7 +173,7 @@ export interface TLive {
   /** Time already counted for a task that was unticked again, added to its next finish: [minutes, when]. */
   carry: Record<string, [number, number]>;
   pomo: Record<string, TPomo>;
-  /** PS 1.91 r2 (the finish ledger): per task, the last finish this record consumed: at (its completion, the tick's own time),
+  /** Master 1.91 r2 (the finish ledger): per task, the last finish this record consumed: at (its completion, the tick's own time),
    *  from (the task's finish mark before it), sp (exactly the spans it counted, closed at `at`) and ms (what it counted). A span
    *  that began in (from, at] and is not in sp reached this record after that finish (another device's interval, merged late):
    *  it is kept, never dropped by the merge, and added to that same finish (core/timesave.ts). An older build drops this field,
@@ -181,7 +181,7 @@ export interface TLive {
   fin?: Record<string, TFin>;
 }
 export interface TFin { at: number; from: number; sp: Span[]; ms: number; w?: Span[]; c?: number }
-// w, c (PS 1.91 r3): the measured work itself (the task's own and Pomodoro work, less AFK and breaks, as disjoint spans) and the
+// w, c (Master 1.91 r3): the measured work itself (the task's own and Pomodoro work, less AFK and breaks, as disjoint spans) and the
 // carried minutes it counted, so two copies of one finish combine interval by interval (never the larger total): ms is then
 // always the total of w plus c (finMs). w is the full union, never cut to a count (a span split by many breaks, or two devices'
 // ranges, are all kept), so no minute already counted can drop out; only sp, the spans' identities, is bounded (a span whose
@@ -220,10 +220,10 @@ function cleanFin(v: unknown): TFin | null {
   const w = Array.isArray(f.w) ? unionSpans(f.w.filter((x: unknown) => okSpan(x) && (x as Span)[1] !== 0)) : undefined;
   return { at: f.at, from: f.from, sp, ms: f.ms, ...(w ? { w, c: num(f.c) >= 0 ? Math.round(f.c) : 0 } : {}) };
 }
-/** A ledger's total: its intervals and carry when it has them (PS 1.91 r3), else its stored total. */
+/** A ledger's total: its intervals and carry when it has them (Master 1.91 r3), else its stored total. */
 export const finMs = (f: TFin) => (f.w ? spanTotal(f.w) + (f.c ?? 0) * 60_000 : f.ms);
 /** Two ledgers of one task: the later finish; the same finish on both (two devices finished one tick): every span either counted,
- *  their measured work joined interval by interval and the total worked out again (PS 1.91 r3: never the larger of two totals; a
+ *  their measured work joined interval by interval and the total worked out again (Master 1.91 r3: never the larger of two totals; a
  *  ledger from before r3 has no intervals, and only then is the larger total kept). */
 function mergeFin(p: TFin | undefined, q: TFin | undefined): TFin | undefined {
   if (!p || !q) return p ?? q;
@@ -270,7 +270,7 @@ export function mergeLive(x: TLive, y: TLive): TLive {
   }
   for (const id of new Set([...Object.keys(a.run), ...Object.keys(b.run)])) {
     const p = a.run[id], q = b.run[id];
-    // PS 1.91 r2: a span merged in after the finish that did not count it is kept (the ledger), never dropped under the mark.
+    // Master 1.91 r2: a span merged in after the finish that did not count it is kept (the ledger), never dropped under the mark.
     const sp = mergeSpans(p?.sp ?? [], q?.sp ?? []).filter(([s]) => !out.end[id] || s > out.end[id] || isLate(out.fin?.[id], out.end[id], s));
     if (sp.length) out.run[id] = withBy({ n: (p && q ? (a.at >= b.at ? p.n : q.n) : (p ?? q)!.n), sp }, p?.by, q?.by);
   }
@@ -284,9 +284,9 @@ export function mergeLive(x: TLive, y: TLive): TLive {
 /** Old things out: Pomodoro pieces after 3 days, finish marks after 45, a clock with nothing running after 14, carries after 12 hours;
  *  at most 120 clocks (the oldest go). */
 export function pruneLive(l: TLive, now: number, pending: ReadonlyMap<string, number> = new Map()): TLive {
-  // PS 1.91 closeout (sweep): what a completed tick still waiting for its finish will count (pending: task id to its doneAt) is
+  // Master 1.91 closeout (sweep): what a completed tick still waiting for its finish will count (pending: task id to its doneAt) is
   // never pruned for its age (a long shutdown): its clock and the Pomodoro work done on it before the tick.
-  // PS 1.91 retest (review 2): a break record names no task (pomoPiece), so it is judged by time: kept while it overlaps measured work
+  // Master 1.91 retest (review 2): a break record names no task (pomoPiece), so it is judged by time: kept while it overlaps measured work
   // of a pending tick (its own spans or Pomodoro work in its window), so that work is counted without it, and only for as long as
   // that tick is pending.
   const work: Span[] = [];
@@ -301,7 +301,7 @@ export function pruneLive(l: TLive, now: number, pending: ReadonlyMap<string, nu
   for (const [id, p] of Object.entries(out.pomo)) if (now - p[1] > TL.pomoKeepMs && !needed(p)) delete out.pomo[id];
   for (const [id, t] of Object.entries(out.end)) if (now - t > TL.endKeepMs) delete out.end[id];
   for (const [id, c] of Object.entries(out.carry)) if (now - c[1] > TL.carryMs) delete out.carry[id];
-  // PS 1.91 retest (review 2): the ledger lives as long as the finish mark it describes (until a newer finish, or the mark's own 45
+  // Master 1.91 retest (review 2): the ledger lives as long as the finish mark it describes (until a newer finish, or the mark's own 45
   // days), never less: a finish consumed long after its tick (a long shutdown) keeps what it counted.
   for (const [id, f] of Object.entries(out.fin ?? {})) if ((out.end[id] ?? 0) !== f.at) delete out.fin![id];
   if (out.fin && !Object.keys(out.fin).length) delete out.fin;
@@ -332,7 +332,7 @@ export const isRunning = (l: TLive, id: string) => !!l.run[id]?.sp.some(([, e]) 
 /** The task ids with a clock running. */
 export const runningIds = (l: TLive) => Object.keys(l.run).filter((id) => isRunning(l, id));
 
-/** Start a task's clock (Working on, or Start). Already running: unchanged (null). by (PS 1.91): who started it, kept only when given. */
+/** Start a task's clock (Working on, or Start). Already running: unchanged (null). by (Master 1.91): who started it, kept only when given. */
 export function startClock(l: TLive, id: string, title: string, now: number, by?: "t" | "a" | "r"): TLive | null {
   if (isRunning(l, id)) return null;
   const out = structuredClone(l);
@@ -355,17 +355,17 @@ export function stopClock(l: TLive, id: string, now: number): TLive | null {
   return out;
 }
 
-/** PS 1.91 r3: the ONE rule for a carry, used to count it and to consume it: an untick's carry belongs to the task's next finish
+/** Master 1.91 r3: the ONE rule for a carry, used to count it and to consume it: an untick's carry belongs to the task's next finish
  *  after the untick: it counts toward a finish at `at` only when its untick (its own event time) is after the task's mark and no
  *  later than `at`; the finish that counts it consumes exactly it. */
 export function carryFor(l: TLive, id: string, at: number): number {
   const c = l.carry[id], end = l.end[id] ?? 0;
-  // PS 1.91 closeout (review 2): judged at the tick it counts toward, by the untick's and the tick's own times (the released 12
+  // Master 1.91 closeout (review 2): judged at the tick it counts toward, by the untick's and the tick's own times (the released 12
   // hours), never by when this runs, so a retick made in time keeps its carry however late it is processed.
   return c && c[1] > end && c[1] <= at && at - c[1] <= TL.carryMs ? Math.max(0, c[0]) : 0;
 }
 /** The task's measured work up to `at` from spans `own` (its Pomodoro work pieces in (from, at) added), less AFK and Pomodoro
- *  breaks, as disjoint spans (PS 1.91 r3: what a finish stores). */
+ *  breaks, as disjoint spans (Master 1.91 r3: what a finish stores). */
 export function netWork(l: TLive, id: string, own: Span[], from: number, at: number, away: Span[]): Span[] {
   const mine = own.map(([s, e]): Span => [s, e === 0 ? at : Math.min(e, at)]).filter(([s, e]) => e > s);
   const pieces = Object.values(l.pomo).filter((p) => p[0] > from && p[0] < at);
@@ -378,7 +378,7 @@ export function netWork(l: TLive, id: string, own: Span[], from: number, at: num
 export function spentMin(l: TLive, id: string, now: number, away: Span[]): number {
   return Math.max(0, Math.round(spentMs(l, id, now, away) / 60_000));
 }
-/** The same in milliseconds (PS 1.77, the island's progress check-ins and task timers, core/islandprogress.ts): the island counts
+/** The same in milliseconds (Master 1.77, the island's progress check-ins and task timers, core/islandprogress.ts): the island counts
  *  on from it by itself, so it must not jump by the rounding each time the page sends it. Carried minutes count as whole minutes. */
 export function spentMs(l: TLive, id: string, now: number, away: Span[]): number {
   const end = l.end[id] ?? 0;
@@ -426,7 +426,7 @@ export function tickedElsewhere(l: TLive, doneAt: (id: string) => number | null)
   }
   return out;
 }
-/** PS 1.91 r2: a finish consumes exactly what it counted: the spans that began after the task's mark and by the tick (`at`), and a
+/** Master 1.91 r2: a finish consumes exactly what it counted: the spans that began after the task's mark and by the tick (`at`), and a
  *  carry made before it. Later work (a span begun after the tick, a newer occurrence) stays. The ledger keeps what was counted. */
 export function consumeFinish(l: TLive, id: string, at: number, away: Span[]): TLive {
   const out = structuredClone(l);
@@ -446,7 +446,7 @@ export function consumeFinish(l: TLive, id: string, at: number, away: Span[]): T
   out.at = Math.max(out.at, at);
   return out;
 }
-/** PS 1.91 r3: what a finish at `at` counts now: its measured work (disjoint spans), the carry it takes and the total (ms). */
+/** Master 1.91 r3: what a finish at `at` counts now: its measured work (disjoint spans), the carry it takes and the total (ms). */
 export function finishParts(l: TLive, id: string, at: number, away: Span[]): { w: Span[]; c: number; ms: number; ss: number[] } {
   const from = l.end[id] ?? 0;
   const own = afterEnd(l.run[id]?.sp ?? [], from).filter(([s]) => s <= at);
@@ -485,14 +485,14 @@ export function reconcileLate(l: TLive, id: string, away: Span[]): { at: number;
   }
   return { at: f.at, ms: out.fin![id].ms, live: out };
 }
-/** PS 1.91 r2/r3: an untick's carry, derived from what is durable: its journal on the task (Todo.tu, written with the untick
+/** Master 1.91 r2/r3: an untick's carry, derived from what is durable: its journal on the task (Todo.tu, written with the untick
  *  itself: the completion and the untick's own event time) once that finish is taken back, or a tombstone's untick time (TDone.u).
  *  The newest untick of the task not yet consumed by a finish (after its mark) and within 12 hours of the untick. Applied as many
  *  times as needed, never twice (the same untick time is the same carry). */
 export function withCarry(l: TLive, months: Iterable<TMonth>, now: number, journal: { id: string; tu: Untick[] }[] = []): TLive {
   const best = new Map<string, [number, number]>();
   const take = (id: string, m: number, u: number) => {
-    // PS 1.91 closeout (review 2): derived from what is durable whatever its age; whether it counts is decided at the tick it would
+    // Master 1.91 closeout (review 2): derived from what is durable whatever its age; whether it counts is decided at the tick it would
     // count toward (carryFor), never by the clock of the moment this runs.
     void now;
     if (u <= (l.end[id] ?? 0)) return;
@@ -514,10 +514,10 @@ export function withCarry(l: TLive, months: Iterable<TMonth>, now: number, journ
   }
   return out ?? l;
 }
-/** PS 1.91 r3 (the untick's journal, Todo.tu): [the completion taken back (its doneAt), the untick's own event time], written in
+/** Master 1.91 r3 (the untick's journal, Todo.tu): [the completion taken back (its doneAt), the untick's own event time], written in
  *  the same encrypted todo write as the untick, so a close, a lock or a busy timing lane can never lose it (recoverTime replays it).
  *  An older build keeps the field as it is stored (it spreads the task).
- *  PS 1.91 closeout (review 1): how long an entry is kept is separate from whether it is eligible (the 12 hours between the finish
+ *  Master 1.91 closeout (review 1): how long an entry is kept is separate from whether it is eligible (the 12 hours between the finish
  *  and the untick, completionOf): an entry leaves the journal only once it is settled (untickSettled: applied and saved, its carry
  *  consumed by a later finish or past its time), never because a later untick came, however long after. */
 export type Untick = [number, number];
@@ -560,7 +560,7 @@ export function pomoPiece(was: { id: string; phase: string; endsAt: number; left
   return [was.id, [start, end, was.phase === "work" ? 0 : 1, was.phase === "work" ? working.slice(0, 20) : []]];
 }
 export function addPomo(l: TLive, piece: [string, TPomo], now: number): TLive {
-  // PS 1.91 retest (review 2): no pruning of its own: the record is pruned where it is saved (core/timesave.ts writeLive), with the
+  // Master 1.91 retest (review 2): no pruning of its own: the record is pruned where it is saved (core/timesave.ts writeLive), with the
   // pending ticks' policy, so no entry point drops what a pending finish still needs.
   return mergeLive(l, { ...emptyLive(now), pomo: { [piece[0]]: piece[1] } });
 }
@@ -568,16 +568,16 @@ export function addPomo(l: TLive, piece: [string, TPomo], now: number): TLive {
 // ---------- the month records: what each finished task really took ----------
 /** One finished task: title, minutes, the estimate it had (0 = none), when it was ticked; x: unticked again (not counted). */
 export interface TDone { n: string; m: number; e: number; at: number; x?: 1; u?: number; w?: Span[]; c?: number; f?: number; rc?: 1; ss?: number[] }
-// f (PS 1.91 closeout, review 4): the total a copy without intervals (an older build's, or one made before 1.91 r3) held: a floor the
+// f (Master 1.91 closeout, review 4): the total a copy without intervals (an older build's, or one made before 1.91 r3) held: a floor the
 // minutes never go below, kept through every merge (a self merge and a repeated mixed one too), so intervals that only account for
 // part of it can never bring it down. rc (review 5): what this finish counted changed after it was first saved (an interval that
 // reached it late, another device's): its run in the suggestions is never compared, whatever the minutes. ss: the starts of the
 // spans it counted (their identities): two copies of one finish that counted different spans (another device's span inside the same
 // minutes) are joined with rc, so a change of what was counted is seen even when the minutes stay the same.
-// w, c (PS 1.91 r3): the finish's measured work as disjoint spans and its carried minutes, so two copies of one finish (two devices
+// w, c (Master 1.91 r3): the finish's measured work as disjoint spans and its carried minutes, so two copies of one finish (two devices
 // finished one tick) join interval by interval: m is then worked out from them (doneMin), never the larger of two totals. An older
 // build keeps n, m, e, at and x only; a copy without w keeps its m as it is.
-// u (PS 1.91 r2): when a 1.91 untick took the finish back (only with x): its minutes carry to the task's next finish (withCarry).
+// u (Master 1.91 r2): when a 1.91 untick took the finish back (only with x): its minutes carry to the task's next finish (withCarry).
 export interface TMonth { t: "month"; v: 1; mo: string; at: number; r: Record<string, TDone> }
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const TM = { perMonth: 600, keepMonths: 24 };
@@ -605,7 +605,7 @@ export function mergeTMonth(x: TMonth, y: TMonth): TMonth {
   const keys = Object.keys(r).sort((p, q) => r[q].at - r[p].at).slice(0, TM.perMonth);
   return { t: "month", v: 1, mo: a.mo, at: Math.max(a.at, b.at), r: Object.fromEntries(keys.map((k) => [k, r[k]])) };
 }
-/** PS 1.91 r2: two copies of the same finish (its key): an untick on either wins (its time kept, the later), and the larger total
+/** Master 1.91 r2: two copies of the same finish (its key): an untick on either wins (its time kept, the later), and the larger total
  *  (a finish only grows when intervals that reached it late are added), the same in either order. */
 function sameDone(p: TDone, q: TDone): TDone {
   const x = !!(p.x || q.x), u = Math.max(p.u ?? 0, q.u ?? 0);
@@ -613,7 +613,7 @@ function sameDone(p: TDone, q: TDone): TDone {
   // Two copies that counted different spans (the union is larger than either): what was counted changed (rc).
   const rc = !!(p.rc || q.rc || (p.ss && q.ss && (ss!.length > p.ss.length || ss!.length > q.ss.length)));
   const base = { n: p.n || q.n, e: Math.max(p.e, q.e), at: p.at, ...(x ? { x: 1 as const } : {}), ...(x && u > 0 ? { u } : {}), ...(rc ? { rc: 1 as const } : {}), ...(ss ? { ss } : {}) };
-  // PS 1.91 r3: both with their intervals: joined, and the minutes worked out from them. Closeout (review 4): a copy without
+  // Master 1.91 r3: both with their intervals: joined, and the minutes worked out from them. Closeout (review 4): a copy without
   // intervals (an older build, which kept the full minutes it saw) is a floor, and every floor either copy carries stays one.
   const floor = Math.max(p.w ? p.f ?? 0 : p.m, q.w ? q.f ?? 0 : q.m);
   if (p.w && q.w) { const w = unionSpans([...p.w, ...q.w]), c = Math.max(p.c ?? 0, q.c ?? 0); return { ...base, m: Math.max(doneMin(w, c), floor), w, c, ...(floor > 0 ? { f: floor } : {}) }; }
@@ -621,9 +621,9 @@ function sameDone(p: TDone, q: TDone): TDone {
   if (!one) return { ...base, m: floor };
   return { ...base, m: Math.max(doneMin(one.w!, one.c ?? 0), floor, one.m), w: one.w, c: one.c, ...(floor > 0 ? { f: floor } : {}) };
 }
-/** PS 1.91 r3: two copies of one finish joined (as the month merge does). */
+/** Master 1.91 r3: two copies of one finish joined (as the month merge does). */
 export const mergeDone = (p: TDone, q: TDone): TDone => sameDone(p, q);
-/** PS 1.91 r3: a finish's minutes from its intervals and carry. */
+/** Master 1.91 r3: a finish's minutes from its intervals and carry. */
 export const doneMin = (w: Span[], c = 0) => Math.max(0, Math.round((spanTotal(w) + c * 60_000) / 60_000));
 /** The month a finish belongs to, in the person's zone. */
 export function monthOf(ts: number, tz: string): string { const w = wall(ts, tz); return `${w.y}-${String(w.mo).padStart(2, "0")}`; }
@@ -642,12 +642,12 @@ export function lastDoneOf(months: TMonth[], id: string, now: number): { mo: str
 }
 export function undoDone(m: TMonth, key: string, now: number): TMonth {
   const out = cleanTMonth(m)!;
-  // PS 1.91 r2: the untick's time goes with it (its carry, withCarry); one already taken back is left as it is (a retry).
+  // Master 1.91 r2: the untick's time goes with it (its carry, withCarry); one already taken back is left as it is (a retry).
   if (out.r[key] && !out.r[key].x) out.r[key] = { ...out.r[key], x: 1, u: now };
   out.at = now;
   return out;
 }
-// ---------- PS 1.91 retest (review 5): the corrected finishes (their own record) ----------
+// ---------- Master 1.91 retest (review 5): the corrected finishes (their own record) ----------
 /** The finishes whose counted inputs changed after they were first saved (TDone.rc), by key, with when that was seen. Kept in their
  *  own owner-only record (t "fix", one per person, fixed id): the released 1.90 fold skips it and its writer never rewrites it (it
  *  writes only the live record and month records), so a 1.90 month update that drops TDone.rc leaves this mark. Time spent keeps it
@@ -670,7 +670,7 @@ export function mergeTFix(x: TFix, y: TFix): TFix {
 }
 /** How long a mark is kept: past the suggestions' own window (core/intelrec.ts INTEL_KEEP_DAYS, 120), with a margin. */
 export const FIX_KEEP_MS = 130 * 86_400_000;
-/** PS 1.91 r2: a finish written or corrected (its total), under its key, keeping an untick. */
+/** Master 1.91 r2: a finish written or corrected (its total), under its key, keeping an untick. */
 export function putDone(m: TMonth | null, mo: string, key: string, d: TDone): TMonth {
   const out = m ? cleanTMonth(m)! : { t: "month" as const, v: 1 as const, mo, at: 0, r: {} };
   const had = out.r[key];
@@ -678,18 +678,18 @@ export function putDone(m: TMonth | null, mo: string, key: string, d: TDone): TM
   out.at = Math.max(out.at, d.at);
   return mergeTMonth(out, out);
 }
-/** PS 1.91 r2: every month holding finish `key` (one completion has one key; a zone or month edge can put it in two months). */
+/** Master 1.91 r2: every month holding finish `key` (one completion has one key; a zone or month edge can put it in two months). */
 export function monthsWith(months: Iterable<TMonth>, key: string): { mo: string; d: TDone }[] {
   const out: { mo: string; d: TDone }[] = [];
   for (const m of months) if (m.r[key]) out.push({ mo: m.mo, d: m.r[key] });
   return out.sort((a, b) => a.mo.localeCompare(b.mo));
 }
-/** PS 1.91 r2: the finish of the completion ticked at `doneAt` (the task's own doneAt, taken before the untick cleared it): its
+/** Master 1.91 r2: the finish of the completion ticked at `doneAt` (the task's own doneAt, taken before the untick cleared it): its
  *  exact key. An older build keyed a finish made more than a minute after the tick by when it was made: then the earliest finish of
  *  the task made from that tick on, within 12 hours (no later completion of the task can exist, it is the one being unticked).
  *  Null: that completion has no finish (it was never timed), and the history is left alone. */
 export function completionOf(months: TMonth[], id: string, doneAt: number, u: number): { key: string; mos: string[]; d: TDone } | null {
-  // PS 1.91 r3: only a finish the released 12 hour window allows, measured at the untick's own event time (tests/fixtures/
+  // Master 1.91 r3: only a finish the released 12 hour window allows, measured at the untick's own event time (tests/fixtures/
   // timeest-190.ts lastDoneOf): an old task reopened later never takes its finish back.
   const inWindow = (at: number) => u - at <= TL.carryMs && at <= u + 60_000;
   const exact = monthsWith(months, doneKey(id, doneAt));
@@ -737,7 +737,7 @@ export function nameWords(title: string): string[] {
     .split(/\s+/).filter((w) => w && !STOP.has(w)).map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
 }
 export const nameKey = (title: string) => nameWords(title).join(" ");
-/** PS 1.88 (review finding 9): the same words, but letters and digits of every script are kept (nameWords keeps only a to z and
+/** Master 1.88 (review finding 9): the same words, but letters and digits of every script are kept (nameWords keeps only a to z and
  *  0 to 9, so "Письмо 1" and "Тренировка 1" were both "1"). An ASCII title gives exactly nameKey. Used by the check-ins' history. */
 export function nameKeyAll(title: string): string {
   return String(title || "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ")
@@ -773,7 +773,7 @@ export const similar = (a: string, b: string) => {
 
 /** Every finish kept (not unticked), newest first. */
 export function allDone(months: Iterable<TMonth>): (TDone & { id: string })[] {
-  // PS 1.91 r2: one finish once, by its key, whichever months hold it (a zone or month edge); an untick on any copy wins.
+  // Master 1.91 r2: one finish once, by its key, whichever months hold it (a zone or month edge); an untick on any copy wins.
   const byKey = new Map<string, TDone>();
   for (const m of months) for (const [k, d] of Object.entries(m.r)) { const had = byKey.get(k); byKey.set(k, had ? sameDone(had, d) : d); }
   const out: (TDone & { id: string })[] = [];
@@ -782,7 +782,7 @@ export function allDone(months: Iterable<TMonth>): (TDone & { id: string })[] {
 }
 /** The past times of tasks with this name (the same task's earlier rounds count too), newest first, at most `n`. Same name first;
  *  only when there is none, the most alike very similar name. */
-/** Each title's key, worked out once and kept (titles repeat a lot; PS 1.77 relearns every open task after a finish). */
+/** Each title's key, worked out once and kept (titles repeat a lot; Master 1.77 relearns every open task after a finish). */
 const keyMemo = new Map<string, string>();
 function memoKey(t: string): string {
   let v = keyMemo.get(t);
@@ -817,7 +817,7 @@ export function usualMin(times: number[]): number | null {
   const step = mid < 120 ? 5 : mid < 240 ? 10 : 15;
   return Math.max(5, Math.round(mid / step) * step);
 }
-// ---------- learning from how long a task really took (PS 1.77, the developer, 23 Nov 2026) ----------
+// ---------- learning from how long a task really took (Master 1.77, the developer, 23 Nov 2026) ----------
 // "after lets say 5 times of you completing the same task, it will say the expected time on the task which is the most common/
 // average time you usually complete that same task. Also ignore abnormalies ... if you tick it in 2 mins then ignore that, pick
 // the most accurate data."
@@ -852,8 +852,8 @@ export function learnFrom(times: number[]): Learned {
 /** The learned time for a task: its own earlier rounds and tasks with the same (or, with none, a very similar) name. */
 export const learnedFor = (done: (TDone & { id: string })[], title: string, id?: string): Learned => learnFrom(pastTimes(done, title, { n: LEARN.look, id }));
 
-/** Whose expected time a task has: "own" (picked or typed, or No time set picked: PS never touches it), "learned" (PS's, from real
- *  times), or "none" yet (PS may learn one). */
+/** Whose expected time a task has: "own" (picked or typed, or No time set picked: Master never touches it), "learned" (Master's, from real
+ *  times), or "none" yet (Master may learn one). */
 export function estOwner(t: Pick<Todo, "est" | "estBy">): "own" | "learned" | "none" {
   if (t.estBy === "off") return "own";
   if (t.estBy === "past") return cleanEst(t.est) ? "learned" : "none";

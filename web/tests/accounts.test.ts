@@ -50,7 +50,7 @@ ok("developer-only features are off for every other owner and client", () => {
 ok("owner invite links: built, parsed, and anything else refused", () => {
   const link = ownerInviteLink("https://cincee.com", "/client/", ID, TOKEN);
   assert.equal(link, `https://cincee.com/client/join-owner#${ID}.${TOKEN}`);
-  assert.equal(ownerInviteLink("ps://app", "/client/", ID, TOKEN), `https://cincee.com/client/join-owner#${ID}.${TOKEN}`, "PS links point at cincee.com");
+  assert.equal(ownerInviteLink("ps://app", "/client/", ID, TOKEN), `https://cincee.com/client/join-owner#${ID}.${TOKEN}`, "Master links point at cincee.com");
   assert.equal(publicBase("http://localhost:5173", "/client/"), "http://localhost:5173/client/");
   assert.deepEqual(parseOwnerInvite(new URL(link).hash), { id: ID, token: TOKEN });
   assert.deepEqual(parseOwnerInvite(`${ID.toUpperCase()}.${TOKEN}`), { id: ID, token: TOKEN });

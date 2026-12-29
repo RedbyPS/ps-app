@@ -1,4 +1,4 @@
-// The Claude widget connector's ties to the open vault (PS 1.91): what core/widgetconn.ts needs from the real app, and every
+// The Claude widget connector's ties to the open vault (Master 1.91): what core/widgetconn.ts needs from the real app, and every
 // write of its settings. No page messages here (src/widgetconn.ts has those), so tests/widgetlanes.test.ts runs this against
 // the real action queues with only the vault's storage swapped.
 // - Writes of tasks go through the same queues as the Tab list (core/actions.ts addTodo and setTodoDone), bound to the account
@@ -79,7 +79,7 @@ export function setWidgetConfNow(patch: Partial<Omit<WidgetConf, "creds" | "room
     return { widgetConn: next };
   }, account);
 }
-/** A new key's SHA-256 (PS on the Mac made the key and copied it), kept for this account and this way in. `still`
+/** A new key's SHA-256 (Master on the Mac made the key and copied it), kept for this account and this way in. `still`
  *  (round 1 review 10): the unlock that asked for the key is still the open one, checked again when the save runs. */
 export function addKeyNow(via: Via, hash: string, tail: string, id = randomHex(4), still: () => boolean = () => true): Promise<void> {
   const account = openAccount();

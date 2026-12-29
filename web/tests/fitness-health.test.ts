@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-health.test.ts
-// PS Fitness Health history and export (V1.44, src/fitness/health-logic.ts): the day by day view, the month calendar,
+// Master Fitness Health history and export (V1.44, src/fitness/health-logic.ts): the day by day view, the month calendar,
 // ranges, week and month summaries, new bests in a range, rest between sets, the sleep window chart, and the three
 // exports (Copy for Claude, CSV per kind, one JSON). FICTIONAL data only.
 import assert from "node:assert/strict";
@@ -261,9 +261,9 @@ ok("JSON leaves a kind out completely when it is not picked", () => {
 
 // ---------- small words ----------
 ok("file names and counts", () => {
-  assert.equal(H.exportName("sleep", "2026-11-02", "2026-11-08"), "PS sleep 2026-11-02 to 2026-11-08.csv");
-  assert.equal(H.exportName("sets", "2026-11-02", "2026-11-02"), "PS workout sets 2026-11-02.csv");
-  assert.equal(H.exportName("health", "2026-11-02", "2026-11-08"), "PS health 2026-11-02 to 2026-11-08.json");
+  assert.equal(H.exportName("sleep", "2026-11-02", "2026-11-08"), "Master sleep 2026-11-02 to 2026-11-08.csv");
+  assert.equal(H.exportName("sets", "2026-11-02", "2026-11-02"), "Master workout sets 2026-11-02.csv");
+  assert.equal(H.exportName("health", "2026-11-02", "2026-11-08"), "Master health 2026-11-02 to 2026-11-08.json");
   assert.equal(H.rangeCount(data, "2026-11-02", "2026-11-08"), "2 workouts, 2 nights, 1 run or walk");
   assert.equal(H.rangeCount(data, "2026-11-02", "2026-11-08", { fitness: true, sleep: false, acts: false }), "2 workouts");
   assert.equal(H.fmtDayLong("2026-11-09"), "Mon 9 Nov 2026");

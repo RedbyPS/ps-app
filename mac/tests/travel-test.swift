@@ -1,4 +1,4 @@
-// Unit tests for Travel mode (Sources/TravelCore.swift, PS 1.80) and the restart helper's engine run with Travel mode's
+// Unit tests for Travel mode (Sources/TravelCore.swift, Master 1.80) and the restart helper's engine run with Travel mode's
 // settings (Helper/RebootCore.swift, as shipped). Fictional clock, nothing real is touched. Run: bash tests/travel-test.sh
 import Foundation
 
@@ -157,7 +157,7 @@ check("the scenes are ordered out when they end", scene.contains("p.orderOut(nil
 check("AutoReboot sends the effective settings", reboot.contains("let cfg: [String: Any] = [\"mode\": eff.mode, \"minutes\": eff.minutes"))
 check("AutoReboot refuses Postpone and Remove while on", reboot.contains("TravelCore.postponeAllowed(Travel.stateNow())") && reboot.contains("TravelCore.removeAllowed(Travel.stateNow())"))
 check("AutoReboot refuses settings from another device and a Watch only test while Travel mode is on",
-      reboot.contains("guard TravelCore.postponeAllowed(Travel.stateNow()) else { psLog(\"reboot: settings from") && reboot.contains("guard TravelCore.testAllowed(mode: mode, travel: Travel.stateNow())"))
+      reboot.contains("guard TravelCore.postponeAllowed(Travel.stateNow()) else { masterLog(\"reboot: settings from") && reboot.contains("guard TravelCore.testAllowed(mode: mode, travel: Travel.stateNow())"))
 check("only explicit enable or legacy recovery can change Wi-Fi power", travel.contains("setPower(true)") && !travel.contains("setPower(false)") && !travel.contains("setPower(on)"))
 check("recovery reads current ownership on the serial queue and clears it only after success",
       travel.contains("let took = Travel.stateNow().took") && travel.contains("if problem == nil { clearOwnership(wifi: wifi) }")

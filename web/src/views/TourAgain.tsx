@@ -1,4 +1,4 @@
-// Settings, About and updates, "Show the tour again" (PS 1.65): asks for the "where things live" tour (core/tour.ts) once more. It only
+// Settings, About and updates, "Show the tour again" (Master 1.65): asks for the "where things live" tour (core/tour.ts) once more. It only
 // saves a small request on this device and tells the intro host (views/FeatureIntro.tsx); the tour then starts at the next calm moment
 // (the island free, no meeting, not idle), never at once.
 import { useEffect, useState } from "react";
@@ -7,7 +7,7 @@ import { sfx } from "../ui/sfx";
 
 export function showTourAgain() {
   try { localStorage.setItem(AGAIN_KEY, "1"); } catch { /* private window: the request is lost, nothing breaks */ }
-  window.dispatchEvent(new Event("ps:tour-again"));
+  window.dispatchEvent(new Event("master:tour-again"));
 }
 
 export function TourAgainEntry() {

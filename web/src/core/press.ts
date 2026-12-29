@@ -35,7 +35,7 @@ export function clickAlreadyHandled(last: { id: string; at: number } | null, id:
 //    front window, its hover slide (translateX 6 px) only starts then too: the round tick moves up to 10 px right
 //    under a still pointer, so a press on its left part let go over the card's padding and the click never came.
 //    The tick now acts on the mouse up of its own press, wherever the pointer is by then (unless it slid away).
-// 2. In PS the floating list sent "tick" (a toggle) to the main window and showed nothing until the whole list came
+// 2. In Master the floating list sent "tick" (a toggle) to the main window and showed nothing until the whole list came
 //    back; a second press in that wait toggled it straight back, so two presses looked like none. The row now shows
 //    the tick at once (a pending tick, like "Working on" does), and the message says which way (done true or false),
 //    so a repeat is harmless.

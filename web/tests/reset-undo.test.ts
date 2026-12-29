@@ -1,7 +1,7 @@
 // Run: node --experimental-strip-types tests/reset-undo.test.ts
-// PS 1.74 check: Undo pressed while its Reset still saves. End day in the Tab list puts its Undo entry up first
+// Master 1.74 check: Undo pressed while its Reset still saves. End day in the Tab list puts its Undo entry up first
 // (views/TaskMap.tsx endDay: pushUndo, then taskMapActions.reset()), so Cmd+Z right away reaches the main page while the Reset
-// runs. ps.ts kept the Undo in psResetUndo only when the Reset finished, and never cleared it when a new one started, so that
+// runs. master.ts kept the Undo in masterResetUndo only when the Reset finished, and never cleared it when a new one started, so that
 // Undo took back the Reset BEFORE (yesterday's: its cleared one-offs come back, a daily not done today shows ticked again), and
 // the Reset just asked for stayed. The main window's lastResetUndo (views/TaskMap.tsx) works the same way. FICTIONAL data only.
 import assert from "node:assert/strict";
@@ -37,12 +37,12 @@ async function day() {
 let n = 0;
 const ok = async (name: string, fn: () => unknown) => { await fn(); n++; console.log("ok", name); };
 
-await ok("the old way (ps.ts psResetUndo): Undo while the Reset runs takes back yesterday's Reset, today's stays", async () => {
+await ok("the old way (master.ts masterResetUndo): Undo while the Reset runs takes back yesterday's Reset, today's stays", async () => {
   const { db, u0, oldCleared, newBefore } = await day();
-  let psResetUndo: (() => Promise<void>) | null = u0;   // the main page kept yesterday's Undo all along
-  const running = resetIn(db, AT1)().then((u) => { psResetUndo = u; });   // m.type === "reset"
+  let masterResetUndo: (() => Promise<void>) | null = u0;   // the main page kept yesterday's Undo all along
+  const running = resetIn(db, AT1)().then((u) => { masterResetUndo = u; });   // m.type === "reset"
   await new Promise((r) => setTimeout(r, 1));
-  { const u = psResetUndo; psResetUndo = null; await u?.(); }   // m.type === "resetUndo", a moment later
+  { const u = masterResetUndo; masterResetUndo = null; await u?.(); }   // m.type === "resetUndo", a moment later
   await running;
   assert.ok(!db.get("old")!.clearedAt && oldCleared.clearedAt, "yesterday's cleared one-off is back on the list");
   assert.ok(db.get("new")!.clearedAt && !newBefore.clearedAt, "and the Reset the Undo was for is not taken back");
@@ -61,10 +61,10 @@ await ok("resetUndoSlot: Undo while the Reset runs waits for it and takes back t
   await slot.undo();   // a second Undo: nothing left to take back
   assert.deepEqual(db.get("old"), oldCleared);
 });
-await ok("ps.ts and the main window's Task map hold the Undo in a resetUndoSlot", () => {
-  const ps = readFileSync(new URL("../src/ps.ts", import.meta.url), "utf8");
+await ok("master.ts and the main window's Task map hold the Undo in a resetUndoSlot", () => {
+  const ps = readFileSync(new URL("../src/master.ts", import.meta.url), "utf8");
   const tm = readFileSync(new URL("../src/views/TaskMap.tsx", import.meta.url), "utf8");
-  assert.doesNotMatch(ps, /psResetUndo = u;/, "ps.ts still keeps the Undo only once the Reset ends");
+  assert.doesNotMatch(ps, /masterResetUndo = u;/, "master.ts still keeps the Undo only once the Reset ends");
   assert.doesNotMatch(tm, /lastResetUndo = await resetTodos\(\)/, "TaskMap.tsx still keeps the Undo only once the Reset ends");
 });
 console.log(`${n} passed`);

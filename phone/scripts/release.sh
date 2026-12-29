@@ -1,5 +1,5 @@
 #!/bin/bash
-# PS GOS release. Builds a signed APK from the same web code as the website and PS on the Mac,
+# Master GOS release. Builds a signed APK from the same web code as the website and Master on the Mac,
 # checks it, and leaves it where the next website deploy picks it up. It deploys NOTHING itself:
 # the manager runs `npm run release` in ~/Projects/ps/web, which publishes
 # the website and, for a tree with a layer profile, its own channel folder, the one this APK follows.
@@ -83,7 +83,7 @@ elif [ -n "${PS_UPDATE_CHANNEL:-}" ] && [ "$PS_UPDATE_CHANNEL" != gsquad ]; then
   echo "STOP: a release for the $PS_UPDATE_CHANNEL channel needs that person's layer profile in the committed web tree (ps-layer/profile.json). Nothing was built."; exit 1
 fi
 
-# 2. Version. ONE PS version for the Mac and the phone (the developer, 27 Oct 2026): the name and its keyword
+# 2. Version. ONE Master version for the Mac and the phone (the developer, 27 Oct 2026): the name and its keyword
 #    come from web's ps-version.json (the manager bumps it; this only reads it), e.g.
 #    "V1.07" and "Wisdom". versionCode is the phone's own counter and always goes up, so a re-spin of
 #    the same version gets a new code and a file name with -b<code>.
@@ -108,7 +108,7 @@ fi
 APK=app/build/outputs/apk/release/app-release.apk
 [ -f "$APK" ] || { echo "No release APK was built. Stop."; exit 1; }
 
-# 4. Check the signature is exactly PS's release key and the APK holds no test hook.
+# 4. Check the signature is exactly Master's release key and the APK holds no test hook.
 CERT=$("$BT/apksigner" verify --print-certs "$APK" | grep 'certificate SHA-256 digest' | head -1 | awk '{print $NF}')
 [ "$CERT" = "$PIN" ] || { echo "Signed with the wrong key ($CERT). Stop."; exit 1; }
 if "$BT/aapt2" dump xmltree "$APK" --file AndroidManifest.xml | grep -q DebugHooks; then echo "Debug hook in a release build. Stop."; exit 1; fi
@@ -147,9 +147,9 @@ rm -f "$STAGE"/ps-gos-*.apk
 cp "$OUT" release/version.json "$STAGE/"
 if [ "${2:-}" != --stage-only ]; then copy_staged_to_drive; fi
 
-git add version.properties && git commit -q -m "PS GOS $NAME" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- version.properties || true
+git add version.properties && git commit -q -m "Master GOS $NAME" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- version.properties || true
 if [ -n "$OWN_URL" ]; then
-  echo "Ready: PS GOS $NAME · $KEYWORD, code $CODE, $FILE ($SIZE bytes, sha256 $SHA), for $OWN_NAME's own channel. Not deployed: the manager's next release publishes it in that channel's folder (gos-version.json, what this build asks for) only."
+  echo "Ready: Master GOS $NAME · $KEYWORD, code $CODE, $FILE ($SIZE bytes, sha256 $SHA), for $OWN_NAME's own channel. Not deployed: the manager's next release publishes it in that channel's folder (gos-version.json, what this build asks for) only."
 else
-  echo "Ready: PS GOS $NAME · $KEYWORD, code $CODE, $FILE ($SIZE bytes, sha256 $SHA). Not deployed: the manager's next release publishes it on GitHub (gos-version.json, what V1.57 and newer read) only."
+  echo "Ready: Master GOS $NAME · $KEYWORD, code $CODE, $FILE ($SIZE bytes, sha256 $SHA). Not deployed: the manager's next release publishes it on GitHub (gos-version.json, what V1.57 and newer read) only."
 fi

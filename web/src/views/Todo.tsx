@@ -6,7 +6,7 @@ import { AgendaCard } from "./Agenda";
 import { QuotesCard } from "./Quotes";
 import { SeriesMap } from "./SeriesMap";
 import { AutoResetSetting } from "./AutoReset";
-import { EOD_WORDS, closeDay, endDayAsk, endKeyNow, undoEndDay } from "../endday";
+import { EOD_WORDS, closeDay, endDayAsk, endKeyNow, endRun, undoEndDay, type EndRun } from "../endday";
 import { resetAtOf, resetAtWords } from "../core/resetday";
 import { ScreenTimeCard } from "./ScreenTime";
 import { Overlay } from "./TaskMap";
@@ -50,21 +50,21 @@ export function ResetButton({ small, label = "Reset list" }: { small?: boolean; 
   const [busy, setBusy] = useState(false);
   // `key`: the end of day this press is for (endKeyNow, read at the press): a rule check passed later, or a Try again,
   // still closes that one and never the day after it.
-  const run = async (key: string | null) => {
+  const run = (key: string | null): EndRun => {
     setBusy(true);
-    try {
-      // PS 1.80 (src/endday.ts): the same day close as the sunset button and the countdown's Yes. A failure is said, never lost.
-      const r = await closeDay({ via: "button", ...(key ? { key } : {}) });
-      if (!r.ok) toast(r.msg || EOD_WORDS.failed, { label: EOD_WORDS.retry, run: () => void run(key) }, 10000);
-      else if (!r.skipped) toast("List reset", { label: "Undo", run: () => { void undoEndDay(r.id).then(() => toast("Reset undone"), () => toast("Undo did not work. Try again.")); } }, 8000);
-    } finally {
+    // Master 1.80 (src/endday.ts): the same day close as the sunset button and the countdown's Yes. A failure is said, never lost:
+    // by the rule page while it is still up, else here.
+    const close = closeDay({ via: "button", ...(key ? { key } : {}) });
+    void close.then((r) => {
       setBusy(false);
-    }
+      if (r.ok && !r.skipped) toast("List reset", { label: "Undo", run: () => { void undoEndDay(r.id).then(() => toast("Reset undone"), () => toast("Undo did not work. Try again.")); } }, 8000);
+    });
+    return endRun(close, (r) => { if (!r.ok) toast(r.msg || EOD_WORDS.failed, { label: EOD_WORDS.retry, run: () => void run(key) }, 10000); });
   };
   return (
     <button
       className={small ? "btn ghost sm" : "btn primary td-reset"}
-      onClick={() => { const key = endKeyNow(); endDayAsk("docked", () => void run(key)); }}
+      onClick={() => { const key = endKeyNow(); endDayAsk("docked", () => run(key)); }}
       disabled={busy}
       title="Unticks your daily tasks and clears finished one-offs. Unfinished one-offs stay."
     >
@@ -221,7 +221,7 @@ export function TodoRow({ d, clients, onUp, onDown, n, drag }: {
       {drag && !editing && <span className="drag-grip" aria-hidden="true" title="Drag to reorder"><Icon name="grip" size={16} /></span>}
       <input
         type="checkbox" className="check" checked={t.done}
-        onChange={() => { playTaskTick(d.id, { undo: t.done }); void toggleTodo(d.id, true); }}   // PS 1.87: the Tab list's tick sound (ui/ticksfx.ts)
+        onChange={() => { playTaskTick(d.id, { undo: t.done }); void toggleTodo(d.id, true); }}   // Master 1.87: the Tab list's tick sound (ui/ticksfx.ts)
         aria-label={`${t.done ? "Untick" : "Tick off"}: ${t.title}`}
       />
       <div className="t-body">

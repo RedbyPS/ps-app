@@ -4,7 +4,7 @@ import WebKit
 // Self test for the Map pill (web src/views/SeriesPill.tsx, the website's series map from
 // To-do > Map in a window of the Tab list). Real mouse events into the parked overlay: the bottom row
 // reads Timelines, Map, Numerology, left to right on one line; one click opens the map window (the
-// same map: its four views, this month as the heading); PS pins the list and gives it the keyboard
+// same map: its four views, this month as the heading); Master pins the list and gives it the keyboard
 // (the dimx flag), so letting go of Tab keeps the list and the map up; a click on Year switches the
 // view; the Mac's Esc closes only the map and the list stays. PS_SELFTEST_ONLY=seriesmap.
 // Pictures: seriesmap-row.png, seriesmap-open.png, seriesmap-year.png, seriesmap-closed.png.

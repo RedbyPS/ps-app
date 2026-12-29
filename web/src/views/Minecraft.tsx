@@ -4,14 +4,14 @@
 // shrinks it to a small floating pickaxe bubble that shows the live power out time while the power is out; a
 // click on the bubble brings it back exactly as it was (typed text and all). The bubble can be dragged and
 // remembers its spot. While minimised or closed the scene, workers and sounds pause, and the layer is hidden
-// and lets every click through (the overlay window itself is tucked by PS when the Tab list goes, ScreenGuard).
+// and lets every click through (the overlay window itself is tucked by Master when the Tab list goes, ScreenGuard).
 // Esc minimises: it never throws away what was typed. CLOSE (next to Minimise) puts it away with no bubble.
 // This file is the shell. Its pieces: minecraft/Translator.tsx, minecraft/Scene.tsx (the scene and the theme,
-// mc-theme.css), minecraft/PowerClock.tsx (power out stopwatch), minecraft/Torch.tsx (the torch). PS on a Mac only.
+// mc-theme.css), minecraft/PowerClock.tsx (power out stopwatch), minecraft/Torch.tsx (the torch). Master on a Mac only.
 // Its own classes start with mcw (mc- is taken by the mail cards).
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { psPost, useOverlayShown } from "../ps";
+import { masterPost, useOverlayShown } from "../master";
 import { sfx } from "../ui/sfx";
 import { PickaxeIcon, Translator, translatorPoll, translatorShown } from "./minecraft/Translator";
 import { bubbleSpot, cleanSpot, type Spot } from "../core/mcmode";
@@ -74,21 +74,21 @@ export function MinecraftWindow({ dnd, events }: { dnd?: Dnd | null; events?: Ca
   }, []);
   useEffect(() => { if (v !== "closed") setMounted(true); }, [v]);
 
-  // Open: PS pins the list and gives it the keyboard; minimised or closed: back to normal.
+  // Open: Master pins the list and gives it the keyboard; minimised or closed: back to normal.
   useLayoutEffect(() => {
     const before = was.current;
     was.current = v;
     if (v === "open") {
-      psPost({ type: "dimx", open: true });
+      masterPost({ type: "dimx", open: true });
       translatorShown();
       askPower();
       grow(stage.current, full.current, before === "min" ? bubbleRect() : pickRect(), "in");
     } else if (before === "open") {
-      psPost({ type: "dimx", open: false });
+      masterPost({ type: "dimx", open: false });
       grow(stage.current, full.current, v === "min" ? bubbleRect(bubbleSpot(readSpot(), window.innerWidth, window.innerHeight)) : pickRect(), "out");
     }
   }, [v, host, mounted]);
-  // Esc minimises (never destructive). A PS Esc (the list's failsafe) asks here first.
+  // Esc minimises (never destructive). A Master Esc (the list's failsafe) asks here first.
   useEffect(() => {
     if (v !== "open") return;
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); setView("min"); } };

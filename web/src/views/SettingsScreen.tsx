@@ -15,7 +15,7 @@
 // the phone. Esc ends a Looks preview first, then clears the search, then steps out of a section (narrow), then closes.
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { psPost } from "../ps";
+import { masterPost } from "../master";
 import { settingsRests } from "../core/screenrest";
 import { restBehind } from "../ui/screenrest";
 import { sfx } from "../ui/sfx";
@@ -23,6 +23,7 @@ import { cancelIslandBurst } from "../ui/islandburst";
 import { morph } from "./DimensionX";
 import { settingsFolded, settingsIslandBurst } from "./settingsmotion";
 import { CinceeCredit } from "./CinceeCredit";
+import { WhatsNewButton } from "./WhatsNew";
 import "./macsettings.css";
 import "./moresettings.css";
 import "./settingsscreen.css";
@@ -31,9 +32,9 @@ import { PART_SHOWN, type LooksPart } from "../core/looksoptions";
 import { setPeekPart, usePeek } from "../looks/peek";
 import "../looks/peek.css";
 import { GROUPS, groupById, groupsFor, landingOf, rowsOf, searchSettings, settingById, type Ctx, type Go, type GroupId, type SetEntry } from "../core/settingsindex";
-import { AssistBotButton, AssistCard, AssistSpot } from "./Assistant";
-import { assistCtx, assistEsc, installBridge, settingsOpened } from "../assist";
 import { LOOKS_PREVIEW_MS, LOOKS_PREVIEW_NOTE_MS } from "../core/lookspreview";
+import { useNewSettings } from "../master/settings/on";
+import type { Inner, Settings200 } from "../master/settings/Settings200";   // 2.00: the new Settings, drawn in this same screen (handed in by SettingsGroups.tsx)
 
 /** The old tab names (V1.32 to V1.42), still accepted: General is Your list now, Mac settings is Mac. */
 export type SettingsTab = "general" | "notify" | "looks" | "mac";
@@ -42,11 +43,11 @@ export type SettingsOwner = "tab" | "docked";
 const isGroup = (x: string): x is GroupId => GROUPS.some((g) => g.id === x);
 
 // ---------- open or closed, which group, and a setting to land on ----------
-type Want = { group: GroupId; jump: string | null; owner: SettingsOwner; home: boolean };
-let want: Want | null = null;
+type Want = { group: GroupId; jump: string | null; owner: SettingsOwner; home: boolean; n?: number };
+let want: Want | null = null, asks = 0;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
-/** PS 1.70: where the next opening grows from (the countdown or a Priority 1 timer, views/DayCountdown.tsx), instead of the gear. Used once. */
+/** Master 1.70: where the next opening grows from (the countdown or a Priority 1 timer, views/DayCountdown.tsx), instead of the gear. Used once. */
 let origin: HTMLElement | null = null;
 /** Opens Settings on a group (or an old tab name), or switches group while open; null closes it. `jump` lands on one
  *  setting and lights it up. `home` (narrow screens): start on the list of sections. */
@@ -57,7 +58,7 @@ export function openSettings(to: SettingsTab | GroupId | null, o: { jump?: strin
   const owner = o.owner ?? want?.owner ?? (document.querySelector(".tm-overlay:not(.tm-docked)") ? "tab" : "docked");
   const next: Want = { group, jump: o.jump ?? null, owner, home: o.home ?? false };
   if (want && want.group === next.group && want.jump === next.jump && want.owner === next.owner && want.home === next.home) return;
-  want = next;
+  want = { ...next, n: ++asks };
   emit();
 }
 /** Which group is open (null: Settings is closed). */
@@ -69,7 +70,7 @@ const useWant = () => useSyncExternalStore((f) => { subs.add(f); return () => { 
 const gearOf = (owner: SettingsOwner) => document.querySelector<HTMLElement>(owner === "docked"
   ? ".tm-overlay.tm-docked button[aria-label=Settings]" : ".tm-overlay:not(.tm-docked) .tm-tr button[aria-label=Settings]");
 
-/** What a Looks preview needs: show a look for 5 seconds (LOOKS_PREVIEW_MS) while the screen steps aside. `part` says which part of PS it
+/** What a Looks preview needs: show a look for 5 seconds (LOOKS_PREVIEW_MS) while the screen steps aside. `part` says which part of Master it
  *  changes (core/looksoptions.ts): the Tab list makes sure that part is on screen and highlights it (looks/peek.ts). */
 export type Preview = (label: string, set: () => void, clear: () => void, part?: LooksPart) => void;
 const PREVIEW_MS = LOOKS_PREVIEW_MS;
@@ -78,16 +79,18 @@ const MORPH = { body: ".cs-content", tint: ".cs-morph" };
 const FLASH_MS = 2200;
 
 // ---------- what every row can reach ----------
-interface RowCtx { expanded: Set<string>; toggle: (id: string) => void; flash: { id: string; n: number } | null; jump: (e: SetEntry) => void }
-const RowContext = createContext<RowCtx>({ expanded: new Set(), toggle: () => {}, flash: null, jump: () => {} });
+export interface RowCtx { expanded: Set<string>; toggle: (id: string) => void; flash: { id: string; n: number } | null; jump: (e: SetEntry) => void;
+  /** 2.00, the new Settings only (master/settings/): a big control waits folded, and a row says its value, its way back and "Not saved". */
+  calm?: { folds: (id: string) => boolean; mark: (id: string) => ReactNode; value: (id: string) => ReactNode; foot: (id: string) => ReactNode } }
+export const RowContext = createContext<RowCtx>({ expanded: new Set(), toggle: () => {}, flash: null, jump: () => {} });
 /** What a row's control gets: its entry, and the Looks preview. */
 export interface RowProps { e: SetEntry; preview: Preview }
 export type Controls = Record<string, (p: RowProps) => ReactNode>;
 
 /** One setting: its short name and one line on the left, the control on the right. A bigger control (`body`) opens
  *  below the row: `open` keeps it open (Sleep mode, the looks), otherwise the row's arrow (or a search jump) opens it. */
-export function SetRow({ e, right, body, open, className, plain }: { e: SetEntry; right?: ReactNode; body?: ReactNode; open?: boolean; className?: string; plain?: boolean }) {
-  const c = useContext(RowContext);
+export function SetRow({ e, right, body, open: kept, className, plain }: { e: SetEntry; right?: ReactNode; body?: ReactNode; open?: boolean; className?: string; plain?: boolean }) {
+  const c = useContext(RowContext), open = c.calm && body ? !c.calm.folds(e.id) : kept;
   const shut = !!body && !open && !c.expanded.has(e.id);
   const lit = c.flash?.id === e.id;
   const toggle = () => { sfx.hover(); c.toggle(e.id); };
@@ -95,9 +98,10 @@ export function SetRow({ e, right, body, open, className, plain }: { e: SetEntry
     <div className={`gs-set${body ? " has-body" : ""}${body && !open ? " can-shut" : ""}${shut ? " shut" : ""}${lit ? " gs-flash" : ""}${className ? ` ${className}` : ""}`} data-set={e.id} key={lit ? c.flash!.n : undefined}>
       <div className="gs-set-row">
         <div className="gs-set-t" onClick={body && !open ? toggle : undefined}>
-          <b>{e.name}</b>
-          <span>{e.line}</span>
+          {c.calm ? <b>{e.name}{c.calm.mark(e.id)}</b> : <b>{e.name}</b>}
+          {c.calm && !e.line ? null : <span>{e.line}</span>}
         </div>
+        {c.calm && right === undefined && shut ? c.calm.value(e.id) : null}
         {right !== undefined && <div className="gs-set-c">{right}</div>}
         {body && !open && (
           <button type="button" className="gs-set-x" onClick={toggle} aria-expanded={!shut} aria-label={shut ? `Show ${e.name}` : `Hide ${e.name}`} data-tip="">
@@ -107,6 +111,7 @@ export function SetRow({ e, right, body, open, className, plain }: { e: SetEntry
       </div>
       {/* mac-win: the dark tokens of the old Mac settings for the pieces that came from it (inputs, tabs, hints); `plain` for the looks */}
       {body && !shut && <div className={`gs-set-body${plain ? "" : " mac-win mac-scroll"}`}>{body}</div>}
+      {c.calm?.foot(e.id)}
     </div>
   );
 }
@@ -120,7 +125,7 @@ export function OpenButton({ e, label = "Open" }: { e: SetEntry; label?: string 
     </button>
   );
 }
-const DefaultRow = ({ e }: RowProps) => <SetRow e={e} right={e.go ? <OpenButton e={e} /> : undefined} />;
+export const DefaultRow = ({ e }: RowProps) => <SetRow e={e} right={e.go ? <OpenButton e={e} /> : undefined} />;
 
 export function GroupIcon({ id, size = 18 }: { id: GroupId; size?: number }) {
   return (
@@ -144,11 +149,13 @@ function useNarrow(phone: boolean) {
   return n;
 }
 
-export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
+export function SettingsScreen({ owner, ctx, controls, onGo, phone = false, Fresh }: {
   owner: SettingsOwner; ctx: Ctx; controls: Controls;
   /** Opens a screen of its own (Fitness, Security...). `close` closes Settings first. */
   onGo: (go: Go, e: SetEntry, close: () => void) => void;
   phone?: boolean;
+  /** 2.00: the inside of the new Settings. */
+  Fresh?: typeof Settings200;
 }) {
   const w = useWant();
   const mine = w && w.owner === owner ? w : null;
@@ -166,6 +173,9 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
   const win = useRef<HTMLElement>(null), dim = useRef<HTMLDivElement>(null), search = useRef<HTMLInputElement>(null), scroll = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
   const folding = useRef(false);
+  const fresh = useNewSettings() && !!Fresh, inner = useRef<Inner | null>(null);   // 2.00: the new design draws its own inside (master/settings/); the opening, Esc and the Looks preview stay here
+  const askedN = useRef<number | undefined>(undefined);
+  const [ask, setAsk] = useState<{ group: GroupId; jump: string | null; home: boolean; n: number }>({ group: "list", jump: null, home: true, n: 0 });
   const handoff = useRef(false);
   const closeSound = useRef(false);
   const backFocus = useRef<HTMLElement | null>(null);
@@ -176,9 +186,6 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
   const endPeek = useRef<() => void>(() => {});
   const pv = usePeek();
   const timer = useRef(0);
-  // PS 1.65 Settings assistant: who is looking (its list) and the Mac's way in (window.__psAssist).
-  assistCtx(ctx);
-  useEffect(() => installBridge(), []);
   const preview: Preview = (label, set, clear, part = "look") => {
     endPeek.current();
     setPeekPart(part); set(); sfx.click(); setPeek(label);
@@ -228,7 +235,7 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
     restBehind(root, "settings", rests);
     return () => restBehind(root, "settings", false);
   }, [rests, owner]);
-  // PS asks for Mac settings by name (the "PS is active" pop up's Settings button, ps-mac NoWindow.swift). V1.59: or a
+  // Master asks for Mac settings by name (the "Master is active" pop up's Settings button, ps-mac NoWindow.swift). V1.59: or a
   // tab by its id (the first stand-up's See settings asks for "standup", ps-mac IslandBubbleCore.swift StandAsk).
   useEffect(() => {
     if (owner !== "tab") return;
@@ -245,6 +252,7 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
   useEffect(() => {
     if (mine) {
       const target = mine.jump ? settingById(mine.jump) : undefined;
+      if (mine.n !== askedN.current) { askedN.current = mine.n; setAsk({ group: mine.group, jump: target?.id ?? null, home: mine.home || (phase === "closed" && !target && mine.group === "list"), n: mine.n ?? 0 }); }
       if (target) land(target);
       else if (phase !== "open" || mine.group !== group) {
         endPeek.current();
@@ -266,7 +274,7 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
     const panel = win.current;
     if (!panel) return;
     if (phase === "open") {
-      if (owner === "tab") { psPost({ type: "dimx", open: true }); psPost({ type: "psSettings:get" }); }   // PS pins the list and gives it the keyboard (Esc comes back here)
+      if (owner === "tab") { masterPost({ type: "dimx", open: true }); masterPost({ type: "psSettings:get" }); }   // Master pins the list and gives it the keyboard (Esc comes back here)
       // The countdown and the gear still provide launch points when the island is unavailable.
       const from = origin && origin.isConnected ? origin : null;
       origin = null;
@@ -276,15 +284,14 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
         if (from) panel.classList.add("cs-from-cd");
         void morph(panel, from ?? gearOf(owner), dim.current, "in", MORPH).then(() => panel.classList.remove("cs-from-cd"));
       }
-      settingsOpened(true, motion);
       // A keyboard: straight into the search (never on the phone, where it would throw up the keyboard).
       const focus = narrow ? undefined : window.setTimeout(() => {
-        if (!panel.contains(document.activeElement)) search.current?.focus({ preventScroll: true });
+        if (!panel.contains(document.activeElement)) { if (inner.current) inner.current.find(); else search.current?.focus({ preventScroll: true }); }
       }, 60);
-      return () => { window.clearTimeout(focus); settingsOpened(false); };
+      return () => { window.clearTimeout(focus); };
     }
     if (phase !== "closing") return;
-    if (owner === "tab") psPost({ type: "dimx", open: false });
+    if (owner === "tab") masterPost({ type: "dimx", open: false });
     const leaving = handoff.current;
     handoff.current = false;
     const motion = owner === "tab" && !leaving ? settingsIslandBurst(panel, dim.current, "out", MORPH.body) : null;
@@ -309,6 +316,7 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
   // Back, one step: a preview, the search, a section (narrow), then Settings itself.
   const back = (fromEsc: boolean) => {
     if (peekRef.current !== null) { endPeek.current(); return; }
+    if (fresh) { if (!inner.current?.back(fromEsc)) close(); return; }
     if (fromEsc && q) { setQ(""); return; }
     if (narrow && inside) { sfx.hover(); setInside(false); scroll.current?.scrollTo({ top: 0 }); return; }
     close();
@@ -318,14 +326,13 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
   const present = phase !== "closed" && !!host;
   useEffect(() => {
     if (!present) return;
-    // PS 1.65: the Settings assistant steps back first (a walk ends, then its answer clears), then Settings closes as before.
     const escape = () => {
-      if (phaseRef.current === "open" && !assistEsc()) backRef.current(true);
+      if (phaseRef.current === "open") backRef.current(true);
       return true;
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); escape(); return; }
-      if (phaseRef.current === "open" && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") { e.preventDefault(); e.stopImmediatePropagation(); setInside(false); window.setTimeout(() => search.current?.focus(), 0); }
+      if (phaseRef.current === "open" && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") { e.preventDefault(); e.stopImmediatePropagation(); if (inner.current) { inner.current.find(); return; } setInside(false); window.setTimeout(() => search.current?.focus(), 0); }
     };
     const g = window as Window & { __psDimxClose?: () => boolean };
     window.addEventListener("keydown", key, true);
@@ -357,19 +364,21 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
   const g = groupById(group);
   const title = narrow && inside && !searching ? g.label : "Settings";
   const pick = (id: GroupId) => { sfx.hover(); endPeek.current(); setQ(""); setFlash(null); setGroup(id); setInside(true); if (want && want.owner === owner) want = { ...want, group: id, jump: null }; };
-  const version = __PS_VERSION__.name ? (
-    <p className="cs-hint gs-ver" aria-label={`${appName()} version ${__PS_VERSION__.name} ${__PS_VERSION__.keyword}`}>
-      {appName()} {__PS_VERSION__.name}{__PS_VERSION__.keyword && <span>{__PS_VERSION__.keyword}</span>}
+  const version = __MASTER_VERSION__.name ? (
+    <p className="cs-hint gs-ver" aria-label={`${appName()} version ${__MASTER_VERSION__.name} ${__MASTER_VERSION__.keyword}`}>
+      {appName()} {__MASTER_VERSION__.name}{__MASTER_VERSION__.keyword && <span>{__MASTER_VERSION__.keyword}</span>}
+      <WhatsNewButton />
     </p>
   ) : null;
   return createPortal(
     <div className={`dx-layer cs-layer ms-layer gs-layer${owner === "docked" ? " docked" : ""}${peek ? " peek" : ""}`} onMouseDown={(e) => e.stopPropagation()}>
       <div ref={dim} className="cs-dim" onMouseDown={() => close()} aria-hidden="true" />
-      <section ref={win} className={`cs-win gs-win${narrow ? " gs-narrow" : ""}`} role="dialog" aria-modal="true" aria-label="Settings" data-group={group} inert={phase === "closing"}>
+      <section ref={win} className={`cs-win gs-win${narrow ? " gs-narrow" : ""}${fresh ? " ns-win" : ""}`} role="dialog" aria-modal="true" aria-label="Settings" data-group={group} inert={phase === "closing"}>
         <div className="cs-morph" aria-hidden="true" />
         <div className="island-burst-tint" aria-hidden="true" />
         <div className="island-burst-rim" aria-hidden="true" />
         <div className="cs-glow" aria-hidden="true" />
+        {fresh && Fresh ? <Fresh ref={inner} ask={ask} at={group} ctx={ctx} controls={controls} preview={preview} narrow={narrow} onGo={(go, e) => onGo(go, e, () => close(true))} onClose={() => close()} onAt={(g) => { setQ(""); setGroup(showGroup(g)); setInside(true); if (want && want.owner === owner) want = { ...want, group: g, jump: null, home: false }; }} /> : (
         <div className="cs-content">
           <header className="cs-head gs-head">
             <button type="button" className="cs-min gs-back" onClick={() => back(false)}
@@ -380,7 +389,6 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
                 : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" /></svg>}
             </button>
             <div className="cs-title"><h2>{title}</h2><CinceeCredit /></div>
-            <AssistBotButton />
             {!narrow && version}
             {(!narrow || !inside || searching) && (
               <label className="gs-search">
@@ -410,7 +418,6 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
             )}
             <div ref={scroll} className="cs-scroll gs-scroll">
               <RowContext.Provider value={rowCtx}>
-                {!searching && (showList || !narrow || inside) && <AssistCard />}
                 {searching ? (
                   <Results q={q} hits={hits.map((h) => h.e)} onPick={jump} />
                 ) : showList ? (
@@ -433,8 +440,8 @@ export function SettingsScreen({ owner, ctx, controls, onGo, phone = false }: {
             </div>
           </div>
         </div>
+        )}
       </section>
-      <AssistSpot />
       {peek && (
         <div className="ms-catch" onMouseDown={(e) => { e.stopPropagation(); endPeek.current(); }}>
           <div className={`ms-peek-chip${pv.note ? " has-note" : ""}`} role="status">

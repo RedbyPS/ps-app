@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// PS 1.87 check-ins out of the island (the developer, 9 Dec 2026): the progress check-in ("You've been working on <task> for 30 minutes")
+// Master 1.87 check-ins out of the island (the developer, 9 Dec 2026): the progress check-in ("You've been working on <task> for 30 minutes")
 // and the bedtime check-in ("You've been going to bed late"). Pure values only (tests/island-checkin-test.sh): no window, no clock
 // of its own, no sound played. IslandCheckIn.swift draws them; the page's rules are web src/core/checkin.ts and
 // src/core/bedcheck.ts.
@@ -117,16 +117,16 @@ enum CheckInCore {
   static func tBack(_ s: Double) -> Double { 1 - spring(back, s) }
 
   // ---------- dismissing ----------
-  /// PS 1.88: `lull` the Sleep chooser (LullIsland.swift), `woke` its "You slept for X" card.
-  /// PS 1.90 `timeline`: a Timeline widgets reminder ("4 months until Sam and Alex's wedding", TimelineReminder.swift).
-  /// PS 1.91 `intel`: a Vogel Intelligence suggestion card, `intelEvidence`: its evidence view (IntelCard.swift).
-  enum Kind: String { case progress, bed, lull, woke, launch, restart, timeline, orbChoice, intel, intelEvidence }   // launch: the Dynamic Orb's Unable to launch card (1.88 orbfix); restart: PS 1.89 the restart notice (RestartNotice.swift); orbChoice: PS 1.90 the Dynamic Orb's one time choice (OrbChoice.swift)
+  /// Master 1.88: `lull` the Sleep chooser (LullIsland.swift), `woke` its "You slept for X" card.
+  /// Master 1.90 `timeline`: a Timeline widgets reminder ("4 months until Sam and Alex's wedding", TimelineReminder.swift).
+  /// Master 1.91 `intel`: a Master Intelligence suggestion card, `intelEvidence`: its evidence view (IntelCard.swift).
+  enum Kind: String { case progress, bed, lull, woke, launch, restart, timeline, orbChoice, intel, intelEvidence }   // launch: the Dynamic Orb's Unable to launch card (1.88 orbfix); restart: Master 1.89 the restart notice (RestartNotice.swift); orbChoice: Master 1.90 the Dynamic Orb's one time choice (OrbChoice.swift)
   /** Escape and a double click anywhere close the progress check-in. The bedtime check-in closes only from its two buttons
-   *  (Escape there goes back from the typing to the buttons). PS 1.88: Escape cancels the Sleep chooser at every step and
+   *  (Escape there goes back from the typing to the buttons). Master 1.88: Escape cancels the Sleep chooser at every step and
    *  closes the wake card, both with the bounce back; a double click closes neither (a quick double click on a choice must
    *  never throw the chooser away). */
-  /// PS 1.90: Escape folds a timeline reminder back at once (a click on the card does too; a double click elsewhere does not).
-  /// PS 1.91: Escape answers a suggestion card (as No) and closes its evidence view; a double click closes the evidence view only.
+  /// Master 1.90: Escape folds a timeline reminder back at once (a click on the card does too; a double click elsewhere does not).
+  /// Master 1.91: Escape answers a suggestion card (as No) and closes its evidence view; a double click closes the evidence view only.
   static func closesOnEsc(_ k: Kind) -> Bool { k == .progress || k == .lull || k == .woke || k == .launch || k == .restart || k == .timeline || k == .orbChoice || k == .intel || k == .intelEvidence }
   static func closesOnDoubleClick(_ k: Kind, clicks: Int) -> Bool { (k == .progress || k == .intelEvidence) && clicks == 2 }
 

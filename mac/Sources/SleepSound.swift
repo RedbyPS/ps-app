@@ -4,8 +4,8 @@
 // right now there is a couple options and only one of them is loud".
 //  - The built in sounds (soft chime, alarm) are made here and brought to ONE level (AlarmMath.targetDb, the loudest
 //    400 ms), so every wake style is as loud as Loud. V1.43 had the chime at -18.7 dB and the alarm at -19.6 dB.
-//  - Your own sound: PS's own Open panel, one mp3, m4a, wav or aiff file up to 20 MB. It is read here (AVAudioFile),
-//    the first 60 seconds, one channel, silence trimmed, brought to the same level, and kept as a WAV in PS's own
+//  - Your own sound: Master's own Open panel, one mp3, m4a, wav or aiff file up to 20 MB. It is read here (AVAudioFile),
+//    the first 60 seconds, one channel, silence trimmed, brought to the same level, and kept as a WAV in Master's own
 //    Application Support folder. It stays on this Mac: never in the vault, never uploaded, never synced.
 //  - Alarm loudness: while an alarm rings (SleepScreen.swift) and while Test plays, this Mac's output volume is set
 //    to the loudness the page sends (Loud: 100%) and unmuted, and put back the moment it stops.
@@ -128,7 +128,7 @@ enum AlarmMath {
     if !ownExt.contains((name as NSString).pathExtension.lowercased()) { return "Pick an mp3, m4a, wav or aiff file." }
     if size <= 0 { return "That file is empty." }
     if size > ownMaxBytes { return "That file is over 20 MB. A shorter clip works." }
-    if sniff(head) == nil { return "That file does not look like a sound file Vogel can play." }
+    if sniff(head) == nil { return "That file does not look like a sound file Master can play." }
     return nil
   }
   static func ownName(_ file: String) -> String {
@@ -161,9 +161,9 @@ final class SleepSound: NSObject {
   private static let alarmData = AlarmMath.wav(AlarmMath.builtIn("alarm"), rate: Int(AlarmMath.rate))
   private(set) var testing = false
 
-  /// PS's own folder (a test copy: a folder of its own under the temporary folder, never the real one).
+  /// Master's own folder (a test copy: a folder of its own under the temporary folder, never the real one).
   var dir: URL {
-    test ? FileManager.default.temporaryDirectory.appendingPathComponent("ps-test-sleep-sound", isDirectory: true)
+    test ? FileManager.default.temporaryDirectory.appendingPathComponent("master-test-sleep-sound", isDirectory: true)
       : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("PS", isDirectory: true)
   }
   var ownFile: URL { dir.appendingPathComponent("sleep-sound.wav") }
@@ -191,7 +191,7 @@ final class SleepSound: NSObject {
     case "sleep:sound:remove":
       stopTest()
       try? FileManager.default.removeItem(at: ownFile); try? FileManager.default.removeItem(at: metaFile)
-      psLog("PS sleep: own sound removed")
+      masterLog("Master sleep: own sound removed")
       send()
     case "sleep:test":
       let style = WakeRules.styles.contains(msg["style"] as? String ?? "") ? msg["style"] as! String : "chime"
@@ -214,7 +214,7 @@ final class SleepSound: NSObject {
 
   // MARK: your own sound
 
-  /// PS's Open panel, one sound file. Main thread; the panel never blocks it.
+  /// Master's Open panel, one sound file. Main thread; the panel never blocks it.
   func pick() {
     guard !test else { send(); return }
     beforePanel()
@@ -232,7 +232,7 @@ final class SleepSound: NSObject {
   func importFile(_ src: URL, done: ((String?) -> Void)? = nil) {
     q.async { [self] in
       let why = make(from: src)
-      if let why { psLog("PS sleep: own sound not taken (\(why))") } else { psLog("PS sleep: own sound kept") }
+      if let why { masterLog("Master sleep: own sound not taken (\(why))") } else { masterLog("Master sleep: own sound kept") }
       DispatchQueue.main.async { self.send(error: why); done?(why) }
     }
   }
@@ -246,23 +246,23 @@ final class SleepSound: NSObject {
     var head = [UInt8]()
     if let h = try? FileHandle(forReadingFrom: src) { head = [UInt8](h.readData(ofLength: 16)); try? h.close() }
     if let why = AlarmMath.check(name: src.lastPathComponent, size: size, head: head) { return why }
-    guard let f = try? AVAudioFile(forReading: src) else { return "Vogel could not read that file. Try an mp3, m4a or wav." }
+    guard let f = try? AVAudioFile(forReading: src) else { return "Master could not read that file. Try an mp3, m4a or wav." }
     let rate = f.processingFormat.sampleRate
     let frames = AVAudioFrameCount(min(Double(f.length), AlarmMath.ownMaxSecs * rate))
     guard rate > 0, frames > 0, let buf = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: frames),
-          (try? f.read(into: buf, frameCount: frames)) != nil, let ch = buf.floatChannelData else { return "Vogel could not read that file. Try an mp3, m4a or wav." }
+          (try? f.read(into: buf, frameCount: frames)) != nil, let ch = buf.floatChannelData else { return "Master could not read that file. Try an mp3, m4a or wav." }
     let n = Int(buf.frameLength), chans = Int(buf.format.channelCount)
     var mono = [Float](repeating: 0, count: n)
     for c in 0..<chans { let p = ch[c]; for i in 0..<n { mono[i] += p[i] / Float(chans) } }
     let x = AlarmMath.trim(mono)
-    if Double(x.count) < rate * 0.1 { return "That file has no sound in it Vogel can hear." }
+    if Double(x.count) < rate * 0.1 { return "That file has no sound in it Master can hear." }
     let out = AlarmMath.normalise(x, rate: rate)
     do {
       try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
       try AlarmMath.wav(out, rate: Int(rate.rounded())).write(to: ownFile, options: .atomic)
       let meta: [String: Any] = ["name": AlarmMath.ownName(src.lastPathComponent), "secs": (Double(x.count) / rate * 10).rounded() / 10]
       try JSONSerialization.data(withJSONObject: meta).write(to: metaFile, options: .atomic)
-    } catch { return "Vogel could not keep that sound on this Mac." }
+    } catch { return "Master could not keep that sound on this Mac." }
     return nil
   }
 
@@ -276,7 +276,7 @@ final class SleepSound: NSObject {
     guard spec.sound != "none", !DND.shared.sleepSilencesSounds else { send(); return }
     testing = true; testGen += 1
     let gen = testGen, to = Float(AlarmMath.ringLevel(loud: spec.loud, level: level))
-    psLog("PS sleep: test \(style) at \(Int(to * 100))%")
+    masterLog("Master sleep: test \(style) at \(Int(to * 100))%")
     let end = DispatchWorkItem { [weak self] in self?.stopTest() }
     testEnd = end
     DispatchQueue.main.asyncAfter(deadline: .now() + ms / 1000, execute: end)

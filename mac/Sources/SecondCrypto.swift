@@ -53,7 +53,7 @@ final class SecondKeychainRaw: SecondRaw {
     q[kSecValueData as String] = d
     q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
     q[kSecAttrSynchronizable as String] = false
-    q[kSecAttrLabel as String] = "PS Second Computer (this Mac only)"
+    q[kSecAttrLabel as String] = "Master Second Computer (this Mac only)"
     return q
   }
   func get(_ account: String, ask: Bool) -> (Data?, OSStatus) {
@@ -77,36 +77,36 @@ final class SecondKeychainRaw: SecondRaw {
   }
 }
 
-/// Second Computer's secrets in the Keychain (V1.44). The developer only: on anyone else's PS nothing here reads, writes,
+/// Second Computer's secrets in the Keychain (V1.44). The developer only: on anyone else's Master nothing here reads, writes,
 /// deletes or hands over a single item (`gate`, which fails closed), so no Keychain question can come from Second
 /// Computer there, at launch, at an update or ever.
-/// On the developer's PS the six secrets live in ONE item ("all"), read once when Second Computer loads and kept in memory, so
+/// On the developer's Master the six secrets live in ONE item ("all"), read once when Second Computer loads and kept in memory, so
 /// a build that must ask (an update whose hand over failed) asks ONCE after the developer's Allow, not once per item. Builds
 /// before V1.44 kept one item per secret: those are read when "all" does not exist yet (once), and every write still
 /// updates them too, quietly, so a roll back to such a build stays paired.
 final class SecondKeychain: SecondStore {
   static let service = "com.cincee.ps.second"
   /// Every item Second Computer keeps (device key and id, pairing list, outsourcing keys): what an update hands over.
-  /// PS 1.77: "relay", the Remote screen relay key (RemoteScreenRelay.swift, RSRelayConfig), lives with them.
+  /// Master 1.77: "relay", the Remote screen relay key (RemoteScreenRelay.swift, RSRelayConfig), lives with them.
   static let accounts = ["key", "device", "trust", "okeys", "osign", "opeers", "relay"]
   /// The one item that holds them all (V1.44).
   static let bundle = "all"
   /// Who may touch these items at all: main.swift sets it to Owner.red (the developer's own account on his own project) before
-  /// anything else runs. Until then, and on everyone else's PS, nothing is touched.
+  /// anything else runs. Until then, and on everyone else's Master, nothing is touched.
   static var gate: () -> Bool = { false }
   static var mayTouch: Bool { gate() }
-  /// What a refused read says (never reached in practice: Second Computer itself starts only on the developer's PS).
+  /// What a refused read says (never reached in practice: Second Computer itself starts only on the developer's Master).
   static let notHere = errSecNotAvailable
 
   /// False (the default): a read never shows the Keychain's question; it fails instead (errSecInteractionNotAllowed),
-  /// so PS never asks at launch or while the Mac is locked. True only after the developer's own click on Allow.
+  /// so Master never asks at launch or while the Mac is locked. True only after the developer's own click on Allow.
   var allowUI = false
   private let raw: SecondRaw
   private let lock = NSLock()
   private var loaded = false
   private var cache: [String: Data] = [:]
   private var status: [String: OSStatus] = [:]
-  /// Where the read came from: "all" (V1.44), "items" (an older build's one by one), "off" (not the developer's PS).
+  /// Where the read came from: "all" (V1.44), "items" (an older build's one by one), "off" (not the developer's Master).
   private(set) var source = ""
   /// The read happened after the developer's Allow: reownAllowed saves it back as this build's own.
   private var wasAllowed = false
@@ -249,7 +249,7 @@ final class SecondIdentity {
   }
 
   var ready: Bool { lock.lock(); defer { lock.unlock() }; return key != nil }
-  /// PS 1.77: the Remote screen's relay key (Settings, Second Computer, Remote screen, From anywhere), kept with this Mac's
+  /// Master 1.77: the Remote screen's relay key (Settings, Second Computer, Remote screen, From anywhere), kept with this Mac's
   /// device key in the same store. Never sent to the page, never logged.
   var relaySecret: String? { store.read("relay").flatMap { String(data: $0, encoding: .utf8) } }
   @discardableResult
@@ -296,7 +296,7 @@ final class SecondIdentity {
   /// a known action, a life of 2 minutes at most and not over, no other keys. nil: it may run.
   /// The machine commands there are: restart, shut down, lock, cancel, postpone (V1.28), and set:<mode>:<minutes>
   /// (V1.28, the developer: his main Mac chooses this Mac's auto reboot, mode off, watch or active, 10 minutes to 72 hours), and
-  /// sentry (PS 1.69: start Sentry mode on this Mac; from the main Mac only).
+  /// sentry (Master 1.69: start Sentry mode on this Mac; from the main Mac only).
   static func cmdAction(_ a: String) -> Bool {
     if ["restart", "shutdown", "lock", "cancel", "postpone", "sentry"].contains(a) { return true }
     return autoRebootSet(a) != nil
@@ -371,9 +371,9 @@ final class SecondIdentity {
 }
 
 
-/// Second Computer's Keychain items across an app update (UpdateHandoff.swift). PS is signed without an Apple team, so
+/// Second Computer's Keychain items across an app update (UpdateHandoff.swift). Master is signed without an Apple team, so
 /// macOS ties each item to the build that made it and a new build may read it only after the developer answers a Keychain
-/// question; with the Mac locked or asleep at the swap the read failed and PS came up unpaired (the M1, 2 Nov 2026,
+/// question; with the Mac locked or asleep at the swap the read failed and Master came up unpaired (the M1, 2 Nov 2026,
 /// 03:44). So the OLD build, which reads its own items, hands them to the new one with the sign in, and the new build
 /// saves them as its own: no question, no new key, no re-pairing.
 enum SecondHandoff {

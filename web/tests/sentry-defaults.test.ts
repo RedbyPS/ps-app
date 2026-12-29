@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/sentry-defaults.test.ts
-// PS 1.65 (the developer's friend, 17 Nov 2026): Auto approve starts On in AI mode and Sleep mode (never Always), AI Sentry mode starts with
+// Master 1.65 (the developer's friend, 17 Nov 2026): Auto approve starts On in AI mode and Sleep mode (never Always), AI Sentry mode starts with
 // Sleep mode with the stricter rule, one calm notice per Mac. Pure rules only (core/autoapprove.ts, core/sentry.ts, core/featureintro.ts).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -146,7 +146,7 @@ ok("the Mac side keeps every safety limit: still only the hook or a clear Yes pr
 ok("the notice never takes the keyboard and marks this Mac as shown", () => {
   const v = read("../src/views/FeatureIntro.tsx");
   assert.match(v, /def\.choice && phase === "card" \? \{ quiet: true \}/);
-  assert.match(v, /psPost\(\{ type: "autoApprove:noticed" \}\)/);
+  assert.match(v, /masterPost\(\{ type: "autoApprove:noticed" \}\)/);
   assert.match(read("../../mac/Sources/main.swift"), /if !quiet && !Protected\.front && !selfTest \{ panel\.makeKey\(\) \}/);
   assert.match(read("../../mac/Sources/main.swift"), /"autoApprove:noticed" where fromMain \|\| fromOverlay/);
 });

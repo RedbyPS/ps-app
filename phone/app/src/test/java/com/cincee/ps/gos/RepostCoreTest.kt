@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** PS 1.72: after an update every PS notification still showing is posted again by the new build (RepostCore.kt). */
+/** Master 1.72: after an update every Master notification still showing is posted again by the new build (RepostCore.kt). */
 class RepostCoreTest {
     private fun live(id: Int, tag: String? = null, fg: Boolean = false, fs: Boolean = false) = RepostCore.Live(id, tag, fg, fs)
 
@@ -36,20 +36,19 @@ class RepostCoreTest {
         assertTrue(boot.contains("TileService.requestListeningState(c, ComponentName(c, PsTileService::class.java))"))
         assertTrue(boot.contains("if (Prefs.widget(c)) PsWidget.render(c)"))
         val n = src("java/com/cincee/ps/gos/Notifier.kt")
-        assertTrue("posted again silently, with this build's icon", n.contains(".setSmallIcon(R.drawable.ic_stat_ps).setOnlyAlertOnce(true)"))
-        assertTrue(src("java/com/cincee/ps/gos/PsTileService.kt").contains("icon = Icon.createWithResource(this@PsTileService, R.drawable.ic_ps_tile)"))
+        assertTrue("posted again silently, with this build's icon", n.contains(".setSmallIcon(R.drawable.ic_stat_master).setOnlyAlertOnce(true)"))
+        assertTrue(src("java/com/cincee/ps/gos/PsTileService.kt").contains("icon = Icon.createWithResource(this@PsTileService, R.drawable.ic_master_tile)"))
     }
 
     @Test fun theLauncherIconHasItsOwnNames() {
         val m = src("AndroidManifest.xml")
-        // 1.91 Vogel: the launcher is the developer's logo under new names (ic_vogel); the Cake files and the splash stay as they were.
-        assertTrue(m.contains("android:icon=\"@mipmap/ic_vogel\"") && m.contains("android:roundIcon=\"@mipmap/ic_vogel\""))
-        val v = src("res/mipmap-anydpi/ic_vogel.xml")
-        assertTrue(v.contains("@color/ic_cake_back") && v.contains("@drawable/ic_vogel_front"))
-        assertTrue(src("res/drawable/ic_vogel_front.xml").contains("@mipmap/ic_vogel_logo"))
-        for (d in listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"))
-            assertTrue("$d vogel", File("src/main/res/mipmap-$d/ic_vogel_logo.png").isFile)
-        assertTrue(src("res/values/themes.xml").contains("@mipmap/ic_cake_front"))
+        // Master: the launcher and the splash are the developer's chrome M under new names (ic_master); the Cake files stay.
+        assertTrue(m.contains("android:icon=\"@mipmap/ic_master\"") && m.contains("android:roundIcon=\"@mipmap/ic_master\""))
+        val v = src("res/mipmap-anydpi/ic_master.xml")
+        assertTrue(v.contains("@color/ic_master_back") && v.contains("@mipmap/ic_master_front") && v.contains("@mipmap/ic_master_mono"))
+        for (d in listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")) for (k in listOf("front", "mono"))
+            assertTrue("$d master $k", File("src/main/res/mipmap-$d/ic_master_$k.png").isFile)
+        assertTrue(src("res/values/themes.xml").contains("@mipmap/ic_master_front"))
         val a = src("res/mipmap-anydpi/ic_cake.xml")
         assertTrue(a.contains("@color/ic_cake_back") && a.contains("@mipmap/ic_cake_front") && a.contains("@mipmap/ic_cake_mono"))
         for (d in listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")) for (k in listOf("front", "mono"))

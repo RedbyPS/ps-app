@@ -1,19 +1,19 @@
 // The setup menu (V1.40, G Squad; cut to the few steps that matter in V1.43, the developer 8 Nov 2026). Once on every account in
-// PS on the Mac: a new account gets the welcome, one that ran an earlier version the update offer. Then one short card
+// Master on the Mac: a new account gets the welcome, one that ran an earlier version the update offer. Then one short card
 // per thing to decide: what it is, what happens if on and if off, and a small drawing of the Tab list on the right
 // where a pointer walks to the place it lives. Mac permissions are explained and given right on their card, with
 // macOS's answer shown live; G Squad's sharing switches are on theirs. Appearance is one card whose button saves the
 // choices and opens Settings, Looks. A progress bar with percent and N left, Back, Skip (leave this one as it is),
 // Skip to the end. The summary lists the choices, offers "Delete all example tasks", and Create sets everything at
 // once. Not now or Esc change nothing. Settings, General has "Setup menu" to open it again, and "Example tasks".
-// Like What's new, it only shows while the Tab list is on screen and asks PS for the keyboard ("dimx"). If PS hides
+// Like What's new, it only shows while the Tab list is on screen and asks Master for the keyboard ("dimx"). If Master hides
 // the list (System Settings opening for a permission), the menu comes back where it was the next time the list shows.
-// The words and rules are in core/welcome.ts; the drawing is views/MiniPs.tsx.
-// V1.62: after Create comes one last step, Make PS yours (views/SetupLooks.tsx, core/setuplooks.ts): a background that is not the
+// The words and rules are in core/welcome.ts; the drawing is views/MiniMaster.tsx.
+// V1.62: after Create comes one last step, Make Master yours (views/SetupLooks.tsx, core/setuplooks.ts): a background that is not the
 // blank one and an effect must be picked before Done. The "setup done" mark is written when it closes (Done or Esc).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { PS, psPost, useOverlayShown, usePsSettings, usePsTab, type PsSettings, type RebootSettings } from "../ps";
+import { MASTER_MAC, masterPost, useOverlayShown, useMasterSettings, useMasterTab, type MasterSettings, type RebootSettings } from "../master";
 import { useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
 import { vaultStore } from "../core/vault";
@@ -30,12 +30,11 @@ import {
 } from "../core/welcome";
 import { taskMapActions } from "./TaskMap";
 import { openSettings, settingsWanted } from "./SettingsScreen";
-import { SetupAssist } from "./Assistant";
 import { useMixerPermission } from "./Mixer";
 import { feature } from "../core/features";
 import { SR_FEATURE } from "../core/screenrec";
 import { askScreenRec, optIn, send as srSend, useScreenRec } from "../screenrec";
-import { MiniPs } from "./MiniPs";
+import { MiniMaster } from "./MiniMaster";
 import { FitPeek } from "./FitPeek";
 import { useFitness } from "../fitness/store";
 import { useFitTheme } from "../fitness/theme";
@@ -61,18 +60,18 @@ const useManual = () => useSyncExternalStore(sub, () => manual);
 export const useWelcomeShowing = () => useSyncExternalStore(sub, () => showing);
 const setShowing = (v: boolean) => { if (showing !== v) { showing = v; emit(); } };
 
-let viaUpdate = false;   // opened from PS's "See what's new and set it up": it shows as the update offer
+let viaUpdate = false;   // opened from Master's "See what's new and set it up": it shows as the update offer
 
 /** Settings, General: open the setup menu again. With Settings open, Settings goes back into the gear first. */
 export function openWelcome() { ask(false); }
 
-/** PS's door (src/setuphook.ts): the update card's "See what's new and set it up" lands here, in the Tab list. */
+/** Master's door (src/setuphook.ts): the update card's "See what's new and set it up" lands here, in the Tab list. */
 function onSetupAsked(d: SetupDetail) {
   const a = setupAsked(showing, d.from);
   if (a) ask(a.update);
 }
 
-/** The Tab list window, once at start (views/PsApp.tsx PsOverlay): tells PS this build has the setup menu, so after
+/** The Tab list window, once at start (views/MasterApp.tsx MasterOverlay): tells Master this build has the setup menu, so after
  *  an update it offers it, and listens for the click. Returns the undo. */
 export const startSetupDoor = () => registerSetup(onSetupAsked, { gen: SETUP_GEN });
 
@@ -95,10 +94,10 @@ if (DEV_W === "demo" || DEV_W === "update") window.setTimeout(() => { manual++; 
 
 const readLocal = () => { try { return localStorage.getItem(WELCOME_LOCAL_KEY); } catch { return null; } };
 const writeLocal = (v: string) => { try { localStorage.setItem(WELCOME_LOCAL_KEY, v); } catch { /* private window: the synced record still counts */ } };
-const BUILT = typeof __PS_WHATSNEW__ === "object" ? __PS_WHATSNEW__.built : "";
-const VERSION = __PS_VERSION__.name.replace(/^V/, "");
+const BUILT = typeof __MASTER_WHATSNEW__ === "object" ? __MASTER_WHATSNEW__.built : "";
+const VERSION = __MASTER_VERSION__.name.replace(/^V/, "");
 
-/** Mounted once, in PS's Tab list window (views/PsApp.tsx). */
+/** Mounted once, in Master's Tab list window (views/MasterApp.tsx). */
 export function WelcomeHost() {
   const s = useVault();
   const listShown = useOverlayShown();
@@ -118,7 +117,7 @@ export function WelcomeHost() {
       const v = vaultStore.get();
       if (v.status !== "unlocked") return;
       const older = accountOlderThan(BUILT, [...v.docs.values()].map((d) => d.updatedAt));
-      if (welcomeStep({ ps: PS, owner: v.role === "owner", synced: !!v.lastSync, localDone: readLocal(), syncedDone: settingsData(v).welcomeDone }) === "show") {
+      if (welcomeStep({ ps: MASTER_MAC, owner: v.role === "owner", synced: !!v.lastSync, localDone: readLocal(), syncedDone: settingsData(v).welcomeDone }) === "show") {
         setUpdate(older); setAuto(true);
       }
     }, 900);
@@ -130,7 +129,7 @@ export function WelcomeHost() {
 
   const open = (auto || asked > 0) && listShown && s.status === "unlocked";
   // V1.58: the Mac's setup island guides through this menu while it is open (ps-mac Sources/SetupIsland.swift).
-  useEffect(() => { setShowing(open); psPost({ type: "setupIsland", menu: open }); return () => setShowing(false); }, [open]);
+  useEffect(() => { setShowing(open); masterPost({ type: "setupIsland", menu: open }); return () => setShowing(false); }, [open]);
   if (!open) return null;
   return <WelcomePanel key={asked} update={viaUpdate || (update && (auto || DEV_W === "update"))} onDone={() => { setAuto(false); setAsked(0); resume = null; viaUpdate = false; }} />;
 }
@@ -138,7 +137,7 @@ export function WelcomeHost() {
 /** What every choice is now, and what Create needs to turn a choice into a setting. */
 function useNow() {
   const s = useVault();
-  const st = usePsSettings() as (PsSettings & { reboot?: RebootSettings }) | null;
+  const st = useMasterSettings() as (MasterSettings & { reboot?: RebootSettings }) | null;
   const red = isRedAccount(s);
   const set: Settings = settingsData(s);
   const gym = gymPrefs(set.gym, red);
@@ -154,14 +153,14 @@ function useNow() {
   return { now, red, fitStyle, ctx: { gym } };
 }
 
-/** Sends what Create (or Not now) decided. In PS's Tab list every vault write goes through the engine page. */
+/** Sends what Create (or Not now) decided. In Master's Tab list every vault write goes through the engine page. */
 function run(ops: TourOp[]) {
   for (const op of ops) {
-    if (op.to === "native") psPost(op.msg);
+    if (op.to === "native") masterPost(op.msg);
     else if (op.to === "looks") void taskMapActions.looks(op.patch as Partial<Settings>);
     else if (op.to === "dnd") void taskMapActions.dnd({ op: op.on ? "on" : "off" });
   }
-  psPost({ type: "psSettings:get" });   // the Mac settings show the new state at once
+  masterPost({ type: "psSettings:get" });   // the Mac settings show the new state at once
 }
 
 function WelcomePanel({ update, onDone }: { update: boolean; onDone: () => void }) {
@@ -178,7 +177,7 @@ function WelcomePanel({ update, onDone }: { update: boolean; onDone: () => void 
   const [dir, setDir] = useState<1 | -1>(1);
   const [touched, setTouched] = useState<Choices>(resume?.touched ?? {});
   const [phase, setPhase] = useState<"in" | "creating" | "created" | "out">("in");
-  // V1.62 the last step, Make PS yours (views/SetupLooks.tsx): after Create, before the menu closes.
+  // V1.62 the last step, Make Master yours (views/SetupLooks.tsx): after Create, before the menu closes.
   const [looks, setLooks] = useState(resume?.looks ?? false);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
@@ -220,7 +219,7 @@ function WelcomePanel({ update, onDone }: { update: boolean; onDone: () => void 
     phaseRef.current = "creating";
     setPhase("creating");
     window.setTimeout(() => { setPhase("created"); phaseRef.current = "created"; }, 650);
-    // V1.62: the choices are set now, then the last step, Make PS yours. "Setup done" is written when it closes (Done or Esc).
+    // V1.62: the choices are set now, then the last step, Make Master yours. "Setup done" is written when it closes (Done or Esc).
     window.setTimeout(() => { run(holdDone(ops)); phaseRef.current = "in"; setPhase("in"); setDir(1); setLooks(true); }, 1900);
   };
   /** The Appearance card: save what was picked so far, then open Settings on Looks. */
@@ -232,10 +231,10 @@ function WelcomePanel({ update, onDone }: { update: boolean; onDone: () => void 
   const pick = (id: string, v: ChoiceValue) => { sfx.click(); setTouched((t) => ({ ...t, [id]: v })); };
 
   useLayoutEffect(() => {
-    psPost({ type: "dimx", open: true });
-    psPost({ type: "psSettings:get" });
-    psPost({ type: "reboot:refresh" });
-    return () => { psPost({ type: "dimx", open: false }); };
+    masterPost({ type: "dimx", open: true });
+    masterPost({ type: "psSettings:get" });
+    masterPost({ type: "reboot:refresh" });
+    return () => { masterPost({ type: "dimx", open: false }); };
   }, []);
   const keys = useRef({ go, close, at, looks });
   keys.current = { go, close, at, looks };
@@ -268,7 +267,7 @@ function WelcomePanel({ update, onDone }: { update: boolean; onDone: () => void 
       <div className="wt-dim" aria-hidden="true" />
       <section className={`wt-card wn-card${summary || looks ? " sum" : ""}${at === 0 && !looks ? " intro" : ""}${card ? " two" : ""}${looks ? " lk" : ""}`} role="dialog" aria-modal="true" aria-labelledby="wt-title">
         <div className="wn-glow" aria-hidden="true" />
-        <div className="ps-credit-row"><CinceeCredit /></div>
+        <div className="master-credit-row"><CinceeCredit /></div>
         {at > 0 && !looks && (
           <div className="wt-prog" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={prog.pct} aria-label={`${pw.done}, ${pw.left}`}>
             <div className="wt-bar"><i style={{ transform: `scaleX(${Math.max(0.02, prog.pct / 100)})` }} /></div>
@@ -325,7 +324,6 @@ function WelcomePanel({ update, onDone }: { update: boolean; onDone: () => void 
                     </div>
                   )}
                   {card.note && <p className="wt-note">{f(card.note)}</p>}
-                  <SetupAssist />
                   {showPerm && <PermBox id={card.perm!} onUsed={() => { if (card.permWhen === "on") setTouched((t) => ({ ...t, [card.id]: true })); }} />}
                   {perms.map((id) => <PermBox key={id} id={id} compact onUsed={() => {}} />)}
                   {choices[card.id] === true && (card.permsOn ?? []).map((id) => <PermBox key={id} id={id} onUsed={() => {}} />)}
@@ -365,7 +363,7 @@ function WelcomePanel({ update, onDone }: { update: boolean; onDone: () => void 
           {card && where && (
             <aside className="wt-side" aria-label={w("labelWhere")}>
               {card.fit && <FitPeek kind={card.fit} rest={120} restSmall={90} sets={3} theme={fitTheme} style={fitStyle} />}
-              <MiniPs where={{ ...where, sheet: where.sheet ? { ...where.sheet, rows: where.sheet.rows.map(f) } : undefined }} />
+              <MiniMaster where={{ ...where, sheet: where.sheet ? { ...where.sheet, rows: where.sheet.rows.map(f) } : undefined }} />
               <p className="wt-where"><b>{w("labelWhere")}</b>{f(where.text)}</p>
             </aside>
           )}
@@ -403,10 +401,10 @@ function PermBox({ id, onUsed, compact }: { id: PermId; onUsed: () => void; comp
   const app = appName();
   const f = (t: string) => fillApp(t, app);
   const p = PERMS[id];
-  const tab = usePsTab();
+  const tab = useMasterTab();
   const cal = useSyncExternalStore(calStatus.subscribe, calStatus.get);
   const mix = useMixerPermission();
-  const st = usePsSettings() as (PsSettings & { reboot?: RebootSettings }) | null;
+  const st = useMasterSettings() as (MasterSettings & { reboot?: RebootSettings }) | null;
   const reboot: RebootSettings | undefined = st?.reboot;
   const sr = useScreenRec();
   const [pressed, setPressed] = useState(false);
@@ -418,10 +416,10 @@ function PermBox({ id, onUsed, compact }: { id: PermId; onUsed: () => void; comp
   else if (id === "reboot") state = reboot?.helper === "on" ? "done" : reboot?.helper === "missing" ? "missing" : reboot?.helper === "approve" || pressed ? "waiting" : "idle";
   const act = () => {
     sfx.click(); setPressed(true); onUsed();
-    if (id === "ax") psPost({ type: "tab:permission" });
-    else if (id === "calendar") { if (cal.connected === false) psPost({ type: "localCal", op: "settings" }); else setCalendarOn(true); }
-    else if (id === "audio") psPost({ type: "mixer", op: "allow" });
-    else if (id === "reboot") psPost({ type: "reboot:setup" });
+    if (id === "ax") masterPost({ type: "tab:permission" });
+    else if (id === "calendar") { if (cal.connected === false) masterPost({ type: "localCal", op: "settings" }); else setCalendarOn(true); }
+    else if (id === "audio") masterPost({ type: "mixer", op: "allow" });
+    else if (id === "reboot") masterPost({ type: "reboot:setup" });
     // Screen recording: the person said Yes on this card and pressed this button, so the opt in is sent first (the Mac asks
     // macOS for nothing while it is off), then the one macOS question this box explained.
     else if (id === "screen") { optIn(true); srSend("askScreen"); }
@@ -456,10 +454,10 @@ function ExamplesBox({ gone, onGone, keep }: { gone: boolean; onGone: (v: boolea
     <div className={`wt-ex${gone ? " gone" : ""}`} role="group" aria-label={EXAMPLE_WORDS.settingsTitle}>
       <span><b>{EXAMPLE_WORDS.settingsTitle}</b><em>{gone ? EXAMPLE_WORDS.deleted : EXAMPLE_WORDS.settingsNote}</em></span>
       {gone
-        ? <button type="button" className="wt-btn ghost sm" onClick={() => { sfx.click(); psPost({ type: "looks", patch: { examplesOp: "undo" } }); onGone(false); }}>{EXAMPLE_WORDS.undo}</button>
+        ? <button type="button" className="wt-btn ghost sm" onClick={() => { sfx.click(); masterPost({ type: "looks", patch: { examplesOp: "undo" } }); onGone(false); }}>{EXAMPLE_WORDS.undo}</button>
         : <>
           {keep && <button type="button" className="wt-btn ghost sm" onClick={() => { sfx.click(); keep(); }}>{EXAMPLE_WORDS.keep}</button>}
-          <button type="button" className="wt-btn ghost sm danger" onClick={() => { sfx.drop(); psPost({ type: "looks", patch: { examplesOp: "delete" } }); onGone(true); }}>{EXAMPLE_WORDS.deleteAll}</button>
+          <button type="button" className="wt-btn ghost sm danger" onClick={() => { sfx.drop(); masterPost({ type: "looks", patch: { examplesOp: "delete" } }); onGone(true); }}>{EXAMPLE_WORDS.deleteAll}</button>
         </>}
     </div>
   );
@@ -469,15 +467,15 @@ function ExamplesBox({ gone, onGone, keep }: { gone: boolean; onGone: (v: boolea
 export function ExamplesEntry() {
   const s = useVault();
   const [gone, setGone] = useState(false);
-  if (!PS || s.status !== "unlocked") return null;
+  if (!MASTER_MAC || s.status !== "unlocked") return null;
   const set = settingsData(s);
   if (!gone && !hasExamples(set.examples, s.docs.values(), set.aware, set.timelines)) return null;
   return <ExamplesBox gone={gone} onGone={setGone} />;
 }
 
-/** The entry in Settings, General (PS on the Mac): open the setup menu again. */
+/** The entry in Settings, General (Master on the Mac): open the setup menu again. */
 export function WelcomeEntry({ onOpen }: { onOpen?: () => void }) {
-  if (!PS) return null;
+  if (!MASTER_MAC) return null;
   return (
     <button type="button" className="wn-entry wt-entry" onClick={() => { sfx.click(); onOpen?.(); openWelcome(); }}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

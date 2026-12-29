@@ -18,7 +18,7 @@
 // add tasks there but i dont have a way in dimension x to manage that").
 // Data: settings.dimx (array order = order on screen). Into the task list = a real task is added
 // and the card leaves dimx; out of the list = the task is deleted and a card is added (text only).
-// Each move stays on screen as done for a moment (the hold) while PS's floating window round trips
+// Each move stays on screen as done for a moment (the hold) while Master's floating window round trips
 // through its main window, so a two step move never flickers.
 import { handDraft } from "../core/drafts";
 import { morphFade, morphFrames } from "../ui/morphframes";
@@ -29,7 +29,7 @@ import { DIMX_COLORS, type AwareItem, type DimxItem, type DimxStyle, type DimxZo
 import { fmtDate, useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
 import { playTaskTick } from "../ui/ticksfx";
-import { PS, psPost } from "../ps";
+import { MASTER_MAC, masterPost } from "../master";
 import { orderForPriority, taskMapActions } from "./TaskMap";
 import { newLevelTag, p1AfterMove, rowNumbers } from "../core/prio";
 import { typedLevelPatch } from "../core/repeatp1";
@@ -48,10 +48,10 @@ import { INBOX_NAME } from "../core/aiinbox";
 import { dropIndex, insertDimx } from "../core/dimxmove";
 import "./dimx.css";
 
-// "s:<section>": a section of a list in the Lists view (PS 1.68, views/DimxLists.tsx), a place a task can be dragged to.
+// "s:<section>": a section of a list in the Lists view (Master 1.68, views/DimxLists.tsx), a place a task can be dragged to.
 type Zone = DimxZone | "prio" | "ai" | `s:${string}`;
 type Card = { key: string; id: string; text: string; zone: Zone; due?: string | null; pending?: boolean; style?: DimxStyle; ai?: boolean; type?: Todo["type"]; done?: boolean };
-type PrioView = { id: string; title: string; due?: string | null; pending?: boolean; p1?: boolean; unranked?: boolean; prioGroup?: string | null; ai?: boolean };   // prioGroup: PS 1.92 r2, its level
+type PrioView = { id: string; title: string; due?: string | null; pending?: boolean; p1?: boolean; unranked?: boolean; prioGroup?: string | null; ai?: boolean };   // prioGroup: Master 1.92 r2, its level
 const isSec = (z: Zone | null | undefined): z is `s:${string}` => typeof z === "string" && z.startsWith("s:");
 /** A Lists view task held in its new place for a moment (Board), while the move travels to the page that saves it. */
 type ListHold = { card: Card; to: string; at: number; until: number };
@@ -69,7 +69,7 @@ const isBand = (z: Zone): z is DimxZone => z === "act" || z === "soon" || z === 
 // Open in this page right now (the Tab list keeps typing in its boxes while it is).
 let dxOpen = false;
 export const dimxIsOpen = () => dxOpen;
-/** PS 1.75: the one-off date newly typed into a renamed card, read as the add boxes read it (views/NlDates.tsx), or null. */
+/** Master 1.75: the one-off date newly typed into a renamed card, read as the add boxes read it (views/NlDates.tsx), or null. */
 function dateEdit(before: string, after: string) {
   if (!nlDatesOn() || !scheduledOn()) return null;   // off: a rename is as in 1.74
   const ctx = nlParseCtx(settingsData(vaultStore.get()));
@@ -106,7 +106,7 @@ export function morph(win: HTMLElement | null, x: HTMLElement | null, dim: HTMLE
   const fill = dir === "out" ? "forwards" as const : "none" as const;
   const back = dir === "out" ? "reverse" as const : "normal" as const;
   dim?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: quick ? 160 : 480, easing: "ease", fill, direction: back });
-  // A stylesheet can ask for a sheet that slides up from the bottom instead (PS GOS sets --morph: sheet on the phone).
+  // A stylesheet can ask for a sheet that slides up from the bottom instead (Master GOS sets --morph: sheet on the phone).
   if (!reduced() && getComputedStyle(win).getPropertyValue("--morph").trim() === "sheet") {
     const down = { transform: "translate3d(0, 100%, 0)" }, up = { transform: "translate3d(0, 0, 0)" };
     return win.animate(dir === "in" ? [down, up] : [up, down], dir === "in"
@@ -172,12 +172,12 @@ export function DimensionX({ prio, aware, dimx, docked, inbox = [] }: { prio: Do
   useLayoutEffect(() => {
     if (phase === "open") {
       dxOpen = true;
-      // PS: pin the list and give it the keyboard (never over 1Password or Signal; PS decides).
-      if (PS) psPost({ type: "dimx", open: true }); else taskMapActions.editing(true);
+      // Master: pin the list and give it the keyboard (never over 1Password or Signal; Master decides).
+      if (MASTER_MAC) masterPost({ type: "dimx", open: true }); else taskMapActions.editing(true);
       void morph(win.current, btn.current, dim.current, "in").then(() => setReady(true));
     } else if (phase === "closing") {
       dxOpen = false;
-      if (PS) psPost({ type: "dimx", open: false }); else taskMapActions.editing(false);
+      if (MASTER_MAC) masterPost({ type: "dimx", open: false }); else taskMapActions.editing(false);
       const a = document.activeElement as HTMLElement | null;
       if (a && win.current?.contains(a)) a.blur();
       void morph(win.current, btn.current, dim.current, "out").then(() => {
@@ -189,12 +189,12 @@ export function DimensionX({ prio, aware, dimx, docked, inbox = [] }: { prio: Do
   }, [phase]);
 
   // Esc: a drag or an edit first, then Dimension X itself; the Tab list stays (website: this runs
-  // before the list's own Esc). In PS the Mac's Esc arrives as window.__psDimxClose instead.
+  // before the list's own Esc). In Master the Mac's Esc arrives as window.__psDimxClose instead.
   useEffect(() => {
     if (phase !== "open") return;
-    // PS clears its "open" flag before asking; when Esc only stopped a drag, the menu or an edit,
+    // Master clears its "open" flag before asking; when Esc only stopped a drag, the menu or an edit,
     // say again that Dimension X is still open so the next Esc comes here too.
-    const escape = () => { if (!boardEsc.current()) close(); else if (PS) psPost({ type: "dimx", open: true }); return true; };
+    const escape = () => { if (!boardEsc.current()) close(); else if (MASTER_MAC) masterPost({ type: "dimx", open: true }); return true; };
     const key = (e: KeyboardEvent) => { if (e.key !== "Escape") return; e.preventDefault(); e.stopImmediatePropagation(); escape(); };
     const w = window as Window & { __psDimxClose?: () => boolean };
     window.addEventListener("keydown", key, true);
@@ -204,7 +204,7 @@ export function DimensionX({ prio, aware, dimx, docked, inbox = [] }: { prio: Do
 
   useEffect(() => () => {
     clearTimeout(dwell.current);
-    if (dxOpen) { dxOpen = false; if (!PS) taskMapActions.editing(false); }
+    if (dxOpen) { dxOpen = false; if (!MASTER_MAC) taskMapActions.editing(false); }
   }, []);
 
   const windowEl = phase !== "closed" && (
@@ -302,7 +302,7 @@ function Storm() {
       t = window.setTimeout(strike, 2400 + Math.random() * 5600);
     };
     t = window.setTimeout(strike, 1100);
-    // The PS self test holds one strike still to take its picture.
+    // The Master self test holds one strike still to take its picture.
     const test = (e: Event) => {
       const s = svg.current, f = flash.current;
       if (!s || !f) return;
@@ -399,7 +399,7 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
   };
 
   // Urgent is gone (V1.40). Anything still on the old Urgent list (settings.aware, eg from an older
-  // PS on another device) moves to the top of Actionables when the board opens: first added there
+  // Master on another device) moves to the top of Actionables when the board opens: first added there
   // (same id and text), then taken off the old list. Saves run one at a time in that order, and an
   // id already in Dimension X is never added twice, so a half done move only leaves a copy behind.
   useEffect(() => {
@@ -416,7 +416,7 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
     void taskMapActions.aware([]);
   }, [ready, aware]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // PS 1.68: each time the board opens, a move that was cut in half (the same id as a card and as a task) is finished.
+  // Master 1.68: each time the board opens, a move that was cut in half (the same id as a card and as a task) is finished.
   useEffect(() => { if (ready) void taskMapActions.dimxTidy(); }, [ready]);
 
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -471,7 +471,7 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
       void taskMapActions.reorder(next.filter((p) => !p.pending).map((p) => p.id), on !== p1.has(card.id) ? { id: card.id, on } : undefined);
       return card.key;
     }
-    // Across (PS 1.68, core/dimxmove.ts): ONE move that keeps the item's id. The page holding the vault writes the new
+    // Across (Master 1.68, core/dimxmove.ts): ONE move that keeps the item's id. The page holding the vault writes the new
     // place first and then takes the old one away; a move sent twice, or cut in half, never leaves two copies.
     const text = card.text.trim();
     if (isBand(to) && from === "prio") {
@@ -491,7 +491,7 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
     return card.key;
   };
 
-  /** PS 1.68 Lists view: a task dragged into a section of a list (from that list, another list, Your task list or the AI
+  /** Master 1.68 Lists view: a task dragged into a section of a list (from that list, another list, Your task list or the AI
    *  Inbox), or from a list onto Your task list. One write of the Tab list's own move (core/groups.ts planMove), the same
    *  id, so it is in exactly one place; the row shows where it landed at once while the move travels. */
   const moveInLists = (card: Card, to: Zone, index: number): string => {
@@ -621,7 +621,7 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
     for (const z of root.querySelectorAll<HTMLElement>("[data-zone]")) {
       const zone = z.dataset.zone as Zone;
       if (zone === "ai" && moving?.zone !== "ai") continue;   // nothing goes INTO the AI Inbox by hand
-      // PS 1.68 Lists view: a section only takes what it can hold (Every day repeating tasks, Priorities one-offs, a group
+      // Master 1.68 Lists view: a section only takes what it can hold (Every day repeating tasks, Priorities one-offs, a group
       // anything), and a repeating task on a list stays on a list (Your task list holds one-offs).
       const type = moving?.type ?? "once";
       if (isSec(zone) ? !accepts(zone.slice(2), [type]) : isSec(moving?.zone) && type === "daily" && (zone === "prio" || isBand(zone))) continue;
@@ -645,7 +645,7 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
   const startDrag = (e: React.PointerEvent<HTMLElement>, card: Card) => {
     if (e.button !== 0 || card.pending || editKey === card.key || (e.target as Element).closest("button, input, textarea, a")) return;
     const src = e.currentTarget.getBoundingClientRect();
-    // Touch (PS GOS): the card leaves the page while it is dragged, but a touch keeps sending its moves to it, so hold them here or the page scrolls and cancels the drag.
+    // Touch (Master GOS): the card leaves the page while it is dragged, but a touch keeps sending its moves to it, so hold them here or the page scrolls and cancels the drag.
     const held = e.currentTarget, still = (t: TouchEvent) => { if (t.cancelable) t.preventDefault(); };
     held.addEventListener("touchmove", still, { passive: false });
     const sx = e.clientX, sy = e.clientY;
@@ -743,7 +743,7 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
 
   // ---------- typing new things in, editing, removing ----------
   const addTo = (zone: Zone, text: string, prio?: PrioNum, when?: ParsedTask | null, remind?: TimeRemind | null) => {
-    const due = when?.kind === "once" ? when.due : null;   // PS 1.65: a date typed in plain words (core/nldates.ts)
+    const due = when?.kind === "once" ? when.due : null;   // Master 1.65: a date typed in plain words (core/nldates.ts)
     const r = remind ? { remind } : {};
     const t = text.trim();
     if (!t) return;
@@ -764,12 +764,12 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
         const index = at.p1 ? group : group + Math.min(prio - 2, numbered);
         keep({ prio: insertAt(cur.prio, { id: `pending-${uid()}`, title: t, pending: true, p1: at.p1 }, index) });
         void taskMapActions.add({ title: t.slice(0, 500), due, type: "once", order: at.order, p1: at.p1, unranked: false, ...(at.prioGroup ? { prioGroup: at.prioGroup } : {}), ...r });
-        if (at.pair) void taskMapActions.update(at.pair.id, { prioGroup: at.pair.prioGroup });   // PS 1.73: that level was one task: now a group of two
+        if (at.pair) void taskMapActions.update(at.pair.id, { prioGroup: at.pair.prioGroup });   // Master 1.73: that level was one task: now a group of two
         return;
       }
       const order = orderAt(cur.prio.length);
       keep({ prio: [...cur.prio, { id: `pending-${uid()}`, title: t, pending: true }] });
-      void taskMapActions.add({ title: t.slice(0, 500), due, type: "once", order, unranked: true, ...r });   // PS 1.73: no priority unless one is typed
+      void taskMapActions.add({ title: t.slice(0, 500), due, type: "once", order, unranked: true, ...r });   // Master 1.73: no priority unless one is typed
     }
   };
   const rename = (card: Card, text: string) => {
@@ -780,7 +780,7 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
     if (isBand(card.zone)) { const next = cur.dimx.map((x) => (x.id === card.id ? { ...x, text: t.slice(0, 500) } : x)); keep({ dimx: next }); void taskMapActions.dimx(next); }
     else if (card.zone === "ai") { keep({ ai: cur.ai.map((p) => (p.id === card.id ? { ...p, title: t } : p)) }); void taskMapActions.update(card.id, { title: t.slice(0, 500) }); }
     else {
-      // PS 1.75: a date typed into the name while editing schedules the task, as in Add task (core/nldates.ts renamedDate).
+      // Master 1.75: a date typed into the name while editing schedules the task, as in Add task (core/nldates.ts renamedDate).
       const dated = dateEdit(card.text, t);
       if (dated) { t = dated.title; void taskMapActions.update(card.id, { due: dated.due }); }
       // V1.57: P1, P2 or P3 typed into the name while editing sets the priority, as in Add task (core/typedprio.ts).
@@ -794,11 +794,11 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
         const rest = cur.prio.filter((p) => p.id !== card.id);
         const group = rest.filter((p) => p.p1).length, numbered = rest.filter((p) => !p.p1 && !p.unranked).length;
         const index = at.p1 ? group : group + Math.min(typed.prio - 2, numbered);
-        // PS 1.92 r2: a repeating task keeps its number with its tag and mark (core/repeatp1.ts typedLevelPatch); a one-off as before.
+        // Master 1.92 r2: a repeating task keeps its number with its tag and mark (core/repeatp1.ts typedLevelPatch); a one-off as before.
         const patch = typedLevelPatch(prioDocs.current.get(card.id)?.data ?? { type: "once" }, at, newLevelTag);
         keep({ prio: insertAt(rest, { ...(me ?? { id: card.id }), title, p1: at.p1, unranked: false, prioGroup: patch.prioGroup ?? null }, index) });
         void taskMapActions.update(card.id, { title, ...patch });
-        if (at.pair) void taskMapActions.update(at.pair.id, { prioGroup: at.pair.prioGroup });   // PS 1.73: P2 and P3 are levels
+        if (at.pair) void taskMapActions.update(at.pair.id, { prioGroup: at.pair.prioGroup });   // Master 1.73: P2 and P3 are levels
         return;
       }
       keep({ prio: cur.prio.map((p) => (p.id === card.id ? { ...p, title: t } : p)) }); void taskMapActions.update(card.id, { title: t.slice(0, 500) });
@@ -905,7 +905,7 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
     onDoubleClick: (e: React.MouseEvent) => { if (!c.pending && !(e.target as Element).closest("button")) { setMenu(null); setEditKey(c.key); } },
     onMouseEnter: () => { hovered.current = c.key; if (!drag) sfx.hover(); },
     onMouseLeave: () => { if (hovered.current === c.key) hovered.current = null; },
-    // PS GOS: the touch layer keeps a finger's press from the board until it is a hold, so a tap selects through its click.
+    // Master GOS: the touch layer keeps a finger's press from the board until it is a hold, so a tap selects through its click.
     onClick: (e: React.MouseEvent) => { if (isBand(c.zone) && document.documentElement.classList.contains("gos") && !(e.target as Element).closest("button, input")) setSel(c.key); },
   });
   const textOf = (c: Card) => editKey === c.key
@@ -920,7 +920,7 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
     setMenu({ key: c.key, at: new DOMRect(at.left - b.left, at.top - b.top, at.width, at.height) });
   };
   const menuCard = menu ? [...cards.act, ...cards.soon, ...cards.x].find((c) => c.key === menu.key) : undefined;
-  // PS 1.68: the Lists view's rows drag with this same code (views/DimxLists.tsx).
+  // Master 1.68: the Lists view's rows drag with this same code (views/DimxLists.tsx).
   const listDnd: ListDnd = {
     rows: (zone, render) => listOf(zone as Zone, (c) => render(c as ListCard)),
     rowProps: (c) => ({ "data-k": c.key, onPointerDown: (e) => startDrag(e, c as Card) }),
@@ -928,7 +928,7 @@ function Board({ prio, aware, dimx, inbox, ready, escRef, view, onClose }: {
   };
 
   // P numbers as in the Tab list: the Priority 1 group shows P1, the rest count on from P2.
-  // PS 1.92 r2: with each task's level tag (core/prio.ts rowNumbers), so a level's number matches the Tab list's.
+  // Master 1.92 r2: with each task's level tag (core/prio.ts rowNumbers), so a level's number matches the Tab list's.
   const prioN = rowNumbers(cards.prio.map((c) => ({ key: c.key, id: c.id })), new Map(v.prio.map((p) => [p.id, p])));
   return (
     <div ref={board} className={`dx-grid${drag ? " is-dragging" : ""}${view === "lists" ? " lists" : ""}`}
@@ -1142,7 +1142,7 @@ function AddBox({ placeholder, onAdd }: { placeholder: string; onAdd: (t: string
 function PrioAddBox({ placeholder, onAdd }: { placeholder: string; onAdd: (t: string, prio?: PrioNum, when?: ParsedTask | null, remind?: TimeRemind | null) => void }) {
   const [text, setText] = useState("");
   const tp = useTypedPrio(text);
-  // PS 1.65: a one-off date typed in plain words sets the due (this list holds no repeats).
+  // Master 1.65: a one-off date typed in plain words sets the due (this list holds no repeats).
   const nl = useNlDates(text, { once: true });
   return (
     <PrioInput prio={tp} nl={nl} compact wrapClass="dx-addw" className="dx-add" value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label={placeholder}

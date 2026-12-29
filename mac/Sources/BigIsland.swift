@@ -2,14 +2,14 @@ import AppKit
 import AVFoundation
 import SwiftUI
 
-// PS 1.60 (items 26 and 27) on screen: the island grows into a big panel, for Welcome back and for the workout summary.
+// Master 1.60 (items 26 and 27) on screen: the island grows into a big panel, for Welcome back and for the workout summary.
 // The rules, numbers and words are in WelcomeBackCore.swift and WorkoutSummaryCore.swift (tested); this draws them, plays
 // the sounds and listens for the Mac coming back.
 //
 // How it looks: ONE window just above the real island, the same black, joined flat to the island's top edge and rounded at
 // the bottom (like the What's new panel). It starts exactly the island's size and grows on a spring after the island's own
 // squeeze (Island.moment), so it reads as the island itself growing. Closing shrinks it back up into the island.
-// It never takes the keyboard (Esc closes it, in PS's windows at once and in any app once Accessibility is on, as the stand-up
+// It never takes the keyboard (Esc closes it, in Master's windows at once and in any app once Accessibility is on, as the stand-up
 // question does), uses PR 6's shared queue (IslandQueue) so it is never on top of another card, and gives way to Reduce Motion
 // (fades, no springs). Sounds: the existing island tones (SetupIslandSound) and one soft tone made in code.
 
@@ -315,6 +315,7 @@ final class BigIslandWindow {
   /// The island's own squeeze, then the shape grows out of the island's size, then the words come in. Returns false when
   /// the island is not on screen (the caller then does nothing, and the queue lets go).
   func open(kind: BigIslandModel.Kind, phase: BigIslandModel.Phase, moment: IslandMoment, setUp: () -> Void, wordsIn: @escaping () -> Void) -> Bool {
+    Island.shared.settle()   // 2.00: it grows out of the island at rest
     guard let island = Island.shared.shapeOnScreen() else { return false }
     cancelAll(); closing = false
     m.kind = kind; m.phase = .hidden; m.open = false; m.inside = false; m.parts = 0; m.tickDraw = 0; m.over = nil
@@ -382,12 +383,12 @@ final class BigIslandWindow {
   private func startEsc() {
     guard monitors.isEmpty else { return }
     if let l = NSEvent.addLocalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
-      guard !Protected.front else { return e }   // PS 1.88: 1Password or Signal in front: passed on, never read
+      guard !Protected.front else { return e }   // Master 1.88: 1Password or Signal in front: passed on, never read
       if e.keyCode == 53, self?.isOpen == true { self?.onEscape?() }
       return e   // never swallowed: the same Esc still backs out of the Tab list (EscAlways.swift)
     }) { monitors.append(l) }
     if let g = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
-      guard !Protected.front else { return }   // PS 1.88: 1Password or Signal in front: dropped at once, never read
+      guard !Protected.front else { return }   // Master 1.88: 1Password or Signal in front: dropped at once, never read
       if e.keyCode == 53 { DispatchQueue.main.async { if self?.isOpen == true { self?.onEscape?() } } }
     }) { monitors.append(g) }
   }
@@ -537,7 +538,7 @@ final class WelcomeBack {
     NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.trigger(.wake) }
     DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.trigger(.unlock) }
   }
-  /// One look at the person's last input, and whether Sleep mode or Sentry mode just ended (both are PS's own modes).
+  /// One look at the person's last input, and whether Sleep mode or Sentry mode just ended (both are Master's own modes).
   private func sample() {
     let now = Date().timeIntervalSince1970
     tracker.sample(now: now, idle: MacState.idle(), locked: MacState.locked())
@@ -555,7 +556,7 @@ final class WelcomeBack {
     let blocks = MacState.block(locked: locked)
     let d = WelcomeBackCore.decide(trigger: t, away: tracker.away(now: now), input: input, featureOn: Features.on("welcome-back"), islandOn: islandOn && Island.shared.onScreen,
                                    block: blocks, sinceLastShown: lastShown.map { Date().timeIntervalSince($0) })
-    psLog("PS welcome back: \(t.rawValue), away \(Int(tracker.away(now: now))) s, \(d)")
+    masterLog("Master welcome back: \(t.rawValue), away \(Int(tracker.away(now: now))) s, \(d)")
     switch d {
     case .wait: return
     case .skip: tracker.returned(now: now)
@@ -570,7 +571,7 @@ final class WelcomeBack {
     guard !activeWelcome, generation == revision else { return }
     let id = "welcome"
     let b = MacState.block()
-    guard !b.any, !b.screenLocked else { psLog("PS welcome back: not shown, \(b)"); return }
+    guard !b.any, !b.screenLocked else { masterLog("Master welcome back: not shown, \(b)"); return }
     let o = IslandQueue.shared.enqueue(id: id, kind: "welcome", priority: .normal, ttl: 45, show: { [weak self] in self?.showWelcome(generation) },
                                        visible: { [weak self] in self?.activeWelcome == true || BigIslandWindow.shared.isOpen })
     if o == .showNow { showWelcome(generation) }
@@ -584,11 +585,11 @@ final class WelcomeBack {
     w.m.tasks = input.tasks
     let ok = w.open(kind: .welcome, phase: .panel, moment: .welcomeBack, setUp: { w.m.ticks = [] }, wordsIn: {})
     guard ok else { w.m.tasks = []; activeWelcome = false; IslandQueue.shared.finish("welcome"); return }
-    psLog("PS welcome back: shown, \(input.tasks.count) tasks")
+    masterLog("Master welcome back: shown, \(input.tasks.count) tasks")
     w.m.toggle = { id in
       let was = w.m.ticks.contains(id)
       withAnimation(w.m.reduce ? nil : .easeOut(duration: 0.12)) { w.m.ticks = WelcomeBackCore.toggle(w.m.ticks, id: id, tasks: w.m.tasks) }
-      // PS 1.87: the Tab list's tick sound as the green tick shows (TickSound.swift); ticking it off again is silent.
+      // Master 1.87: the Tab list's tick sound as the green tick shows (TickSound.swift); ticking it off again is silent.
       if was != w.m.ticks.contains(id) { TickSound.shared.rowToggled(id, on: !was) }
     }
     w.m.done = { [weak self] in self?.welcomeDone(w.m.tasks) }
@@ -628,7 +629,7 @@ final class WelcomeBack {
     w.m.done = {}; w.m.toggle = { _ in }   // a second click in the same moment must not tick everything a second time (a tick toggles)
     let ids = WelcomeBackCore.ticked(tasks, marks: w.m.ticks)
     if !ids.isEmpty { Island.shared.onAction?("welcomeDone", WelcomeBackCore.doneJSON(ids)) }
-    psLog("PS welcome back: done, \(ids.count) ticked")
+    masterLog("Master welcome back: done, \(ids.count) ticked")
     withAnimation(.easeOut(duration: 0.12)) { w.m.inside = false }
     w.schedule(0.12) {
       w.morph(to: .face)
@@ -670,7 +671,7 @@ final class WelcomeBack {
     // Shown on this Mac: marked at once, here and (through the page) on the workout, so no other Mac shows it again.
     shownHere = WorkoutSummaryCore.remember(s.id, in: shownHere)
     Island.shared.onAction?("workoutShown", s.id)
-    psLog("PS workout summary: shown, \(s.rows.count) exercises")
+    masterLog("Master workout summary: shown, \(s.rows.count) exercises")
     w.onEscape = { w.close() }
     w.m.close = { w.close() }
     w.onGone = { [weak self] in self?.workoutActive = false; IslandQueue.shared.finish(id) }

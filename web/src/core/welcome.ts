@@ -7,11 +7,11 @@
 //
 // Pure: the cards and their words, where each lives (for the preview's walk), what each choice starts at, the
 // progress bar, what Create sends, and when the menu offers itself. tests/welcome.test.ts runs it; the panel is
-// views/Welcome.tsx, the preview views/MiniPs.tsx.
+// views/Welcome.tsx, the preview views/MiniMaster.tsx.
 //
 // Rules: only what runs for every account (nothing the developer only). Each choice starts at what it is set to now (a fresh
 // install: its default), so Create with nothing touched changes nothing. Skip leaves a card as it is. Create sends
-// only what differs (plus anything PS had not told us yet), the vault settings in one write. Mac permissions and the
+// only what differs (plus anything Master had not told us yet), the vault settings in one write. Mac permissions and the
 // G Squad switches take effect the moment they are used (they always did in their own places too).
 
 // ---------- where things live (the preview) ----------
@@ -68,7 +68,7 @@ export const PERMS: Record<PermId, Perm> = {
     button: "Allow the mixer",
     where: W_MAC("Screen and System Audio Recording", ["{app}", "Other apps"], 0, "System Settings, Privacy and Security, Screen and System Audio Recording."),
   },
-  // PS 1.60 (pull request 12a): screen recording. Each one is explained here BEFORE macOS asks, and only after the person said Yes.
+  // Master 1.60 (pull request 12a): screen recording. Each one is explained here BEFORE macOS asks, and only after the person said Yes.
   screen: {
     title: "Let {app} see your screen",
     asks: "macOS asks you to allow {app} under Screen and System Audio Recording. Pick the full Screen and System Audio Recording.",
@@ -156,12 +156,12 @@ export const TOUR_CARDS: readonly TourCard[] = [
     what: "Two optional permissions. Each one only adds a feature, so say yes now, later, or never.",
     where: W_MAC("Privacy and Security", ["Calendars", "Screen and System Audio Recording"], 0, "System Settings, Privacy and Security. Change them there any time.") },
 
-  // ----- screen recording (PS 1.60, pull request 12a): OFF unless the person says Yes; Yes then asks macOS, each prompt explained first -----
-  { id: "screenRec", section: "Screen recording", title: "Do you want Vogel to be able to record sales meetings and client calls?", sumTitle: "Screen recording", yesNo: true,
-    what: "Vogel records only when you say so. Recordings stay on your Mac and in the cloud storage you pick.",
-    ifOn: "A Record button shows below your email panel. Before the first recording Vogel explains each macOS question, then asks. You can switch it off any time in Settings, Screen recording.",
-    ifOff: "Nothing is recorded, Vogel never asks macOS for screen or microphone access, and there is no Record button.",
-    note: "Only you decide when it records. Before each recording Vogel reminds you to let everyone on the call know.",
+  // ----- screen recording (Master 1.60, pull request 12a): OFF unless the person says Yes; Yes then asks macOS, each prompt explained first -----
+  { id: "screenRec", section: "Screen recording", title: "Do you want Master to be able to record sales meetings and client calls?", sumTitle: "Screen recording", yesNo: true,
+    what: "Master records only when you say so. Recordings stay on your Mac and in the cloud storage you pick.",
+    ifOn: "A Record button shows below your email panel. Before the first recording Master explains each macOS question, then asks. You can switch it off any time in Settings, Screen recording.",
+    ifOff: "Nothing is recorded, Master never asks macOS for screen or microphone access, and there is no Record button.",
+    note: "Only you decide when it records. Before each recording Master reminds you to let everyone on the call know.",
     permsOn: ["screen", "mic"],
     where: W_MAC("Privacy and Security", ["Screen and System Audio Recording", "Microphone"], 0, "System Settings, Privacy and Security. Change them there any time.") },
 
@@ -264,7 +264,7 @@ export type TourNow = Record<string, ChoiceValue | undefined>;
 export type Choices = Record<string, ChoiceValue>;
 const isChoice = (c: TourCard) => !c.info;
 
-/** A fresh install's setting for each choice card, used while PS has not told us (ps-mac and core/gym.ts defaults). */
+/** A fresh install's setting for each choice card, used while Master has not told us (ps-mac and core/gym.ts defaults). */
 export const TOUR_DEFAULTS: Record<string, ChoiceValue> = { dnd: false, reboot: false, gym: false, screenRec: false };
 
 /** The cards for this account: the Calendar permission not on the developer's (his meetings come from his own feed, ps-mac
@@ -278,7 +278,7 @@ export function tourDeck(have: { red?: boolean; local?: boolean; sr?: boolean } 
 export const LOCAL_ACCOUNT: TourCard = {
   id: "account", section: "Your account", title: "Where your list lives", info: true, store: true,
   what: "Your list is encrypted and kept only on this Mac. No account and no Supabase: everything that does not need a server works.",
-  note: "Turn on sync to have your list on your phone and your other Macs too. Vogel moves everything into a free Supabase project of your own, encrypted, and checks every record arrived before it switches over. Nothing is lost.",
+  note: "Turn on sync to have your list on your phone and your other Macs too. Master moves everything into a free Supabase project of your own, encrypted, and checks every record arrived before it switches over. Nothing is lost.",
   where: { at: "list", text: "Settings, Sync and account, or the line under your list's headline." },
 };
 /** The optional permissions a card shows. */
@@ -327,7 +327,7 @@ export type TourOp =
 
 const NATIVE: Record<string, (v: ChoiceValue) => Record<string, unknown>> = {
   reboot: (on) => ({ type: "reboot:set", mode: on ? "active" : "off" }),
-  screenRec: (on) => ({ type: "screenrec", op: "optin", on: !!on }),   // PS 1.60: Yes only switches it on; macOS is asked by the permission buttons, never by Create
+  screenRec: (on) => ({ type: "screenrec", op: "optin", on: !!on }),   // Master 1.60: Yes only switches it on; macOS is asked by the permission buttons, never by Create
 };
 
 /** What Create sends: a choice that moved, or one whose real setting was not known. Vault settings go in ONE write
@@ -348,7 +348,7 @@ export function tourPlan(deck: readonly TourCard[], now: TourNow, choices: Choic
   ops.push({ to: "looks", patch: looks });
   return ops;
 }
-/** V1.62: Create's choices without the "setup done" mark. The last step (Make PS yours, core/setuplooks.ts) comes after Create,
+/** V1.62: Create's choices without the "setup done" mark. The last step (Make Master yours, core/setuplooks.ts) comes after Create,
  *  and the menu must stay open for it, so the mark is written when that step closes (Done or Esc, tourSeenOnly). */
 export function holdDone(ops: TourOp[]): TourOp[] {
   return ops.map((o) => (o.to === "looks" ? { ...o, patch: Object.fromEntries(Object.entries(o.patch).filter(([k]) => k !== "welcomeDone")) } : o))
@@ -361,7 +361,7 @@ export const tourSeenOnly = (done: string): TourOp[] => [{ to: "looks", patch: {
 export const WELCOME_LOCAL_KEY = "ps.welcomeDone";
 const SEEN = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
 export const cleanWelcomeDone = (v: unknown): string | null => (typeof v === "string" && SEEN.test(v) && v.length <= 32 ? v : null);
-/** Once on every account in PS on the Mac, after the first sync, never again after Create or Not now on any device.
+/** Once on every account in Master on the Mac, after the first sync, never again after Create or Not now on any device.
  *  An account that ran an earlier version gets the update offer, a new one the welcome. */
 export function welcomeStep(o: { ps: boolean; owner: boolean; synced: boolean; localDone: string | null | undefined; syncedDone: string | null | undefined }): "show" | "quiet" {
   if (!o.ps || !o.owner || !o.synced) return "quiet";
@@ -369,11 +369,11 @@ export function welcomeStep(o: { ps: boolean; owner: boolean; synced: boolean; l
   return "show";
 }
 
-// ---------- PS's door after an update (src/setuphook.ts, ps-mac Updater.swift offerSetup) ----------
-/** The setup menu's generation PS is told about ({type:"setup:can"}): PS offers "See what's new and set it up" once
- *  per generation after an update. 1 = the G Squad menu (V1.40); 2 = PS 1.60, the Screen recording question. Raise it when a later menu is worth offering again. */
+// ---------- Master's door after an update (src/setuphook.ts, ps-mac Updater.swift offerSetup) ----------
+/** The setup menu's generation Master is told about ({type:"setup:can"}): Master offers "See what's new and set it up" once
+ *  per generation after an update. 1 = the G Squad menu (V1.40); 2 = Master 1.60, the Screen recording question. Raise it when a later menu is worth offering again. */
 export const SETUP_GEN = 2;
-/** PS asked for the setup menu ("ps:open-setup"). Already on screen: it stays where it is (null). From the update
+/** Master asked for the setup menu ("master:open-setup"). Already on screen: it stays where it is (null). From the update
  *  card it opens as the update offer; from anywhere else as the menu. */
 export function setupAsked(showing: boolean, from: unknown): { update: boolean } | null {
   if (showing) return null;

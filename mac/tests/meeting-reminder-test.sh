@@ -28,7 +28,7 @@ awk '
   }
 ' Sources/MeetingReminders.swift
 
-# PS 1.90 Builder B: a phone dismissal reaching the Mac closes what is up and stops its own audio, or keeps it from
+# Master 1.90 Builder B: a phone dismissal reaching the Mac closes what is up and stops its own audio, or keeps it from
 # ever being raised. The controller needs AppKit and audio, so its wiring is checked in the source.
 src=Sources/MeetingReminders.swift
 main=Sources/main.swift
@@ -69,7 +69,7 @@ clear=$(body "$src" "  func clear() {" "func contextChanged")
 echo "$clear" | grep -qF 'marks' && { echo "FAIL: clear() must keep dismissed marks"; exit 1; }
 echo "Phone dismissal source checks passed"
 
-# PS 1.90 C (Jan's missed alarm): the controller uses the 1.90 idle rule, once per occurrence, with privacy safe logs.
+# Master 1.90 C (Jan's missed alarm): the controller uses the 1.90 idle rule, once per occurrence, with privacy safe logs.
 src=Sources/MeetingReminders.swift
 need "$src" 'let handled = { (e: Event) in [Mark.alarm, .alarmUnavailable, .headsUp, .dismissed].contains { self.has($0, event: e, account: plan.account) } }' "once per occurrence: rang, unavailable, heads-up shown or dismissed"
 need "$src" 'let event = Rules.idleCandidate(events, plan: plan, now: now, idleSeconds: idle, handled: handled) {' "the idle alarm starts through the pure candidate rule"
@@ -83,7 +83,7 @@ need "$src" 'if latest.linkedPhoneAlarm, Rules.relays(current, plan: latest, at:
 need "$src" 'let held = privateOrProtected || sleeping || plan.alertHeld(at: now) || DND.shared.mutes("meetings")' "private mode, sleep and Do Not Disturb still hold everything"
 need "$src" 'private var privateOrProtected: Bool { Protected.front || PrivateHold.shared.on || plan?.privateMode == true }' "private mode comes from the plan"
 need "$src" 'return plan.sound && plan.volume > 0 && !plan.soundHeld(at: now) && !DND.shared.mutesMeetingSound' "sound gates unchanged (Lullaby sound hold included)"
-need "$src" 'private func log(_ line: String) { if !test && !Protected.front { psLog("PS meeting: \(line)") } }' "D2 log lines go to the PS log only, and none while 1Password or Signal is in front (Gate 2 round 3 finding 2)"
+need "$src" 'private func log(_ line: String) { if !test && !Protected.front { masterLog("Master meeting: \(line)") } }' "D2 log lines go to the Master log only, and none while 1Password or Signal is in front (Gate 2 round 3 finding 2)"
 # D2: no title, calendar, attendee, link, account or occurrence id in any log line.
 bad=$(grep -nE '(^|[^a-zA-Z])(log|note)\(' "$src" | grep -vE 'private func (log|note)' | grep -E '\.title|\.id\b|key\.id|\.link|account|calendar|attend' || true)
 [ -z "$bad" ] || { echo "FAIL: a meeting log line names private data: $bad"; exit 1; }

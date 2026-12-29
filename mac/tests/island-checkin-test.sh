@@ -1,7 +1,7 @@
 #!/bin/bash
-# Unit tests for the PS 1.87 check-ins out of the island (Sources/IslandCheckInCore.swift): the morph's frames, the springs, how
+# Unit tests for the Master 1.87 check-ins out of the island (Sources/IslandCheckInCore.swift): the morph's frames, the springs, how
 # each card is dismissed, the bounce back sound's notes, the yes gate and the bedtime card from the page. Pure values only: no
-# window opens, no sound plays, PS is never started.
+# window opens, no sound plays, Master is never started.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

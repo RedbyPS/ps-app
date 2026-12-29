@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/mail-senders-keep.test.ts
-// PS 1.83 (Jan: "it looks like on every update it still removes the people I selected that I want to be seeing the emails
+// Master 1.83 (Jan: "it looks like on every update it still removes the people I selected that I want to be seeing the emails
 // from"). The people picked with Choose senders (Settings, Who emails me: Always notify me, or an address linked to a
 // client) must survive an update, a restart, another device syncing and a copy from an older build with no list in it.
 // Fictional data only.
@@ -22,7 +22,7 @@ ok("a second, small settings record never hides the list (the email from a picke
   // After an update a device that saved before its first download has a second settings record with no lists in it.
   const small = { id: "a0", ws: null, data: { whatsNewSeen: "1.82" } as Settings };
   const full = { id: "b1", ws: null, data: { mailRules: picked } as Settings };
-  // What processMail read before PS 1.83: the first record only. It held no list, so the sender was "none".
+  // What processMail read before Master 1.83: the first record only. It held no list, so the sender was "none".
   assert.equal(mailVerdict(who, null, [small, full][0].data.mailRules, own).why, "none", "the old reading drops the sender");
   // Now: every record joined.
   assert.equal(mailVerdict(who, null, mailRulesOf([small, full]), own).why, "notify");

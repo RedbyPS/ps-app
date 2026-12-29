@@ -5,15 +5,15 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Hatch</title>
 <!--
-  PS 1.67 "Hatch" (Animation 1 of the update demos, 18 Nov 2026), drawn in a see-through window over the
+  Master 1.67 "Hatch" (Animation 1 of the update demos, 18 Nov 2026), drawn in a see-through window over the
   whole screen (Sources/Hatch.swift). The rules and timings that matter are in Sources/HatchCore.swift. The page never
   plays a sound itself: it asks the Mac ({type:"sfx"}), which plays it only when the island's sound switch, Do Not Disturb
-  and private mode allow (quiet). Only transform and opacity move, so the main thread of PS never waits on it.
-  The island is never drawn here: PS's real island (Island.swift) pinches into a dot itself, the page only carries a dot
+  and private mode allow (quiet). Only transform and opacity move, so the main thread of Master never waits on it.
+  The island is never drawn here: Master's real island (Island.swift) pinches into a dot itself, the page only carries a dot
   of black down from there, and at the end the Mac grows the real island out of the blob (its own shape, looks, tick and task).
   The Mac calls window.__hatch.build(o) / progress(f) / tuck() / finish(o) / arrived(a) / skip(); the page answers with
   {type:"ready"}, {type:"cover"}, {type:"arrive", blob} (the blob is at the island's place: the Mac answers arrived({real,
-  target})), {type:"tucked"} and {type:"done"}. PS 1.69: just before the blob flies the page asks {type:"aim"} (where is the
+  target})), {type:"tucked"} and {type:"done"}. Master 1.69: just before the blob flies the page asks {type:"aim"} (where is the
   island now?) and the Mac answers aimed({target}), so a moved island (bottom, a corner) is aimed at even when it only learnt
   what to show after a relaunch; an island in the lower half gets the number above it, not below.
 -->

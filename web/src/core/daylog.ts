@@ -11,9 +11,9 @@ import { capMissed, TH, totalsOf, type EvItem, type MissedItem } from "./taskhis
 export const DAY_ENDS_DEFAULT = 15;
 
 export interface DayLogItem { todoId: string; title: string; at: string; repeat?: boolean; clientId?: string | null;
-  parentId?: string; parentTitle?: string; p1?: boolean }   // a mini task: done under this task (todoId is "parent/mini"); p1: it was Priority 1 (PS 1.65, older ticks have none)
-/** PS 1.65 (core/taskhist.ts): what was NOT done that day, what was added, deleted and moved to Dimension X, and the day's
- *  totals. All optional: a log from an older PS has none of them and reads exactly as before. */
+  parentId?: string; parentTitle?: string; p1?: boolean }   // a mini task: done under this task (todoId is "parent/mini"); p1: it was Priority 1 (Master 1.65, older ticks have none)
+/** Master 1.65 (core/taskhist.ts): what was NOT done that day, what was added, deleted and moved to Dimension X, and the day's
+ *  totals. All optional: a log from an older Master has none of them and reads exactly as before. */
 export interface DayLog { date: string; items: DayLogItem[]; updatedAt: string;
   missed?: import("./taskhist.ts").MissedItem[]; missedAt?: string; added?: import("./taskhist.ts").EvItem[]; deleted?: import("./taskhist.ts").EvItem[];
   dimx?: import("./taskhist.ts").EvItem[]; totals?: import("./taskhist.ts").DayTotals }
@@ -31,7 +31,7 @@ export function workDayOf(ts: string | number | Date, dayEndsHour = DAY_ENDS_DEF
 export const itemKey = (i: { todoId: string; at: string }) => `${i.todoId}|${i.at}`;
 
 /** Add a reset's ticks to the log of its work day, never the same tick twice. Null when nothing is new.
- *  missed (PS 1.65): what this Reset found still open for that day (core/taskhist.ts planMissed). The newest Reset's view
+ *  missed (Master 1.65): what this Reset found still open for that day (core/taskhist.ts planMissed). The newest Reset's view
  *  wins (a second Reset the same day replaces the first one's list), minus anything that was ticked in the meantime. */
 export function addToLog(existing: DayLog | undefined, date: string, items: DayLogItem[], at: string, missed?: MissedItem[]): DayLog | null {
   const log: DayLog = existing ? structuredClone(existing) : { date, items: [], updatedAt: at };
@@ -51,7 +51,7 @@ export function addToLog(existing: DayLog | undefined, date: string, items: DayL
   return log;
 }
 
-// ---------- two devices, one day (PS 1.65 review) ----------
+// ---------- two devices, one day (Master 1.65 review) ----------
 // Every device may write the same day's log (a Reset, an add, a delete, a Dimension X move), and the last write used to win, so a
 // device that had not pulled yet could wipe another device's ticks. Now every write and every read merges, field by field:
 // ticks by their key, added/deleted/Dimension X notes by task id, the missed list from the newer Reset (minus what was ticked since),

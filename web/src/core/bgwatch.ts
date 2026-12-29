@@ -2,9 +2,9 @@
 // just stops working, completely ... Fix that").
 //
 // What stopped it, found in the code (no phone log of it yet, so each one gets a log line now):
-//  - The player gave up for good on one bad answer from the shell: a busy Keystore on the first ask after PS started
+//  - The player gave up for good on one bad answer from the shell: a busy Keystore on the first ask after Master started
 //    (the shell said 503), a piece that could not be read mid stream, or a decoder the system took back. The <video>
-//    then sat in its error state with no retry until PS was hidden and shown again.
+//    then sat in its error state with no retry until Master was hidden and shown again.
 //  - A pause the page did not ask for (the WebView paused and resumed, the decoder handed back after the screen was
 //    off) left a paused video on screen.
 //  - A frozen frame: playing on paper, the time not moving (the player waiting for data that never comes).

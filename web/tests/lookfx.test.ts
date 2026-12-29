@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/lookfx.test.ts
-// PS 1.87 saved colours, the island's text colour and effects, and the Routines widget's new effects (src/core/lookfx.ts,
+// Master 1.87 saved colours, the island's text colour and effects, and the Routines widget's new effects (src/core/lookfx.ts,
 // src/core/routineappearance.ts, src/core/island.ts). FICTIONAL data only.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -94,7 +94,7 @@ ok("keep unknown: a settings write of lookFx goes through the one carry and keep
   assert.deepEqual(w.changed, ["lookFx"]);
   assert.deepEqual((w.data as any).island, { mode: "pill" });
   assert.equal((w.data as any).lookFx.widgets.clock.fx, "rain");
-  assert.match(src("ps.ts"), /cleanLookFxOp\(p\.lookFx\); if \(op\) o\.lookFx = applyLookFx\(settings\(vaultStore\.get\(\)\)\?\.data\.lookFx, op\)/,
+  assert.match(src("master.ts"), /cleanLookFxOp\(p\.lookFx\); if \(op\) o\.lookFx = applyLookFx\(settings\(vaultStore\.get\(\)\)\?\.data\.lookFx, op\)/,
     "the Tab list's change is applied to the stored record at save time");
 });
 

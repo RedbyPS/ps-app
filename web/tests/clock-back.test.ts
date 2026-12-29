@@ -1,4 +1,4 @@
-// PS 1.88: a clock set back never makes an old download look fresh (core/keepedits.ts askServerFirst).
+// Master 1.88: a clock set back never makes an old download look fresh (core/keepedits.ts askServerFirst).
 import assert from "node:assert/strict";
 const K = await import("../src/core/keepedits.ts");
 let pass = 0; const fails: string[] = [];

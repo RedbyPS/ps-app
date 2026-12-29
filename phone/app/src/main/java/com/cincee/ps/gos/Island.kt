@@ -48,7 +48,7 @@ import kotlin.math.min
  * words and the taps live in that lower part (an accessibility service could draw over the bar, but asks far more). What it shows: IslandShow.kt. Its data: the page's island
  * state (the same message the Mac's island gets) and the phone's own reminders (Remind.kt).
  *
- * Tap: PS opens on the right screen. Hold: Hide for 30 minutes and Settings (Back or a tap outside closes them).
+ * Tap: Master opens on the right screen. Hold: Hide for 30 minutes and Settings (Back or a tap outside closes them).
  * Never over the lock screen, hidden while an app is full screen, and on a build whose profile says so (the developer's private
  * build: islandOverProtectedApps false) never over 1Password or Signal. Battery: no polling of its own; it redraws once a
  * second only while a countdown shows, otherwise it sleeps until the next change it knows of (IslandShow.wakeAt). The one
@@ -64,6 +64,11 @@ object Island {
     private val seenEvents = LinkedHashSet<String>()
     private var lastJson = ""
     private var lastFit = ""
+    /** 2.00: how far down the island comes in dp while it stands there as one line, 0 when it takes no room. Told to the page when
+     *  it changes and to each new page; the new design starts its pages under it, and only that one is told (Design.kt). Main thread. */
+    private var bottom = 0f
+    fun room(dp: Float) { if (dp != bottom) { bottom = dp; tellRoom() } }
+    fun tellRoom() { if (Design.on) WebHost.postLive(JSONObject().put("type", "islandRoom").put("bottom", bottom.toDouble()).toString()) }
 
     private fun sp(c: Context) = c.getSharedPreferences("island", Context.MODE_PRIVATE)
     fun hideUntil(c: Context) = sp(c).getLong("hideUntil", 0)
@@ -104,8 +109,8 @@ object Island {
             if (next.on) WebHost.activity?.askIsland()
         }
     }
-    /** A reminder rang (Remind.kt): its pill and words pop for a few seconds. A tap opens PS on the island's card with the
-     *  reminder's own buttons (PS 1.72, IslandShow.remOpen); its Open task is there for a reminder on a task. */
+    /** A reminder rang (Remind.kt): its pill and words pop for a few seconds. A tap opens Master on the island's card with the
+     *  reminder's own buttons (Master 1.72, IslandShow.remOpen); its Open task is there for a reminder on a task. */
     fun reminder(c: Context, id: String, title: String, text: String) {
         if (!Prefs.island(c)) return
         main.post {
@@ -117,7 +122,7 @@ object Island {
 }
 
 /**
- * The service behind the island and the live link: one foreground service (its notification is the quiet PS line, the
+ * The service behind the island and the live link: one foreground service (its notification is the quiet Master line, the
  * same as the bubble's watcher) that runs while the island or Instant notifications is on. GrapheneOS keeps it and its
  * network while the phone dozes, which is what lets the live link hear signals within seconds.
  */
@@ -126,9 +131,9 @@ class LiveService : Service() {
         @Volatile var running = false
         @Volatile private var self: LiveService? = null
         fun wanted(c: Context) = !Nuke.done(c) && ((Prefs.island(c) && Settings.canDrawOverlays(c)) || (Prefs.live(c) && Prefs.background(c)))
-        /** True when the service runs or was just asked to start. PS 1.89: when GrapheneOS refuses a start from the
-         *  background (it does unless PS is excluded from battery optimisation), an exact alarm tries again in a few
-         *  seconds, which it allows (LiveLink.rescue), instead of waiting until PS is next opened. */
+        /** True when the service runs or was just asked to start. Master 1.89: when GrapheneOS refuses a start from the
+         *  background (it does unless Master is excluded from battery optimisation), an exact alarm tries again in a few
+         *  seconds, which it allows (LiveLink.rescue), instead of waiting until Master is next opened. */
         fun sync(c: Context): Boolean {
             val i = Intent(c, LiveService::class.java)
             val want = wanted(c)
@@ -153,7 +158,7 @@ class LiveService : Service() {
             when (i.action) {
                 Intent.ACTION_SCREEN_OFF -> { screenOn = false; update(); LiveLink.phoneChanged("screen off") }
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> { screenOn = true; update(); watch(); LiveLink.phoneChanged("screen on") }
-                // PS 1.89: Doze began or ended, the charger went in or out. The live link checks its socket and its pace.
+                // Master 1.89: Doze began or ended, the charger went in or out. The live link checks its socket and its pace.
                 else -> LiveLink.phoneChanged("power")
             }
         }
@@ -165,9 +170,9 @@ class LiveService : Service() {
         try {
             startForeground(Quiet.ID, Quiet.build(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } catch (_: ForegroundServiceStartNotAllowedException) {
-            // Eligibility can change after startForegroundService. MainActivity retries when PS returns to the foreground.
+            // Eligibility can change after startForegroundService. MainActivity retries when Master returns to the foreground.
             Plog.i("live service: foreground start denied")
-            LiveLink.rescue(this)   // PS 1.89: an exact alarm may start it; try from one instead of waiting for PS to be opened
+            LiveLink.rescue(this)   // Master 1.89: an exact alarm may start it; try from one instead of waiting for Master to be opened
             stopSelf(id)
             return START_NOT_STICKY
         }
@@ -191,6 +196,7 @@ class LiveService : Service() {
             unregisterReceiver(screen)
             LiveLink.stop()
             view?.let { v -> view = null; v.leave() }
+            Island.room(0f)
             Quiet.sync(this)
         }
         super.onDestroy()
@@ -199,7 +205,7 @@ class LiveService : Service() {
     /** A setting changed: the live link on or off, then the island. */
     fun settings() {
         if (Prefs.live(this) && Prefs.background(this)) LiveLink.start(this) else LiveLink.stop()
-        LiveLink.sendState(this)   // PS 1.89: the page's live:state follows the switches
+        LiveLink.sendState(this)   // Master 1.89: the page's live:state follows the switches
         update(); watch()
     }
 
@@ -221,6 +227,11 @@ class LiveService : Service() {
         else {
             val v = view ?: IslandView(this, ::tapped, ::menu, ::onInsets).also { view = it; it.enter() }
             v.show(look)
+        }
+        when {
+            !may || look is IslandShow.Look.Idle -> Island.room(0f)
+            look is IslandShow.Look.Compact -> Island.room(view?.lineBottom() ?: 0f)
+            else -> {}   // a note open for a few seconds: the page stays where it is, not up and down again
         }
         // Sleep until the next change: each second only while a countdown is on screen.
         if (may) {
@@ -295,7 +306,7 @@ class IslandView(private val svc: Context, private val onTap: (String) -> Unit, 
         PixelFormat.TRANSLUCENT).apply {
         gravity = Gravity.TOP or Gravity.START
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        title = "Vogel island"
+        title = "Master island"
     }
     private var added = false
     private var look: IslandShow.Look = IslandShow.Look.Idle(false)
@@ -346,6 +357,9 @@ class IslandView(private val svc: Context, private val onTap: (String) -> Unit, 
         }
     }
 
+    /** The phone was turned: the middle of the screen and the camera are somewhere else now. */
+    override fun onConfigurationChanged(c: android.content.res.Configuration?) { super.onConfigurationChanged(c); if (BuildConfig.MASTER_PHONE) post { if (added) (svc as? LiveService)?.update() } }
+
     private fun measure() {
         val m = wm.currentWindowMetrics
         screenW = m.bounds.width()
@@ -357,6 +371,9 @@ class IslandView(private val svc: Context, private val onTap: (String) -> Unit, 
         pill.set(cut.exactCenterX() - w / 2, cut.exactCenterY() - h / 2, cut.exactCenterX() + w / 2, cut.exactCenterY() + h / 2)
         barBottom = max(m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top.toFloat(), pill.bottom)
     }
+
+    /** How far down the one line island comes, in dp from the top of the screen (2.00: the page starts under it). */
+    fun lineBottom(): Float { measure(); return (barBottom + 40 * d) / d }
 
     private val inset get() = 16 * d
     /** The body for a look (screen pixels) and its corner radius. */

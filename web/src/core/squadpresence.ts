@@ -1,10 +1,10 @@
-// G Squad members list (PS 1.64), the developer 16 Nov 2026: who is in, with a picture, a name and a status. The developer's words:
+// G Squad members list (Master 1.64), the developer 16 Nov 2026: who is in, with a picture, a name and a status. The developer's words:
 // online means "at their computer in the last 15 minutes, OR in the Fitness tab (at the gym)". So a member shows
 //   "At the gym"          their Fitness screen is open or a workout is running (told within the last 15 minutes)
-//   "Online"              their PS beat within the last 15 minutes (the beat only runs while PS runs and the computer
+//   "Online"              their Master beat within the last 15 minutes (the beat only runs while Master runs and the computer
 //                         is awake, every 3 minutes)
 //   "Last seen 2 h ago"   the time of their last beat, back 14 days
-//   nothing               they switched off sharing "working" (no beat at all, and PS 1.64 clears the last one), or
+//   nothing               they switched off sharing "working" (no beat at all, and Master 1.64 clears the last one), or
 //                         nothing is known. Never a guess.
 // The hub sees the beat's time (it always has: that is "working"), never the gym: "at the gym" travels sealed with the
 // squad key inside the beat (gymAad), like every other thing a member shares. This file is pure (no hub, no screen).
@@ -39,7 +39,7 @@ export async function openPresence(rec: SquadRec, member: string, ct: string | n
   try { return cleanPresence(await S.open(raw, ct, presenceAad(rec.squadId, member, gen as number))); } catch { return null; }
 }
 
-/** One row of the hub's `seen` list (PS 1.64 hub): the last beat (null after the person switched "working" off). */
+/** One row of the hub's `seen` list (Master 1.64 hub): the last beat (null after the person switched "working" off). */
 export interface SeenRow { id: string; at: string | null; ct: string | null; gen: number | null }
 export function cleanSeenRows(v: unknown): SeenRow[] {
   if (!Array.isArray(v)) return [];

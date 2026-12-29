@@ -57,7 +57,7 @@ export function useTypedPrio(text: string, allowed = true, existing = ""): Typed
 }
 
 type InputProps = React.InputHTMLAttributes<HTMLInputElement> & { prio: TypedPrioCtl; wrapClass?: string; compact?: boolean;
-  /** PS 1.65: dates in plain words (views/NlDates.tsx), painted and shown as a chip beside the priority one. */
+  /** Master 1.65: dates in plain words (views/NlDates.tsx), painted and shown as a chip beside the priority one. */
   nl?: NlCtl };
 
 /** Where each priority word sits on screen, measured with the input's own font. */
@@ -158,7 +158,7 @@ export const PrioInput = forwardRef<HTMLInputElement, InputProps>(function PrioI
     }
     onKeyDown?.(e);
   };
-  // PS 1.75: one click inside the lit words keeps them as text (only once the box already had the focus, so the click that
+  // Master 1.75: one click inside the lit words keeps them as text (only once the box already had the focus, so the click that
   // puts the caret in the box never says no by itself). Retyping them recognises them again.
   const focusedAt = useRef(false);
   const clickLit = (e: React.MouseEvent<HTMLInputElement>) => {
@@ -196,7 +196,7 @@ export const PrioInput = forwardRef<HTMLInputElement, InputProps>(function PrioI
         </button>
       )}
       {chip && (
-        // PS 1.75: the whole chip is one click (it used to be only its small x), like the date chip.
+        // Master 1.75: the whole chip is one click (it used to be only its small x), like the date chip.
         <button type="button" tabIndex={-1} className={`tp-chip tp-p${chip.prio}${chip.leaving ? " leaving" : ""}`} aria-live="polite"
           aria-label={`Suggested: P${chip.prio}. Click to keep P${chip.prio} as text`} title={compact ? `Suggested: P${chip.prio}. Click to keep it as text` : "Keep it as text"}
           onMouseDown={(e) => e.preventDefault()} onClick={() => { prio.dismiss(); sfx.hover(); input.current?.focus({ preventScroll: true }); }}>

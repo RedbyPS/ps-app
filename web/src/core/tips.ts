@@ -6,7 +6,7 @@
 //
 // When one shows (nextTip), all of these hold:
 //  - the person has added at least TIPS.minTasks tasks of their own (the made up Example tasks of a new account do
-//    not count). Someone updating from an older PS already has them, so they see the tips too, once, after updating.
+//    not count). Someone updating from an older Master already has them, so they see the tips too, once, after updating.
 //  - nothing blocks it right now (blocker): a meeting, Sleep mode, Sentry mode, Do Not Disturb, a screen or pop-up
 //    already open (the setup menu and What's new too), typing, 1Password or Signal in front, the list not showing.
 //  - the list has been up for TIPS.settleMs, and the last tip was at least TIPS.gapMs ago (spaced out).

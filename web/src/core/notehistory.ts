@@ -15,10 +15,10 @@ export type NoteBlock = { version: string; keyword: string; notes: string[]; by?
 
 /** The most versions one view carries (the files hold the last 20 approved ones). */
 export const MAX_BLOCKS = 20;
-/** A device that ran PS before but left no record of which version (V1.53): it gets the last few versions' notes, not
+/** A device that ran Master before but left no record of which version (V1.53): it gets the last few versions' notes, not
  *  only the newest (the developer: "the last few updates"). */
 export const UNKNOWN_BACK = 5;
-/** One version's own block stays short: at most this many lines of at most LINE_MAX characters. PS 1.88: nine (the developer
+/** One version's own block stays short: at most this many lines of at most LINE_MAX characters. Master 1.88: nine (the developer
  *  approved nine 1.88 lines; at six the What's new panel, the Mac update card and the phone's grouped notes lost the last
  *  three). The same nine as the Mac (UpdateCore.maxNotes) and publish.sh. */
 export const BLOCK_LINES = 9;

@@ -17,6 +17,7 @@
 // V1.65 (feature "tz-focus"): hover is unchanged, but a CLICK on a zone moves its card into the list's own place, tall
 // instead of wide, so the rest of the screen stays clear (core/tzfocus.ts). Back with the chevron, Esc or a second
 // click. Convert a time gets two tiny arrows next to the typed time: 30 minutes a click, hold to keep going.
+import { useInPane, useMacTurn } from "../master/mac/store";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DEVICE_TZ, homeLabel, homeTz, dayShift, fmtDay, fmtTime, gapLabel, isRenamed, nextChange, offsetMin, setZoneList, tagOf, wall, wallAfter, wallBefore, type Change, type Zone } from "../core/tz";
 import { addDays, convertWall, daysBetween, dayTag, dragSteps, newWheel, notchesOf, parseTyped, partAt, stepTyped, todayIn, wheelStep, zoneName, zoneShort, type Hit, type Part, type Ymd } from "../core/tzconvert";
@@ -74,11 +75,13 @@ export function TimeZones({ scale, slider }: { scale: number; slider: React.Reac
   const savedPin = save ? !!inst?.cfg.open : ownPin;
   useEffect(() => { setPinNow(null); }, [savedPin]);
   const pinned = pinNow ?? savedPin;
-  const open = hover || ((pinned || held) && shown);
+  const inPane = useInPane("clocks");   // the Master Mac design's side pane (src/master/mac/)
+  const open = hover || inPane || ((pinned || held) && shown);
   // V1.65 (the developer's friend: "I don't want that weird animation where you swipe to a different page and then the time
   // zones expand in front of you. It should already be expanded."): the loop out plays only when YOU open it (hover, the
   // pin click, Find). A kept open panel that comes with its page is drawn open from its first frame (core/tzpinned.ts).
   const youOpened = useRef(false);
+  useMacTurn(({ toNew, pane }) => { window.clearTimeout(timer.current); if (toNew) setOpen(false); else if (pane === "clocks") setOpen(true); });   // the switch between the Mac designs: open here, open there
   const [calm, setCalm] = useState(() => pinned);   // came with the page already kept open: its pin does not pop in either
   if (!open) youOpened.current = false;
   const instant = panelMountsStill(pinned, youOpened.current);
@@ -596,7 +599,7 @@ function Face({ ts, tz, className, numbers }: { ts: number; tz: string; classNam
         return <text key={n} x={20 + 13.1 * Math.sin(a)} y={20 - 13.1 * Math.cos(a)} className="ck-num" textAnchor="middle" dominantBaseline="central">{n}</text>;
       })}
       {/* V1.47: the hands live in a group moved to the centre and turn around its 0,0 (core/clockface.ts says
-          why: a px pivot drifts under the page zoom PS uses on a "Larger text" Mac). */}
+          why: a px pivot drifts under the page zoom Master uses on a "Larger text" Mac). */}
       <g className="ck-hands" transform="translate(20 20)">
         <line x1="0" y1="0" x2="0" y2="-9.5" className="ck-h" style={{ transform: `rotate(${a.h}deg)` }} />
         <line x1="0" y1="1.5" x2="0" y2="-14" className="ck-m" style={{ transform: `rotate(${a.m}deg)` }} />
@@ -1119,7 +1122,7 @@ const noonOf = (d: Ymd) => Date.UTC(d.y, d.mo - 1, d.d, 12);
 const twelveHour = () => /[ap]/i.test(fmtTime(Date.UTC(2000, 0, 1, 13), "UTC"));
 
 // Scrolling the time and the day (the developer, 7 Nov 2026). Up is later. On a Mac with natural scrolling
-// (WebKit says so on the event, which PS always has) fingers moving up mean later too.
+// (WebKit says so on the event, which Master always has) fingers moving up mean later too.
 type WheelLike = WheelEvent & { webkitDirectionInvertedFromDevice?: boolean };
 /** The steps one wheel event makes towards later (signed), from that target's own running total. */
 function wheelSteps(w: ReturnType<typeof newWheel>, e: WheelLike) {
@@ -1403,9 +1406,9 @@ const Convert = memo(function Convert({ tz, home, today: _today, hooks, who, onP
 
 // ---------- Are you free then? (V1.57, core/tzfree.ts) ----------
 // Under the converted time: is a meeting of 30 minutes, 1 hour or 2 hours starting then clear of your meetings and
-// your PS tasks with a time? "Free for 1 hour", or "Busy" with each thing in the way and its time in your zone.
+// your Master tasks with a time? "Free for 1 hour", or "Busy" with each thing in the way and its time in your zone.
 // Private mode hides the names. All from the vault on this device: nothing is fetched or sent.
-let lastLen: FreeLen = FREE_LEN_DEF;   // the length picked last, for the next card (while PS runs)
+let lastLen: FreeLen = FREE_LEN_DEF;   // the length picked last, for the next card (while Master runs)
 
 function FreeCheck({ start, home }: { start: number; home: string }) {
   const s = useVault();
@@ -1467,16 +1470,16 @@ function FreeCheck({ start, home }: { start: number; home: string }) {
       {ans.allDay.length > 0 && (
         <p className="tz-free-note">That day: {ans.allDay.map((b) => (priv ? "an all day event" : b.title)).join(", ")} (all day, not counted)</p>
       )}
-      {covers === "none" && <p className="tz-free-note">No calendar linked yet, so only your Vogel tasks were checked.</p>}
-      {covers === "no" && <p className="tz-free-note">Your calendar copy does not reach that day yet, so only your Vogel tasks were checked.</p>}
+      {covers === "none" && <p className="tz-free-note">No calendar linked yet, so only your Master tasks were checked.</p>}
+      {covers === "no" && <p className="tz-free-note">Your calendar copy does not reach that day yet, so only your Master tasks were checked.</p>}
     </div>
   );
 }
 // ---------- Create event (V1.47) ----------
 type Picked = { ts: number; tz: string };
 
-/** Opens Google Calendar's new event page with the time filled in, in the browser (PS sends a new window link to
- *  the default browser on the Mac and to the phone's browser or Calendar app). Nothing is written by PS. */
+/** Opens Google Calendar's new event page with the time filled in, in the browser (Master sends a new window link to
+ *  the default browser on the Mac and to the phone's browser or Calendar app). Nothing is written by Master. */
 function EventLink({ start, tz, who, label, small }: { start: number; tz: string; who?: string; label?: string; small?: boolean }) {
   const title = eventTitle(who);
   return (

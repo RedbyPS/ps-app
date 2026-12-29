@@ -25,7 +25,7 @@ const git = (cwd: string, ...a: string[]) => execFileSync("git", a, { cwd, encod
 
 /** A shared repo (bare) with one commit on main, and `clones` clones of it. */
 function shared(clones = 1) {
-  const dir = mkdtempSync(join(tmpdir(), "ps-claim-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "master-claim-test-"));
   const origin = join(dir, "origin.git");
   execFileSync("git", ["init", "--quiet", "--bare", "--initial-branch=main", origin]);
   const seed = join(dir, "seed");

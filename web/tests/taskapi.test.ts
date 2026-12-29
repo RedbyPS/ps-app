@@ -79,7 +79,7 @@ ok("defaults: add, read and the AI Inbox on, everything else off", () => {
 });
 
 // ---------- GET /v1 and the lock ----------
-ok("GET /v1 answers even while PS is locked, every other endpoint says 423", async () => {
+ok("GET /v1 answers even while Master is locked, every other endpoint says 423", async () => {
   const s = fake({ locked: true });
   const r = await call(s, "GET", "/v1");
   assert.equal(r.status, 200);
@@ -352,7 +352,7 @@ ok("inboxMove: to a list's first section that takes it, or a new To do group the
   const pages = [{ id: "work01", name: "Work", secs: ["g:errand1"] }, { id: "dd0001", name: "Streaks", secs: ["daily"] }, { id: "pp0001", name: "P", secs: [], kind: "panels" as const }];
   const full = ["p1", "prio", "daily", "g:errand1"];
   const ctx = { lists, full, pages, groups };
-  // PS 1.73 (the developer: "stop adding in priorities at random"): into Priorities with no priority, at the bottom.
+  // Master 1.73 (the developer: "stop adding in priorities at random"): into Priorities with no priority, at the bottom.
   assert.deepEqual(inboxMove({ type: "once" }, "main", ctx, () => "zz")!.patch, { group: null, order: 4, p1: false, unranked: true, prioGroup: null, aiInbox: false });
   assert.deepEqual(inboxMove({ type: "once" }, "work01", ctx, () => "zz")!.patch, { group: "errand1", order: 0, aiInbox: false });
   const made = inboxMove({ type: "once" }, "dd0001", ctx, () => "newg1")!;
@@ -707,7 +707,7 @@ ok("message: words only; hidden marks and controls are taken out, HTML stays as 
   assert.equal(m.text, "<img src=x onerror=alert(1)> done txt.exe");
   assert.ok(![...m.text].some((c) => c.charCodeAt(0) < 32 || (c.charCodeAt(0) >= 0x200b && c.charCodeAt(0) <= 0x206f)));
 });
-ok("message: while PS is locked, 423 and nothing kept", async () => {
+ok("message: while Master is locked, 423 and nothing kept", async () => {
   const s = fake({ settings: SETTINGS, locked: true });
   assert.equal((await call(s, "POST", "/v1/island/message", { text: "a" }, MSG)).status, 423);
   assert.equal(msgs(s).length, 0);
@@ -757,7 +757,7 @@ ok("Copy for AI: self explaining, every endpoint, the switches as they are, the 
   assert.ok(g.includes("- message: OFF.") && g.includes("### POST /v1/island/message") && g.includes("curl -s -X POST http://127.0.0.1:47836/v1/island/message"), "the message switch, endpoint and example");
   assert.ok(aiGuide({ scopes: { ...DEFAULT_SCOPES, message: true }, today: T }).includes("- message: ON."));
 });
-// ---------- the goals timeline (PS 1.72, Jan: "make sure that you can edit this with API as well, add and delete") ----------
+// ---------- the goals timeline (Master 1.72, Jan: "make sure that you can edit this with API as well, add and delete") ----------
 const GOALS = [
   { id: "goal-big", title: "Launch the shop", level: "macro", start: "2026-10-01", end: "2026-12-31", color: "#EC4E86", note: "First 100 orders", done: false, createdAt: "2026-10-01T09:00:00.000Z", extra: "kept" },
   { id: "goal-month", title: "Finish the redesign", level: "meso", start: "2026-11-01", end: "2026-11-30", color: "#A855F7", note: null, done: true, createdAt: "2026-11-01T09:00:00.000Z" },
@@ -919,7 +919,7 @@ ok("Connect your AI: a short rule with the key slot (never a key), the curl, the
   assert.ok(aiConnect({ port: 5000 }).includes("http://127.0.0.1:5000/v1/island/message"));
 });
 
-// ---------- PS 1.74: the AI coach (focus, Mark done on messages, the reset and Day ends settings) ----------
+// ---------- Master 1.74: the AI coach (focus, Mark done on messages, the reset and Day ends settings) ----------
 const FOCUS = { ...DEFAULT_SCOPES, focus: true };
 ok("focus: its own switch, off by default; GET and PUT refuse with scope_off and nothing changes", async () => {
   const s = world();
@@ -1156,7 +1156,7 @@ ok("Copy for AI 1.74: waitsUntil, not_landed and what dayEnds also moves are exp
   assert.ok(!/[\u2013\u2014]/.test(g), "no en or em dashes");
 });
 
-// PS 1.75 scheduled tasks (core/scheduled.ts): the list an AI reads says a task is scheduled and for when, and it cannot be worked on.
+// Master 1.75 scheduled tasks (core/scheduled.ts): the list an AI reads says a task is scheduled and for when, and it cannot be worked on.
 ok("Scheduled 1.75: a one-off with a later day is scheduled, not in the list, and refused as working on; off is 1.74", async () => {
   setScheduledGate(() => true);
   try {
@@ -1184,7 +1184,7 @@ ok("Copy for AI 1.75: the scheduled field is explained while it is on, and not t
 });
 
 
-// ---------- PS 1.83: repeats and repeating Priority 1 tasks (core/repeatp1.ts) ----------
+// ---------- Master 1.83: repeats and repeating Priority 1 tasks (core/repeatp1.ts) ----------
 const EDIT = { ...DEFAULT_SCOPES, lists: true, edit: true, done: true };
 const rp1 = async (fn: () => Promise<void>, on = true) => { setRepeatP1Gate(() => on); try { await fn(); } finally { setRepeatP1Gate(null); } };
 ok("1.83 POST: every month on the 6th, Priority 1, on the main list; repeat and due come back", () => rp1(async () => {
@@ -1330,7 +1330,7 @@ ok("1.83 Copy for AI: the repeat field, overdue, and the 2 to 4 word rule are ex
   assert.ok(!/[\u2013\u2014]/.test(g));
 }));
 
-// ---------- PS 1.83 break-it (tester round): found by attacking the change, each one failed before its fix ----------
+// ---------- Master 1.83 break-it (tester round): found by attacking the change, each one failed before its fix ----------
 const M6 = { every: 1, unit: "month", from: "2026-11-06" };
 const repWorld = () => fake({ settings: SETTINGS, todos: [d("a1", 0, { p1: true }), d("a2", 1), d("gym", 0, { type: "daily" }), d("e1", 0, { group: "errand1" }),
   d("inv", 2, { type: "daily", repeat: M6, due: "2026-12-06", p1: true }),

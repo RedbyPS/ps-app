@@ -128,7 +128,7 @@ final class SecondOutsourceRunner {
   let places: SecondPlaces
   /// A status changed (state or step): sealed and sent by the coordinator.
   var onStatus: (Status) -> Void = { _ in }
-  var log: (String) -> Void = { psLog($0) }
+  var log: (String) -> Void = { masterLog($0) }
   /// Tests replace Claude with a fictional stand-in, and make a minute short.
   var claudePath: () -> String? = { nil }
   var secondsPerMinute: Double = 60
@@ -170,7 +170,7 @@ final class SecondOutsourceRunner {
 
   func stopAll() {
     lock.lock(); let w = waiting; waiting.removeAll(); let r = running.values.compactMap { $0.proc }; for k in running.keys { running[k]?.cancelled = true }; lock.unlock()
-    for x in w { onStatus(Status(job: x.1, title: x.0.title, state: "cancelled", reason: "Vogel stopped", endedAt: Date(), suite: x.3, from: x.2)) }
+    for x in w { onStatus(Status(job: x.1, title: x.0.title, state: "cancelled", reason: "Master stopped", endedAt: Date(), suite: x.3, from: x.2)) }
     r.forEach(stop)
   }
 
@@ -250,7 +250,7 @@ final class SecondOutsourceRunner {
     func finish(_ state: String, _ reason: String? = nil) {
       st.state = state; st.reason = reason; st.step = nil; st.endedAt = Date()
       onStatus(st)
-      log("PS second: outsourced job \(id.prefix(8)) \(state) in \(Int(Date().timeIntervalSince(start))) s")
+      log("Master second: outsourced job \(id.prefix(8)) \(state) in \(Int(Date().timeIntervalSince(start))) s")
     }
     try? fm.createDirectory(atPath: folder + "/tmp", withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     guard let exe = claudePath() else { finish("failed", "Claude Code is not installed on this Mac"); return }
@@ -259,7 +259,7 @@ final class SecondOutsourceRunner {
     let p = Process(), out = Pipe(), inp = Pipe()
     p.executableURL = URL(fileURLWithPath: exe); p.arguments = args
     p.currentDirectoryURL = URL(fileURLWithPath: folder)
-    // A small, known environment: no tokens or keys from PS's own environment reach Claude.
+    // A small, known environment: no tokens or keys from Master's own environment reach Claude.
     p.environment = ["PATH": (exe as NSString).deletingLastPathComponent + ":/usr/bin:/bin", "HOME": places.home, "LANG": "en_US.UTF-8", "USER": NSUserName(),
                      "TMPDIR": folder + "/tmp", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"]
     p.standardInput = inp; p.standardOutput = out; p.standardError = FileHandle.nullDevice

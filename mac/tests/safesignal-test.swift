@@ -3,20 +3,20 @@
 import Darwin
 import Foundation
 
-func psLog(_ s: String) {}
+func masterLog(_ s: String) {}
 var sent: [(pid_t, Int32)] = []
 SafeSignal.send = { p, s in sent.append((p, s)); return 0 }
 SafeSignal.probe = { _ in true }
 var fails = 0
 func check(_ name: String, _ ok: Bool) { print("\(name)=\(ok ? "ok" : "FAIL")"); if !ok { fails += 1 } }
 
-let psExe = "/Applications/PS.app/Contents/MacOS/PS"
+let masterExe = "/Applications/PS.app/Contents/MacOS/PS"
 for (name, pid) in [("minus-one", pid_t(-1)), ("zero", 0), ("one", 1), ("negative", -42), ("self", getpid()),
-                    ("parent-not-ps", getppid())] {
+                    ("parent-not-master", getppid())] {
   sent = []
-  SafeSignal.signal(pid, SIGTERM, expected: [psExe], why: "test")
-  SafeSignal.signal(pid, SIGKILL, expected: [psExe], why: "test")
-  SafeSignal.stop(pid, exe: psExe, grace: 0.1, why: "test")
+  SafeSignal.signal(pid, SIGTERM, expected: [masterExe], why: "test")
+  SafeSignal.signal(pid, SIGKILL, expected: [masterExe], why: "test")
+  SafeSignal.stop(pid, exe: masterExe, grace: 0.1, why: "test")
   check("no-signal-to-\(name)", sent.isEmpty)
 }
 check("not-usable", ![-1, 0, 1, getpid()].contains(where: { SafeSignal.usable($0) }))

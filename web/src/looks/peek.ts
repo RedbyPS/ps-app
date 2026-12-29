@@ -1,4 +1,4 @@
-// Which part of PS a Looks preview is showing right now (V1.40), shared by the Settings screen (views/SettingsScreen.tsx
+// Which part of Master a Looks preview is showing right now (V1.40), shared by the Settings screen (views/SettingsScreen.tsx
 // starts and ends the preview) and the Tab list (views/TaskMap.tsx stages what the preview needs, core/lookspreview.ts,
 // and hands back one sentence for the preview chip). While a preview runs <html data-pv="<part>"> is set, so
 // looks.css can highlight that part and dim what does not change.

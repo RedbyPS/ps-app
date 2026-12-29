@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** PS 1.72: how every call style ring reaches the screen (RingScreen.kt), and the one time notice. */
+/** Master 1.72: how every call style ring reaches the screen (RingScreen.kt), and the one time notice. */
 class RingScreenTest {
     @Test fun everyWayAndroidAllows() {
         assertEquals(RingScreen.Way.BOTH, RingScreen.way(fullScreen = true, overlay = true))

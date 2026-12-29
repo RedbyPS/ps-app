@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** PS 1.88 Lullaby on the phone (Lullaby.kt): FICTIONAL times, a sleep from 23:00 to 07:00 Dubai (19:00 to 03:00 UTC). */
+/** Master 1.88 Lullaby on the phone (Lullaby.kt): FICTIONAL times, a sleep from 23:00 to 07:00 Dubai (19:00 to 03:00 UTC). */
 class LullClockTest {
     private val bed = java.time.Instant.parse("2026-12-11T19:00:00Z").toEpochMilli()
     private val wake = java.time.Instant.parse("2026-12-12T03:00:00Z").toEpochMilli()
@@ -79,7 +79,7 @@ class LullClockTest {
     }
 
     @Test fun aSleepWithNoEndOrOneDaysAwayKeepsNothingQuiet() {
-        // A bad value must never keep PS quiet for days: no end, or an end more than 26 h away, is no sleep.
+        // A bad value must never keep Master quiet for days: no end, or an end more than 26 h away, is no sleep.
         assertNull(LullClock.parse(apply(lull(until = "tomorrow"), null), bed))
         assertNull(LullClock.parse(apply(lull(until = ""), 0), bed))
         assertNull(LullClock.parse(apply(lull(), bed + 27 * h), bed))
@@ -180,7 +180,7 @@ class LullClockTest {
         assertTrue(src("GosApp.kt").contains("Lullaby.restore(app)"))
     }
 
-    @Test fun everyPsAlertAsksTheGateAndTheWakeAlarmsDoNot() {
+    @Test fun everyMasterAlertAsksTheGateAndTheWakeAlarmsDoNot() {
         assertTrue(src("Notifier.kt").contains("if (Lullaby.quiet(c)) return"))
         assertTrue(src("MeetingReminders.kt").contains("!Lullaby.meetQuiet(c, now)"))   // Gate 2 ruling: until the wake time
         assertFalse(src("MeetingReminders.kt").contains("!Lullaby.quiet(c, now)"))
@@ -192,7 +192,7 @@ class LullClockTest {
         assertFalse(src("Sleep.kt").contains("Lullaby")); assertFalse(src("SleepClock.kt").contains("Lullaby"))
     }
 
-    @Test fun psOnlySilencesItselfNeverASystemSetting() {
+    @Test fun masterOnlySilencesItselfNeverASystemSetting() {
         val s = src("Lullaby.kt")
         for (bad in listOf("setInterruptionFilter", "setRingerMode", "AudioManager", "setStreamVolume", "adjustStreamVolume",
                 "setNotificationPolicy", "Settings.System", "Settings.Global", "ACCESS_NOTIFICATION_POLICY")) assertFalse(bad, s.contains(bad))

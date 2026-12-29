@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/lull-dnd-native.test.ts
-// PS 1.88 Lullaby, Gate 2 round 3 (Astra 3, worker r3dnd): the Do Not Disturb message the page hands the Mac and the
+// Master 1.88 Lullaby, Gate 2 round 3 (Astra 3, worker r3dnd): the Do Not Disturb message the page hands the Mac and the
 // phone ({type:"dnd", state:{on, until, mute}}, src/dnd.ts) carries only the person's own Do Not Disturb choices. The
 // Lullaby deadlines never go into it: each shell keeps them in its own gates (ps-gos Lullaby.kt and MeetingReminders,
 // ps-mac DND.swift lullQuiet and lullMeetQuiet). Both shells keep this message (phone prefs, Mac defaults) and ask it again

@@ -16,6 +16,7 @@ import { usePhoneLook } from "./gos/phonepage";
 import { Icon, Logo, Toasts, toast, useHash, useVault } from "./ui/kit";
 import { KW, REUSED } from "./core/keptwords";
 import { pendingShown, syncLine } from "./core/savestate";
+import { useCapacity } from "./capacity";
 import { LockScreen, usePendingRecovery } from "./views/Lock";
 import { MoveScreen } from "./views/LocalFirst";
 import { bootLocal, localMoveWanted, useLocalView } from "./localfirst";
@@ -27,8 +28,9 @@ import { landingPage } from "./core/webtodo";
 import { SettingsView } from "./views/Settings";
 import { FriendJoinCard, FriendLanding } from "./views/AddFriend";
 import { pendingFriendLink, takeFriendLink } from "./squad/engine";
-import { PS, psPost, psUpdateReady, startPsBridge, startPsOverlay, startPsPresence, startPsSecondWindow } from "./ps";
+import { MASTER_MAC, masterPost, masterUpdateReady, startMasterBridge, startMasterOverlay, startMasterPresence, startMasterSecondWindow } from "./master";
 import { rewindAddMoney, startRewind } from "./rewind";
+import { lessonPast, startLessons } from "./lessons";
 import { describeOps, notify, quietOp, setNotifySink, type NoteCard } from "./core/notify";
 import { dndMutes } from "./core/dnd";
 import { storeCampaignsPage } from "./core/campaigns";
@@ -43,7 +45,7 @@ import { TipsHost } from "./views/Tips";
 import { NewPopupsHost } from "./views/NewPopups";
 import { cleanPastDoc, cleanPastMonths } from "./core/squadpast";
 import { privateNotesPlan, type PrivateNotes } from "./core/privatenotes";
-import { PsLayout, PsLocked, PsOpenPill, PsOverlay, PsSecondWindow } from "./views/PsApp";
+import { MasterLayout, MasterLocked, MasterOpenPill, MasterOverlay, MasterSecondWindow } from "./views/MasterApp";
 import { RuleBookHost } from "./views/RuleBook";
 import { MWEB } from "./gos/bridge";
 import { AppMark } from "./mobile/mark";
@@ -60,40 +62,42 @@ import { addProgram, fitnessNow } from "./fitness/store";
 import { programFromPlan, type PlanIn } from "./fitness/lib";
 import { lpClear, lpInterval } from "./core/lowpower.ts";
 import { startLowPower } from "./lowpower";
+import { startDesignSync } from "./designsync";
 import { saveBeforeLeaving } from "./core/savenow";
 import { WebMeetingReminder } from "./views/WebMeetingReminder";
 
 // V1.44 Add friend: a scanned QR code opens cincee.com/client/#add=... (or #ask=...). Read it before anything else
 // looks at the address (the hash router would take it for a page), keep it, and take the key out of the address bar.
-// The website only: PS's own pages never open such a link.
-if (!PS && import.meta.env.MODE !== "gos") takeFriendLink();
+// The website only: Master's own pages never open such a link.
+if (!MASTER_MAC && import.meta.env.MODE !== "gos") takeFriendLink();
 
 // V1.61: feature() knows who is signed in on every page (the website, the phone, the Mac), src/featuresync.ts.
 startFeatureSync();
-startDeviceBeat();   // PS 1.65: this device tells the account it exists, for Backgrounds per device (src/devicebeat.ts)
+startDesignSync();   // New or Old for each of his devices: this one says its own and follows a newer word (src/designsync.ts)
+startDeviceBeat();   // Master 1.65: this device tells the account it exists, for Backgrounds per device (src/devicebeat.ts)
 
 // Dev page: every exercise picture in every look (src/dev/expics.tsx). Lazy so it never reaches a release build.
 const MeetingFollowups = lazy(() => import("./views/MeetingFollowups").then((m) => ({ default: m.MeetingFollowups })));
 
 const ExPicsDev = import.meta.env.DEV ? lazy(() => import("./dev/expics")) : null;
-// Dev page: the Activity monitor over a made up Mac (src/dev/activity-dev.tsx, PS 1.65). Lazy, never in a release build.
+// Dev page: the Activity monitor over a made up Mac (src/dev/activity-dev.tsx, Master 1.65). Lazy, never in a release build.
 const ActivityDev = import.meta.env.DEV ? lazy(() => import("./dev/activity-dev")) : null;
 const ClientsDev = import.meta.env.DEV ? lazy(() => import("./clients/ClientsScreen").then((m) => ({ default: m.ClientsScreen }))) : null;
 
 function route(): "demo" | "join" | "join-owner" | "app" | "overlay" | "campaigns" | "fitview" | "second-window" | "reply-window" | "gsquad" | "expics" | "activity-dev" | "clients-dev" {
   const p = location.pathname.replace(BASE, "/").replace(/\/+$/, "");
   // cincee.com/campaigns (also /client/campaigns): the Cincee Campaigns dashboard, owner only.
-  if (!PS && (/^\/campaigns(\/|$)/.test(location.pathname) || p === "/campaigns")) return "campaigns";
-  if (PS && p === "/overlay") {   // PS Mac app: the floating Tab window
-    // the dev server only: ?fake shows the list with fictional data, as PS would hand it in
+  if (!MASTER_MAC && (/^\/campaigns(\/|$)/.test(location.pathname) || p === "/campaigns")) return "campaigns";
+  if (MASTER_MAC && p === "/overlay") {   // Master Mac app: the floating Tab window
+    // the dev server only: ?fake shows the list with fictional data, as Master would hand it in
     if (import.meta.env.DEV && location.search.includes("fake")) void import("./dev/fake").then((f) => setTimeout(() => (window as unknown as { __psOverlay: { load(s: unknown, o: boolean): void } })
       .__psOverlay.load({ unlocked: true, docs: devWork(f.fakeDocs()), lastSync: new Date().toISOString(), red: false }, true), 300));   // the public app
     if (import.meta.env.DEV && location.search.includes("gsquad")) void import("./dev/gsquad-fake").then((g) => g.loadGSquadFake());   // &gsquad: a fictional G Squad (V1.43 window)
     return "overlay";
   }
-  if (PS && p === "/fitview") return "fitview"; // PS self test only: Fitness over fictional data it hands in (no vault)
-  if (PS && p === "/second-window") return "second-window";   // PS Mac app: the Second Computer window (views/SecondWindow.tsx)
-  if (PS && p === "/reply-window") return "reply-window";     // PS Mac app: Reply from PS, the compose window (views/ReplyWindow.tsx)
+  if (MASTER_MAC && p === "/fitview") return "fitview"; // Master self test only: Fitness over fictional data it hands in (no vault)
+  if (MASTER_MAC && p === "/second-window") return "second-window";   // Master Mac app: the Second Computer window (views/SecondWindow.tsx)
+  if (MASTER_MAC && p === "/reply-window") return "reply-window";     // Master Mac app: Reply from Master, the compose window (views/ReplyWindow.tsx)
   if (import.meta.env.DEV && p === "/dev-reply-window") { void import("./dev/reply-fake").then((f) => setTimeout(f.loadReplyFake, 200)); return "reply-window"; }   // fictional email
   if (import.meta.env.DEV && p === "/dev-second-window") {     // the same window with fictional data
     void Promise.all([import("./dev/fake"), import("./dev/second-fake"), import("./core/vault"), import("./second/store")]).then(([f, sf, v, st]) => {
@@ -103,7 +107,7 @@ function route(): "demo" | "join" | "join-owner" | "app" | "overlay" | "campaign
     });
     return "second-window";
   }
-  if (import.meta.env.DEV && p === "/dev-clients") {   // the Clients workspace (PS 1.73) with fictional clients; ?cal=0: no calendar
+  if (import.meta.env.DEV && p === "/dev-clients") {   // the Clients workspace (Master 1.73) with fictional clients; ?cal=0: no calendar
     void Promise.all([import("./dev/clients-fake"), import("./core/vault")]).then(([f, v]) => v.__devLoad(f.clientsFakeDocs(!location.search.includes("cal=0"))));
     return "clients-dev";
   }
@@ -116,9 +120,9 @@ function route(): "demo" | "join" | "join-owner" | "app" | "overlay" | "campaign
     void import("./dev/fake").then((m) => {
       (window as { __devTimeline?: unknown }).__devTimeline = m.fakeTimeline();
       void Promise.all([import("./dev/clive-fake"), import("./core/campaignsLive")]).then(([f, l]) => l.__devLive((b) => f.fakeLivePayload(new Date(), b)));
-      return import("./core/vault").then(async (v) => v.__devLoad(location.search.includes("est") ? (await import("./dev/timeest-fake")).withEst(m.fakeDocs()) : m.fakeDocs()));   // ?est: time estimates (PS 1.65)
+      return import("./core/vault").then(async (v) => v.__devLoad(location.search.includes("est") ? (await import("./dev/timeest-fake")).withEst(m.fakeDocs()) : m.fakeDocs()));   // ?est: time estimates (Master 1.65)
     }).then(() => { if (location.search.includes("squad")) void import("./dev/gym-fake").then((g) => g.loadGymFake()); });   // ?squad: a fictional G Squad for Fitness
-    if (location.search.includes("note")) void import("./dev/gsquad-fake").then((g) => g.loadGSquadFake());   // &note: a made up G Squad message card in the corner (PS 1.60)
+    if (location.search.includes("note")) void import("./dev/gsquad-fake").then((g) => g.loadGSquadFake());   // &note: a made up G Squad message card in the corner (Master 1.60)
     return "app";
   }
   if (import.meta.env.DEV && p === "/dev-second") {   // Second Computer panel with fictional data (src/dev/second-fake.ts)
@@ -134,13 +138,13 @@ function route(): "demo" | "join" | "join-owner" | "app" | "overlay" | "campaign
     return "app";
   }
   if (import.meta.env.DEV && p === "/dev-alarm-once") { void import("./dev/alarmonce-fake").then((f) => f.startAlarmOnceFake()); return "app"; }   // Just tomorrow with made up alarms (src/dev/alarmonce-fake.ts)
-  if (import.meta.env.DEV && p === "/dev-lullaby") { void import("./dev/lullaby-fake").then((f) => f.startLullabyFake()); return "app"; }   // PS 1.88 Lullaby with made up meetings and nights (src/dev/lullaby-fake.ts)
+  if (import.meta.env.DEV && p === "/dev-lullaby") { void import("./dev/lullaby-fake").then((f) => f.startLullabyFake()); return "app"; }   // Master 1.88 Lullaby with made up meetings and nights (src/dev/lullaby-fake.ts)
   if (import.meta.env.DEV && p === "/dev-expics") return "expics";
   if (import.meta.env.DEV && p === "/dev-activity") return "activity-dev";
   if (p === "/demo") return "demo";
   if (p === "/join") return "join";
   if (p === "/join-owner") return "join-owner";
-  if (!PS && p === "/gsquad") return "gsquad";   // a G Squad invite opened in a browser: says to paste it into PS (views/GSquadLink.tsx)
+  if (!MASTER_MAC && p === "/gsquad") return "gsquad";   // a G Squad invite opened in a browser: says to paste it into Master (views/GSquadLink.tsx)
   return "app";
 }
 
@@ -162,7 +166,7 @@ function pageOf(red: boolean): { page: string; parts: string[] } {
 /** The website's To-do page in web form (views/WebTodo.tsx) is showing: an owner, in a browser, on To-do. */
 function useWebTodo(s: ReturnType<typeof useVault>): boolean {
   useHash();   // redraws on every page change
-  if (PS || import.meta.env.MODE === "gos" || MWEB || s.status !== "unlocked" || s.role !== "owner") return false;
+  if (MASTER_MAC || import.meta.env.MODE === "gos" || MWEB || s.status !== "unlocked" || s.role !== "owner") return false;
   return pageOf(isRedAccount(s)).page === "todo";
 }
 
@@ -174,14 +178,14 @@ function useTheme() {
     if (theme === "system") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
-  // The PS look (V1.31, src/looks/engine.ts): every PS page and the phone. The website gets it only on its To-do page
+  // The Master look (V1.31, src/looks/engine.ts): every Master page and the phone. The website gets it only on its To-do page
   // in web form (V1.44), which is the Tab list; its other pages (clients, pipeline, settings) never get a look.
   // V1.55: a list page can have its own look (views/ListPager.tsx); it goes on as the page lands, with the usual fade.
   const appSt = s.status === "unlocked" ? settingsData(s) : {};
   const listLook = usePageLook(appSt);
   const phoneLook = usePhoneLook();   // V1.56: the phone layout's look for the page the phone shows (gos/phonepage.ts)
   const pageLook = phoneLook ?? listLook;
-  useAppearanceEngine(pageLook ? { ...appSt, look: pageLook } : appSt, (PS || import.meta.env.MODE === "gos" || MWEB || webTodo) && s.status === "unlocked");   // MWEB: the mobile web app (src/mobile/)
+  useAppearanceEngine(pageLook ? { ...appSt, look: pageLook } : appSt, (MASTER_MAC || import.meta.env.MODE === "gos" || MWEB || webTodo) && s.status === "unlocked");   // MWEB: the mobile web app (src/mobile/)
 }
 
 const opsTally: { done: number; missing: string[]; parts: string[]; timer?: ReturnType<typeof setTimeout> } = { done: 0, missing: [], parts: [] };
@@ -189,17 +193,17 @@ const opsTally: { done: number; missing: string[]; parts: string[]; timer?: Retu
 export default function App() {
   const [r, setR] = useState(route);
   useTheme();
-  useEffect(() => { if (r !== "overlay" && r !== "second-window" && r !== "reply-window") { startPsBridge(); startPsPresence(); } }, [r]);
-  // PS 1.65 Low power mode (src/lowpower.ts): this page decides (the Tab list on the Mac mirrors it, see ps.ts).
+  useEffect(() => { if (r !== "overlay" && r !== "second-window" && r !== "reply-window") { startMasterBridge(); startMasterPresence(); } }, [r]);
+  // Master 1.65 Low power mode (src/lowpower.ts): this page decides (the Tab list on the Mac mirrors it, see master.ts).
   useEffect(() => { if (r !== "overlay" && r !== "second-window" && r !== "reply-window" && r !== "fitview") startLowPower(); }, [r]);
-  // Rewind (PS 1.64): the private history for the yearly recap, in the main page only (src/rewind.ts, core/rewind.ts).
-  useEffect(() => { if (r !== "overlay" && r !== "second-window" && r !== "reply-window" && r !== "fitview" && r !== "expics" && r !== "activity-dev") startRewind(); }, [r]);
-  if (r === "overlay") { startPsOverlay(); return <PsOverlay />; }
-  if (r === "fitview") { startPsOverlay(); return <Wait><FitnessTestView /></Wait>; }
+  // Rewind (Master 1.64): the private history for the yearly recap, in the main page only (src/rewind.ts, core/rewind.ts).
+  useEffect(() => { if (r !== "overlay" && r !== "second-window" && r !== "reply-window" && r !== "fitview" && r !== "expics" && r !== "activity-dev") { startRewind(); startLessons(); } }, [r]);
+  if (r === "overlay") { startMasterOverlay(); return <MasterOverlay />; }
+  if (r === "fitview") { startMasterOverlay(); return <Wait><FitnessTestView /></Wait>; }
   if (r === "expics" && ExPicsDev) return <Suspense fallback={null}><ExPicsDev /></Suspense>;
   if (r === "clients-dev" && ClientsDev) return <Suspense fallback={null}><div style={{ position: "fixed", inset: 0 }}><ClientsDev where={location.search.includes("phone") ? "phone" : "mac"} onClose={() => {}} /></div></Suspense>;
   if (r === "activity-dev" && ActivityDev) return <Suspense fallback={null}><ActivityDev /></Suspense>;
-  if (r === "second-window") { startPsSecondWindow(); return <PsSecondWindow />; }
+  if (r === "second-window") { startMasterSecondWindow(); return <MasterSecondWindow />; }
   if (r === "reply-window") { startReplyWindow(); return <ReplyWindow />; }
   if (r === "demo") return <><Wait><DemoPage /></Wait><Toasts /></>;
   if (r === "gsquad") return <Wait><GSquadLink /></Wait>;
@@ -226,19 +230,19 @@ function Vaulted({ page }: { page?: "campaigns" }) {
   const [signIn, setSignIn] = useState(false);
   if (restoring && s.status !== "unlocked") return <div className="lock"><span className="dot-live" aria-label="Opening your vault" /></div>;
   if (!pendingRecovery && (lf.move.phase === "confirm" || lf.move.phase === "running" || lf.move.phase === "failed" || lf.move.phase === "key")) {
-    return <MoveScreen look={PS ? "ps" : import.meta.env.MODE === "gos" ? "gos" : MWEB ? "mweb" : "web"} />;
+    return <MoveScreen look={MASTER_MAC ? "ps" : import.meta.env.MODE === "gos" ? "gos" : MWEB ? "mweb" : "web"} />;
   }
-  // V1.44 Add friend: someone scanned a code and PS is not open here yet (views/AddFriend.tsx).
-  if (s.status !== "unlocked" && !PS && !signIn && !pendingRecovery && pendingFriendLink()) return <FriendLanding onSignIn={() => setSignIn(true)} />;
-  if (s.status !== "unlocked" || pendingRecovery) return PS && !pendingRecovery ? <PsLocked /> : <LockScreen />;
+  // V1.44 Add friend: someone scanned a code and Master is not open here yet (views/AddFriend.tsx).
+  if (s.status !== "unlocked" && !MASTER_MAC && !signIn && !pendingRecovery && pendingFriendLink()) return <FriendLanding onSignIn={() => setSignIn(true)} />;
+  if (s.status !== "unlocked" || pendingRecovery) return MASTER_MAC && !pendingRecovery ? <MasterLocked /> : <LockScreen />;
   if (page === "campaigns") return <Wait>{isRedAccount(s) ? <CampaignsPageView /> : <CampaignsNotForYou />}</Wait>;
   return s.role === "owner" ? <><OwnerShell /><FriendJoinCard /></> : <ClientShell />;
 }
 
-// What's new after an update (V1.36): the website here; PS shows it in its Tab list window (views/PsApp.tsx).
+// What's new after an update (V1.36): the website here; Master shows it in its Tab list window (views/MasterApp.tsx).
 // V1.53: the phone shows it too, the first time it opens after an update. Its update card runs in the OLD app and can
 // only list what that old version knew how to list, so the full list of skipped versions comes here, in the new one.
-const WEBSITE_WN = !PS;
+const WEBSITE_WN = !MASTER_MAC;
 
 const NAV = [
   { href: "#/today", label: "Today", icon: "today" },
@@ -252,16 +256,16 @@ const NAV = [
 ];
 const BOTTOM = ["#/today", "#/todo", "#/clients", "#/proposals", "#/settings"];
 
-// PS on the Mac: is a newer web build installed on this Mac (after the developer clicked Update now in the gear, or
+// Master on the Mac: is a newer web build installed on this Mac (after the developer clicked Update now in the gear, or
 // a release run on this Mac)? The Mac app says so. The website never asks here: it has its own quiet
 // "New version, Reload" note (views/WebUpdateNote.tsx) and never reloads by itself (the developer, 4 Nov 2026).
 function useUpdateAvailable() {
   const [avail, setAvail] = useState(false);
   useEffect(() => {
-    if (!PS) return;
-    const check = () => setAvail(psUpdateReady());
+    if (!MASTER_MAC) return;
+    const check = () => setAvail(masterUpdateReady());
     check();
-    const t = lpInterval("updates", check, 20_000);   // PS 1.65: asleep in Low power mode
+    const t = lpInterval("updates", check, 20_000);   // Master 1.65: asleep in Low power mode
     return () => lpClear(t);
   }, []);
   return avail;
@@ -280,7 +284,7 @@ function agoText(iso: string | null) {
   return `${h}h ago`;
 }
 
-// Refresh: pulls the latest data now. In PS on the Mac it also loads a newer web build that is already
+// Refresh: pulls the latest data now. In Master on the Mac it also loads a newer web build that is already
 // installed on this Mac (the vault stays unlocked through the reload, see restoreSession). On the website
 // it only syncs: a new version there waits for the note's Reload.
 function RefreshButton() {
@@ -289,7 +293,7 @@ function RefreshButton() {
   const update = useUpdateAvailable();
   async function go() {
     setBusy(true);
-    if (PS && psUpdateReady()) { if (!(await saveBeforeLeaving(window))) { toast("Could not save. Try again."); setBusy(false); return; } toast("Loading the new version..."); location.reload(); return; }   // PS 1.74: what is being typed is saved first; capture closeout: never over an edit not on disk
+    if (MASTER_MAC && masterUpdateReady()) { if (!(await saveBeforeLeaving(window))) { toast("Could not save. Try again."); setBusy(false); return; } toast("Loading the new version..."); location.reload(); return; }   // Master 1.74: what is being typed is saved first; capture closeout: never over an edit not on disk
     await sync();
     setBusy(false);
     toast(s.online ? "Up to date" : "Offline. Showing your saved copy");
@@ -335,11 +339,12 @@ function SyncPill() {
   // 1.93 Grace: a refused save on this device comes first (it is not saved anywhere yet), ahead of Offline and Saving.
   const storage = !!s.syncError?.startsWith(REUSED.saveFailed);
   const shownPending = pendingShown(s);   // web review r1: parked rows are in Kept versions, not pending
+  const cap = useCapacity().line, block = cap?.kind === "block" ? cap.lines[0] : null;   // capacity warnings: the block names itself
   const label = storage ? REUSED.syncIssue : off ? "Offline" : shownPending ? `Saving ${shownPending}` : s.syncError ? "Sync issue" : `Updated ${agoText(s.lastSync)}`;
   const tone = storage || s.unsaved || off || s.syncError || stale ? "warn" : "good";
   return (
     <button className={`pill ${tone} cv-syncpill`} onClick={() => void sync()} style={{ border: 0 }}
-      title={(storage ? s.syncError : null) || (s.unsaved ? KW.notSaved : null) || syncLine(s) || `${s.live ? "Live: changes arrive instantly. " : ""}Last synced ${s.lastSync ? new Date(s.lastSync).toLocaleTimeString() : "never"}. Click to sync now.`}>
+      title={(storage ? s.syncError : null) || (s.unsaved ? KW.notSaved : null) || syncLine(s, block) || `${s.live ? "Live: changes arrive instantly. " : ""}Last synced ${s.lastSync ? new Date(s.lastSync).toLocaleTimeString() : "never"}. Click to sync now.`}>
       {label}
     </button>
   );
@@ -348,8 +353,8 @@ function SyncPill() {
 function OwnerShell() {
   const s = useVault();
   const hash = useHash();
-  // The website's other pages, fetched quietly once the list is up (pages.ts). PS on a Mac has them built in.
-  useEffect(() => { if (!PS) prefetchPages(); }, []);
+  // The website's other pages, fetched quietly once the list is up (pages.ts). Master on a Mac has them built in.
+  useEffect(() => { if (!MASTER_MAC) prefetchPages(); }, []);
   useEffect(() => {
     const tick = () => { void maybeAutoReset(); void migrateClaudeAdds(); void migrateP1(); void migrateLooks(); void migrateIslandOn(); };
     tick();
@@ -377,15 +382,15 @@ function OwnerShell() {
       } catch { /* try again on the next tick */ }
     };
     void check();
-    const t = lpInterval("checks", () => void check(), 15_000);   // PS 1.65: asleep in Low power mode
+    const t = lpInterval("checks", () => void check(), 15_000);   // Master 1.65: asleep in Low power mode
     return () => { stop = true; lpClear(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingInvites]);
   // Notification pop-ups (Tab list gear > Notification pop-ups): a toast here, a small pop-up at the
-  // top right of the screen in PS (its window is usually hidden).
+  // top right of the screen in Master (its window is usually hidden).
   // Do Not Disturb (core/dnd.ts) holds them: still in the history, and one pop-up says what came while it was on.
   useEffect(() => {
-    const show = (text: string, card?: NoteCard) => { if (PS) psPost({ type: "notify", text, ...(card || {}) }); else toast(text, undefined, 6000); };
+    const show = (text: string, card?: NoteCard) => { if (MASTER_MAC) masterPost({ type: "notify", text, ...(card || {}) }); else toast(text, undefined, 6000); };
     const held: { text: string; card?: NoteCard }[] = [];
     setNotifySink((text, card) => {
       // History first (gear > Notification pop-ups > history): the last 24 hours, newest last.
@@ -458,6 +463,7 @@ function OwnerShell() {
         | { op: "addPreview"; name: string; project: string; stage: string; label: string; url: string; note?: string | null; expiresAt?: string | null }
         | { op: "psPrivateNotes"; version: string; notes: string[] }
         | { op: "rewindMoney"; months: unknown }
+        | { op: "lessonDays"; days: unknown }
         | { op: "sqPastBoards"; months?: unknown; remove?: unknown };
       const list = Array.isArray(ops) ? ops as Op[] : [];
       let done = 0;
@@ -467,14 +473,14 @@ function OwnerShell() {
       // A package with a step this version does not know is left in the inbox (the throw
       // below stops it being deleted) so a newer version can apply it. Known steps are
       // idempotent, so applying them again later is safe.
-      const KNOWN = new Set(["updateClient", "upsertTask", "attachDoc", "putBrief", "putCampaignStats", "putCampaignsPage", "addTodo", "claudeTick", "addSubtask", "claudeTickSubtask", "upsertProject", "setPayments", "updateProject", "pruneInstantly", "updateSettings", "tickTask", "setStage", "addPreview", "meetingNotes", "chatDone", "numPeople", "fitPlans", "psPrivateNotes", "rewindMoney", "sqPastBoards"]);
+      const KNOWN = new Set(["updateClient", "upsertTask", "attachDoc", "putBrief", "putCampaignStats", "putCampaignsPage", "addTodo", "claudeTick", "addSubtask", "claudeTickSubtask", "upsertProject", "setPayments", "updateProject", "pruneInstantly", "updateSettings", "tickTask", "setStage", "addPreview", "meetingNotes", "chatDone", "numPeople", "fitPlans", "psPrivateNotes", "rewindMoney", "lessonDays", "sqPastBoards"]);
       const unknown = list.filter((o) => !KNOWN.has((o as { op: string }).op));
       if (unknown.length) throw new Error(`Package needs a newer app version (${unknown.map((o) => (o as { op: string }).op).join(", ")})`);
       // Never apply against an empty vault: keep the package for the next sync instead.
       if (list.some((o) => "name" in o && o.name) && !docs<ClientRec>("client").length) throw new Error("Client list not loaded yet");
       for (const o of list) {
         if (o.op === "psPrivateNotes") {
-          // The developer's private release notes for one PS version (core/privatenotes.ts, sealed by scripts/ps-private.ts at
+          // The developer's private release notes for one Master version (core/privatenotes.ts, sealed by scripts/ps-private.ts at
           // release time): one owner-only record per version. Only the developer's own vault inbox ever gets this step.
           if (!vaultStore.get().red) continue;
           const plan = privateNotesPlan(o, docs<PrivateNotes>("psnote"));
@@ -483,14 +489,15 @@ function OwnerShell() {
           continue;   // the What's new panel is its notice (quietOp)
         }
         if (o.op === "rewindMoney") {
-          // Rewind (PS 1.64): months of money in from the squad's board, for the person's own recap. Write only: it adds
+          // Rewind (Master 1.64): months of money in from the squad's board, for the person's own recap. Write only: it adds
           // into their sealed Rewind and nothing about Rewind ever goes back (src/rewind.ts, core/rewind.ts moneyRecs).
           await rewindAddMoney(o.months);
           continue;
         }
+        if (o.op === "lessonDays") { await lessonPast(o); continue; }   // lesson streaks: the days before what the calendar copy shows, once (core/lessons.ts)
         if (o.op === "sqPastBoards") {
-          // G Squad Past boards (PS 1.64, core/squadpast.ts; sealed by scripts/gsquad-past.ts after the developer approved the
-          // exact entries): one record per month in the owner's vault; his PS publishes them to the squad (squad/board.ts).
+          // G Squad Past boards (Master 1.64, core/squadpast.ts; sealed by scripts/gsquad-past.ts after the developer approved the
+          // exact entries): one record per month in the owner's vault; his Master publishes them to the squad (squad/board.ts).
           if (!vaultStore.get().red) continue;
           const have = new Map(docs<unknown>("sqpast").map((d) => [cleanPastDoc(d.data)?.month ?? "", d]));
           for (const m of cleanPastMonths({ months: o.months })) {
@@ -544,7 +551,7 @@ function OwnerShell() {
         if (o.op === "updateSettings") {
           // Only the fields Claude may set for the developer (his birthday for the numbers on Today).
           const b = o.set?.birthday;
-          // An empty one changes nothing and says nothing (Claude uses it to time how fast PS picks packages up).
+          // An empty one changes nothing and says nothing (Claude uses it to time how fast Master picks packages up).
           if (b === null || (typeof b === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b))) { await saveSettings({ birthday: b }); done++; }
           continue;
         }
@@ -730,8 +737,8 @@ function OwnerShell() {
     void sync();
     return () => { setImportHandler(null); setOpsHandler(null); };
   }, []);
-  // PS Mac app: the To-do page only, same data and same top bar tools.
-  if (PS) return <PsLayout tools={<><SyncPill /><RefreshButton /><ThemeToggle /><Suspense fallback={null}><MeetingFollowups /></Suspense></>} />;
+  // Master Mac app: the To-do page only, same data and same top bar tools.
+  if (MASTER_MAC) return <MasterLayout tools={<><SyncPill /><RefreshButton /><ThemeToggle /><Suspense fallback={null}><MeetingFollowups /></Suspense></>} />;
   // Meetings (Fireflies, his calendar) are the developer's own; other owners never see the page.
   const red = isRedAccount(s);
   void hash;   // useHash above redraws this on every page change
@@ -770,7 +777,7 @@ function OwnerShell() {
             ))}
           </nav>
           <span className="spacer" />
-          <PsOpenPill />
+          <MasterOpenPill />
           <WebUpdateNote />
           <SyncPill />
           <RefreshButton />
@@ -785,14 +792,14 @@ function OwnerShell() {
           the list on To-do, with the keyboard's Tab left for moving between buttons. */}
       {red && page !== "todo" && <TaskMap />}
       {WEBSITE_WN && <WhatsNewHost />}
-      {WEBSITE_WN && import.meta.env.MODE !== "gos" && !MWEB && <PosturePopupHost />}{/* the Posture reminder pop-up on the website (PS 1.65); the Mac draws its own card */}
-      {WEBSITE_WN && import.meta.env.MODE !== "gos" && !MWEB && <ChecklistReminderHost />}{/* the Checklist reminder's pop-up on the website (PS 1.65, views/ChecklistReminder.tsx); the Mac draws its own */}
+      {WEBSITE_WN && import.meta.env.MODE !== "gos" && !MWEB && <PosturePopupHost />}{/* the Posture reminder pop-up on the website (Master 1.65); the Mac draws its own card */}
+      {WEBSITE_WN && import.meta.env.MODE !== "gos" && !MWEB && <ChecklistReminderHost />}{/* the Checklist reminder's pop-up on the website (Master 1.65, views/ChecklistReminder.tsx); the Mac draws its own */}
       {WEBSITE_WN && <FeatureIntroHost />}{/* the same "Did you know?" intro, plain, for the website and the phone */}
       {WEBSITE_WN && <NewPopupsHost />}{/* the "new in this version" pop-ups (V1.56): only the open source one can show on the website */}
       {WEBSITE_WN && <TipsHost />}{/* the first use tips (V1.55, views/Tips.tsx): only where the list shows them something to point at */}
       {red && <RuleBookHost owner="docked" />}
       {mailOnSnap(s) && <MailCardsWeb />}
-      {WEBSITE_WN && <SquadNoteCards />}{/* G Squad message cards (PS 1.60, views/SquadNoteCards.tsx): the website only */}
+      {WEBSITE_WN && <SquadNoteCards />}{/* G Squad message cards (Master 1.60, views/SquadNoteCards.tsx): the website only */}
       <nav className="bottom" aria-label="Main">
         {BOTTOM.map((h) => { const n = NAV.find((x) => x.href === h)!; return (
           <a key={h} href={h} aria-current={cur(h)}><Icon name={n.icon} />{n.label}{badge(h) > 0 && <span className="badge num">{badge(h)}</span>}</a>

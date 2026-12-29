@@ -1,5 +1,5 @@
-// The stdio way in for Claude Desktop and Claude Code (tools/ps-widget-mcp.mjs), against a stand-in for PS's Unix socket in a
-// scratch folder. Run: node tests/widget-stdio-test.mjs. No network, no PS, no real key, nothing outside the scratch folder.
+// The stdio way in for Claude Desktop and Claude Code (tools/ps-widget-mcp.mjs), against a stand-in for Master's Unix socket in a
+// scratch folder. Run: node tests/widget-stdio-test.mjs. No network, no Master, no real key, nothing outside the scratch folder.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -17,7 +17,7 @@ const sock = path.join(dir, "mcp.sock");
 let n = 0;
 const ok = (name) => { n++; console.log("ok -", name); };
 
-/** A stand-in for PS: checks the frame, answers like WidgetConn.swift and the page would. */
+/** A stand-in for Master: checks the frame, answers like WidgetConn.swift and the page would. */
 const seen = [];
 let mode = "open";
 const server = net.createServer((c) => {
@@ -60,7 +60,7 @@ try {
     assert.deepEqual(r.out.map((o) => o.id), [1, 2, 3], "answers in order; a notification gets none");
     assert.deepEqual(r.out.map((o) => o.result.echo), ["initialize", "tools/list", "tools/call"]);
     assert.ok(!r.raw.includes(KEY) && !r.err.includes(KEY), "the key never comes out");
-    ok("passes each line to PS and its answer back, in order");
+    ok("passes each line to Master and its answer back, in order");
   }
   {
     const r = await run([req(4, "tools/list")], { PS_WIDGET_KEY: `psw_${"W".repeat(40)}abc` });
@@ -72,12 +72,12 @@ try {
     const r = await run([req(5, "tools/list")]);
     assert.equal(r.out[0].error.code, -32001);
     mode = "open";
-    ok("PS locked: fails closed with -32001");
+    ok("Master locked: fails closed with -32001");
   }
   {
     const r = await run([req(6, "tools/list")], { PS_WIDGET_SOCKET: path.join(dir, "nothing.sock") });
     assert.equal(r.out[0].error.code, -32001);
-    ok("PS closed (no socket): fails closed with -32001");
+    ok("Master closed (no socket): fails closed with -32001");
   }
   {
     const r = await run([req(7, "ping")], { PS_WIDGET_KEY: "" });
@@ -90,8 +90,8 @@ try {
     const before = seen.length;
     const r = await run([JSON.stringify({ jsonrpc: "2.0", id: 8, method: "x", params: { pad: "y".repeat(17 * 1024) } })]);
     assert.equal(r.out[0].error.code, -32600);
-    assert.equal(seen.length, before, "too big: never sent to PS");
-    ok("a line over 16 KB never reaches PS");
+    assert.equal(seen.length, before, "too big: never sent to Master");
+    ok("a line over 16 KB never reaches Master");
   }
   {
     const src = readFileSync(SHIM, "utf8");

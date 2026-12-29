@@ -2,7 +2,7 @@ import AppKit
 import Darwin
 import Network
 
-// Second Computer remote screen (PS 1.69, part 1): full control of the second Mac from the main Mac, like TeamViewer, directly
+// Second Computer remote screen (Master 1.69, part 1): full control of the second Mac from the main Mac, like TeamViewer, directly
 // over the home network or a cable, with the lowest delay possible (the developer's ask, 19 Nov 2026).
 //
 // The coordinator and the API part 2 builds on (the hold key, the Tab overlay switch, the Dock app with auto connect, the right
@@ -156,7 +156,7 @@ final class RemoteScreen {
     let id = Second.shared.identity
     let ok = allowed && Second.shared.role == "primary" && id?.peers.contains(where: { $0.role == "secondary" }) == true
     RSHoldTap.shared.set(armed: ok, code: RSHoldKeys.code(holdKey), up: window.isVisible && window.window?.isKeyWindow == true)
-    if ok { RSDockApp.shared.start() }   // the Dock app's socket: only on a main Mac with the remote screen on (it stays until PS quits)
+    if ok { RSDockApp.shared.start() }   // the Dock app's socket: only on a main Mac with the remote screen on (it stays until Master quits)
   }
 
   /// Held past the hold time: the second Mac's screen comes up (connecting if it is not yet). Main thread.
@@ -207,7 +207,7 @@ final class RemoteScreen {
       if self.link != nil {
         self.command(a) { ok, why in if !ok { self.toast(a, why) } }
       } else if !Second.shared.machineCmd(a) {
-        self.toast(a, "Second Computer cannot send it right now (is Vogel unlocked and paired?)")
+        self.toast(a, "Second Computer cannot send it right now (is Master unlocked and paired?)")
       }
     }
     guard a == "shutdown" || a == "restart" else { go(); return }
@@ -237,7 +237,7 @@ final class RemoteScreen {
   private var wanted = false
   private(set) var numbers = ""
   private var peerName = "your second Mac"
-  // primary, through the relay (PS 1.77)
+  // primary, through the relay (Master 1.77)
   private var relayDial: RSRelayDial?
   private var relaySignal: RSVaultRelaySignal?
   private var attempt = 0
@@ -301,7 +301,7 @@ final class RemoteScreen {
       guard let self else { done(.failure(.signIn)); return }
       self.credentials(done: done)
     }
-    responder.log = { psLog($0) }
+    responder.log = { masterLog($0) }
     answerSignal = signal
     answer = responder
   }
@@ -309,7 +309,7 @@ final class RemoteScreen {
   private func startServer(_ id: SecondIdentity) {
     stopServer()
     let s = RSServer(identity: id, q: q)
-    s.log = { psLog($0) }
+    s.log = { masterLog($0) }
     s.app = Second.appVersion
     s.onSession = { [weak self] l in
       // On the link's queue. A new session ends the old one (the primary reconnected).
@@ -320,18 +320,18 @@ final class RemoteScreen {
         guard let run = Second.shared.cmdRunner else { done(false, "Not set up on this Mac"); return }
         run(a, id, from, RSTime.nowMs, done)
       }
-      l.onClose = { [weak self, weak h] why in DispatchQueue.main.async { psLog("PS screen: the session ended (\(why))"); h?.stop(); if self?.host === h { self?.host = nil; self?.state = .idle } } }
+      l.onClose = { [weak self, weak h] why in DispatchQueue.main.async { masterLog("Master screen: the session ended (\(why))"); h?.stop(); if self?.host === h { self?.host = nil; self?.state = .idle } } }
       DispatchQueue.main.async {
         guard let self else { return }
         self.host?.stop()
         self.host = h
-        psLog("PS screen: \(l.peer.role) connected over \(l.kindName), this Mac is being viewed")
+        masterLog("Master screen: \(l.peer.role) connected over \(l.kindName), this Mac is being viewed")
         self.state = .live(link: l.kindName)
         h.start()
       }
     }
     server = s; serverIdentity = ObjectIdentifier(id)
-    s.start { ok in DispatchQueue.main.async { psLog(ok ? "PS screen: ready for the main Mac" : "PS screen: could not get ready") } }
+    s.start { ok in DispatchQueue.main.async { masterLog(ok ? "Master screen: ready for the main Mac" : "Master screen: could not get ready") } }
     state = .idle
   }
 
@@ -380,7 +380,7 @@ final class RemoteScreen {
       for ip in (h["ips"] as? [String] ?? []).prefix(6) { let e = NWEndpoint.hostPort(host: NWEndpoint.Host(ip), port: p); if RSNet.isLocal(e) { hints.append(e) } }
     }
     let direct = RSClient(identity: id, secondary: peer, q: q)
-    direct.log = { psLog($0) }
+    direct.log = { masterLog($0) }
     direct.app = Second.appVersion
     client = direct
     q.async { [weak self] in
@@ -410,7 +410,7 @@ final class RemoteScreen {
       guard let self else { done(.failure(.signIn)); return }
       self.credentials(done: done)
     })
-    dial.log = { psLog($0) }
+    dial.log = { masterLog($0) }
     dial.app = Second.appVersion
     relayDial = dial
     dial.start { [weak self] result in
@@ -439,22 +439,22 @@ final class RemoteScreen {
     guard wanted else { if case .success(let l) = r { l.close("not wanted") }; return }
     switch r {
     case .failure(.notFound):
-      cannotConnect("Could not reach \(peerName). Check that it is awake and signed in to PS.")
+      cannotConnect("Could not reach \(peerName). Check that it is awake and signed in to Master.")
     case .failure(.network(let reason)):
       switch RSRelayCredentialsError(rawValue: reason) {
       case .setup: cannotConnect("The remote screen relay still needs to be set up.")
-      case .signIn: cannotConnect("Unlock your Vogel vault on this Mac and try again.")
+      case .signIn: cannotConnect("Unlock your Master vault on this Mac and try again.")
       default: cannotConnect("The remote screen relay is unavailable. Try again in a moment.")
       }
     case .failure(.refused(let why)):
       state = .refused(why)
-      psLog("PS screen: the second Mac did not accept this Mac (\(why))")
+      masterLog("Master screen: the second Mac did not accept this Mac (\(why))")
       window.say("\(peerName) did not accept this Mac. Check that both Macs are still paired in Second Computer.", button: "Try again") { [weak self] in self?.connect() }
     case .success(let l):
       retries = 0
       link = l
       let rc = RSReceiver(link: l, q: q)
-      rc.log = { psLog($0) }
+      rc.log = { masterLog($0) }
       rc.onNumbers = { [weak self] s in DispatchQueue.main.async { self?.numbers = s; self?.window.setNumbers(s) } }
       let view = window.view
       var first = true
@@ -474,7 +474,7 @@ final class RemoteScreen {
       }
       l.onClose = { [weak self] why in DispatchQueue.main.async { self?.lost(l, why) } }
       state = .live(link: l.kindName)
-      psLog("PS screen: connected over \(l.kindName)")
+      masterLog("Master screen: connected over \(l.kindName)")
       window.say(l.relayed ? "Connecting to \(peerName) through the relay..." : "Connecting to \(peerName)...", linking: true)
       q.async { l.start(); rc.start() }
     }
@@ -515,7 +515,7 @@ final class RemoteScreen {
     if !s.screen {
       window.via = nil
       state = .needsPermission(screen: false, access: s.access)
-      window.say("Allow Vogel on \(peerName) in System Settings, under Screen & System Audio Recording. It asks once, on \(peerName).", button: "Open it on \(peerName)") {
+      window.say("Allow Master on \(peerName) in System Settings, under Screen & System Audio Recording. It asks once, on \(peerName).", button: "Open it on \(peerName)") {
         l.send(.openSettings, Data("{\"pane\":\"screen\"}".utf8))
       }
       return
@@ -523,7 +523,7 @@ final class RemoteScreen {
     if case .needsPermission = state { state = .live(link: l.kindName); window.say(nil) }
     if !s.access {
       state = .needsPermission(screen: true, access: false)
-      window.window?.subtitle = "Viewing only. Allow Vogel under Accessibility on \(peerName) to control it."
+      window.window?.subtitle = "Viewing only. Allow Master under Accessibility on \(peerName) to control it."
     } else if s.guarded {
       window.window?.subtitle = "Remote input paused while a protected app is in front."
     } else if window.view.info != nil, window.link.isHidden {
@@ -536,7 +536,7 @@ final class RemoteScreen {
     link = nil; receiver?.stop(); receiver = nil
     window.via = nil
     for (_, f) in commands { f(false, "The link ended") }; commands = [:]
-    psLog("PS screen: the link ended (\(why))")
+    masterLog("Master screen: the link ended (\(why))")
     guard wanted else { state = .idle; return }
     // A short drop (Wi-Fi roaming, sleep): try again quietly a few times while the window is open.
     if retries < 3 && window.isVisible {
@@ -579,6 +579,6 @@ final class RemoteScreen {
     DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.commands.removeValue(forKey: id)?(false, "No answer") }
   }
 
-  /// PS is quitting: the session ends cleanly (keys up on the second Mac).
+  /// Master is quitting: the session ends cleanly (keys up on the second Mac).
   func quit() { if link != nil { disconnect() }; stopServer() }
 }

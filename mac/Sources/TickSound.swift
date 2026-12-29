@@ -1,7 +1,7 @@
 import Foundation
 import WebKit
 
-// PS 1.87 THE native tick sound (TickSoundCore.swift has the rules). Every task tick the Mac hears goes through here:
+// Master 1.87 THE native tick sound (TickSoundCore.swift has the rules). Every task tick the Mac hears goes through here:
 //  - taskTicked(id): a tick made on the Mac itself, the moment its green tick shows: the island's tick (Island.swift) and a row ticked in
 //    Welcome back, the check-in after being away (BigIsland.swift). Any new check-in card that ticks a task calls this too.
 //  - fromPage(name:volume:key:): a tick sound a page asks for (main.swift "sfx" with a tick name: the Tab list, Dimension X, cards).
@@ -40,7 +40,7 @@ final class TickSound {
   }
 
   /// Self test, PS_SELFTEST_ONLY=island (main.swift, before the island's own checks): a real click on an open task's tick in the parked
-  /// Tab list. Its page decides (ui/ticksfx.ts) and asks PS by name with the task's id, so exactly one tick sound plays here.
+  /// Tab list. Its page decides (ui/ticksfx.ts) and asks Master by name with the task's id, so exactly one tick sound plays here.
   func tabListCheck(_ overlay: WKWebView, _ done: @escaping () -> Void) {
     clearLog(); Sfx.shared.clearPlayLog()
     let js = "(function(){var b=document.querySelector('.tm-tick[aria-pressed=\"false\"]');if(!b)return 'none';b.click();return b.getAttribute('aria-label')||'?';})()"

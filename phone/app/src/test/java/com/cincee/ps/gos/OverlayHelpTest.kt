@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** PS 1.60: the island's first time card (restricted settings steps) and the still off check. */
+/** Master 1.60: the island's first time card (restricted settings steps) and the still off check. */
 class OverlayHelpTest {
     @Test fun theStepsAreTheRealGrapheneOsPath() {
         val m = OverlayHelp.message(false)

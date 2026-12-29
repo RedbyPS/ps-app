@@ -1,5 +1,5 @@
-// Settings, Looks, Backgrounds per device (PS 1.65, feature "device-backgrounds"; rules and tests: core/devicebg.ts).
-// Under the background tiles: "Devices", each device that opened PS signed in, by name, with a tick for the ones that show
+// Settings, Looks, Backgrounds per device (Master 1.65, feature "device-backgrounds"; rules and tests: core/devicebg.ts).
+// Under the background tiles: "Devices", each device that opened Master signed in, by name, with a tick for the ones that show
 // the background this device shows now. Ticking sets that device's own pick, unticking takes it off (it then shows the shared
 // background it always did). A device can be renamed in place (Enter saves, Esc cancels). Shown only with the feature on and a
 // second device (or a pick already). The switch is Settings, From the squad, "Background for each device".
@@ -11,7 +11,7 @@ import { bgDevices } from "../core/select";
 import { applyTick, cleanName, hasPicks, pickOf, rows, ticks, resetPatch, NAME_MAX } from "../core/devicebg";
 import { deviceBgOn, thisDevId, tickMode } from "../devicebgnow";
 import { isBg, shownBg, PHONE_BG } from "./BgFit";
-import { PS, psInOverlay, psPost } from "../ps";
+import { MASTER_MAC, masterInOverlay, masterPost } from "../master";
 import { renameDevice } from "../core/actions";
 import { taskMapActions } from "./TaskMap";
 import "./devicebg.css";
@@ -27,9 +27,9 @@ export const DEVICE_WORDS = {
 } as const;
 
 const save = (picks: Settings["tmBgDev"]) => void taskMapActions.looks({ tmBgDev: picks });
-/** The Tab list window has no vault of its own: it asks the main page (src/ps.ts, patch.bgDevRename). */
+/** The Tab list window has no vault of its own: it asks the main page (src/master.ts, patch.bgDevRename). */
 function doRename(dev: string, name: string) {
-  if (PS && psInOverlay()) psPost({ type: "looks", patch: { bgDevRename: { dev, name } } });
+  if (MASTER_MAC && masterInOverlay()) masterPost({ type: "looks", patch: { bgDevRename: { dev, name } } });
   else void renameDevice(dev, name).catch(() => {});
 }
 

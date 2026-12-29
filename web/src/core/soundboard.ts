@@ -1,7 +1,7 @@
 // The Soundboard (V1.47). The developer, 10 Nov 2026: "on the bottom right of the GOS app add a Soundboard button next to the
 // Fitness and Dimension X buttons. It pops up full screen with all your audio and video files. A preview at the top
 // right, with the option to move the preview to the top middle in a larger landscape view, and a full screen option, so
-// you can watch a video in PS. When an audio or video is open, an option to set it to play at a time of day, say 7:07am.
+// you can watch a video in Master. When an audio or video is open, an option to set it to play at a time of day, say 7:07am.
 // Very easily add new files: right click anywhere, Add new audio file, and Add folder to add a whole folder in batch.
 // Stored locally, and you can change the storage location. If possible, a Share button to share it in the G Squad. A
 // soundboard with files on screen, play them, skip tracks, and a queue of songs or videos or both."

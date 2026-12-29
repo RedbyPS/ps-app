@@ -1,9 +1,9 @@
-// The island inside PS on the phone (PS 1.66). The developer, 17 Nov 2026: the phone has no system island following him, so PS draws its own
+// The island inside Master on the phone (Master 1.66). The developer, 17 Nov 2026: the phone has no system island following him, so Master draws its own
 // at the top of the app: just below the status bar, centred, the same moments as the Mac's island where they make sense on a
 // phone (squad messages, new emails, reminders, Fitness, meetings, stand-ups, Pomodoro, the task being worked on). What it shows
 // is decided in core/phoneisland.ts; this draws it, opens its card and answers from it.
 //
-// PS 1.72, like the Mac's island (the developer, 21 Nov 2026: a tap on the reminder did nothing): it shows the task being worked on by
+// Master 1.72, like the Mac's island (the developer, 21 Nov 2026: a tap on the reminder did nothing): it shows the task being worked on by
 // default; a reminder comes OUT of it on a spring for a few seconds and goes back in, leaving a small bell while it waits.
 // A tap opens the card that grows out of the island: the reminder with its real buttons (its confirm words, typing the word
 // first unless it is one tap, Remind me in, Open task on a task), the timer or meeting that shows, and the task with its tick
@@ -14,8 +14,8 @@
 // - Never over the status bar, never over a full screen panel (they sit above it), hidden on the Vault pages, in Settings and
 //   while the tour's card shows (that card takes its place, gos/phoneisland.css).
 // - When the GrapheneOS shell's own island (ps-gos Island.kt, over every app) is on and allowed, that one shows and this pill
-//   does not. A tap on a reminder on that island opens PS on this card ({type:"open", what:"rem:<id>"}, openIslandCard).
-// - Its own switch: Settings, This phone, Island inside PS (gos/phoneprefs.ts). On by default.
+//   does not. A tap on a reminder on that island opens Master on this card ({type:"open", what:"rem:<id>"}, openIslandCard).
+// - Its own switch: Settings, This phone, Island inside Master (gos/phoneprefs.ts). On by default.
 // - Light: it looks again only when something can change (each second only while a countdown shows), never polls the page.
 // - Reduce Motion: nothing moves (gos/phoneisland.css).
 import { IslandDayClocks, type DayPart } from "../views/DayCountdown";
@@ -58,7 +58,7 @@ function remsNow(s: Snapshot, now: number): RemLive[] {
   return out;
 }
 
-/** Is the shell's own island drawing (over every app, PS included): then this one stays away, so there are never two. */
+/** Is the shell's own island drawing (over every app, Master included): then this one stays away, so there are never two. */
 export function nativeIslandOn(g: ReturnType<typeof useGos>): boolean {
   const p = g.perms;
   return GOS && g.prefs?.island !== false && !!p?.overlay && !(p.islandUsage && !p.usage);
@@ -82,7 +82,7 @@ export function PhoneIsland({ hidden, onOpen }: { hidden: boolean; onOpen: (o: M
   const notes = useMemo<NoteIn[]>(() => cards.map((c) => ({ id: c.id, title: c.title, body: c.body, at: c.at })), [cards]);
   const s = useVault();
   // The clock: each render reads the real time (a saved one would be old after the island was away, and a reminder would then
-  // count as long out when PS comes back); `tick` only asks for the next look.
+  // count as long out when Master comes back); `tick` only asks for the next look.
   const [, setTick] = useState(0);
   const now = Date.now();
   const [card, setCard] = useState<{ pick: string | null } | null>(null);
@@ -92,7 +92,7 @@ export function PhoneIsland({ hidden, onOpen }: { hidden: boolean; onOpen: (o: M
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const live = useMemo(() => remsNow(s, Date.now()).filter((x) => !(answered[x.in.id] > Date.now() - 20_000)), [s, slot, answered]);
   const rems = useMemo(() => live.map((x) => x.in), [live]);
-  // When each reminder came out first. Cleared whenever the island is not up, so each one comes out again when PS comes back.
+  // When each reminder came out first. Cleared whenever the island is not up, so each one comes out again when Master comes back.
   const seen = useRef<Record<string, number>>({});
   if (!active) seen.current = {};
   else seen.current = remSeen(seen.current, rems, now);
@@ -146,7 +146,7 @@ export function PhoneIsland({ hidden, onOpen }: { hidden: boolean; onOpen: (o: M
           {view.big && view.sub && <em>{view.sub}</em>}
         </span>
         {view.to !== undefined && <span className="gos-isl-c">{countdown(view.to, now)}</span>}
-        {/* PS 1.70: the day countdown beside the task (Settings, Countdown text), its Priority 1 timer first (views/DayCountdown.tsx). */}
+        {/* Master 1.70: the day countdown beside the task (Settings, Countdown text), its Priority 1 timer first (views/DayCountdown.tsx). */}
         {view.kind === "task" && dayOf(st) && <IslandDayClocks d={dayOf(st)!} />}
       </button>
     </div>
@@ -247,7 +247,7 @@ function IslandCard({ rem, moment, task, st, now, native, onClose, onOpen, onAns
   const tick = () => {
     if (!task) return;
     haptic("tick");
-    playTaskTick(task.id);   // PS 1.87: the Tab list's tick sound (on the Mac the island plays its own, ps-mac TickSound.swift)
+    playTaskTick(task.id);   // Master 1.87: the Tab list's tick sound (on the Mac the island plays its own, ps-mac TickSound.swift)
     islandMessage({ type: "islandAction", action: "tick", id: task.id });
     setTicked({ ...task, at: Date.now() });
   };

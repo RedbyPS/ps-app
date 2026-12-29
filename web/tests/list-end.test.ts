@@ -108,11 +108,11 @@ ok("Resurrect is drawn whenever there is something to bring back, not only insid
   assert.match(m, /<Completed list=\{mine\(done\)\} back=\{mine\(back\)\} history=\{mine\(history\)\} open=\{openHere\}/);
   assert.doesNotMatch(m, /done\.length > 0 && <Completed/, "the section (and its row) no longer hides with an empty Completed");
 });
-ok("Resurrect of cleared tasks and its Undo travel from PS's Tab list, checked", () => {
+ok("Resurrect of cleared tasks and its Undo travel from Master's Tab list, checked", () => {
   assert.deepEqual(cleanTodoOp({ op: "revive", ids: ["abcdefgh-1", "../x"] }), { op: "revive", ids: ["abcdefgh-1"] });
   assert.deepEqual(cleanTodoOp({ op: "bury", ids: ["abcdefgh-1", "abcdefgh-2"], cleared: ["abcdefgh-2", "zzzzzzzz-9"] }), { op: "bury", ids: ["abcdefgh-1", "abcdefgh-2"], cleared: ["abcdefgh-2"] });
   assert.equal(cleanTodoOp({ op: "revive", ids: [] }), null);
-  const ps = src("ps.ts");
+  const ps = src("master.ts");
   assert.match(ps, /if \(o\.op === "revive"\) return reviveTodos\(o\.ids\);/);
   assert.match(ps, /if \(o\.op === "bury"\) return buryTodos\(o\.ids, o\.cleared\);/);
   const act = src("core/actions.ts");
@@ -129,12 +129,12 @@ ok("Sleep: bottom right of the Tab list and website (an Edit mode slot), the pho
   assert.ok(m.indexOf('<Slot id="sleep">') > m.indexOf('<Slot id="overdue">'), "last in the right column, so it sits at the bottom");
   assert.match(m, /extra=\{GOS \? null : <SleepRow where="end" \/>\}/);
   assert.match(src("core/tabLayout.ts"), /\{ id: "sleep", label: "Sleep" \}/);
-  // PS 1.89: still in the thumb row before the moon, each now an item of the bottom corner (gos/corner.ts places them)
+  // Master 1.89: still in the thumb row before the moon, each now an item of the bottom corner (gos/corner.ts places them)
   assert.match(src("gos/GosLayer.tsx"), /data-corner="sleep"><SleepRow where="thumb" \/><\/span>\}\s*<span className="gos-thumb-dnd" data-corner="dnd">\{dnd\}/);
   const css = src("views/sleepmode.css");
   assert.match(css, /\.slp-end \{ display: none; \}/);
   assert.match(css, /@media \(max-width: 760px\) \{ html:not\(\.gos\) \.tm-done-bar \.slp-end \{ display: block;/);
-  assert.match(src("views/SleepMode.tsx"), /data-tip=\{LULL_WORDS.button\}/);   // PS 1.88: the button says Sleep (core/lullaby.ts)
+  assert.match(src("views/SleepMode.tsx"), /data-tip=\{LULL_WORDS.button\}/);   // Master 1.88: the button says Sleep (core/lullaby.ts)
 });
 
 ok("the Sleep note's close X: top left corner, shown on hover, always on touch screens", () => {

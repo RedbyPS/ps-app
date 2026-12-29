@@ -102,7 +102,7 @@ export function backspaceDismisses(st: PrioState, text: string, caret: number | 
 }
 
 /**
- * Where a task with a typed priority goes in the list. P1 joins the Priority 1 group. P2 and P3 are LEVELS (PS 1.73,
+ * Where a task with a typed priority goes in the list. P1 joins the Priority 1 group. P2 and P3 are LEVELS (Master 1.73,
  * the developer 21 Nov 2026: more than one Priority 2 task makes a Priority 2 group): the task joins that level, at its end,
  * and shares its P number (core/prio.ts placeInLevel). A level past the last one there is: a level of its own at the
  * end of the numbered tasks, as before. `index` is the place among the numbered tasks that are not P1 when each
@@ -146,7 +146,7 @@ export function renamedPrio(before: string, after: string): TypedPrio | null {
   return p && suggestionKey(p) !== suggestionKey(parsePrio(before)) ? p : null;
 }
 
-/** PS 1.75 (Jan, 22 Nov 2026: "if I click on it it should stop"): a plain click that puts the caret inside lit words (not at
+/** Master 1.75 (Jan, 22 Nov 2026: "if I click on it it should stop"): a plain click that puts the caret inside lit words (not at
  *  their edges, so typing on after them still works, and nothing selected) says no to them, as a click on the chip does. */
 export function insideLit(caret: number | null, selEnd: number | null, spans: readonly { start: number; end: number }[]): boolean {
   return caret != null && caret === selEnd && spans.some((s) => s.start < caret && caret < s.end);

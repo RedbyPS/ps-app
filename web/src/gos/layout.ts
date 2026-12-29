@@ -1,5 +1,5 @@
-// PS GOS list layouts (the developer, 30 Oct 2026: "the tasks look too big ... add different design options").
-// Four ways to draw the same list on the phone, picked in the PS settings sheet and kept in the vault
+// Master GOS list layouts (the developer, 30 Oct 2026: "the tasks look too big ... add different design options").
+// Four ways to draw the same list on the phone, picked in the Master settings sheet and kept in the vault
 // settings (settings.gosLayout). The layout is a data attribute on <html> (data-gos-layout) that
 // src/gos/layouts.css reads, so nothing on the Mac or the website changes. A copy in this phone's
 // storage applies it before the vault opens, so the list never jumps from one look to another.

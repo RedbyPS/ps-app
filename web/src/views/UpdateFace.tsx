@@ -1,13 +1,13 @@
 // The update card on the Tab list itself (V1.40, the developer: "whenever there's an update, make sure it comes up in the
-// PS Tab overlay, like saying hey, update available, here's all the changes, update now, and do an animation when
+// Master Tab overlay, like saying hey, update available, here's all the changes, update now, and do an animation when
 // it updates ... I want it to be in your face"). The rules are in core/updateface.ts; the card itself is the gear
 // menu's (views/MacUpdate.tsx MacUpdateCard: the version, the changes, Update now and Later, then Download, Verify,
 // Install with the eased bar, then Relaunch to finish), so both always say the same. After the update it says
-// "Updated to V1.xx" with the changes and a short finished animation, once. Mounted in views/PsApp.tsx.
+// "Updated to V1.xx" with the changes and a short finished animation, once. Mounted in views/MasterApp.tsx.
 // Only clicks reach the shell, the same ones as the gear menu (src/macupdate.ts).
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { useOverlayShown } from "../ps";
+import { useOverlayShown } from "../master";
 import { macUpdate, useMacUpdate } from "../macupdate";
 import { doneNotes, FACE_SEEN_AFTER, faceFor, faceKey } from "../core/updateface";
 import { topClear, topIsland } from "../core/islandclear";
@@ -15,7 +15,8 @@ import { islandBox, onIsland } from "../ui/islandspot";
 import { onRelayout, tucked } from "../ui/relayout";
 import { MacUpdateCard } from "./MacUpdate";
 import { useWelcomeShowing } from "./Welcome";
-import { catchUpNow, whatsNewBundle, whatsNewHandled } from "./WhatsNew";
+import { catchUpNow, nameTurnNow, whatsNewBundle, whatsNewHandled } from "./WhatsNew";
+import { NameTurn } from "./NameTurn";
 import { NoteGroups } from "../ui/NoteGroups";
 import { useSettingsWanted } from "./SettingsScreen";
 import { setFaceShowing, useIslandTurn } from "../updateface";
@@ -38,7 +39,7 @@ export function UpdateFace() {
   const [away, setAway] = useState(false);
   const kind = faceFor(u, { later, blocked: tour || !!settings });
   const wantShow = listShown && !!kind && !away;
-  // PS 1.60: one card at a time: the update card takes its turn in the page's island queue (core/islandqueue.ts).
+  // Master 1.60: one card at a time: the update card takes its turn in the page's island queue (core/islandqueue.ts).
   const turn = useIslandTurn("update-face", wantShow, "normal");
   const show = wantShow && turn;
 
@@ -131,10 +132,12 @@ function DoneCard({ current, keyword, app, onOk }: { current?: string; keyword?:
   // V1.52: after a jump across versions (1.49 to 1.52) it lists every version since the one last handled (V1.53: or, for a device that
   // kept no record, the last few). The record is read once, when the card appears (it moves on to this version when the card is closed).
   const [blocks] = useState(() => catchUpNow());
+  const [turn] = useState(nameTurnNow);   // after an update from before 1.94: the old bird turns into the M
   const notes = doneNotes(current, whatsNewBundle());
   const mine = s.status === "unlocked" ? privateNotesFor(s.docs.values(), (current ?? "").replace(/^V/, ""), s.red) : [];
   return (
     <section className="uf-card uf-done" role="status" aria-live="polite">
+      {turn && <NameTurn />}
       <div className="uf-head">
         <span className="uf-orb" aria-hidden="true">
           <i className="uf-ring" /><i className="uf-ring r2" />

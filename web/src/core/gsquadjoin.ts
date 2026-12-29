@@ -1,4 +1,4 @@
-// Join The G Squad ask (PS 1.66, the developer, 17 Nov 2026). Once after updating to 1.66, anyone who is not in The G Squad and is not
+// Join The G Squad ask (Master 1.66, the developer, 17 Nov 2026). Once after updating to 1.66, anyone who is not in The G Squad and is not
 // waiting to be let in gets one card from the island (a `choice` feature intro, core/featureintro.ts INTROS "gsquad-join-166"):
 // "Join The G Squad?" with Join and Not now. Join sends the normal Ask to join (squad/autoengine.ts autoAgain: the same as the
 // G Squad screen's Join, the admin still lets them in). Not now ends it for good, on every device of the person (introsDone).
@@ -8,7 +8,7 @@ import type { AutoStage } from "./squadauto.ts";
 export const JOIN_ASK_ID = "gsquad-join-166";
 export const JOIN_ASK_WORDS = {
   headline: "Join The G Squad?",
-  ask: "Share your progress with friends on Vogel. The admin lets you in.",
+  ask: "Share your progress with friends on Master. The admin lets you in.",
   join: "Join",
   notNow: "Not now",
 } as const;
@@ -23,7 +23,7 @@ export interface JoinAskIn {
   inSquad: boolean;
   /** The join step G Squad shows (core/squadauto.ts autoStage), null when not known yet. */
   stage: AutoStage | null | undefined;
-  /** updaterAnswer for this intro: open (ran PS before 1.66 and never answered), done (answered or a first install), unknown. */
+  /** updaterAnswer for this intro: open (ran Master before 1.66 and never answered), done (answered or a first install), unknown. */
   updater: "done" | "open" | "unknown";
 }
 

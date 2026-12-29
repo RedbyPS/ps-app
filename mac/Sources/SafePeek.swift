@@ -1,23 +1,23 @@
 import Cocoa
 import Carbon.HIToolbox
 
-// Hold Tab over Signal or 1Password WITHOUT PS seeing either (Signal: the developer, 17 Oct 2026. 1Password:
-// The developer, 7 Nov 2026, V1.40). While either is in front the keyboard tap is OFF, so macOS gives PS none of their keys.
-// Instead PS asks macOS for ONE system hotkey: plain Tab, no modifiers. macOS itself does the
-// matching, so all PS ever learns is "Tab went down" and "Tab came up". Every other key,
-// Shift+Tab and every shortcut go straight to the app and never reach PS. PS never reads which app
+// Hold Tab over Signal or 1Password WITHOUT Master seeing either (Signal: the developer, 17 Oct 2026. 1Password:
+// The developer, 7 Nov 2026, V1.40). While either is in front the keyboard tap is OFF, so macOS gives Master none of their keys.
+// Instead Master asks macOS for ONE system hotkey: plain Tab, no modifiers. macOS itself does the
+// matching, so all Master ever learns is "Tab went down" and "Tab came up". Every other key,
+// Shift+Tab and every shortcut go straight to the app and never reach Master. Master never reads which app
 // it is beyond Protected's bundle id check, nor its window titles, screen, audio or network.
 // Hold Tab = the list while held (pinned, or kept by "Tab keeps the list open": Tab closes it), Esc closes it.
 // The one cost: a quick Tab tap no longer reaches the app (in 1Password it no longer moves to the next
-// field; Shift+Tab still moves back). PS cannot hand it back without typing into the app, which the
+// field; Shift+Tab still moves back). Master cannot hand it back without typing into the app, which the
 // golden rule forbids. Tab + a key and the / then . chord do not work there (they need the tap). The
 // list never takes the keyboard over either app.
 // Esc is grabbed the same way while the list is up over 1Password or Signal (failsafe parity).
 //
 // V1.44 (the developer, 9 Nov 2026: "open on ANY app, even 1Password and Signal on the PUBLIC release"), rules in
-// SafePeekCore.swift: the hotkey now also arms while PS is locked or signed out (a hold asks for Touch ID or shows
+// SafePeekCore.swift: the hotkey now also arms while Master is locked or signed out (a hold asks for Touch ID or shows
 // the card with Sign in, as over any other app), whichever open key is chosen (Right Option cannot be seen over
-// them, so plain Tab opens PS there), and while macOS Secure Input is stuck on in the background (the tap hears
+// them, so plain Tab opens Master there), and while macOS Secure Input is stuck on in the background (the tap hears
 // nothing then, over every app). Over a normal app a quick tap is sent on, so Tab still moves between fields.
 //
 // V1.47 Tab overlay shortcuts (OpenKeysCore.swift): once someone changes the list, the hold keys armed here are the
@@ -29,10 +29,10 @@ import Carbon.HIToolbox
 // V1.58 (the developer, 13 Nov 2026): two rules, one per account, in BuildRules.swift. Everyone except the developer: all of the above.
 // The developer's account: never armed over 1Password or Signal (no hold key, no combo, no Esc), and a list left up (pinned,
 // Keep overlay) goes away when one of them comes to the front (TabWatch.protectedChanged). Why friends still could not
-// open PS over Signal before V1.58: see SafePeekCore.swift (a typing flag left over while the list was hidden).
-// PS 1.71: "The developer's account" above now means "a build that says off" (the developer's own build, for every account), and
+// open Master over Signal before V1.58: see SafePeekCore.swift (a typing flag left over while the list was hidden).
+// Master 1.71: "The developer's account" above now means "a build that says off" (the developer's own build, for every account), and
 // "everyone else" means "a build that says on" (the G Squad build, the developer's account too). BuildRules.now decides.
-// PS 1.90 (the developer, 13 Dec 2026): "Use Tab with PS" is remembered for that running process (SafePeekCore.FrontConsents,
+// Master 1.90 (the developer, 13 Dec 2026): "Use Tab with Master" is remembered for that running process (SafePeekCore.FrontConsents,
 // memory only), a Tab hotkey macOS refused is asked for again at a bounded rate (SafePeekCore.HotkeyRetry), and an
 // approved app that interrupts again gets Hold Tab back by itself, told once per episode (TabBlocked's restored card).
 final class SafePeek {
@@ -70,9 +70,9 @@ final class SafePeek {
   var secureStuck = false { didSet { if oldValue != secureStuck { refresh() } } }
   typealias FrontApp = SafePeekCore.FrontApp
   var secureFrontPID: Int32? { didSet { if oldValue != secureFrontPID { foregroundChanged() } } }
-  /// PS 1.90: approvals and give backs per running process (memory only, never saved).
+  /// Master 1.90: approvals and give backs per running process (memory only, never saved).
   private var consents = SafePeekCore.FrontConsents()
-  /// PS 1.90: a refused Tab hotkey, asked for again at a bounded rate (it used to be tried once per app until focus moved).
+  /// Master 1.90: a refused Tab hotkey, asked for again at a bounded rate (it used to be tried once per app until focus moved).
   private var retry = SafePeekCore.HotkeyRetry()
   private var retryTimer: Timer?
   private var retryTimerAt: Double?
@@ -110,7 +110,7 @@ final class SafePeek {
     }, types.count, &types, nil, &handler)
     if !observing {
       observing = true
-      // PS 1.90: an approval ends with its process. No log line (a quit of 1Password or Signal is never written down).
+      // Master 1.90: an approval ends with its process. No log line (a quit of 1Password or Signal is never written down).
       NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil,
                                                         queue: .main) { n in
         guard let a = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
@@ -149,14 +149,14 @@ final class SafePeek {
     return FrontApp(pid: front.processIdentifier, bundleID: id, launched: front.launchDate?.timeIntervalSinceReferenceDate)
   }
 
-  /// PS 1.90: the debounced front holder as before, or an approved process that macOS's last read names as a holder.
+  /// Master 1.90: the debounced front holder as before, or an approved process that macOS's last read names as a holder.
   var frontTarget: FrontApp? {
     guard SecureInputWatch.isOn() else { return nil }
     return SafePeekCore.frontTarget(front: foreground, secureOn: true, debouncedPID: secureFrontPID,
                                     holderPIDs: SecureInputWatch.shared.lastHolderPIDs, consents: consents)
   }
 
-  /// PS 1.90: approvals are no longer dropped here (focus turnover and Secure Input going off and on keep them for the
+  /// Master 1.90: approvals are no longer dropped here (focus turnover and Secure Input going off and on keep them for the
   /// same process). Only a hold in progress for an app that is no longer the target is cancelled, as before.
   func foregroundChanged(activatedPID: Int32? = nil) {
     let front = frontTarget
@@ -198,7 +198,7 @@ final class SafePeek {
     return .allowed
   }
 
-  // MARK: PS 1.90, the approved process's lifecycle
+  // MARK: Master 1.90, the approved process's lifecycle
 
   /// Every Secure Input read (SecureInputWatch, every 2 s while it is on, and once when it goes off): episodes are
   /// counted, and an approved app that holds it again is re armed at once (no debounce, no countdown).
@@ -238,11 +238,11 @@ final class SafePeek {
     return SafePeekCore.frontHold(i) == .overlay
   }
 
-  /// "Give Tab to {app}": rechecked first; PS releases its hotkey for that process and leaves Tab to it.
+  /// "Give Tab to {app}": rechecked first; Master releases its hotkey for that process and leaves Tab to it.
   func giveTab(_ t: FrontApp) -> Bool {
     guard restoredStillValid(t), !down else { return false }
     consents.give(t)
-    psLog("PS safepeek: Tab given back to the app in front, until a new choice (it quits, or the Tab overlay goes off and on)")
+    masterLog("Master safepeek: Tab given back to the app in front, until a new choice (it quits, or the Tab overlay goes off and on)")
     refresh()
     return true
   }
@@ -250,7 +250,7 @@ final class SafePeek {
   /// Registers or drops the two hotkeys to match the moment. Called on every change that matters.
   func refresh() {
     guard let app, var i = inputs() else { return }
-    // PS 1.90: switching the Tab overlay on again is a new explicit choice: give backs end (approvals stay), and this
+    // Master 1.90: switching the Tab overlay on again is a new explicit choice: give backs end (approvals stay), and this
     // pass already sees that.
     if lastEnabled == false && i.enabled { consents.overlayOn(); i = inputs() ?? i }
     lastEnabled = i.enabled
@@ -258,7 +258,7 @@ final class SafePeek {
     let w = TabWatch.shared
     var holds = OpenKeysCore.blindHolds(w.shortcutList, legacy: w.customList == nil)
     let why = SafePeekCore.blind(i)
-    if why == .secureFront { holds = holds.filter { $0 == OpenKeysCore.TAB } }   // PS 1.70: only Tab, only to see a hold
+    if why == .secureFront { holds = holds.filter { $0 == OpenKeysCore.TAB } }   // Master 1.70: only Tab, only to see a hold
     let spotlight = app.spotlightYielding
     var want = Set(!spotlight && SafePeekCore.wantTab(i) ? holds : [])
     if let shortcut = app.spotlightShortcut { want = want.filter { !shortcut.matchesCarbon(key: $0, modifiers: 0) } }
@@ -266,7 +266,7 @@ final class SafePeek {
     let target = frontTarget
     registeredFront = why == .secureFront && want.contains(OpenKeysCore.TAB) ? target : nil
     for code in Set(holdRefs.keys).union(testHolds).subtracting(want) { hold(code, on: false) }
-    // PS 1.90: a refused registration is asked for again at a bounded rate (HotkeyRetry) while it is still wanted for
+    // Master 1.90: a refused registration is asked for again at a bounded rate (HotkeyRetry) while it is still wanted for
     // the same app or reason, never on every refresh. Over 1Password or Signal nothing changes (no retry book there).
     let ctx: SafePeekCore.HotkeyRetry.Context? = want.isEmpty ? nil :
       why == .secureFront ? target.map { .front($0) } : why == .secureInput ? .stuck : nil
@@ -284,11 +284,11 @@ final class SafePeek {
       }
       if let ctx {
         let ok = why == .secureFront ? frontTabRegistered : missing.allSatisfy { holdRefs[$0] != nil || testHolds.contains($0) }
-        if let n = retry.record(ctx, ok: ok, now: now) { psLog(SafePeekCore.retryLog(n)) }
+        if let n = retry.record(ctx, ok: ok, now: now) { masterLog(SafePeekCore.retryLog(n)) }
         if case .front(let t) = ctx { consents.hotkey(t, ok: ok) }
       }
     } else if missing.isEmpty, let ctx, retry.failing(ctx) {
-      if let n = retry.record(ctx, ok: true, now: now) { psLog(SafePeekCore.retryLog(n)) }
+      if let n = retry.record(ctx, ok: true, now: now) { masterLog(SafePeekCore.retryLog(n)) }
       if case .front(let t) = ctx { consents.hotkey(t, ok: true) }
     }
     if ctx == nil, retry.context != nil { retry.cancel() }
@@ -305,7 +305,7 @@ final class SafePeek {
     let forSecure: SafePeekCore.Blind? = armed && !Protected.front && (why == .secureInput || why == .secureFront) ? why : nil
     if forSecure != loggedSecure {
       loggedSecure = forSecure
-      psLog(SafePeekCore.logLine(armed: forSecure != nil, why: forSecure))
+      masterLog(SafePeekCore.logLine(armed: forSecure != nil, why: forSecure))
     }
   }
   private var loggedSecure: SafePeekCore.Blind?
@@ -357,7 +357,7 @@ final class SafePeek {
       if st == noErr, let ref { comboRefs.append(ref) }
       else {
         comboTaken.insert(n)
-        if !comboLogged.contains(sig) { psLog("PS safepeek: combo \(n + 1) not registered (\(st)), another app may use it") }
+        if !comboLogged.contains(sig) { masterLog("Master safepeek: combo \(n + 1) not registered (\(st)), another app may use it") }
       }
     }
   }
@@ -367,7 +367,7 @@ final class SafePeek {
     if on, ref == nil {
       lastStatus = RegisterEventHotKey(UInt32(key), 0, EventHotKeyID(signature: SafePeek.sig, id: id),
                                        GetEventDispatcherTarget(), 0, &ref)
-      if lastStatus != noErr { ref = nil; if !quiet { psLog("PS safepeek: hotkey \(id) not registered (\(lastStatus)), another app may hold plain \(id == 1 ? "Tab" : id == 2 ? "Esc" : "key \(key)") as a shortcut") } }
+      if lastStatus != noErr { ref = nil; if !quiet { masterLog("Master safepeek: hotkey \(id) not registered (\(lastStatus)), another app may hold plain \(id == 1 ? "Tab" : id == 2 ? "Esc" : "key \(key)") as a shortcut") } }
     } else if !on, let r = ref {
       UnregisterEventHotKey(r)
       ref = nil
@@ -437,7 +437,7 @@ final class SafePeek {
     }
   }
 
-  /// V1.47: a combo from the Tab overlay shortcuts list was pressed (macOS matched it, PS read no key). Up: it goes
+  /// V1.47: a combo from the Tab overlay shortcuts list was pressed (macOS matched it, Master read no key). Up: it goes
   /// (unless Keep overlay holds it). Down: as a hold of Tab, then it stays open (pinned) like Open list, so letting go
   /// of the keys does not close it; the combo again, Tab or Esc puts it away.
   private func combo(_ app: App) {
@@ -452,10 +452,10 @@ final class SafePeek {
       w.mu.lock(); w.pinned = true; w.mu.unlock()
       app.showOverlay()
     case .askTouchID:
-      TabWatch.shared.noteOnce("PS tab: a shortcut pressed while PS is locked, asking for Touch ID")
+      TabWatch.shared.noteOnce("Master tab: a shortcut pressed while Master is locked, asking for Touch ID")
       app.touchUnlock()
     case .showCard:
-      TabWatch.shared.noteOnce("PS tab: a shortcut pressed while PS is signed out or still opening, showing the pop-up")
+      TabWatch.shared.noteOnce("Master tab: a shortcut pressed while Master is signed out or still opening, showing the pop-up")
       app.showPopup(asked: true)
     case .nothing:
       if app.sleepUp { app.showOverlay() }   // it refuses and logs why (Wake up first)
@@ -478,10 +478,10 @@ final class SafePeek {
       showing = true
       app.showOverlay(takeKeyboard: takeKeyboard)
     case .askTouchID:
-      TabWatch.shared.noteOnce("PS tab: Tab held while PS is locked, asking for Touch ID")
+      TabWatch.shared.noteOnce("Master tab: Tab held while Master is locked, asking for Touch ID")
       app.touchUnlock()
     case .showCard:
-      TabWatch.shared.noteOnce("PS tab: Tab held while PS is signed out or still opening, showing the pop-up")
+      TabWatch.shared.noteOnce("Master tab: Tab held while Master is signed out or still opening, showing the pop-up")
       app.showPopup(asked: true)
     case .nothing:
       if app.sleepUp { app.showOverlay() }   // it refuses and logs why (Wake up first)
@@ -490,7 +490,7 @@ final class SafePeek {
 
   /// A quick tap over a normal app (Secure Input stuck on): the Tab goes on to the app, as the keyboard tap sends
   /// it on. The hotkey is dropped first so it cannot catch this Tab again, and comes back once it has gone by.
-  /// Never over 1Password or Signal (the golden rule: PS never types into them).
+  /// Never over 1Password or Signal (the golden rule: Master never types into them).
   private func passOn(_ code: Int = OpenKeysCore.TAB, to front: FrontApp? = nil) {
     guard !Protected.front else { refresh(); return }
     passingOn = true

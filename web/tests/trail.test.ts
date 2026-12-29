@@ -152,8 +152,8 @@ ok("cheap by design: one canvas only for canvas effects, pointer events pass thr
   assert.ok(!/shadowBlur|webgl/i.test(fx.replace(/\/\/.*$/gm, "")), "no shadowBlur, no WebGL");
 });
 
-ok("saved and synced: the Tab list's looks patch keeps tmTrail, cleaned (ps.ts cleanLooks)", () => {
-  const ps = readFileSync(new URL("../src/ps.ts", import.meta.url), "utf8");
+ok("saved and synced: the Tab list's looks patch keeps tmTrail, cleaned (master.ts cleanLooks)", () => {
+  const ps = readFileSync(new URL("../src/master.ts", import.meta.url), "utf8");
   const body = ps.slice(ps.indexOf("export function cleanLooks"), ps.indexOf("return o;", ps.indexOf("export function cleanLooks")));
   assert.ok(body.includes("o.tmTrail = trailPrefs(p.tmTrail)"));
   const model = readFileSync(new URL("../src/core/model.ts", import.meta.url), "utf8");

@@ -39,7 +39,7 @@ do {
   ok("the lease is moved on well inside its life", ApproveCore.leaseEvery * 3 < ApproveCore.leaseSeconds)
 }
 
-// ---------- PS 1.65 defaults: AI mode and Sleep mode on until chosen, Always off ----------
+// ---------- Master 1.65 defaults: AI mode and Sleep mode on until chosen, Always off ----------
 do {
   typealias S = ApproveCore.Switches; typealias M = ApproveCore.Modes; typealias V = ApproveCore.Saved
   let fresh = ApproveCore.resolve(V())
@@ -259,9 +259,9 @@ do {
   ok("Codex is skipped when it is not on this Mac", r.codex == .missing && !fm.fileExists(atPath: p.codexHooks.path))
   let after = obj(p.claudeSettings)!
   let pr = (after["hooks"] as! NSDictionary)["PermissionRequest"] as! NSArray
-  ok("the person's own PermissionRequest hook stays first, PS's is added after it", pr.count == 2 && ((((pr[0] as! NSDictionary)["hooks"] as! NSArray)[0] as! NSDictionary)["command"] as! String) == "/usr/local/bin/my-own-check")
-  ok("PS's line runs the script for claude", ((((pr[1] as! NSDictionary)["hooks"] as! NSArray)[0] as! NSDictionary)["command"] as! String).hasSuffix("auto-approve/hook.sh' claude"))
-  ok("PS's line has no matcher (every tool; the script skips questions)", (pr[1] as! NSDictionary)["matcher"] == nil)
+  ok("the person's own PermissionRequest hook stays first, Master's is added after it", pr.count == 2 && ((((pr[0] as! NSDictionary)["hooks"] as! NSArray)[0] as! NSDictionary)["command"] as! String) == "/usr/local/bin/my-own-check")
+  ok("Master's line runs the script for claude", ((((pr[1] as! NSDictionary)["hooks"] as! NSArray)[0] as! NSDictionary)["command"] as! String).hasSuffix("auto-approve/hook.sh' claude"))
+  ok("Master's line has no matcher (every tool; the script skips questions)", (pr[1] as! NSDictionary)["matcher"] == nil)
   ok("everything else is untouched", (after["model"] as? String) == "opus" && (after["skipDangerousModePermissionPrompt"] as? Bool) == true
      && same((after["hooks"] as! NSDictionary)["Stop"].map { ["x": $0] as NSDictionary }, (before!["hooks"] as! NSDictionary)["Stop"].map { ["x": $0] as NSDictionary }))
   ok("a backup of the file as it was is kept", same(obj(URL(fileURLWithPath: p.claudeSettings.path + ApproveCore.backupSuffix)), before))
@@ -272,18 +272,18 @@ do {
   i.uninstall()
   ok("off gives the file back exactly as it was", same(obj(p.claudeSettings), before))
   ok("off keeps AI chat finished cards' line", (obj(p.claudeSettings)?["hooks"] as? NSDictionary)?["Stop"] != nil)
-  ok("off removes the script, the lease and PS's folder", !fm.fileExists(atPath: p.hook.path) && !fm.fileExists(atPath: p.lease.path) && !fm.fileExists(atPath: p.dir.path))
+  ok("off removes the script, the lease and Master's folder", !fm.fileExists(atPath: p.hook.path) && !fm.fileExists(atPath: p.lease.path) && !fm.fileExists(atPath: p.dir.path))
 }
 do {
   let p = tempHome(), i = ApproveInstaller(p: p)
   try! fm.createDirectory(at: p.claudeDir, withIntermediateDirectories: true)
   try! fm.createDirectory(at: p.codexDir, withIntermediateDirectories: true)
   let r = i.install()
-  ok("no settings file yet: PS makes one with only its line", r.claude == .done && (obj(p.claudeSettings)?.allKeys.count == 1))
+  ok("no settings file yet: Master makes one with only its line", r.claude == .done && (obj(p.claudeSettings)?.allKeys.count == 1))
   ok("Codex on this Mac gets its line in hooks.json", r.codex == .done && i.codexOn())
   ok("Codex's line runs the script for codex", (get(p.codexHooks) ?? "").contains("hook.sh' codex"))
   i.uninstall()
-  ok("off removes files PS made itself", !fm.fileExists(atPath: p.claudeSettings.path) && !fm.fileExists(atPath: p.codexHooks.path))
+  ok("off removes files Master made itself", !fm.fileExists(atPath: p.claudeSettings.path) && !fm.fileExists(atPath: p.codexHooks.path))
   ok("off leaves the tools' own folders", fm.fileExists(atPath: p.claudeDir.path) && fm.fileExists(atPath: p.codexDir.path))
 }
 do {
@@ -291,29 +291,29 @@ do {
   let broken = "{\n  // my comment\n  \"model\": \"opus\",\n}\n"
   put(p.claudeSettings, broken)
   let r = i.install()
-  if case .refused = r.claude { ok("a file PS cannot read is refused", true) } else { ok("a file PS cannot read is refused", false, "\(r)") }
+  if case .refused = r.claude { ok("a file Master cannot read is refused", true) } else { ok("a file Master cannot read is refused", false, "\(r)") }
   ok("and left exactly as it was, with no backup", get(p.claudeSettings) == broken && !fm.fileExists(atPath: p.claudeSettings.path + ApproveCore.backupSuffix))
   i.uninstall()
   ok("off leaves it alone too", get(p.claudeSettings) == broken)
 }
 do {
-  // Off with nothing of PS's in the file: the file is not even rewritten.
+  // Off with nothing of Master's in the file: the file is not even rewritten.
   let p = tempHome(), i = ApproveInstaller(p: p)
   put(p.claudeSettings, claudeOwn)
   i.uninstall()
-  ok("off never rewrites a file with no PS line", get(p.claudeSettings) == claudeOwn && !fm.fileExists(atPath: p.claudeSettings.path + ApproveCore.backupSuffix))
+  ok("off never rewrites a file with no Master line", get(p.claudeSettings) == claudeOwn && !fm.fileExists(atPath: p.claudeSettings.path + ApproveCore.backupSuffix))
 }
 do {
-  // Removing works on PS's line wherever it ended up, and only on PS's.
+  // Removing works on Master's line wherever it ended up, and only on Master's.
   let o: [String: Any] = ["hooks": ["PermissionRequest": [["hooks": [["type": "command", "command": "/bin/sh '/h/Library/PS/auto-approve/hook.sh' claude"], ["type": "command", "command": "/x/theirs"]]]],
                                     "Stop": [["hooks": [["type": "command", "command": "/bin/sh '/h/Library/PS/ai-done/hook.sh' claude"]]]]]]
   let out = ApproveCore.removing(o)
   let pr = ((out["hooks"] as! [String: Any])["PermissionRequest"] as! [[String: Any]])[0]["hooks"] as! [[String: Any]]
   ok("a group shared with the person's own hook keeps theirs", pr.count == 1 && (pr[0]["command"] as? String) == "/x/theirs")
-  ok("AI chat cards' Stop line is not PS Auto approve's", (out["hooks"] as! [String: Any])["Stop"] != nil)
+  ok("AI chat cards' Stop line is not Master Auto approve's", (out["hooks"] as! [String: Any])["Stop"] != nil)
 }
 
-// ---------- PS 1.65: only PS's own entry changes, every other byte stays (JSONEdit) ----------
+// ---------- Master 1.65: only Master's own entry changes, every other byte stays (JSONEdit) ----------
 /// True when `after` is `before` with exactly one stretch of text put in (nothing else moved or rewritten).
 func oneInsert(_ before: String, _ after: String) -> Bool {
   let a = Array(before.utf8), b = Array(after.utf8)
@@ -327,7 +327,7 @@ func roundTrip(_ name: String, _ text: String) {
   put(p.claudeSettings, text)
   let r = i.install()
   let mid = get(p.claudeSettings) ?? ""
-  ok("\(name): PS's line goes in", r.claude == .done && i.claudeOn(), "\(r)")
+  ok("\(name): Master's line goes in", r.claude == .done && i.claudeOn(), "\(r)")
   ok("\(name): every other byte stays (one insertion only)", oneInsert(text, mid), mid)
   i.uninstall()
   ok("\(name): off gives back the very same bytes", get(p.claudeSettings) == text, get(p.claudeSettings) ?? "nil")
@@ -344,12 +344,12 @@ do {
   roundTrip("a byte order mark and unicode", "\u{FEFF}{\"name\": \"Zo\u{00EB} \u{1F600}\", \"x\": \"\\u00e9\"}\n")
 }
 do {
-  // Taking out works wherever PS's lines are, keeps the person's own entries byte for byte.
+  // Taking out works wherever Master's lines are, keeps the person's own entries byte for byte.
   let cmd = "/bin/sh '/h/Library/PS/auto-approve/hook.sh' claude"
   let theirs = "{ \"type\":\"command\",  \"command\":\"/x/theirs\" }"
   let text = "{\n  \"hooks\": {\n    \"PermissionRequest\": [\n      { \"hooks\": [ {\"type\": \"command\", \"command\": \"\(cmd)\"}, \(theirs) ] },\n      {\"hooks\": [{\"command\": \"\(cmd)\"}]}\n    ],\n    \"PreToolUse\": [ {\"command\": \"\(cmd)\"} ],\n    \"Stop\": [1]\n  },\n  \"keep\": true\n}\n"
   let out = ApproveCore.removedText(text) ?? ""
-  ok("every PS line goes, in any event and group", !out.contains("auto-approve/hook.sh"), out)
+  ok("every Master line goes, in any event and group", !out.contains("auto-approve/hook.sh"), out)
   ok("the person's own entry is kept byte for byte", out.contains(theirs))
   ok("an event left empty goes, the others stay as written", !out.contains("PreToolUse") && out.contains("\"Stop\": [1]") && out.contains("\"keep\": true"))
   ok("the result is what the parsed edit gives", same(ApproveCore.parseObject(out).map { $0 as NSDictionary }, ApproveCore.removing(ApproveCore.parseObject(text)!) as NSDictionary))
@@ -357,7 +357,7 @@ do {
   ok("hooks left empty goes with its comma", ApproveCore.removedText(only) == "{\"a\": 1}")
 }
 do {
-  // Shapes PS does not expect: left alone (before 1.65 a non-object "hooks" was replaced, losing what was in it).
+  // Shapes Master does not expect: left alone (before 1.65 a non-object "hooks" was replaced, losing what was in it).
   for (name, text) in [("hooks is a list", "{\"hooks\": [1, 2]}"), ("a repeated key (unclear which counts)", "{\"hooks\": 5, \"hooks\": {}}"), ("PermissionRequest is an object", "{\"hooks\": {\"PermissionRequest\": {\"a\": 1}}}")] {
     let p = tempHome(), i = ApproveInstaller(p: p)
     put(p.claudeSettings, text)
@@ -377,7 +377,7 @@ do {
   ok("deep nesting is refused, never a crash", JSONEdit.parse(Array(("{\"a\":" + String(repeating: "[", count: 5000) + String(repeating: "]", count: 5000) + "}").utf8)) == nil)
 }
 
-// ---------- PS 1.65: when the line belongs in another tool's settings ----------
+// ---------- Master 1.65: when the line belongs in another tool's settings ----------
 do {
   typealias V = ApproveCore.Saved
   ok("never chosen and no mode: nothing is written at launch", !ApproveCore.hookWanted(V(), active: false))
@@ -432,7 +432,7 @@ do {
   ok("an unknown tool name argument: nothing", runHook(p, bash, tool: "other").isEmpty)
   ok("Codex: the script allows too", runHook(p, bash, tool: "codex").contains("\"allow\""))
   try! "\(Int(Date().timeIntervalSince1970) - 5)\n".write(to: p.lease, atomically: true, encoding: .utf8)
-  ok("an old lease (PS closed or crashed): the script says nothing", runHook(p, bash).isEmpty)
+  ok("an old lease (Master closed or crashed): the script says nothing", runHook(p, bash).isEmpty)
   i.setLease(false)
   ok("lease removed: nothing", runHook(p, bash).isEmpty)
   i.uninstall()
@@ -440,10 +440,10 @@ do {
 
 // ---------- splitting what Terminal and iTerm2 return ----------
 do {
-  let out = "<<PS-ab12 101 1>>\nline one\nDo you want to proceed?\n<<PS-ab12 101 2>>\n~ $ ls\n<<PS-zz99 fake>>\n"
+  let out = "<<Master-ab12 101 1>>\nline one\nDo you want to proceed?\n<<Master-ab12 101 2>>\n~ $ ls\n<<Master-zz99 fake>>\n"
   let parts = ApproveCore.split(out, nonce: "ab12")
   ok("one piece per tab, in order", parts.count == 2 && parts[0].target == "101 1" && parts[1].target == "101 2")
-  ok("a line that only looks like a marker (another nonce) stays text", parts[1].text.contains("<<PS-zz99 fake>>"))
+  ok("a line that only looks like a marker (another nonce) stays text", parts[1].text.contains("<<Master-zz99 fake>>"))
   ok("the text of a tab is kept", parts[0].text.contains("Do you want to proceed?"))
   ok("nothing back: nothing", ApproveCore.split("", nonce: "ab12").isEmpty)
 }

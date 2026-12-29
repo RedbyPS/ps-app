@@ -1,4 +1,4 @@
-// Unit tests for the G Squad message card's page code (Sources/SquadMessageCard.swift, PS 1.60): Open, Dismiss, the Reply box,
+// Unit tests for the G Squad message card's page code (Sources/SquadMessageCard.swift, Master 1.60): Open, Dismiss, the Reply box,
 // Send with a short Undo, Esc and Cancel, the typing keyboard, and a card that leaves while a Send waits. Reads the script out of
 // the Swift file and runs it against tiny fake elements: no page, no window, no Mac. Made up words only.
 // Run: node tests/squad-message-card-test.mjs
@@ -47,7 +47,7 @@ const advance = (ms) => { for (let s = 0; s < ms; s += 250) { now += 250; [...ti
 const SquadMsg = new Function("ICON", "el", "post", "answer", "remove", "layout", "setInterval", "clearInterval", "setTimeout", `${js}\nreturn SquadMsg;`)(ICON, el, post, answer, remove, layout, setIntervalF, clearIntervalF, setTimeoutF);
 
 // Built in Toast's own order (Toast.swift add): the buttons are drawn first, and only then is their row put into the card.
-// PS 1.73: the test used to put the row in first, which hid that the real card's Reply box had nowhere to go.
+// Master 1.73: the test used to put the row in first, which hid that the real card's Reply box had nowhere to go.
 function card(id = "g:11111111-2222-4333-8444-555555555555") {
   const full = el("div", "full"), mb = el("div", "acts");
   const c = { data: { id, tone: "squad" } };
@@ -72,17 +72,17 @@ ok("the script never writes HTML", !/innerHTML|outerHTML|insertAdjacentHTML/.tes
 { reset(); const { c, full, mb } = card();
   press(c, mb, "reply");
   const box = full.kids.find((k) => k.className === "sqbox");
-  ok("PS 1.73 (the developer): one click on Reply puts the box on the card, under the buttons' row", !!box && !!box.find((x) => x.tagName === "TEXTAREA") && box === c.sqBox);
+  ok("Master 1.73 (the developer): one click on Reply puts the box on the card, under the buttons' row", !!box && !!box.find((x) => x.tagName === "TEXTAREA") && box === c.sqBox);
   SquadMsg.close(c);
 }
 { reset(); const c = { data: { id: "g:x", tone: "squad" } }, mb = el("div", "acts");
   SquadMsg.buttons(c, mb);   // a row that is not on a card: Reply must never hide the buttons and show nothing
   let threw = false; try { SquadMsg.click(c, btn(mb, "reply")); } catch { threw = true; }
-  ok("PS 1.73: with nowhere to put the box, Reply leaves the buttons as they were", !threw && !c.sqOpen && mb.style.display !== "none" && !posted.length);
+  ok("Master 1.73: with nowhere to put the box, Reply leaves the buttons as they were", !threw && !c.sqOpen && mb.style.display !== "none" && !posted.length);
 }
 { reset(); const { c, full, mb } = card();
   press(c, mb, "reply");
-  ok("PS 1.73: the source keeps no box place from before the row was on the card", !/sqFull/.test(js) && /host:function\(c\)\{return c\.sqActs&&c\.sqActs\.parentNode\|\|null\}/.test(js));
+  ok("Master 1.73: the source keeps no box place from before the row was on the card", !/sqFull/.test(js) && /host:function\(c\)\{return c\.sqActs&&c\.sqActs\.parentNode\|\|null\}/.test(js));
   SquadMsg.close(c);
 }
 { reset(); const { c, full, mb } = card();

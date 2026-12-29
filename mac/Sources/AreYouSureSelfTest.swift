@@ -17,7 +17,7 @@ extension SelfTest {
     y.micNow = { mic }
     y.clock = { now }
     var p = AreYouSure.Prefs()
-    p.on = true; p.sites = ["YouTube", "Netflix"]; p.countdown = 10; p.pass = 30; p.phrase = "I am sure, I swear on PS"
+    p.on = true; p.sites = ["YouTube", "Netflix"]; p.countdown = 10; p.pass = 30; p.phrase = "I am sure, I swear on Master"
     y.setPrefsForTest(p)
     y.resetForTest()
 
@@ -71,11 +71,11 @@ extension SelfTest {
                       now += 2 * 60
                       y.checkForTest()
                       r.append(("pass-holds-then-expires", held0 && held29 && y.cardUp))
-                      // 6. The phrase: a wrong one does nothing, the right one (any case, punctuation at the end) at once.
+                      // 6. The phrase: a wrong one does nothing, the right one (any case, punctuation at the end) at once. Taken from the setting, never typed out: the app's name is in it.
                       later(0.5) {
                         y.messageForTest("sworn:I am sure")
                         let stillUp = y.cardUp
-                        y.webForTest?.evaluateJavaScript("(function(){const i=document.getElementById('phrase'); i.value='i am SURE,  i swear on ps!!'; i.dispatchEvent(new Event('input')); return 1})()") { _, _ in
+                        y.webForTest?.evaluateJavaScript("(function(){const i=document.getElementById('phrase'); i.value='\(p.phrase.lowercased().replacingOccurrences(of: ", ", with: ",  ").replacingOccurrences(of: "sure", with: "SURE"))!!'; i.dispatchEvent(new Event('input')); return 1})()") { _, _ in
                           later(0.4) {
                             r.append(("phrase-dismisses-at-once", stillUp && !y.cardUp && y.countsForTest.passes == 2))
                             // 7. A meeting in progress: no card; a meeting starting closes an open one. A call (the microphone in use) the same.

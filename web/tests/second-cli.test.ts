@@ -1,8 +1,8 @@
 // Run: node --experimental-strip-types tests/second-cli.test.ts
-// scripts/second.ts against a fake PS (a temp folder standing in for ~/Library/Application Support/PS/Second/cli)
-// and throwaway git projects: falling back when PS is away or the M1 is offline, bundles that a bare mirror can
+// scripts/second.ts against a fake Master (a temp folder standing in for ~/Library/Application Support/PS/Second/cli)
+// and throwaway git projects: falling back when Master is away or the M1 is offline, bundles that a bare mirror can
 // fetch (full, then incremental, uncommitted work included), secret files stopping the send, exit codes.
-// Nothing here touches PS, the vault, the network or the developer's real projects.
+// Nothing here touches Master, the vault, the network or the developer's real projects.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -31,8 +31,8 @@ const cli = (args: string[]) => new Promise<{ code: number; out: string }>((reso
 const state = (o: object) => writeFileSync(join(DIR, "state.json"), JSON.stringify({ ps: true, unlocked: true, role: "primary", at: Date.now(), ...o }));
 const m1 = (online: boolean, have: Record<string, string> = {}) => ({ secondary: { device: "m1", name: "Fake M1", online, lastSeen: Date.now(), have } });
 
-/** A fake PS: answers each request like the real one would, and fetches the bundle into the mirror like the M1. */
-function fakePs(final: "done" | "failed", seen: object[]) {
+/** A fake Master: answers each request like the real one would, and fetches the bundle into the mirror like the M1. */
+function fakeMaster(final: "done" | "failed", seen: object[]) {
   const t = setInterval(() => {
     for (const f of readdirSync(DIR)) {
       if (!/^req-.*\.json$/.test(f)) continue;
@@ -53,19 +53,19 @@ function fakePs(final: "done" | "failed", seen: object[]) {
   return () => clearInterval(t);
 }
 
-await ok("PS not running: exit 3 and run it locally", async () => {
+await ok("Master not running: exit 3 and run it locally", async () => {
   const r = await cli(["test", "demo", "--no-fallback"]);
-  assert.equal(r.code, 3); assert.match(r.out, /PS is not running/);
+  assert.equal(r.code, 3); assert.match(r.out, /Master is not running/);
 });
-await ok("PS locked, nothing paired, or the M1 offline: exit 3 with the reason", async () => {
-  state({ unlocked: false, ...m1(true) }); assert.match((await cli(["test", "demo", "--no-fallback"])).out, /PS is locked/);
+await ok("Master locked, nothing paired, or the M1 offline: exit 3 with the reason", async () => {
+  state({ unlocked: false, ...m1(true) }); assert.match((await cli(["test", "demo", "--no-fallback"])).out, /Master is locked/);
   state({ secondary: null }); assert.match((await cli(["test", "demo", "--no-fallback"])).out, /no second Mac is paired/);
   state(m1(false)); const r = await cli(["test", "demo", "--no-fallback"]);
   assert.equal(r.code, 3); assert.match(r.out, /Fake M1 is offline/);
 });
-await ok("an old state file (PS quit) counts as not running", async () => {
+await ok("an old state file (Master quit) counts as not running", async () => {
   writeFileSync(join(DIR, "state.json"), JSON.stringify({ ps: true, unlocked: true, role: "primary", at: Date.now() - 5 * 60_000, ...m1(true) }));
-  assert.match((await cli(["test", "demo", "--no-fallback"])).out, /PS is not running/);
+  assert.match((await cli(["test", "demo", "--no-fallback"])).out, /Master is not running/);
 });
 await ok("the fallback runs the tests here when the M1 cannot", async () => {
   state(m1(false));
@@ -76,7 +76,7 @@ await ok("the fallback runs the tests here when the M1 cannot", async () => {
 });
 await ok("online: a full bundle the mirror can fetch, the job sent, the result printed, exit 0", async () => {
   state(m1(true)); const seen: { bundles: { head: string; base?: string }[]; type: string; args: object }[] = [];
-  const stop = fakePs("done", seen);
+  const stop = fakeMaster("done", seen);
   const r = await cli(["test", "demo"]); stop();
   assert.equal(r.code, 0, r.out); assert.match(r.out, /full copy/); assert.match(r.out, /12 passed/);
   assert.equal(seen[0].type, "tests"); assert.deepEqual(seen[0].args, { preset: "auto" });
@@ -89,7 +89,7 @@ await ok("next time only what changed travels, and uncommitted work comes along 
   writeFileSync(join(repo, "a.txt"), "two\n"); git(repo, "commit", "-qam", "two");
   writeFileSync(join(repo, "a.txt"), "three, not committed\n");
   state(m1(true, { demo: had })); const seen: { bundles: { head: string; base?: string }[] }[] = [];
-  const stop = fakePs("done", seen);
+  const stop = fakeMaster("done", seen);
   const r = await cli(["test", "demo"]); stop();
   assert.equal(r.code, 0, r.out); assert.match(r.out, /changes since what it has/); assert.match(r.out, /uncommitted changes included/);
   assert.equal(seen[0].bundles[0].base, had);
@@ -103,16 +103,16 @@ await ok("next time only what changed travels, and uncommitted work comes along 
 });
 await ok("it already has this exact commit: a tiny bundle of the last commit still works", async () => {
   state(m1(true, { demo: git(repo, "rev-parse", "HEAD") })); const seen: { bundles: { base?: string }[] }[] = [];
-  const stop = fakePs("done", seen);
+  const stop = fakeMaster("done", seen);
   const r = await cli(["test", "demo"]); stop();
   assert.equal(r.code, 0, r.out); assert.equal(seen[0].bundles[0].base, git(repo, "rev-parse", "HEAD^"));
 });
 await ok("a failed job exits 1", async () => {
-  state(m1(true)); const stop = fakePs("failed", []);
+  state(m1(true)); const stop = fakeMaster("failed", []);
   const r = await cli(["test", "demo"]); stop();
   assert.equal(r.code, 1); assert.match(r.out, /failed/);
 });
-await ok("PS never answers: exit 3 after 30 s and the request is taken back", async () => {
+await ok("Master never answers: exit 3 after 30 s and the request is taken back", async () => {
   state(m1(true));
   const r = await cli(["test", "demo", "--no-fallback"]);
   assert.equal(r.code, 3); assert.match(r.out, /did not pick it up/);
@@ -131,7 +131,7 @@ await ok("bad usage exits 2", async () => {
   assert.equal((await cli(["claude", "demo"])).code, 2);
   assert.equal((await cli(["selftest", "--only", "dnd;rm"])).code, 2);
 });
-await ok("screen: asks PS to open, close or report the remote screen, and prints its answer", async () => {
+await ok("screen: asks Master to open, close or report the remote screen, and prints its answer", async () => {
   state(m1(true));
   const seen: { id: string; type: string; args: { action: string } }[] = [];
   const t = setInterval(() => {

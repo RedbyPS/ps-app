@@ -1,6 +1,6 @@
-// The sign in picture (PS 1.70, the developer 19 Nov 2026: "implement this as the login screen in the middle of the screen...
+// The sign in picture (Master 1.70, the developer 19 Nov 2026: "implement this as the login screen in the middle of the screen...
 // looking very neat, fancy animations etc."). The developer's neon night city, framed in the middle of the sign in screen: on the
-// Mac's Sign in window (PsSignIn.tsx, every screen that uses it: sign in, locked, create, setup), on PS GOS and on the
+// Mac's Sign in window (MasterSignIn.tsx, every screen that uses it: sign in, locked, create, setup), on Master GOS and on the
 // iPhone web app (Lock.tsx). Every build: the developer approved it for friends too.
 //
 // The motion, all on the GPU (transform and opacity only, nothing lays out again):

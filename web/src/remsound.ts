@@ -8,12 +8,12 @@
 //    page on the website) and plays its sound once. Its buttons only close it; Esc, Stop and 15 seconds end it.
 // The shell's answers come back as {own, error} (window.__psRemSound on a Mac, {type:"rem:sound"} on the phone).
 import { useSyncExternalStore } from "react";
-import { PS, psPost } from "./ps";
+import { MASTER_MAC, masterPost } from "./master";
 import { GOS, gosPost, onShell } from "./gos/bridge";
 import { OWN_RATE, RATE, builtInSound, checkOwnFile, cleanOwn, ownName, ownSound, wavSamples, type BuiltIn, type OwnSound } from "./core/alarmsound";
 import type { PlanItem } from "./core/remind";
 
-const WHERE: "mac" | "phone" | "web" = PS ? "mac" : GOS ? "phone" : "web";
+const WHERE: "mac" | "phone" | "web" = MASTER_MAC ? "mac" : GOS ? "phone" : "web";
 export const TEST_MS = 15_000;
 export interface RemSoundState {
   own: Record<string, OwnSound>;   // your own sound per reminder id, on this device
@@ -48,7 +48,7 @@ function start() {
   started = true;
   if (WHERE === "mac") {
     (window as Window & { __psRemSound?: (m: Record<string, unknown>) => void }).__psRemSound = (m) => { if (m && typeof m === "object") fromShell(m); };
-    psPost({ type: "rem:sound:get" });
+    masterPost({ type: "rem:sound:get" });
   } else if (WHERE === "phone") {
     onShell((m) => { if (m.type === "rem:sound") fromShell(m); });
     gosPost({ type: "rem:sound:get" });
@@ -59,7 +59,7 @@ function start() {
 export const picksNatively = () => WHERE === "mac";
 export function pickOnMac(id: string) {
   set({ note: null, busy: id });
-  psPost({ type: "rem:sound:pick", id });
+  masterPost({ type: "rem:sound:pick", id });
   window.setTimeout(() => { if (st.busy === id) set({ busy: null }); }, 120_000);
 }
 /** A file picked on the phone or in a browser: checked, read, made one channel at the one level, kept on this device. */
@@ -73,16 +73,16 @@ export async function importOwn(id: string, file: File): Promise<void> {
     const buf = await new OfflineAudioContext(1, 1, OWN_RATE).decodeAudioData(await file.arrayBuffer());
     const chans = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
     const s = ownSound(chans, buf.sampleRate);
-    if (!s) { set({ busy: null, note: { id, text: "That file has no sound in it Vogel can hear." } }); return; }
+    if (!s) { set({ busy: null, note: { id, text: "That file has no sound in it Master can hear." } }); return; }
     const own = { name: ownName(file.name), secs: s.secs };
     if (WHERE === "phone") gosPost({ type: "rem:sound:save", id, name: own.name, secs: own.secs, b64: b64(s.wav) });
     else { await webSave(id, own, s.wav); set({ own: { ...st.own, [id]: own }, busy: null }); }
   } catch {
-    set({ busy: null, note: { id, text: "Vogel could not read that file. Try an mp3, m4a or wav." } });
+    set({ busy: null, note: { id, text: "Master could not read that file. Try an mp3, m4a or wav." } });
   }
 }
 export function removeOwn(id: string) {
-  if (WHERE === "mac") psPost({ type: "rem:sound:remove", id });
+  if (WHERE === "mac") masterPost({ type: "rem:sound:remove", id });
   else if (WHERE === "phone") gosPost({ type: "rem:sound:remove", id });
   else { void webSave(id, null, null); webBufs.delete(id); }
   const own = { ...st.own }; delete own[id];
@@ -153,7 +153,7 @@ function pageStop() { try { src?.stop(); } catch { /* done */ } src = null; }
 export function testReminder(item: PlanItem) {
   stopTest(true);
   set({ testing: item });
-  if (WHERE === "mac") psPost({ type: "rem:test", item });
+  if (WHERE === "mac") masterPost({ type: "rem:test", item });
   else if (WHERE === "phone") gosPost({ type: "rem:test", item });
   else pagePlay(item);
   endT = window.setTimeout(() => stopTest(), TEST_MS);
@@ -161,7 +161,7 @@ export function testReminder(item: PlanItem) {
 export function stopTest(quiet = false) {
   window.clearTimeout(endT);
   if (!st.testing) return;
-  if (WHERE === "mac") psPost({ type: "rem:testStop" });
+  if (WHERE === "mac") masterPost({ type: "rem:testStop" });
   else if (WHERE === "phone") gosPost({ type: "rem:testStop" });
   else pageStop();
   if (!quiet) set({ testing: null }); else st = { ...st, testing: null };

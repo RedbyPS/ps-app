@@ -1,4 +1,4 @@
-// G Squad Feature requests function (PS 1.65, the Settings assistant; migration featreq_001_requests.sql). The hub project only.
+// G Squad Feature requests function (Master 1.65, the Settings assistant; migration featreq_001_requests.sql). The hub project only.
 // Its own function (not more acts in `squad` or `board`) so nothing that already runs changes. A request is what a person typed and
 // which part of Settings they were in, sealed with the squad key on their own device: this function stores the ciphertext and the
 // key's generation, never the words.

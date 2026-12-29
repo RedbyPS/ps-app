@@ -267,7 +267,7 @@ export function checkFile(name: string, size: number, head: Uint8Array): { ok: t
   if (!EXTS.includes(ext)) return { ok: false, why: `${trackName(name)}: pick an mp3, m4a, wav, aac, flac or ogg file.` };
   if (!(size > 0)) return { ok: false, why: `${trackName(name)} is empty.` };
   if (size > MAX_MB * 1024 * 1024) return { ok: false, why: `${trackName(name)} is over ${MAX_MB} MB.` };
-  if (!sniff(head)) return { ok: false, why: `${trackName(name)} does not look like a sound file Vogel can play.` };
+  if (!sniff(head)) return { ok: false, why: `${trackName(name)} does not look like a sound file Master can play.` };
   return { ok: true, ext };
 }
 const ascii = (b: Uint8Array, at: number, len: number) => String.fromCharCode(...b.subarray(at, at + len));
@@ -339,8 +339,8 @@ export const idFromDigest = (d: ArrayBuffer | Uint8Array) => Array.from(d instan
 
 // ---------- libraries to add from (V1.47, the developer: "a library of these alarms, like motivational audios ... or we add them
 // for the users so everybody can choose 'I want this and this and this', or a full library") ----------
-/** The PS starter packs: a list in the web build itself (public/alarm-packs/index.json, empty until the developer publishes
- *  some), with their files next to it, so every PS (Mac, phone, website) reads them from its own copy of the build:
+/** The Master starter packs: a list in the web build itself (public/alarm-packs/index.json, empty until the developer publishes
+ *  some), with their files next to it, so every Master (Mac, phone, website) reads them from its own copy of the build:
  *  no Supabase egress, works offline, and nobody else's recordings ship unless the developer puts them there. */
 export interface PackFile { file: string; name: string; secs: number }
 export interface Pack { id: string; name: string; note: string; files: PackFile[] }

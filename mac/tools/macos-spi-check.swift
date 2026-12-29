@@ -1,4 +1,4 @@
-// V1.47: checks that every private macOS symbol PS leans on is still there after a macOS update.
+// V1.47: checks that every private macOS symbol Master leans on is still there after a macOS update.
 // Only looks the names up (dlsym), never calls one, and reads no window, key, sound or permission.
 // Safe while the developer uses the Mac. Run: bash tools/macos-spi-check.sh
 import Foundation
@@ -25,16 +25,16 @@ for c in checks {
   if !ok { bad += 1 }
   print("\(ok ? "ok     " : "MISSING") \(c.lib).\(c.sym)  (\(c.used))")
 }
-// Secure Input: PS names the app holding it from this session key (SecureInput.swift). It is only present while
+// Secure Input: Master names the app holding it from this session key (SecureInput.swift). It is only present while
 // some app holds Secure Input, so "absent" here is normal; only a crash or an empty dictionary would be news.
 let d = CGSessionCopyCurrentDictionary() as? [String: Any]
 print("\(d == nil ? "MISSING" : "ok     ") CGSessionCopyCurrentDictionary  (Secure Input: which app holds it; key kCGSSessionSecureInputPID \(d?["kCGSSessionSecureInputPID"] == nil ? "absent right now, normal when nothing holds it" : "present"))")
 if d == nil { bad += 1 }
-// PS 1.90 follow-up (macOS 27.3 updates WebKit): ten PS web views turn their background off with the WebKit key
+// Master 1.90 follow-up (macOS 27.3 updates WebKit): ten Master web views turn their background off with the WebKit key
 // drawsBackground (setValue(false, forKey:)). If WKWebView stopped answering it, those views would stop at launch.
 // Looks the setter up only; no web view is made.
 let draws = WKWebView.instancesRespond(to: NSSelectorFromString("_setDrawsBackground:"))   // what KVC calls (no public setter, checked on 27.2.1)
 print("\(draws ? "ok     " : "MISSING") WKWebView.drawsBackground  (clear backgrounds of the island, cards and setup web views)")
 if !draws { bad += 1 }
-print(bad == 0 ? "All private macOS pieces PS uses are still there." : "\(bad) missing: see macos-27.2.1-check.md for what each one breaks.")
+print(bad == 0 ? "All private macOS pieces Master uses are still there." : "\(bad) missing: see macos-27.2.1-check.md for what each one breaks.")
 exit(bad == 0 ? 0 : 1)

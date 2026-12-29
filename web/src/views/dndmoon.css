@@ -1,4 +1,4 @@
-/* PS 1.80 the Do Not Disturb moon (views/DndMoon.tsx): a purple crescent that floats at the top right of the Tab list, just
+/* Master 1.80 the Do Not Disturb moon (views/DndMoon.tsx): a purple crescent that floats at the top right of the Tab list, just
    left of Screen time, while Do Not Disturb is on. Apple's Focus purple (#5E5CE6), drawn here. Only the moon's own box moves:
    it never changes size while floating, so nothing beside it shifts. */
 .dndm-wrap { display: contents; }

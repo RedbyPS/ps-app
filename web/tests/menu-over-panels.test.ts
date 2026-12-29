@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/menu-over-panels.test.ts
-// PS 1.83 (Jan: "I can't see anything that is in the hamburger menu because of the client emails"). The top right row
+// Master 1.83 (Jan: "I can't see anything that is in the hamburger menu because of the client emails"). The top right row
 // (.tm-tr, the menu and its pop-ups) and the side columns (.tm-side, .tm-left, .tm-right) are sibling layers in the Tab
 // list. A column comes up to 5 when it holds a panel moved in Edit mode, and the right column comes after the row in
 // the page, so at the same 5 the Client emails card was drawn over the open menu. This checks, over every style sheet,
@@ -55,8 +55,9 @@ ok("the open row wins over the Edit mode rules for the same row (more specific)"
 ok("closed, the row is at its old level, so a panel under it still works as before", () => {
   const base = rules.find(([f, sel]) => f === "views/taskmap.css" && sel === ".tm-tr");
   assert.equal(base?.[2], 5);
+  // (html[data-mm] is the new Mac design, off by default: there the row holds the open Screen time pane, src/master/mac/mac.css.)
   // The lift only ever comes with something open: no rule lifts .tm-tr over the columns without a :has().
-  for (const [, sel, z] of rules) for (const p of parts(sel)) if (/\.tm-tr(?=[^\w-]|$)/.test(p) && !/\.tm-tr[\w.-]*:has\(/.test(p) && /\.tm-tr$/.test(p)) assert.ok(z <= 5, `${sel} ${z}`);
+  for (const [, sel, z] of rules) for (const p of parts(sel)) if (!p.includes("html[data-mm]") && /\.tm-tr(?=[^\w-]|$)/.test(p) && !/\.tm-tr[\w.-]*:has\(/.test(p) && /\.tm-tr$/.test(p)) assert.ok(z <= 5, `${sel} ${z}`);
 });
 
 const DASH = new RegExp("[" + String.fromCharCode(0x2013, 0x2014) + "]");

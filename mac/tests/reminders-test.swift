@@ -88,7 +88,7 @@ ok("a readable ink from the plan is kept", RemMath.item(["id": "k", "bg": "#2812
    && RemMath.item(["id": "k", "bg": "#ffffff", "ink": "#17121a"])!.ink == "#17121a")
 ok("the default pink card keeps white words", RemMath.item(["id": "d"])!.ink == "#ffffff")
 
-// PS 1.65 Checklist reminder: a card with three choices
+// Master 1.65 Checklist reminder: a card with three choices
 let chk = RemMath.item(["id": "chk", "text": "DO YOUR CHECKLIST", "choices": ["One", "Two", "Three", "Four"], "sure": 1, "ask": "Are you sure?", "word": "yes"])!
 ok("a checklist card keeps three choices, the typed one and its question", chk.choices == ["One", "Two", "Three"] && chk.sure == 1 && chk.ask == "Are you sure?" && chk.word == "yes")
 ok("a normal reminder has no choices", RemMath.item(["id": "n"])!.choices.isEmpty && RemMath.item(["id": "n"])!.sure == -1)
@@ -97,7 +97,7 @@ ok("blank choices are left out", RemMath.item(["id": "n", "choices": ["A", "  ",
 ok("the page hears every checklist outcome, a dropped card (away) too", RemMath.chkOutcomes == ["rethink", "forgot", "sure", "esc", "away"] && !RemMath.chkOutcomes.contains("done"))
 ok("the typed yes is checked in any case", RemMath.confirms(chk, " YES ") && !RemMath.confirms(chk, "y") && !RemMath.confirms(chk, "yes please"))
 
-// PS 1.73: the nag for tasks due today and the Priority 1 alarm (web core/duealerts.ts, the numbers of tests/duealerts.test.ts)
+// Master 1.73: the nag for tasks due today and the Priority 1 alarm (web core/duealerts.ts, the numbers of tests/duealerts.test.ts)
 let nag = RemMath.item(["id": "nabcdefghijk", "task": "t1", "date": "2026-11-21", "at": "09:00", "until": "12:00", "tz": "Asia/Dubai", "snooze": 15, "open": "Open task"])!
 ok("a nag: 09:00 to 12:00 on its day only (the developer's day ends 12:00)", st(nag, tb("2026-11-21", "08:59")) == "closed" && st(nag, tb("2026-11-21", "09:00")) == "show"
    && st(nag, tb("2026-11-21", "11:59")) == "show" && st(nag, tb("2026-11-21", "12:00")) == "closed" && st(nag, tb("2026-11-22", "10:00")) == "closed")

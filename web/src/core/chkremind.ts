@@ -1,4 +1,4 @@
-// Checklist reminder (PS 1.65, request from the developer's AI, 17 Nov 2026): "If no task was ticked in that time and the
+// Checklist reminder (Master 1.65, request from the developer's AI, 17 Nov 2026): "If no task was ticked in that time and the
 // person is not in a meeting, a pop-up in the same 15 minute reminder look says DO YOUR CHECKLIST, with three choices."
 //
 // What is here (all pure: no vault, no clock of its own, no DOM; tests/chkremind.test.ts checks every rule):
@@ -98,10 +98,10 @@ export interface ChkFacts {
   /** A pop-up of this reminder is up now. */
   cardOpen: boolean;
   block: ChkBlock | null;
-  /** Another PS pop-up sits where this card would go (the website's Posture reminder): it waits, without restarting the count. */
+  /** Another Master pop-up sits where this card would go (the website's Posture reminder): it waits, without restarting the count. */
   held?: boolean;
 }
-/** The clock: when counting began. It starts when PS opens and starts again after every pop-up, answer and quiet spell. */
+/** The clock: when counting began. It starts when Master opens and starts again after every pop-up, answer and quiet spell. */
 export interface ChkClock { since: number }
 export const chkStart = (now: number): ChkClock => ({ since: now });
 

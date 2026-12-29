@@ -84,7 +84,7 @@
   animation: lk-toast .5s cubic-bezier(.34, 1.36, .5, 1) both;
 }
 .lk-toast.mac { bottom: 44px; transform: translateX(-50%); }
-.lk-toast.phone { top: calc(66px + var(--gos-inset-top, env(safe-area-inset-top, 0px))); transform: translateX(-50%); max-width: calc(100vw - 24px); }
+.lk-toast.phone { top: calc(66px + var(--sat, var(--gos-inset-top, env(safe-area-inset-top, 0px)))); transform: translateX(-50%); max-width: calc(100vw - 24px); }
 @keyframes lk-toast { from { opacity: 0; translate: 0 14px; scale: .9; } to { opacity: 1; translate: 0 0; scale: 1; } }
 .lk-toast span { overflow: hidden; text-overflow: ellipsis; }
 .lk-toast button { min-height: 36px; padding: 0 16px; border-radius: 999px; border: 0; background: var(--k-acc, #EC4E86); color: #fff; font: 700 14px/1 inherit; cursor: pointer; }

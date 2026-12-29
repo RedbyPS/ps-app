@@ -1,6 +1,6 @@
-// Audio priority (PS 1.65, feature "audio-priority", on by default, switch in Settings, Mac): the volume mixer's two
+// Audio priority (Master 1.65, feature "audio-priority", on by default, switch in Settings, Mac): the volume mixer's two
 // ordered lists, Speakers and Microphones. Whenever a device connects or goes away, at launch and after the Mac wakes,
-// PS makes the highest connected speaker the Mac's sound output (alerts too, as the sound menu does) and the highest
+// Master makes the highest connected speaker the Mac's sound output (alerts too, as the sound menu does) and the highest
 // connected microphone its input, each list on its own. The rules (the manual change rule, calls, first seen devices,
 // a device whose id changed) are the pure part in AudioPriorityCore.swift.
 //
@@ -13,7 +13,7 @@
 //
 // Saved forever on this Mac (UserDefaults "audio.priority"), by Core Audio's device UID, never by name, so a rename
 // or an update never loses the order. Moved over once from Headphones mode ("hpmode.prefs", "hpmode.mode"); the old
-// keys stay as they were, so an older PS still reads them.
+// keys stay as they were, so an older Master still reads them.
 // GOLDEN RULE: 1Password and Signal are dropped at the first read (by name and id), never listed, saved or switched to.
 // A self test copy runs on a fake Mac (FakeAP) and never reads or changes the real output or microphone.
 import AppKit
@@ -37,7 +37,7 @@ protocol APBackend: AnyObject {
 
 final class AudioPriority {
   static let shared = AudioPriority()
-  private let q = DispatchQueue(label: "PS audio priority", qos: .userInitiated)
+  private let q = DispatchQueue(label: "Master audio priority", qos: .userInitiated)
   private var backend: APBackend?
   private var testDir: String?
   private var lists = APLists()
@@ -113,7 +113,7 @@ final class AudioPriority {
     let old = testDir.map { try? Data(contentsOf: URL(fileURLWithPath: $0).appendingPathComponent("hpmode.json")) } ?? d.data(forKey: "hpmode.prefs")
     let mode = testDir == nil ? d.string(forKey: "hpmode.mode") : nil
     lists = APCore.migrate(old.flatMap { try? JSONDecoder().decode(HPPrefs.self, from: $0) }, mode: mode)
-    if old != nil { psLog("PS audio priority: moved over the Headphones mode lists") }
+    if old != nil { masterLog("Master audio priority: moved over the Headphones mode lists") }
   }
   private func save() {
     guard let data = try? JSONEncoder().encode(lists) else { return }
@@ -131,7 +131,7 @@ final class AudioPriority {
     let was = on
     refreshOn()
     if on == was { return }
-    psLog("PS audio priority: \(on ? "on" : "off")")
+    masterLog("Master audio priority: \(on ? "on" : "off")")
     if on { holds = [:]; schedule(.launch, after: 0.3) } else { for s in APSide.allCases { gen[s, default: 0] += 1 }; waiting = [] }
     push()
   }
@@ -180,7 +180,7 @@ final class AudioPriority {
         let moment = t - lastChangeAt <= systemWindow || newly[side]?[cur] != nil
         switch APCore.who(newDefault: cur, expected: expected[side], devicesChanged: moment, previousGone: prevGone, now: t) {
         case .ps: expected[side] = nil
-        case .person: holds[side] = APHold(uid: cur, at: t); psLog("PS audio priority: \(side.rawValue) picked by hand, left alone")
+        case .person: holds[side] = APHold(uid: cur, at: t); masterLog("Master audio priority: \(side.rawValue) picked by hand, left alone")
         case .system: break
         }
         lastDefault[side] = cur
@@ -193,7 +193,7 @@ final class AudioPriority {
                             why: sideWhy, inCall: inCall, now: t)
       switch d {
       case .wait:
-        if !waiting.contains(side) { psLog("PS audio priority: \(side.rawValue) waits for the call to end") }
+        if !waiting.contains(side) { masterLog("Master audio priority: \(side.rawValue) waits for the call to end") }
         waiting.insert(side)
       case .stay: waiting.remove(side)
       case .set(let u):
@@ -222,14 +222,14 @@ final class AudioPriority {
       guard g == gen[side] else { return }
       if took && b.defaultUID(side) == uid {
         if lastDefault[side] != uid { lastDefault[side] = uid }
-        psLog("PS audio priority: \(side.rawValue) set" + (attempt > 0 ? " (macOS took it on try \(attempt + 1))" : ""))
+        masterLog("Master audio priority: \(side.rawValue) set" + (attempt > 0 ? " (macOS took it on try \(attempt + 1))" : ""))
         push()
         return
       }
       if attempt + 1 < max(verifyDelays.count, 1), b.devices(side).contains(where: { $0.uid == uid && $0.alive }) {
         try1(side, uid, attempt: attempt + 1, gen: g); return
       }
-      psLog("PS audio priority: macOS kept the \(side.rawValue) where they were after \(attempt + 1) tries")
+      masterLog("Master audio priority: macOS kept the \(side.rawValue) where they were after \(attempt + 1) tries")
       push()
     }
   }
@@ -261,12 +261,12 @@ final class AudioPriority {
         lists[s] = next; save()
         holds[s] = nil                             // a new order is the person asking: it applies now, even in a call
         orderSides.insert(s)
-        psLog("PS audio priority: new \(s.rawValue) order")
+        masterLog("Master audio priority: new \(s.rawValue) order")
         schedule(.devices, after: 0.05)
       case "forget":
         guard let u = m["uid"] as? String, APCore.okUID(u) else { return }
         let next = APCore.forget(lists[s], u, connected: lastAlive[s] ?? [])
-        if next != lists[s] { lists[s] = next; save(); psLog("PS audio priority: forgot a \(s.rawValue) device") }
+        if next != lists[s] { lists[s] = next; save(); masterLog("Master audio priority: forgot a \(s.rawValue) device") }
         push()
       case "use":                                  // a click on a connected device: use it now, and the order leaves it be
         guard let u = m["uid"] as? String, lastAlive[s]?.contains(u) == true, lists[s].contains(where: { $0.uid == u }) else { return }
@@ -299,7 +299,7 @@ final class AudioPriority {
 // ---------- the real Mac: Core Audio ----------
 final class CoreAudioAP: APBackend {
   private static let sys = AudioObjectID(kAudioObjectSystemObject)
-  private let lq = DispatchQueue(label: "PS audio priority listen")
+  private let lq = DispatchQueue(label: "Master audio priority listen")
   private var f: ((APEvent) -> Void)?
   private var watched: Set<AudioObjectID> = []      // the listen queue only
   private var micWatched = AudioObjectID(kAudioObjectUnknown)

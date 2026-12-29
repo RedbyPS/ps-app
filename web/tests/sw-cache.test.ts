@@ -1,4 +1,4 @@
-// PS 1.74 check: the service worker's cache bump keeps the app files an offline start needs.
+// Master 1.74 check: the service worker's cache bump keeps the app files an offline start needs.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";

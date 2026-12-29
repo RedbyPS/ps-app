@@ -1,5 +1,5 @@
 // The update card in the Tab list itself (V1.40, the developer: "whenever there's an update, make sure it comes up in the
-// PS Tab overlay, like saying hey, update available, here's all the changes, update now, and do an animation
+// Master Tab overlay, like saying hey, update available, here's all the changes, update now, and do an animation
 // when it updates ... I want it to be in your face"). The gear menu row stays; this is the same update, shown
 // on the list as soon as the developer holds Tab (views/UpdateFace.tsx). Pure, so tests/updateface.test.ts runs it.
 //

@@ -1,4 +1,4 @@
-// G Squad emoji (PS 1.63, feature "gsquad-signal"): a small built in set with names, so the picker needs no package and no
+// G Squad emoji (Master 1.63, feature "gsquad-signal"): a small built in set with names, so the picker needs no package and no
 // network. Plain data and two pure functions (search by name, keep the recent ones); views/GSquadPickers.tsx draws it.
 // Each entry is "emoji name words, more words": the first words are the name, the rest are what people type to find it.
 export interface EmojiGroup { id: string; label: string; icon: string; list: string[] }

@@ -179,7 +179,7 @@ ok("Reset to default: every panel back on the main page, no pages of panels, lis
 });
 
 ok("the vault keeps it: settings.looksSaved merged per device kind, Edit mode sounds saved", () => {
-  const ps = readFileSync(new URL("../src/ps.ts", import.meta.url), "utf8");
+  const ps = readFileSync(new URL("../src/master.ts", import.meta.url), "utf8");
   assert.match(ps, /o\.looksSaved = mergeLooksKinds\(settingsData\(vaultStore\.get\(\)\)\.looksSaved, cleanLooksStore\(p\.looksSaved, cleanLookData\)\)/);
   assert.match(ps, /if \(typeof p\.editSounds === "boolean"\) o\.editSounds = p\.editSounds;/);
   const em = readFileSync(new URL("../src/views/EditMode.tsx", import.meta.url), "utf8");

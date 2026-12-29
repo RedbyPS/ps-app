@@ -1,10 +1,10 @@
-// pstool: the release side of PS's updater (Sources/Updater*.swift). Runs on the developer's Mac only.
+// pstool: the release side of Master's updater (Sources/Updater*.swift). Runs on the developer's Mac only.
 //   pstool keygen <key file>                 a new Ed25519 key (32 raw bytes, 0600); prints the public key
 //   pstool pub <key file>                    prints the public key (base64) of a key file
 //   pstool sign <key file> <payload> <out>   writes the signed manifest: {"signed": b64(payload), "sig": b64(sig)}
 //   pstool verify <pub b64> <manifest>       checks a signed manifest (exit 0 when good)
 //   pstool sha256 <file>                     hex SHA-256 of a file
-//   pstool notify <name>                     posts a distributed notification (build.sh asks PS to install)
+//   pstool notify <name>                     posts a distributed notification (build.sh asks Master to install)
 // The private key never leaves signing/ (gitignored, next to the signing keychain).
 import CryptoKit
 import Foundation
@@ -29,7 +29,7 @@ case "pub":
   print(loadKey(args[2]).publicKey.rawRepresentation.base64EncodedString())
 case "sign":
   guard args.count == 5, let payload = FileManager.default.contents(atPath: args[3]) else { die("usage: pstool sign <key> <payload> <out>") }
-  // The payload must be a JSON object; PS reads exactly these bytes after checking the signature.
+  // The payload must be a JSON object; Master reads exactly these bytes after checking the signature.
   guard (try? JSONSerialization.jsonObject(with: payload)) is [String: Any] else { die("payload is not a JSON object") }
   let sig = try! loadKey(args[2]).signature(for: payload)
   let out = try! JSONSerialization.data(withJSONObject: ["signed": payload.base64EncodedString(), "sig": sig.base64EncodedString(), "key": "ps-update-1"], options: [.sortedKeys])

@@ -1,5 +1,5 @@
 #!/bin/bash
-# The PS self test, the one way to run it (ps-notes skill, "Testing"): builds the test copy (never installed),
+# The Master self test, the one way to run it (ps-notes skill, "Testing"): builds the test copy (never installed),
 # runs it with PS_SELFTEST=<out dir> and fictional data, ONE test copy at a time (the test copy takes
 # /tmp/ps-selftest.lock itself; this waits while another one runs), zero network, every window off screen.
 # Exits 0 only when it is clean: the run reached DONE, every SCREEN CHECK and NETWORK CHECK says ok (the
@@ -24,7 +24,7 @@ if [ "${SKIP_BUILD:-}" != 1 ]; then
 fi
 EXE="$APP/Contents/MacOS/PS"
 [ -x "$EXE" ] || { echo "SELFTEST.SH: no test copy at $APP"; exit 2; }
-case "$APP" in /Applications/*) echo "SELFTEST.SH: never the installed PS"; exit 2;; esac
+case "$APP" in /Applications/*) echo "SELFTEST.SH: never the installed Master"; exit 2;; esac
 
 LOG="$OUT/selftest.log"
 waited=0; limit="${PS_SELFTEST_WAIT:-1800}"; maxrun="${PS_SELFTEST_TIMEOUT:-1800}"
@@ -44,7 +44,7 @@ while :; do
   wait "$pid"; code=$?
   if [ "$code" = 3 ] && grep -q "another test copy is running" "$LOG"; then
     [ "$waited" -ge "$limit" ] && { echo "SELFTEST.SH: another test copy kept the lock for ${limit} s"; exit 3; }
-    [ "$waited" = 0 ] && echo "SELFTEST.SH: another PS test copy is running, waiting"
+    [ "$waited" = 0 ] && echo "SELFTEST.SH: another Master test copy is running, waiting"
     sleep 10; waited=$((waited + 10)); continue
   fi
   break

@@ -45,7 +45,7 @@ export function onSquadTabs(l: () => void) { subs.add(l); return () => { subs.de
 export const TAB_ORDER = { chat: 10, tasks: 20, fitness: 30, leaderboard: 40, screen: 50, members: 60 } as const;
 
 // Layers: things a G Squad part shows over the Tab list on its own, outside the pop-up (eg the monthly money
-// question, squad/board.ts). They render wherever the G Squad button is (PS on a Mac, every account).
+// question, squad/board.ts). They render wherever the G Squad button is (Master on a Mac, every account).
 const layers = new Map<string, ComponentType>();
 let layerList: ComponentType[] = [];
 export function registerSquadLayer(id: string, L: ComponentType) {

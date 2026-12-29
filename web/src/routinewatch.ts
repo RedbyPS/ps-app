@@ -110,7 +110,7 @@ export function routineNoticeCards(post: (m: object) => void, device: "mac" | "p
   if (tutor) {
     const id = `rt:label:${shortHash(tutor.key)}`;
     markRoutine(s.userId, device, id);
-    post({ type: "meetCard", card: { id, title: "Name a Preply lesson", sub: "Open your Vogel list to choose a lesson type.", tone: "info", life: 10,
+    post({ type: "meetCard", card: { id, title: "Name a Preply lesson", sub: "Open your Master list to choose a lesson type.", tone: "info", life: 10,
       discreetText: "A routine needs a name", quiet } });
     if (device === "mac" && !quiet) {
       post({ type: "sfx", name: "meet-booked", vol: volume / 100, card: true });

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Unit tests for SafePeek's rules (Sources/SafePeekCore.swift) and the per account rules (Sources/BuildRules.swift,
 # V1.58): Tab over 1Password and Signal for everyone except the developer, never for the developer, and the island the same way.
-# PS 1.71: and per BUILD (Sources/Profile.swift Profile.allows): the G Squad build on for every account, the developer's own build
+# Master 1.71: and per BUILD (Sources/Profile.swift Profile.allows): the G Squad build on for every account, the developer's own build
 # off for every account, for Tab, other hold keys, Secure Input, Esc, combos, the list staying up and the island.
 # No window opens, no hotkey is registered, no key is sent. Safe while someone uses the Mac.
 set -euo pipefail
@@ -16,7 +16,7 @@ swiftc -Onone -target arm64-apple-macos13 "$HERE/Sources/SafePeekCore.swift" "$H
   "$HERE/Sources/Protected.swift" "$OUT/main.swift" -o "$OUT/safepeek-test"
 cd "$HERE" && "$OUT/safepeek-test" "$P" "$L"
 rm -rf "$OUT"
-# PS 1.71: the app asks the build's answer (BuildRules.now) at every place the two rules are used.
+# Master 1.71: the app asks the build's answer (BuildRules.now) at every place the two rules are used.
 S="$HERE/Sources"
 need() { grep -qF "$2" "$S/$1" && echo "wired:$1:$3=ok" || { echo "wired:$1:$3=FAIL"; exit 1; }; }
 need SafePeek.swift 'tabOverProtected: BuildRules.now.tabOverProtected,' inputs

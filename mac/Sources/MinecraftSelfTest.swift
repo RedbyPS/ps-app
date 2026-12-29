@@ -145,7 +145,7 @@ extension SelfTest {
                 r.append(("settings-closed-and-close-button", s2.contains("\"settings\":false") && s2.contains("\"close\":true")))
               }
               snap(a.overlay, "\(dir)/mc-panel.png") {
-                // Latin Georgian typed in: the page reads it as Georgian (the word lists ship inside PS).
+                // Latin Georgian typed in: the page reads it as Georgian (the word lists ship inside Master).
                 let set = "(function(){var t=document.querySelector('.mcw-in textarea');var s=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;s.call(t,'madloba, rom airchiet Magti\\n100 tsuti - 4 lari');t.dispatchEvent(new Event('input',{bubbles:true}));return 'ok'})()"
                 js(set) { _ in
                   wait({ false }, 3) { _ in

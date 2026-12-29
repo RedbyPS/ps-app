@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/squadp1board.test.ts
-// Squad Priority 1 board (PS 1.68, core/squadp1board.ts): how each P1 ended (hit or miss) from the shared copies, that an ending is
+// Squad Priority 1 board (Master 1.68, core/squadp1board.ts): how each P1 ended (hit or miss) from the shared copies, that an ending is
 // final, that a vanished P1 is never counted, the hit rate window and its words, the streak, the ranking, the colours of the time
 // left (red only in the last 2 hours), the panel's rows setting, and the tablayout setting it is saved in. Made up ids only.
 import assert from "node:assert/strict";
@@ -52,7 +52,7 @@ ok("an ending is final, a vanished open P1 is dropped and never counted, a reope
   assert.equal(Object.keys(j.log.e).length, 0);
 });
 
-ok("the hit rate counts the last 30 days, or from when this PS started, and says which", () => {
+ok("the hit rate counts the last 30 days, or from when this Master started, and says which", () => {
   const log: B.P1Log = { since: iso(NOW - 60 * D), e: {} };
   const add = (id: string, o: "hit" | "miss", at: number) => { log.e[`${id}@x`] = { m: A, id, s: iso(at - H), o, at }; };
   for (let i = 0; i < 23; i++) add(`h${i}`, "hit", NOW - (i + 1) * H);
@@ -63,7 +63,7 @@ ok("the hit rate counts the last 30 days, or from when this PS started, and says
   assert.equal(B.rateTip({ me: false, name: "Kit Doe", stats: s }, NOW, "UTC"), "92%: Kit finished 23 of 25 Priority 1 tasks inside 24 hours, last 30 days.");
   const young: B.P1Log = { since: iso(NOW - 2 * D), e: { "a@x": { m: A, id: "a", s: iso(NOW - 5 * H), o: "hit", at: NOW - H } } };
   const y = B.p1Stats(young, A, NOW, "UTC");
-  assert.equal(B.rateTip({ me: true, name: "Me", stats: y }, NOW, "UTC"), "100%: You finished 1 of 1 Priority 1 task inside 24 hours, since 16 Nov (when this Vogel started counting).");
+  assert.equal(B.rateTip({ me: true, name: "Me", stats: y }, NOW, "UTC"), "100%: You finished 1 of 1 Priority 1 task inside 24 hours, since 16 Nov (when this Master started counting).");
   const none = B.p1Stats(young, Bm, NOW, "UTC");
   assert.equal(none.rate, null);
   assert.match(B.rateTip({ me: false, name: "Sam", stats: none }, NOW, "UTC"), /^No hit rate yet: Sam has no Priority 1 task/);
@@ -135,7 +135,7 @@ ok("the log read back is checked, and kept under its cap", () => {
   assert.equal(Object.keys(B.observeP1(null, many, NOW).log.e).length, B.LOG_MAX);
 });
 
-ok("PS 1.72 (Jan): the panel opens The G Squad from its heading and from a double click on a person", () => {
+ok("Master 1.72 (Jan): the panel opens The G Squad from its heading and from a double click on a person", () => {
   const v = src("views/SquadP1Panel.tsx");
   assert.match(v, /export const OPEN_SQUAD = "Open The G Squad";/);
   const open = v.slice(v.indexOf("function OpenSquad()"), v.indexOf("const Flame"));

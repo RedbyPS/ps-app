@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/islandtaskonly.test.ts
-// PS 1.74 (the developer, 22 Nov 2026: "I should ONLY be able to see the task at hand on the dynamic island"): the closed island
+// Master 1.74 (the developer, 22 Nov 2026: "I should ONLY be able to see the task at hand on the dynamic island"): the closed island
 // shows only the task, everything else on hover (core/island.ts TASK_ONLY_FEATURE; the Mac draws it, ps-mac IslandCloseCore.swift).
 // This checks the state the page sends, the feature entry, its Settings switch, its intro and the words. No vault, no network.
 import assert from "node:assert/strict";
@@ -55,7 +55,7 @@ ok("an island intro, once, only on a Mac with the feature on", () => {
   const d = F.INTROS.find((x: { id: string }) => x.id === "island-task-only-174");
   assert.ok(d);
   assert.equal(d.show, "Ok"); assert.equal(d.choice, true);
-  assert.match(read("../src/views/FeatureIntro.tsx"), /"island-task-only-174": async \(_can, s\) => \(PS && feature\(TASK_ONLY_FEATURE\) && s\.status === "unlocked" && s\.role === "owner"/);
+  assert.match(read("../src/views/FeatureIntro.tsx"), /"island-task-only-174": async \(_can, s\) => \(MASTER_MAC && feature\(TASK_ONLY_FEATURE\) && s\.status === "unlocked" && s\.role === "owner"/);
 });
 ok("no em or en dashes in its words", () => {
   const e = X.SETTINGS.find((x: { id: string }) => x.id === "island-task-only");

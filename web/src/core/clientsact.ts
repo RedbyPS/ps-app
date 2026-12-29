@@ -1,4 +1,4 @@
-// The Clients workspace's saves (PS 1.73). Every one goes through the same sealed records as the rest of the vault
+// The Clients workspace's saves (Master 1.73). Every one goes through the same sealed records as the rest of the vault
 // (core/vault.ts put: AES-GCM, owner private records with the vault key): clients (ClientRec), projects (Project, kept owner
 // private with clientWs until 'Share with client' exists, so a client never sees a project made here), the checklist and notes
 // (ProjectPrivate), tasks (ordinary Todo records, so they land in the normal to-do list), templates (kind "ptpl").
@@ -7,7 +7,7 @@ import type { ChecklistItem, ClientRec, Doc, Project, Stage, Todo } from "./mode
 import { uid } from "./model";
 import { NEEDS_SYNC, doc, docs, put, remove, vaultStore } from "./vault";
 import { addClient, addProject, addTodo, deleteTodo, privOf, setLevelTag, setTodoDone, tabListsNow, toggleTodo, updateClient, updatePrivate, updateProject, updateTodo } from "./actions";
-import { addStage, cleanTpl, fromTemplate, moveStage, removeStage, setDone, templateOf, type ProjectTpl } from "./clientwork";
+import { addStage, cleanTpl, fromTemplate, moveStage, pipelineAfter, removeStage, setDone, templateOf, type ProjectTpl } from "./clientwork";
 import { addCrmActivity, crmProjectDocs, removeCrmActivity, removeCrmDoc } from "./crmstore";
 import type { CrmActivity } from "./crmdata";
 import { addDraftReminder } from "./nlremind";
@@ -16,17 +16,17 @@ import { OpLane, clientBridgeOps, cleanClientSettings, cleanTaskPatch, clientPro
 
 const key = () => uid().replace(/-/g, "").slice(0, 12);
 
-// PS 1.74 (core/clientsop.ts): on the Mac's Tab list (no keys there) every save below becomes one op that the main window
+// Master 1.74 (core/clientsop.ts): on the Mac's Tab list (no keys there) every save below becomes one op that the main window
 // runs on its newest copy (runClientsOp). Everywhere else (the main window, the website, the phone) the relay is not set and
 // the saves run here as before.
 let relay: ((op: ClientsOp) => void) | null = null;
-/** ps.ts, the Tab list only: where Clients saves go. */
+/** master.ts, the Tab list only: where Clients saves go. */
 export function setClientsRelay(f: ((op: ClientsOp) => void) | null) { relay = f; }
 const sent = (op: ClientsOp) => { relay!(op); return Promise.resolve(); };
 
 // ---------- clients ----------
 
-/** + on the tabs: a new client (its own workspace and key) with an empty First project (PS 1.77: no starter stages). Returns
+/** + on the tabs: a new client (its own workspace and key) with an empty First project (Master 1.77: no starter stages). Returns
  *  the client id. */
 export async function newClient(name: string, order: number, today: string, id?: string): Promise<string> {
   if (relay) {
@@ -53,17 +53,17 @@ export async function orderClients(ids: string[]): Promise<void> {
 }
 /** Remove a tab: the client is archived (kept in the vault with its projects and tasks, as the vault's Clients page does). */
 export const removeClient = (id: string) => relay ? sent({ op: "removeClient", id }) : updateClient(id, { archived: true });
-/** PS 1.77: the x on a tab and Archive in its right click menu: the tab hides, the client and everything of it stay. */
+/** Master 1.77: the x on a tab and Archive in its right click menu: the tab hides, the client and everything of it stay. */
 export const archiveClient = (id: string) => relay ? sent({ op: "removeClient", id }) : updateClient(id, { archived: true });
-/** PS 1.77: Bring back (the archived clients list, and Undo after Archive): the tab shows again. */
+/** Master 1.77: Bring back (the archived clients list, and Undo after Archive): the tab shows again. */
 export const unarchiveClient = (id: string) => relay ? sent({ op: "unarchiveClient", id }) : updateClient(id, { archived: false });
-/** PS 1.77, Settings in a tab's right click menu: the few fields the client record has that Clients shows. */
+/** Master 1.77, Settings in a tab's right click menu: the few fields the client record has that Clients shows. */
 export const setClientSettings = (id: string, patch: ClientSettings) => {
   const p = cleanClientSettings(patch);
   return relay ? sent({ op: "clientSettings", id, patch: p }) : updateClient(id, p);
 };
 /**
- * PS 1.77, Delete in a tab's right click menu (asked first, and the screen waits out its Undo before calling this): the
+ * Master 1.77, Delete in a tab's right click menu (asked first, and the screen waits out its Undo before calling this): the
  * client record, its projects and their steps and notes. Tasks it put in the developer's list stay there (they are his tasks; they
  * just lose the client tag). The client's workspace and key are left as they are.
  */
@@ -82,7 +82,7 @@ export async function deleteClient(id: string): Promise<void> {
 
 // ---------- projects ----------
 
-/** A new project for the client's workspace: owner private until it is shared. PS 1.77 (the developer, 23 Nov 2026): it starts
+/** A new project for the client's workspace: owner private until it is shared. Master 1.77 (the developer, 23 Nov 2026): it starts
  *  EMPTY, no Kickoff, Build, Launch; fully his from the start. A template still brings its own stages. */
 export function newProject(ws: string, title: string, today: string, stages?: Stage[], id?: string): Promise<string> {
   if (relay && !stages) { const nid = id ?? uid(); relay({ op: "newProject", id: nid, ws, title, today }); return Promise.resolve(nid); }
@@ -100,7 +100,13 @@ export const setNowLine = (id: string, nowLine: string) => relay ? sent({ op: "n
 const stageKey = (id: string, i: number) => { const k = doc<Project>(id)?.data.stages?.[i]?.key; return k ? { key: k } : {}; };
 // Break-it 1.74 round 3: "the first k stages done" names its last stage by key too, so an out of date copy ticks the right ones.
 export const stageDone = (id: string, k: number, today: string) => relay ? sent({ op: "stageDone", id, k, today, ...(k > 0 ? stageKey(id, k - 1) : {}) })
-  : updateProject(id, (p) => { const r = setDone(p.stages, k, today); return { ...p, stages: r.stages, current: r.current }; });
+  : markDone(id, k, today);
+/** The last one done: the project goes live, with the same line in its history as on its own page. */
+async function markDone(id: string, k: number, today: string) {
+  let all = false;
+  await updateProject(id, (p) => { const r = setDone(p.stages, k, today); all = r.stages.length > 0 && r.current === r.stages.length; return { ...p, stages: r.stages, current: r.current, pipeline: pipelineAfter(p, r.stages.length, r.current) }; });
+  if (all) await updatePrivate(id, {}, "All stages done");
+}
 export const stageAdd = (id: string, name: string, today: string) => relay ? sent({ op: "stageAdd", id, name, today })
   : updateProject(id, (p) => ({ ...p, stages: addStage(p.stages, name, today, key) }));
 export const stageEdit = (id: string, i: number, patch: Partial<Pick<Stage, "name" | "start" | "due">>) => relay ? sent({ op: "stageEdit", id, i, patch, ...stageKey(id, i) })
@@ -146,16 +152,16 @@ export type TaskInput = ClientTaskInput & { ai?: boolean };
 async function priorityPatch(priority: number | null | undefined, type: Todo["type"], id?: string): Promise<Partial<Todo>> {
   if (priority === undefined) return {};
   if (priority === 1) return { p1: true, unranked: false, prioGroup: null };
-  // PS 1.92: a repeating client task takes any priority number, as a one-off does (1.91 took Priority 2 only, and dropped 3 and on).
+  // Master 1.92: a repeating client task takes any priority number, as a one-off does (1.91 took Priority 2 only, and dropped 3 and on).
   if (priority === null) return { p1: false, unranked: type !== "daily", prioGroup: null };
   const ranked = tabListsNow().ranked.map((d) => ({ id: d.id, ...d.data }));
   const place = id ? levelMove(ranked, id, priority) : placeInLevel(ranked, priority);
-  // PS 1.92 r2: already showing that number. A repeat needs a level tag to keep it (a one-off of one level may have none), so an
+  // Master 1.92 r2: already showing that number. A repeat needs a level tag to keep it (a one-off of one level may have none), so an
   // untagged one gets a tag of its own, in place.
   if (!place) {
     const own = id ? doc<Todo>(id) : undefined;
     if (!(type === "daily" && own && !levelTag(own.data))) return {};
-    // PS 1.92 r3: and exactly in place. With an order shared by a neighbour the new tag alone could swap them (core/prio.ts keepPlace),
+    // Master 1.92 r3: and exactly in place. With an order shared by a neighbour the new tag alone could swap them (core/prio.ts keepPlace),
     // so it takes an order strictly between the levels around it. Only this record is ever written: when its neighbours on both sides
     // share its order there is no such order, and it is saved as 1.91 saved it (closeout: no number, so Every day; renumbering the
     // others moved waiting tasks and could half save).
@@ -211,7 +217,7 @@ export function editClientTodo(id: string, patch: ClientTaskPatch, onlyIf?: Clie
       patch = save;
     }
     const { priority: asked, ...fields } = patch;
-    // PS 1.92 r2: a one-off made repeating keeps the number it shows when none is sent (the CRM editor sends only changed fields, the
+    // Master 1.92 r2: a one-off made repeating keeps the number it shows when none is sent (the CRM editor sends only changed fields, the
     // API may send only the type): a one-off of one level shows its number with no tag, and a repeat with no tag has none.
     const priority = asked === undefined && fields.type === "daily" && before.data.type !== "daily" ? taskPriority(before, tabListsNow().ranked) ?? undefined : asked;
     const normalized = fields.est === undefined ? fields : { ...fields, estBy: fields.est === null ? "off" as const : null };
@@ -256,7 +262,7 @@ export const removeTemplate = (id: string) => relay ? sent({ op: "removeTemplate
 
 // ---------- ops from the Tab list (the main window runs them, one at a time, on the newest copy) ----------
 
-/** ps.ts, the main window: one op from the Tab list (already checked by cleanClientsOp). */
+/** master.ts, the main window: one op from the Tab list (already checked by cleanClientsOp). */
 export function runClientsOp(o: ClientsOp): Promise<unknown> {
   return clientBridgeOps.run(async () => {
     if (relay) return;   // never on the Tab list itself

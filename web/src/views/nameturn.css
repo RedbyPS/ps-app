@@ -1,0 +1,38 @@
+/* The bird turns into the M (views/NameTurn.tsx): 2.5 seconds, once, transform and opacity only. The rules without an animation are the last
+   picture, so a press (.over) or a page that does not animate shows the M and the words. */
+.nm { display: grid; justify-items: center; gap: calc(10px * var(--k-dn, 1)); padding: calc(2px * var(--k-dn, 1)) 0 calc(4px * var(--k-dn, 1)); text-align: center; }
+.nm-pic { position: relative; width: 72px; height: 72px; perspective: 420px; }
+.nm-pic img { position: absolute; inset: 0; width: 72px; height: 72px; border-radius: 17px; backface-visibility: hidden; user-select: none; -webkit-user-select: none; }
+.nm-was { opacity: 0; animation: nm-was 1.3s linear both; }
+.nm-is { animation: nm-is 1.05s 1.18s linear both; }
+.nm-ring { position: absolute; inset: 0; border-radius: 17px; box-shadow: 0 0 0 2px var(--k-acc-t, #FF9CC0); opacity: 0; animation: nm-ring .9s 1.45s cubic-bezier(.2, .7, .3, 1) both; }
+.nm-to { display: none; }
+.nm-say { margin: 0; font-size: calc(19px * var(--k-fs, 1)); line-height: 1.25; font-weight: 800; letter-spacing: -.01em; color: var(--k-fg, #FFFFFF); animation: nm-say .5s 1.65s cubic-bezier(.2, .9, .3, 1) both; }
+/* Comes up, one look round, a small breath in, then it turns away on its edge. */
+@keyframes nm-was {
+  0% { opacity: 0; transform: translate3d(0, 8px, 0) scale(.8); animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
+  28% { opacity: 1; transform: none; }
+  48% { opacity: 1; transform: rotate(-5deg); animation-timing-function: ease-in-out; }
+  68% { opacity: 1; transform: rotate(3deg) scale(.95); animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  99.9% { opacity: 1; transform: rotateY(90deg) scale(1.04); }
+  100% { opacity: 0; transform: rotateY(90deg) scale(1.04); }
+}
+@keyframes nm-is {
+  0% { opacity: 0; transform: rotateY(-90deg) scale(1.04); }
+  11% { opacity: 0; transform: rotateY(-90deg) scale(1.04); }
+  11.1% { opacity: 1; transform: rotateY(-90deg) scale(1.04); animation-timing-function: cubic-bezier(.15, .7, .3, 1); }
+  52% { opacity: 1; transform: rotateY(12deg) scale(1.1); animation-timing-function: ease-in-out; }
+  78% { opacity: 1; transform: rotateY(-4deg) scale(.985); animation-timing-function: ease-in-out; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes nm-ring { 0% { opacity: 0; transform: scale(1); } 12% { opacity: .75; } 100% { opacity: 0; transform: scale(1.55); } }
+@keyframes nm-say { from { opacity: 0; transform: translate3d(0, 8px, 0); } }
+.nm.over *, .nm.over .nm-say { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .nm *, .nm .nm-say { animation: none; }
+  .nm-pic { display: flex; align-items: center; justify-content: center; gap: 14px; width: auto; height: 60px; }
+  .nm-pic img { position: static; width: 60px; height: 60px; border-radius: 14px; }
+  .nm-was { opacity: 1; }
+  .nm-ring { display: none; }
+  .nm-to { display: block; color: color-mix(in srgb, var(--k-fg, #FFFFFF) 60%, transparent); }
+}

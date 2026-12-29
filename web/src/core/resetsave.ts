@@ -1,4 +1,4 @@
-// PS 1.74: how a Reset saves its plan, and how its Undo takes it back (core/actions.ts resetTodos; tested in
+// Master 1.74: how a Reset saves its plan, and how its Undo takes it back (core/actions.ts resetTodos; tested in
 // tests/reset-keep.test.ts). Reset works out every task first (core/resetplan.ts), then saves them one by one with waits in
 // between. A mini task ticked, added or renamed in those waits used to be saved over on the same device, where no sync merge
 // sees it, a task deleted meanwhile came back, and Undo put back the whole copy of every task from before the Reset.

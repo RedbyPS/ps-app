@@ -1,10 +1,10 @@
 // Tab list, bottom left, between Timelines and Numerology: the Map pill. One click grows a window
 // out of it with the series map from the website (To-do > Map, views/SeriesMap.tsx): the same
 // calendar of the year, month and week, the same notes, month titles and goals timeline. This
-// window has no vault keys, so notes and titles go through PS to the main window, which saves them.
+// window has no vault keys, so notes and titles go through Master to the main window, which saves them.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { PS, psPost } from "../ps";
+import { MASTER_MAC, masterPost } from "../master";
 import { sfx } from "../ui/sfx";
 import { Icon } from "../ui/kit";
 import { morph, reduced } from "./DimensionX";
@@ -45,12 +45,12 @@ export function SeriesPill({ docked, saves }: { docked?: boolean; saves: MapSave
 
   useLayoutEffect(() => {
     if (phase === "open") {
-      // PS: pin the list and give it the keyboard (for notes; never over 1Password or Signal, PS
+      // Master: pin the list and give it the keyboard (for notes; never over 1Password or Signal, Master
       // decides) and send the first Esc here, the same way Dimension X and Numerology do.
-      if (PS) psPost({ type: "dimx", open: true });
+      if (MASTER_MAC) masterPost({ type: "dimx", open: true });
       void morph(win.current, anchor.current?.isConnected ? anchor.current : btn.current, dim.current, "in", { body: ".sp-content", tint: ".sp-tint" });
     } else if (phase === "closing") {
-      if (PS) psPost({ type: "dimx", open: false });
+      if (MASTER_MAC) masterPost({ type: "dimx", open: false });
       const a = document.activeElement as HTMLElement | null;
       if (a && win.current?.contains(a)) a.blur();   // a note being typed saves on blur
       void morph(win.current, anchor.current?.isConnected ? anchor.current : btn.current, dim.current, "out", { body: ".sp-content", tint: ".sp-tint" }).then(() => {
@@ -59,9 +59,9 @@ export function SeriesPill({ docked, saves }: { docked?: boolean; saves: MapSave
       });
     }
   }, [phase]);
-  useEffect(() => () => { if (phaseRef.current !== "closed" && PS) psPost({ type: "dimx", open: false }); }, []);
+  useEffect(() => () => { if (phaseRef.current !== "closed" && MASTER_MAC) masterPost({ type: "dimx", open: false }); }, []);
 
-  // Esc: the search first, then an open note, then the map; the Tab list stays. PS sends its Esc as __psDimxClose.
+  // Esc: the search first, then an open note, then the map; the Tab list stays. Master sends its Esc as __psDimxClose.
   useEffect(() => {
     if (phase !== "open") return;
     const escape = () => { (esc.current ?? closeRef.current)(); return true; };

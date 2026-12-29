@@ -7,7 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The day countdown's plan on the phone (DayPlan.kt, PS 1.70). Fictional times only. */
+/** The day countdown's plan on the phone (DayPlan.kt, Master 1.70). Fictional times only. */
 class DayPlanTest {
     private val end = java.time.Instant.parse("2026-11-19T08:00:00Z").toEpochMilli()
     private val key = "2026-11-19T08:00:00.000Z"

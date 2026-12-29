@@ -1,4 +1,4 @@
-// PS 1.73: the Annoying reminder for tasks due today, and the Priority 1 alarm (the developer, 21 Nov 2026). Pure: no vault, no clock, no
+// Master 1.73: the Annoying reminder for tasks due today, and the Priority 1 alarm (the developer, 21 Nov 2026). Pure: no vault, no clock, no
 // storage, so tests/duealerts.test.ts checks every rule.
 //
 // The developer: "if you have a priority one task that is one hour away from expiring, I want it to ring your phone ... say the task name
@@ -19,7 +19,7 @@
 //  - the ids are worked out from the task and its due moment (autoId), so every device makes the same one, and the answers
 //    are kept in the reminders record's `auto` (core/remind.ts applyAct), so Done or I acknowledge on one device stops all.
 //  - the clock: a Priority 1 task's 24 hours start when it became Priority 1. Shared with a squad that is Todo.p1At (G Squad
-//    rules, untouched). For everyone else PS 1.73 keeps its own start, Todo.p1Since (p1OwnStamps), which never leaves the vault.
+//    rules, untouched). For everyone else Master 1.73 keeps its own start, Todo.p1Since (p1OwnStamps), which never leaves the vault.
 // Nothing here reads or sends anything about 1Password or Signal.
 import { wall, zonedToTs } from "./tz.ts";
 import { P1_WINDOW_MS, cleanStart } from "./squadp1.ts";
@@ -52,14 +52,14 @@ export interface DueCtx {
   dayEndAfter: (t: number) => number | null;
   /** The last day end at or before a moment (core/daycount.ts prevEnd). Without it a day is taken as 24 hours. */
   dayEndAtOrBefore?: (t: number) => number | null;
-  /** PS 1.83: the Tab list's zone (core/overdue.ts overdueZone), where a repeating Priority 1 task's day starts. Without it, `tz`. */
+  /** Master 1.83: the Tab list's zone (core/overdue.ts overdueZone), where a repeating Priority 1 task's day starts. Without it, `tz`. */
   listTz?: string;
-  /** PS 1.90 (p1TimingOf): "24h" = a Priority 1 task is due only when its own 24 hours run out; "dayend" or unset = as before
+  /** Master 1.90 (p1TimingOf): "24h" = a Priority 1 task is due only when its own 24 hours run out; "dayend" or unset = as before
    *  (its 24 hours, the next day end or its date, the soonest). */
   p1Timing?: P1Timing;
 }
 
-// ---------- PS 1.90: when the Priority 1 alarm rings (the developer, 14 Dec 2026) ----------
+// ---------- Master 1.90: when the Priority 1 alarm rings (the developer, 14 Dec 2026) ----------
 // The developer set four Priority 1 tasks before sleep and woke to four "due today" nags as well as their alarms. He expects one alert
 // per Priority 1 task, about 50 minutes before its own 24 hours run out. So:
 //  - "24h": a Priority 1 task is due only at the end of its own 24 hours (squad clock p1At, else its own p1Since; a repeating
@@ -127,7 +127,7 @@ export function dueTasks(todos: { id: string; data: DueTodo }[], ctx: DueCtx, ex
     if (isP1(t)) {
       const s = p1Start(t, ctx.now);
       const clock = s ? Date.parse(s) + P1_WINDOW_MS : null;
-      // PS 1.90 "24h": only its own 24 hours, and only while they last (a missed one, or one with no clock yet, has nothing due;
+      // Master 1.90 "24h": only its own 24 hours, and only while they last (a missed one, or one with no clock yet, has nothing due;
       // the stamp gives it a clock at the next change, core/duealerts.ts p1OwnStamps).
       if (ctx.p1Timing === "24h") {
         if (clock !== null && clock > ctx.now) add({ id, title, kind: "p1", dueAt: clock, start: Date.parse(s!) });
@@ -140,12 +140,12 @@ export function dueTasks(todos: { id: string; data: DueTodo }[], ctx: DueCtx, ex
       if (Number.isFinite(at)) add({ id, title, kind: "p1", dueAt: at, ...(s ? { start: Date.parse(s) } : {}) });
       continue;
     }
-    // PS 1.83 (core/repeatp1.ts, feature "repeat-p1"): a repeating Priority 1 task is due like a one-off P1, its 24 hours counted from
+    // Master 1.83 (core/repeatp1.ts, feature "repeat-p1"): a repeating Priority 1 task is due like a one-off P1, its 24 hours counted from
     // 00:00 on its day (worked out, never saved). Before its day, or a client's repeat: nothing here, as before.
     if (t.type === "daily" && t.p1 === true) {
       const s = repeatP1Start(t as Parameters<typeof repeatP1Start>[0], ctx.listTz ?? ctx.tz, ctx.now);
       if (s !== null && ctx.p1Timing === "24h") {
-        if (s + P1_WINDOW_MS > ctx.now) add({ id, title, kind: "p1", dueAt: s + P1_WINDOW_MS, start: s });   // PS 1.90: as a one-off P1 above
+        if (s + P1_WINDOW_MS > ctx.now) add({ id, title, kind: "p1", dueAt: s + P1_WINDOW_MS, start: s });   // Master 1.90: as a one-off P1 above
       } else if (s !== null) {
         const at = [s + P1_WINDOW_MS, ctx.dayEndAfter(ctx.now), dated].filter((x): x is number => x !== null && x > ctx.now).reduce((a, b) => Math.min(a, b), Infinity);
         if (Number.isFinite(at)) add({ id, title, kind: "p1", dueAt: at, start: s });
@@ -222,7 +222,7 @@ export function patchDue(rec: RemindRec, red: boolean, change: { nag?: Partial<R
 export interface DueOpts {
   /** Tasks that already carry a reminder of their own (Settings, On your tasks): no second nag for them. */
   ownTaskReminders?: ReadonlySet<string>;
-  /** PS 1.90: the Priority 1 alarm's lead in minutes (p1LeadOf). Unset: the 1.73 lead (DueCfg.lead). */
+  /** Master 1.90: the Priority 1 alarm's lead in minutes (p1LeadOf). Unset: the 1.73 lead (DueCfg.lead). */
   lead?: number;
 }
 const stateOf = (rec: RemindRec | null, id: string): RemState | undefined => rec?.auto?.[id];
@@ -239,7 +239,7 @@ export function dueNagItems(tasks: DueTask[], rec: RemindRec | null, red: boolea
   // Today's first (soonest first), then the overdue ones (the most recent first), so old ones never crowd out today's.
   const order = [...tasks.filter((t) => !late(t)), ...tasks.filter(late).sort((a, b) => b.dueAt - a.dueAt)];
   const next = ctx.dayEndAfter(ctx.now);
-  // PS 1.90 (the developer, 14 Dec 2026): a Priority 1 task has one automatic alert, its Priority 1 alarm. While that alarm is on, no
+  // Master 1.90 (the developer, 14 Dec 2026): a Priority 1 task has one automatic alert, its Priority 1 alarm. While that alarm is on, no
   // 3 hour window and no snooze repeats for it (in either timing). With the alarm switched off it keeps the nag as before, so
   // it is never left with no alert at all. A reminder someone put on the task themselves (Settings, On your tasks) is untouched.
   const p1Alarm = cfg.p1.on;
@@ -317,9 +317,9 @@ export function autoTask(items: PlanItem[], id: string): string | null {
 /** What to write on your tasks so every one off Priority 1 has its own start time (p1Since) and no other task does. It is the
  *  squad's clock when there is one (p1At), else now; a P1 that was done and opened again starts afresh; a task that left
  *  Priority 1 (or became a repeating one) loses it. Cleared tasks are left alone (nothing to write for them). */
-/** PS 1.75 (core/scheduled.ts): `waits` says a task is scheduled for a later day; it has no clock until that day (an old stamp is
+/** Master 1.75 (core/scheduled.ts): `waits` says a task is scheduled for a later day; it has no clock until that day (an old stamp is
  *  taken off). `landStart` is when the person's current day started: a task that waited (added before it) and is new in
- *  Priority 1 today with `due` on `landDay` starts its 24 hours then, the moment it landed, even if PS was closed over the day end. */
+ *  Priority 1 today with `due` on `landDay` starts its 24 hours then, the moment it landed, even if Master was closed over the day end. */
 export type P1StampOpts = { waits?: (t: DueTodo) => boolean; landStart?: number; landDay?: string };
 /** Break-it 1.75: `updatedAt` and `pending` are the doc's (core/model.ts Doc). A task changed after it landed (made P1 at 15:00, or
  *  an edit not synced yet) starts from now: only a task left as it was since before its day started counts from the day start. */

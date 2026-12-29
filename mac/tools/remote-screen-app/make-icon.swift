@@ -1,4 +1,4 @@
-// Draws the Remote Screen app's icon (icon/remote-screen-1024.png): PS's pink, a screen with a pointer, drawn with plain
+// Draws the Remote Screen app's icon (icon/remote-screen-1024.png): Master's pink, a screen with a pointer, drawn with plain
 // shapes (no symbol font). Run once when it should change:  swift tools/remote-screen-app/make-icon.swift icon/remote-screen-1024.png
 // Nothing is shown on screen: it draws into an image in memory and writes the PNG.
 import AppKit

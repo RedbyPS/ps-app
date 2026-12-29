@@ -66,7 +66,7 @@ class GymClockTest {
     }
 
     // The developer, 2 Nov 2026: 1) the 07:44 ring stops by itself after 10 minutes and leaves a missed notification,
-    // Acknowledge stops it at any time; 2) it rings through PS Do Not Disturb; 3) Later: 5 minutes, then again.
+    // Acknowledge stops it at any time; 2) it rings through Master Do Not Disturb; 3) Later: 5 minutes, then again.
     private val r0 = GymRing(day, gym, hm(7, 44))
 
     @Test fun theRingStopsByItselfAfterTenMinutesAsMissed() {
@@ -115,8 +115,8 @@ class GymClockTest {
         assertEquals(RingNow.MISSED, GymClock.ringNow(s, plan(), hm(7, 56), emptySet()))
     }
 
-    @Test fun theRingRingsThroughPsDoNotDisturb() {
-        // PS DND lives in Notifier.kt (Dnd). The ring and its notices never ask it: it is an alarm. The code
+    @Test fun theRingRingsThroughMasterDoNotDisturb() {
+        // Master DND lives in Notifier.kt (Dnd). The ring and its notices never ask it: it is an alarm. The code
         // (comments out) of Gym.kt must not mention Dnd, and the ring plays on the alarm stream.
         val src = java.io.File("src/main/java/com/cincee/ps/gos/Gym.kt").readText()
         val code = src.replace(Regex("""/\*[\s\S]*?\*/"""), "").replace(Regex("""//.*"""), "")
@@ -215,7 +215,7 @@ class GymClockTest {
         assertEquals(p, GymClock.from(GymClock.toJson(p)))
     }
 
-    // ---------- PS 1.73: the Priority 1 alarm (web core/duealerts.ts): one button, the task's name and time left ----------
+    // ---------- Master 1.73: the Priority 1 alarm (web core/duealerts.ts): one button, the task's name and time left ----------
     @Test fun thePriorityOneAlarmHasOneButtonAndRingsLikeTheOthers() {
         val words = "1 hour left: " + "Send the invoice to the client before the call ".repeat(3).trim()
         val p1 = JSONObject().put("id", "pabcdefghijk").put("day", day).put("at", t("19:30")).put("title", "Priority 1").put("text", words)
@@ -379,7 +379,7 @@ class GymClockTest {
         assertEquals(fired, GymClock.forgetMoved(plan(), plan(), fired))       // same time: nothing forgotten
         assertEquals(fired, GymClock.forgetMoved(null, nightPlan(), fired))    // no older plan: nothing to compare
     }
-    /** PS 1.72: a gym reminder never saved now reaches the phone as an empty, switched off plan (web core/gym.ts).
+    /** Master 1.72: a gym reminder never saved now reaches the phone as an empty, switched off plan (web core/gym.ts).
      *  It replaces the old 08:00 one: nothing rings at 07:44 any more, and a 07:44 ring already going stops. */
     @Test fun aSwitchedOffPlanStopsTheMorningRing() {
         val off = GymClock.from(JSONObject().put("on", false).put("time", "08:00").put("items", JSONArray()))

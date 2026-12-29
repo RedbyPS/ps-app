@@ -4,7 +4,7 @@
 //   node tools/bundle-features.mjs <web dir> <out file>
 //
 // Writes { flavour: null, core: null, layer: null, profile: null, features: [...] }: core's shared feature list only,
-// exactly what the page gets in such a build (web vite.config.ts psBuild), and NO profile, because a build
+// exactly what the page gets in such a build (web vite.config.ts masterBuild), and NO profile, because a build
 // made the old way is one app for everyone. Sources/Features.swift reads "features", so Features.on knows every id and
 // core's defaults from the first launch; friends' features stay off until the page has said who is signed in (then the
 // page's stored answer decides, also on the next launch). Without this file the app had no registry at all.

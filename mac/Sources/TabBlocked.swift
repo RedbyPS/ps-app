@@ -1,5 +1,5 @@
-// The Tab blocked alert (PS 1.70; the rules and the words are in TabBlockedCore.swift). The developer holds Tab, the list cannot
-// open because macOS hides his keys from PS, and the island pops out a card that says which app took the Tab key and
+// The Tab blocked alert (Master 1.70; the rules and the words are in TabBlockedCore.swift). The developer holds Tab, the list cannot
+// open because macOS hides his keys from Master, and the island pops out a card that says which app took the Tab key and
 // how to fix it. Every build (Settings, Keyboard and Tab: "Tell me when Tab is blocked", on unless switched off).
 //
 // Seeing a hold when macOS hides the keys (researched 19 Nov 2026):
@@ -11,15 +11,15 @@
 //    TabBlockedCore.holdFor calls sawHold(signal: "hotkey").
 //  - The key-state fallback is only for permission problems while Secure Input is off. If the named front app holds
 //    Secure Input and the hotkey cannot arm, the card explains the problem without looking at any key state.
-//  - Each signal says in the log the first time it sees Tab while PS is blind, so the developer's first real case shows which
+//  - Each signal says in the log the first time it sees Tab while Master is blind, so the developer's first real case shows which
 //    ones work on his Mac (no self test can hold a real key).
 //
-// The card: PS's own panel, out of the Dynamic Island when it is there for cards (IslandColumn, it slides from behind
-// the island while the island swells), else in the middle of the screen with the pointer. It never activates PS and
+// The card: Master's own panel, out of the Dynamic Island when it is there for cards (IslandColumn, it slides from behind
+// the island while the island swells), else in the middle of the screen with the pointer. It never activates Master and
 // never takes the keyboard. Esc closes it: through the keyboard tap when it hears keys, or a Carbon Esc hotkey of its
 // own while it is up (the tap is deaf exactly when this card shows). Gone at once when 1Password or Signal comes to the
 // front, the list opens, or Sleep mode or Sentry mode comes up. When the cause goes away it says "Tab works again".
-// PS never quits, clicks or reads the other app: it only asks macOS which process holds Secure Input and that app's
+// Master never quits, clicks or reads the other app: it only asks macOS which process holds Secure Input and that app's
 // name and icon, and for 1Password or Signal not even that (SecureInputWatch.holders drops the name at the first read).
 import AppKit
 import Carbon.HIToolbox
@@ -37,7 +37,7 @@ final class TabBlockedModel: ObservableObject {
   enum Phase: Equatable { case blocked, fixed, restored }
   @Published var phase = Phase.blocked
   @Published var visible = false
-  @Published var text = TabBlockedCore.text(.secureInput, holder: .unknown, appName: "Vogel", pane: "Accessibility")
+  @Published var text = TabBlockedCore.text(.secureInput, holder: .unknown, appName: "Master", pane: "Accessibility")
   @Published var holder: TabBlockedHolder? = nil
   @Published var cause = TabBlockedCause.secureInput
   @Published var icon: NSImage?
@@ -48,8 +48,8 @@ final class TabBlockedModel: ObservableObject {
   @Published var glow = false
   var act: (String, SafePeekCore.FrontApp?) -> Void = { _, _ in }
   @Published var target: SafePeekCore.FrontApp?
-  /// PS 1.90: the restored card's words (phase .restored).
-  @Published var restored = TabBlockedCore.restoredText(app: "this app", appName: "Vogel")
+  /// Master 1.90: the restored card's words (phase .restored).
+  @Published var restored = TabBlockedCore.restoredText(app: "this app", appName: "Master")
 }
 
 private let tbPink = Color(red: 0.93, green: 0.31, blue: 0.53)
@@ -235,7 +235,7 @@ struct TabBlockedView: View {
     }
   }
 
-  /// PS 1.90: Hold Tab restored by itself in an app approved before. Green, the app's icon with a check, two choices.
+  /// Master 1.90: Hold Tab restored by itself in an app approved before. Green, the app's icon with a check, two choices.
   private var restored: some View {
     card(TabBlockedView.width, tint: tbGreen) {
       VStack(alignment: .leading, spacing: 14) {
@@ -325,7 +325,7 @@ final class TabBlocked {
   private var upTarget: SafePeekCore.FrontApp?
   private var upFailure: SafePeekCore.FrontConsent?
   private var passiveAlert: (target: SafePeekCore.FrontApp, failure: SafePeekCore.FrontConsent)?
-  /// PS 1.90: the approved app the restored card is up for (nil: not up).
+  /// Master 1.90: the approved app the restored card is up for (nil: not up).
   private var restoredUp: SafePeekCore.FrontApp?
   /// Every show and hide takes a new number: a late timer or cross fade from an older one does nothing.
   private var gen = 0
@@ -362,7 +362,7 @@ final class TabBlocked {
   func setOn(_ v: Bool) {
     guard v != on || UserDefaults.standard.object(forKey: TabBlocked.defaultsKey) == nil else { return }
     UserDefaults.standard.set(v, forKey: TabBlocked.defaultsKey)
-    psLog("PS tab blocked: Tell me when Tab is blocked is \(v ? "On" : "Off")")
+    masterLog("Master tab blocked: Tell me when Tab is blocked is \(v ? "On" : "Off")")
     if !v { hide() }
     SafePeek.shared.refresh()
     evaluate()
@@ -387,7 +387,7 @@ final class TabBlocked {
     evaluate()
   }
 
-  // MARK: what PS knows
+  // MARK: what Master knows
 
   private func facts() -> TabBlockedFacts {
     let w = TabWatch.shared
@@ -420,7 +420,7 @@ final class TabBlocked {
       return
     }
     if let bound = upTarget, bound != target || f.holderIsMe { hide(); return }
-    // PS 1.90: Hold Tab restored by itself in an app approved before. The card stays only while that same process is
+    // Master 1.90: Hold Tab restored by itself in an app approved before. The card stays only while that same process is
     // still the approved target with the hold armed; it comes once per episode and replaces this app's own card.
     if let r = restoredUp {
       if r != target || f.holderIsMe || !peek.restoredStillValid(r) { hide() }
@@ -452,7 +452,7 @@ final class TabBlocked {
     case .secureInput: fixedNow = !f.secureOn || (cause == nil && f.holderIsMe)
     }
     if fixedNow {
-      psLog("PS tab blocked: \(up.rawValue) is gone, Tab works again")
+      masterLog("Master tab blocked: \(up.rawValue) is gone, Tab works again")
       showFixed()
     } else if up == .secureInput, let c = cause, c == .secureInput {
       // Another app holds it now: the card follows (a new name, never a protected one).
@@ -506,7 +506,7 @@ final class TabBlocked {
     let down = CGEventSource.keyState(.hidSystemState, key: CGKeyCode(OpenKeysCore.TAB))
     if down && !keyStateSaw {
       keyStateSaw = true
-      psLog("PS tab blocked: macOS's key state shows Tab down while PS is blind (this signal works here)")
+      masterLog("Master tab blocked: macOS's key state shows Tab down while Master is blind (this signal works here)")
     }
     if clock.step(down: down, now: CACurrentMediaTime()) {
       DispatchQueue.main.async { [weak self] in
@@ -528,7 +528,7 @@ final class TabBlocked {
     if signal == "key state" && !TabBlockedCore.pollForHold(f) { return }
     if signal == "hotkey" && !hotkeySaw {
       hotkeySaw = true
-      psLog("PS tab blocked: the Tab hotkey sees Tab while PS is blind (this signal works here)")
+      masterLog("Master tab blocked: the Tab hotkey sees Tab while Master is blind (this signal works here)")
     }
     let h: (holder: TabBlockedHolder?, icon: NSImage?) = f.secureOn ? currentHolder() : (nil, nil)
     let failure = target.flatMap { SafePeek.shared.frontFailure(for: $0) }
@@ -549,7 +549,7 @@ final class TabBlocked {
     let now = Date().timeIntervalSince1970
     guard TabBlockedCore.allow(key: key, now: now, memo: memo, up: false) else { return false }
     memo = TabBlockedCore.shown(memo, now: now)
-    if let signal { psLog(TabBlockedCore.logShow(cause, holder: h.holder, signal: signal)) }
+    if let signal { masterLog(TabBlockedCore.logShow(cause, holder: h.holder, signal: signal)) }
     show(cause, h, target: target, failure: failure)
     return true
   }
@@ -562,7 +562,7 @@ final class TabBlocked {
     case TabBlockedAction.settings.rawValue:
       guard model.text.button == .settings, target == upTarget else { return }
       if let target, target != SafePeek.shared.frontTarget { hide(); return }
-      psLog("PS tab blocked: Open Settings")
+      masterLog("Master tab blocked: Open Settings")
       if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(u) }
       close()
     case TabRestoredAction.give.rawValue:
@@ -572,7 +572,7 @@ final class TabBlocked {
       hide()
     case TabRestoredAction.keep.rawValue:
       guard model.phase == .restored, let r = restoredUp, target == r else { return }
-      psLog("PS tab blocked: Keep Tab with PS")
+      masterLog("Master tab blocked: Keep Tab with Master")
       hide()
     case TabBlockedAction.useTab.rawValue:
       guard upCause == .secureInput, model.text.button == .useTab, let target, target == upTarget else { return }
@@ -590,7 +590,7 @@ final class TabBlocked {
   private func close() {
     if model.phase == .blocked && upCause != nil {
       memo = TabBlockedCore.closed(memo, key: upKey, now: Date().timeIntervalSince1970)
-      psLog("PS tab blocked: closed")
+      masterLog("Master tab blocked: closed")
     }
     hide()
   }
@@ -648,7 +648,7 @@ final class TabBlocked {
       model.stepsIn = 0; model.glow = false
     }
     fill(cause, h, target: target, failure: failure)
-    Popup.shared.hide(giveBack: false)   // the "PS app is active" card would say the same thing behind it
+    Popup.shared.hide(giveBack: false)   // the "Master app is active" card would say the same thing behind it
     panel.orderFrontRegardless()
     TabBlocked.markUp(true)
     armEsc(true)
@@ -666,7 +666,7 @@ final class TabBlocked {
     pressKey()
   }
 
-  /// PS 1.90: "PS restored Hold Tab in {app}". Never takes the keyboard or activates PS (the panel cannot become key).
+  /// Master 1.90: "Master restored Hold Tab in {app}". Never takes the keyboard or activates Master (the panel cannot become key).
   @discardableResult
   private func showRestored(_ r: SafePeekCore.FrontApp) -> Bool {
     setUpPanel()
@@ -692,7 +692,7 @@ final class TabBlocked {
     guard panel.isVisible else { hide(); return false }
     TabBlocked.markUp(true)
     armEsc(true)
-    psLog("PS tab blocked: Hold Tab restored by itself in an app approved before, showing the card once")
+    masterLog("Master tab blocked: Hold Tab restored by itself in an app approved before, showing the card once")
     withAnimation(.spring(response: 0.48, dampingFraction: 0.74)) { model.visible = true }
     for i in 1...max(1, model.restored.steps.count) {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.18 + Double(i) * 0.08) { [weak self] in

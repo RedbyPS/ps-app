@@ -1,8 +1,8 @@
-// Packs what a personal PS Supabase project needs (supabase/ps-core.json) into a folder the Mac app carries:
-// ps-mac build.sh runs `node scripts/ps-kit.mjs <PS.app>/Contents/Resources/project-kit`. PS's setup
+// Packs what a personal Master Supabase project needs (supabase/ps-core.json) into a folder the Mac app carries:
+// ps-mac build.sh runs `node scripts/ps-kit.mjs <PS.app>/Contents/Resources/project-kit`. Master's setup
 // (ps-mac Sources/ProjectSetup.swift) reads kit.json from there, applies the migrations in order and
 // deploys the functions on a project someone linked themselves. Only files inside the signed app are used.
-// kit.json lists every file with its SHA-256, and "kit" is one fingerprint of them all (PS compares it to
+// kit.json lists every file with its SHA-256, and "kit" is one fingerprint of them all (Master compares it to
 // the one it last applied, to know when an update brought something new).
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

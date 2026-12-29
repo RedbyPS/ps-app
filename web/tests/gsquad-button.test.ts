@@ -19,7 +19,7 @@ const sheets = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
 });
 const rules = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").split("}").map((b) => { const i = b.lastIndexOf("{"); return i < 0 ? null : { sel: b.slice(0, i).replace(/^[\s\S]*\{/, "").trim(), body: b.slice(i + 1) }; })
   .filter((r): r is { sel: string; body: string } => !!r && !!r.sel);
-// PS 1.70: the four are rows of the top right menu now (views/TopMenu.tsx); their real buttons sit hidden inside it.
+// Master 1.70: the four are rows of the top right menu now (views/TopMenu.tsx); their real buttons sit hidden inside it.
 const row = map.slice(map.indexOf("const rest = ("), map.indexOf("return isPhoneBuild() ? rest : <Slot id=\"menu\"><TopMenu>{rest}</TopMenu></Slot>;"));
 
 ok("the cause: no stylesheet places a top bar button by hand with its own right offset", () => {
@@ -32,7 +32,7 @@ ok("the cause: no stylesheet places a top bar button by hand with its own right 
   assert.deepEqual(bad, []);
 });
 
-ok("PS 1.70: the padlock, Second Computer and the moon are each one row of the top right menu; PS 1.72: The G Squad is its own button beside it", () => {
+ok("Master 1.70: the padlock, Second Computer and the moon are each one row of the top right menu; Master 1.72: The G Squad is its own button beside it", () => {
   assert.ok(row.length > 100, "the menu's block is in TaskMap.tsx");
   for (const c of ["SecurityButton", "SecondButton", "DndButton"]) assert.equal((row.match(new RegExp(`<${c}\\b`, "g")) ?? []).length, 1, c);
   assert.equal((row.match(/<GSquadButton\b/g) ?? []).length, 0, "The G Squad is not in the menu (Jan, 21 Nov 2026)");
@@ -63,10 +63,10 @@ ok("G Squad has no placement of its own left in its stylesheet", () => {
   assert.ok(wrap && /position:\s*relative/.test(wrap.body), "the wrap stays the anchor for its tooltip");
 });
 
-ok("every account in PS gets the button: gated only on PS and the floating list, never on the developer or a setting", () => {
+ok("every account in Master gets the button: gated only on Master and the floating list, never on the developer or a setting", () => {
   const line = map.split("\n").find((l) => l.includes("<GSquadButton")) ?? "";
   // V1.44: also on the website's To-do page in web form (views/WebTodo.tsx), where the engine runs in the page itself.
-  assert.match(line, /\{\(\(PS && !docked\) \|\| web\) && <Slot id="gsquad"><GSquadButton \/><\/Slot>\}/);
+  assert.match(line, /\{\(\(MASTER_MAC && !docked\) \|\| web\) && <Slot id="gsquad"><GSquadButton \/><\/Slot>\}/);
   assert.doesNotMatch(line, /\bred\b|st\.|settings/);
   const body = gs.slice(gs.indexOf("export function GSquadButton()"), gs.indexOf("\nfunction SquadLayers"));
   assert.ok(body.length > 100, "found the component");
@@ -78,12 +78,12 @@ ok("not in yet: the button says Joining The G Squad (hover card, screen reader) 
   const body = gs.slice(gs.indexOf("export function GSquadButton()"), gs.indexOf("\nfunction SquadLayers"));
   assert.match(body, /: `The G Squad\. \$\{outLine\}`\}/, "aria-label");
   assert.match(body, /data-tip-line=\{v\.in \? workingLine\(n\) : outLine\}/, "hover card line");
-  assert.doesNotMatch(body, /"You left The G Squad"/, "PS 1.68: nobody leaves");
+  assert.doesNotMatch(body, /"You left The G Squad"/, "Master 1.68: nobody leaves");
   assert.match(body, /\{!v\.in && <i className="gs-plus" aria-hidden="true" \/>\}/, "the plus");
   assert.ok(rules(gsCss).some((r) => r.sel === ".gs-plus"), "the plus is styled");
 });
 
-ok("while the list is kept over other apps, a click on the row (G Squad too) reaches PS (hit rects)", () => {
+ok("while the list is kept over other apps, a click on the row (G Squad too) reaches Master (hit rects)", () => {
   const sel = /const sel = ("[^"]*")/.exec(map)?.[1] ?? "";
   for (const c of [".tm-tr2", ".gs-btn", ".sc-btn", ".sec-btn", ".dnd-btn"]) assert.ok(sel.includes(c), `${c} in ${sel}`);
 });

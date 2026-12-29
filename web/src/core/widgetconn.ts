@@ -1,14 +1,14 @@
-// The Claude widget connector (PS 1.91, local build only, not released): the ONE tool schema and the rules both ways in use.
+// The Claude widget connector (Master 1.91, local build only, not released): the ONE tool schema and the rules both ways in use.
 //
 // Why: Claude's Home Screen widgets (iPhone, iPad, Android; beta on Pro, Max and Ultra) read one connected app per widget, and a
 // connected app is a remote MCP server that Anthropic's cloud calls over public HTTPS on port 443 (support.claude.com
-// 11175166, read 17 Dec 2026: v191/widgets-research.md). PS's task API listens on 127.0.0.1 only, so a widget can never reach it.
+// 11175166, read 17 Dec 2026: v191/widgets-research.md). Master's task API listens on 127.0.0.1 only, so a widget can never reach it.
 //
 // The two ways in, sharing this file:
 //  - "relay" (for the phone widget): Claude's MCP client -> the relay Worker (workers/widget-relay, NOT deployed) -> the Mac's
 //    own outbound WebSocket (ps-mac WidgetConn.swift) -> the main page (src/widgetconn.ts) -> handleWidget below.
 //    The relay passes calls on and keeps nothing; it hands the Mac only the SHA-256 of the connector key, never the key.
-//  - "local" (Claude Desktop and Claude Code on this Mac): tools/ps-widget-mcp.mjs (stdio) -> a private Unix socket in PS's
+//  - "local" (Claude Desktop and Claude Code on this Mac): tools/ps-widget-mcp.mjs (stdio) -> a private Unix socket in Master's
 //    Application Support folder (0600, this user only) -> WidgetConn.swift -> the main page -> handleWidget.
 //    The task API's 127.0.0.1:47836 listener and its key are not used, read or changed by either way.
 //
@@ -21,7 +21,7 @@
 //    a task not on a chosen list is "not found" (never says whether it exists).
 //  - Add to AI Inbox needs a request_id: the same id again answers the first task (no second add); the same id with
 //    another title is refused.
-//  - A key is bound to the PS account it was made in and to its way in. Signed out, locked, another account open, PS
+//  - A key is bound to the Master account it was made in and to its way in. Signed out, locked, another account open, Master
 //    closed or offline: every call fails closed with the same "unavailable" (locked and offline look the same).
 // The settings live in the vault's encrypted, owner only settings record (kind "settings", no workspace: private by default),
 // so they never leave this account in the clear, and another account's vault simply has none.
@@ -44,7 +44,7 @@ export const LEDGER_MAX = 200;
 export const LEDGER_DAYS = 7;
 /** MCP protocol versions this server speaks (newest first). An unknown one asked for gets the newest. */
 export const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
-export const SERVER_INFO = { name: "ps-tasks", title: "Vogel tasks", version: "1.91.0" };   // name: an identity, kept
+export const SERVER_INFO = { name: "ps-tasks", title: "Master tasks", version: "1.91.0" };   // name: an identity, kept
 
 // ---------- the settings ----------
 export type Via = "relay" | "local";
@@ -336,7 +336,7 @@ async function route(req: WidgetReq, env: WidgetEnv): Promise<WidgetRes> {
         protocolVersion: MCP_VERSIONS.includes(asked) ? asked : MCP_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
-        instructions: "The person's Vogel tasks, limited to the lists and fields they chose. Call list_tasks to read. add_to_inbox and mark_done exist only when they switched them on.",
+        instructions: "The person's Master tasks, limited to the lists and fields they chose. Call list_tasks to read. add_to_inbox and mark_done exist only when they switched them on.",
       });
     }
     case "ping": return rpcOk(id, {});

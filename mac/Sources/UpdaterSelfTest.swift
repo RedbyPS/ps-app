@@ -29,7 +29,7 @@ enum UpdaterSelfTest {
   /// From applicationDidFinishLaunching: true when this run is one of these areas.
   /// A hidden test copy with no vault open gets App Nap, which stops the page painting.
   static var awake: NSObjectProtocol?
-  static func stayAwake() { awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "PS self test") }
+  static func stayAwake() { awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Master self test") }
 
   static func run(_ a: App) -> Bool {
     setvbuf(stdout, nil, _IONBF, 0)   // every line reaches the log at once
@@ -192,7 +192,7 @@ enum UpdaterSelfTest {
                     u.call("progress", ["title": "Checking the signature", "sub": "Signed by you, every file matches", "phase": "busy", "frac": 1, "detail": ""])
                     later(0.5) {
                       frames(u.web, "card-checking", anim: [".ic"], count: 8, every: 0.08) {
-                        u.call("done", ["title": "Vogel updated", "sub": "Now on V1.08 · Abundance. You are still signed in.", "ok": false])
+                        u.call("done", ["title": "Master updated", "sub": "Now on V1.08 · Abundance. You are still signed in.", "ok": false])
                         frames(u.web, "card-done", anim: [".ic", ".tx", ".row"], count: 6, every: 0.07) {
                           later(0.3) {
                             frames(u.web, "card-done-still", anim: [], count: 4, every: 0.12, expectMotion: false) {
@@ -232,13 +232,13 @@ enum UpdaterSelfTest {
     let target = URL(fileURLWithPath: dir).appendingPathComponent("Applications/PS.app").path
     let j = UpdateJournal(phase: "swapped", from: 1, to: 2, target: target, previous: dir + "/previous/PS.app", failed: dir + "/failed/PS.app",
                           socket: dir + "/h.sock", attempts: 0, at: 0, shown: false, test: true)
-    for (name, pid) in [("minus-one", Int32(-1)), ("zero", 0), ("one", 1), ("self", getpid()), ("parent-not-ps", getppid())] {
+    for (name, pid) in [("minus-one", Int32(-1)), ("zero", 0), ("one", 1), ("self", getpid()), ("parent-not-master", getppid())] {
       sent = []
       UpdateHelper.lock.lock(); UpdateHelper.launchedPid = pid; UpdateHelper.calledPid = pid; UpdateHelper.launchDone = true
       UpdateHelper.children = [pid]; UpdateHelper.lock.unlock()
       UpdateHelper.stopNewBuild(j, known: pid)
       check("stop-path-no-signal-to-\(name)", sent.isEmpty, sent.map { "\($0.0):\($0.1)" }.joined(separator: " "))
-      check("not-alive-\(name)", name == "parent-not-ps" || !UpdateHelper.alive(pid))
+      check("not-alive-\(name)", name == "parent-not-master" || !UpdateHelper.alive(pid))
     }
     UpdateHelper.lock.lock(); UpdateHelper.launchedPid = nil; UpdateHelper.calledPid = nil; UpdateHelper.children = []; UpdateHelper.lock.unlock()
     later(3) { finish() }      // long enough for the network check to take its samples
@@ -261,7 +261,7 @@ enum UpdaterSelfTest {
     let realKey = (try? UpdateManifest.open(Data(contentsOf: UpdaterSelfTest.source.appendingPathComponent("ps-update.json")), publicKey: UPDATE_PUBLIC_KEY)) == nil
     check("test-note-refused-by-real-key", realKey)
     if let older = try? UpdateManifest.open(Data(contentsOf: b.appendingPathComponent("older.json")), publicKey: key) {
-      check("older-build-ignored", UpdatePlan.decide(older, myBuild: PSVersion.mine, web: PSVersion.web()) == .none)
+      check("older-build-ignored", UpdatePlan.decide(older, myBuild: MasterVersion.mine, web: MasterVersion.web()) == .none)
     } else { check("older-build-ignored", false, "note unreadable") }
     if let m = try? UpdateManifest.open(Data(contentsOf: UpdaterSelfTest.source.appendingPathComponent("ps-update.json")), publicKey: key), let a = m.app {
       let tampered = b.appendingPathComponent("tampered").appendingPathComponent(a.file)
@@ -276,8 +276,8 @@ enum UpdaterSelfTest {
     // The note carries the version the developer sees; an unknown key never stops a note opening.
     let named = try? UpdateManifest.open(Data(contentsOf: UpdaterSelfTest.source.appendingPathComponent("ps-update.json")), publicKey: key)
     check("note-names-the-version", named?.name == "V1.08 · Abundance", named?.name ?? "none")
-    check("version-names", PSVersion.hundredths("1.02") == 102 && PSVersion.hundredths("1.2") == 0 && PSVersion.hundredths("V1.02") == 0 && PSVersion.hundredths("1.10") > PSVersion.hundredths("1.09")
-      && PSVersion.show("1.07", "Wisdom") == "V1.07 · Wisdom" && PSVersion.show("V1.07", nil) == "V1.07" && PSVersion.keyword("<b>") == nil)
+    check("version-names", MasterVersion.hundredths("1.02") == 102 && MasterVersion.hundredths("1.2") == 0 && MasterVersion.hundredths("V1.02") == 0 && MasterVersion.hundredths("1.10") > MasterVersion.hundredths("1.09")
+      && MasterVersion.show("1.07", "Wisdom") == "V1.07 · Wisdom" && MasterVersion.show("V1.07", nil) == "V1.07" && MasterVersion.keyword("<b>") == nil)
     // The card only for what will really install (the developer, 27 Oct 2026).
     if let m = named, m.kind == "app", let a = m.app {
       check("card-none-for-same-build", UpdatePlan.decide(m, myBuild: a.build, web: (m.web.src, m.web.built)) == .none)
@@ -310,7 +310,7 @@ enum UpdaterSelfTest {
     refusals()
     print(rollback ? "ROLLBACK CHECK:" : "UPDATE CHECK:")
     let target = UpdatePaths.target!
-    let oldBuild = PSVersion.build(of: target) ?? 0
+    let oldBuild = MasterVersion.build(of: target) ?? 0
     Updater.shared.testHold = true
     Updater.shared.checkNow(manual: false) { plan in
       guard case .app(let info, _) = plan, let u = Updater.shared.ui else { check("offers-the-app-update", false, "\(plan)"); return finish() }
@@ -364,12 +364,12 @@ enum UpdaterSelfTest {
       DispatchQueue.main.async {
         check("helper-finished", !h.isRunning, "exit \(h.isRunning ? -1 : h.terminationStatus)")
         let j = UpdateJournal.read()
-        let now = PSVersion.build(of: target) ?? 0
+        let now = MasterVersion.build(of: target) ?? 0
         let d = URL(fileURLWithPath: dir)
         if rollback {
           check("rolled-back", j?.phase == "rolledBack", j?.phase ?? "no journal")
           check("old-build-back-in-place", now == oldBuild, "installed \(now)")
-          check("failed-build-kept-aside", j.map { PSVersion.build(of: URL(fileURLWithPath: $0.failed)) == newBuild } ?? false)
+          check("failed-build-kept-aside", j.map { MasterVersion.build(of: URL(fileURLWithPath: $0.failed)) == newBuild } ?? false)
           check("old-build-restarted", (try? String(contentsOf: d.appendingPathComponent("child-restored.txt"), encoding: .utf8)) == "\(oldBuild)")
           // The build that did not start is never offered again (27 Oct 2026: the developer was offered it in a loop).
           var why = ""
@@ -387,11 +387,11 @@ enum UpdaterSelfTest {
         } else {
           check("journal-ok", j?.phase == "ok", j?.phase ?? "no journal")
           check("new-build-in-place", now == newBuild, "installed \(now)")
-          check("previous-build-kept", j.map { PSVersion.build(of: URL(fileURLWithPath: $0.previous)) == oldBuild } ?? false)
+          check("previous-build-kept", j.map { MasterVersion.build(of: URL(fileURLWithPath: $0.previous)) == oldBuild } ?? false)
           check("new-build-started", (try? String(contentsOf: d.appendingPathComponent("child-new.txt"), encoding: .utf8)) == "\(newBuild)")
           let sent = (try? Data(contentsOf: URL(fileURLWithPath: env["PS_SELFTEST_HANDOFF"]!))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
           let got = (try? Data(contentsOf: d.appendingPathComponent("child-received.json"))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-          // The silent item, or (PS locked with Touch ID) the locked one: whichever was sent arrives.
+          // The silent item, or (Master locked with Touch ID) the locked one: whichever was sent arrives.
           if sent?["remember"] == nil && sent?["locked"] == nil {
             // Nothing remembered (the developer's state on 27 Oct, remember=0): only the network key goes over.
             check("nothing-remembered-hand-over", got?["remember"] is NSNull && got?["locked"] is NSNull && sent?["netmon"] as? String == got?["netmon"] as? String)
@@ -409,12 +409,12 @@ enum UpdaterSelfTest {
         }
         check("installed-app-signature", UpdateFiles.signatureProblem(target) == nil, UpdateFiles.signatureProblem(target) ?? "")
         check("no-quarantine-flag", UpdateFiles.quarantined(target) == 0, "\(UpdateFiles.quarantined(target)) files")
-        // V1.36: the update went into the folder it found, under its own name, and left exactly one PS there.
+        // V1.36: the update went into the folder it found, under its own name, and left exactly one Master there.
         let apps = UpdatePaths.apps!
         let mineThere = ((try? FileManager.default.contentsOfDirectory(atPath: apps.path)) ?? []).filter { AppName.bundleID(of: apps.appendingPathComponent($0)) == AppName.bundleID }
-        check("name-kept-one-ps", mineThere == [target.lastPathComponent] && (env["PS_SELFTEST_EXPECT_INSTALLED"].map { $0 == target.lastPathComponent } ?? true),
+        check("name-kept-one-master", mineThere == [target.lastPathComponent] && (env["PS_SELFTEST_EXPECT_INSTALLED"].map { $0 == target.lastPathComponent } ?? true),
               mineThere.joined(separator: ", "))
-        let w = PSVersion.web()
+        let w = MasterVersion.web()
         check("web-files-installed", w?.built == env["PS_SELFTEST_NEWWEB"], w?.built ?? "none")
         if let a = menu {
           // The new build's gear menu after its restart (the new build itself ran as a test child): the
@@ -439,7 +439,7 @@ enum UpdaterSelfTest {
           return
         }
         // The "Updated" moment the new build shows after its restart.
-        Updater.shared.showDone("\(AppName.current) updated", "Now on \(PSVersion.name). You are still signed in.")
+        Updater.shared.showDone("\(AppName.current) updated", "Now on \(MasterVersion.name). You are still signed in.")
         later(1.0) {
           if let u = Updater.shared.ui { SelfTest.snap(u.web, "\(dir)/up-updated.png") { finish() } } else { finish() }
         }
@@ -602,7 +602,7 @@ enum UpdaterSelfTest {
   /// through the gear menu, real clicks only: the note and files come through the channel code (a
   /// file:// folder, offline), Update runs Download, Verify, Install, nothing is swapped until
   /// "Relaunch to finish", then the same helper, hand over and checks as the card's update.
-  /// PS_SELFTEST_SIGNEDOUT=1 (with PS_SELFTEST_RED=0): someone else's PS, never signed in (7 Nov 2026, the developer: "if
+  /// PS_SELFTEST_SIGNEDOUT=1 (with PS_SELFTEST_RED=0): someone else's Master, never signed in (7 Nov 2026, the developer: "if
   /// you're not signed in you can update anyway"). The gear cannot be seen, so the card offers the update; once
   /// the vault opens the card goes and the gear's dot shows it.
   static func signedOut(_ a: App) {
@@ -636,10 +636,10 @@ enum UpdaterSelfTest {
     Protected.simulate(front: false, signal: false)
   }
 
-  /// PS_SELFTEST_ONLY=updatepopup (tests/updater-test.sh, PS_SELFTEST_RED=1 the developer's PS, =0 someone else's), signed in:
+  /// PS_SELFTEST_ONLY=updatepopup (tests/updater-test.sh, PS_SELFTEST_RED=1 the developer's Master, =0 someone else's), signed in:
   /// the update pops up by itself once with its version and notes, waits for Do Not Disturb, steps aside for
   /// 1Password or Signal, Later is a day of quiet (the gear keeps it) then once more, then only the gear; after an
-  /// update the setup offer shows once and its button fires ps:open-setup in the Tab list. Real clicks on the card.
+  /// update the setup offer shows once and its button fires master:open-setup in the Tab list. Real clicks on the card.
   static func updatePopup(_ a: App) {
     stayAwake()
     print("UPDATE POPUP CHECK:")
@@ -683,7 +683,7 @@ enum UpdaterSelfTest {
         }
       }
     }
-    /// PS 1.88: the developer approved nine What's new lines; the card shows all nine (it cut at six, so the three Dynamic Orb lines
+    /// Master 1.88: the developer approved nine What's new lines; the card shows all nine (it cut at six, so the three Dynamic Orb lines
     /// never showed). This build's own approved lines from its web files, through the same cleaning as a signed note
     /// (UpdateManifest.cleanNotes, a tenth line added to prove the cap), into the card as Updater.swift offers them. Every
     /// line is there word for word, the card fits its window and the window fits the screen, the list scrolls inside the
@@ -773,7 +773,7 @@ enum UpdaterSelfTest {
       U.setupCan(1)
       later(0.4) {
         check("no-setup-offer-without-an-update", !u.window.isVisible)
-        js(w, "window.__setupGot=[];window.addEventListener('ps:open-setup',function(e){e.preventDefault();window.__setupGot.push(e.detail&&e.detail.from)});typeof window.__psOpenSetup") { v in
+        js(w, "window.__setupGot=[];window.addEventListener('master:open-setup',function(e){e.preventDefault();window.__setupGot.push(e.detail&&e.detail.from)});typeof window.__psOpenSetup") { v in
           check("tab-list-has-the-door", (v as? String) == "function", v as? String ?? "")
           U.testUpdated()
           a.vaultUnlocked = true   // the test copy's engine page may have said "locked" meanwhile (no real vault here)
@@ -788,9 +788,9 @@ enum UpdaterSelfTest {
                 let s = t as? String ?? ""
                 check("setup-words", s.hasPrefix("Updated to ") && s.hasSuffix("See what's new and set it up + Not now"), s)
                 SelfTest.snap(u.web, "\(dir)/popup-setup.png") {
-                  // The door itself: what PS calls after the click fires ps:open-setup in the Tab list page.
+                  // The door itself: what Master calls after the click fires master:open-setup in the Tab list page.
                   js(w, "window.__psOpenSetup('test');(window.__setupGot||[]).join(',')") { v in
-                    check("door-fires-ps-open-setup", (v as? String) == "test", v as? String ?? "")
+                    check("door-fires-master-open-setup", (v as? String) == "test", v as? String ?? "")
                     click(u.web, u.window, "#setuprow:not(.off) [data-id=setup]") { _ in
                       later(1.0) {
                         check("click-opens-the-tab-list", U.log.contains("click:setup") && !u.window.isVisible && a.shown, "shown \(a.shown)")
@@ -826,7 +826,7 @@ enum UpdaterSelfTest {
     print("SETTINGS UPDATE CHECK:")
     let w: WKWebView = a.overlay, U = Updater.shared
     let target = UpdatePaths.target!
-    let oldBuild = PSVersion.build(of: target) ?? 0
+    let oldBuild = MasterVersion.build(of: target) ?? 0
     U.testHold = true
     calmFront()
     check("page-said-hello", U.pageOn)
@@ -880,7 +880,7 @@ enum UpdaterSelfTest {
                 waitJS(w, "document.querySelector('.gs-win .mu-card.s-ready [data-mu=finish]')", max: 30) { saw in
                   check("ready-to-relaunch", saw, U.lastError)
                   // Nothing went in yet: the old build is still installed and running.
-                  check("not-swapped-before-relaunch", PSVersion.build(of: target) == oldBuild && U.helper == nil, "installed \(PSVersion.build(of: target) ?? 0)")
+                  check("not-swapped-before-relaunch", MasterVersion.build(of: target) == oldBuild && U.helper == nil, "installed \(MasterVersion.build(of: target) ?? 0)")
                   // A check while it waits keeps it waiting (change only, no second download).
                   U.checkNow(manual: false) { _ in
                     js(w, "!!document.querySelector('.gs-win .mu-card.s-ready')") { v in
@@ -916,8 +916,8 @@ enum UpdaterSelfTest {
 
   /// PS_SELFTEST_ONLY=rename: a test copy running from a fake Applications folder (tests/updater-test.sh area rename)
   /// is renamed from its own Mac settings tab with real clicks. A name with a colon and a name taken by something
-  /// that is not PS are refused in plain words and nothing moves; a good name renames the folder in one step
-  /// (signature intact, one PS there) and the renamed copy starts from its new place (a hidden test child).
+  /// that is not Master are refused in plain words and nothing moves; a good name renames the folder in one step
+  /// (signature intact, one Master there) and the renamed copy starts from its new place (a hidden test child).
   static func renameFlow(_ a: App) {
     stayAwake()
     print("RENAME CHECK:")
@@ -925,7 +925,7 @@ enum UpdaterSelfTest {
     let apps = UpdatePaths.apps!
     let want = AppName.tidy(env["PS_SELFTEST_RENAME_TO"] ?? AppName.publicDefault)
     let start = Bundle.main.bundleURL
-    let mine = PSVersion.mine   // read now: after the rename this copy's own folder has a new name
+    let mine = MasterVersion.mine   // read now: after the rename this copy's own folder has a new name
     check("runs-from-the-fake-applications", R.here != nil, start.path)
     check("name-is-the-folder-name", AppName.current == AppName.name(of: start), AppName.current)
     // What macOS itself calls this copy (Cmd-Tab, Force Quit, the Dock), for the report: not a check.
@@ -933,7 +933,7 @@ enum UpdaterSelfTest {
     func mineThere() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: apps.path)) ?? []).filter { AppName.bundleID(of: apps.appendingPathComponent($0)) == AppName.bundleID }.sorted() }
     let before = mineThere()
     js(w, "window.__psAppName") { v in check("page-knows-the-name", (v as? String) == AppName.current, v as? String ?? "none") }
-    // As the "PS is active" pop-up's Settings button does: the Tab list opens on Mac settings. It needs a signed in
+    // As the "Master is active" pop-up's Settings button does: the Tab list opens on Mac settings. It needs a signed in
     // (FICTIONAL) state first, as NoWindowSelfTest's Mac settings check does; held so no engine answer replaces it.
     let st: [String: Any] = ["type": "state", "unlocked": true, "red": false, "lastSync": NSNull(), "docs": [
       ["id": "s1", "ws": NSNull(), "kind": "settings", "author": NSNull(), "updatedAt": NSNull(), "data": ["lastResetAt": ISO8601DateFormatter().string(from: Date())]],
@@ -993,9 +993,9 @@ enum UpdaterSelfTest {
       let to = apps.appendingPathComponent(AppName.folder(want), isDirectory: true)
       check("renamed-to-the-name", R.renamedTo?.lastPathComponent == AppName.folder(want), R.renamedTo?.path ?? "")
       check("old-folder-gone", !FileManager.default.fileExists(atPath: start.path) || AppName.sameItem(start.path, to.path))
-      check("one-ps-in-applications", mineThere() == [AppName.folder(want)], mineThere().joined(separator: ", "))
+      check("one-master-in-applications", mineThere() == [AppName.folder(want)], mineThere().joined(separator: ", "))
       check("signature-intact-after-rename", UpdateFiles.signatureProblem(to) == nil, UpdateFiles.signatureProblem(to) ?? "")
-      check("same-build", PSVersion.build(of: to) == mine, "\(PSVersion.build(of: to) ?? 0) vs \(mine)")
+      check("same-build", MasterVersion.build(of: to) == mine, "\(MasterVersion.build(of: to) ?? 0) vs \(mine)")
       let ran = (try? String(contentsOf: URL(fileURLWithPath: dir).appendingPathComponent("child-renamed-path.txt"), encoding: .utf8)) ?? ""
       check("renamed-copy-started-from-its-new-place", AppName.real(ran) == AppName.real(to.path), ran)
       check("renamed-copy-knows-its-name", AppName.name(of: URL(fileURLWithPath: ran)) == want, ran)
@@ -1013,7 +1013,7 @@ enum UpdaterSelfTest {
     let target = UpdatePaths.target!
     func stamp() -> String {
       var st = stat(); stat(target.appendingPathComponent("Contents/MacOS/PS").path, &st)
-      return "\(st.st_ino)-\(st.st_mtimespec.tv_sec)-\(PSVersion.build(of: target) ?? 0)"
+      return "\(st.st_ino)-\(st.st_mtimespec.tv_sec)-\(MasterVersion.build(of: target) ?? 0)"
     }
     let before = stamp()
     let oldIndex = readText(UpdatePaths.web.appendingPathComponent("index.html"))
@@ -1029,9 +1029,9 @@ enum UpdaterSelfTest {
               check("installed", saw, Updater.shared.lastError)
               check("app-untouched", stamp() == before, "\(before) then \(stamp())")
               check("no-helper-no-restart", Updater.shared.helper == nil && UpdateJournal.read() == nil)
-              check("web-version-now-new", PSVersion.web()?.built == env["PS_SELFTEST_NEWWEB"], PSVersion.web()?.built ?? "")
+              check("web-version-now-new", MasterVersion.web()?.built == env["PS_SELFTEST_NEWWEB"], MasterVersion.web()?.built ?? "")
               // The web files now carry the new version (the app's own may be newer than the test's V1.08).
-              let wn = PSVersion.webName().map { PSVersion.show($0.0, $0.1) } ?? "none"
+              let wn = MasterVersion.webName().map { MasterVersion.show($0.0, $0.1) } ?? "none"
               check("now-on-the-new-version", wn == "V1.08 · Abundance", wn)
               let newIndex = readText(UpdatePaths.web.appendingPathComponent("index.html"))
               check("index-replaced", !newIndex.isEmpty && newIndex != oldIndex)
@@ -1054,13 +1054,13 @@ enum UpdaterSelfTest {
     stayAwake()
     let ins = Installer.shared
     guard let u = ins.ui else { check("install-screen", false); return finish() }
-    let mine = PSVersion.mine   // read now: in the move area this copy's own bundle goes to the trash
+    let mine = MasterVersion.mine   // read now: in the move area this copy's own bundle goes to the trash
     print("INSTALL CHECK:")
     ins.fakePerms = ["ax": false, "audio": false]
     later(2.0) {
       js(u.web, recorder) { _ in }
       frames(u.web, "install-welcome-still", anim: [], count: 4, every: 0.12, expectMotion: false) {
-        // V1.36: the name field starts with the name PS already has here, else the public default.
+        // V1.36: the name field starts with the name Master already has here, else the public default.
         let prefill = env["PS_SELFTEST_EXPECT_PREFILL"] ?? AppName.publicDefault
         js(u.web, "document.getElementById('wTitle').textContent + ' | ' + document.getElementById('wGo').textContent + ' | ' + document.getElementById('wName').value") { v in
           let want = Installer.moving ? "Move \(prefill) to Applications | Move to Applications | \(prefill)" : "Install \(prefill) | Install | \(prefill)"
@@ -1086,7 +1086,7 @@ enum UpdaterSelfTest {
         }
       }
     }
-    /// V1.36, the name field: a name with a slash and a name taken by something that is not PS are refused on the
+    /// V1.36, the name field: a name with a slash and a name taken by something that is not Master are refused on the
     /// welcome page in plain words (nothing copied); then the name to install under, typed in, names every step.
     func names(_ next: @escaping () -> Void) {
       guard let want = env["PS_SELFTEST_INSTALL_NAME"] else { return next() }
@@ -1128,7 +1128,7 @@ enum UpdaterSelfTest {
               ins.refreshPerms()
               frames(u.web, "install-perm-granted", anim: ["#perm-ax .ok", "#perm-ax .btn", "#permNote"], count: 6, every: 0.07) {
                 SelfTest.snap(u.web, "\(dir)/install-perms-granted.png") {
-                  // V1.44 local first: on a Mac that never used PS, Next first asks where the list lives.
+                  // V1.44 local first: on a Mac that never used Master, Next first asks where the list lives.
                   click(u.web, u.window, "#permGo") { _ in
                     later(0.6) {
                       js(u.web, "(function(){var p=document.getElementById('pStore');return !!p&&!p.classList.contains('later')&&!p.classList.contains('away')&&document.querySelectorAll('#pStore .opt').length===2&&document.querySelector('#pStore .opt.sel').dataset.store==='local'})()") { v in
@@ -1156,20 +1156,20 @@ enum UpdaterSelfTest {
     func results() {
       let t = ins.installedAt ?? UpdatePaths.target!
       let d = URL(fileURLWithPath: dir)
-      // V1.36: installed under the chosen name, and exactly one PS in Applications (one there before under another
-      // name was moved out into PS's own update folder).
+      // V1.36: installed under the chosen name, and exactly one Master in Applications (one there before under another
+      // name was moved out into Master's own update folder).
       let wantName = env["PS_SELFTEST_INSTALL_NAME"] ?? env["PS_SELFTEST_EXPECT_PREFILL"] ?? AppName.publicDefault
       check("installed-under-the-name", t.lastPathComponent == AppName.folder(wantName), t.lastPathComponent)
       let apps = UpdatePaths.apps!
       let mineThere = ((try? FileManager.default.contentsOfDirectory(atPath: apps.path)) ?? []).filter { AppName.bundleID(of: apps.appendingPathComponent($0)) == AppName.bundleID }
-      check("one-ps-in-applications", mineThere == [AppName.folder(wantName)], mineThere.joined(separator: ", "))
-      check("copied-to-applications", PSVersion.build(of: t) == mine, "\(PSVersion.build(of: t) ?? 0)")
+      check("one-master-in-applications", mineThere == [AppName.folder(wantName)], mineThere.joined(separator: ", "))
+      check("copied-to-applications", MasterVersion.build(of: t) == mine, "\(MasterVersion.build(of: t) ?? 0)")
       check("installed-app-signature", UpdateFiles.signatureProblem(t) == nil, UpdateFiles.signatureProblem(t) ?? "")
       check("no-quarantine-flag", UpdateFiles.quarantined(t) == 0, "\(UpdateFiles.quarantined(t)) files")
       let bgs = ((try? FileManager.default.contentsOfDirectory(atPath: UpdatePaths.backgrounds.path)) ?? []).filter { $0.hasSuffix(".mp4") }
       check("backgrounds-unpacked", bgs.count == Int(env["PS_SELFTEST_BGCOUNT"] ?? "1"), bgs.joined(separator: ", "))
-      check("web-files-installed", PSVersion.web() != nil, PSVersion.web()?.built ?? "none")
-      check("installed-ps-opened", (try? String(contentsOf: d.appendingPathComponent("child-installed.txt"), encoding: .utf8)) == "\(mine)")
+      check("web-files-installed", MasterVersion.web() != nil, MasterVersion.web()?.built ?? "none")
+      check("installed-master-opened", (try? String(contentsOf: d.appendingPathComponent("child-installed.txt"), encoding: .utf8)) == "\(mine)")
       // Moving: the copy it was opened from is gone (in the test's own trash folder), the installed one stays.
       let gone = !FileManager.default.fileExists(atPath: Installer.originalApp().path)
       let binned = FileManager.default.fileExists(atPath: d.appendingPathComponent("trash/\(Installer.originalApp().lastPathComponent)/Contents/Info.plist").path)

@@ -14,7 +14,7 @@ import org.json.JSONObject
 
 /**
  * Notifications on this phone only (Rule Zero: nothing is ever sent to anyone). Client emails and
- * call alerts come from the same card logic as PS on the Mac (src/mailcards.ts, meetwatch.ts). On
+ * call alerts come from the same card logic as Master on the Mac (src/mailcards.ts, meetwatch.ts). On
  * the lock screen only a plain line shows ("New client email"), never a name or text.
  */
 object Notifier {
@@ -27,7 +27,7 @@ object Notifier {
     const val UPDATES = "updates-quiet"
     private const val OLD_UPDATES = "updates"
     const val CHATS = "chats"
-    /** G Squad messages (PS 1.60, web core/squadnotify.ts): a card for each message from someone else. */
+    /** G Squad messages (Master 1.60, web core/squadnotify.ts): a card for each message from someone else. */
     const val SQUAD = "squad-messages"
 
     fun channels(c: Context) {
@@ -37,8 +37,8 @@ object Notifier {
             NotificationChannel(MAIL, "Client emails", NotificationManager.IMPORTANCE_HIGH).apply { description = "A client wrote to you. Stays until you dismiss it."; lightColor = Color.parseColor("#EC4E86"); enableLights(true) },
             NotificationChannel(CALLS, "Calls and meetings", NotificationManager.IMPORTANCE_HIGH).apply { description = "Booked, declined, a lead messaged about a call, and 10 minutes before." },
             NotificationChannel(ROUTINES_QUIET, "Quiet routine updates", NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) },
-            NotificationChannel(QUIET, "Vogel list", NotificationManager.IMPORTANCE_MIN).apply { description = "The quiet line that opens your list."; setShowBadge(false) },
-            NotificationChannel(UPDATES, "Updates", NotificationManager.IMPORTANCE_LOW).apply { description = "A quiet note when a new Vogel is out. It installs only when you tap Update now."; setShowBadge(true) },
+            NotificationChannel(QUIET, "Master list", NotificationManager.IMPORTANCE_MIN).apply { description = "The quiet line that opens your list."; setShowBadge(false) },
+            NotificationChannel(UPDATES, "Updates", NotificationManager.IMPORTANCE_LOW).apply { description = "A quiet note when a new Master is out. It installs only when you tap Update now."; setShowBadge(true) },
             NotificationChannel(SQUAD, "G Squad messages", NotificationManager.IMPORTANCE_HIGH).apply { description = "Someone wrote in G Squad. The lock screen only says there is a new message." },
             NotificationChannel(CHATS, "Claude chats", NotificationManager.IMPORTANCE_HIGH).apply { description = "A Claude Code chat on your Mac just finished. Its name only." },
             // The gym reminder (Gym.kt): 2 h, 1 h, 30 and 10 min before, and the ring (its sound comes from the ring service).
@@ -46,30 +46,30 @@ object Notifier {
                 description = "2 hours, 1 hour, 30 and 10 minutes before gym time, and a missed gym alarm. Acknowledge stops the ring."; lightColor = Color.parseColor("#F5C542"); enableLights(true) },
             NotificationChannel(Gym.RING, "Gym alarm", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Rings 16 minutes before gym time, up to 10 minutes. Later rings again in 5."; setSound(null, null); enableVibration(false); setBypassDnd(false) },
-            // Fitness (Fitness.kt): PS makes the buzz and the chime itself, so both channels are silent.
+            // Fitness (Fitness.kt): Master makes the buzz and the chime itself, so both channels are silent.
             NotificationChannel(Fitness.REST, "Rest timer", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "The countdown between sets, on the lock screen, with +15 s and Skip."; setSound(null, null); enableVibration(false); setShowBadge(false) },
             NotificationChannel(Fitness.OVER, "Rest over", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Time for the next set. Vogel buzzes (even on silent) and chimes (not on silent)."; setSound(null, null); enableVibration(false) },
+                description = "Time for the next set. Master buzzes (even on silent) and chimes (not on silent)."; setSound(null, null); enableVibration(false) },
             // Sleep mode (Sleep.kt): the quiet line for the night, the alarm (its sound comes from the service), and the
             // silent full screen notice that brings the clock back over the lock screen after the power button.
             NotificationChannel(Sleep.ON, "Sleep mode", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "A quiet line while Sleep mode is on. Tap it for the clock."; setSound(null, null); enableVibration(false); setShowBadge(false) },
             NotificationChannel(Sleep.RING, "Sleep mode alarm", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Your Sleep mode alarms. They ring up to 10 minutes, even with Vogel Do Not Disturb on."; setSound(null, null); enableVibration(false) },
+                description = "Your Sleep mode alarms. They ring up to 10 minutes, even with Master Do Not Disturb on."; setSound(null, null); enableVibration(false) },
             NotificationChannel(Sleep.BRK, "Sleep mode break", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Asks \"Go back to sleep?\" when a short break in the night is up. A short buzz, no sound."; setSound(null, null); enableVibration(true); vibrationPattern = longArrayOf(0, 180) },
             NotificationChannel(Sleep.BACK, "Sleep mode clock", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Brings the clock back over the lock screen after you press the power button. Silent."; setSound(null, null); enableVibration(false); setShowBadge(false) },
-            // The Annoying 15 min reminder (Remind.kt): PS plays each reminder's own sound itself, so the channel is silent.
+            // The Annoying 15 min reminder (Remind.kt): Master plays each reminder's own sound itself, so the channel is silent.
             NotificationChannel(Remind.RING_CH, "Reminder ring", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "A reminder rings like an alarm for a minute and shows a full screen card. Vogel plays the sound itself."; setSound(null, null); enableVibration(false); setBypassDnd(false) },
-            // PS 1.70 the day countdown while PS is closed (DayEnd.kt): End day now? and the time left reminders.
+                description = "A reminder rings like an alarm for a minute and shows a full screen card. Master plays the sound itself."; setSound(null, null); enableVibration(false); setBypassDnd(false) },
+            // Master 1.70 the day countdown while Master is closed (DayEnd.kt): End day now? and the time left reminders.
             NotificationChannel(DayEnd.CH, "Day countdown", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "End day now? when your day reaches zero, and how much of your day is left." },
             NotificationChannel(Remind.CH, "Annoying reminders", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Pops up from its start time until you confirm it. Remind me in, or swiping it away, brings it back later."; setSound(null, null); enableVibration(true) },
-            // The Soundboard's timed plays (Soundboard.kt): PS plays the file itself on the alarm stream, so the channel is silent.
+            // The Soundboard's timed plays (Soundboard.kt): Master plays the file itself on the alarm stream, so the channel is silent.
             NotificationChannel(Soundboard.RING, "Soundboard timed plays", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "A sound or video you set to play at a time of day. Stop ends it; a loop stops by itself after 10 minutes."; setSound(null, null); enableVibration(false) },
         ) + MeetingReminders.channels(c))
@@ -94,7 +94,7 @@ object Notifier {
     /** A card from the page: {id, rev, tone, title, sub, body, url, discreetText}. Off the main thread (the
      *  bridge thread, or the work thread for the shell's own call alarms): it reads and writes the ledger
      *  and asks the system what is in the shade. */
-    /** PS 1.89 taps189: `owner` is the account whose vault sent the card; its Dismiss, Remind and Mark done carry it. */
+    /** Master 1.89 taps189: `owner` is the account whose vault sent the card; its Dismiss, Remind and Mark done carry it. */
     /** fix2 (Astra M5): the revision a card's notification shows (the email, the message), bound into its actions. */
     private fun revOf(card: JSONObject): String? = card.optString("rev").takeIf { it.isNotBlank() && it != "null" }?.take(400)
     fun card(c: Context, card: JSONObject, owner: String? = WebHost.ownerAccount) {
@@ -103,7 +103,7 @@ object Notifier {
         if (id.startsWith("ms:") && MeetingReminders.ownsUpcoming) return
         // Do Not Disturb (Dnd below): the page holds its own cards; this catches the shell's call alarms too.
         if (Dnd.mutes(c, Dnd.kind(id))) return
-        // PS 1.88 Lullaby: no PS card while a sleep is open (Lullaby.kt). Nothing is marked as shown, so a card the page
+        // Master 1.88 Lullaby: no Master card while a sleep is open (Lullaby.kt). Nothing is marked as shown, so a card the page
         // still has (a client email, a chat) comes after waking.
         if (Lullaby.quiet(c)) return
         // Client emails, lead replies and finished chats ("m:", "n:", "c:", re-sent by the page until dismissed):
@@ -123,7 +123,7 @@ object Notifier {
         val lead = id.startsWith("n:")
         val mail = id.startsWith("m:") || lead
         val routine = id.startsWith("rt:")
-        val discreet = card.optString("discreetText").ifEmpty { if (lead) "New lead reply" else if (mail) "New client email" else "Vogel" }
+        val discreet = card.optString("discreetText").ifEmpty { if (lead) "New lead reply" else if (mail) "New client email" else "Master" }
         // During a call the phone shows only the plain line, like the Mac's discreet cards.
         val inCall = Ays.inMeeting
         val title = if (inCall) discreet else card.optString("title")
@@ -133,9 +133,9 @@ object Notifier {
             mail -> MAIL
             else -> CALLS
         }
-        val pub = Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_ps).setContentTitle(discreet).setColor(Color.parseColor("#EC4E86")).build()
+        val pub = Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_master).setContentTitle(discreet).setColor(Color.parseColor("#EC4E86")).build()
         val b = Notification.Builder(c, channel)
-            .setSmallIcon(R.drawable.ic_stat_ps)
+            .setSmallIcon(R.drawable.ic_stat_master)
             .setColor(Color.parseColor("#EC4E86"))
             .setContentTitle(title)
             .setContentText(text.lineSequence().firstOrNull() ?: "")
@@ -166,7 +166,7 @@ object Notifier {
         c.getSystemService(NotificationManager::class.java).notify(id, nid(id), b.build())
         timing(quiet)
     }
-    /** A G Squad message (PS 1.60): the sender's name and the words only behind the unlock, "New G Squad message" on the lock screen
+    /** A G Squad message (Master 1.60): the sender's name and the words only behind the unlock, "New G Squad message" on the lock screen
      *  (no words, no name). Open and Reply both open the G Squad chat, where the box is; a swipe or Dismiss is the Dismiss on every
      *  device (the page saves a "seen up to here" mark). The page already holds the card back while Do Not Disturb is on. */
     private fun squad(c: Context, id: String, card: JSONObject, quiet: Boolean, owner: String?) {
@@ -174,9 +174,9 @@ object Notifier {
         val discreet = card.optString("discreetText").ifEmpty { "New G Squad message" }
         val title = if (Ays.inMeeting) discreet else card.optString("title")
         val text = if (Ays.inMeeting) "" else card.optString("body").takeIf { it != "null" } ?: ""
-        val pub = Notification.Builder(c, SQUAD).setSmallIcon(R.drawable.ic_stat_ps).setContentTitle(discreet).setColor(Color.parseColor("#2DD4BF")).build()
+        val pub = Notification.Builder(c, SQUAD).setSmallIcon(R.drawable.ic_stat_master).setContentTitle(discreet).setColor(Color.parseColor("#2DD4BF")).build()
         val b = Notification.Builder(c, SQUAD)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor("#2DD4BF"))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor("#2DD4BF"))
             .setContentTitle(title).setContentText(text.lineSequence().firstOrNull() ?: "")
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(pub)
@@ -199,9 +199,9 @@ object Notifier {
     /** A Claude Code chat finished (src/core/chatdone.ts): its name, Dismiss clears it on the Mac too. */
     private fun chat(c: Context, id: String, card: JSONObject, quiet: Boolean, owner: String?) {
         val name = if (Ays.inMeeting) "A Claude chat finished" else card.optString("title")
-        val pub = Notification.Builder(c, CHATS).setSmallIcon(R.drawable.ic_stat_ps).setContentTitle("A Claude chat finished").setColor(Color.parseColor("#D97757")).build()
+        val pub = Notification.Builder(c, CHATS).setSmallIcon(R.drawable.ic_stat_master).setContentTitle("A Claude chat finished").setColor(Color.parseColor("#D97757")).build()
         val b = Notification.Builder(c, CHATS)
-            .setSmallIcon(R.drawable.ic_stat_ps)
+            .setSmallIcon(R.drawable.ic_stat_master)
             .setColor(Color.parseColor("#D97757"))
             .setContentTitle(name)
             .setContentText(if (Ays.inMeeting) "" else card.optString("sub"))
@@ -214,7 +214,7 @@ object Notifier {
             .setDeleteIntent(Receivers.cardAction(c, id, "dismiss", owner, rev = revOf(card)))
             .setGroup("chats")
             .addAction(Notification.Action.Builder(null, "Dismiss", Receivers.cardAction(c, id, "dismiss", owner, rev = revOf(card))).build())
-        // PS 1.74: a message from an AI tied to a task has Mark done too (MarkDone.kt), first.
+        // Master 1.74: a message from an AI tied to a task has Mark done too (MarkDone.kt), first.
         if (MarkDone.shows(id, card.optBoolean("markDone", false)))
             b.setActions(Notification.Action.Builder(null, MarkDone.LABEL, Receivers.cardAction(c, id, MarkDone.ACTION, owner, rev = revOf(card))).build(),
                 Notification.Action.Builder(null, "Dismiss", Receivers.cardAction(c, id, "dismiss", owner, rev = revOf(card))).build())
@@ -241,11 +241,11 @@ object Notifier {
         }.getOrDefault(emptyList())
         val s = ChatGroup.summary(ChatGroup.rows(shade, posted, gone), Ays.inMeeting)
         if (s == null) { runCatching { nm.cancel(ChatGroup.TAG, ChatGroup.ID) }; return }
-        val pub = Notification.Builder(c, CHATS).setSmallIcon(R.drawable.ic_stat_ps).setContentTitle(s.title).setColor(Color.parseColor("#D97757")).build()
+        val pub = Notification.Builder(c, CHATS).setSmallIcon(R.drawable.ic_stat_master).setContentTitle(s.title).setColor(Color.parseColor("#D97757")).build()
         val style = Notification.InboxStyle().setBigContentTitle(s.title)
         s.lines.forEach { style.addLine(it) }
         val b = Notification.Builder(c, CHATS)
-            .setSmallIcon(R.drawable.ic_stat_ps)
+            .setSmallIcon(R.drawable.ic_stat_master)
             .setColor(Color.parseColor("#D97757"))
             .setContentTitle(s.title)
             .setContentText(s.text)
@@ -270,14 +270,14 @@ object Notifier {
     fun updated(c: Context, version: String) {
         if (!can(c)) return
         c.getSystemService(NotificationManager::class.java).cancel("update", 7)
-        val n = Notification.Builder(c, UPDATES).setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor("#EC4E86"))
-            .setContentTitle("Vogel $version${if (BuildConfig.KEYWORD.isNotBlank()) " · ${BuildConfig.KEYWORD}" else ""} is installed").setContentText("Tap to open Vogel.")
+        val n = Notification.Builder(c, UPDATES).setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor("#EC4E86"))
+            .setContentTitle("Master $version${if (BuildConfig.KEYWORD.isNotBlank()) " · ${BuildConfig.KEYWORD}" else ""} is installed").setContentText("Tap to open Master.")
             .setContentIntent(openIntent(c, "list", 8)).setAutoCancel(true).setTimeoutAfter(10 * 60_000).build()
         c.getSystemService(NotificationManager::class.java).notify("updated", 8, n)
     }
 
-    /** PS 1.72 (the developer: after an update the old icon lingered on the notifications; RepostCore.kt has the rules): right
-     *  after an update every PS notification still showing is posted again by this build, silently (no sound, no buzz,
+    /** Master 1.72 (the developer: after an update the old icon lingered on the notifications; RepostCore.kt has the rules): right
+     *  after an update every Master notification still showing is posted again by this build, silently (no sound, no buzz,
      *  no pop up), with this build's icon, so the shade and the status bar show the new picture at once. */
     fun repostAfterUpdate(c: Context) {
         if (!can(c)) return
@@ -290,7 +290,7 @@ object Notifier {
             h.postDelayed({
                 runCatching {
                     val s = nm.activeNotifications.firstOrNull { it.id == l.id && it.tag == l.tag } ?: return@runCatching   // gone meanwhile: stays gone
-                    nm.notify(l.tag, l.id, Notification.Builder.recoverBuilder(c, s.notification).setSmallIcon(R.drawable.ic_stat_ps).setOnlyAlertOnce(true).build())
+                    nm.notify(l.tag, l.id, Notification.Builder.recoverBuilder(c, s.notification).setSmallIcon(R.drawable.ic_stat_master).setOnlyAlertOnce(true).build())
                 }
             }, RepostCore.delay(i))
         }
@@ -298,16 +298,16 @@ object Notifier {
 
     fun update(c: Context, version: String, keyword: String = "") {
         if (!can(c)) return
-        val n = Notification.Builder(c, UPDATES).setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor("#EC4E86"))
-            .setContentTitle("Update available · Vogel $version${if (keyword.isNotBlank()) " · $keyword" else ""}").setContentText("Open Vogel and tap Update now when it suits you.")
+        val n = Notification.Builder(c, UPDATES).setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor("#EC4E86"))
+            .setContentTitle("Update available · Master $version${if (keyword.isNotBlank()) " · $keyword" else ""}").setContentText("Open Master and tap Update now when it suits you.")
             .setContentIntent(openIntent(c, "update", 7)).setAutoCancel(true).build()
         c.getSystemService(NotificationManager::class.java).notify("update", 7, n)
     }
 }
 
 /**
- * PS Do Not Disturb on this phone (web src/core/dnd.ts decides, src/dnd.ts sends
- * {type:"dnd", state:{on, until, mute}} already worked out for the phone). PS only: never Android's own
+ * Master Do Not Disturb on this phone (web src/core/dnd.ts decides, src/dnd.ts sends
+ * {type:"dnd", state:{on, until, mute}} already worked out for the phone). Master only: never Android's own
  * Do Not Disturb or any system setting. Kept in prefs so a background check while the page sleeps follows it.
  * The message is the person's own Do Not Disturb only (web dndNative, Gate 2 round 3, Astra 3): a Lullaby sleep
  * is never in it. Every alert applies the sleep in its own gate (Lullaby.quiet, Lullaby.meetQuiet), which ends by itself
@@ -342,7 +342,7 @@ object Dnd {
 }
 
 /**
- * 10 minutes before each real call, on time even while PS sleeps (AlarmManager). The schedule is sealed
+ * 10 minutes before each real call, on time even while Master sleeps (AlarmManager). The schedule is sealed
  * by the device key, so every function here that reads or writes it is for the bridge thread, a worker
  * or goAsync, never the main thread (Keys).
  */

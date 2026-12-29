@@ -1,4 +1,4 @@
-// Moves between Dimension X's ideas and tasks (core/dimxmove.ts, PS 1.68): a move keeps the item's id, runs once even
+// Moves between Dimension X's ideas and tasks (core/dimxmove.ts, Master 1.68): a move keeps the item's id, runs once even
 // when sent twice, a half done move is finished only when the same id is in both places, two devices never bring a moved
 // task back, and the Mac's Tab list window sends every move to the window that holds the vault.
 import assert from "node:assert/strict";
@@ -126,7 +126,7 @@ ok("every action Dimension X calls is sent to the main window on the Mac", () =>
     const src = readFileSync(new URL(f, import.meta.url), "utf8");
     for (const m of src.matchAll(/taskMapActions\.(\w+)\(/g)) used.add(m[1]);
   }
-  const ps = readFileSync(new URL("../src/views/PsApp.tsx", import.meta.url), "utf8");
+  const ps = readFileSync(new URL("../src/views/MasterApp.tsx", import.meta.url), "utf8");
   const sent = new Set([...ps.matchAll(/taskMapActions\.(\w+) = /g)].map((m) => m[1]));
   const missing = [...used].filter((a) => !sent.has(a));
   assert.deepEqual(missing, [], `not sent to the main window on the Mac: ${missing.join(", ")}`);

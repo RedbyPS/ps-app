@@ -18,7 +18,7 @@ try {
   browser = await chromium.launch({
     executablePath: '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
     headless: true,
-    args: ['--disable-background-networking']
+    args: ['--mute-audio', '--disable-background-networking']   // never heard on the developer's Mac
   });
 
   const left = { x: 6, y: 2, w: 220, h: 32 }, right = { ...left, x: 1054 };
@@ -73,10 +73,10 @@ try {
     }, scenario);
     await page.goto(pathToFileURL(html).href);
     await page.evaluate(s => { window.__cake.play({ mode: 'boot', scene: 7, headline: 'Liquid',
-      ver: 'PS 1.85', afterUpdate: !!s.update, reduce: !!s.reduce }); }, scenario);
+      ver: 'Master 1.85', afterUpdate: !!s.update, reduce: !!s.reduce }); }, scenario);
     if (!scenario.reduce) {
       await page.waitForSelector('.back .bl');
-      assert.equal(await page.locator('.back .bl').textContent(), scenario.update ? 'Updated to PS 1.85' : 'PS 1.85');
+      assert.equal(await page.locator('.back .bl').textContent(), scenario.update ? 'Updated to Master 1.85' : 'Master 1.85');
     }
     if (process.argv[2] && scenario.name === 'upper left') {
       await page.waitForTimeout(1580);

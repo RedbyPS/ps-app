@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// The Activity monitor on the island (PS 1.65, the developer's request of 17 Nov 2026: "While open, the island can show a tiny live
+// The Activity monitor on the island (Master 1.65, the developer's request of 17 Nov 2026: "While open, the island can show a tiny live
 // CPU and memory readout"). A small black capsule beside the island, like the recording part (ScreenRecIsland.swift): two tiny
 // bars and two numbers, CPU and memory. It shows only while the Activity monitor is open, and goes away when it closes, when the
 // Tab list goes, in private mode, or when the island is not on screen. It never takes a click (the window ignores the mouse), so

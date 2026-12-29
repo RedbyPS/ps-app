@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-sync.test.ts
-// PS Fitness V1.29 sync rules (src/fitness/sync-logic.ts): every change saved on the device first and only then a
+// Master Fitness V1.29 sync rules (src/fitness/sync-logic.ts): every change saved on the device first and only then a
 // debounced push; a failed or offline push tried again with a growing wait; the Sync button's words ("Synced 2 min
 // ago", "Syncing", "Not synced yet", "Offline, will sync"). Fake clock, no network. FICTIONAL data.
 import assert from "node:assert/strict";

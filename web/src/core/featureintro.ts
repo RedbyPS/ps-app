@@ -1,4 +1,4 @@
-// Feature intros (PS 1.60, the developer 14 Nov 2026: "every future release introduces its big new features from the island").
+// Feature intros (Master 1.60, the developer 14 Nov 2026: "every future release introduces its big new features from the island").
 // A small LIST of intros (INTROS below) and the rules for when one may show. Pure rules only (no React, no DOM, no clock of its
 // own), so tests/featureintro.test.ts checks every rule. The one piece that draws them is views/FeatureIntro.tsx; the Mac's
 // island part (the squeeze and the chime) is Sources/IslandIntroCore.swift and SetupIsland.intro.
@@ -8,7 +8,6 @@
 import { cleanAnchor, cleanVersion, cmpVersion, type IslandAnchor } from "./whatsnew.ts";
 import { SR_INTRO } from "./screenrecmeet.ts";
 import { PROTON_WORDS } from "./protonmail.ts";
-import { ASSIST_WORDS } from "./assist.ts";
 import { TOUR_FOLDS, TOUR_ID, TOUR_WORDS } from "./tour.ts";
 import { APPROVE_INTRO, APPROVE_PICKS } from "./autoapprove.ts";
 import { AM_WORDS } from "./activitymon.ts";
@@ -40,17 +39,17 @@ export interface IntroDef {
   /** V1.62: a one button notice ("Ok"): no question, no Later, no guide. Ok (or Esc, or Back) ends it for good, and it is saved
    *  with the person's settings (introsDone), so it shows once per person, not once per device. */
   ack?: true;
-  /** V1.62: only for people who ran PS before this build (an update, never a first install). views/FeatureIntro.tsx asks
+  /** V1.62: only for people who ran Master before this build (an update, never a first install). views/FeatureIntro.tsx asks
    *  updaterAnswer below; any doubt means it does not show. */
   updatersOnly?: true;
-  /** PS 1.63: a question with two answers (`show` is Yes, `later` is No). Both answers end it for good, nothing opens, and what the
+  /** Master 1.63: a question with two answers (`show` is Yes, `later` is No). Both answers end it for good, nothing opens, and what the
    *  answer does is in views/FeatureIntro.tsx CHOICES. Esc, Back and a page that goes away are no answer: it asks once more later. */
   choice?: true;
-  /** PS 1.65: the "where things live" tour (core/tour.ts). It starts like any intro (a minute of use, the island free, no meeting) but is
+  /** Master 1.65: the "where things live" tour (core/tour.ts). It starts like any intro (a minute of use, the island free, no meeting) but is
    *  not held back by the one day gap, comes back until it is finished (Done, or Esc, which ends it for good) and is saved with the
    *  person's settings (introsDone), so it shows once per person. Its steps are drawn by views/FeatureIntro.tsx. */
   tour?: true;
-  /** PS 1.65: small switches on a `choice` card the person can untick before answering (id and label each). "Keep it on" keeps the
+  /** Master 1.65: small switches on a `choice` card the person can untick before answering (id and label each). "Keep it on" keeps the
    *  ticked ones and "Turn off" turns every one off (views/FeatureIntro.tsx CHOICES gets the kept ids). Never take focus. */
   picks?: { id: string; label: string }[];
   /** What "Show me" opens (views/FeatureIntro.tsx GUIDES). Without one, `steps` are shown in a small generic guide. */
@@ -76,7 +75,7 @@ export const INTROS: IntroDef[] = [
     updatersOnly: true,
   },
   {
-    // PS 1.65 (the developer's friend, 17 Nov 2026): one short tour of where the new things live, after about a minute of use. It replaces
+    // Master 1.65 (the developer's friend, 17 Nov 2026): one short tour of where the new things live, after about a minute of use. It replaces
     // the separate intros in TOUR_FOLDS (receipts, posture-165, checklist-165, notif-stack-165). Updaters only.
     id: TOUR_ID,
     headline: TOUR_WORDS.head,
@@ -87,7 +86,7 @@ export const INTROS: IntroDef[] = [
     updatersOnly: true,
   },
   {
-    // PS 1.66 (the developer, 17 Nov 2026): once after updating, people not in The G Squad and not waiting to be let in are asked to join
+    // Master 1.66 (the developer, 17 Nov 2026): once after updating, people not in The G Squad and not waiting to be let in are asked to join
     // (core/gsquadjoin.ts). Join sends the normal Ask to join; Not now ends it for good on every device. Never the developer's account.
     id: JOIN_ASK_ID,
     headline: JOIN_ASK_WORDS.headline,
@@ -109,7 +108,7 @@ export const INTROS: IntroDef[] = [
     settings: "Settings, WhatsApp settings, Link WhatsApp",
   },
   {
-    // PS 1.63 (the developer's friend, 15 Nov 2026): P1 sharing is on by default (opt out). Everyone gets this same notice once they are
+    // Master 1.63 (the developer's friend, 15 Nov 2026): P1 sharing is on by default (opt out). Everyone gets this same notice once they are
     // in a squad (views/FeatureIntro.tsx DONE_PROBES, core/squadp1.ts p1Default). Turn off saves it off for good. No button takes focus.
     id: "squad-p1",
     headline: "Priority 1 with your squad",
@@ -120,7 +119,7 @@ export const INTROS: IntroDef[] = [
     choice: true,
   },
   {
-    // PS 1.68 Squad Priority 1 board (core/squadp1board.ts, Jan 18 Nov 2026): one Ok ends it for good (a `choice` with one button:
+    // Master 1.68 Squad Priority 1 board (core/squadp1board.ts, Jan 18 Nov 2026): one Ok ends it for good (a `choice` with one button:
     // nothing opens, nothing takes focus). Only for people in the squad with the feature on (views/FeatureIntro.tsx DONE_PROBES).
     id: "squad-p1-board-168",
     headline: "Squad Priority 1 is now a leaderboard",
@@ -130,7 +129,7 @@ export const INTROS: IntroDef[] = [
     choice: true,
   },
   {
-    // PS 1.64 (the developer approved these exact words, 16 Nov 2026): G Squad replies and the members list. One Ok ends it for good
+    // Master 1.64 (the developer approved these exact words, 16 Nov 2026): G Squad replies and the members list. One Ok ends it for good
     // (a `choice` with one button: nothing opens). Only for people in a squad (views/FeatureIntro.tsx DONE_PROBES).
     id: "gsquad-reply-164",
     headline: "New in G Squad: reply to any message and see who is online.",
@@ -140,7 +139,7 @@ export const INTROS: IntroDef[] = [
     choice: true,
   },
   {
-    // PS 1.65 Activity monitor (core/activitymon.ts AM_WORDS.intro; words for the owner to approve). Mac only, folded into the 1.65 tour
+    // Master 1.65 Activity monitor (core/activitymon.ts AM_WORDS.intro; words for the owner to approve). Mac only, folded into the 1.65 tour
     // (core/tour.ts TOUR_FOLDS): one Ok ends it for good (a `choice` with one button: nothing opens).
     id: "activity-monitor-165",
     headline: AM_WORDS.intro.headline,
@@ -150,7 +149,7 @@ export const INTROS: IntroDef[] = [
     choice: true,
   },
   {
-    // PS 1.65 G Squad v3 (words for the owner to approve): one Ok ends it for good (a `choice` with one button: nothing opens). Only for
+    // Master 1.65 G Squad v3 (words for the owner to approve): one Ok ends it for good (a `choice` with one button: nothing opens). Only for
     // people in a squad (views/FeatureIntro.tsx DONE_PROBES).
     id: "gsquad-v3-165",
     headline: "G Squad has a new look, a bigger window and profile pictures.",
@@ -160,7 +159,7 @@ export const INTROS: IntroDef[] = [
     choice: true,
   },
   {
-    // PS 1.65 G Squad pieces (words for the owner to approve): one Ok ends it for good (a `choice` with one button: nothing opens). Only for
+    // Master 1.65 G Squad pieces (words for the owner to approve): one Ok ends it for good (a `choice` with one button: nothing opens). Only for
     // people in a squad (views/FeatureIntro.tsx DONE_PROBES).
     id: "gsquad-pieces-165",
     headline: "G Squad now comes in pieces.",
@@ -170,7 +169,7 @@ export const INTROS: IntroDef[] = [
     choice: true,
   },
   {
-    // PS 1.65 Receipts (words for the owner to approve): one Ok ends it for good (a `choice` with one button: nothing opens). Only while
+    // Master 1.65 Receipts (words for the owner to approve): one Ok ends it for good (a `choice` with one button: nothing opens). Only while
     // Receipts is on and the person owns the vault (views/FeatureIntro.tsx DONE_PROBES).
     id: "receipts",
     headline: "New: scan receipts and see what you spend.",
@@ -180,7 +179,7 @@ export const INTROS: IntroDef[] = [
     choice: true,
   },
   {
-    // PS 1.65 Posture reminder (words to be approved by the owner). One Ok ends it for good (a `choice` with one button).
+    // Master 1.65 Posture reminder (words to be approved by the owner). One Ok ends it for good (a `choice` with one button).
     id: "posture-165",
     headline: "New: a posture reminder.",
     ask: "A stick figure pops up now and then to remind you to sit up straight. Change it in Settings, Posture Reminder.",
@@ -189,7 +188,7 @@ export const INTROS: IntroDef[] = [
     choice: true,
   },
   {
-    // PS 1.65 Checklist reminder (words wait for the developer's approval): one Ok ends it for good (a `choice` with one button).
+    // Master 1.65 Checklist reminder (words wait for the developer's approval): one Ok ends it for good (a `choice` with one button).
     // Only while the feature is on (views/FeatureIntro.tsx DONE_PROBES).
     id: "checklist-165",
     headline: "New: Checklist Reminder",
@@ -199,7 +198,7 @@ export const INTROS: IntroDef[] = [
     choice: true,
   },
   {
-    // PS 1.65 stacked notifications (Mac only: the island's cards). One Ok ends it for good (a `choice` with one button: nothing opens).
+    // Master 1.65 stacked notifications (Mac only: the island's cards). One Ok ends it for good (a `choice` with one button: nothing opens).
     id: "notif-stack-165",
     headline: "New: notifications stack.",
     ask: "With more than one waiting you see the newest and a +number. Point at it to open the rest.",
@@ -208,7 +207,7 @@ export const INTROS: IntroDef[] = [
     choice: true,
   },
   {
-    // PS 1.65 G Squad v3 (words for the owner to approve): one Ok ends it for good. Only once the hub answers for DMs and the person is in a squad
+    // Master 1.65 G Squad v3 (words for the owner to approve): one Ok ends it for good. Only once the hub answers for DMs and the person is in a squad
     // (views/FeatureIntro.tsx DONE_PROBES).
     id: "gsquad-dm",
     headline: "New in G Squad: private messages, group chats and pictures.",
@@ -218,7 +217,7 @@ export const INTROS: IntroDef[] = [
     choice: true,
   },
   {
-    // PS 1.65 Auto approve on by default (the developer's friend, 17 Nov 2026; words wait for the owner's approval). About a minute in, one
+    // Master 1.65 Auto approve on by default (the developer's friend, 17 Nov 2026; words wait for the owner's approval). About a minute in, one
     // calm notice on each Mac says what Auto approve now does, with a switch for AI mode and Sleep mode. Keep it on keeps the ticked
     // switches, Turn off turns them off on every one of the person's Macs (synced approveOff). The defaults count on a Mac only once
     // it was shown there. Only while a switch still has no choice on that Mac (views/FeatureIntro.tsx DONE_PROBES, PICKS_NOW).
@@ -232,7 +231,7 @@ export const INTROS: IntroDef[] = [
     picks: [...APPROVE_PICKS],
   },
   {
-    // PS 1.65 Proton Mail through Bridge (core/protonmail.ts PROTON_WORDS.intro). Mac only: the probe in views/FeatureIntro.tsx never lets it
+    // Master 1.65 Proton Mail through Bridge (core/protonmail.ts PROTON_WORDS.intro). Mac only: the probe in views/FeatureIntro.tsx never lets it
     // show anywhere else, and retires it once Bridge is linked. "Show me" opens the plain steps; they stay in Settings.
     id: "proton-bridge-165",
     headline: PROTON_WORDS.intro.headline,
@@ -244,7 +243,7 @@ export const INTROS: IntroDef[] = [
     settings: PROTON_WORDS.intro.settings,
   },
   {
-    // PS 1.60 (pull request 12b). Only for people who said No or have not answered (views/FeatureIntro.tsx DONE_PROBES, core/screenrecmeet.ts introAudience).
+    // Master 1.60 (pull request 12b). Only for people who said No or have not answered (views/FeatureIntro.tsx DONE_PROBES, core/screenrecmeet.ts introAudience).
     id: "screenrec",
     headline: SR_INTRO.headline,
     ask: SR_INTRO.ask,
@@ -255,17 +254,7 @@ export const INTROS: IntroDef[] = [
     settings: SR_INTRO.settings,
   },
   {
-    // PS 1.65 Settings assistant (words for the owner to approve): one Ok ends it for good (a `choice` with one button: nothing opens).
-    // Shown only while the assistant is on (views/FeatureIntro.tsx DONE_PROBES).
-    id: "settings-assistant-165",
-    headline: ASSIST_WORDS.introHead,
-    ask: ASSIST_WORDS.introAsk,
-    show: "Ok",
-    mark: "spark",
-    choice: true,
-  },
-  {
-    // PS 1.65 Low power mode (core/lowpower.ts, views/LowPowerButton.tsx): one Ok ends it for good. Words for the owner to approve.
+    // Master 1.65 Low power mode (core/lowpower.ts, views/LowPowerButton.tsx): one Ok ends it for good. Words for the owner to approve.
     id: "low-power-165",
     headline: "Low power mode",
     ask: "The leaf next to Network puts G Squad, email feeds and every background timer to sleep. Your list keeps going.",
@@ -273,7 +262,7 @@ export const INTROS: IntroDef[] = [
     mark: "spark",
     choice: true,
   },  {
-    // PS 1.70 the day countdown (core/daycount.ts; the developer let the 1.70 chats choose the words, 19 Nov 2026). One Ok ends it for good (a
+    // Master 1.70 the day countdown (core/daycount.ts; the developer let the 1.70 chats choose the words, 19 Nov 2026). One Ok ends it for good (a
     // `choice` with one button: nothing opens). Only while the feature is on for an owner (views/FeatureIntro.tsx DONE_PROBES).
     id: "day-countdown-170",
     headline: "New: a countdown to the end of your day.",
@@ -283,7 +272,7 @@ export const INTROS: IntroDef[] = [
     choice: true,
   },
   {
-    // PS 1.68 (Jan, 18 Nov 2026: "every day you click on it and you complete it it adds a streak"): streaks on repeating tasks and
+    // Master 1.68 (Jan, 18 Nov 2026: "every day you click on it and you complete it it adds a streak"): streaks on repeating tasks and
     // their mini tasks (core/repeat.ts streakWords, core/subtasks.ts). One Ok ends it for good. Only while the feature is on
     // (views/FeatureIntro.tsx DONE_PROBES). Words wait for the owner's approval.
     id: "task-streaks-168",
@@ -294,7 +283,7 @@ export const INTROS: IntroDef[] = [
     choice: true,
   },
   {
-    // PS 1.74 (the developer, 22 Nov 2026: "I should ONLY be able to see the task at hand on the dynamic island"): the closed island shows only
+    // Master 1.74 (the developer, 22 Nov 2026: "I should ONLY be able to see the task at hand on the dynamic island"): the closed island shows only
     // the task (core/island.ts TASK_ONLY_FEATURE). One Ok ends it for good. Only on a Mac, while the feature is on for an owner
     // (views/FeatureIntro.tsx DONE_PROBES). Words wait for the owner's approval.
     id: "island-task-only-174",
@@ -305,7 +294,7 @@ export const INTROS: IntroDef[] = [
     choice: true,
   },
   {
-    // PS 1.76 (Jan, 22 Nov 2026: "by default they should be hidden, the setting should be on by default"): scheduled tasks
+    // Master 1.76 (Jan, 22 Nov 2026: "by default they should be hidden, the setting should be on by default"): scheduled tasks
     // (core/scheduled.ts) are on by default, so this card says once that later tasks now wait and where the switch is. A new id,
     // so a person who answered the 1.75 offer (scheduled-tasks-175, off by default then) is told too. One Ok ends it for good.
     // Only while the feature is on for an owner (views/FeatureIntro.tsx DONE_PROBES). Words wait for approval.
@@ -317,7 +306,7 @@ export const INTROS: IntroDef[] = [
     choice: true,
   },
   {
-    // PS 1.90 Nebula: the recording orb inside the island and the meeting card's Record Audio and Record Video (core/recorbintro.ts).
+    // Master 1.90 Nebula: the recording orb inside the island and the meeting card's Record Audio and Record Video (core/recorbintro.ts).
     // Updaters only, only on a Mac where the recorder is in the build, never in private mode (views/FeatureIntro.tsx DONE_PROBES).
     // "Show me" opens a demo drawn from a fixture clock (views/RecOrbGuide.tsx): it never records, asks for access or changes a setting.
     // Words are a private draft waiting for approval.
@@ -385,7 +374,7 @@ export interface IntroFacts {
   fullScreen: boolean;
   /** The feature switch (features.json "feature-intros") is off. */
   off: boolean;
-  /** PS 1.65: the person is in a meeting right now (left out: not in one). */
+  /** Master 1.65: the person is in a meeting right now (left out: not in one). */
   meeting?: boolean;
 }
 
@@ -459,7 +448,7 @@ export function retire(s: IntroState, id: string, now: number): IntroState {
   return { ...s, recs: { ...s.recs, [id]: { n: r?.n ?? 1, at: r?.at ?? now, closed: true } } };
 }
 
-/** PS 1.65: the tour runs, so the intros it replaces are done for good (they never show as separate cards). */
+/** Master 1.65: the tour runs, so the intros it replaces are done for good (they never show as separate cards). */
 export function retireFolded(s: IntroState, now: number): IntroState {
   return TOUR_FOLDS.reduce((acc, id) => id === "activity-monitor-165" && !featureAvailable(ACTIVITY_FEATURE) ? acc : retire(acc, id, now), s);
 }
@@ -480,7 +469,7 @@ export function introReply(m: unknown): IntroReply {
 export function cleanDone(v: unknown): string[] {
   return Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && /^[a-z0-9-]{1,48}$/.test(x)))].slice(0, 50) : [];
 }
-/** Is this an update for this person (they ran PS before this build), a first install, or not known yet?
+/** Is this an update for this person (they ran Master before this build), a first install, or not known yet?
  *  done: closed on another device already, or a first install (it is retired for good, never shown);
  *  open: an update and not closed yet; unknown: wait, never show on a guess.
  *  The signal is the one What's new uses (core/whatsnew.ts accountOlderThan): the account holds a record last changed before

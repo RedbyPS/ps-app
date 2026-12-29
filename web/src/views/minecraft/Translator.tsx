@@ -1,34 +1,34 @@
 // Minecraft mode, the offline translator (the developer, 4 Nov 2026): "offline access to Georgian and Russian translations...
 // and when I say Georgian, I also mean this English Georgian looking language, where it's Georgian but written in
 // English." English, Russian, Georgian and Latin Georgian, any to any, with no internet once the model is on the Mac:
-// the model is downloaded once and run by PS (ps-mac Sources/Minecraft.swift, PSTranslate), Latin Georgian is read
-// here (core/kalatin.ts) with word lists that ship inside PS, screenshots are read by Apple Vision on the Mac.
+// the model is downloaded once and run by Master (ps-mac Sources/Minecraft.swift, PSTranslate), Latin Georgian is read
+// here (core/kalatin.ts) with word lists that ship inside Master, screenshots are read by Apple Vision on the Mac.
 // Mounted by the Minecraft mode window (views/Minecraft.tsx). Its own classes all start with mcw.
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { psPost } from "../../ps";
+import { masterPost } from "../../master";
 import { sfx } from "../../ui/sfx";
 import { buildLetterModel, detectLang, protectForModel, georgianToLatin, LANG_NAMES, parseWordList, piecesToGeorgian, readText, type Lang, type Lexicons, type Piece } from "../../core/kalatin";
 import { addHistory, cleanHistory, defaultTo, FROM_CHOICES, packLine, packPercent, plan, swapped, TO_CHOICES, type HistItem, type Pack } from "../../core/mcmode";
 import "./translator.css";
 
-// ---------- one small store: the model, the word lists, answers from PS ----------
+// ---------- one small store: the model, the word lists, answers from Master ----------
 type State = { pack: Pack | null; lex: "none" | "loading" | "ready" | "missing" };
 let st: State = { pack: null, lex: "none" };
 const subs = new Set<() => void>();
 const set = (p: Partial<State>) => { st = { ...st, ...p }; subs.forEach((f) => f()); };
 const useMc = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => st);
-/** The window opened: ask PS how the model is, and load the word lists once (after the window has grown). */
+/** The window opened: ask Master how the model is, and load the word lists once (after the window has grown). */
 export function translatorShown() {
   post({ op: "status" });
-  post({ op: "warm" });   // PS gets Apple Vision ready once per launch, so a pasted screenshot is read at once
+  post({ op: "warm" });   // Master gets Apple Vision ready once per launch, so a pasted screenshot is read at once
   if (st.lex === "none") window.setTimeout(() => { if (st.lex === "none") { set({ lex: "loading" }); post({ op: "lexicon" }); } }, 520);
 }
-/** While a download runs PS reports progress itself; this slow poll covers a missed answer. */
+/** While a download runs Master reports progress itself; this slow poll covers a missed answer. */
 export function translatorPoll() { const p = st.pack?.state; if (p === "downloading" || p === "checking") post({ op: "status" }); }
 
 let lexicons: Lexicons | null = null;
 const waiting = new Map<string, (m: Record<string, unknown>) => void>();
-const post = (o: object) => psPost({ type: "mc", ...o });
+const post = (o: object) => masterPost({ type: "mc", ...o });
 
 async function gunzipB64(b64: string): Promise<string> {
   const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -48,15 +48,15 @@ async function takeLexicon(m: Record<string, unknown>) {
   } catch { set({ lex: "missing" }); }
 }
 
-/** Answers from PS (Sources/Minecraft.swift). */
-function onPs(m: Record<string, unknown>) {
+/** Answers from Master (Sources/Minecraft.swift). */
+function onMaster(m: Record<string, unknown>) {
   if (m.ev === "status") {
     set({ pack: { state: (m.state as Pack["state"]) || "none", got: Number(m.got) || 0, total: Number(m.total) || 0, error: typeof m.error === "string" ? m.error : undefined,
       helper: m.helper === true, engine: String(m.engine || "off"), pack: typeof m.pack === "string" ? m.pack : undefined } });
   } else if (m.ev === "lexicon") void takeLexicon(m);
   else if ((m.ev === "translated" || m.ev === "ocr") && typeof m.id === "string") { const f = waiting.get(m.id); waiting.delete(m.id); f?.(m); }
 }
-if (typeof window !== "undefined") (window as Window & { __psMc?: (m: Record<string, unknown>) => void }).__psMc = onPs;
+if (typeof window !== "undefined") (window as Window & { __psMc?: (m: Record<string, unknown>) => void }).__psMc = onMaster;
 
 let seq = 0;
 function ask(o: Record<string, unknown>): { id: string; done: Promise<Record<string, unknown>> } {
@@ -78,7 +78,7 @@ async function copy(text: string): Promise<boolean> {
   const ok = document.execCommand("copy"); t.remove(); return ok;
 }
 
-// ---------- icons: original pixel art (drawn for PS, not taken from any game) ----------
+// ---------- icons: original pixel art (drawn for Master, not taken from any game) ----------
 // One letter a pixel: D outline (follows the text colour), L light stone, S stone, W wood, B dark wood.
 const PICKAXE = [
   "................",
@@ -127,8 +127,8 @@ export const PickaxeIcon = (p: { size?: number }) => <Pixels art={PICKAXE} {...p
 // ---------- the model card ----------
 function ModelCard({ pack }: { pack: Pack | null }) {
   const [sure, setSure] = useState(false);
-  if (!pack) return <div className="mcw-card mcw-model"><p className="mcw-muted">Asking Vogel about the translator...</p></div>;
-  if (!pack.helper) return <div className="mcw-card mcw-model"><p className="mcw-warn">This Vogel build has no translator inside. Latin Georgian to Georgian still works.</p></div>;
+  if (!pack) return <div className="mcw-card mcw-model"><p className="mcw-muted">Asking Master about the translator...</p></div>;
+  if (!pack.helper) return <div className="mcw-card mcw-model"><p className="mcw-warn">This Master build has no translator inside. Latin Georgian to Georgian still works.</p></div>;
   const busy = pack.state === "downloading" || pack.state === "checking";
   if (pack.state === "ready") {
     return (

@@ -1,4 +1,4 @@
-// Vogel Intelligence, the main page's logic (core/intelpage.ts, PS 1.91; the manager's review of 6e4fdf62): nothing stored on the
+// Master Intelligence, the main page's logic (core/intelpage.ts, Master 1.91; the manager's review of 6e4fdf62): nothing stored on the
 // device (the real localStorage shape after a prompt), cooldowns cleared on a lock or another account, the 600 ms look cancelled by
 // a cross-account switch, Off, a relock or private mode DURING the delay and checked again before history is read, a candidate
 // task moved or deleted while queued, a Yes checked again inside the write (an account switch, Off, a relock DURING the Yes write

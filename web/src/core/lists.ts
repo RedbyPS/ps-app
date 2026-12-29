@@ -184,7 +184,7 @@ export function listEdgeAt(x: number, page: { left: number; right: number }): "l
  *  them, so the caller makes a task group on that page first. */
 export function listMoveTarget(lists: TabLists, pageSecs: string[], types: MoveKind[]): { to: string; index: number } | null {
   for (const k of pageSecs) {
-    // Never Priority 1 by a move to a list (PS 1.83: nor a repeating task, which goes to Every day or a group).
+    // Never Priority 1 by a move to a list (Master 1.83: nor a repeating task, which goes to Every day or a group).
     if (!accepts(k, types) || (k === "p1" && (pageSecs.includes("prio") || types.includes("repeat")))) continue;
     const g = groupOf(k);
     const len = k === "p1" ? lists.p1.length : k === "prio" ? lists.prio.length : k === "daily" ? lists.daily.length : lists.groups.get(g!)?.length;
@@ -276,7 +276,7 @@ export function springStart(v: number, left: number): number {
 /** Next or previous page for a key or a dot, clamped. */
 export const stepIndex = (index: number, count: number, by: number) => Math.max(0, Math.min(count - 1, index + by));
 
-/** The lists' settings as they arrive from the Tab list window (ps.ts cleanLooks): only well formed ones. */
+/** The lists' settings as they arrive from the Tab list window (master.ts cleanLooks): only well formed ones. */
 export function cleanPagesLooks(p: Record<string, unknown>): { tmPages?: ListPage[]; tmPageOrder?: string[]; tmNames?: ListNames; tmSwipeDir?: SwipeDir } {
   const o: { tmPages?: ListPage[]; tmPageOrder?: string[]; tmNames?: ListNames; tmSwipeDir?: SwipeDir } = {};
   if (Array.isArray(p.tmPages)) o.tmPages = cleanPages(p.tmPages);

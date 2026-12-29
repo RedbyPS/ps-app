@@ -1,6 +1,6 @@
-// PS Fitness: the native rest timer and screen wake of PS GOS (~/Projects/ps/phone, Fitness.kt).
+// Master Fitness: the native rest timer and screen wake of Master GOS (~/Projects/ps/phone, Fitness.kt).
 // Contract: side-session-notes/.../fitness/android-bridge.md. Every call is a safe no-op where the
-// shell is missing (PS on the Mac, the website, a plain browser): check available() and run the
+// shell is missing (Master on the Mac, the website, a plain browser): check available() and run the
 // in-page countdown there.
 import { gosPost, onShell } from "./bridge";
 

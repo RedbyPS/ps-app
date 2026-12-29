@@ -1,7 +1,7 @@
 // Run: node --experimental-strip-types tests/bgcrop.test.ts
 // V1.47: the phone's own background and how a video fits the phone (the developer: "make it so the backgrounds don't mimic what
 // you have on the desktop ... make it so you can crop the video, with different options for how you crop it").
-// src/core/bgcrop.ts (rules and maths), src/core/bgsync.ts pickStandIns, src/ps.ts cleanLooks, views/BgFit.tsx.
+// src/core/bgcrop.ts (rules and maths), src/core/bgsync.ts pickStandIns, src/master.ts cleanLooks, views/BgFit.tsx.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const C = await import("../src/core/bgcrop.ts");
@@ -175,7 +175,7 @@ ok("an older copy stands in while the newest downloads (same name, no longer in 
 });
 
 ok("cleanLooks saves the two new settings only when they are good", () => {
-  const ps = src("src/ps.ts");
+  const ps = src("src/master.ts");
   assert.match(ps, /if \(p\.tmBgPhone === null\) o\.tmBgPhone = null;/);
   assert.match(ps, /typeof p\.tmBgPhone === "string" && bgDesign\(p\.tmBgPhone\) === p\.tmBgPhone\) o\.tmBgPhone = p\.tmBgPhone;/);
   assert.match(ps, /o\.tmBgCrop = cleanCrops\(p\.tmBgCrop\)/);
@@ -191,7 +191,7 @@ ok("the list: a phone reads its own background and fits the video; the Mac draws
   assert.match(tm, /onPick=\{\(\) => set\(bgPatch\(st, d\.id\)\)\}/);
   const fit = src("src/views/BgFit.tsx");
   assert.match(fit, /if \(!PHONE_BG \|\| !isVideoBg\(bg\)\) return null;/, "usePhoneCrop is null on the Mac");
-  assert.match(fit, /export function shownBg\(st: Settings\)[^\n]*\n\s*return deviceShown\(st\.tmBgDev, isBg, PHONE_BG \? phoneBg\(st, isBg\) : st\.tmBg\);/);   // PS 1.65: this device\'s own pick first, the phone and Mac fallback as before
+  assert.match(fit, /export function shownBg\(st: Settings\)[^\n]*\n\s*return deviceShown\(st\.tmBgDev, isBg, PHONE_BG \? phoneBg\(st, isBg\) : st\.tmBg\);/);   // Master 1.65: this device\'s own pick first, the phone and Mac fallback as before
   assert.match(fit, /addEventListener\("gos-back", b, true\)/, "the back gesture closes the editor first");
   assert.match(fit, /e\.key === "Escape"/, "Esc closes the editor");
 });

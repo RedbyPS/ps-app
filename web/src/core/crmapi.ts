@@ -47,7 +47,7 @@ export const CRM_ENDPOINTS = [
 type Body = Record<string, unknown>;
 type Field = (v: unknown, k: string) => unknown;
 type Fields = Record<string, Field>;
-const denied = (scope: ScopeId): ApiRes => error(403, "scope_off", `The "${scope}" switch is off in Vogel, Settings, AI task API.`, { scope });
+const denied = (scope: ScopeId): ApiRes => error(403, "scope_off", `The "${scope}" switch is off in Master, Settings, AI task API.`, { scope });
 const error = (status: number, code: string, message: string, extra: Body = {}): ApiRes => ({ status, body: { error: { code, message, ...extra } } });
 const ok = (body: unknown, status = 200): ApiRes => ({ status, body });
 const missing = () => error(404, "not_found", "No matching CRM record or endpoint.");
@@ -173,7 +173,7 @@ const documentView = (d: Doc<ProjectDoc>) => {
   const { blobId, ...file } = d.data;
   return { ...file, id: d.id };
 };
-// PS 1.92 r2: a task off the list now (ticked, waiting for its day) answers the number it keeps (core/prio.ts taskPriority), not null.
+// Master 1.92 r2: a task off the list now (ticked, waiting for its day) answers the number it keeps (core/prio.ts taskPriority), not null.
 type Ranks = { ranked: Doc<Todo>[]; numbers: Map<string, number> };
 const taskView = (d: Doc<Todo>, r: Ranks) => ({ ...d.data, id: d.id, priority: taskPriority(d, r.ranked, r.numbers) });
 const taskRanks = (store: ApiStore): Ranks => {
@@ -227,7 +227,7 @@ async function routeCrm(method: string, seg: string[], req: ApiReq, scopes: Scop
   if (!child) {
     if (method === "GET") return ok({ project: projectView(project, client.id) });
     if (!["PATCH", "DELETE"].includes(method)) return wrongMethod("GET", "PATCH", "DELETE");
-    if (project.ws !== null) return error(403, "shared_project", "Change private details here. Edit shared project fields in Vogel.");
+    if (project.ws !== null) return error(403, "shared_project", "Change private details here. Edit shared project fields in Master.");
     const patch = method === "DELETE" ? { archived: true } : parseProject(req.body, project.data);
     await crm.editProject(id, patch);
     return ok({ project: projectView({ ...project, data: { ...project.data, ...patch } }, client.id) });

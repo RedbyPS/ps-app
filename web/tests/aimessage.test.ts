@@ -169,7 +169,7 @@ ok("the cards, the island and Settings use it; no dashes in any words", () => {
   for (const t of [src("src/core/aimessage.ts"), view]) assert.ok(!/[–—]/.test(t), "no en or em dashes");
 });
 
-// ---------- PS 1.74: a message tied to a task, and its Mark done ----------
+// ---------- Master 1.74: a message tied to a task, and its Mark done ----------
 ok("checkAiMsg: task is optional, kept as sent, refused when it is not a task id", () => {
   const r = A.checkAiMsg({ text: "Send the invoice", task: "abc-123" });
   assert.ok("msg" in r && r.msg.task === "abc-123");
@@ -219,7 +219,7 @@ ok("tapFresh (break-it 1.74): a phone tap waits for the second new copy after it
   assert.ok(mc.includes('if (DEVICE === "phone") void syncVault();'));
   assert.ok(mc.includes('if (tap && DEVICE === "phone" && !s.local && action === AI_MSG_DONE.action) {'));
   assert.ok(mc.includes("if (f.fetch) void syncVault();") && mc.includes("if (!f.fresh) return false;"));
-  // PS 1.89 taps189: a phone tap kept on its shell's disk is not dropped when the wait runs out: it is tried again later.
+  // Master 1.89 taps189: a phone tap kept on its shell's disk is not dropped when the wait runs out: it is tried again later.
   assert.ok(mc.includes("if (Date.now() - tap.at > MARK_DONE_WAIT_MS) { if (k) k.retry = true; return true; }"));
   assert.ok(mc.includes("w.forEach((a) => { if (!applyWaiting(a)) waiting.push(a); });"), "a held tap stays queued");
   const ap = mc.slice(mc.indexOf("function apply("));
@@ -239,10 +239,10 @@ ok("the card carries the task; the same words for another task are another messa
   assert.deepEqual([merged[0].task, merged[0].seen], ["t1", true]);
 });
 ok("Mark done is wired in: the card asks markDoneOk, the click checks again, ticks, then dismisses; the Mac passes its switches", () => {
-  const mc = src("src/mailcards.ts"), ps = src("src/ps.ts");
+  const mc = src("src/mailcards.ts"), ps = src("src/master.ts");
   assert.ok(mc.includes("markDoneOk(todoIn(s, c.task), doneScopes())") && mc.includes("{ markDone: true }"));
   assert.ok(mc.includes("action === AI_MSG_DONE.action") && mc.includes("setTodoDone(task, true).then"));
-  assert.ok(/startMailCards\(psPost, undefined, \(\) => \{ const a = psSettings\?\.taskApi; return a\?\.on \? cleanScopes\(a\.scopes\) : \{ done: false/.test(ps), "the Mac: its switches now, the AI task API off or none known means no button");
+  assert.ok(/startMailCards\(masterPost, undefined, \(\) => \{ const a = psSettings\?\.taskApi; return a\?\.on \? cleanScopes\(a\.scopes\) : \{ done: false/.test(ps), "the Mac: its switches now, the AI task API off or none known means no button");
   assert.ok(src("src/gos/bridge.ts").includes("startMailCards(card, (at) =>") && !/startMailCards\(card, [^\n]*doneScopes/.test(src("src/gos/bridge.ts")), "the phone: no switches, the send time check");
   assert.ok(!/[\u2013\u2014]/.test(mc), "no en or em dashes");
 });

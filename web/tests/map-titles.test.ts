@@ -1,8 +1,8 @@
 // Run: node --experimental-strip-types tests/map-titles.test.ts
-// PS 1.74, item 3 (the developer: "titled these months and it got deleted"): the Map's Year view reads the month titles back.
-// The path, end to end: the Tab list's box (views/SeriesMap.tsx MonthTitle) -> taskMapActions.journal (views/PsApp.tsx)
-// -> the main window checks it (ps.ts cleanJournalOp) -> setJournal saves it under the month's key (core/actions.ts) -> the
-// Tab list gets the journal records again (ps.ts send) -> journal() picks the newest record per key (core/keepedits.ts
+// Master 1.74, item 3 (the developer: "titled these months and it got deleted"): the Map's Year view reads the month titles back.
+// The path, end to end: the Tab list's box (views/SeriesMap.tsx MonthTitle) -> taskMapActions.journal (views/MasterApp.tsx)
+// -> the main window checks it (master.ts cleanJournalOp) -> setJournal saves it under the month's key (core/actions.ts) -> the
+// Tab list gets the journal records again (master.ts send) -> journal() picks the newest record per key (core/keepedits.ts
 // journalByKey) -> the Year view's tile reads it under the same key. FICTIONAL data only.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,13 +11,13 @@ import { journalByKey } from "../src/core/keepedits.ts";
 let n = 0;
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log("ok -", name); };
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
-const map = src("../src/views/SeriesMap.tsx"), ps = src("../src/ps.ts"), act = src("../src/core/actions.ts");
+const map = src("../src/views/SeriesMap.tsx"), ps = src("../src/master.ts"), act = src("../src/core/actions.ts");
 
 // The month key, exactly as the Map makes it.
 const keyLine = map.match(/const mKey = \(y: number, m: number\) => `m:\$\{String\(y\)\.padStart\(4, "0"\)\}-\$\{pad\(m \+ 1\)\}`;/);
 const pad = (x: number) => String(x).padStart(2, "0");
 const mKey = (y: number, m: number) => `m:${String(y).padStart(4, "0")}-${pad(m + 1)}`;
-// The main window's check, taken from ps.ts as it is.
+// The main window's check, taken from master.ts as it is.
 const re = new RegExp(ps.match(/\/\^\(d:\\d\{4\}-\\d\{2\}-\\d\{2\}\|w:\\d\{4\}-\\d\{2\}-\\d\{2\}\|m:\\d\{4\}-\\d\{2\}\)\$\//)![0].slice(1, -1));
 
 ok("the month key is m:YYYY-MM in both the Year view and the Month view (one MonthTitle for both)", () => {
@@ -34,7 +34,7 @@ ok("the month key is m:YYYY-MM in both the Year view and the Month view (one Mon
 ok("the main window takes a month title from the Tab list (and refuses a key that is not a day, week or month)", () => {
   for (let m = 0; m < 12; m++) assert.ok(re.test(mKey(2026, m)), mKey(2026, m));
   assert.ok(!re.test("m:2026-3") && !re.test("x:2026-03") && !re.test("m:2026-03 "));
-  assert.match(src("../src/views/PsApp.tsx"), /taskMapActions\.journal = async \(key, patch\) => psPost\(\{ type: "looks", patch: \{ journalOp: \{ key, \.\.\.patch \} \} \}\);/);
+  assert.match(src("../src/views/MasterApp.tsx"), /taskMapActions\.journal = async \(key, patch\) => masterPost\(\{ type: "looks", patch: \{ journalOp: \{ key, \.\.\.patch \} \} \}\);/);
   assert.match(ps, /const o = cleanJournalOp\(patch\.journalOp\); if \(o\) void setJournal\(o\.key, o\.patch\);/);
 });
 ok("setJournal saves the title under that key and keeps the month note (a note saved later keeps the title)", () => {

@@ -1,4 +1,4 @@
-// Proton Mail through Proton Mail Bridge (PS 1.65), the parts with no AppKit, no Keychain and no sockets, so
+// Proton Mail through Proton Mail Bridge (Master 1.65), the parts with no AppKit, no Keychain and no sockets, so
 // tests/proton-bridge-test.sh runs them with canned answers and a scripted fake connection. Nothing here contacts anything.
 //
 // Proton Mail Bridge is Proton's own Mac app. It runs a mail server ON THIS MAC (IMAP 127.0.0.1:1143, SMTP 127.0.0.1:1025,

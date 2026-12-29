@@ -1,5 +1,5 @@
-// Offline test for where PS asks for updates (V1.57, the developer, 13 Nov 2026: "Remove the IP address part so I can't see
-// their IP address when [PS] asks Cincee for updates"). The channel is the public PS repo's newest GitHub release,
+// Offline test for where Master asks for updates (V1.57, the developer, 13 Nov 2026: "Remove the IP address part so I can't see
+// their IP address when [Master] asks Cincee for updates"). The channel is the public Master repo's newest GitHub release,
 // never cincee.com, and moving it changed nothing about the checks: a note must still carry the developer's signature, and a
 // changed or wrongly signed note is refused wherever it came from. Throwaway keys made here, nothing online.
 // Run: bash tests/update-channel-test.sh
@@ -19,7 +19,7 @@ check("app-file-on-github", UpdateChannel.remote("updates/PS-app-2611130427.zip"
       == "https://github.com/RedbyPS/ps/releases/latest/download/PS-app-2611130427.zip")
 check("web-file-on-github", UpdateChannel.remote("updates/PS-web-20261113042427274.zip", base: gh).absoluteString
       == "https://github.com/RedbyPS/ps/releases/latest/download/PS-web-20261113042427274.zip")
-let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ps-channel-\(UUID().uuidString)", isDirectory: true)
+let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("master-channel-\(UUID().uuidString)", isDirectory: true)
 check("test-folder-keeps-updates", UpdateChannel.remote("updates/PS-app-1.zip", base: folder).path == folder.appendingPathComponent("updates/PS-app-1.zip").path)
 // V1.69: a person's own channel on their own web server keeps the updates/ folder publish.sh made.
 let ownBase = URL(string: "https://example.invalid/ps/own-0000/")!

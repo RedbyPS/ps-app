@@ -42,7 +42,7 @@ ok("styles.css loads the rule before anything else, so every screen gets it", ()
   assert.doesNotMatch(before, /\{/);   // no rule ahead of it (CSS drops an @import that comes after a rule)
 });
 
-ok("every entry (Mac overlay and website, PS GOS, mobile web) loads styles.css and starts the Cmd A guard", () => {
+ok("every entry (Mac overlay and website, Master GOS, mobile web) loads styles.css and starts the Cmd A guard", () => {
   for (const [f, rel] of [["main.tsx", "./"], ["gos/main.tsx", "../"], ["mobile/main.tsx", "../"]] as const) {
     const s = read(f);
     assert.ok(s.includes(`import "${rel}styles.css";`), `${f} does not load styles.css`);
@@ -64,7 +64,7 @@ ok("the areas worth copying opt in: G Squad chat messages, the client's page, ap
   assert.equal((read("views/ClientPortal.tsx").match(/className="cp stack loose selectable"/g) || []).length, 2);
   assert.equal((read("views/Emails.tsx").match(/className="x-frozen selectable"/g) || []).length, 2);
 });
-ok("Reply from PS: the email being answered can be copied, and every box you type in is a text box", () => {
+ok("Reply from Master: the email being answered can be copied, and every box you type in is a text box", () => {
   const r = read("views/ReplyWindow.tsx");
   assert.match(r, /className="rw-theirs selectable"/);
   assert.match(r, /<textarea ref=\{area\} className="rw-msg"/);

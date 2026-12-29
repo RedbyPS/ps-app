@@ -8,10 +8,10 @@ import WebKit
 // several clicks), turns the card white on the mouse down and counts on the mouse up, one "work" per press;
 // a second press clears it; a press that slides 14 px is not a click.
 // PIN: Numerology opens with a click; a real double click on its top bar pins it (bar lit, kept in local
-// storage, PS told, so letting go no longer keeps the list up); letting go of Tab hides everything; the next
+// storage, Master told, so letting go no longer keeps the list up); letting go of Tab hides everything; the next
 // hold shows the screen at once, scrolled where it was; the / then . chord behaves the same; a second double
 // click unpins and the screen closes with the list as before; after the overlay page reloads (a restart)
-// the pinned screen opens again by itself while the list is hidden, and the PS window never took the keyboard.
+// the pinned screen opens again by itself while the list is hidden, and the Master window never took the keyboard.
 // Pictures: pin-tap-white.png, pin-pinned.png, pin-back.png, pin-restored.png.
 extension SelfTest {
   static func pinCheck(_ a: App, _ dir: String, _ done: @escaping () -> Void) {
@@ -190,7 +190,7 @@ extension SelfTest {
     let state = """
       JSON.stringify((function(){var q=function(s){return document.querySelector(s)},win=q('.nu-win'),s=q('.nu-scroll'),raw=null;
         try{raw=localStorage.getItem('ps.pinScreen.v1')}catch(e){}
-        return {win:!!(win&&win.isConnected&&win.getClientRects().length), lit:!!q('.nu-head[data-ps-pinned]'), stored:raw||'', scroll:s?s.scrollTop:-1, list:!!q('.tm-overlay:not(.tm-docked) .tm-list')}})())
+        return {win:!!(win&&win.isConnected&&win.getClientRects().length), lit:!!q('.nu-head[data-master-pinned]'), stored:raw||'', scroll:s?s.scrollTop:-1, list:!!q('.tm-overlay:not(.tm-docked) .tm-list')}})())
       """
     var fake: String?   // the fictional list; the signed out test engine may send its locked state over it
     func pin(_ next: @escaping () -> Void) {
@@ -215,7 +215,7 @@ extension SelfTest {
                 let s = obj(v)
                 r.append(("double-click-pins-bar-lit", (s["lit"] as? Bool) == true))
                 r.append(("pin-kept-in-storage", (s["stored"] as? String)?.contains("nu-layer|Numerology") == true))
-                r.append(("ps-told-list-not-held", a.screenPinned && !w.pinned))
+                r.append(("master-told-list-not-held", a.screenPinned && !w.pinned))
                 js("(function(){var s=document.querySelector('.nu-scroll');s.scrollTop=Math.min(260,s.scrollHeight-s.clientHeight-1);return s.scrollTop})()") { top in
                   let want = (top as? NSNumber)?.doubleValue ?? -1
                   r.append(("screen-scrolls", want > 0))
@@ -296,13 +296,13 @@ extension SelfTest {
             later(0.4) {
               a.screenPinned = false
               a.lastState = fake
-              a.overlay.reload()   // as PS starts: a fresh page, the pin only in local storage
+              a.overlay.reload()   // as Master starts: a fresh page, the pin only in local storage
               later(6) {
                 js(state) { v in
                   let s = obj(v)
                   r.append(("restart-reopens-it-hidden", !a.shown && (s["win"] as? Bool) == true && (s["lit"] as? Bool) == true))
                   if (s["win"] as? Bool) != true { print("PIN restart state:", v ?? "nothing") }
-                  r.append(("restart-tells-ps", a.screenPinned))
+                  r.append(("restart-tells-master", a.screenPinned))
                   r.append(("hidden-list-never-took-keyboard", !a.panel.isKeyWindow))
                   a.showOverlay()
                   later(0.03) {

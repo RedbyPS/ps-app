@@ -2,7 +2,7 @@ import AppKit
 import AVFoundation
 import SwiftUI
 
-// G Squad messages on the Dynamic Island (PS 1.63, feature "gsquad-island-reply"), the part on screen. The rules are in
+// G Squad messages on the Dynamic Island (Master 1.63, feature "gsquad-island-reply"), the part on screen. The rules are in
 // SquadIslandCore.swift (tested in tests/squad-island-test.sh); this draws them.
 //
 // The page sends a G Squad message as a card of tone "squad" (src/core/squadnotify.ts). Toast.showMeet offers it here first
@@ -356,7 +356,7 @@ final class SquadIsland {
     parkedTimers[id]?.cancel(); parkedTimers[id] = nil
     guard let p = parked.removeValue(forKey: id) else { return }
     if case .failureCard(let why) = outcome {
-      psLog("PS squad island: a reply sent after the card closed did not go")
+      masterLog("Master squad island: a reply sent after the card closed did not go")
       Toast.shared.showMeet(SquadParkedRules.failureCard(p, why: why))
     }
   }
@@ -392,11 +392,11 @@ final class SquadIsland {
   }
 
   /// The island's turn was dropped (another card held the island over 2 minutes). The waiting messages go to the old card in the
-  /// top right so none is lost, and the queue is empty again: the next message asks for a new turn (PS 1.63 review M4).
+  /// top right so none is lost, and the queue is empty again: the next message asks for a new turn (Master 1.63 review M4).
   private func turnDropped() {
     requested = false
     let items = q.dropWaiting()
-    psLog("PS squad island: turn dropped, \(items.count) chat(s) to the corner card")
+    masterLog("Master squad island: turn dropped, \(items.count) chat(s) to the corner card")
     for it in items { fallBack(it) }
   }
 
@@ -410,6 +410,7 @@ final class SquadIsland {
   /// Its turn: the island's squeeze, then the shape grows out of the island, then the words come in.
   private func present() {
     guard let item = q.promote() else { finishShared(); return }
+    Island.shared.settle()   // 2.00: it grows out of the island at rest
     guard let island = Island.shared.shapeOnScreen(), SquadIslandCore.decide(gate(wants: true)) == .island else {
       fallBack(item); finishShared(); return
     }
@@ -437,7 +438,7 @@ final class SquadIsland {
       withAnimation(.easeOut(duration: 0.28)) { self?.m.inside = true }
     }
     startEsc(); startTimer()
-    psLog("PS squad island: shown, \(item.count) message(s)")
+    masterLog("Master squad island: shown, \(item.count) message(s)")
   }
 
   /// The island was not usable when its turn came: the old card in the top right takes the messages instead.
@@ -567,13 +568,13 @@ final class SquadIsland {
     }) { monitors.append(l) }
     syncGlobalEsc()
   }
-  /// The global key watcher (Esc from other apps) exists only while 1Password and Signal are not in front (rule 7: PS never reads
+  /// The global key watcher (Esc from other apps) exists only while 1Password and Signal are not in front (rule 7: Master never reads
   /// a key typed in them, like the keyboard tap and BigIsland). The local monitor, the auto close and the buttons still close it.
   private func syncGlobalEsc() {
     let want = !monitors.isEmpty && SquadIslandCore.globalEscAllowed(protectedFront: Protected.front)
     if want, globalMonitor == nil {
       globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
-        guard !Protected.front else { return }   // PS 1.88: also in the moment before the watcher is removed
+        guard !Protected.front else { return }   // Master 1.88: also in the moment before the watcher is removed
         if e.keyCode == 53 { DispatchQueue.main.async { if self?.isOpen == true { self?.apply(.esc) } } }
       })
     } else if !want, let g = globalMonitor { NSEvent.removeMonitor(g); globalMonitor = nil }

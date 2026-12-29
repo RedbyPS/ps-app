@@ -1,4 +1,4 @@
-/* Travel mode (PS 1.80, views/Travel.tsx). Black button, white plane and words, a large faint plane behind. */
+/* Travel mode (Master 1.80, views/Travel.tsx). Black button, white plane and words, a large faint plane behind. */
 .tv-dock { position: relative; display: inline-flex; flex-direction: column; align-items: flex-start; }
 .tv-btn { all: unset; box-sizing: border-box; position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: calc(7px * var(--k-dn, 1));
   height: 38px; padding: 0 calc(16px * var(--k-dn, 1)) 0 calc(11px * var(--k-dn, 1)); border-radius: 999px; cursor: pointer; isolation: isolate;
@@ -42,7 +42,7 @@
 .tv-set { all: unset; flex: none; padding: 4px 9px; border-radius: 999px; background: #FFFFFF; color: #000000; font-weight: 600; cursor: pointer; }
 @keyframes tv-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
-/* The right click menu: the same look as PS's other small menus (daycount.css .cd-menu). */
+/* The right click menu: the same look as Master's other small menus (daycount.css .cd-menu). */
 .tv-menu { position: fixed; z-index: 2147483000; min-width: 150px; padding: 5px; border-radius: 12px; background: color-mix(in srgb, #1C1820 92%, transparent);
   border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 14px 40px rgba(0, 0, 0, .45); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   transform-origin: bottom left; animation: tv-menu-in .22s cubic-bezier(.2, .9, .25, 1.2); }

@@ -1,5 +1,5 @@
 // FICTIONAL G Squad for the dev server's Tab list only (never in a release build): made up people, tasks, chat,
-// boards and gym data, handed to the Tab list the way PS's main page would (the plain views, no keys), so the
+// boards and gym data, handed to the Tab list the way Master's main page would (the plain views, no keys), so the
 // G Squad window can be drawn and pictured with no hub. Load with /client/overlay?fake&gsquad (src/App.tsx);
 // V1.49 (one squad, everyone in): &gsquad=joining (or none) shows Getting you in, &gsquad=left (Join again),
 // &gsquad=removed, &gsquad=full, &gsquad=error; &gsquad=solo is the developer alone in The G Squad.
@@ -16,7 +16,7 @@ const SAM = "00000000-0000-4000-8000-0000000000a1", KIT = "00000000-0000-4000-80
 const ago = (min: number) => new Date(Date.now() - min * 60e3).toISOString();
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-/** A made up round picture (PS 1.65), drawn here so no image file is needed. */
+/** A made up round picture (Master 1.65), drawn here so no image file is needed. */
 function fakePic(a: string, b: string): string | undefined {
   try {
     const c = document.createElement("canvas"); c.width = c.height = 64;
@@ -43,14 +43,14 @@ export function loadGSquadFake() {
     { id: "t5", member: ANA, t: "Client call prep", p: 2, d: null, x: false, a: true },
     { id: "t6", member: ANA, t: "Draft the new landing page", p: 3, d: null, x: true },
   ];
-  // PS 1.63 Priority 1 rows (core/squadp1.ts P1Row): made up, started so one is open, one nearly out, one missed, one done.
+  // Master 1.63 Priority 1 rows (core/squadp1.ts P1Row): made up, started so one is open, one nearly out, one missed, one done.
   const p1 = [
     { id: "p1a", member: ANA, t: "Draft the new landing page", s: ago(60 * 22 + 40), x: false },
     { id: "p1b", member: SAM, t: "Fix the checkout bug", s: ago(60 * 5), x: false },
     { id: "p1c", member: KIT, t: "Send the invoices", s: ago(60 * 26), x: false },
     { id: "p1d", member: SAM, t: "Review the pricing page", s: ago(60 * 20), x: true, xa: ago(60 * 2) },
   ];
-  // PS 1.68 Squad Priority 1 board: &p1n=2 (or 5, 12) people, made up names, made up history (core/squadp1board.ts).
+  // Master 1.68 Squad Priority 1 board: &p1n=2 (or 5, 12) people, made up names, made up history (core/squadp1board.ts).
   const p1n = Math.max(1, Math.min(12, Number(new URLSearchParams(location.search).get("p1n")) || 4));
   const FAKE_NAMES = ["Alex", "Sam Rivera", "Kit", "Ana Petrova", "Lee Moss", "Rui", "Noor Haddad", "Ben Ode", "Ivy", "Max Lund", "Zoe Kerr", "Tom Vale"];
   const boardMembers = FAKE_NAMES.slice(0, p1n).map((name, i) => ({ id: i === 0 ? ME : i === 1 ? SAM : i === 2 ? KIT : i === 3 ? ANA : id(900 + i), name, me: i === 0 }));
@@ -139,7 +139,7 @@ export function loadGSquadFake() {
     setSquadMirror(squad);
     setChatMirror(chat);
     const q = new URLSearchParams(location.search);
-    // &note: the website's G Squad message card (views/SquadNoteCards.tsx, PS 1.60) with a made up message (dev page /client/dev?fake&note).
+    // &note: the website's G Squad message card (views/SquadNoteCards.tsx, Master 1.60) with a made up message (dev page /client/dev?fake&note).
     if (q.has("note")) void Promise.all([import("../squad/chatengine"), import("../core/squadnotify")]).then(([e, n]) => {
       e.devShowNote(n.noteCard({ id: id(50), from: SAM, name: "Sam Rivera", t: "Landing page is live. Can you check the pricing section before 3?", at: new Date().toISOString() }));
     });

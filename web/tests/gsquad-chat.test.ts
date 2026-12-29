@@ -117,7 +117,7 @@ ok("the vote's words: the developer's question word for word, then exactly what 
   assert.match(w.body, /^Yes means Sam can read all 142 messages sent in this chat before they joined, from 4 people, going back to 3 Nov: the words of every message, who sent it and when\./);
   assert.match(w.body, /No means Sam only sees messages sent after they joined\. The older ones stay locked to them for good\./);
   assert.match(w.body, /within 24 hours this comes back, and 12 hours after that anyone who has not answered counts as Yes\.$/);
-  assert.ok(w.title.length <= 160 && w.sub.length <= 200 && w.body.length <= 600, "fits PS's card (title 160, sub 200, body 600)");
+  assert.ok(w.title.length <= 160 && w.sub.length <= 200 && w.body.length <= 600, "fits Master's card (title 160, sub 200, body 600)");
   const again = voteWords("Sam", vote({ again: "x", k: 1 }), "again");
   assert.equal(again.sub, "This came back because 1 person has not answered in 24 hours. In 12 hours, anyone who still has not answered counts as Yes.");
   assert.equal(voteWords("Sam", vote({ again: "x", k: 1, mine: false }), "again").sub, "You said No. Still waiting on 1 of 2. You can change your answer until it is decided.");
@@ -129,7 +129,7 @@ ok("the newcomer's line at the top of the chat", () => {
   assert.equal(joinerLine(undefined, false), null);
   assert.equal(joinerLine(vote(), false), "The squad is deciding whether you can see the 142 messages sent before you joined.");
   assert.match(joinerLine(vote({ res: "no" }), false)!, /keep the messages from before you joined to themselves/);
-  assert.match(joinerLine(vote({ res: "yes" }), false)!, /arrive as soon as someone from before opens PS/);
+  assert.match(joinerLine(vote({ res: "yes" }), false)!, /arrive as soon as someone from before opens Master/);
   assert.match(joinerLine(vote({ res: "yes" }), true)!, /you can read the messages from before you joined/);
 });
 

@@ -1,13 +1,13 @@
-// Example tasks, the PS page that holds the keys (G Squad): a brand new account gets them once, after its first sync
+// Example tasks, the Master page that holds the keys (G Squad): a brand new account gets them once, after its first sync
 // (core/examples.ts says who counts as new). The Tab list asks for "Delete all example tasks" and its Undo through a
-// "looks" message (ps.ts), and they run here (core/actions.ts deleteExamples, undoExamples).
+// "looks" message (master.ts), and they run here (core/actions.ts deleteExamples, undoExamples).
 import { vaultStore } from "./core/vault";
 import { settingsData, todos } from "./core/select";
 import { shouldSeed } from "./core/examples";
 import { accountOlderThan } from "./core/whatsnew";
 import { seedExamples } from "./core/actions";
 
-const BUILT = typeof __PS_WHATSNEW__ === "object" ? __PS_WHATSNEW__.built : "";
+const BUILT = typeof __MASTER_WHATSNEW__ === "object" ? __MASTER_WHATSNEW__.built : "";
 
 export function startExamples(ps: boolean) {
   let decided = false;

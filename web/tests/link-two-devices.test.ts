@@ -1,4 +1,4 @@
-// PS 1.89 link (the developer, 11 Dec 2026: "phone and Mac always linked"): proof with two devices.
+// Master 1.89 link (the developer, 11 Dec 2026: "phone and Mac always linked"): proof with two devices.
 // Two REAL vault clients, the Mac's page (the "ps" build) and the phone's page (the "gos" build), each with the REAL
 // supabase-js and realtime-js, its own storage and its own network, signed in to one account on a LOCAL stand in for
 // the Supabase project (tests/support/linkfake.ts: PostgREST, GoTrue and Realtime in this process, a delay on every
@@ -37,7 +37,7 @@ async function bundle(mode: "ps" | "gos") {
     export * as health from "./src/core/linkhealth";
     export * as phone from "./src/linkphone";
     export * as beat from "./src/devicebeat";
-    ${mode === "ps" ? `export * as ps from "./src/ps";` : ""}`}
+    ${mode === "ps" ? `export * as ps from "./src/master";` : ""}`}
   ` }, bundle: true, format: "cjs", platform: "browser", write: false, logLevel: "silent", jsx: "automatic",
     loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
     // The phone shell is not here: its bridge is a stand in that records what the page posts and lets the test speak as the shell.
@@ -51,9 +51,9 @@ async function bundle(mode: "ps" | "gos") {
       ` }));
     } }],
     define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ MODE: mode, DEV: false, BASE_URL: "/client/", VITE_SUPABASE_URL: RED_PROJECT_URL, VITE_SUPABASE_KEY: KEY }),
-      __PS_VERSION__: JSON.stringify({ name: "V1.89", build: "fixture" }),
-      __PS_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
-      __PS_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
+      __MASTER_VERSION__: JSON.stringify({ name: "V1.89", build: "fixture" }),
+      __MASTER_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
+      __MASTER_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
   });
   return new vm.Script(outputFiles[0].text, { filename: `link-${mode}.cjs` });
 }
@@ -150,7 +150,7 @@ async function world(role = "owner") {
       debug: () => page.link.linkDebug() as { chan: string; echoMissed: number; tries: number; mends: number; subTries: number; noAck: boolean; heard: number; peers: number },
       /** The lid closes: nothing runs, nothing is sent, and the far end forgets the socket without this device seeing it close. */
       sleep() { net.frozen = true; net.thaw = new Promise<void>((r) => { wakeUp = r; }); server.silenceSockets(who); },
-      /** The lid opens: held timers fire late, and the shell tells the page (ps.ts "wake" calls reconnect). */
+      /** The lid opens: held timers fire late, and the shell tells the page (master.ts "wake" calls reconnect). */
       wake() { net.frozen = false; wakeUp?.(); wakeUp = null; net.thaw = null; const late = [...held.values()]; held.clear(); late.forEach((f) => { try { f(); } catch { /* next */ } }); if (who === "mac") page.vault.reconnect(); },
       offline() { net.onLine = false; ev.dispatchEvent(new Event("offline")); server.dropSockets(who); },
       online() { net.onLine = true; ev.dispatchEvent(new Event("online")); },
@@ -170,7 +170,7 @@ async function pair(role = "owner") {
   const mac = await w.device("mac"), phone = await w.device("phone");
   if (!BASE) { mac.link.setLinkIdentity("macfixture001", "Fictional MacBook"); phone.link.setLinkIdentity("phonefixture1", "Fictional Pixel"); }
   // As the developer's devices are set: Remember me on the Mac, Stay signed in on the phone (neither locks by itself after idle time).
-  mac.v.setPsKeepOpen(true); phone.v.setPsKeepOpen(true);
+  mac.v.setMasterKeepOpen(true); phone.v.setMasterKeepOpen(true);
   await Promise.all([mac.unlock(), phone.unlock()]);
   assert.equal(mac.snap().status, "unlocked"); assert.equal(phone.snap().status, "unlocked");
   if (!BASE) {
@@ -465,7 +465,7 @@ await check("last seen survives the two never being open together: one tiny reco
   // The phone is closed. A Mac opened later, alone, still says when the phone was last seen.
   phone.stop();
   const mac2 = await w.device("mac");
-  mac2.v.setPsKeepOpen(true);
+  mac2.v.setMasterKeepOpen(true);
   await mac2.unlock();
   assert.ok(await until(() => mac2.view().other?.role === "phone", 8_000) >= 0, "the Mac knows the phone from its record");
   assert.match(mac2.words().line, /^Synced just now · Phone seen just now$/);
@@ -487,7 +487,7 @@ await check("a server that never lets the live channel join (a project without t
   const w = await world();
   w.server.s.refuseLive = true;
   const mac = await w.device("mac"), phone = await w.device("phone");
-  mac.v.setPsKeepOpen(true); phone.v.setPsKeepOpen(true);
+  mac.v.setMasterKeepOpen(true); phone.v.setMasterKeepOpen(true);
   await Promise.all([mac.unlock(), phone.unlock()]);
   assert.ok(await until(() => mac.debug().chan === "down", 8_000) >= 0, "the join was refused");
   clock += 20_000; mac.link.linkTick();
@@ -513,7 +513,7 @@ await check("a server that delivers but never acknowledges: one fresh socket to 
   w.server.s.noAck = true;
   const mac = await w.device("mac"), phone = await w.device("phone");
   mac.link.setLinkIdentity("macfixture001", "Fictional MacBook"); phone.link.setLinkIdentity("phonefixture1", "Fictional Pixel");
-  mac.v.setPsKeepOpen(true); phone.v.setPsKeepOpen(true);
+  mac.v.setMasterKeepOpen(true); phone.v.setMasterKeepOpen(true);
   await Promise.all([mac.unlock(), phone.unlock()]);
   assert.ok(await until(() => mac.debug().noAck && phone.debug().noAck && mac.debug().chan === "up" && phone.debug().chan === "up", 60_000) >= 0, "both settled: no acknowledgements here");
   assert.equal(w.server.s.opened.mac, 2, "the Mac replaced its socket once, to be sure"); assert.equal(w.server.s.opened.phone, 2);
@@ -562,18 +562,18 @@ await check("a break that lasts: calm words at once, the card after 10 minutes o
   w.stop();
 });
 
-// Review open point (findings-fable.md, "What I could not check"): the "PS is open" presence channel (src/ps.ts
+// Review open point (findings-fable.md, "What I could not check"): the "Master is open" presence channel (src/master.ts
 // joinPresence) lives on the same client, and the link closes that client's socket to replace it (core/vault.ts
-// linkResubscribe). Does the presence come back by itself? Checked with the real src/ps.ts on the Mac's page and the
+// linkResubscribe). Does the presence come back by itself? Checked with the real src/master.ts on the Mac's page and the
 // server's own presence list (what the website reads), after the watchdog replaces a silent socket and after a wake.
-await check("the PS is open presence (src/ps.ts) comes back after the link replaces the socket: watchdog and wake", async () => {
+await check("the Master is open presence (src/master.ts) comes back after the link replaces the socket: watchdog and wake", async () => {
   const { w, mac, server } = await pair();
   const topic = `realtime:ps-presence:${user}`;
   const shown = () => [...(server.s.presence.get(topic)?.values() ?? [])].filter((v) => v.meta.app === "ps" && !v.core.closed && !v.core.silent).length;
-  mac.page.ps.startPsBridge();
-  mac.page.ps.startPsPresence();
+  mac.page.ps.startMasterBridge();
+  mac.page.ps.startMasterPresence();
   (mac.context.__ps as { apply(m: unknown): void }).apply({ type: "tap", on: true });   // the shell: Tab watching is on
-  assert.ok(await until(() => shown() === 1, 5_000) >= 0, "PS shows itself as open");
+  assert.ok(await until(() => shown() === 1, 5_000) >= 0, "Master shows itself as open");
   // 1. The socket goes silent; the watchdog replaces it.
   server.silenceSockets("mac");
   assert.equal(shown(), 0, "the server no longer has it (its socket is dead)");

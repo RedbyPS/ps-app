@@ -1,6 +1,6 @@
 /* The mobile web app (cincee.com/todolist-mobile): the Add to Home Screen guide, Connect your project, the line
-   under the sign in screen, and the few places a browser differs from the PS GOS shell. The phone home itself is
-   PS GOS's own CSS (src/gos/), switched on by the same html.gos class. Everything here is under html.mweb. */
+   under the sign in screen, and the few places a browser differs from the Master GOS shell. The phone home itself is
+   Master GOS's own CSS (src/gos/), switched on by the same html.gos class. Everything here is under html.mweb. */
 html.mweb {
   --psm-bg: #0D0A0E;
   --psm-card: color-mix(in srgb, #FFFFFF 6%, transparent);
@@ -217,7 +217,7 @@ html.mweb a.gos-btn { text-decoration: none; display: inline-grid; place-items: 
 .psm-pair-code { margin: 0; font-size: 44px; font-weight: 800; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
 .psm-pair-say { margin: 0; color: var(--psm-dim); font-size: 15px; line-height: 1.4; text-wrap: balance; max-width: 34ch; }
 .psm-pair-err { color: #FFC2D8; }
-/* PS GOS borrows the scanner and the pairing screen (src/mobile/ScanSignIn.tsx): the same look, over its sign in. */
+/* Master GOS borrows the scanner and the pairing screen (src/mobile/ScanSignIn.tsx): the same look, over its sign in. */
 .psm-over {
   --psm-bg: #0D0A0E; --psm-card: color-mix(in srgb, #FFFFFF 6%, transparent); --psm-line: color-mix(in srgb, #FFFFFF 11%, transparent);
   --psm-ink: #FFFFFF; --psm-dim: color-mix(in srgb, #FFFFFF 64%, transparent); --psm-acc: #EC4E86; --psm-acc2: #8B5CF6;

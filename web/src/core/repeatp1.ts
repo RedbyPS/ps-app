@@ -1,4 +1,4 @@
-// Repeating tasks in Priority 1 (PS 1.83, Jan 7 Dec 2026: "I need tasks that repeat every month on a set day, for example
+// Repeating tasks in Priority 1 (Master 1.83, Jan 7 Dec 2026: "I need tasks that repeat every month on a set day, for example
 // one invoice on the 6th and another on the 1st ... it should work in Priority 1. When I tick it off, the next month's
 // one shows up on its day. Weekly and yearly would be nice too").
 //
@@ -10,10 +10,10 @@
 //    one too) unticks it and moves `due` on to its next round (core/repeat.ts resetPatch), so it comes back on that day.
 //  - 48 hours late it moves to the Overdue card like every dated task (core/overdue.ts).
 //  - Its Priority 1 clock is worked out, never saved: it starts at 00:00 on its day in the Tab list's zone, so a task made weeks
-//    earlier never starts counting from then. No `p1Since` or `p1At` is written on it: a PS before 1.83 takes those off every
+//    earlier never starts counting from then. No `p1Since` or `p1At` is written on it: a Master before 1.83 takes those off every
 //    repeating task, and two devices writing and taking off the same stamp would wake each other for ever.
 //  - It is not shared with the squad's Priority 1 board (core/squadp1.ts p1Clockable keeps one-offs only), like client repeats.
-//  - Nothing new is saved: `type`, `repeat`, `due` and `p1` already sync and merge per field. A PS before 1.83 shows the task in
+//  - Nothing new is saved: `type`, `repeat`, `due` and `p1` already sync and merge per field. A Master before 1.83 shows the task in
 //    Every day, keeps its P1 flag and its rule, and never takes them off.
 //  - The switch: feature "repeat-p1" (Settings, Your list, "Repeating tasks in Priority 1"). Off: exactly as in 1.82 (a repeating
 //    task with P1 on shows in Every day, and P1 cannot be picked for one).
@@ -48,12 +48,12 @@ export function isRepeatP1(t: Like, on = repeatP1On()): boolean {
   return t.type === "daily" && t.p1 === true && on;
 }
 
-// PS 1.92 (the developer: "Every day tasks only allow Priority 1 or No priority"): a repeating task takes the whole priority range a one-off
+// Master 1.92 (the developer: "Every day tasks only allow Priority 1 or No priority"): a repeating task takes the whole priority range a one-off
 // takes, under the same switch. A numbered one (P2 and on) carries `dailyRank` and a level tag (`prioGroup`, core/prio.ts): it shows in
 // Priorities on each of its days, with its P number among the one-offs, and leaves when ticked, exactly as a repeating Priority 1 task
 // does in Priority 1 (Completed shows it, the Reset brings it back with its number). The mark tells it from a level tag left on a
 // one-off that was made repeating before 1.92 (the editor never cleared it): such a task stays in Every day as before. The Priority 1
-// clock and alarms never apply to it (they ask for p1). A PS before 1.92 shows it in Every day and keeps both fields.
+// clock and alarms never apply to it (they ask for p1). A Master before 1.92 shows it in Every day and keeps both fields.
 type Ranked = Like & { unranked?: boolean; prioGroup?: string | null; dailyRank?: true | null };
 /** A repeating task (not a client's) with a priority number of its own under this feature. */
 export function isRepeatRanked(t: Ranked, on = repeatP1On()): boolean {
@@ -71,13 +71,13 @@ export function repeatRankPatch(at: { order: number; prioGroup: string | null },
 export const REPEAT_NO_RANK: Partial<Todo> = { prioGroup: null, dailyRank: null };
 
 /** A repeating task with its own priority number now, as the Tab list counts it (core/groups.ts tabLists): a client's with a level tag
- *  (PS 1.73, whatever the switch says), or a marked one of its own (isRepeatRanked). What Edit and the right click menu read. */
+ *  (Master 1.73, whatever the switch says), or a marked one of its own (isRepeatRanked). What Edit and the right click menu read. */
 export function hasRepeatRank(t: Ranked, on = repeatP1On()): boolean {
   if (t.type !== "daily" || t.p1 === true || t.unranked === true || typeof t.prioGroup !== "string" || !t.prioGroup) return false;
   return (typeof t.clientId === "string" && !!t.clientId) || isRepeatRanked(t, on);
 }
 
-/** PS 1.92 r2, Undo: an edit that takes a repeat's number off without naming the mark (Priority 1 on, made a one-off, a tag cleared)
+/** Master 1.92 r2, Undo: an edit that takes a repeat's number off without naming the mark (Priority 1 on, made a one-off, a tag cleared)
  *  loses `dailyRank` in the write normaliser (core/repeat.ts writeDailyPriority). Named here, the editor's Undo, which puts back
  *  only the fields its patch named, brings the number back too. */
 export function withRankUndo<P extends Partial<Todo>>(t: Partial<Todo>, patch: P): P {
@@ -99,7 +99,7 @@ export function repeatLevelEdit(t: Partial<Todo> & { id: string }, ranked: Level
   return { patch: { p1: false, unranked: false, prioGroup: t.prioGroup || tag(), dailyRank: true } };
 }
 
-/** PS 1.92 r2: the write for a typed P1, P2 or P3 (core/typedprio.ts typedEdit) on a task: a repeating task given a number keeps its
+/** Master 1.92 r2: the write for a typed P1, P2 or P3 (core/typedprio.ts typedEdit) on a task: a repeating task given a number keeps its
  *  level tag and mark (repeatRankPatch), as the editors do; everything else as before. */
 export function typedLevelPatch(t: Pick<Todo, "type">, at: { p1: boolean; order: number; prioGroup: string | null }, tag: () => string): Partial<Todo> {
   if (t.type === "daily" && !at.p1) return repeatRankPatch(at, tag);

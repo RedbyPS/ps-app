@@ -1,3 +1,4 @@
+import { plainText } from "../core/plaintext";
 import { ResumeContextEditor } from "./ResumeContextEditor";
 import { handDraft } from "../core/drafts";
 import { addMsgOf, okTaskId as okAddId } from "../core/addtask";
@@ -25,10 +26,10 @@ import { macStChip, macStEmptyText, macStOff, macStOffText } from "../core/scree
 import type { ScreenTimeDevice, Reply } from "../core/model";
 import { StTimeline } from "./StTimeline";
 import { GoalsWindow } from "./Goals";
-import type { Timeline } from "../ps";
+import type { Timeline } from "../master";
 import { buildMatcher, gmailThreadLink, replierName } from "../core/mail";
 import { cleanReplyCardId, gmailCardId, leadMirror, leadRowsBoth, mailRows, replyRoute, splitReplies, type MailRow } from "../core/overlaymail";
-import { QuietMail, QuietToggle, useMailMotion } from "./QuietMail";   // PS 1.89 human or automated (core/mailkind.ts)
+import { QuietMail, QuietToggle, useMailMotion } from "./QuietMail";   // Master 1.89 human or automated (core/mailkind.ts)
 import { markPerson } from "../mailkind";
 import { cleanOut, panelStatus, repliedRows, replyInPanelOn, sinkReplied, startUndoSend, type ReplyOut, type UndoSend } from "../core/inlinereply";
 import { ReplyBox, drafts as replyDrafts } from "./ReplyBox";
@@ -47,9 +48,10 @@ import { addDraftReminder, addTimeReminder, type TimeRemind } from "../core/nlre
 import { privatePatch } from "../core/privateends";
 import type { Reminder } from "../core/remind";
 import { addTodo, approveSuggestion, awareDone, awareToList, awareUndone, suggestionToAware, suggestionToDimx, deleteTodo, dismissSuggestion, moveTaskToIdea, moveIdeaToTask, tidyMoves, saveSettings, setReplyHandled, setTodoOrder, setWorkingOn, subtaskOp, toggleTodo, setTodoDone, setTodosDone, clearTodos, reviveTodos, buryTodos, restoreTodo, updateTodo, moveTasks, ungroupTasks, setDnd, setJournal } from "../core/actions";
-import { EOD_WORDS, closeDay, endDayAsk, endKeyNow, eodGate, eodStore, undoEndDay } from "../endday";
+import { EOD_WORDS, cancelGate, cleanGateKey, closeDay, dayMark, endDayAsk, endKeyNow, eodClock, eodGate, eodSince, eodStore, eodTime, gateCancelled, undoEndDay, type EndRun } from "../endday";
+import { EndDayBox, EndingLine } from "./EndDayFlow";
 import { ISLAND_TONES } from "../core/islandtimers";
-import { accepts, cleanGroups, dropAbovePrioIsP1, groupKey, hitSection, mergeOrder, newGroupId, sectionOrder, tabLists, type TabLists, type TaskMove } from "../core/groups";
+import { accepts, cleanGroups, dropAbovePrioIsP1, groupKey, hitSection, mergeOrder, newGroupId, sectionOrder, tabLists, type TabLists, type TaskMove, groupOf } from "../core/groups";
 import { copyText, fmtDate, Icon, todayISO, useVault } from "../ui/kit";
 import { GSquadButton, GSquadHost } from "./GSquad";
 import { isPhoneBuild } from "../squad/phonehost";
@@ -60,6 +62,9 @@ import { SquadP1Panel } from "./SquadP1Panel";
 import { SquadPieceSlots } from "./SquadPieces";
 import { vaultStore } from "../core/vault";
 import { calLinkNow, calRefreshNow } from "../calrefresh";
+import { lessonIn, type LessonOp } from "../core/lessons";
+import { lessonSaid } from "../lessons";
+import { LessonDays, LessonFire, useLessonFires } from "./LessonFire";
 import { agoText, calLine, calStatus, type CalStatus } from "../core/calstatus";
 import { onRedProject } from "../core/project";
 import { CAL_WORDS, calMode, localLine } from "../core/localcal";
@@ -77,20 +82,31 @@ import { waOnSnap } from "../core/wasnap";
 import { WaMail } from "./WaMail";
 import { PhoneTilesHost } from "../gos/PhonePages";
 import { usePhoneBg } from "../gos/phonepage";
-import { CopySlots, EditButton, EditLayer, EditScope, Inner, InlineCopies, Slot, editingNow, setMacAccounts, setOverviewPages, useEditing, useInst, useTabLayout } from "./EditMode";
+import { MAC_SWITCH } from "../master/mac/on";   // 2.00: is there a new Mac design in this build, with the switch to the old one (src/master/mac/)
+import { MacShell } from "../master/mac/MacShell";
+import { MacFoot, MacTop } from "../master/mac/MacTop";
+import { MacSwitch } from "../master/mac/MacSwitch";
+import { keptNow, onKept, withKept } from "../master/mac/kept";
+import { useMacDesign, useMacTurn } from "../master/mac/store";
+import { useNewScreenTime } from "../master/screentime/on";
+import { MasterScreenTime, type PopState } from "../master/screentime/MasterScreenTime";
+import { CopySlots, EditButton, EditLayer, EditScope, Inner, InlineCopies, Slot, editingNow, setMacAccounts, setOverviewPages, useEditing, useParkedPages, useInst, useTabLayout } from "./EditMode";
 import { TimelineWidgets, saveWidgetOp } from "./TimelineWidgets";
 import { TopMenu } from "./TopMenu";
 import { NEON_CITY, NEON_CITY_SMALL } from "./neoncity";
 import { calendarFor, feedOfAccount, panelCal } from "../core/calfeeds";
 import { cleanLayout, emptyLayout, layoutReady, onPage, pageOf, MENU_SLOT_IDS } from "../core/tablayout";
-/** PS 1.70: Pomodoro's copies (it is only ever added in Edit mode now) are drawn where it always sat. */
+/** Master 1.70: Pomodoro's copies (it is only ever added in Edit mode now) are drawn where it always sat. */
 const AssistLinkOffer = lazy(() => import("./AssistSettings").then((m) => ({ default: m.AssistLinkOffer })));
 
 const POMODORO_SLOT = ["pomodoro"] as const;
 const SOUNDBOARD_SLOT = ["soundboard"] as const;
 const CLIENTS_SLOT = ["clients"] as const;
 import { mailPanelId, newestOf, onMailOpen, peekMailOpen, takeMailOpen } from "../core/mailopen";
-import { PS, cleanLooks, useBgVideos as usePsBgVideos, useOverlayShown, firstSentences, askMic, askPresence, askTimeline, chooseMic, psIsOpen, psPost, useAppIcons, usePresence, usePsMic, usePsSettings, useTimeline } from "../ps";
+import { useNewEdit } from "../editway";
+import { clearLayout } from "../core/clearrail";
+import { RAIL_LINE, usePageSize } from "../master/mac/pagesize";
+import { MASTER_MAC, cleanLooks, useBgVideos as useMasterBgVideos, useOverlayShown, firstSentences, askMic, askPresence, askTimeline, chooseMic, masterIsOpen, masterPost, useAppIcons, usePresence, useMasterMic, useMasterSettings, useTimeline } from "../master";
 import { fxSfx, primeSfx, setEditSoundCtx, setSfxVolume, setTickSound, sfx } from "../ui/sfx";
 import { EDIT_SOUNDS, editSoundsOn, meetingNow } from "../core/editsounds";
 import { glassPlace } from "../core/screenfit";
@@ -116,7 +132,7 @@ import { schedCut, scheduledList, scheduledOn } from "../core/scheduled";
 import { SleepHost, SleepRow } from "./SleepMode";
 import { LullMenuButton } from "./Lullaby";
 import { TaskMenuHost, openTaskMenu, openTaskMenuAt } from "./TaskMenu";
-import { EmptyList, ListDots, ListMenuHost, ListPager, ListStrip, PlusPage, SecTitle, addGroupHere, deleteList, goToPage, jumpToPage, listDragHint, listDropAt, listName, moveToList, newPanelsPage, openSecMenu, pageBg, pageForNewGroup, pagePrefs, restoreLostPages, setListCtx, setPageOrder, useActivePage } from "./ListPager";
+import { EmptyList, ListDots, ListMenuHost, ListPager, ListStrip, PlusPage, SecTitle, addGroupHere, deleteList, goToPage, jumpToPage, listDragHint, listDropAt, listName, moveToList, newPanelsPage, openSecMenu, pageBg, pageForNewGroup, renameList, setEveryBg, setPageBg, pagePrefs, restoreLostPages, setListCtx, setPageOrder, useActivePage } from "./ListPager";
 import { MAIN, allPages, isPlus, pageOfTask, pagerIds, secsByPage, shownName } from "../core/lists";
 import { useSectionOrder } from "../ui/sectionDrag";
 import { MiniList, MiniToggle, miniAllDone, useMiniOpen, useSubOpenList } from "./MiniTasks";
@@ -128,7 +144,7 @@ import { canBeP1, hasRepeatRank, moveKind, repeatLevelEdit, repeatP1On, repeatRa
 import { TimeZones } from "./TimeZones";
 import { Timelines } from "./Timelines";
 import { SentryButton } from "./Sentry";
-import { TravelButton, TravelCard, TravelFirstLook } from "./Travel";   // PS 1.80 Travel mode
+import { TravelButton, TravelCard, TravelFirstLook } from "./Travel";   // Master 1.80 Travel mode
 import { travelPlace } from "../core/travel";
 import { RoutinesWidget } from "./Routines";
 import { SeriesPill } from "./SeriesPill";
@@ -136,7 +152,8 @@ import { Numerology } from "./Numerology";
 import { DEVICE_TZ, HOME_COMMON, allZones, homeTz, setHomeTz, tzLabel } from "../core/tz";
 import { NewTasks } from "./NewTasks";
 import { LocalLine } from "./LocalFirst";
-import { LinkLine } from "./LinkLine";   // PS 1.89 link: the quiet "Synced just now · Phone seen 3 min ago" line
+import { LinkLine } from "./LinkLine";   // Master 1.89 link: the quiet "Synced just now · Phone seen 3 min ago" line
+import { CapacityLine } from "./Capacity";   // capacity warnings (next release)
 import { clearDuePatch, isOverdue, nextOverdueAt, overdueZone, splitOverdue } from "../core/overdue";
 import { overdueLookOf, type OverdueLook } from "../core/overduelook";
 import { OverdueFxLayer, useOverdueCard, useOverdueLook } from "./OverdueLook";
@@ -164,8 +181,8 @@ import { SoundboardButton } from "../soundboard/SoundboardButton";
 import { ClientsButton } from "../clients/ClientsButton";
 import { PomodoroButton } from "./Pomodoro";
 import "../fitness/fitness.css";
-import { PsRuleButton, RuleBookHost } from "./RuleBook";
-import { myRules, openRuleBook } from "../rulegate";
+import { MasterRuleButton, RuleBookHost } from "./RuleBook";
+import { closeRuleBook, ruleCheckFor, ruleCheckKey, myRules, openRuleBook } from "../rulegate";
 import { cleanRules, needsCheck, type Rule } from "../core/rules";
 import { BriefButton } from "./BriefTab";
 import { CampaignStats } from "./CampaignStats";
@@ -217,10 +234,10 @@ import { webCalLine, webShows } from "../core/webtodo";
 import { DraftRemindPop, TaskBell, closeRemindPop, openTaskRemind, reminderWords, remindPopOpen, useTaskReminder } from "./TaskRemind";
 import { okTaskId } from "../core/remind";
 
-// What a tick or a click does. The PS Mac app's floating window swaps these for messages to
-// its main window, which holds the keys (see src/ps.ts).
+// What a tick or a click does. The Master Mac app's floating window swaps these for messages to
+// its main window, which holds the keys (see src/master.ts).
 export type TodoPatch = Partial<Pick<Todo, "title" | "notes" | "due" | "deadline" | "type" | "clientId" | "order" | "repeat" | "p1" | "unranked" | "prioGroup" | "dailyRank" | "group" | "aiInbox" | "est" | "estBy" | "checkEvery"
-  // PS 1.90 Send to (core/sendto.ts): a client task's do date, the marker, and a Priority 1 clock taken off to start again on its day.
+  // Master 1.90 Send to (core/sendto.ts): a client task's do date, the marker, and a Priority 1 clock taken off to start again on its day.
   | "doOn" | "sentTo" | "p1Since">>;
 
 /** The order value that puts a task at priority p (1 = top) in a ranked list, between its new
@@ -247,11 +264,11 @@ export const taskMapActions: {
   reorder: (ids: string[], p1?: { id: string; on: boolean }, level?: { id: string; prioGroup: string | null }) => Promise<unknown>; scale: (percent: number) => Promise<unknown>;
   clockScale: (percent: number) => Promise<unknown>;
   update: (id: string, patch: TodoPatch, onlyIf?: TodoPatch) => Promise<unknown>; remove: (id: string) => Promise<unknown>;
-  /** Dimension X (PS 1.68, core/dimxmove.ts): a task becomes an idea, an idea becomes a task, each one move that keeps the
+  /** Dimension X (Master 1.68, core/dimxmove.ts): a task becomes an idea, an idea becomes a task, each one move that keeps the
    *  item's id; dimxTidy finishes a move that was cut in half. On the Mac the main window runs them on its newest copy. */
   toIdea: (id: string, zone: DimxZone, index: number) => Promise<unknown>; toTask: (id: string, place: { order: number; p1?: boolean }) => Promise<unknown>;
   dimxTidy: () => Promise<unknown>;
-  /** A mini task change (core/subtasks.ts); next is the list it makes, for PS's test copy. */
+  /** A mini task change (core/subtasks.ts); next is the list it makes, for Master's test copy. */
   sub: (id: string, op: SubOp, next: Subtask[]) => Promise<unknown>;
   /** A client email dealt with (the Done button in "Client emails"). */
   replyHandled: (id: string) => Promise<unknown>;
@@ -263,7 +280,7 @@ export const taskMapActions: {
   /** Done on a lead reply in the email panel: dismissed on every device, like the card's Dismiss. */
   leadDone: (cardId: string) => Promise<unknown>;
   dismissEmails: (at: number) => Promise<unknown>;
-  /** PS 1.89 human or automated (core/mailkind.ts): "This is a person" on a quiet email (false: its Undo), and the quieter list's Clear. */
+  /** Master 1.89 human or automated (core/mailkind.ts): "This is a person" on a quiet email (false: its Undo), and the quieter list's Clear. */
   mailPerson: (from: string, person: boolean) => Promise<unknown>;
   quietClear: (at: number) => Promise<unknown>;
   /** WhatsApp in the same panel (core/waactions.ts): Send after the Undo, a template, and Done. The server sends it, so any device can. */
@@ -280,8 +297,8 @@ export const taskMapActions: {
   editing: (on: boolean) => void; clearClipboard: () => Promise<unknown>;
   headline: (text: string) => Promise<unknown>;
   add: (t: { id?: string; title: string; due: string | null; type: Todo["type"]; order?: number; repeat?: Repeat | null; p1?: boolean; clientId?: string | null; notes?: string | null; unranked?: boolean; prioGroup?: string | null; dailyRank?: true; sqOn?: boolean; sqAnon?: boolean; group?: string | null;
-    remind?: TimeRemind | null; reminder?: Reminder | null; est?: number | null; checkEvery?: number | null }) => Promise<unknown>;   // remind: PS 1.65, a typed time (core/nlremind.ts), added once the task has its id
-  // reminder (PS 1.68): the annoying reminder set up in the Add a task window, added once the task has its id (it wins over a typed time); est: its estimate
+    remind?: TimeRemind | null; reminder?: Reminder | null; est?: number | null; checkEvery?: number | null }) => Promise<unknown>;   // remind: Master 1.65, a typed time (core/nlremind.ts), added once the task has its id
+  // reminder (Master 1.68): the annoying reminder set up in the Add a task window, added once the task has its id (it wins over a typed time); est: its estimate
   sound: (patch: { tmSound?: number; tmMuted?: boolean }) => Promise<unknown>;
   homeTz: (id: string | null) => Promise<unknown>;
   timelines: (list: TimelineItem[]) => Promise<unknown>;
@@ -296,7 +313,7 @@ export const taskMapActions: {
   workStyle: (style: string) => Promise<unknown>;
   /** The Priority 1 look (core/prio.ts P1_DESIGNS). */
   p1Style: (id: string) => Promise<unknown>;
-  /** Outline, background, lightning and thunder settings (checked by cleanLooks in ps.ts). */
+  /** Outline, background, lightning and thunder settings (checked by cleanLooks in master.ts). */
   looks: (patch: Partial<Settings>) => Promise<unknown>;
   /** The developer's rule book (views/RuleBook.tsx), the whole list in his order. */
   rules: (list: Rule[]) => Promise<unknown>;
@@ -310,7 +327,7 @@ export const taskMapActions: {
   reset: (id?: string, key?: string | null) => Promise<unknown>; undoReset: (id?: string) => Promise<unknown>;
   notifyPref: (on: boolean) => Promise<unknown>;
   stHours: (v: number) => Promise<unknown>;
-  /** The glass slider (live while dragging, saved when let go) and the Keep overlay tick (PS). */
+  /** The glass slider (live while dragging, saved when let go) and the Keep overlay tick (MASTER_MAC). */
   backdrop: (v: number, save: boolean) => Promise<unknown>;
   /** stay (V1.57, leaving Edit): Keep off, but the list stays up, pinned, until the next Tab or a click on empty space. */
   keep: (on: boolean, stay?: boolean) => Promise<unknown>;
@@ -319,8 +336,10 @@ export const taskMapActions: {
   journal: (key: string, patch: { title?: string | null; note?: string | null }) => Promise<unknown>;
   /** Why the developer was away (a break's reason) and his saved list of reasons. */
   away: (patch: { awayLog?: AwayEntry[]; awayReasons?: string[] }) => Promise<unknown>;
-  /** A meeting taken off the Meetings panel, or put back (core/meethide.ts). PS only: the calendar is never touched. */
+  /** A meeting taken off the Meetings panel, or put back (core/meethide.ts). Master only: the calendar is never touched. */
   meetHide: (op: MeetHideOp) => Promise<unknown>;
+  /** "This lesson did not happen", or its Undo (core/lessons.ts). */
+  lesson: (op: LessonOp) => Promise<unknown>;
   /** The Meetings panel's refresh: read Google Calendar now (the server only stores it again when it changed). */
   calRefresh: () => Promise<unknown>;
   /** "Link Google": the calendar's secret iCal address, pasted once (calendar-inbox op "link"). */
@@ -329,6 +348,7 @@ export const taskMapActions: {
   gymAck: (day: string) => Promise<unknown>;
 } = {
   meetHide: (op) => saveSettings({ meetHidden: applyMeetHide(settingsData(vaultStore.get()).meetHidden, op) }),
+  lesson: (op) => lessonSaid(op),
   calRefresh: () => calRefreshNow(true),
   calLink: (url, feed) => calLinkNow(url, feed),
   gymAck: (day) => saveSettings({ gymAck: ackGym(settingsData(vaultStore.get()).gymAck, day, Date.now(), homeTz()) }),
@@ -339,7 +359,7 @@ export const taskMapActions: {
   keep: async () => {},
   goals: (list) => saveSettings({ goals: list }),
   journal: (key, patch) => setJournal(key, patch),
-  // PS 1.80 (src/endday.ts): the one day close. It never throws; its result is on eodStore (EndDayHost says a failure).
+  // Master 1.80 (src/endday.ts): the one day close. It never throws; its result is on eodStore (EndDayHost says a failure).
   reset: (id, key) => closeDay({ id, via: "button", ...(key ? { key } : {}) }),
   rules: (list) => saveSettings({ rules: cleanRules(list) }),
   moveTasks: (m, make) => moveTasks(m, make),
@@ -375,8 +395,8 @@ export const taskMapActions: {
   restore: (id, data) => restoreTodo(id, data),
   replyHandled: (id) => setReplyHandled(id, true),
   replyOpen: (cardId) => import("../replyengine").then((m) => m.openReplyFor(cardId)),
-  // The PS main window hands it to this Mac's queue; the phone and the website write it to the vault for a Mac to send.
-  replyInline: (cardId, text, id) => import("../replyengine").then((m) => m.sendInlineOrSay(cardId, text, id, import.meta.env.MODE === "ps" ? "mac" : isPhoneBuild() ? "phone" : "web")),   // PS main window; the overlay posts it (PsApp.tsx)
+  // The Master main window hands it to this Mac's queue; the phone and the website write it to the vault for a Mac to send.
+  replyInline: (cardId, text, id) => import("../replyengine").then((m) => m.sendInlineOrSay(cardId, text, id, import.meta.env.MODE === "ps" ? "mac" : isPhoneBuild() ? "phone" : "web")),   // Master main window; the overlay posts it (MasterApp.tsx)
   leadDone: async (cardId) => mailCardMessage({ type: "cardAction", id: cardId, action: "dismiss" }),
   dismissEmails: (at) => dismissEmailPanel(at),
   mailPerson: (from, person) => markPerson(from, person),
@@ -410,7 +430,7 @@ export const TM_SOUND_DEFAULT = 40;
 
 const HOLD_MS = 300;
 
-// ---------- keep overlay (PS): the list stays up over other apps until the tick is taken off ----------
+// ---------- keep overlay (MASTER_MAC): the list stays up over other apps until the tick is taken off ----------
 export const BACKDROP_DEFAULT = BACKDROP_USUAL;
 /** Below this the background is clear enough that every card gets a solid backing (.tm-clear). */
 const CLEAR_BELOW = 45;
@@ -432,15 +452,15 @@ function setKept(on: boolean, stay?: boolean) {
   if (!on) hoverOn = false;
   keptListeners.forEach((l) => l());
   void taskMapActions.keep(on, !on && stay ? true : undefined);
-  // While kept, tell PS where the list's pieces are: clicks anywhere else go to the app behind.
+  // While kept, tell Master where the list's pieces are: clicks anywhere else go to the app behind.
   clearInterval(rectTimer);
   lastRects = "";
-  if (on && PS) { rectTimer = window.setInterval(sendRects, 200); sendRects(); }
+  if (on && MASTER_MAC) { rectTimer = window.setInterval(sendRects, 200); sendRects(); }
 }
 // Pop-ups (Timelines, time zones, New tasks, screen time, the gear...) open outside their pill, so
 // their area is sent the moment anything opens, not on the next tick: moving the mouse into a
 // fresh pop-up must never fall through to the app behind and close it.
-if (PS && typeof window !== "undefined") {
+if (MASTER_MAC && typeof window !== "undefined") {
   const soon = () => { if (!keptOn) return; requestAnimationFrame(sendRects); window.setTimeout(sendRects, 90); window.setTimeout(sendRects, 260); };
   window.addEventListener("mouseover", soon, true);
   window.addEventListener("click", soon, true);
@@ -455,14 +475,15 @@ function sendRects() {
   // A drag or a modal backdrop needs the whole overlay, including the clear parts of a kept list.
   if (editingNow() || travelDragActive || root.querySelector("dialog.tv-dialog[open]")) {
     const rects = [[0, 0, Math.round(window.innerWidth), Math.round(window.innerHeight)]], json = JSON.stringify(rects);
-    if (json !== lastRects) { lastRects = json; psPost({ type: "hitRects", rects }); }
+    if (json !== lastRects) { lastRects = json; masterPost({ type: "hitRects", rects }); }
     return;
   }
-  const sel = ".tm-glass-wrap, .tm-keep:not(.isl-hide), .tm-tr, .tm-menu-pop, .tm-tr2, .dnd-btn, .dnd-cog, .sc-btn, .sec-btn, .gs-btn, .tm-side > *, .tm-side > .ed-slot > *, .ed-moved, .ed-corner, .tm-head, .tm-sec, .tm-empty, [role='dialog'], .tm-pop, .stl-tip, "
-    + ".tm-tl-panel, .tm-clocks, .tm-cmp, .tm-cmp-sub, .tm-st-pop, .tm-hist, .tm-undo, .tm-aware, .tm-meet, .tm-mn, .nt-pop, .nt-slot.show, .dx-layer, .tv-bar, .rt-widget, .assist-link-offer";
+  const sel = ".tm-glass-wrap, .tm-keep:not(.isl-hide), .tm-tr, .tm-menu-pop, .tm-tr2, .dnd-btn, .dnd-cog, .sc-btn, .sec-btn, .gs-btn, .tm-side > *, .tm-side > .ed-slot:not([data-park]) > *, .ed-moved:not(.ed-hidden), .ed-corner, .tm-head, .tm-sec, .tm-empty, [role='dialog'], .tm-pop, .stl-tip, "
+    + ".mm-rail, .mm-top, .mm-pane, .mm-foot, "   // the new design (24 Dec 2026): they were missing, so while the list was kept a click on the menu went to the app behind
+    + ".tm-tl-panel, .tm-clocks, .tm-cmp, .tm-cmp-sub, .tm-st-pop, .tm-hist, .tm-undo, .tm-aware, .tm-meet, .tm-mn, .nt-pop, .nt-slot.show, .dx-layer, .tv-bar, .rt-widget, .assist-link-offer, .tm-eod-fail";
   // V1.44 #9: the list is clipped under the top bar (--tm-top-band), so what is scrolled up there is not the list's.
   const band = parseFloat((root as HTMLElement).style.getPropertyValue("--tm-top-band")) || 0;
-  const rects = [...root.querySelectorAll<HTMLElement>(sel), ...document.querySelectorAll<HTMLElement>(".tm-ghost, .dx-ghost, .tm-ctx, .tm-ctx-ed, .tv-card-layer:not(.hide):not(.out) .tv-card, " + SLEEP_LAYERS)]
+  const rects = [...root.querySelectorAll<HTMLElement>(sel), ...document.querySelectorAll<HTMLElement>(".mm-switch, .tm-ghost, .dx-ghost, .tm-ctx, .tm-ctx-ed, .tv-card-layer:not(.hide):not(.out) .tv-card, .cd-menu, .tm-eod-ask, " + SLEEP_LAYERS)]
     .map((el) => {
       const r = el.getBoundingClientRect();
       if (!band || !el.closest(".tm-scroll") || r.top >= band) return r;
@@ -470,10 +491,10 @@ function sendRects() {
     }).filter((r) => r.width > 0 && r.height > 0)
     .map((r) => [Math.round(r.left) - 10, Math.round(r.top) - 10, Math.round(r.width) + 20, Math.round(r.height) + 20]);
   const json = JSON.stringify(rects);
-  if (json !== lastRects) { lastRects = json; psPost({ type: "hitRects", rects }); }
+  if (json !== lastRects) { lastRects = json; masterPost({ type: "hitRects", rects }); }
 }
-/** The list was put away by PS itself: no keep, no hover mode, nothing left polling. */
-if (PS && typeof window !== "undefined") (window as { __psUnkeep?: () => void }).__psUnkeep = () => resetKeep();
+/** The list was put away by Master itself: no keep, no hover mode, nothing left polling. */
+if (MASTER_MAC && typeof window !== "undefined") (window as { __psUnkeep?: () => void }).__psUnkeep = () => resetKeep();
 export function resetKeep() {
   keptOn = false; hoverOn = false;
   clearInterval(rectTimer);
@@ -486,7 +507,7 @@ function useHoverMode() {
   return useSyncExternalStore((l) => { keptListeners.add(l); return () => { keptListeners.delete(l); }; }, () => hoverOn);
 }
 
-// The liquid glass bar, top middle (PS): Keep overlay and Hover mode, then reset and the transparency slider.
+// The liquid glass bar, top middle (MASTER_MAC): Keep overlay and Hover mode, then reset and the transparency slider.
 // Left: your screen shows through and the background you chose fades away. Right end: the usual look.
 // V1.43 moved the slider to Settings only; V1.44 puts it back here (a friend: "the slider for how visible the
 // background is was quite useful... now it seems to be gone"). Settings, Looks, List transparency keeps its copy: both
@@ -496,7 +517,7 @@ function useHoverMode() {
  *  clock pill or the top right buttons (a smaller screen, a bigger text scaling, a longer row of buttons). Then it
  *  moves to the free room between them, or just under the buttons with the list moved down to make room
  *  (core/screenfit.ts glassPlace).
- *  V1.44 #9 (ui/relayout.ts): never measured in PS's hidden one pixel window (it used to decide there was no room and
+ *  V1.44 #9 (ui/relayout.ts): never measured in Master's hidden one pixel window (it used to decide there was no room and
  *  sit over the clock when the list came back), and measured again at once on every size, screen, font and show
  *  change and whenever the bar, the buttons or the clock change size, never on a later frame (a window that was hidden
  *  can hold frames back). It also sets the band at the top where the list fades out (--tm-top-band), so no task ever
@@ -516,7 +537,7 @@ function useGlassPlace(wrap: { current: HTMLDivElement | null }) {
       else { root.style.removeProperty("--tm-top-band"); delete root.dataset.band; }
     };
     const place = () => {
-      if (tucked()) return;   // PS's hidden one pixel window: the bar keeps its last good place (ui/relayout.ts)
+      if (tucked()) return;   // Master's hidden one pixel window: the bar keeps its last good place (ui/relayout.ts)
       const tr = root.querySelector<HTMLElement>(".tm-tr"), scroll = root.querySelector<HTMLElement>(".tm-scroll");
       const ck = root.querySelector<HTMLElement>(".tm-left .tm-ckdock") || root.querySelector<HTMLElement>(".tm-left > *");
       // Measured at its usual place: the overrides come off first (no paint happens in between).
@@ -552,13 +573,13 @@ function useGlassPlace(wrap: { current: HTMLDivElement | null }) {
  *  whether the slider is under the island's open view. They glide there with the island's own spring and glide back
  *  when it goes. Only `translate` and `opacity` change: nothing else on the list moves or lays out again. Measured
  *  from the layout (offsets), never from where a button is mid glide. */
-const CLEAR_BLOCKS = ".tm-tr, .tm-tr2, .ed-corner, .ed-moved, .tm-side > :not(.ed-slot), .tm-side > .ed-slot > *";
+const CLEAR_BLOCKS = ".tm-tr, .tm-tr2, .ed-corner, .ed-moved:not(.ed-hidden), .tm-side > :not(.ed-slot), .tm-side > .ed-slot:not([data-park]) > *";
 /** The top row's own buttons, one by one (each sits in an Edit mode slot that is display: contents). */
 const UNDER_ISLAND = ".tm-tr > .ed-slot > *, .tm-tr > :not(.ed-slot):not(.tm-tr2), .tm-tr2 > .ed-slot > *, .tm-tr2 > :not(.ed-slot), .ed-corner";
 function useIslandClear(wrap: { current: HTMLDivElement | null }) {
   useLayoutEffect(() => {
     const el = wrap.current, root = el?.closest<HTMLElement>(".tm-overlay");
-    if (!el || !root || !PS) return;
+    if (!el || !root || !MASTER_MAC) return;
     let last = NO_CLEAR;
     // Where a piece sits in the layout, ignoring any glide: the bar's box plus the piece's offset in it (scaled like the bar).
     const laid = (n: HTMLElement): Box => {
@@ -575,7 +596,7 @@ function useIslandClear(wrap: { current: HTMLDivElement | null }) {
       n.classList.toggle("isl-hide", hide);
     };
     const apply = () => {
-      if (tucked()) return;   // PS's hidden one pixel window: measured again when the list comes back (ui/relayout.ts)
+      if (tucked()) return;   // Master's hidden one pixel window: measured again when the list comes back (ui/relayout.ts)
       const [keep, hover] = el.querySelectorAll<HTMLElement>(".tm-keep");
       const slider = el.querySelector<HTMLElement>(".tm-glass");
       if (!keep || !hover) return;
@@ -636,9 +657,9 @@ function GlassBar({ saved, kept, hover, onKeep, onHover }: { saved: number; kept
   const commit = (v: number) => {
     cancelAnimationFrame(raf.current);
     if (v === savedRef.current) { previewBackdrop(null); void taskMapActions.backdrop(v, false); }
-    else { previewBackdrop(v); void taskMapActions.backdrop(v, true); }   // shown now, kept once PS has saved it
+    else { previewBackdrop(v); void taskMapActions.backdrop(v, true); }   // shown now, kept once Master has saved it
   };
-  if (!PS) return null;   // the website and the phone: the list does not float over your screen there (as in Settings)
+  if (!MASTER_MAC) return null;   // the website and the phone: the list does not float over your screen there (as in Settings)
   const pct = transparencyOf(value);
   return (
     <div ref={wrap} className="tm-glass-wrap" onMouseDown={(e) => e.stopPropagation()}>
@@ -677,7 +698,9 @@ function GlassBar({ saved, kept, hover, onKeep, onHover }: { saved: number; kept
 
 // ---------- undo: tasks you ticked off by mistake come straight back ----------
 // Keep the last ten reversible changes when the list closes and reopens.
-type UndoEntry = { id: string; title: string; at: number; used?: boolean; reset?: boolean; aware?: { item: AwareItem; index: number; todoId: string }; run?: () => void };
+/** `waiting`: a day close whose save has not settled. Cmd+Z already takes it back (it waits its turn, src/endday.ts), but nothing on
+ *  the list says "Ended" before it has. */
+type UndoEntry = { id: string; title: string; at: number; used?: boolean; waiting?: boolean; reset?: boolean; aware?: { item: AwareItem; index: number; todoId: string }; run?: () => void };
 // Break-it 1.74 round 2 (core/resetsave.ts resetUndoSlot, now inside src/endday.ts): Cmd+Z right after End day waits for that
 // Reset and takes it back.
 let undoStack: UndoEntry[] = [];
@@ -695,7 +718,7 @@ function undoLast(entry = undoStack.filter((item) => !item.used).at(-1)) {
   undoStack = undoStack.map((item) => item === last ? { ...item, used: true } : item);
   undoEmit();
   sfx.click();
-  if (!last.reset) undoneTick(last.aware ? last.aware.todoId : last.id, !last.run);   // PS 1.88: a quick real tick again plays its sound
+  if (!last.reset) undoneTick(last.aware ? last.aware.todoId : last.id, !last.run);   // Master 1.88: a quick real tick again plays its sound
   if (last.reset) void taskMapActions.undoReset(last.id);               // puts the whole list back as it was
   else if (last.aware) void taskMapActions.awareUndone(last.aware.item, last.aware.index, last.aware.todoId);   // an Urgent tick
   else if (last.run) last.run();                                // a mini task ticked or deleted
@@ -711,7 +734,7 @@ function typing(el: Element | null) {
 
 // The developer's own background videos never show on anyone else's account (the native shell also keeps them off).
 function useBgVideos() {
-  const v = usePsBgVideos();
+  const v = useMasterBgVideos();
   return isRedAccount(useVault()) ? v : [];
 }
 
@@ -733,7 +756,7 @@ export function TaskMap() {
       }
       if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey) return;
       if (!open && typing(document.activeElement)) return;
-      if (!open && psIsOpen()) return; // PS, the Mac app, is open: its own overlay handles Tab
+      if (!open && masterIsOpen()) return; // Master, the Mac app, is open: its own overlay handles Tab
       if (open && (webEditing || document.querySelector(".tv-dialog[open]"))) return;
       e.preventDefault();
       if (e.repeat) return;
@@ -765,7 +788,7 @@ export function TaskMap() {
 const isField = (el: EventTarget | null) => el instanceof HTMLElement
   && (el.matches("textarea, select, [contenteditable='true']") || (el.matches("input") && (el as HTMLInputElement).type !== "range"));
 
-// A click on a task shows "Working on" at once. In PS the floating list waits for the main window
+// A click on a task shows "Working on" at once. In Master the floating list waits for the main window
 // to save and send the list back, which can take a moment; without this the click looked missed and
 // a second click undid it. Each entry: what the row shows, toggles not yet seen in the saved list,
 // the saved value last seen. It goes when every toggle has come back, or after 6 s.
@@ -826,7 +849,7 @@ export function useTickVer() {
 const savedTodo = (id: string) => vaultStore.get().docs.get(id)?.data as Todo | undefined;
 // Where a row was just before it moves to another section: the row in its new place slides in from there.
 const flipFrom = new Map<string, { x: number; y: number; at: number; ttl?: number }>();
-/** ttl (PS 1.80 End day): how long the row may take to show up in its new place (the Reset's trip through the main page). */
+/** ttl (Master 1.80 End day): how long the row may take to show up in its new place (the Reset's trip through the main page). */
 function noteFlip(id: string, ttl?: number) {
   const el = document.querySelector<HTMLElement>(`.tm-overlay:not(.tm-docked) .tm-list > .tm-row[data-id="${CSS.escape(id)}"]`)
     || document.querySelector<HTMLElement>(`.tm-list > .tm-row[data-id="${CSS.escape(id)}"]`);
@@ -1066,10 +1089,11 @@ function useOverdueTick(s: ReturnType<typeof useVault>, tz: string) {
 // Tab list as the page itself (views/WebTodo.tsx). It stays `docked` for who owns the windows (they open over the page),
 // but looks like the floating list: looks, backgrounds, rain, the G Squad window. What needs the Mac (holding Tab,
 // the island, the mixer, screen time, AFK, Edit mode, Second Computer, the padlock) is left out (core/webtodo.ts).
-export function Overlay({ onClose, controls, docked, web, footer }: { onClose: () => void; hint?: string; controls?: ReactNode; docked?: boolean; web?: boolean; footer?: ReactNode }) {
-  // `floating`: drawn like the floating Tab list (PS on a Mac, or the website's To-do page in web form).
+export function Overlay({ onClose, controls, docked, web, footer, top }: { onClose: () => void; hint?: string; controls?: ReactNode; docked?: boolean; web?: boolean; footer?: ReactNode; top?: ReactNode }) {
+  // `floating`: drawn like the floating Tab list (Master on a Mac, or the website's To-do page in web form).
   const floating = !docked || !!web;
   const shows = (slot: string) => !web || webShows(slot);
+  const mm = useMacDesign() && !docked;   // the new Mac design, on or off at any moment: the floating list only
   const s = useVault();
   const st = settingsData(s);
   const saved = useMemo(() => new Set(workingIdsOf(st)), [st]);
@@ -1097,7 +1121,7 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
   const lp = listPrefs(st);
   const dayAt = resetMinOf(st);   // today starts at the reset time (core/resetday.ts)
   const roll = useRollTick(odZone, dayAt);
-  const landTick = useLandTick(s);   // Clients (PS 1.73): the next day's tasks land at the day end with no click
+  const landTick = useLandTick(s);   // Clients (Master 1.73): the next day's tasks land at the day end with no click
   // The AI Inbox (core/aiinbox.ts): tasks an AI added, on no list yet; Dimension X shows them.
   const aiInbox = useMemo(() => inboxTasks(todos(s)).filter((d) => !d.data.done), [s]);
   const { lists, overdue, stay, done, sched, land } = useMemo(() => {
@@ -1130,19 +1154,19 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
   const meet = useMemo(() => upcoming(s), [s]);
   const meetReal = useMemo(() => upcoming(s, meetingEvents(calendarSnap(s)?.data.events ?? [], settingsData(s).calChoices)), [s]);   // only calendars set to Meetings (core/calpick.ts)
   // V1.56 Edit overview sounds (core/editsounds.ts): on unless switched off, quiet under Do Not Disturb and in a meeting.
-  setEditSoundCtx({ on: editSoundsOn(st), dndMutesSounds: dndMutes(st.dnd, "sounds", Date.now(), PS ? "mac" : "web"), meetingNow: meetingNow(meetReal) });
+  setEditSoundCtx({ on: editSoundsOn(st), dndMutesSounds: dndMutes(st.dnd, "sounds", Date.now(), MASTER_MAC ? "mac" : "web"), meetingNow: meetingNow(meetReal) });
   // V1.55: the Mac Calendar's accounts, for a Meetings panel that shows only one (views/EditMode.tsx CalMenu).
   useEffect(() => { if (!red) setMacAccounts(calendarSnap(s)?.data); }, [s, red]);
   // Edit mode (views/EditMode.tsx, G Squad): only the floating list, never the website's To-do page or the phone.
   const editable = !docked && !GOS;
-  // PS 1.68 (core/tablayout.ts layoutReady): until the account's own layout and pages are in, the panels draw where they
+  // Master 1.68 (core/tablayout.ts layoutReady): until the account's own layout and pages are in, the panels draw where they
   // start and nothing can be moved or saved, so a draw from an empty layout never becomes the saved one.
   const ready = layoutReady(s.status === "unlocked", s.lastSync);
   const layoutDoc = tabLayoutDoc(s);
   const savedLayout = useMemo(() => (layoutDoc ? cleanLayout(layoutDoc.data) : emptyLayout()), [layoutDoc]);
   const layout = useTabLayout(savedLayout);
   // Priority 1, Priorities, Every day and the developer's own task groups go in any order by dragging a
-  // section's header (saved in his settings, so PS and the website match). An empty section hides
+  // section's header (saved in his settings, so Master and the website match). An empty section hides
   // and keeps its place; an empty group still shows, to drop tasks into.
   const fullOrder = sectionOrder(st.tmSecOrder, !!st.tmDailyFirst, groups);
   // Several lists as pages, like the iPhone home screen (V1.55, core/lists.ts, views/ListPager.tsx): each section is on
@@ -1157,7 +1181,7 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
   const phoneBg = usePhoneBg();   // V1.56: the phone layout's background for the page the phone shows (gos/phonepage.ts)
   const bgLook = bgPrev ?? bgDesign(phoneBg ?? pageBg(pg.pages, curPage.id) ?? shownBg(st));   // a phone can have its own (V1.47, views/BgFit.tsx)
   const bgCrop = usePhoneCrop(st, bgLook);           // and fits a video to its screen (null on the Mac)
-  const bgClip = bgClipHere(st, bgLook);             // PS 1.80: its trim here, and the Mac's own crop (views/PanelLooks.tsx)
+  const bgClip = bgClipHere(st, bgLook);             // Master 1.80: its trim here, and the Mac's own crop (views/PanelLooks.tsx)
   const hover = useHoverMode();
   // The glass slider: the saved look here; while dragging the bar sets it straight on the page
   // (no redraw of the list, so it stays smooth).
@@ -1195,14 +1219,22 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
     name: (id) => allPages(pg.pages, pg.names, pg.order).find((p) => p.id === id)?.name ?? "",
     secs: (id) => (byPage.get(id) ?? []).filter((k) => secShown(k, id === MAIN)).map(secTitle),
     go: goToPage, jump: jumpToPage, add: newPanelsPage, order: setPageOrder, remove: (id) => deleteList(id, false),
+    info: (id) => { const own = pageBg(pg.pages, id); return { own: id === MAIN ? bgDesign(shownBg(st)) : own, bg: bgDesign(own ?? shownBg(st)), secs: (byPage.get(id) ?? []).filter((k) => secShown(k, id === MAIN)).map((k) => ({ title: secTitle(k), tasks: (k === "p1" ? p1List : k === "prio" ? lists.prio : k === "daily" ? daily : lists.groups.get(groupOf(k) ?? "") ?? []).slice(0, 8).map((d) => d.data.title) })) }; },
+    setBg: (id, bg, all) => (all ? setEveryBg(bg) : setPageBg(id, bg)), rename: renameList,
   });
-  // PS 1.71 (R4, core/keepunknown.ts): once the account's own layout and pages are in, a page of panels that got lost
+  // Master 1.71 (R4, core/keepunknown.ts): once the account's own layout and pages are in, a page of panels that got lost
   // comes back with its panels on it (once a session, never a page the person deleted).
   const hasLayout = !!layoutDoc;
   useEffect(() => { if (editable && ready && hasLayout) restoreLostPages(savedLayout.page); }, [editable, ready, hasLayout]); // eslint-disable-line react-hooks/exhaustive-deps
   const ovOn = useEditing();
+  // Kept on screen from the new Mac design's side pane: places of that design alone, never in the record (master/mac/kept.ts).
+  const kept200 = useSyncExternalStore(onKept, keptNow);
+  const calm200 = useNewEdit();   // the new Edit screen shows the page as it is, with what the side pane keeps on screen
+  const size200 = usePageSize();
+  // In the new design panels from before there was a menu keep clear of it (core/clearrail.ts). Only drawn so, on every page at once: the record stays.
+  const placed = useMemo(() => (mm && (!ovOn || calm200) ? clearLayout(withKept(layout, kept200), RAIL_LINE, size200.w, size200.h) : layout), [mm, ovOn, calm200, layout, kept200, size200]);
   useEffect(() => { if (ovOn && isPlus(curPage.id)) goToPage(MAIN); }, [ovOn]); // eslint-disable-line react-hooks/exhaustive-deps
-  // PS 1.61: the island's envelope or reply arrow asked for the email panel (core/mailopen.ts): go to the page it sits
+  // Master 1.61: the island's envelope or reply arrow asked for the email panel (core/mailopen.ts): go to the page it sits
   // on; ClientMail then opens the newest email. A panel taken off the Tab list means the island showed no count.
   useEffect(() => {
     const go = () => {
@@ -1233,7 +1265,7 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
   const p1Fade = useP1ColourFade(p1c);
   const tones = useMemo(() => (p1c ? p1Tones(p1c) : null), [p1c]);
   const shown = useOverlayShown();
-  // The developer's own video (PS only, the file stays on his Mac): cover, muted, looping, only while shown.
+  // The developer's own video (Master only, the file stays on his Mac): cover, muted, looping, only while shown.
   const bgVideos = useBgVideos();
   // The look (V1.31, src/looks/engine.ts): App puts it on the whole page; the list only needs to know which it is.
   const workPrev = useWorkPreview();
@@ -1244,17 +1276,17 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
   // V1.43 List transparency: a solid look (Light, Midnight, the productivity looks) covers your screen with its own
   // backing (looks.css html[data-solid], 96 to 97%). That cover now thins with List transparency too (it used to ignore
   // the glass slider, the main reason it did nothing on most looks). A plain percentage, worked out here: a calc() inside
-  // color-mix() is not safe in every browser. PS's floating list only.
-  const opaque = !docked && PS ? lookById(app.look).opaque ?? 0 : 0;
+  // color-mix() is not safe in every browser. Master's floating list only.
+  const opaque = !docked && MASTER_MAC ? lookById(app.look).opaque ?? 0 : 0;
   const coverAt = (v: number) => opaque ? `${Math.round(opaque * 100 * backdropOf(v) / BACKDROP_USUAL)}%` : null;
   const workStyle = workStyleOf(workPrev ?? st.tmWorkStyle);
   const nb = !floating || !NOTEBOOK_IDS.has(app.look) ? "off" : app.look;
-  // The network monitor's on/off switch lives in the vault settings; PS's native side follows it.
+  // The network monitor's on/off switch lives in the vault settings; Master's native side follows it.
   const netOn = st.netMonitor !== false;
-  useEffect(() => { if (PS && !docked) psPost({ type: "net", op: "enable", on: netOn }); }, [netOn, docked]);
-  // PS 1.65 Activity monitor (views/ActivityMonitor.tsx): its feature switch and the person's own switch in Settings, Mac.
-  const activityOn = PS && feature(ACTIVITY_FEATURE) && st.activityMonitor !== false;
-  useEffect(() => { if (PS && !docked) psPost({ type: "activity", op: "enable", on: activityOn }); }, [activityOn, docked]);
+  useEffect(() => { if (MASTER_MAC && !docked) masterPost({ type: "net", op: "enable", on: netOn }); }, [netOn, docked]);
+  // Master 1.65 Activity monitor (views/ActivityMonitor.tsx): its feature switch and the person's own switch in Settings, Mac.
+  const activityOn = MASTER_MAC && feature(ACTIVITY_FEATURE) && st.activityMonitor !== false;
+  useEffect(() => { if (MASTER_MAC && !docked) masterPost({ type: "activity", op: "enable", on: activityOn }); }, [activityOn, docked]);
   useEffect(() => { if (preview && preview === p1Design(st.tmP1Style)) setP1Preview(null); }, [preview, st.tmP1Style]);
   useEffect(() => { if (bgPrev && bgPrev === bgDesign(shownBg(st))) setBgPreview(null); }, [bgPrev, st.tmBg, st.tmBgPhone]); // eslint-disable-line react-hooks/exhaustive-deps
   const cstats = campaignStats(s)?.data ?? null;
@@ -1295,7 +1327,7 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
     const fromBottom = window.innerHeight - e.clientY, fromTop = e.clientY;
     const ramp = (d: number) => edgeRamp(d);
     // Over the side panels the wheel scrolls them, so the edge scroll stays out of it.
-    if ((e.target as Element).closest?.(".tm-side, .tm-tr, .dx-layer")) speed.current = 0;
+    if ((e.target as Element).closest?.(".tm-side, .tm-tr, .dx-layer, .mm-rail, .mm-pane, .mm-switch")) speed.current = 0;
     else speed.current = fromBottom < EDGE ? ramp(fromBottom) : fromTop < EDGE ? -ramp(fromTop) : 0;
     if (speed.current && !raf.current) raf.current = requestAnimationFrame(loop);
   };
@@ -1316,7 +1348,7 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
   const kept = useKept();
   const [goalsOpen, setGoalsOpen] = useState(false);
   // The phone's menu opens Goals (V1.47, gos/menu.ts): the Plan pane no longer shows Timelines, where its button lives.
-  useEffect(() => { const f = () => setGoalsOpen(true); window.addEventListener("ps-open-goals", f); return () => window.removeEventListener("ps-open-goals", f); }, []);
+  useEffect(() => { const f = () => setGoalsOpen(true); window.addEventListener("master-open-goals", f); return () => window.removeEventListener("master-open-goals", f); }, []);
   // V1.55: Open task on a reminder's pop-up (ps-mac Reminders.swift) or notification (ps-gos Remind.kt, gos/GosLayer.tsx):
   // the task scrolls into view and glows for a moment.
   useEffect(() => {
@@ -1335,8 +1367,8 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
     };
     w.__psOpenTask = f;
     const ev = (e: Event) => f((e as CustomEvent).detail);
-    window.addEventListener("ps-open-task", ev);
-    return () => { if (w.__psOpenTask === f) delete w.__psOpenTask; window.removeEventListener("ps-open-task", ev); };
+    window.addEventListener("master-open-task", ev);
+    return () => { if (w.__psOpenTask === f) delete w.__psOpenTask; window.removeEventListener("master-open-task", ev); };
   }, []);
   // Hover mode shows your screen clearly behind (no blur, no tint) and puts it back after.
   useEffect(() => { void taskMapActions.backdrop(hover ? 0 : backdropOf(st.tmBackdrop), false); }, [hover]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1347,13 +1379,13 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
   // colour, and rain in front of them. Something moving or filling the screen gives rows and panels solid backings, so
   // the list itself stays still and readable. (Outlines keep everything inside their own frame.)
   const rainPv = useRainPreview();
-  const nativeSettings = usePsSettings();
-  const snowstorm = PS && s.status === "unlocked" && s.role === "owner" ? nativeSettings?.snowstormWeather : undefined;
+  const nativeSettings = useMasterSettings();
+  const snowstorm = MASTER_MAC && s.status === "unlocked" && s.role === "owner" ? nativeSettings?.snowstormWeather : undefined;
   const snowOn = snowstorm?.choice === "offer" || snowstorm?.choice === "keep";
   useEffect(() => {
-    if (PS && s.status === "unlocked" && nativeSettings === null) psPost({ type: "psSettings:get" });
+    if (MASTER_MAC && s.status === "unlocked" && nativeSettings === null) masterPost({ type: "psSettings:get" });
   }, [s.status, nativeSettings]);
-  const lpBg = useLpAsleep("backgrounds");   // PS 1.65 Low power mode: no lightning, no rain, no video behind the list
+  const lpBg = useLpAsleep("backgrounds");   // Master 1.65 Low power mode: no lightning, no rain, no video behind the list
   const weather = listWeather(st, rainPv, snowOn);
   const rainNow = lpBg || (!floating && !snowOn) ? "off" : weather.kind;
   const rainAmt = weather.amount;
@@ -1362,10 +1394,14 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
   const layers = bgLayers({ bg: bgLook, docked: !floating, hasP1, fade, sliding, rain: rainNow !== "off", stage });
   const sceneOn = layers.scene, stormOn = layers.storm && !lpBg, colourCss = layers.colour ? colourBgCss(bgLook) : null;
   const videoBg = layers.video ? bgVideos.find((v) => `video:${v.id}` === bgLook) ?? null : null;
-  const imageBg = layers.image ? bgLook : null;   // PS 1.70: Neon city, a still picture drawn like a video
+  const imageBg = layers.image ? bgLook : null;   // Master 1.70: Neon city, a still picture drawn like a video
   const calm = floating && (sceneOn || stormOn || !!videoBg || !!imageBg || !!colourCss || rainNow !== "off");
+  // The backgrounds of the pages that stand ready, when they have one of their own: they fade in with the move (views/pageflow.ts).
+  const readyPages = useParkedPages(), parkedPages = [...readyPages];
+  const nearBgs = parkedPages.map((id) => ({ page: id as string | null, look: bgDesign(pageBg(pg.pages, id) ?? shownBg(st)) }))
+    .filter((b, i, l) => b.look !== bgLook && l.findIndex((x) => x.look === b.look) === i).map((b) => ({ ...b, css: colourBgCss(b.look) })).filter((b) => b.css || isImageBg(b.look));
   const bgOn = fade > 0 || sliding || stage.forceBg;
-  // Let go: it stays drawn until the saved value comes back (PS saves through its main window), never blinking.
+  // Let go: it stays drawn until the saved value comes back (Master saves through its main window), never blinking.
   useEffect(() => { if (!sliding) return; const t = window.setTimeout(() => setSliding(false), 4000); return () => window.clearTimeout(t); }, [sliding]);
   const slidFrom = useRef(savedBackdrop);
   useEffect(() => { if (slidFrom.current !== savedBackdrop) { slidFrom.current = savedBackdrop; setSliding(false); } }, [savedBackdrop]);
@@ -1393,24 +1429,26 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
     const tr = !floating ? null : root.current?.querySelector<HTMLElement>(".tm-tr");
     return tr ? keepPopsOnScreen(tr) : undefined;
   }, [floating]);
-  // Hover mode: the part of the list under the mouse lights up (tracked here, because PS passes
+  // Hover mode: the part of the list under the mouse lights up (tracked here, because Master passes
   // the mouse as plain moves when the list is not the front window, and CSS :hover misses those).
   // A data attribute, not a class: React rewrites a panel's class when it redraws (a clock tick,
   // the New tasks bubble...) and the lit panel went dark under the mouse (18 Oct 2026).
   const lit = useRef<Element | null>(null);
   const light = (target: EventTarget | null) => {
-    const el = (target as Element | null)?.closest?.(".tm-side > *, .tm-tr, .tm-head, .tm-sec, .tm-empty, .tm-glass-wrap, .ed-corner") || null;
+    const el = (target as Element | null)?.closest?.(".tm-side > *, .tm-tr, .tm-head, .tm-sec, .tm-empty, .tm-glass-wrap, .ed-corner, .mm-rail, .mm-top, .mm-pane, .mm-foot") || null;
     if (el === lit.current && (!el || el.hasAttribute("data-hm"))) return;
     if (lit.current !== el) lit.current?.removeAttribute("data-hm");
     el?.setAttribute("data-hm", "");
     lit.current = el;
   };
 
+  // What the lists draw: a new object when any of it changed, for the pages that stand ready beside this one (views/ListPager.tsx).
+  const drawn = useMemo(() => ({}), [lists, done, back, history, sched, stay, groups, clients, workingShown, openIds, t, editing, st, pg, layout, lp.keep]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={root} className={`tm-overlay${docked ? " tm-docked" : ""}${web ? " tm-web" : ""}${hover && !docked ? " tm-hovermode" : ""}${floating && (hover || savedBackdrop < CLEAR_BELOW || calm) ? " tm-clear" : ""}${meet.length ? " has-meet" : ""}${shown ? "" : " tm-paused"}${calm ? " tm-calm" : ""}${editable ? " ed-able" : ""}${lightTheme ? " tm-light" : ""}${opaque ? " tm-see" : ""}${tones ? " p1c" : ""}${p1Fade ? " p1c-fade" : ""} ws-${workStyle}${OWN_WORK.has(workStyle) ? " ws-own" : ""}`}
       role={docked ? "region" : "dialog"} aria-modal={docked ? undefined : true} aria-label="Your to-do map" data-trail={trail.attr}
       style={{ ...trail.glow, ["--tm-z" as string]: scale / 100, ["--ck" as string]: 1, ["--tm-tint" as string]: look.tint, ["--tm-blur" as string]: look.blur, ["--tm-bgfade" as string]: layers.fade,
-        ...(colourCss && bgOn ? { ["--ps-crm-backdrop" as string]: colourCss, ["--tm-theme-hue" as string]: /^#[0-9a-f]{6}$/i.test(colourCss) ? colourCss : /#[0-9a-f]{6}/i.exec(colourCss)?.[0] ?? "var(--k-acc)" } : {}),
+        ...(colourCss && bgOn ? { ["--master-crm-backdrop" as string]: colourCss, ["--tm-theme-hue" as string]: /^#[0-9a-f]{6}$/i.test(colourCss) ? colourCss : /#[0-9a-f]{6}/i.exec(colourCss)?.[0] ?? "var(--k-acc)" } : {}),
         ...(coverAt(hover ? 0 : savedBackdrop) ? { ["--tm-cover" as string]: coverAt(hover ? 0 : savedBackdrop) } : {}),
         ...(tones ? { ["--p1col" as string]: tones.c, ["--p1acc" as string]: tones.accent, ["--p1txt" as string]: tones.text, ["--p1fg" as string]: tones.on, ["--p1glow" as string]: tones.rgb } : {}) }}
       onMouseMove={(e) => { onMove(e); if (hover) light(e.target); }}
@@ -1418,14 +1456,17 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
       onMouseOver={(e) => { if (hover) light(e.target); }}
       onFocus={(e) => { if (isField(e.target)) taskMapActions.editing(true); }}
       onBlur={(e) => { if (isField(e.target) && !isField(e.relatedTarget) && !dimxIsOpen()) taskMapActions.editing(false); }}>
-      <EditScope layout={editable && ready ? layout : null} red={red} page={curPage.id} pages={pg.order}>
+      <EditScope layout={editable && ready ? placed : null} own={layout} red={red} page={curPage.id} pages={pg.order}>
       {/* The whole screen points at the group, but only the group's own band moves: the rest of
           the pattern stands still, so nothing outside the outline ever flickers (18 Oct 2026). */}
-      {colourCss && bgOn && <div key={bgLook} className="tm-bgcolour" style={{ ["--bgc" as string]: colourCss }} aria-hidden="true" data-bg={bgLook} />}
+      {bgOn && [...(colourCss ? [{ look: bgLook, css: colourCss, page: null as string | null }] : []), ...nearBgs.filter((b) => b.css)].map((b) =>
+        <div key={b.look} className={`tm-bgcolour${b.page ? " pf-bg" : ""}`} data-pg={b.page ?? undefined} style={{ ["--bgc" as string]: b.css! }} aria-hidden="true" data-bg={b.look} />)}
       {sceneOn && bgOn && <div className={`tm-p1-scene p1s-${bgLook}`} aria-hidden="true"><i /><i className="band" /></div>}
       {videoBg && bgOn && <BgVideoLayer id={videoBg.id} file={videoBg.file} shown={shown && !lpBg} crop={bgCrop ?? bgClip.crop} trim={bgClip.trim} />}
       {videoBg && bgOn && <BgDim saved={st.tmBgVideoBright} />}
-      {imageBg && bgOn && <img className="tm-bgvideo tm-bgimage" src={NEON_CITY} alt="" aria-hidden="true" draggable={false} decoding="async" />}
+      {bgOn && [...(imageBg ? [{ look: imageBg, page: null as string | null }] : []), ...nearBgs.filter((b) => !b.css)].map((b) =>
+        <img key={b.look} className={`tm-bgvideo tm-bgimage${b.page ? " pf-bg" : ""}`} data-pg={b.page ?? undefined} src={NEON_CITY} alt="" aria-hidden="true" draggable={false} decoding="async" />)}
+      {parkedPages.length > 0 && <i className="pf-light" aria-hidden="true" />}
       {stormOn && bgOn && <Storm kind={bgLook as StormKind} intensity={st.tmBgIntensity ?? 60} frequency={st.tmBgFrequency ?? 40}
         sound={st.tmBgSound === true} volume={st.tmBgVolume ?? 40} soon={!!bgPrev} />}
       {rainNow !== "off" && <Rain kind={rainNow} amount={rainAmt} standalone={snowOn && !floating} />}
@@ -1433,8 +1474,8 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
         <div className="tm-snowstorm" role="dialog" aria-label="Do you want to turn snow off?" onMouseDown={(e) => e.stopPropagation()}>
           <b>Do you want to turn snow off?</b>
           <div className="tm-pop-row">
-            <button type="button" className="tm-ed-save" onClick={() => psPost({ type: "psSettings:snowstorm", release: snowstorm.release, choice: "off" })}>Yes, turn it off</button>
-            <button type="button" className="tm-ed-chip" onClick={() => psPost({ type: "psSettings:snowstorm", release: snowstorm.release, choice: "keep" })}>Keep snow</button>
+            <button type="button" className="tm-ed-save" onClick={() => masterPost({ type: "psSettings:snowstorm", release: snowstorm.release, choice: "off" })}>Yes, turn it off</button>
+            <button type="button" className="tm-ed-chip" onClick={() => masterPost({ type: "psSettings:snowstorm", release: snowstorm.release, choice: "keep" })}>Keep snow</button>
           </div>
         </div>
       )}
@@ -1445,39 +1486,39 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
         {/* Pomodoro (V1.58, views/Pomodoro.tsx): between Time zones and Sentry mode by default (the developer, 13 Nov 2026); on a
             list where Time zones was moved it follows it (core/tablayout.ts followStyle). */}
         <Slot id="pomodoro"><PomodoroButton docked={docked} /></Slot>
-        {/* PS 1.70 (the developer, 19 Nov 2026): off the main screen for everyone; added from Edit mode's Add panel, it is drawn right
+        {/* Master 1.70 (the developer, 19 Nov 2026): off the main screen for everyone; added from Edit mode's Add panel, it is drawn right
             here, between Time zones and Sentry mode, as before (core/tablayout.ts pomodoro: optIn, inPlace). */}
         <InlineCopies kinds={POMODORO_SLOT} />
-        {/* Sentry mode (V1.48, views/Sentry.tsx): the big AI button between Time zones and Timelines, PS on a Mac only. */}
-        {PS && !docked && <Slot id="sentry"><SentryButton docked={docked} /></Slot>}
+        {/* Sentry mode (V1.48, views/Sentry.tsx): the big AI button between Time zones and Timelines, Master on a Mac only. */}
+        {MASTER_MAC && !docked && <Slot id="sentry"><SentryButton docked={docked} /></Slot>}
         <div className="nu-tlrow">
           <Slot id="timelines"><Timelines birthday={st.birthday} items={st.timelines || []} order={st.timelineOrder} hidden={st.timelineHidden}
             onSave={(list) => void taskMapActions.timelines(list)} onOrder={(ids) => void taskMapActions.timelineOrder(ids)}
             onHide={(ids) => void taskMapActions.timelineHidden(ids)} onMap={() => setGoalsOpen(true)} undo={pushUndoAction}
-            widgetsOn={PS && !docked} widgets={st.timelineWidgets} onWidgetOp={saveWidgetOp} /></Slot>
+            widgetsOn={MASTER_MAC && !docked} widgets={st.timelineWidgets} onWidgetOp={saveWidgetOp} /></Slot>
           <Slot id="series"><SeriesPill docked={docked} saves={{ journal: (k, p) => taskMapActions.journal(k, p), goals: (list) => taskMapActions.goals(list) }} /></Slot>
-          {/* Numerology is the developer's own: other accounts (the public PS) never see it (the developer, 5 Nov 2026). */}
+          {/* Numerology is the developer's own: other accounts (the public Master) never see it (the developer, 5 Nov 2026). */}
           {red && <Slot id="numerology"><Numerology saved={st.tmNumPeople} birthday={st.birthday} docked={docked} onSave={(people) => void taskMapActions.looks({ tmNumPeople: people })} /></Slot>}
         </div>
         {/* Meetings: every account (the developer, 7 Nov 2026: "where's a meeting panel"). V1.58: the island's settings button left it;
             they open from the island's own right click menu and from Settings, Dynamic Island. */}
         <Slot id="meetings"><MeetingsPeek list={meet} notes={st.meetingNotes || []} standing={st.standingNotes || []} privateOn={!!st.privateMode} calAt={calendarSnap(s)?.data.at ?? null} local={!red} web={web} /></Slot>
         {/* V1.58 the island's settings window (views/IslandSettings.tsx): Settings in the island's right click menu opens it. */}
-        {/* PS 1.65 Checklist reminder: the Rethink and I forgot screens (views/ChecklistReminder.tsx); nothing shows until the pop-up's choice opens one. */}
+        {/* Master 1.65 Checklist reminder: the Rethink and I forgot screens (views/ChecklistReminder.tsx); nothing shows until the pop-up's choice opens one. */}
         <ChecklistScreens lists={lists} dimx={st.dimx || []} working={workingIdsOf(st)} docked={docked} />
-        {PS && !docked && <IslandSettingsWindow prefs={islandPrefs(st.island)} save={(p) => void taskMapActions.looks({ island: p } as Partial<Settings>)} />}
+        {MASTER_MAC && !docked && <IslandSettingsWindow prefs={islandPrefs(st.island)} save={(p) => void taskMapActions.looks({ island: p } as Partial<Settings>)} />}
         <div className="tm-xrow">
-          {/* PS 1.80 Travel mode (views/Travel.tsx): the very bottom left, first in this row (the rest moves right). PS on a
+          {/* Master 1.80 Travel mode (views/Travel.tsx): the very bottom left, first in this row (the rest moves right). Master on a
               Mac only. A layout moved before 1.80 gets the 1.80 card instead (core/travel.ts travelPlace). */}
-          {PS && !docked && travelPlace(layout) !== "card" && <Slot id="travel"><TravelButton docked={docked} layout={layout} /></Slot>}
+          {MASTER_MAC && !docked && travelPlace(layout) !== "card" && <Slot id="travel"><TravelButton docked={docked} layout={layout} /></Slot>}
           {red && CAMPAIGNS_ON && <Slot id="campaigns"><CampaignStats stats={cstats} docked={docked} /></Slot>}
           <Slot id="dimx"><DimensionX prio={prio} aware={st.aware || []} dimx={st.dimx || []} docked={docked} inbox={aiInbox} /></Slot>
-          {red && <Slot id="rules"><PsRuleButton docked={docked} /></Slot>}
+          {red && <Slot id="rules"><MasterRuleButton docked={docked} /></Slot>}
           <Slot id="fitness"><FitnessButton docked={docked} /></Slot>
-          {/* PS 1.73 the Clients workspace (src/clients/): on for everyone, in the Soundboard's old place; moved or removed in Edit mode. */}
+          {/* Master 1.73 the Clients workspace (src/clients/): on for everyone, in the Soundboard's old place; moved or removed in Edit mode. */}
           <Slot id="clients"><ClientsButton docked={docked} /></Slot>
           <InlineCopies kinds={CLIENTS_SLOT} />
-          {/* The Soundboard (V1.47, src/soundboard/): audio and video, the player, the queue, timed plays. PS 1.72 (the developer, 21 Nov
+          {/* The Soundboard (V1.47, src/soundboard/): audio and video, the player, the queue, timed plays. Master 1.72 (the developer, 21 Nov
               2026): off the main screen for everyone; added from Edit mode's Add panel, it is drawn right here, as before
               (core/tablayout.ts soundboard: optIn, inPlace). */}
           <Slot id="soundboard"><SoundboardButton docked={docked} /></Slot>
@@ -1486,21 +1527,21 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
       </div>
       {/* The gear's full screen Settings (views/SettingsScreen.tsx, V1.32): General, Looks and Mac settings. */}
       <SettingsHost st={st} gen={gen} owner={docked ? "docked" : "tab"} />
-      {!docked && PS && <SecurityWindow s={s} />}
+      {!docked && MASTER_MAC && <SecurityWindow s={s} />}
       {/* Minecraft mode is switched off for now (core/mcmode.ts MINECRAFT_ENABLED): no pop up, no bubble, no hook. */}
-      {MINECRAFT_ENABLED && !docked && PS && <MinecraftWindow dnd={st.dnd} events={meetingEvents(calendarSnap(s)?.data.events ?? [], st.calChoices)} />}
+      {MINECRAFT_ENABLED && !docked && MASTER_MAC && <MinecraftWindow dnd={st.dnd} events={meetingEvents(calendarSnap(s)?.data.events ?? [], st.calChoices)} />}
       {!docked && <RuleBookHost owner="tab" />}
       {goalsOpen && <GoalsWindow goals={st.goals || []} onSave={(list) => void taskMapActions.goals(list)} onClose={() => setGoalsOpen(false)} />}
       {!docked && (<Slot id="glass">
         <GlassBar saved={savedBackdrop} kept={kept} hover={hover} onHover={setHover} onKeep={(on) => setKept(on)} />
       </Slot>)}
-      {/* The top right (PS 1.70, the developer 19 Nov 2026: "simplify it, kind of like Apple does"): Screen time, the menu and the
+      {/* The top right (Master 1.70, the developer 19 Nov 2026: "simplify it, kind of like Apple does"): Screen time, the menu and the
           gear. Every other button that sat here is a row in the menu (views/TopMenu.tsx, core/topmenu.ts); its real
           button still renders, hidden inside the menu, so each screen opens as before. Edit mode's Add panel still offers
           each one as a button of its own, drawn in this row (InlineCopies). The phone keeps its own menu (gos/menu.ts),
           which presses these same buttons, so there they render as before. */}
       <div className="tm-tr" onMouseDown={(e) => e.stopPropagation()}>
-        {/* PS 1.80 the Do Not Disturb moon (views/DndMoon.tsx): floats just left of Screen time while Do Not Disturb is on. */}
+        {/* Master 1.80 the Do Not Disturb moon (views/DndMoon.tsx): floats just left of Screen time while Do Not Disturb is on. */}
         {import.meta.env.MODE !== "gos" && <DndFloatMoon st={st} s={s} act={(o: DndOp) => taskMapActions.dnd(o)} homeTz={st.tmHomeTz || undefined} />}
         {shows("screentime") && <Slot id="screentime"><ScreenTimePop /></Slot>}
         {(() => {
@@ -1509,31 +1550,31 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
               {shows("afk") && <Slot id="afk"><AfkBadge /></Slot>}
               {red && <Slot id="brief"><BriefButton docked={docked} /></Slot>}
               <Slot id="endday"><EndDay dayEnds={st.dayEndsHour ?? DAY_ENDS_DEFAULT} docked={docked} /></Slot>
-              {PS && st.netMonitor !== false && <Slot id="net"><NetButton /></Slot>}
+              {MASTER_MAC && st.netMonitor !== false && <Slot id="net"><NetButton /></Slot>}
               {activityOn && !docked && <Slot id="activity"><ActivityButton speed={st.activitySpeed} cols={st.activityCols} save={(p) => void taskMapActions.looks(p)} /></Slot>}
               {shows("mixer") && <Slot id="mixer"><MixerButton /></Slot>}
               <Slot id="lowpower"><LowPowerButton /></Slot>
               <Slot id="clipboard"><ClearClipboard /></Slot>
               {/* Do Not Disturb (views/Dnd.tsx). The phone has it in its thumb row (gos/GosLayer.tsx). */}
               {import.meta.env.MODE !== "gos" && <Slot id="dnd"><DndButton st={st} s={s} act={(o: DndOp) => taskMapActions.dnd(o)} homeTz={st.tmHomeTz || undefined} /></Slot>}
-              {/* G Squad chat on the website (views/GSquadChat.tsx): only for someone in a squad; PS has it in the G Squad pop-up. */}
-              {!PS && !web && !isPhoneBuild() && <GSquadChatWeb />}
-              {/* Second Computer (views/Second.tsx): PS on a Mac, once it is switched on (PS 1.65, core/secondswitch.ts), with the
-                  Remote screen switch beside it (PS 1.69, views/ScreenSwitch.tsx). */}
+              {/* G Squad chat on the website (views/GSquadChat.tsx): only for someone in a squad; Master has it in the G Squad pop-up. */}
+              {!MASTER_MAC && !web && !isPhoneBuild() && <GSquadChatWeb />}
+              {/* Second Computer (views/Second.tsx): Master on a Mac, once it is switched on (Master 1.65, core/secondswitch.ts), with the
+                  Remote screen switch beside it (Master 1.69, views/ScreenSwitch.tsx). */}
               {secondOnSnap(s) && <Slot id="second"><span className="sc-pair"><SecondButton s={s} /><ScreenSwitch /></span></Slot>}
-              {/* PS's Tab switch and Lock (views/PsApp.tsx OverlayControls). */}
+              {/* Master's Tab switch and Lock (views/MasterApp.tsx OverlayControls). */}
               {controls && <Slot id="pskeys">{controls}<LullMenuButton /></Slot>}
-              {/* Security (views/Security.tsx, the developer 1 Nov 2026): PS on a Mac only. */}
-              {!docked && PS && <Slot id="security"><SecurityButton s={s} /></Slot>}
+              {/* Security (views/Security.tsx, the developer 1 Nov 2026): Master on a Mac only. */}
+              {!docked && MASTER_MAC && <Slot id="security"><SecurityButton s={s} /></Slot>}
               {/* Minecraft mode has no button here (the developer, 4 Nov 2026: "I don't want the pickaxe to be anywhere on my main
                   screen"). It is switched off for now (core/mcmode.ts); switched on it opens from the gear, Settings, General. */}
             </>
           );
           return isPhoneBuild() ? rest : <Slot id="menu"><TopMenu>{rest}</TopMenu></Slot>;
         })()}
-        {/* The G Squad (V1.40, views/GSquad.tsx): PS on a Mac, every account, and the website's To-do page. PS 1.72 (Jan, 21 Nov
+        {/* The G Squad (V1.40, views/GSquad.tsx): Master on a Mac, every account, and the website's To-do page. Master 1.72 (Jan, 21 Nov
             2026): out of the menu, its own button right beside it, the one addition to Screen time, the menu and the gear. */}
-        {((PS && !docked) || web) && <Slot id="gsquad"><GSquadButton /></Slot>}
+        {((MASTER_MAC && !docked) || web) && <Slot id="gsquad"><GSquadButton /></Slot>}
         <InlineCopies kinds={MENU_SLOT_IDS} />
         {/* The gear: on the floating list a click opens the full screen Settings (V1.32); the phone keeps its sheet
             and the website's To-do page its small menu. */}
@@ -1543,16 +1584,16 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
         {isPhoneBuild() && <GSquadHost />}
       </div>
       <div className="tm-side tm-right">
-        {(mailOnSnap(s) || waOnSnap(s)) && <Slot id="mail">{mailOnSnap(s) && <ClientMail s={s} mail />}{waOnSnap(s) && <WaMail s={s} />}</Slot>}   {/* WhatsApp rides in the same place as client emails (PS 1.60) */}
-        {/* The screen record button (PS 1.60, views/ScreenRec.tsx): right below the email panel, PS on the Mac only, and only once the person switched screen recording on. */}
-        {PS && !docked && <Slot id="screenrec"><ScreenRecButton /></Slot>}
-        {PS && !docked && <ScreenRecHost />}
-        {/* Purchases (PS 1.65, views/Purchases.tsx): the receipts screen, below Record screen. The Tab list, the website and (from its menu) the phone; only while Receipts is on. */}
+        {(mailOnSnap(s) || waOnSnap(s)) && <Slot id="mail">{mailOnSnap(s) && <ClientMail s={s} mail />}{waOnSnap(s) && <WaMail s={s} />}</Slot>}   {/* WhatsApp rides in the same place as client emails (Master 1.60) */}
+        {/* The screen record button (Master 1.60, views/ScreenRec.tsx): right below the email panel, Master on the Mac only, and only once the person switched screen recording on. */}
+        {MASTER_MAC && !docked && <Slot id="screenrec"><ScreenRecButton /></Slot>}
+        {MASTER_MAC && !docked && <ScreenRecHost />}
+        {/* Purchases (Master 1.65, views/Purchases.tsx): the receipts screen, below Record screen. The Tab list, the website and (from its menu) the phone; only while Receipts is on. */}
         {(!docked || !!web || GOS) && <Slot id="receipts"><ReceiptButton /></Slot>}
-        {/* G Squad Priority 1 (PS 1.63, views/SquadP1Panel.tsx): the squad's P1 tasks with their 24 hour clocks, under the email panel, above Sleep. */}
+        {/* G Squad Priority 1 (Master 1.63, views/SquadP1Panel.tsx): the squad's P1 tasks with their 24 hour clocks, under the email panel, above Sleep. */}
         <Slot id="squadp1"><SquadP1Panel /></Slot>
         <Slot id="meetnotes"><LiveMeetingNotes meet={meet} notes={st.meetingNotes || []} standing={st.standingNotes || []} /></Slot>
-        <SquadPieceSlots />   {/* PS 1.65 G Squad pieces (views/SquadPieces.tsx): off the page until added in Edit mode */}
+        <SquadPieceSlots />   {/* Master 1.65 G Squad pieces (views/SquadPieces.tsx): off the page until added in Edit mode */}
         <Slot id="leftovers"><NotesLeftovers /></Slot>
         <Slot id="undo"><UndoButton docked={docked} /></Slot>
         {red && <Slot id="newtasks"><NewTasks list={st.suggestions || []} clients={clients} minAt={st.tmInboxMinAt} docked={docked} prio={prio} daily={daily} /></Slot>}
@@ -1563,13 +1604,13 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
       </div>
       {/* Copies from the Edit mode gallery (V1.55): each drawn in its original's column, or at its own place. */}
       <CopySlots />
-      {/* PS 1.80 panel colours and videos (views/PanelLooks.tsx): CSS for the panels with a look, a video layer in each with a video. */}
+      {/* Master 1.80 panel colours and videos (views/PanelLooks.tsx): CSS for the panels with a look, a video layer in each with a video. */}
       <PanelLooksLayer st={st} />
       {/* V1.56: a page of panels from the phone layout, on the phone only (gos/PhonePages.tsx). */}
       {isPhoneBuild() && <PhoneTilesHost />}
       {/* The right click menu on any task (V1.34, views/TaskMenu.tsx): Edit, Mark done, Priority 1, New date, Copy, Delete. */}
       <TaskMenuHost lists={lists} clients={clients} onEdit={setEditingId} />
-      {/* PS 1.70: the countdown's and the Priority 1 timers' right click menu, and the End day card on the website and the phone. */}
+      {/* Master 1.70: the countdown's and the Priority 1 timers' right click menu, and the End day card on the website and the phone. */}
       <CdMenuHost />
       <DayCardHost />
       <EndDayHost dayEnds={st.dayEndsHour ?? DAY_ENDS_DEFAULT} docked={docked} />
@@ -1579,26 +1620,32 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
       {/* Sleep mode: the web sleep screen, the sleep to confirm after Wake up, and its notes (views/SleepMode.tsx). */}
       <SleepHost />
       {/* The list scrolls in its own layer, so the side panels stay put. */}
+      {mm && <MacShell />}
+      {MAC_SWITCH && !docked && <MacSwitch layout={layout} shown={shown} page={curPage.id} />}
       <ScrollRail scroller={scroller} />
       <div ref={scroller} className="tm-scroll" onMouseDown={bg} onScroll={noSideways}>
       <div className="tm-inner" onMouseDown={bg}>
-        <header className="tm-head">
-          <Headline text={st.tmHeadline || "Mission agenda"} />
+        {top}
+        {mm && <MacTop headline={<Headline text={st.tmHeadline && st.tmHeadline !== "Mission agenda" ? st.tmHeadline : "Today"} />} />}
+        <header className="tm-head" hidden={mm}>
+          {!mm && <Headline text={st.tmHeadline || "Mission agenda"} />}
           <AddTask prio={prio} clients={clients} docked={docked} />
         </header>
-        {/* PS 1.70 the day countdown (views/DayCountdown.tsx): between the headline and the list's name. Right click: Settings. */}
-        <div className="rt-daybar"><DayCountdown /><RoutinesWidget active={ready && (!!docked || shown)} /></div>
+        {/* Master 1.70 the day countdown (views/DayCountdown.tsx): between the headline and the list's name. Right click: Settings. */}
+        <div className="rt-daybar">{!mm && <DayCountdown />}<RoutinesWidget active={ready && (!!docked || shown)} /></div>
         {/* Local first (V1.44, views/LocalFirst.tsx): one line while the data is only on this device, the week old card. */}
         <LocalLine s={s} st={st} />
-        {/* PS 1.89 link (views/LinkLine.tsx): when this device last synced and the other was last seen; calm words when the link is broken. */}
+        {/* Master 1.89 link (views/LinkLine.tsx): when this device last synced and the other was last seen; calm words when the link is broken. */}
         <LinkLine />
-        {PS && <Suspense fallback={null}><AssistLinkOffer active={ready && (!!docked || shown)} /></Suspense>}
+        {/* Capacity warnings (views/Capacity.tsx): a confirmed block, a 10% warning or the repeat signal, in the sync line's slot. */}
+        <CapacityLine />
+        {MASTER_MAC && <Suspense fallback={null}><AssistLinkOffer active={ready && (!!docked || shown)} /></Suspense>}
         <TaskViews s={s} lists={lists} sections={fullOrder} clients={clients} day={schedCut(land)} layout={layout} />
-        {/* PS 1.65 time estimates (views/TimeEstimate.tsx): "You've planned 9 h with 5 h free", with Rethink. Once a day at most. */}
+        {/* Master 1.65 time estimates (views/TimeEstimate.tsx): "You've planned 9 h with 5 h free", with Rethink. Once a day at most. */}
         <OverloadLine lists={lists} />
         {/* Several lists (V1.55): the list's name under the headline (views/ListPager.tsx). */}
         <ListStrip names={pg.names} id={curPage.id} />
-        <ListPager ids={pageIds} index={curPage.index} docked={docked} render={(id, here) => {
+        <ListPager ids={pageIds} index={curPage.index} docked={docked} stamp={drawn} render={(id, here) => {
           if (isPlus(id)) return <PlusPage id={id} here={here} docked={docked} />;   // the empty + page past each end
           // A page of panels (V1.55, made with a + in the Edit mode overview): no tasks, its panels around it. The phone and
           // the website's To-do page have no panels around the list, so they say where they are.
@@ -1628,19 +1675,20 @@ export function Overlay({ onClose, controls, docked, web, footer }: { onClose: (
                 hidden (a narrow website window, sleepmode.css); otherwise bottom right. Each list has its own (V1.55). */}
             <Completed list={mine(done)} back={mine(back)} history={mine(history)} open={openHere} keep={lp.keep} editing={editing} onEdit={setEditingId} clients={clients} ranked={lists.ranked}
               extra={GOS ? null : <SleepRow where="end" />} title={<SecTitle skey="done" title={shownName(pg.names, "done")} />} />
-            {/* PS 1.75: tasks waiting for a later day, one closed row at the very bottom (views/Scheduled.tsx, core/scheduled.ts). */}
+            {/* Master 1.75: tasks waiting for a later day, one closed row at the very bottom (views/Scheduled.tsx, core/scheduled.ts). */}
             <Scheduled list={mine(sched)} day={schedCut(land)} editing={editing} onEdit={setEditingId} clients={clients} ranked={lists.ranked} />
           </>);
         }} />
         {footer}
+        {mm && <MacFoot />}
       </div>
       </div>
       {editable && ready && <EditLayer saved={savedLayout} />}
-      {/* PS 1.80 Travel mode: where its button lives is written once per account; the 1.80 card for a moved layout. */}
-      {editable && PS && <TravelFirstLook layout={layout} ready={ready} />}
-      {editable && PS && <TravelCard layout={layout} ready={ready} shown={shown} page={isPlus(curPage.id) ? MAIN : curPage.id} onDrag={travelDragChanged} />}
-      {/* PS 1.90 Timeline widgets (views/TimelineWidgets.tsx): countdown cards dragged out of Timelines, on the page they were put on. */}
-      {PS && !docked && <TimelineWidgets widgets={st.timelineWidgets} items={st.timelines || []} birthday={st.birthday} hidden={st.timelineHidden}
+      {/* Master 1.80 Travel mode: where its button lives is written once per account; the 1.80 card for a moved layout. */}
+      {editable && MASTER_MAC && <TravelFirstLook layout={layout} ready={ready} />}
+      {editable && MASTER_MAC && <TravelCard layout={layout} ready={ready} shown={shown} page={isPlus(curPage.id) ? MAIN : curPage.id} onDrag={travelDragChanged} />}
+      {/* Master 1.90 Timeline widgets (views/TimelineWidgets.tsx): countdown cards dragged out of Timelines, on the page they were put on. */}
+      {MASTER_MAC && !docked && <TimelineWidgets widgets={st.timelineWidgets} items={st.timelines || []} birthday={st.birthday} hidden={st.timelineHidden}
         page={isPlus(curPage.id) ? MAIN : curPage.id} pages={pg.order} save={saveWidgetOp} />}
       {editable && <EditButton ready={ready} kept={kept} onKeep={setKept} shown={shown} red={red} saved={savedLayout} st={st} onSettings={(patch) => void taskMapActions.looks(patch)} />}
       </EditScope>
@@ -1745,10 +1793,18 @@ function usePop() {
   return { open, setOpen, ref };
 }
 
-// Screen time, counted by PS on the Mac and PS GOS on the phone: a small screen button top right
+// Screen time, counted by Master on the Mac and Master GOS on the phone: a small screen button top right
 // (this device's total today); hover it for today's apps, the change since yesterday and the last
 // 7 days. Mac | Phone switches between the two devices' own records; it opens on this device.
+// 2.00: with the new design (the phones' and the Mac's "New design") the new Screen time draws in its place (src/master/screentime/).
 function ScreenTimePop() {
+  const fresh = useNewScreenTime();
+  const [openHere, setOpen] = useState(false);
+  const t = useRef(0);
+  useMacTurn(({ toNew, pane }) => { clearTimeout(t.current); if (toNew) setOpen(false); else if (pane === "screentime") setOpen(true); });   // the switch between the Mac designs: open here, open there
+  return fresh ? <MasterScreenTime openHere={openHere} setOpen={setOpen} t={t} /> : <ScreenTimeOld openHere={openHere} setOpen={setOpen} t={t} />;
+}
+function ScreenTimeOld({ openHere, setOpen, t }: PopState) {
   const s = useVault();
   const [dev, setDev] = useState<ScreenTimeDevice>(ST_HERE);
   const [dir, setDir] = useState<"left" | "right">("right");
@@ -1756,12 +1812,11 @@ function ScreenTimePop() {
   const mine = useMemo(() => screenTimeDays(s, ST_HERE), [s]);
   const days = useMemo(() => screenTimeDays(s, dev), [s, dev]);
   const other = useMemo(() => screenTimeDays(s, ST_HERE === "mac" ? "gos" : "mac"), [s]);
-  const [open, setOpen] = useState(false);
-  const t = useRef(0);
+  const open = openHere;
   const today = todayISO();
   const apps = days.get(today)?.data.apps || [];
   const isMac = dev === "mac";
-  // The timeline: this device's own line live (PS's native side on the Mac, the shell's usage events
+  // The timeline: this device's own line live (Master's native side on the Mac, the shell's usage events
   // on the phone), and the OTHER device's line from the hours it saved in the vault (core/stline.ts,
   // V1.31). The website draws both from the vault.
   const macLive = useTimeline() ?? (import.meta.env.DEV ? (window as { __devTimeline?: Timeline }).__devTimeline ?? null : null);
@@ -1780,13 +1835,13 @@ function ScreenTimePop() {
   const icons = useAppIcons(isMac ? [...apps.slice(0, 12).map((a) => a.id), ...(tl?.apps.map((a) => a.id) || [])] : []);
   const presence = usePresence();
   const away = isMac ? presence : {} as typeof presence;
-  // Is PS counting on this Mac? (ps-mac ScreenTime.swift: never chosen, it is on for everyone but the developer.) A friend whose
-  // screen time is off is told so here, with a Turn on button, instead of an empty week (public PS, 7 Nov 2026).
-  const psSet = usePsSettings();
-  useEffect(() => { if (PS && ST_HERE === "mac") psPost({ type: "psSettings:get" }); }, []);
-  const stOff = macStOff(PS && ST_HERE === "mac", psSet?.screenTime);
+  // Is Master counting on this Mac? (ps-mac ScreenTime.swift: never chosen, it is on for everyone but the developer.) A friend whose
+  // screen time is off is told so here, with a Turn on button, instead of an empty week (public Master, 7 Nov 2026).
+  const masterSet = useMasterSettings();
+  useEffect(() => { if (MASTER_MAC && ST_HERE === "mac") masterPost({ type: "psSettings:get" }); }, []);
+  const stOff = macStOff(MASTER_MAC && ST_HERE === "mac", masterSet?.screenTime);
   const off = stOff && isMac;
-  const turnOn = () => { sfx.click(); psPost({ type: "psSettings:screenTime", on: true }); };
+  const turnOn = () => { sfx.click(); masterPost({ type: "psSettings:screenTime", on: true }); };
   const st = settingsData(s);
   const reasons = st.awayReasons || [];
   const log = st.awayLog || [];
@@ -1811,7 +1866,7 @@ function ScreenTimePop() {
   // A new range from the gear: fetch it straight away if the pop-up is open.
   useEffect(() => { if (open) askTimeline(hours); }, [hours, open]);
   const shownAt = useRef(0);
-  // The phone (PS GOS): a tap fires the hover first, so that same tap must not close it again, and back closes it.
+  // The phone (Master GOS): a tap fires the hover first, so that same tap must not close it again, and back closes it.
   const GOS_UI = import.meta.env.MODE === "gos";
   useEffect(() => {
     if (!GOS_UI || !open) return;
@@ -1825,13 +1880,13 @@ function ScreenTimePop() {
     return { k, label: d.toLocaleDateString(undefined, { weekday: "narrow" }), secs: totalSecs(m.get(k)?.data.apps || []) };
   });
   const week = weekOf(days);
-  // PS and PS GOS always show it (they are the ones counting); the website once there is something to show.
-  if (!PS && !GOS_UI && !weekOf(mine).some((w) => w.secs > 0) && !weekOf(other).some((w) => w.secs > 0)) return null;
+  // Master and Master GOS always show it (they are the ones counting); the website once there is something to show.
+  if (!MASTER_MAC && !GOS_UI && !weekOf(mine).some((w) => w.secs > 0) && !weekOf(other).some((w) => w.secs > 0)) return null;
   const mineToday = totalSecs(mine.get(today)?.data.apps || []);
   const total = totalSecs(apps), yest = week[5].secs;
   const max = Math.max(...week.map((w) => w.secs), 1);
   const avg = Math.round(week.slice(0, 6).filter((w) => w.secs > 0).reduce((n, w, _, a) => n + w.secs / a.length, 0));
-  const show = () => { clearTimeout(t.current); if (!open) { shownAt.current = Date.now(); sfx.hover(); askPresence(); askTimeline(hours); askPhoneLine(); if (PS) psPost({ type: "psSettings:get" }); setOpen(true); } };
+  const show = () => { clearTimeout(t.current); if (!open) { shownAt.current = Date.now(); sfx.hover(); askPresence(); askTimeline(hours); askPhoneLine(); if (MASTER_MAC) masterPost({ type: "psSettings:get" }); setOpen(true); } };
   const hide = () => { clearTimeout(t.current); t.current = window.setTimeout(() => setOpen(false), 220); };
   const when = (iso: string) => {
     const d = new Date(iso), today = new Date().toDateString(), yest = new Date(Date.now() - 864e5).toDateString();
@@ -1899,22 +1954,22 @@ function ScreenTimePop() {
             </div>
           )}
           {tl && !live && tl.upTo ? <span className="tm-pop-note num">{dev === ST_HERE ? "Last counted at" : `Sent from your ${isMac ? "Mac" : "phone"} at`} {when(new Date(tl.upTo).toISOString())}</span> : null}
-          {!tl && !off && (PS ? !isMac : true) && (
+          {!tl && !off && (MASTER_MAC ? !isMac : true) && (
             <div className="st-none">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
               <span>{dev === ST_HERE && !isMac
-                ? "No timeline yet. Vogel GOS draws it from GrapheneOS's usage events once it may see app usage (Phone settings, Usage access)."
+                ? "No timeline yet. Master GOS draws it from GrapheneOS's usage events once it may see app usage (Phone settings, Usage access)."
                 : isMac
                   ? `No timeline from your Mac yet. It shows once ${appName()} on the Mac is V1.31 or newer, screen time is on, and it has sent its first count (every 10 minutes).`
-                  : "No timeline from your phone yet. It shows once Vogel GOS V1.31 or newer is on the phone, may see app usage, and has been opened once."}</span>
+                  : "No timeline from your phone yet. It shows once Master GOS V1.31 or newer is on the phone, may see app usage, and has been opened once."}</span>
             </div>
           )}
           {apps.length > 0 ? <ScreenTimeBars apps={apps} limit={10} icons={isMac ? icons : {}} /> : off ? null : (
             <span className="tm-pop-note">{isMac
-              ? macStEmptyText(PS && ST_HERE === "mac" ? psSet?.screenTime : undefined, appName())
-              : "Nothing counted on the phone yet today. Vogel GOS adds your apps every few minutes once it may see app usage (phone settings)."}</span>
+              ? macStEmptyText(MASTER_MAC && ST_HERE === "mac" ? masterSet?.screenTime : undefined, appName())
+              : "Nothing counted on the phone yet today. Master GOS adds your apps every few minutes once it may see app usage (phone settings)."}</span>
           )}
-          <span className="tm-pop-note">Counted by {isMac ? `${appName()} on your Mac` : "Vogel GOS on your phone, from GrapheneOS's usage events"}. App names and times only, encrypted in your vault.</span>
+          <span className="tm-pop-note">Counted by {isMac ? `${appName()} on your Mac` : "Master GOS on your phone, from GrapheneOS's usage events"}. App names and times only, encrypted in your vault.</span>
           </StSwap>
         </div>
       )}
@@ -1952,13 +2007,16 @@ function AwayReason({ current, reasons, onPick, onSave, onDrop }: {
 }
 
 // End of day: the Reset button, left of mute. Asks first; Undo (bottom right) puts it all back.
-// PS 1.80 (src/endday.ts): the same day close as the countdown's Yes. Every day tasks fly back up into their sections, unticked,
+// Master 1.80 (src/endday.ts): the same day close as the countdown's Yes. Every day tasks fly back up into their sections, unticked,
 // at the priority they had; a failure is said on the list (EndDayHost) instead of being lost.
-type EodMine = { id: string; at: number; ids: string[]; dayEnds: number; owner: "tab" | "docked"; key?: string | null };
+/** `held`: the screen that asked (the rule page, the pop-up) shows the progress itself. `settle` hands it the real result. */
+type EodMine = { id: string; at: number; from: number; ids: string[]; dayEnds: number; owner: "tab" | "docked"; key?: string | null; mark: string; held: boolean; settle: (r: { ok: boolean; msg: string | null }) => void; run: EndRun };
 let eodMine: EodMine | null = null;
 const eodMineSubs = new Set<() => void>();
 const setEodMine = (v: EodMine | null) => { eodMine = v; eodMineSubs.forEach((f) => f()); };
-const useEodMine = () => useSyncExternalStore((l) => { eodMineSubs.add(l); return () => { eodMineSubs.delete(l); }; }, () => eodMine);
+/** One subscribe for all of them, made once: a new one on every draw takes every listener off and puts it back each time. */
+const eodMineSub = (l: () => void) => { eodMineSubs.add(l); return () => { eodMineSubs.delete(l); }; };
+const useEodMine = () => useSyncExternalStore(eodMineSub, () => eodMine);
 /** How long a day close may take before the list says it did not hear back. */
 const EOD_WAIT_MS = 20_000;
 const eodReduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1966,23 +2024,49 @@ const eodReduced = () => typeof matchMedia === "function" && matchMedia("(prefer
 function comingBack(): string[] {
   return allTodos(vaultStore.get()).filter((d) => d.data.type === "daily" && d.data.done && d.ws === null).map((d) => d.id).slice(0, 200);
 }
-/** End the day from the Tab list (the sunset button, by hand only: PS never asks): the day close, with Undo. */
-function endDayNow(dayEnds: number, owner: "tab" | "docked" = "tab", key?: string | null) {
-  const day = new Date(workDayOf(Date.now(), dayEnds) + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
-  sfx.done();
+/** The day close did not work (its words), said on the list's own card with Try again. Kept while the list is away. */
+/** `pressed`: when the End day it is about was pressed. */
+type EodFail = { msg: string; owner: "tab" | "docked"; dayEnds: number; key?: string | null; mark: string; pressed: number };
+let eodFail: EodFail | null = null;
+/** The question asked from a right click on the countdown (`at`: where) or from the Mac's island (null: the middle). */
+type EndDayQ = { at: { x: number; y: number } | null; key: string | null; owner: "tab" | "docked"; n: number };
+let endDayQ: EndDayQ | null = null;
+const setEodFail = (v: EodFail | null) => { eodFail = v; eodMineSubs.forEach((f) => f()); };
+const setEndDayQ = (v: EndDayQ | null) => { endDayQ = v; eodMineSubs.forEach((f) => f()); };
+const useEndDayNotes = () => ({ fail: useSyncExternalStore(eodMineSub, () => eodFail), ask: useSyncExternalStore(eodMineSub, () => endDayQ) });
+const dayWords = (dayEnds: number) => new Date(workDayOf(Date.now(), dayEnds) + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+/** End the day from anywhere but the sunset button: the countdown's right click menu and the Mac's island. The same question as that
+ *  button (the rule page when there are rules, else "Are you sure"), and the same day close. `key`: the end of day it is for. */
+export function askEndDay(at: EndDayQ["at"], key: string | null = endKeyNow(), fromCard = false) {
+  const owner = document.querySelector(".tm-overlay:not(.tm-docked)") ? "tab" as const : "docked" as const;
+  if (eodMine) return;   // it is already ending
+  setEodFail(null);
+  cancelGate(null);
+  if (needsCheck(myRules())) { openRuleBook(owner, "check", () => endDayNow(settingsData(vaultStore.get()).dayEndsHour ?? DAY_ENDS_DEFAULT, owner, key)); ruleCheckFor(fromCard ? key : null); return; }
+  setEndDayQ({ at, key, owner, n: (endDayQ?.n ?? 0) + 1 });
+}
+/** End the day from the Tab list (the sunset button, by hand only: Master never asks): the day close, with Undo. Nothing on the list
+ *  changes here: the tasks untick, and "Ended" shows, only once the save has settled (EndDayHost). */
+function endDayNow(dayEnds: number, owner: "tab" | "docked" = "tab", key?: string | null): EndRun {
+  if (eodMine) return eodMine.run;   // a second press while it saves is the same press
+  const day = dayWords(dayEnds), from = eodClock();
   const id = crypto.randomUUID();
   const ids = comingBack();
   // The ones in Completed glide up from there into their own section once the saved list has them back (useFlipIn).
   for (const x of ids) if (document.querySelector(`.tm-done-row[data-id="${CSS.escape(x)}"]`)) noteFlip(x, EOD_WAIT_MS);
-  setEodMine({ id, at: Date.now(), ids, dayEnds, owner, key });
+  let settle!: EodMine["settle"];
+  const done = new Promise<{ ok: boolean; msg: string | null }>((r) => { settle = r; });
+  const hold = (held: boolean) => { if (eodMine?.id === id && eodMine.held !== held) setEodMine({ ...eodMine, held }); };
+  const run: EndRun = { done, hold: () => hold(true), letGo: () => hold(false) };
+  setEodFail(null);
+  setEodMine({ id, at: Date.now(), from, ids, dayEnds, owner, key, mark: dayMark(), held: false, settle, run });
+  eodTime("pressed");
   if (!eodReduced()) fxSfx("edit-fly", EDIT_SOUNDS["edit-fly"]);
-  pushUndo({ id, title: `Ended ${day}`, reset: true });
+  pushUndo({ id, title: `Ended ${day}`, reset: true, waiting: true });
   // `key`: the end of day a waiting rule check was for (EndDayHost): the close is for that one, and does nothing when
   // another device answered it meanwhile. Never throws (src/endday.ts closeDay); the result comes back on eodStore.
   void taskMapActions.reset(id, key).catch(() => {});
-  tickPend.clear();
-  clearPend.clear();
-  tickChanged();
+  return run;
 }
 /** End day once the rule book's check (if any) is passed. `key`: the end of day this press is for (src/endday.ts
  *  endKeyNow), read at the press: a check passed later, or a Try again, still closes that one and never the day after it. */
@@ -1993,17 +2077,20 @@ function endDayChecked(owner: "tab" | "docked", dayEnds: number, key: string | n
 
 function EndDay({ dayEnds, docked }: { dayEnds: number; docked?: boolean }) {
   const { open, setOpen, ref } = usePop();
-  const day = new Date(workDayOf(Date.now(), dayEnds) + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
   const owner = docked ? "docked" as const : "tab" as const;
-  const go = () => {
-    setOpen(false);
-    const key = endKeyNow();   // the end of day this press is for, even when the rule check is passed later
-    endDayAsk(owner, () => endDayNow(dayEnds, owner, key));
+  const forDay = useRef<string | null>(null);
+  const start = () => {
+    const key = forDay.current;   // the end of day the question was opened for, even when it is answered later
+    let run: EndRun | undefined;
+    endDayAsk(owner, () => (run = endDayNow(dayEnds, owner, key)));
+    return run;
   };
   // With rules written, the rule check is the question: it opens straight away.
   const click = () => {
     sfx.click();
+    if (eodMine) return;   // it is already ending, and the list says so: no second question over the new day
     if (needsCheck(myRules())) { setOpen(false); const key = endKeyNow(); openRuleBook(owner, "check", () => endDayNow(dayEnds, owner, key)); return; }
+    if (!open) forDay.current = endKeyNow();
     setOpen((v) => !v);
   };
   return (
@@ -2014,29 +2101,60 @@ function EndDay({ dayEnds, docked }: { dayEnds: number; docked?: boolean }) {
       </button>
       {open && (
         <div className="tm-pop tm-endday" role="alertdialog" aria-label="End your day?">
-          <b className="tm-endday-h">Are you sure you want to end your day?</b>
-          <span className="tm-pop-note">Everything you ticked is saved to {day}. Every day tasks untick, finished one-offs clear. Undo, bottom right, puts it all back.</span>
-          <div className="tm-pop-row">
-            <button type="button" className="tm-ed-save" onClick={go} autoFocus>Yes, end my day</button>
-            <button type="button" className="tm-ed-chip" onClick={() => setOpen(false)}>Cancel</button>
-          </div>
+          <EndDayBox day={dayWords(dayEnds)} start={start} close={() => setOpen(false)} />
         </div>
       )}
     </div>
   );
 }
 
-/** PS 1.80: End day's result on the list. Worked: a soft dawn sweeps up the list and the every day tasks land back in their
- *  sections with a chime. Failed (or no answer from PS): a card says so, with Try again; its Undo entry goes. Also opens the rule
+/** The question where a right click asked it, or in the middle of the list when the Mac's island asked. The same box as the sunset
+ *  button's. Esc or a click outside puts it away (while it saves, the list's own card carries on). */
+function EndDayCard({ ask, dayEnds }: { ask: EndDayQ; dayEnds: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  const close = () => { if (endDayQ?.n === ask.n) setEndDayQ(null); };
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || !ask.at) return;
+    // Kept inside the window. Measured without its opening move (offset sizes, not the drawn box).
+    el.style.left = `${Math.max(8, Math.min(ask.at.x, innerWidth - el.offsetWidth - 8))}px`;
+    el.style.top = `${Math.max(8, Math.min(ask.at.y, innerHeight - el.offsetHeight - 8))}px`;
+  }, [ask]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
+    const down = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) close(); };
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("pointerdown", down, true);
+    return () => { window.removeEventListener("keydown", key, true); window.removeEventListener("pointerdown", down, true); };
+  }, [ask.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  return createPortal(
+    <div ref={box} className={`tm-eod-ask no-drag${ask.at ? "" : " mid"}`} role="alertdialog" aria-label="End your day?" style={ask.at ? { left: ask.at.x, top: ask.at.y } : undefined}
+      onMouseDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
+      <EndDayBox day={dayWords(dayEnds)} start={() => endDayNow(dayEnds, ask.owner, ask.key)} close={close} />
+    </div>, document.body);
+}
+
+/** Master 1.80: End day's result on the list. Worked: a soft dawn sweeps up the list and the every day tasks land back in their
+ *  sections with a chime. Failed (or no answer from Master): a card says so, with Try again; its Undo entry goes. Also opens the rule
  *  check a countdown Yes from the island or the phone is waiting for (src/endday.ts eodGate). One per page. */
-let eodHostTaken = false;
+/** The hosts on this page now, oldest first: the first one works. It was a flag taken while drawing, but a hidden Tab list is made
+ *  again while the old one is still there, so the new one found it taken and gave up: every second time the list was
+ *  opened, nothing heard how End day went (found 23 Dec 2026, in 1.80 to 1.93). */
+let eodHosts: symbol[] = [];
+const setEodHosts = (v: symbol[]) => { eodHosts = v; eodMineSubs.forEach((f) => f()); };
+function useEodHost(): boolean {
+  const [me] = useState(() => Symbol("end day host"));
+  useLayoutEffect(() => { setEodHosts([...eodHosts, me]); return () => setEodHosts(eodHosts.filter((x) => x !== me)); }, [me]);
+  return useSyncExternalStore(eodMineSub, () => eodHosts[0] === me);
+}
+/** The waiting end of day this page last saw, so it can tell when the note goes. */
+let gateSeen: string | null = null;
 function EndDayHost({ dayEnds, docked }: { dayEnds: number; docked?: boolean }) {
-  const [mine] = useState(() => { if (eodHostTaken) return false; eodHostTaken = true; return true; });
-  useEffect(() => () => { if (mine) eodHostTaken = false; }, [mine]);
+  const mine = useEodHost();
   const res = useSyncExternalStore(eodStore.subscribe, eodStore.get);
   const gate = useSyncExternalStore(eodGate.subscribe, eodGate.get);
   const pending = useEodMine();
-  const [fail, setFail] = useState<{ msg: string; owner: "tab" | "docked"; dayEnds: number; key?: string | null } | null>(null);
+  const { fail, ask } = useEndDayNotes();
   const [dawn, setDawn] = useState(0);
   const owner = docked ? "docked" as const : "tab" as const;
   // The result for the End day pressed here.
@@ -2044,8 +2162,12 @@ function EndDayHost({ dayEnds, docked }: { dayEnds: number; docked?: boolean }) 
     if (!mine || !pending) return;
     const done = (ok: boolean, msg: string | null, skipped = false) => {
       setEodMine(null);
-      if (ok) setFail(null);
+      eodTime(`${ok ? "on the list" : "failed"} ${eodSince(pending.from)} after the press`);
+      pending.settle({ ok, msg: ok ? null : msg || EOD_WORDS.failed });
+      if (ok) { tickPend.clear(); clearPend.clear(); tickChanged(); }   // a tick still waiting belongs to the day that has just ended
       if (ok && !skipped) {
+        undoStack = undoStack.map((x) => (x.id === pending.id ? { ...x, waiting: undefined, at: Date.now() } : x));
+        undoEmit();
         if (eodReduced()) return;
         setDawn((n) => n + 1);
         window.setTimeout(() => {
@@ -2058,7 +2180,7 @@ function EndDayHost({ dayEnds, docked }: { dayEnds: number; docked?: boolean }) 
       }
       undoStack = undoStack.map((x) => (x.id === pending.id ? { ...x, used: true } : x));
       undoEmit();
-      if (!ok) setFail({ msg: msg || EOD_WORDS.failed, owner: pending.owner, dayEnds: pending.dayEnds, key: pending.key });
+      if (!ok && !pending.held) setEodFail({ msg: msg || EOD_WORDS.failed, owner: pending.owner, dayEnds: pending.dayEnds, key: pending.key, mark: pending.mark, pressed: pending.at });
     };
     if (res && res.id === pending.id) { done(res.ok, res.msg, res.skipped); return; }
     const t = window.setTimeout(() => done(false, EOD_WORDS.noAnswer), Math.max(0, pending.at + EOD_WAIT_MS - Date.now()));
@@ -2070,21 +2192,44 @@ function EndDayHost({ dayEnds, docked }: { dayEnds: number; docked?: boolean }) 
     setDawn((n) => n + 1);
     fxSfx("island-done", ISLAND_TONES.done);
   }, [mine, res]);
-  // A countdown Yes waiting for the rule check: open it here (the Mac's Tab list, the phone's page).
+  // A failure is about one day: gone when that day did end, here or elsewhere, or when another day is the one ahead. A good result from
+  // before the press is an earlier day's and says nothing about this one (review round 2: the failure was never said then).
+  const failMark = useSyncExternalStore(vaultStore.subscribe, () => (eodFail ? dayMark() : null));
+  useEffect(() => { if (mine && fail && ((res?.ok && res.at >= fail.pressed) || failMark !== fail.mark)) setEodFail(null); }, [mine, fail, res, failMark]);
+  // A question nobody answered goes with the list: an opened list never starts with "Yes, end my day" ready to be pressed.
+  useEffect(() => () => setEndDayQ(null), []);
+  // A countdown Yes waiting for the rule check: open it here (the Mac's Tab list, the phone's page). Not one he put away, not while the
+  // day is ending, not over its own failure. When the note goes (snoozed, or the day has ended) a page it opened goes too.
   useEffect(() => {
-    if (!mine || !gate || !needsCheck(myRules())) return;
+    if (!mine) return;
+    const had = gateSeen;
+    gateSeen = gate;
+    if (!gate) { if (had) { cancelGate(null); if (!eodMine && ruleCheckKey() === had) closeRuleBook(); } return; }
+    if (!needsCheck(myRules()) || eodMine || gateCancelled(gate) || eodFail?.key === gate) return;
     openRuleBook(owner, "check", () => endDayNow(dayEnds, owner, gate));
+    ruleCheckFor(gate);
   }, [mine, gate]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The Mac's island asked (its right click menu, or Yes on its card with rules to check): main.swift openEndDay.
+  useEffect(() => {
+    if (!mine || !MASTER_MAC || docked) return;
+    const w = window as Window & { __psEndDay?: (key?: unknown) => void };
+    const ask = (key?: unknown) => { const k = cleanGateKey(key); askEndDay(null, k ?? endKeyNow(), !!k); };
+    w.__psEndDay = ask;
+    return () => { if (w.__psEndDay === ask) delete w.__psEndDay; };
+  }, [mine, docked]);
   if (!mine) return null;
   return (
     <>
-      {dawn > 0 && <div key={dawn} className="tm-eod-dawn" aria-hidden="true" onAnimationEnd={() => setDawn(0)} />}
+      {/* Neighbours with keys of their own: both were plain counts, and an equal pair left the question on the screen for good. */}
+      {ask && <EndDayCard key={`ask${ask.n}`} ask={ask} dayEnds={dayEnds} />}
+      {pending && !pending.held && <div className="tm-eod-fail wait" onMouseDown={(e) => e.stopPropagation()}><EndingLine /></div>}
+      {dawn > 0 && <div key={`dawn${dawn}`} className="tm-eod-dawn" aria-hidden="true" onAnimationEnd={() => setDawn(0)} />}
       {fail && (
         <div className="tm-eod-fail" role="alert" onMouseDown={(e) => e.stopPropagation()}>
           <b>{fail.msg}</b>
           <div className="tm-pop-row">
-            <button type="button" className="tm-ed-save" onClick={() => { const f = fail; setFail(null); sfx.click(); endDayChecked(f.owner, f.dayEnds, f.key ?? endKeyNow()); }}>{EOD_WORDS.retry}</button>
-            <button type="button" className="tm-ed-chip" onClick={() => setFail(null)}>Close</button>
+            <button type="button" className="tm-ed-save" onClick={() => { const f = fail; setEodFail(null); sfx.click(); if (dayMark() === f.mark) endDayChecked(f.owner, f.dayEnds, f.key ?? endKeyNow()); }}>{EOD_WORDS.retry}</button>
+            <button type="button" className="tm-ed-chip" onClick={() => setEodFail(null)}>Close</button>
           </div>
         </div>
       )}
@@ -2093,7 +2238,7 @@ function EndDayHost({ dayEnds, docked }: { dayEnds: number; docked?: boolean }) 
 }
 
 // ---------- Add a task: a window in the middle of the screen (a sheet from the bottom on the phone) ----------
-// Opened by the + next to the headline, or by holding Tab and pressing 1 (PS swallows the 1, the
+// Opened by the + next to the headline, or by holding Tab and pressing 1 (Master swallows the 1, the
 // window stays after Tab is let go and has the keyboard). Quick add since V1.33: just the name; Enter
 // (the phone keyboard's Go, or Add) adds it with no priority, clears and keeps it open for the next
 // one; Advanced holds the other settings. Esc, the phone's back or a tap beside it closes it (the list
@@ -2106,7 +2251,7 @@ export function closeAddTask() { if (addOpen) { addOpen = null; addListeners.for
 function useAddOpen() {
   return useSyncExternalStore((l) => { addListeners.add(l); return () => { addListeners.delete(l); }; }, () => addOpen);
 }
-if (PS && typeof window !== "undefined") (window as { __psAddTask?: () => void }).__psAddTask = () => openAddTask("tab");
+if (MASTER_MAC && typeof window !== "undefined") (window as { __psAddTask?: () => void }).__psAddTask = () => openAddTask("tab");
 
 function AddTask({ prio, clients, docked }: { prio: Doc<Todo>[]; clients: ClientOpt[]; docked?: boolean }) {
   const owner: AddOwner = docked ? "docked" : "tab";
@@ -2116,7 +2261,7 @@ function AddTask({ prio, clients, docked }: { prio: Doc<Todo>[]; clients: Client
   const open = useAddOpen() === owner;
   const btn = useRef<HTMLButtonElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
-  // PS 1.66: on a phone the sheet is drawn at the top of the page, so the round Add task button (gos/GosLayer.tsx) opens it over
+  // Master 1.66: on a phone the sheet is drawn at the top of the page, so the round Add task button (gos/GosLayer.tsx) opens it over
   // any full screen panel too, never under one. The look's colours live on the page root, so it looks the same.
   useLayoutEffect(() => { setHost(docked || document.documentElement.classList.contains("gos") ? document.body : btn.current?.closest<HTMLElement>(".tm-overlay") ?? null); }, [docked]);
   return (
@@ -2180,10 +2325,10 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
     }
   };
   const [o, setO] = useState<AddOpts>(() => quickDefaults(todayISO()));
-  // PS 1.65: a date or repeat typed in plain words (core/nldates.ts, views/NlDates.tsx) fills in How often, When and Repeats.
+  // Master 1.65: a date or repeat typed in plain words (core/nldates.ts, views/NlDates.tsx) fills in How often, When and Repeats.
   // A click on one of those in Advanced after typing wins over the words (they then stay in the title).
   const nl = useNlDates(title);
-  const schedOn = scheduledOn();   // PS 1.75: the date is the day it is scheduled for (core/scheduled.ts)
+  const schedOn = scheduledOn();   // Master 1.75: the date is the day it is scheduled for (core/scheduled.ts)
   const freshRule = (): RepeatDraft => ({ kind: "repeat", every: 1, unit: "week", from: todayISO() });
   const [rule, setRule] = useState<RepeatDraft>(freshRule);
   const shown = nl.offer ? nlAddOpts(o, nl.offer) : o;
@@ -2195,20 +2340,20 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
   const tp = useTypedPrio(title, shown.kind === "once");
   const pick = (p: Partial<AddOpts>) => { tp.picked(); set(p); };
   const ranked = prio.filter((d) => !d.data.unranked);
-  const max = levelPick(prio.map((d) => ({ id: d.id, ...d.data }))).max;   // PS 1.77: the picker picks a level (P2...), one past the last makes a new one
+  const max = levelPick(prio.map((d) => ({ id: d.id, ...d.data }))).max;   // Master 1.77: the picker picks a level (P2...), one past the last makes a new one
   const [added, setAdded] = useState<{ n: number; last: string } | null>(null);
   const latestAddedId = useRef<string | null>(null);
   const [revealTask, setRevealTask] = useState<string | null>(null);
   const [sq, setSq] = useState<SquadAdd>({ sqOn: false });   // G Squad: Share with G Squad (off to start, V1.43), Anonymise this task? (views/GSquadTask.tsx)
-  // PS 1.68 (Jan, 18 Nov 2026: adding a task offers what editing does): the annoying reminder and the estimate, for this task only.
+  // Master 1.68 (Jan, 18 Nov 2026: adding a task offers what editing does): the annoying reminder and the estimate, for this task only.
   const [rem, setRem] = useState<Reminder | null>(null);
   const [remOpen, setRemOpen] = useState(false);
   const [est, setEst] = useState<number | null>(null);
-  const [every, setEvery] = useState<number | null>(null);   // PS 1.77 the island check-in interval for this task (null: as in Settings)
+  const [every, setEvery] = useState<number | null>(null);   // Master 1.77 the island check-in interval for this task (null: as in Settings)
   const [gate] = useState(() => addGate());
   const titleRef = useRef<HTMLInputElement>(null);
   const win = useRef<HTMLDivElement>(null);
-  // PS 1.65 voice capture (views/VoiceCapture.tsx, core/voicecapture.ts): the review list's Add all click adds its tasks here,
+  // Master 1.65 voice capture (views/VoiceCapture.tsx, core/voicecapture.ts): the review list's Add all click adds its tasks here,
   // each with the date or repeat its words said, no priority, like the quick form. Esc closes the voice part first.
   const addVoice = (rows: ReviewRow[]) => {
     const end = orderForPriority(prio, prio.length + 1);
@@ -2236,24 +2381,24 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
   const voice = useVoiceCapture(addVoice);
   const voiceEsc = useRef(voice.esc);
   voiceEsc.current = voice.esc;
-  // While it is open the list stays up and has the keyboard (PS pins it), and Esc closes only this.
+  // While it is open the list stays up and has the keyboard (Master pins it), and Esc closes only this.
   useEffect(() => {
-    if (PS) psPost({ type: "dimx", open: true }); else taskMapActions.editing(true);
+    if (MASTER_MAC) masterPost({ type: "dimx", open: true }); else taskMapActions.editing(true);
     const w = window as Window & { __psDimxClose?: () => boolean };
-    // PS 1.68: the reminder pop-up over it (views/TaskRemind.tsx DraftRemindPop) takes Esc first.
+    // Master 1.68: the reminder pop-up over it (views/TaskRemind.tsx DraftRemindPop) takes Esc first.
     const esc = () => { if (closeRemindPop()) return true; if (!voiceEsc.current()) onClose(); return true; };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") { if (remindPopOpen()) return; e.preventDefault(); e.stopImmediatePropagation(); if (!voiceEsc.current()) onClose(); } };
     window.addEventListener("keydown", key, true);
     w.__psDimxClose = esc;
     // Focus inside the tap that opened it, so a phone's keyboard opens together with the window and
-    // nothing scrolls. PS on the Mac first hands the keyboard to the list, so it waits a moment.
+    // nothing scrolls. Master on the Mac first hands the keyboard to the list, so it waits a moment.
     const focus = () => { const el = titleRef.current; if (!el) return; el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); };
-    if (PS) window.setTimeout(focus, 30); else focus();
+    if (MASTER_MAC) window.setTimeout(focus, 30); else focus();
     return () => {
       addDraft.set(typed.current.trim() ? typed.current : "");
       window.removeEventListener("keydown", key, true);
       if (w.__psDimxClose === esc) delete w.__psDimxClose;
-      if (PS) psPost({ type: "dimx", open: false }); else taskMapActions.editing(false);
+      if (MASTER_MAC) masterPost({ type: "dimx", open: false }); else taskMapActions.editing(false);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const iso = (n: number) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toLocaleDateString("en-CA"); };
@@ -2289,15 +2434,15 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
     const due = typedN ? (typedN.kind === "daily" ? null : typedN.due) : sh.repeat ? r?.due ?? null : sh.due === "today" ? iso(0) : sh.due === "tomorrow" ? iso(1) : sh.due === "date" ? o.date || null : null;
     const groupSize = prio.filter((d) => d.data.p1).length;
     const at = typedP ? typedOrder(prio.map((d) => ({ id: d.id, ...d.data })), typedP.prio) : null;
-    // PS 1.77: a priority picked in Advanced is a LEVEL: it joins the tasks showing that P number (core/prio.ts placeInLevel).
+    // Master 1.77: a priority picked in Advanced is a LEVEL: it joins the tasks showing that P number (core/prio.ts placeInLevel).
     const defaultRank = !at && sh.type === "once" && !sh.p1 && o.place === 2;
     const lv = !defaultRank && !at && sh.type !== "daily" && !sh.p1 && !sh.unranked && o.place != null ? placeInLevel(prio.map((d) => ({ id: d.id, ...d.data })), Math.min(o.place, max)) : null;
-    // PS 1.92: a priority number picked for an Every day or repeating task (core/repeatp1.ts isRepeatRanked): it joins that level too.
+    // Master 1.92: a priority number picked for an Every day or repeating task (core/repeatp1.ts isRepeatRanked): it joins that level too.
     const rn = sh.type === "daily" && !sh.p1 ? repeatRank(typedN ? nlAddOpts(o, typedN) : o, repeatP1On()) : null;
     const rlv = rn != null ? placeInLevel(prio.map((d) => ({ id: d.id, ...d.data })), Math.min(rn, max)) : null;
     const rp = rlv ? repeatRankPatch(rlv, newLevelTag) : null;
     const pair = at?.pair ?? lv?.pair ?? rlv?.pair;
-    if (pair && (sh.type !== "daily" || rp)) void taskMapActions.update(pair.id, { prioGroup: pair.prioGroup });   // PS 1.73: that level was one task, now a group
+    if (pair && (sh.type !== "daily" || rp)) void taskMapActions.update(pair.id, { prioGroup: pair.prioGroup });   // Master 1.73: that level was one task, now a group
     const taskId = crypto.randomUUID();
     latestAddedId.current = taskId;
     setRevealTask(null);
@@ -2373,7 +2518,7 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
           {revealTask && (
             <button type="button" className="tm-ed-chip tm-add-reveal" onMouseDown={keep} onClick={() => {
               onClose();
-              requestAnimationFrame(() => window.dispatchEvent(new CustomEvent("ps-open-task", { detail: revealTask })));
+              requestAnimationFrame(() => window.dispatchEvent(new CustomEvent("master-open-task", { detail: revealTask })));
             }}>Show task</button>
           )}
           <button type="button" className="tm-add-x" onMouseDown={keep} onClick={onClose} aria-label="Close" title="Close (Esc)">×</button>
@@ -2382,7 +2527,7 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
           const field = <PrioInput ref={titleRef} prio={tp} nl={nl} className="tm-add-title" value={title} onChange={(e) => type(e.target.value)} placeholder="What needs doing?" aria-label="Task" maxLength={500}
             enterKeyHint="go" autoComplete="off" autoCapitalize="sentences" spellCheck />;
           // On the Mac page the name always sits in this row (so the field is never remounted when the microphone appears).
-          return PS ? <div className="vc-titlerow">{field}<VoiceMic v={voice} /></div> : field;
+          return MASTER_MAC ? <div className="vc-titlerow">{field}<VoiceMic v={voice} /></div> : field;
         })()}
         {advDefault === undefined && <div className="tm-add-preference" role="group" aria-label="Advanced settings preference">
           <span>Open Advanced every time you add a task?</span>
@@ -2427,7 +2572,7 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
                   <button type="button" role="switch" aria-checked={o.p1} className={`tm-p1-switch${o.p1 ? " on" : ""}`} onClick={() => { pick({ p1: !o.p1 }); sfx.click(); }} title="In Priority 1 on each of its days">
                     <span className="tm-p1-knob" aria-hidden="true" />Priority 1
                   </button>
-                  {/* PS 1.92: the same numbers as a one-off (core/repeatp1.ts isRepeatRanked). None picked: Every day, as before. */}
+                  {/* Master 1.92: the same numbers as a one-off (core/repeatp1.ts isRepeatRanked). None picked: Every day, as before. */}
                   {!o.p1 && (o.rplace == null
                     ? <button type="button" className="tm-add-chip tm-add-place" onClick={() => { sfx.hover(); pick({ rplace: max }); }} title="Give it a priority number">Give it a priority</button>
                     : <><PriorityPicker value={Math.max(2, Math.min(o.rplace, max))} max={max} onChange={(n) => pick({ rplace: n })} />
@@ -2458,7 +2603,7 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
                   {clientError && <div role="alert">{clientError}</div>}
                 </div>}
               </div>
-              {/* PS 1.68: the estimate and the Annoying 15 min reminder, as in a task's Edit. The reminder is kept with this task and
+              {/* Master 1.68: the estimate and the Annoying 15 min reminder, as in a task's Edit. The reminder is kept with this task and
                   saved once it is added (core/remind.ts addDraftTaskReminder). */}
               <AddTime title={title} est={est} setEst={setEst} every={every} setEvery={setEvery} label="tm-add-l" rowCls="tm-add-row" />
               <span className="tm-add-l">{ADD_REM_LABEL}</span>
@@ -2487,7 +2632,7 @@ function AddTaskWindow({ prio, clients, docked, onClose }: { prio: Doc<Todo>[]; 
 }
 
 const GOS = import.meta.env.MODE === "gos";
-/** PS 1.68: the label of the reminder row in the Add a task window's Advanced (waiting for the owner's approval). */
+/** Master 1.68: the label of the reminder row in the Add a task window's Advanced (waiting for the owner's approval). */
 const ADD_REM_LABEL = "Reminder";
 
 // Every other zone, built once (about 400 of them).
@@ -2534,7 +2679,7 @@ export function StHoursControls({ stHours }: { stHours: number }) {
     </div>
   </>);
 }
-/** This Mac's AFK timer (views/AfkBadge.tsx; PS keeps it per Mac, off by default on a Second Computer secondary). */
+/** This Mac's AFK timer (views/AfkBadge.tsx; Master keeps it per Mac, off by default on a Second Computer secondary). */
 export function AfkControls({ afkOn }: { afkOn: boolean }) {
   return (
     <div className="tm-ed-seg" role="radiogroup" aria-label="AFK timer">
@@ -2596,7 +2741,7 @@ function SettingsGear({ owner }: { owner: SettingsOwner }) {
   return (
     <button type="button" className={`tm-pill-btn icon gs-gear${w ? " on" : ""}`} onClick={toggle} aria-haspopup="dialog" aria-expanded={!!w} aria-label="Settings" title="Settings">
       {GEAR_ICON}
-      {PS && <MacUpdateDot kind={macUpdateBadge(upd)} />}
+      {MASTER_MAC && <MacUpdateDot kind={macUpdateBadge(upd)} />}
     </button>
   );
 }
@@ -2614,7 +2759,7 @@ export function Choice({ selected, onPick, children, title }: { selected: boolea
 /** The developer's own background video: covers the screen behind the list, muted, looping. It plays only
  *  while the list is showing; hidden, it lets go of the file and the decoder (nothing runs then).
  *  Its strength follows the glass slider.
- *  It never restarts (V1.40, core/bgplayhead.ts): the list is rebuilt on every show (PsApp's Overlay key) and the file
+ *  It never restarts (V1.40, core/bgplayhead.ts): the list is rebuilt on every show (MasterApp's Overlay key) and the file
  *  was let go on every hide, so each show used to start the video at 0:00. Now a playhead per video lives outside the
  *  list: on hide it notes the time and the clock, on show the video seeks to where it would be had it played on, and
  *  stays invisible until that frame is ready, so it looks like it never stopped. */
@@ -2641,7 +2786,7 @@ function BgVideoLayer({ id, file, shown, crop, trim = null }: { id: string; file
     let done = false;
     const show = () => { if (done) return; done = true; setReady(true); void el.play().catch(() => {}); };
     const start = () => {
-      const t = foldInto(resumeAt(bgPlayheads.get(id), Date.now(), el.duration), loopWindow(trim, el.duration));   // PS 1.80: inside its trim
+      const t = foldInto(resumeAt(bgPlayheads.get(id), Date.now(), el.duration), loopWindow(trim, el.duration));   // Master 1.80: inside its trim
       if (Math.abs(el.currentTime - t) < 0.05) { show(); return; }
       el.addEventListener("seeked", show, { once: true });
       el.currentTime = t;
@@ -2658,7 +2803,7 @@ function BgVideoLayer({ id, file, shown, crop, trim = null }: { id: string; file
   useEffect(() => () => { const el = v.current; if (el) { el.pause(); el.removeAttribute("src"); el.load(); } }, []);
   // The phone (V1.47, core/bgwatch.ts): a video that errored, paused on its own or froze is played or reloaded, with a
   // log line each time and one when it plays again. Only while shown: hidden, nothing runs.
-  useTrimLoop(v, trim, shown && ready);   // PS 1.80: back to the trim's start at its end (views/PanelLooks.tsx)
+  useTrimLoop(v, trim, shown && ready);   // Master 1.80: back to the trim's start at its end (views/PanelLooks.tsx)
   useBgKeeper(v, { on: !!crop && shown, ready, id, reload: () => { const el = v.current; if (!el) return; if (el.currentTime > 0) bgPlayheads.set(id, notePlayhead(el.currentTime, Date.now(), el.duration)); el.pause(); el.removeAttribute("src"); el.load(); setRestart((n) => n + 1); } });
   const video = <video ref={v} className={`tm-bgvideo${ready ? "" : " wait"}`} style={crop ? cropCss(crop) : undefined} muted loop playsInline preload="auto" aria-hidden="true" data-id={id} />;
   return crop ? <BgClip crop={crop} video={v} on={shown && ready}>{video}</BgClip> : video;
@@ -2726,10 +2871,10 @@ export function LookBackground({ st, preview }: LookProps) {
             <span className={`tm-p1-frame mini p1d-${p1}`}>{p1 !== "none" && <P1Art design={p1} />}<i className="tm-p1-bar" /><i className="tm-p1-bar" /></span>
           </MsTile>
         ))}
-        {/* The developer's own video (4 Nov 2026): PS's Open panel, a silent copy, then his vault and every device (ps-mac Backgrounds.swift). */}
-        {PS && red && (
+        {/* The developer's own video (4 Nov 2026): Master's Open panel, a silent copy, then his vault and every device (ps-mac Backgrounds.swift). */}
+        {MASTER_MAC && red && (
           <div className="ms-tile-wrap bg">
-            <button type="button" className="tm-p1-tile ms-tile ms-add" onClick={() => { sfx.click(); psPost({ type: "bg:choose" }); }}
+            <button type="button" className="tm-p1-tile ms-tile ms-add" onClick={() => { sfx.click(); masterPost({ type: "bg:choose" }); }}
               title={`${VIDEO_FORMAT} ${appName()} makes a silent copy and sends it to your phone and other Mac.`}>
               <span className="tm-p1-sample ms-add-plus" aria-hidden="true">+</span>
               <span className="tm-p1-name">Add video</span>
@@ -2771,7 +2916,7 @@ export function LookOwnColour({ st, preview }: LookProps) {
 export function LookRain({ st, preview }: LookProps) {
   return <RainSection st={st} set={setLooks} preview={preview} />;
 }
-/** Network monitor on or off (PS on a Mac only): the Network button and the VPN leak alarm. */
+/** Network monitor on or off (Master on a Mac only): the Network button and the VPN leak alarm. */
 export function NetworkSetting({ st }: { st: Settings }) {
   return (
     <div className="tm-ed-seg" role="radiogroup" aria-label="Network monitor">
@@ -2807,8 +2952,8 @@ function ColourPicker({ saved, onSave, onPreview }: { saved: string; onSave: (he
 }
 /** Rain (core/rain.ts, views/Rain.tsx): the kind, with a Preview each, and how much falls. */
 function RainSection({ st, set, preview }: { st: Settings; set: (p: Partial<Settings>) => void; preview: Preview }) {
-  const snowstorm = usePsSettings()?.snowstormWeather;
-  const snowOn = PS && (snowstorm?.choice === "offer" || snowstorm?.choice === "keep");
+  const snowstorm = useMasterSettings()?.snowstormWeather;
+  const snowOn = MASTER_MAC && (snowstorm?.choice === "offer" || snowstorm?.choice === "keep");
   const kind = snowOn ? "snowfall" : rainKind(st.tmRain), saved = rainAmount(st.tmRainAmount);
   const [amt, setAmt] = useState(saved);
   useEffect(() => { setAmt(saved); }, [saved]);
@@ -2819,7 +2964,7 @@ function RainSection({ st, set, preview }: { st: Settings; set: (p: Partial<Sett
         note={reduced ? "Reduce motion is on in this device's settings, so rain stays off until you turn it off there." : "Off by default. It stops completely while the list is hidden, so it costs nothing then."}>
         {RAIN_KINDS.map((k) => (
           <MsTile key={k.id} kind="rain" id={k.id} label={k.label} on={kind === k.id} onPick={() => {
-            if (snowstorm && snowOn) psPost({ type: "psSettings:snowstorm", release: snowstorm.release, choice: "off" });
+            if (snowstorm && snowOn) masterPost({ type: "psSettings:snowstorm", release: snowstorm.release, choice: "off" });
             set({ tmRain: k.id });
           }} title={k.note}
             onPreview={() => preview(k.label, () => setRainPreview({ kind: k.id }), () => setRainPreview(null), k.id === "off" ? "none" : "rain")}>
@@ -2911,9 +3056,9 @@ function StormControls({ st, set }: { st: Settings; set: (p: Partial<Settings>) 
   );
 }
 
-// PS only: the Mac's default microphone, the one every app uses. Switches the moment you pick.
+// Master only: the Mac's default microphone, the one every app uses. Switches the moment you pick.
 export function MicPicker() {
-  const mic = usePsMic();
+  const mic = useMasterMic();
   if (!mic) return null;
   return (
     <>
@@ -2947,7 +3092,7 @@ function ClearClipboard() {
 
 // Bottom right, above Overdue: brings back the last task you ticked off. Also Cmd+Z / Ctrl+Z.
 function UndoButton({ docked }: { docked?: boolean }) {
-  const stack = useUndo();
+  const stack = useUndo().filter((x) => !x.waiting);
   const last = stack.filter((entry) => !entry.used).at(-1);
   const [history, setHistory] = useState(false);
   const afterUndo = useRef(false);
@@ -3053,6 +3198,7 @@ export function startSuggestDrag(e: React.PointerEvent, title: string, onDrop: (
   const find = () => {
     let best: typeof target = null;
     for (const list of root.querySelectorAll<HTMLElement>('.tm-list[data-sec="p1"], .tm-list[data-sec="prio"], .tm-list[data-sec="daily"]')) {
+      if (list.closest(".tl-near")) continue;   // a page that only stands ready (views/pageflow.ts)
       const r = list.getBoundingClientRect();
       if (x < r.left - 60 || x > r.right + 60 || y < r.top - 50 || y > r.bottom + 50) continue;
       const at = rowIndex(list, y), sec = list.dataset.sec;
@@ -3159,7 +3305,7 @@ function Overdue({ list, prio, daily, today, look: savedLook }: { list: Doc<Todo
   const [editId, setEditId] = useState<string | null>(null);
   const [editDue, setEditDue] = useState("");
   const startEdit = (d: Doc<Todo>) => { sfx.click(); setEditId(d.id); setEditDue(d.data.due && /^\d{4}-\d{2}-\d{2}/.test(d.data.due) ? d.data.due.slice(0, 10) : today); };
-  // Ticked, dragged away or given a date: hidden at once while the save goes round (PS saves through its main window).
+  // Ticked, dragged away or given a date: hidden at once while the save goes round (Master saves through its main window).
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     if (gone.size && [...gone].some((id) => !list.some((d) => d.id === id))) setGone((cur) => new Set([...cur].filter((id) => list.some((d) => d.id === id))));
@@ -3268,8 +3414,8 @@ function Section({ skey, kind, title, list, working, today, numbered, editing, o
 }) {
   const ids = list.map((d) => d.id);
   const byId = new Map(list.map((d) => [d.id, d]));
-  // PS 1.73 priority levels: a level just dropped into shows at once, before the saved list comes back.
-  // PS 1.77: a drop onto a lone task changes two tasks' levels at once, so this holds each one.
+  // Master 1.73 priority levels: a level just dropped into shows at once, before the saved list comes back.
+  // Master 1.77: a drop onto a lone task changes two tasks' levels at once, so this holds each one.
   const [lvPend, setLvPend] = useState<{ tags: Map<string, string | null>; until: number } | null>(null);
   const tagOf = (id: string) => { const t = byId.get(id)?.data; return lvPend && lvPend.tags.has(id) && lvPend.until > Date.now() ? lvPend.tags.get(id)! : t?.prioGroup ?? null; };
   useEffect(() => { if (lvPend && [...lvPend.tags].every(([id, g]) => (byId.get(id)?.data.prioGroup ?? null) === g)) setLvPend(null); });
@@ -3283,7 +3429,7 @@ function Section({ skey, kind, title, list, working, today, numbered, editing, o
   const { order, row, dragging } = useDragOrder(ids, () => {}, {
     alone: true,
     onDrop: () => sfx.drop(),
-    // PS 1.77 (the developer, 23 Nov 2026: "I make one task P2, and another P2, and one of them changes to P3/P4"): let go ON a numbered
+    // Master 1.77 (the developer, 23 Nov 2026: "I make one task P2, and another P2, and one of them changes to P3/P4"): let go ON a numbered
     // task that is alone on its level (the middle of its row) and the two become one level, in a box. Between rows places it.
     canOnto: kind === "prio" ? (over, moved) => {
       const items = ids.map((id) => ({ id, p1: false, unranked: !!byId.get(id)?.data.unranked, prioGroup: tagOf(id) }));
@@ -3296,7 +3442,7 @@ function Section({ skey, kind, title, list, working, today, numbered, editing, o
       const root = el.current?.closest(".tm-overlay");
       if (!t && kind === "prio" && root && aboveIsP1(root, lists.p1.length, x, y)) hintP1(true, r ? r.offsetHeight + 10 : 60);
       listDragHint(x, y);   // V1.55: a dot or an edge takes it to another list (views/ListPager.tsx)
-      hintLv(t && t.key !== "prio" ? null : lvBoxAt(x, y));   // PS 1.73: the Priority 2, 3... box under the pointer lights up
+      hintLv(t && t.key !== "prio" ? null : lvBoxAt(x, y));   // Master 1.73: the Priority 2, 3... box under the pointer lights up
     },
     onEnd: (e: DragEnd) => {
       listDragHint(null);
@@ -3310,7 +3456,7 @@ function Section({ skey, kind, title, list, working, today, numbered, editing, o
       const root = el.current?.closest(".tm-overlay");
       if (kind === "prio" && root && aboveIsP1(root, lists.p1.length, e.x, e.y)) { hintP1(false); void taskMapActions.moveTasks({ ids: [e.id], to: "p1", index: lists.p1.length }); return; }
       if (kind === "prio" && e.onto) {
-        // PS 1.77: dropped ON a lone numbered task: they share its level now (core/prio.ts dropOnto).
+        // Master 1.77: dropped ON a lone numbered task: they share its level now (core/prio.ts dropOnto).
         const unr = new Set(e.next.filter((id) => byId.get(id)?.data.unranked));
         const tags = new Map(e.next.map((id) => [id, tagOf(id)]));
         const j = dropOnto(e.next, e.id, e.onto, tags, unr);
@@ -3320,7 +3466,7 @@ function Section({ skey, kind, title, list, working, today, numbered, editing, o
         return;
       }
       if (kind === "prio" && !(!lists.p1.length && e.next[0] === e.id && e.moved)) {
-        // PS 1.73: let go inside a Priority 2, 3... box it joins that level (even in the same place in the list); between
+        // Master 1.73: let go inside a Priority 2, 3... box it joins that level (even in the same place in the list); between
         // two tasks of one level too; anywhere else it is a level of its own (core/prio.ts levelAfterMove). A task with no
         // priority has no level.
         const unr = !!byId.get(e.id)?.data.unranked;
@@ -3341,7 +3487,7 @@ function Section({ skey, kind, title, list, working, today, numbered, editing, o
   });
   const prioItems = numbered ? order.map((id) => ({ id, p1: false, unranked: !!byId.get(id)?.data.unranked, prioGroup: tagOf(id) })) : null;
   const nums = prioItems ? prioNumbers(prioItems) : null;
-  // PS 1.73: each priority level with two or more tasks sits in its own box with a PRIORITY 2 (3, 4...) header.
+  // Master 1.73: each priority level with two or more tasks sits in its own box with a PRIORITY 2 (3, 4...) header.
   const runs = prioItems ? prioRuns(prioItems) : [];
   const boxes = runs.filter((r) => r.ids.length >= LEVEL_GROUP_MIN && lvLook(lvLooks, r.level).bubble !== false);
   const prevRuns = useRef<Map<number, Set<string>> | null>(null);
@@ -3502,7 +3648,7 @@ function showDropRoom(t: DropAt, room: number) {
   [...t.list.querySelectorAll<HTMLElement>(":scope > .tm-row")].forEach((row, i) => { if (i >= t.index) row.classList.add("tm-room"); });
 }
 /** Another section that takes these tasks, under the pointer. */
-/** What a row is for the sections that may take it (PS 1.83: "repeat" can also go to Priority 1, core/repeatp1.ts). */
+/** What a row is for the sections that may take it (Master 1.83: "repeat" can also go to Priority 1, core/repeatp1.ts). */
 const kindOf = (d: Doc<Todo> | undefined): MoveKind => (d ? moveKind(d.data) : "once");
 function dropTarget(root: Element, x: number, y: number, from: string | null, types: MoveKind[]): DropAt | null {
   const sec = sectionAt(root, x, y);
@@ -3603,7 +3749,7 @@ function startBundle(e: React.PointerEvent, id: string): boolean {
       if (!selIds.has(id)) setSel(new Set([...selIds, id]));
       const rows = [...root.querySelectorAll<HTMLElement>(".tm-inner .tm-row[data-id]")].filter((r) => selIds.has(r.dataset.id!));
       ids = rows.map((r) => r.dataset.id!);
-      types = rows.map((r) => (r.dataset.type === "daily" ? (r.dataset.kind === "repeat" ? "repeat" : "daily") : "once"));   // PS 1.83 core/repeatp1.ts
+      types = rows.map((r) => (r.dataset.type === "daily" ? (r.dataset.kind === "repeat" ? "repeat" : "daily") : "once"));   // Master 1.83 core/repeatp1.ts
       names = new Map(rows.map((r) => [r.dataset.id!, r.querySelector(".tm-t")?.textContent || ""]));
       if (!ids.length) { end(ev); return; }
       rows.forEach((r) => r.classList.add("sel-lift"));
@@ -3717,7 +3863,7 @@ function useBgPreview() {
  * Sits behind the P1 rows (first `count` rows of the list) and is sized to cover them all. It also
  * tells the list's root where the group is (--p1x, --p1y, --p1w, --p1h) for the looks where the
  * whole screen points at it. Measured on render, resize and scroll: never waits for a frame
- * (PS's hidden window would stall it).
+ * (Master's hidden window would stall it).
  */
 function P1Frame({ count, design }: { count: number; design: string }) {
   const el = useRef<HTMLLIElement>(null);
@@ -3811,7 +3957,7 @@ function P1Art({ design }: { design: string }) {
   }
 }
 
-// ---------- PS 1.73: the Priority 2, 3... group boxes (the developer, 21 Nov 2026) ----------
+// ---------- Master 1.73: the Priority 2, 3... group boxes (the developer, 21 Nov 2026) ----------
 // "if you have more than one priority two tasks, then I want it to group together in the same way as the priority one
 // tasks ... I just want them to be grouped by default, like no effects or anything like that, no fancy animations".
 // Two or more tasks on one priority level (core/prio.ts prioRuns) sit in a box with a PRIORITY 2 (3, 4...) header, inside
@@ -4177,8 +4323,8 @@ function Row({ d, n, working, today, drag, onEdit, fresh, sel, ticked }: { d: Do
       </button>
       <TaskBell task={d.id} done={isDone} />
       <MiniToggle d={d} open={mini.open} onToggle={mini.toggle} />
-      {t.p1 && !isDone && <P1Timer t={t} />}   {/* PS 1.70: its 24 hour clock (views/DayCountdown.tsx); its right click wins over the task's */}
-      <ClientTag t={t} />   {/* PS 1.77: the client it came from, just left of the P badge (views/ClientTag.tsx) */}
+      {t.p1 && !isDone && <P1Timer t={t} />}   {/* Master 1.70: its 24 hour clock (views/DayCountdown.tsx); its right click wins over the task's */}
+      <ClientTag t={t} />   {/* Master 1.77: the client it came from, just left of the P badge (views/ClientTag.tsx) */}
       {n != null && <span className="tm-prio num" data-p={Math.min(n, 4)} title={`Priority ${n}`}>P{n}</span>}
       <StreakBadge n={t.type === "daily" ? t.streak : 0} className="tm-streak" rule={t.repeat} best={t.bestStreak} />
       <button type="button" className="tm-edit no-drag" onClick={onEdit} aria-label={`Edit: ${t.title}`} title="Edit">
@@ -4201,16 +4347,16 @@ export function Editor(props: EditorProps) {
 }
 function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
   const t = d.data;
-  // PS 1.77: the picker is the task's priority LEVEL (its P number). With no level yet (Priority 1, no priority): P2 for a
+  // Master 1.77: the picker is the task's priority LEVEL (its P number). With no level yet (Priority 1, no priority): P2 for a
   // Priority 1 task (switched off it joins Priority 2), the end for a task with no priority.
-  // PS 1.92 r2: a task not on the shown list now (the Overdue card, Scheduled, Completed) starts at the number it keeps (core/prio.ts editLevel).
+  // Master 1.92 r2: a task not on the shown list now (the Overdue card, Scheduled, Completed) starts at the number it keeps (core/prio.ts editLevel).
   const lvRange = ranked ? editLevel(d, ranked) : { current: null, max: 2 };
   const startP = lvRange.current ?? (t.p1 ? 2 : lvRange.max);
   const [pPicked, setP] = useState<number | null>(null);   // null until the picker is touched: a list that changes while editing moves nothing
   const p = pPicked ?? startP;
   const [p1, setP1] = useState(!!t.p1);
-  // PS 1.92: a repeating task's own priority number (core/repeatp1.ts isRepeatRanked). undefined until touched; null = no priority.
-  const rStart = hasRepeatRank(t) ? lvRange.current ?? lvRange.max : null;   // a client's numbered repeat too (PS 1.92 r2)
+  // Master 1.92: a repeating task's own priority number (core/repeatp1.ts isRepeatRanked). undefined until touched; null = no priority.
+  const rStart = hasRepeatRank(t) ? lvRange.current ?? lvRange.max : null;   // a client's numbered repeat too (Master 1.92 r2)
   const [rPicked, setR] = useState<number | null>();
   const rLevel = rPicked === undefined ? rStart : rPicked;
   // P1 vanish (4 Dec 2026): what the switch showed when the editor opened. Save changes Priority 1 only when the switch was
@@ -4231,16 +4377,16 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
   const [sure, setSure] = useState(false);
   const [pickedEst, setEst] = useState<number | null>();
   const est = pickedEst === undefined ? cleanEst(t.est) : pickedEst;
-  const [every, setEvery] = useState<number | null>(() => cleanCheckEvery(t.checkEvery));   // PS 1.77 the island check-in interval, saved with Save
+  const [every, setEvery] = useState<number | null>(() => cleanCheckEvery(t.checkEvery));   // Master 1.77 the island check-in interval, saved with Save
   const reminder = useTaskReminder(d.id);
-  const schedOn = scheduledOn();   // PS 1.75: the date is when it is scheduled for (feature "scheduled-tasks")
+  const schedOn = scheduledOn();   // Master 1.75: the date is when it is scheduled for (feature "scheduled-tasks")
   const pick = (k: RepeatDraft["kind"]) => { setRule({ ...rule, kind: k, from: k === "repeat" && kind !== "repeat" ? due || todayISO() : rule.from }); sfx.hover(); };
   // Today and Tomorrow are the calendar's, as in 1.74: a task is never kept out on its own date (core/scheduled.ts schedCut).
   const plus = (n: number) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toLocaleDateString("en-CA"); };
   // V1.57: P1, P2 or P3 typed in the name works when editing too (the same parser as Add task, core/typedprio.ts).
   // One-offs on the main list only (they are the ones with a priority); a word already in the name is left alone.
   const tp = useTypedPrio(title, !!ranked && type === "once", t.title);
-  // PS 1.75 (Jan, 22 Nov 2026: "I edited one task like this and it was showing in priority one even though I wanted it to be for
+  // Master 1.75 (Jan, 22 Nov 2026: "I edited one task like this and it was showing in priority one even though I wanted it to be for
   // tomorrow"): a date typed in the name while editing schedules it, as in Add task (core/nldates.ts). Words already in the name
   // before stay as they are. A date picked below after typing wins.
   // Only while "scheduled-tasks" is on (off: the Editor is as in 1.74), and never a time (the Editor puts no reminder on it).
@@ -4259,7 +4405,7 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
     else if (type === "once" && (pickedDue !== undefined || typedN?.due || typedN?.noDate)) patch.due = dueNow || null;
     const deadline = editDeadlineDate(pickedDeadline, t.deadline);
     if (deadline !== undefined) patch.deadline = deadline;
-    if (est !== cleanEst(t.est)) { patch.est = est; patch.estBy = est === null ? "off" : null; }   // PS 1.77: No time set picked stays none (never learned over)
+    if (est !== cleanEst(t.est)) { patch.est = est; patch.estBy = est === null ? "off" : null; }   // Master 1.77: No time set picked stays none (never learned over)
     if (every !== cleanCheckEvery(t.checkEvery)) patch.checkEvery = every;
     // A new priority number moves just this task between its new neighbours.
     if (typedP && ranked && type === "once") {
@@ -4273,7 +4419,7 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
       patch.order = orderForPriority(rest, rest.filter((x) => x.data.p1).length + 1);
       patch.prioGroup = null;
     } else if (ranked && type === "once" && !p1 && ((p1Start && !!t.p1) || (pPicked !== null && pPicked !== startP))) {
-      // PS 1.77: a priority number picked (or Priority 1 switched off): it joins the tasks showing that number, at their
+      // Master 1.77: a priority number picked (or Priority 1 switched off): it joins the tasks showing that number, at their
       // end; one past the last level is a level of its own at the end (core/prio.ts levelMove).
       const e = levelMove(ranked.map((x) => ({ id: x.id, ...x.data })), d.id, p);
       if (t.p1) patch.p1 = false;
@@ -4287,14 +4433,14 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
       if (want && !t.p1) {
         const rest = ranked.filter((x) => x.id !== d.id);
         Object.assign(patch, { p1: true, group: null, order: orderForPriority(rest, rest.filter((x) => x.data.p1).length + 1), prioGroup: null, unranked: false });
-      } else if (!want && t.p1) patch.p1 = false;   // PS 1.92 r2: a client task with no project too (it was kept on Priority 1)
-      // PS 1.92: a priority number picked joins that level (as a one-off does); No priority sends it back to Every day (core/repeatp1.ts).
+      } else if (!want && t.p1) patch.p1 = false;   // Master 1.92 r2: a client task with no project too (it was kept on Priority 1)
+      // Master 1.92: a priority number picked joins that level (as a one-off does); No priority sends it back to Every day (core/repeatp1.ts).
       if (!want && rPicked !== undefined) {
         const e = repeatLevelEdit({ ...t, id: d.id }, ranked.map((x) => ({ id: x.id, ...x.data })), rPicked, newLevelTag);
         if (e) { Object.assign(patch, e.patch, rPicked === null ? {} : { group: null }); if (e.pair) void taskMapActions.update(e.pair.id, { prioGroup: e.pair.prioGroup }); }
       }
     }
-    // PS 1.92 r2: Undo puts a repeat's number back when this edit took it off without naming it (Priority 1, made a one-off).
+    // Master 1.92 r2: Undo puts a repeat's number back when this edit took it off without naming it (Priority 1, made a one-off).
     Object.assign(patch, withRankUndo(t, patch));
     const before: TodoPatch = {};
     const changed: TodoPatch = {};
@@ -4388,7 +4534,7 @@ function ListTaskEditor({ d, clients, onDone, ranked }: EditorProps) {
 // ---------- client emails, top right: every client email not dealt with yet, newest first ----------
 // Only what the vault already keeps: who, subject and Gmail's short preview, never the body.
 // Open goes to the thread in Gmail; Done marks it handled (answering in Gmail does that too).
-// Reply (PS on the Mac, 10 Nov 2026, core/overlaymail.ts): opens the reply panel with that email loaded; the developer writes
+// Reply (Master on the Mac, 10 Nov 2026, core/overlaymail.ts): opens the reply panel with that email loaded; the developer writes
 // and sends it himself. V1.59 (core/inlinereply.ts, Settings "Reply in the email panel", on unless switched off): Reply
 // opens a small box right in the panel instead, on the phone and the website too (views/ReplyBox.tsx). Open lead replies from Instantly sit here too (Done dismisses them everywhere, like the card).
 const ago = (iso: string) => {
@@ -4399,23 +4545,23 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
   // The Tab overlay has no Instantly feed (the main page sends the rows); the website and the main window read it here.
   const mirrored = useSyncExternalStore(leadMirror.subscribe, leadMirror.get);
   const protonIn = useSyncExternalStore(protonMirror.subscribe, protonMirror.get);
-  const protonOn = PS && feature(PROTON_FEATURE);
+  const protonOn = MASTER_MAC && feature(PROTON_FEATURE);
   const { list, total, protonRows, quiet, quietTotal } = useMemo(() => {
-    // PS 1.89 human or automated (core/mailkind.ts): the emails people wrote above, what a machine sent in the quieter list below.
+    // Master 1.89 human or automated (core/mailkind.ts): the emails people wrote above, what a machine sent in the quieter list below.
     const kinds = settingsData(s);
     const open = splitReplies(openReplies(s), kinds.mailKind, kinds.mailKindOff !== true);
     const row = (r: Doc<Reply>): MailRow => {
       const c = s.docs.get(r.data.clientId) as Doc<ClientRec> | undefined;
       const who = replierName(c?.data, r.data);
       return { cardId: gmailCardId(r.id), via: "gmail", replyId: r.id, who, company: c && c.data.name.toLowerCase() !== who.toLowerCase() ? c.data.name : null,
-        subject: r.data.subject, preview: r.data.opening || r.data.snippet || "", at: r.data.date, url: gmailThreadLink(r.data.account, r.data.threadId), count: r.data.count };
+        subject: r.data.subject, preview: plainText(r.data.opening || r.data.snippet), at: r.data.date, url: gmailThreadLink(r.data.account, r.data.threadId), count: r.data.count };
     };
     const gmail = open.people.map(row);
     const gmailQuiet = open.quiet.map((r): MailRow => ({ ...row(r), auto: true, from: r.data.from, by: r.by }));
     const feed = irepFeed(s);
     const leadsBoth = feed ? leadRowsBoth(feed, kinds) : mirrored;
     const leads = leadsBoth.filter((l) => !l.auto), leadsQuiet = leadsBoth.filter((l) => l.auto);
-    // PS 1.65 Proton Mail through Bridge (core/protonmail.ts): the unread client mail PS on this Mac read, marked Proton. Nothing in the vault.
+    // Master 1.65 Proton Mail through Bridge (core/protonmail.ts): the unread client mail Master on this Mac read, marked Proton. Nothing in the vault.
     const proton = protonOn ? protonMailRows(protonIn.rows, [...s.docs.values()].filter((d): d is Doc<ClientRec> => d.kind === "client"), settingsData(s).mailRules, ownAccounts(s.docs.values(), protonIn.status.user ? [protonIn.status.user] : [])) : [];
     return { list: mailRows([...gmail, ...proton], leads), total: gmail.length + proton.length + leads.length, protonRows: proton,
       quiet: mailRows(gmailQuiet, leadsQuiet), quietTotal: gmailQuiet.length + leadsQuiet.length };
@@ -4430,7 +4576,7 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
   const [dismissError, setDismissError] = useState("");
   const dismiss = async (row: MailRow) => {
     const key = row.via === "proton" ? protonKeyOf(row.cardId) : null;
-    if (key) psPost({ type: "proton:done", key });
+    if (key) masterPost({ type: "proton:done", key });
     else if (row.replyId) await taskMapActions.replyHandled(row.replyId);
     else await taskMapActions.leadDone(row.cardId);
   };
@@ -4449,7 +4595,7 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
   };
   useEffect(() => { for (const [k, v] of Object.entries(protonIn.sent)) if (v.ok) replyDrafts.clear(`p:${k}`); }, [protonIn]);
   const [undo, setUndo] = useState<Map<string, UndoSend>>(() => new Map());
-  // PS 1.61: the island's envelope or reply arrow (core/mailopen.ts): the newest email of that kind opens here, its whole
+  // Master 1.61: the island's envelope or reply arrow (core/mailopen.ts): the newest email of that kind opens here, its whole
   // opening shown and lit up, scrolled into view. The light goes after a while; nothing is sent or marked.
   const [focusId, setFocusId] = useState<string | null>(null);
   const listEl = useRef<HTMLUListElement>(null);
@@ -4493,7 +4639,7 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
   const gmail = useGmailKnown(empty && !seen && !gmailMail, gmailMail);
   const picked = useMemo(() => mailPicked([...s.docs.values()].filter((d): d is Doc<ClientRec> => d.kind === "client"), settingsData(s).mailRules), [s]);
   const shows = mailPanelShows({ rows: list.length, replied: replied.length, gmail, seen, picked });
-  // PS 1.89 human or automated (views/QuietMail.tsx): the quieter list at the foot of the panel, and rows that ease between the two lists.
+  // Master 1.89 human or automated (views/QuietMail.tsx): the quieter list at the foot of the panel, and rows that ease between the two lists.
   const quietIds = useMemo(() => new Set(quiet.map((r) => r.cardId)), [quiet]);
   const motion = useMailMotion(inline ? sinkReplied(list, status) : list, (r) => quietIds.has(r.cardId), listEl);
   const quietEl = (inList: boolean) => <QuietMail rows={quiet} total={quietTotal} inList={inList} onDone={(r) => void dismiss(r)}
@@ -4524,12 +4670,12 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
   );
   const leadsIn = list.some((r) => r.via === "instantly");
   const dropUndo = (id: string) => setUndo((m) => { const n = new Map(m); n.delete(id); return n; });
-  // Proton (PS 1.65): the same Send and Undo, then PS on this Mac sends it through Bridge, only after the Undo time has run out.
+  // Proton (Master 1.65): the same Send and Undo, then Master on this Mac sends it through Bridge, only after the Undo time has run out.
   const sendProton = (r: MailRow, text: string) => {
     setOpenId(null);
     const pk = protonKeyOf(r.cardId);
     if (!pk) return;
-    const u = startUndoSend(() => { dropUndo(r.cardId); clearProtonSent(pk); psPost({ type: "proton:reply", key: pk, text }); });
+    const u = startUndoSend(() => { dropUndo(r.cardId); clearProtonSent(pk); masterPost({ type: "proton:reply", key: pk, text }); });
     setUndo((m) => new Map(m).set(r.cardId, u));
   };
   const sendFrom = (r: MailRow, text: string) => {
@@ -4550,7 +4696,7 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
       <ul className="tm-mail-list" ref={listEl}>
         {rows.map((r) => {
           const fresh = Date.now() - Date.parse(r.at) < 3600_000;
-          // PS 1.65: on the Mac, Reply opens the same reply window the email pop up cards open (every Gmail, Instantly and Proton row).
+          // Master 1.65: on the Mac, Reply opens the same reply window the email pop up cards open (every Gmail, Instantly and Proton row).
           // The small box in the row stays for the website only (there is no reply window there).
           const route = replyRoute({ mode: import.meta.env.MODE, mail, cardId: r.cardId, boxOn: inline, protonOn });
           const canInline = route === "box";
@@ -4607,11 +4753,11 @@ function ClientMail({ s, mail }: { s: ReturnType<typeof useVault>; mail: boolean
 }
 
 // ---------- upcoming meetings, bottom left: the next 24 hours first, scroll for the days after ----------
-type Upcoming = { key: string; title: string; start: Date; end: Date; endIso: string | null; link: string | null; client: string | null; clientTz: string | null };
-function upcoming(s: ReturnType<typeof useVault>, events?: CalEvent[]): Upcoming[] {
+type Upcoming = { /** What it teaches, when it is a lesson (core/lessons.ts). */ subject: string | null; key: string; title: string; start: Date; end: Date; endIso: string | null; link: string | null; client: string | null; clientTz: string | null };
+export function upcoming(s: ReturnType<typeof useVault>, events?: CalEvent[]): Upcoming[] {
   const snap = calendarSnap(s);
   if (!snap && !events) return [];
-  const now = Date.now();
+  const now = Date.now(), labels = settingsData(s).routineLessons;
   const clients = clientViews(s).filter((c) => c.client);
   const match = buildMatcher(clients.map((c) => c.client!));
   const nameOf = new Map(clients.map((c) => [c.client!.id, c.name]));
@@ -4624,7 +4770,7 @@ function upcoming(s: ReturnType<typeof useVault>, events?: CalEvent[]): Upcoming
     .map(({ e, start, end, link }) => {
       const other = e.attendees.find((a) => !a.self && match(a.email));
       const cid = other ? match(other.email) : null;
-      return { key: meetKey(e), title: e.title, start: new Date(start), end: new Date(end), endIso: e.end, link, client: cid ? nameOf.get(cid) || null : null, clientTz: cid ? tzOf.get(cid) || null : null };
+      return { subject: lessonIn(e, labels), key: meetKey(e), title: e.title, start: new Date(start), end: new Date(end), endIso: e.end, link, client: cid ? nameOf.get(cid) || null : null, clientTz: cid ? tzOf.get(cid) || null : null };
     });
 }
 
@@ -4649,7 +4795,7 @@ const saveStanding = (standing: StandingNote[], title: string, items: StandingNo
   void taskMapActions.meetingNotes({ standingNotes: withStanding(standing, title, items) });
 
 // web (V1.44): the website's To-do page. No Dynamic Island switch (it is the Mac's), and for anyone but the developer no refresh:
-// their meetings come from the Calendar app on their Mac, through the vault, when PS runs there.
+// their meetings come from the Calendar app on their Mac, through the vault, when Master runs there.
 function MeetingsPeek({ list: usual, notes, standing, privateOn, calAt, local, web }: { list: Upcoming[]; notes: MeetingNote[]; standing: StandingNote[]; privateOn: boolean; calAt: string | null; local: boolean; web?: boolean }) {
   // V1.55: each Meetings panel can show its own calendar (core/calfeeds.ts, set in the Edit mode overview). The usual
   // one is the list handed in; another Google calendar (the developer's own server only) or one Mac account is worked out here.
@@ -4673,6 +4819,10 @@ function MeetingsPeek({ list: usual, notes, standing, privateOn, calAt, local, w
   const undoTimer = useRef(0);
   useEffect(() => () => clearTimeout(undoTimer.current), []);
   const list = all.filter((m) => !gone.has(m.key));
+  // 2.00 lesson streaks: the fire and the days in a row on the left of a lesson (views/LessonFire.tsx).
+  const fires = useLessonFires(list, (o) => taskMapActions.lesson(o));
+  const [fireKey, setFireKey] = useState<string | null>(null);
+  const lit = list.some((m) => fires.days(m) > 0) || !!fireKey;
   const hide = (m: Upcoming) => {
     sfx.drop();
     if (openKey === m.key) setOpenKey(null);
@@ -4707,13 +4857,14 @@ function MeetingsPeek({ list: usual, notes, standing, privateOn, calAt, local, w
         <span className={`tm-meet-h${local ? " has-pick" : ""}`}>Coming up{soon > 0 && <em> · {soon} in the next 24 hours</em>}</span>
         {/* The three buttons top right can be dragged out to be buttons of their own (Edit mode overview, V1.55). */}
         {!(web && local) && <Inner kind="calrefresh"><CalRefresh local={local} /></Inner>}
-        {local && <CalGear solo={!!web} />}   {/* choose which calendars PS works with: lands on Settings, Calendars (core/calpick.ts) */}
+        {local && <CalGear solo={!!web} />}   {/* choose which calendars Master works with: lands on Settings, Calendars (core/calpick.ts) */}
         <Inner kind="privacy"><PrivateMask on={privateOn} /></Inner>
         {cal.kind === "google" ? <FeedUpdated feed={cal.feed} copyAt={own?.at ?? null} />
           : local ? <LocalCalUpdated copyAt={calAt} web={web} only={cal.kind === "mac" ? cal.account : undefined} /> : <CalUpdated copyAt={calAt} />}
         {list.length === 0 && <p className="tm-meet-none">No calls coming up</p>}
-        <ul className="tm-meet-list">
+        <ul className={`tm-meet-list${lit ? " ls-on" : ""}`}>
           {list.map((m) => {
+            const fire = fires.days(m);
             const live = m.start.getTime() <= now && m.end.getTime() > now;
             const mins = Math.round((m.start.getTime() - now) / 60_000);
             const d = dayName(m.start);
@@ -4725,6 +4876,7 @@ function MeetingsPeek({ list: usual, notes, standing, privateOn, calAt, local, w
                 onClick={(e) => { if ((e.target as HTMLElement).closest("a, button")) return; sfx.click(); setOpenKey(openKey === m.key ? null : m.key); }}
                 title="Click to add reminders for this call">
                 {head && <span className="tm-meet-d">{head}</span>}
+                {fire > 0 && <LessonFire days={fire} subject={m.subject!} open={fireKey === m.key} priv={privateOn} onClick={() => setFireKey(fireKey === m.key ? null : m.key)} />}
                 <span className="tm-meet-t num">
                   {live ? "Now" : mins <= 60 ? `In ${Math.max(1, mins)} min` : hm(m.start)}
                   {m.clientTz && m.clientTz !== homeTz() && <><i className="tm-meet-bar" aria-hidden="true" /><TheirTime at={m.start} tz={m.clientTz} /></>}
@@ -4743,6 +4895,7 @@ function MeetingsPeek({ list: usual, notes, standing, privateOn, calAt, local, w
                   title={`Remove from ${appName()} (your calendar keeps it)`}>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                 </button>
+                {fireKey === m.key && m.subject && <LessonDays fires={fires} subject={m.subject} priv={privateOn} />}
               </li>
             );
           })}
@@ -4826,9 +4979,9 @@ function LocalCalUpdated({ copyAt, web, only }: { copyAt: string | null; web?: b
     <div className="tm-cal-upd-wrap">
       <span className={`tm-cal-upd ${line.tone}`} role="status" aria-live="polite">
         {line.text}
-        {line.turnOn && PS && <button type="button" className="tm-cal-link-btn" onClick={() => { sfx.click(); setCalendarOn(true); }}>{CAL_WORDS.turnOn}</button>}
-        {line.settings && PS && <button type="button" className="tm-cal-link-btn" title="System Settings, Privacy & Security, Calendars: switch it on for this app"
-          onClick={() => { sfx.click(); psPost({ type: "localCal", op: "settings" }); }}>Open settings</button>}
+        {line.turnOn && MASTER_MAC && <button type="button" className="tm-cal-link-btn" onClick={() => { sfx.click(); setCalendarOn(true); }}>{CAL_WORDS.turnOn}</button>}
+        {line.settings && MASTER_MAC && <button type="button" className="tm-cal-link-btn" title="System Settings, Privacy & Security, Calendars: switch it on for this app"
+          onClick={() => { sfx.click(); masterPost({ type: "localCal", op: "settings" }); }}>Open settings</button>}
       </span>
     </div>
   );
@@ -4886,7 +5039,7 @@ function CalLinkBox({ onClose, feed }: { onClose: () => void; feed?: string }) {
 }
 
 /** Private mode (the developer, 29 Oct 2026), top right of the Meetings panel: an anonymous mask that glows
- *  white while it is on. On, PS's notification cards hide names and words until clicked. */
+ *  white while it is on. On, Master's notification cards hide names and words until clicked. */
 function PrivateMask({ on }: { on: boolean }) {
   return (
     <button type="button" className={`tm-mask${on ? " on" : ""}`} role="switch" aria-checked={on}

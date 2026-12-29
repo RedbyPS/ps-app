@@ -1,4 +1,4 @@
-/* Reply from PS: the compose window, the pill and the queue (views/ReplyWindow.tsx). Its own dark glass in every
+/* Reply from Master: the compose window, the pill and the queue (views/ReplyWindow.tsx). Its own dark glass in every
    look, like the hover cards: the window floats over whatever app is in front, so it never borrows that app's light. */
 html.rw-page, html.rw-page body, html.rw-page #root { background: transparent !important; margin: 0; overflow: hidden; }
 .rw-shell {

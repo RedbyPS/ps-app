@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for the screen recorder rules (Sources/ScreenRecCore.swift, PS 1.60 pull request 12a). Pure values, fake capture,
+# Unit tests for the screen recorder rules (Sources/ScreenRecCore.swift, Master 1.60 pull request 12a). Pure values, fake capture,
 # fake permissions and fake folders: nothing records, no permission is asked, no window opens. Safe while someone uses the Mac.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

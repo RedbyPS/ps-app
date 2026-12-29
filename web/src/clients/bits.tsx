@@ -1,7 +1,7 @@
-// Small shared pieces of the Clients screen (PS 1.73): the popover with its place in the Esc order, icons, the toggle.
+// Small shared pieces of the Clients screen (Master 1.73): the popover with its place in the Esc order, icons, the toggle.
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
-// Esc closes whatever is open on top, then Clients (the developer's rule: every PS screen closes on Esc, never gated).
+// Esc closes whatever is open on top, then Clients (the developer's rule: every Master screen closes on Esc, never gated).
 const stack: (() => void)[] = [];
 /** Close the top popover if there is one. True when Esc was used up here (the host must not also close Clients). */
 export function cwEscape(): boolean {

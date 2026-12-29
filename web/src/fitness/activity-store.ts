@@ -1,4 +1,4 @@
-// PS Fitness other activities (V1.40): the vault side. One small encrypted record per run, walk, ride or swim (kind
+// Master Fitness other activities (V1.40): the vault side. One small encrypted record per run, walk, ride or swim (kind
 // "fact", owner private, vault key), written through fitPush like every Fitness record: saved on this device first,
 // pushed within seconds, the other devices poked. Rules in core/activity.ts. Nothing here sends anything to G Squad.
 import { useMemo } from "react";

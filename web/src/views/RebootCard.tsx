@@ -11,7 +11,7 @@
 // Its own classes all start with arb (tests/rebootcard.test.ts): in V1.24 they were rb, the rule book's
 // full screen page (rulebook.css .rb), which pinned this card over the top of Mac settings and took every click.
 import { useEffect, useState } from "react";
-import { psPost, usePsSettings, type RebootSettings } from "../ps";
+import { masterPost, useMasterSettings, type RebootSettings } from "../master";
 import "./reboot.css";
 import { appName, macListHint } from "../core/appname";
 import { isRedAccount } from "../core/account";
@@ -38,20 +38,20 @@ function left(s: number) {
 const KIND: Record<string, string> = { refused: "Not done", restart: "Restarted", attempt: "Restarting", would: "Would have", skipped: "Not restarted", remote: "Remote", shutdown: "Shut down", gaveup: "Did not restart", held: "Waited", postponed: "Postponed", sentry: "Sentry restart" };
 
 export function RebootCard({ title = "Auto reboot" }: { title?: string }) {
-  const st = usePsSettings();
+  const st = useMasterSettings();
   const red = isRedAccount(useVault());   // Second Computer words on the developer's account only (V1.42)
   const r: RebootSettings | undefined = st?.reboot;
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
   const [, tick] = useState(0);
-  useEffect(() => { psPost({ type: "reboot:refresh" }); }, []);
+  useEffect(() => { masterPost({ type: "reboot:refresh" }); }, []);
   useEffect(() => { setBusy(false); }, [st]);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30_000); return () => clearInterval(t); }, []);
   if (!r) return null;
 
   const s = r.status;
   const on = r.helper === "on";
-  const set = (patch: { mode?: "off" | "watch" | "active"; minutes?: number }) => psPost({ type: "reboot:set", ...patch });
+  const set = (patch: { mode?: "off" | "watch" | "active"; minutes?: number }) => masterPost({ type: "reboot:set", ...patch });
   const now = Date.now() / 1000;
   const off = helperWords(r.helper, r.offBy, appName(), macListHint());   // V1.45: why it is not running, in plain words
 
@@ -88,7 +88,7 @@ export function RebootCard({ title = "Auto reboot" }: { title?: string }) {
 
       {r.helper === "off" && (
         <div className="stack tight">
-          <button className="btn primary" style={{ justifySelf: "start" }} disabled={busy} onClick={() => { setBusy(true); psPost({ type: "reboot:setup" }); }}>
+          <button className="btn primary" style={{ justifySelf: "start" }} disabled={busy} onClick={() => { setBusy(true); masterPost({ type: "reboot:setup" }); }}>
             Set up the restart helper
           </button>
           <small className="hint">macOS then opens Login Items and Extensions: find {appName()}{macListHint()} under Allow in the Background and switch it on. If it already looks on, switch it off and then on again. Nothing can restart this Mac until you do.</small>
@@ -97,7 +97,7 @@ export function RebootCard({ title = "Auto reboot" }: { title?: string }) {
       {off && (
         <div className="banner arb-col" role="status">
           <span>{off.banner}</span>
-          <button className={`btn sm ${r.offBy ? "primary" : "ghost"}`} style={{ justifySelf: "start" }} onClick={() => psPost({ type: "reboot:setup" })}>{off.button}</button>
+          <button className={`btn sm ${r.offBy ? "primary" : "ghost"}`} style={{ justifySelf: "start" }} onClick={() => masterPost({ type: "reboot:setup" })}>{off.button}</button>
         </div>
       )}
 
@@ -139,7 +139,7 @@ export function RebootCard({ title = "Auto reboot" }: { title?: string }) {
             )}
             {(r.helperOld || (s && s.activeAllowed === false)) && (
               <div className="banner">
-                The restart helper running on this Mac is from an older PS, where Active works as Watch only and Postpone is not
+                The restart helper running on this Mac is from an older Master, where Active works as Watch only and Postpone is not
                 there yet. The new helper starts the next time this Mac restarts{r.mode === "active" ? "; until then Active only writes down when it would have restarted" : ""}.
               </div>
             )}
@@ -165,9 +165,9 @@ export function RebootCard({ title = "Auto reboot" }: { title?: string }) {
 
           {r.mode !== "off" && (
             <div className="stack tight">
-              {/* PS 1.80: with Travel mode on over Watch only, the helper runs Active, so a test would be a real restart
+              {/* Master 1.80: with Travel mode on over Watch only, the helper runs Active, so a test would be a real restart
                   after 5 minutes locked. The Mac refuses it (AutoReboot.testOnce); the card says why. */}
-              <button className="btn ghost sm" style={{ justifySelf: "start" }} disabled={!!s?.testOnce || (!!r.travel && r.mode !== "active")} onClick={() => psPost({ type: "reboot:test" })}>
+              <button className="btn ghost sm" style={{ justifySelf: "start" }} disabled={!!s?.testOnce || (!!r.travel && r.mode !== "active")} onClick={() => masterPost({ type: "reboot:test" })}>
                 {s?.testOnce ? "Test ready: lock this Mac" : "5 minute test"}
               </button>
               <small className="hint">{r.travel && r.mode !== "active" ? "Travel mode is on, so a test would restart this Mac for real. Turn Travel mode off to test."
@@ -194,7 +194,7 @@ export function RebootCard({ title = "Auto reboot" }: { title?: string }) {
       )}
       {on && s?.bootedAt ? <small className="hint">Last started {clock(s.bootedAt)}</small> : null}
       {(on || r.helper === "approve") && (
-        <button className="btn ghost sm arb-remove" onClick={() => psPost({ type: "reboot:remove" })}>Remove the helper</button>
+        <button className="btn ghost sm arb-remove" onClick={() => masterPost({ type: "reboot:remove" })}>Remove the helper</button>
       )}
     </section>
   );

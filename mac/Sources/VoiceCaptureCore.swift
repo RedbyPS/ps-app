@@ -1,4 +1,4 @@
-// Voice capture (PS 1.65), the rules: the permission states, when it may listen, the level meter, the session (start, stop,
+// Voice capture (Master 1.65), the rules: the permission states, when it may listen, the level meter, the session (start, stop,
 // the two minute limit, 1Password or Signal coming to the front) and the split asked of Apple's on device model. Pure: no
 // microphone, no speech framework, no window, no clock of its own, so tests/voice-test.sh runs it with a fake recogniser and a
 // fake model. The real microphone, Apple's speech recognition and the bridge to the page are in VoiceCapture.swift; the page's

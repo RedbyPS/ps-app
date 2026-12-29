@@ -1,16 +1,16 @@
 import Foundation
 import CoreGraphics
 
-// PS 1.67 "Hatch" (the developer, 18 Nov 2026), the rules of the update and start scenes, pure values only (tests/hatch-test.sh).
+// Master 1.67 "Hatch" (the developer, 18 Nov 2026), the rules of the update and start scenes, pure values only (tests/hatch-test.sh).
 // Hatch.swift owns the window and ui/hatch.html draws it. The developer's picture:
 //  1. Update now: the island leaves (it shrinks into a dot and drops into the middle), and while the update downloads and
-//     installs the PS icon builds itself there, piece by piece, in step with the real progress.
+//     installs the Master icon builds itself there, piece by piece, in step with the real progress.
 //  2. The new version running: the icon finishes, cracks from the top to its middle, falls, hits the bottom of the screen,
 //     bounces a little; at the bounce the island hatches out of it as a blob and flies up to its place, where it grows into
 //     the real island; the icon falls off the bottom.
 //  3. Only once the island has settled: the new number bursts out, rises to the top and reads 'Updated to' over '1.67'
 //     with rolling digits. 4. Then What's new comes down from the island.
-// The start scene (every time PS starts, a switch in Settings, on unless switched off) is the same without the update
+// The start scene (every time Master starts, a switch in Settings, on unless switched off) is the same without the update
 // parts: no number, no 'Updated to', no What's new, a couple of seconds.
 // The app is replaced and relaunched in the middle, so the scene is split: the old build builds the icon up to 90 % and
 // writes how far it got (HatchCarry); the new build picks up from there and finishes the icon, then plays the rest.
@@ -84,7 +84,7 @@ enum HatchCore {
     return String(v.filter { $0.isNumber || $0 == "." }.prefix(8))
   }
 
-  /// Sounds follow PS's island sound switch (Settings, Dynamic Island), Do Not Disturb and private mode.
+  /// Sounds follow Master's island sound switch (Settings, Dynamic Island), Do Not Disturb and private mode.
   static func sounds(islandSounds: Bool, dndMutes: Bool, privateOn: Bool) -> Bool { islandSounds && !dndMutes && !privateOn }
   /// The only sounds the page may ask for (Sfx.swift has their tones).
   static let soundNames: Set<String> = ["hatch-tick0", "hatch-tick1", "hatch-tick2", "hatch-tick3", "hatch-tick4", "hatch-chime",
@@ -99,12 +99,12 @@ enum HatchCore {
   /// scene never takes the keyboard or the mouse (its window lets every click through and never becomes key, so other apps
   /// keep their keys and clicks), it is short (maxSeconds ends it whatever happens), and What's new after it closes on Esc
   /// as always. Reduce Motion gives the short fade, also not skippable.
-  /// PS 1.69: a replay the user asked for (Settings, About and updates, "Replay the update animation") is the update scene,
+  /// Master 1.69: a replay the user asked for (Settings, About and updates, "Replay the update animation") is the update scene,
   /// but it may be skipped with Esc: they chose to watch it, and nothing is being installed.
   static func skippable(_ mode: HatchMode, replay: Bool = false) -> Bool { mode == .launch || replay }
   /// The longest a scene may stay on screen once it has started: then it ends by itself, even if something stalls.
   static func maxSeconds(_ mode: HatchMode) -> Double { mode == .launch ? 10 : 15 }
-  /// PS 1.69, the replay: the icon builds in this many seconds (a made up download), then the scene finishes as after a real update.
+  /// Master 1.69, the replay: the icon builds in this many seconds (a made up download), then the scene finishes as after a real update.
   static let replaySeconds: Double = 4.5
   /// How much of the icon the replay shows after this many seconds (eased, from the first piece to the last the old build
   /// would have built before the relaunch): the same range a real download covers.
@@ -118,7 +118,7 @@ enum HatchCore {
   /// A wait that ran too long: the scene is not played late.
   static func giveUp(_ mode: HatchMode, waited: Double) -> Bool { waited > (mode == .launch ? launchWait : updateWait) }
 
-  /// PS 1.69: where the blob flies, in the order of how sure it is: the real island on screen now, the place it will rest
+  /// Master 1.69: where the blob flies, in the order of how sure it is: the real island on screen now, the place it will rest
   /// (it shows something), the kept spot (the island has nothing to show yet, as just after a relaunch, or is hidden for a
   /// while), and last the top centre (the island is switched off, or no screen is known). The first one that exists wins.
   static func aim(shown: [String: Double]?, rest: [String: Double]?, spot: [String: Double]?, fallback: [String: Double]) -> [String: Double] {

@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** PS 1.89 (gospush) the one time question about battery optimisation (BatteryHelp.kt): when it shows, and its words. */
+/** Master 1.89 (gospush) the one time question about battery optimisation (BatteryHelp.kt): when it shows, and its words. */
 class BatteryHelpTest {
     private fun show(live: Boolean = true, background: Boolean = true, exempt: Boolean = false, asked: Boolean = false, unlocked: Boolean = true, islandOwed: Boolean = false) =
         BatteryHelp.show(live, background, exempt, asked, unlocked, islandOwed)
@@ -30,6 +30,6 @@ class BatteryHelpTest {
         assertFalse("GrapheneOS, never Android", all.contains("Android"))
         // It names GrapheneOS's own button, so the person knows what to tap on the next screen.
         assertTrue(BatteryHelp.MESSAGE.contains("Tap Continue, then Allow."))
-        assertTrue(BatteryHelp.MESSAGE.contains("Settings, Apps, Vogel, App battery usage"))
+        assertTrue(BatteryHelp.MESSAGE.contains("Settings, Apps, Master, App battery usage"))
     }
 }

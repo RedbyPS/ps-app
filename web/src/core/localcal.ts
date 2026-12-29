@@ -1,5 +1,5 @@
 // The Meetings panel for everyone but the developer (7 Nov 2026). The developer's meetings come from his Google calendar through his
-// own server (calendar-inbox). Anyone else using the public PS gets theirs from the Calendar app on their Mac:
+// own server (calendar-inbox). Anyone else using the public Master gets theirs from the Calendar app on their Mac:
 // ps-mac Sources/LocalCalendar.swift reads it through EventKit (read only) and sends
 // {type:"localCal", status, events}. This file checks that answer and turns it into the same CalendarSnap the
 // Google copy is, so the panel, the island, the meeting alerts and the notes pop-up read both the same way.

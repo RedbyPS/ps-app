@@ -1,0 +1,330 @@
+/* The Master Mac design (23 Dec 2026). Every rule sits under html[data-mm] (master/mac/on.ts), so with the old design on none of
+   this matches and the Mac is 1.94. The switch between the two is at the end of this file. Colours, names and spacing are the phone design's (src/gos/master/master.css): polished
+   metal on a very dark red floor, a red light for where you are, plain type and thin lines instead of boxes.
+   A person's own look still wins: a picked look, accent, font, text size, density or background sets the same --k- values it
+   always did, and those land on top of the defaults here. Only transform and opacity move. */
+html[data-mm]:not([data-look]) {
+  --k-base: #140405; --k-surface: #240B0D; --k-fg: #FBF5F4; --k-acc: #E3291F; --k-acc-t: #FF9A90; --k-on-acc: #FFFFFF; --k-acc-bg: #3B0F11;
+  --k-warn-t: #FFC46B; --k-acc2: #A9A2A6; --k-acc2-t: #E6E1E3;
+}
+html[data-mm] {
+  --mm-dim: color-mix(in srgb, var(--k-fg, #FBF5F4) 72%, transparent);
+  --mm-line: color-mix(in srgb, var(--k-fg, #FBF5F4) 13%, transparent);
+  --mm-hov: color-mix(in srgb, var(--k-fg, #FBF5F4) 7%, transparent);
+  --mm-edge: color-mix(in srgb, var(--k-fg, #FBF5F4) 34%, transparent);
+  --mm-font: var(--k-font, "Inter Variable", Inter, system-ui, -apple-system, sans-serif);
+  --mm-late: var(--k-warn-t, #FFC46B);
+  --mm-floor: var(--k-base, #140405);
+  --mm-rail: 208px; --mm-pane: 392px; --mm-t: calc(var(--safe-top, 0px) + 22px);
+}
+/* The floor: the same see through slider as before, a little fuller so the words read over any app. */
+html[data-mm]:not([data-look]) .tm-overlay:not(.tm-docked):not(.tm-clear) { background: color-mix(in srgb, var(--mm-floor) calc(min(1, var(--tm-tint, .58) * 1.5) * 100%), transparent); }
+
+/* ---------- the rail ---------- */
+.mm-rail { position: fixed; z-index: 5; left: 22px; top: var(--mm-t); bottom: 50px; width: var(--mm-rail); display: flex; flex-direction: column; gap: 2px; overflow-y: auto; scrollbar-width: none; color: var(--k-fg, #FBF5F4); font-family: var(--mm-font); }
+.mm-brand { display: flex; align-items: center; gap: 11px; padding: 0 8px 14px; }
+.mm-brand img { display: block; border-radius: 9px; }
+.mm-brand b { font-size: calc(19px * var(--k-fs, 1)); font-weight: 720; letter-spacing: -.02em; }
+.mm-add-w { display: block; margin-bottom: 12px; }
+.mm-add { width: 100%; height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 14px; cursor: pointer; background: var(--k-acc, #E3291F); color: var(--k-on-acc, #FFFFFF); font: 680 calc(16px * var(--k-fs, 1))/1 var(--mm-font); transition: transform .16s ease-out; }
+.mm-add:active, .mm-btn:active { transform: scale(.97); }
+.mm-tab { position: relative; flex: none; display: flex; align-items: center; gap: 13px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; cursor: pointer; text-align: left; color: var(--mm-dim); font: 560 calc(16px * var(--k-fs, 1))/1.2 var(--mm-font); }
+.mm-tab svg { flex: none; }
+.mm-tab > span { flex: 1; min-width: 0; }
+.mm-tab:hover, .mm-row:hover, .mm-next-b:hover { background: var(--mm-hov); }
+.mm-tab:hover, .mm-tab.on { color: var(--k-fg, #FFFFFF); }
+.mm-tab.on { font-weight: 700; background: radial-gradient(90px 46px at 0% 50%, color-mix(in srgb, var(--k-acc, #E3291F) 46%, transparent), transparent); }
+.mm-tab.on::before { content: ""; position: absolute; left: 0; top: 11px; bottom: 11px; width: 3px; border-radius: 2px; background: var(--k-acc, #E3291F); }
+.mm-count { min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; display: grid; place-items: center; border-radius: 11px; background: var(--k-fg, #FFFFFF); color: var(--mm-floor); font-size: 12.5px; font-weight: 750; }
+.mm-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--k-acc, #E3291F); }
+.mm-dot.done { background: var(--k-good, #34D399); }
+.mm-gap { flex: none; height: 1px; margin: 11px 12px; background: var(--mm-line); }
+
+/* ---------- the list, in the middle, between the rail and whatever someone placed at the edges ---------- */
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) .tm-scroll {
+  padding-left: calc(max(var(--mm-rail) + 22px, var(--mm-need-l, 0px)) + 30px); padding-right: calc(max(var(--mm-rail) + 22px, var(--mm-need-r, 0px)) + 30px);
+  -webkit-mask-image: linear-gradient(180deg, transparent calc(var(--safe-top, 0px) - 4px), #000 calc(var(--safe-top, 0px) + 34px)); mask-image: linear-gradient(180deg, transparent calc(var(--safe-top, 0px) - 4px), #000 calc(var(--safe-top, 0px) + 34px));
+}
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) .tm-inner { width: min(820px, 100%); padding: calc(var(--safe-top, 0px) + 52px) 12px 70px; gap: 0; box-sizing: border-box; }
+html[data-mm] .tm-overlay:not(.tm-docked) .tm-head[hidden] { display: none; }
+@media (max-width: 1690px) { html[data-mm][data-mm-pane]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) .tm-scroll { padding-right: calc(var(--mm-pane) + 50px); } }
+
+/* ---------- the top of Today ---------- */
+.mm-top { color: var(--k-fg, #FFFFFF); font-family: var(--mm-font); }
+.mm-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 46px; padding: 0 18px; box-sizing: border-box; border-radius: 14px; border: 1.5px solid var(--mm-edge); background: none; color: var(--k-fg, #FFFFFF); cursor: pointer; font: 650 calc(16px * var(--k-fs, 1))/1 var(--mm-font); text-decoration: none; transition: transform .16s ease-out; }
+.mm-btn:hover { background: var(--mm-hov); }
+.mm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.mm-head-t { min-width: 0; }
+.mm-head .tm-title { text-align: left; font: 720 calc(44px * var(--k-fs, 1))/1.04 var(--k-head, var(--mm-font)); letter-spacing: -.038em; text-shadow: none; padding: 0; margin: 0; }
+.mm-head p { margin: 5px 0 0; font-size: calc(17px * var(--k-fs, 1)); line-height: 1.3; color: var(--mm-dim); }
+.mm-day { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 12px 20px; padding-top: 24px; font-size: calc(17px * var(--k-fs, 1)); color: var(--mm-dim); }
+.mm-day-left { display: inline-flex; align-items: baseline; gap: 9px; }
+.mm-day-left:not(:has(.cd-wrap)) { visibility: hidden; }
+.mm-day-left .cd-wrap { margin: 0; display: inline-flex; }
+.mm-day-left .cd { font-size: calc(27px * var(--k-fs, 1) * var(--cd-k, 1)) !important; padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; cursor: default; }
+.mm-day-left .cd-glow { display: none; }
+.mm-day-done { font-variant-numeric: tabular-nums; }
+.mm-track { grid-column: 1 / -1; position: relative; height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--k-fg, #FFFFFF) 14%, transparent); }
+.mm-track i { position: absolute; inset: 0; border-radius: 3px; background: var(--k-acc, #E3291F); transform-origin: 0 50%; transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
+.mm-next { display: flex; align-items: center; gap: 14px; margin-top: 20px; border: solid var(--mm-line); border-width: 1px 0; }
+.mm-next-b { flex: 1; min-width: 0; display: flex; align-items: center; gap: 18px; min-height: 68px; padding: 8px 12px 8px 0; border: 0; background: none; text-align: left; color: inherit; font-family: inherit; cursor: pointer; }
+.mm-next-t { flex: none; font-size: calc(22px * var(--k-fs, 1)); font-weight: 700; letter-spacing: -.02em; }
+.mm-next-n { min-width: 0; display: grid; gap: 3px; }
+.mm-next-n b, .mm-next-n em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-next-n b { font-size: calc(18px * var(--k-fs, 1)); font-weight: 620; }
+.mm-next-n em { font-style: normal; font-size: calc(15px * var(--k-fs, 1)); color: var(--mm-dim); }
+.mm-next-n em span { margin-right: 14px; color: var(--k-fg, #FFFFFF); }
+.mm-next.now .mm-next-n em span { color: var(--k-acc-t, #FF9A90); font-weight: 650; }
+.mm-join { min-width: 84px; border-color: transparent; background: var(--k-fg, #FFFFFF); color: var(--mm-floor); font-weight: 700; }
+.mm-join:hover { background: color-mix(in srgb, var(--k-fg, #FFFFFF) 88%, var(--mm-floor)); }
+.mm-notes { display: flex; flex-wrap: wrap; column-gap: 28px; padding-top: 4px; }
+.mm-note { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--k-fg, #FFFFFF); cursor: pointer; font: 600 calc(16px * var(--k-fs, 1))/1.2 var(--mm-font); }
+.mm-note:hover { text-decoration: underline; text-underline-offset: 4px; }
+.mm-note.late { color: var(--mm-late); }
+.mm-foot { display: grid; gap: 8px; padding-top: 26px; }
+.mm-end-big { height: 54px; width: 100%; font-size: calc(17px * var(--k-fs, 1)); }
+.mm-quiet { justify-self: center; min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--mm-dim); cursor: pointer; font: 600 calc(15px * var(--k-fs, 1))/1 var(--mm-font); }
+.mm-quiet:hover { color: var(--k-fg, #FFFFFF); }
+html[data-mm] .tm-overlay:not(.tm-docked) .rt-daybar { order: 2; display: block; margin-top: 18px; }
+html[data-mm] .tm-overlay:not(.tm-docked) .rt-daybar:not(:has(.rt-widget-shell)) { display: none; }
+html[data-mm] .tm-overlay:not(.tm-docked) .tm-inner > .mm-foot { order: 3; }
+html[data-mm] .tm-overlay:not(.tm-docked) .rt-widget { all: unset; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 16px; width: 100%; min-height: 58px; border-top: 1px solid var(--mm-line); color: var(--k-fg, #FFFFFF); font-family: var(--mm-font); cursor: pointer; }
+html[data-mm] .tm-overlay:not(.tm-docked) .rt-widget-shell { width: 100%; }
+html[data-mm] .tm-overlay:not(.tm-docked) .rt-widget > .lfx, html[data-mm] .tm-overlay:not(.tm-docked) .rt-widget-follow { display: none; }
+html[data-mm] .tm-overlay:not(.tm-docked) .rt-widget-head { font-size: calc(17px * var(--k-fs, 1)); font-weight: 600; letter-spacing: 0; color: var(--k-fg, #FFFFFF); }
+html[data-mm] .tm-overlay:not(.tm-docked) .rt-widget-time { font-size: calc(16px * var(--k-fs, 1)); font-weight: 600; }
+html[data-mm] .tm-overlay:not(.tm-docked) .rt-widget-detail { font-size: calc(15px * var(--k-fs, 1)); color: var(--mm-dim); opacity: 1; }
+
+/* ---------- the tasks: plain rows on the floor. A Notebook look keeps its own ruled paper, Priority 1 its own frame. ---------- */
+html[data-mm] .tm-overlay:not(.tm-docked) .tl-page { gap: 0; }
+html[data-mm] .tm-overlay:not(.tm-docked) .tm-sec { margin-top: 26px; gap: 4px; }
+html[data-mm] .tm-overlay:not(.tm-docked) .tm-sec-h { font: 680 calc(20px * var(--k-fs, 1))/1.25 var(--mm-font); letter-spacing: -.018em; text-transform: none; color: var(--k-fg, #FFFFFF); padding: 4px 0; margin: 0; background: none; box-shadow: none; }
+html[data-mm] .tm-overlay:not(.tm-docked) .tm-sec-note { display: none; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-list { gap: 0; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-row:not(.tm-editor):not(.working) { background: none; box-shadow: none; border-width: 0 0 1px; border-color: var(--mm-line); border-radius: 0; padding: calc(12px * var(--z)) 4px; min-height: calc(66px * var(--z)); }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-list > .tm-row:last-child:not(.working):not(.tm-editor) { border-bottom-color: transparent; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-row:not(.tm-editor):not(.working):hover { background: var(--mm-hov); transform: none; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-sec-p1 .tm-row:not(.tm-editor):not(.working) { padding-left: 12px; padding-right: 12px; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-sec-p1 > .tm-list { margin: 8px 0 10px; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-row:hover::before { opacity: 0; animation: none; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-row:hover .tm-fx::after { animation: none; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-t { font-size: calc(22px * var(--z) * var(--k-fs, 1)); font-weight: 540; letter-spacing: -.01em; line-height: 1.3; }
+html[data-mm] .tm-overlay:not(.tm-docked) .tm-due { font-size: calc(17.5px * var(--z) * var(--k-fs, 1)); opacity: 1; color: var(--mm-dim); }
+html[data-mm] .tm-overlay:not(.tm-docked) .tm-due.late { color: var(--mm-late); font-weight: 600; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-row:not(.tm-done-row) .tm-tick { width: calc(32px * var(--z)); height: calc(32px * var(--z)); border-width: 2px; border-color: color-mix(in srgb, var(--k-fg, #FFFFFF) 62%, transparent); }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-row.done .tm-tick { border-color: transparent; }
+html[data-mm] .tm-overlay:not(.tm-docked) .tm-row:not(.working) .tm-prio { background: none !important; border-color: transparent !important; box-shadow: none !important; color: var(--mm-dim) !important; font-size: calc(15px * var(--k-fs, 1)); font-weight: 650; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-edit { background: none; border-color: transparent; opacity: 0; transition: opacity .12s linear; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-row:is(:hover, :focus-within) .tm-edit { opacity: .8; }
+/* Working on: a raised plate with the red light under it, like the M. Someone's own Working on look (Settings) still wins. */
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked):not(.ws-lightning):not(.ws-own) .tm-row.working {
+  transform: none; margin: 6px -14px 8px; padding: calc(16px * var(--z)) 18px; border: 0; border-radius: 16px; color: var(--k-fg, #FFFFFF); box-shadow: none;
+  background: radial-gradient(60% 46px at 50% 100%, color-mix(in srgb, var(--k-acc, #E3291F) 62%, transparent), transparent), linear-gradient(var(--k-acc, #E3291F), var(--k-acc, #E3291F)) 50% 100% / 40% 3px no-repeat, color-mix(in srgb, var(--k-surface, #240B0D) 93%, var(--k-fg, #FFFFFF));
+}
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked):not(.ws-lightning):not(.ws-own) .tm-row.working :is(.tm-prio, .tm-edit, .mt-toggle) { color: var(--k-fg, #FFFFFF); background: none; border-color: transparent; box-shadow: none; }
+html[data-mm] .tm-overlay:not(.tm-docked) .tm-row.working .tm-prio { font-size: calc(15px * var(--k-fs, 1)); font-weight: 650; }
+/* The pencil shows on hover, inside the row, so the numbers line up with the right edge of everything above. */
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-row:not(.tm-editor) :is(.tm-prio, .tm-streak) { order: 9; margin-right: 6px; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-row:not(.tm-editor) > .tm-edit { order: 8; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked):not(.ws-lightning):not(.ws-own) .tm-row.working .tm-tick { border-color: color-mix(in srgb, var(--k-fg, #FFFFFF) 78%, transparent); color: transparent; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked):not(.ws-lightning):not(.ws-own) .tm-row.working .tm-working { font-size: calc(14px * var(--k-fs, 1)); font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--k-acc-t, #FF9A90); }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked):not(.ws-lightning):not(.ws-own) .tm-row.working .tm-due:not(.late) { color: var(--mm-dim); }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-done-area { padding: 0; border: 0; background: none; box-shadow: none; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-done-bar { margin-top: 18px; gap: 0 24px; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-done-bar :is(.tm-done-res, .tm-done-clear, .tm-all) { min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--mm-dim); font-size: calc(16px * var(--k-fs, 1)); font-weight: 600; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-done-bar button:hover { color: var(--k-fg, #FFFFFF); }
+html[data-mm] .tm-overlay:not(.tm-docked) .tm-done-bar .tm-done-res b { background: none; padding: 0; margin-left: 5px; }
+html[data-mm] .tm-overlay:not(.tm-docked) .slp-end { display: none; }
+html[data-mm] .tm-overlay:not(.tm-docked) .tl-strip:not(.none) { margin: 26px 0 -12px; justify-content: flex-start; text-align: left; font: 600 calc(16px * var(--k-fs, 1))/1.2 var(--mm-font); letter-spacing: 0; text-transform: none; color: var(--mm-dim); }
+/* One list: no dots over the tasks. More than one: the dots stay, without the two empty + pages (New list is at the end). */
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) .tl-dots:not(:has(.tl-dot ~ .tl-dot ~ .tl-dot ~ .tl-dot)) { display: none; }
+
+/* The Priority 1 frames keep their own colours: the design's grey second accent made the purple one grey. The neon sign's own label
+   gets room under the heading. */
+html[data-mm]:not([data-look]) .tm-p1-frame { --k-acc2: initial; --k-acc2-t: initial; }
+html[data-mm]:not([data-nb]) .tm-overlay:not(.tm-docked) .tm-sec-p1 > .tm-list:has(> .p1d-neon) { margin-top: 20px; }
+
+/* ---------- what sat round the list: hidden until asked for. The buttons keep a place on screen (where the row that presses
+   them is), so what they open grows out of it. A panel someone placed (ed-moved) or added (ed-copy) is never touched. ---------- */
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) .tm-side .ed-slot:not(.ed-moved):not(.ed-copy):not([data-slot="undo"]):not([data-slot="meetnotes"]) { display: block; position: fixed; left: var(--mm-x, 40px); top: var(--mm-y, 300px); width: 22px; height: 22px; overflow: hidden; visibility: hidden; opacity: 0; pointer-events: none; }
+/* Until his own layout is there (the first moment, or a start without internet) the panels stand bare, without the slot the rule above
+   hides: the new menu lay over them (24 Dec 2026). */
+html[data-mm]:not([data-mm-edit]):not(:has(.ed-slot)) .tm-overlay:not(.tm-docked) .tm-side > *:not(.tm-undo):not([role="dialog"]) { visibility: hidden; pointer-events: none; }
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) .ed-slot.ed-hidden:not(.ed-moved) { display: none !important; }
+html[data-mm]:not([data-mm-edit]) .ed-corner:not(.ed-corner-live) { position: fixed; left: var(--mm-x, 40px); top: var(--mm-y, 300px); visibility: hidden; pointer-events: none; }
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) .tm-tr { position: fixed; top: calc(var(--mm-t) + 6px); right: 24px; pointer-events: none; }
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) .tm-tr > .ed-slot:not(.ed-moved):not(.ed-copy) > *, html[data-mm]:not([data-mm-edit]) .dnd-moon-f { visibility: hidden; }
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) .tm-tr :is(.tm-pop, .gs-pop, .ed-copy, .ed-moved, [role="dialog"], [role="alertdialog"]) { visibility: visible; pointer-events: auto; }
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) .tm-tr .tm-endday { position: fixed; right: auto; left: 50%; top: calc(var(--mm-t) + 88px); width: 460px; margin-left: -230px; padding: 24px; }
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) .tm-side.tm-right { top: auto; bottom: 22px; right: 24px; }
+
+/* ---------- the side pane ---------- */
+.mm-pane { position: fixed; z-index: 4; right: 0; top: 0; bottom: 0; width: calc(var(--mm-pane) + 40px); padding: var(--mm-t) 24px 0 16px; box-sizing: border-box; display: flex; flex-direction: column; color: var(--k-fg, #FFFFFF); font-family: var(--mm-font); background: color-mix(in srgb, var(--mm-floor) 96%, var(--k-fg, #FFFFFF)); border-left: 1px solid var(--mm-line); animation: mm-in .16s ease-out both; }
+.mm-pane-h { flex: none; display: flex; align-items: center; gap: 6px; height: 46px; }
+.mm-pane-h h2 { flex: 1; margin: 0; font: 720 calc(26px * var(--k-fs, 1))/1.1 var(--k-head, var(--mm-font)); letter-spacing: -.03em; }
+.mm-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; border: 0; border-radius: 12px; background: none; color: inherit; cursor: pointer; }
+.mm-pane-h .mm-ic:first-child { margin: 0 0 0 -12px; }
+.mm-ic:hover, .mm-keep:hover { background: var(--mm-hov); }
+.mm-keep { height: 40px; padding: 0 12px; border: 0; border-radius: 11px; background: none; color: var(--mm-dim); cursor: pointer; font: 600 calc(15px * var(--k-fs, 1))/1 var(--mm-font); }
+.mm-none { margin: 22px 0; font-size: calc(17px * var(--k-fs, 1)); color: var(--mm-dim); }
+.mm-all { flex: 1; min-height: 0; overflow-y: auto; margin: 8px -12px 0; padding: 0 12px 30px; scrollbar-width: none; }
+.mm-all h3 { margin: 0; padding: 20px 0 4px; font-size: calc(18px * var(--k-fs, 1)); font-weight: 680; letter-spacing: -.015em; }
+.mm-row { width: calc(100% + 20px); margin: 0 -10px; display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 7px 10px; border: 0; border-radius: 12px; background: none; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.mm-row svg { flex: none; color: var(--mm-dim); }
+.mm-row-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.mm-row-t b { font-size: calc(16.5px * var(--k-fs, 1)); font-weight: 600; }
+.mm-row-t em { font-style: normal; font-size: calc(14px * var(--k-fs, 1)); line-height: 1.3; color: var(--mm-dim); }
+.mm-row-v { flex: none; font-size: calc(15.5px * var(--k-fs, 1)); font-weight: 650; color: var(--k-acc-t, #FF9A90); }
+.mm-sws { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 6px; }
+.mm-sw button { width: 100%; height: 60px; display: flex; align-items: center; gap: 11px; padding: 0 12px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--k-fg, #FFFFFF) 8%, transparent); color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.mm-sw button > span { display: grid; gap: 2px; }
+.mm-sw b { font-size: calc(15px * var(--k-fs, 1)); font-weight: 650; line-height: 1.15; }
+.mm-sw em { font-style: normal; font-size: calc(13.5px * var(--k-fs, 1)); color: var(--mm-dim); }
+.mm-sw.on button { background: var(--k-fg, #FFFFFF); color: var(--mm-floor); }
+.mm-sw.on em { color: inherit; opacity: .75; }
+/* The real panels, inside the pane: rows on the floor. */
+html[data-mm][data-mm-pane]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) .tm-side { left: auto; right: 24px; top: calc(var(--mm-t) + 58px); bottom: 0; width: var(--mm-pane); z-index: 6; justify-content: flex-start; overflow-y: auto; scrollbar-width: none; padding-bottom: 20px; box-sizing: border-box; }
+html[data-mm][data-mm-pane="meetings"]:not([data-mm-edit]) .tm-side [data-slot="meetings"]:not(.ed-moved),
+html[data-mm][data-mm-pane="clocks"]:not([data-mm-edit]) .tm-side [data-slot="clocks"]:not(.ed-moved),
+html[data-mm][data-mm-pane="inbox"]:not([data-mm-edit]) .tm-side :is([data-slot="mail"], [data-slot="newtasks"], [data-slot="overdue"], [data-slot="squadp1"], [data-slot="leftovers"]):not(.ed-moved) { display: contents !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; }
+html[data-mm][data-mm-pane="inbox"] .tm-side [data-slot="overdue"] > * { order: 1; } html[data-mm][data-mm-pane="inbox"] .tm-side [data-slot="newtasks"] > * { order: 2; } html[data-mm][data-mm-pane="inbox"] .tm-side [data-slot="mail"] > * { order: 3; }
+html[data-mm][data-mm-pane]:not([data-mm-edit]) .tm-side .ed-slot:not(.ed-moved) > :is(.tm-meet, .tm-mail, .tm-aware) { flex: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+html[data-mm][data-mm-pane]:not([data-mm-edit]) .tm-side .ed-slot:not(.ed-moved) :is(.tm-meet ul, .tm-meet-list) { gap: 0; margin: 0; padding: 0; max-height: none; overflow: visible; }
+html[data-mm] .tm-side .ed-slot:not(.ed-moved) .tm-meet-h { font: 600 calc(15.5px * var(--k-fs, 1))/1.35 var(--mm-font); letter-spacing: 0; text-transform: none; color: var(--mm-dim); min-height: 34px; }
+html[data-mm] .tm-side .ed-slot:not(.ed-moved) .tm-meet-h em { letter-spacing: 0; text-transform: none; color: inherit; }
+html[data-mm] .tm-side .ed-slot:not(.ed-moved) .tm-meet-d { font: 680 calc(18px * var(--k-fs, 1))/1.2 var(--mm-font); letter-spacing: -.015em; text-transform: none; color: var(--k-fg, #FFFFFF); border: 0; padding: 16px 0 6px; margin: 0; }
+html[data-mm] .tm-side .ed-slot:not(.ed-moved) .tm-meet li { margin: 0; padding: 11px 0; border-radius: 0; border-bottom: 1px solid var(--mm-line); }
+html[data-mm] .tm-side .ed-slot:not(.ed-moved) .tm-meet-t { font-size: calc(15px * var(--k-fs, 1)); color: var(--k-acc-t, #FF9A90); }
+html[data-mm] .tm-side .ed-slot:not(.ed-moved) .tm-meet-n { font-size: calc(17px * var(--k-fs, 1)); font-weight: 600; }
+html[data-mm] .tm-side .ed-slot:not(.ed-moved) .tm-meet-j { min-height: 40px; padding: 0 16px; border-radius: 12px; box-shadow: none; font-size: calc(15px * var(--k-fs, 1)); display: inline-flex; align-items: center; }
+html[data-mm][data-mm-pane="inbox"] .tm-side .tm-mail .tm-meet-h, html[data-mm][data-mm-pane="inbox"] .tm-side .tm-aware-h { font: 680 calc(18px * var(--k-fs, 1))/1.3 var(--mm-font); letter-spacing: -.015em; text-transform: none; color: var(--k-fg, #FFFFFF); }
+html[data-mm][data-mm-pane="inbox"] .tm-side .tm-mail :is(.tm-meet-j, .tm-mail-done):not(.tm-mail-reply) { background: none; border: 1.5px solid var(--mm-edge); color: var(--k-fg, #FFFFFF); min-height: 40px; border-radius: 12px; }
+html[data-mm][data-mm-pane="clocks"] .tm-ckpill { display: none; }
+html[data-mm][data-mm-pane="clocks"] .tm-side [data-slot="clocks"]:not(.ed-moved) :is(.tm-ckdock, .tm-clocks) { position: static; width: 100%; max-height: none; margin: 0; }
+html[data-mm][data-mm-pane="clocks"] .tm-side [data-slot="clocks"]:not(.ed-moved) .tm-clocks { background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }
+html[data-mm][data-mm-pane="screentime"]:not([data-mm-edit]) .tm-tr { top: calc(var(--mm-t) + 58px); z-index: 7; }
+html[data-mm][data-mm-pane="screentime"]:not([data-mm-edit]) .tm-tr [data-slot="screentime"]:not(.ed-moved) .tm-st-pop { position: fixed; right: 24px; top: calc(var(--mm-t) + 58px); width: var(--mm-pane); max-width: none; max-height: calc(100vh - var(--mm-t) - 76px); overflow-y: auto; box-sizing: border-box; padding: 0; background: none; border: 0; box-shadow: none; animation: none; }
+
+/* ---------- the foot of the rail: the world clocks, then the real bar (Keep overlay, Hover mode, the see through slider) ---------- */
+.mm-clocks { flex: none; margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: var(--k-fg, #FFFFFF); font-family: inherit; text-align: left; cursor: pointer; }
+.mm-clocks:hover, .mm-clocks.on { background: var(--mm-hov); }
+.mm-clocks span { display: grid; gap: 1px; }
+.mm-clocks em { font-style: normal; font-size: calc(13.5px * var(--k-fs, 1)); color: var(--mm-dim); }
+.mm-clocks b { font-size: calc(17px * var(--k-fs, 1)); font-weight: 650; letter-spacing: -.02em; white-space: nowrap; }
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked):has(> [data-slot="glass"]:not(.ed-moved):not(.ed-hidden)) .mm-rail { padding-bottom: 128px; }
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) > [data-slot="glass"]:not(.ed-moved) > .tm-glass-wrap { position: fixed !important; left: 22px !important; right: auto !important; top: auto !important; bottom: 50px !important; width: var(--mm-rail); transform: none !important; translate: none !important; z-index: 6; display: grid; justify-items: stretch; gap: 0; padding-top: 8px; border-top: 1px solid var(--mm-line); }
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) > [data-slot="glass"]:not(.ed-moved) .tm-glass-row { display: grid; gap: 0; }
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) > [data-slot="glass"]:not(.ed-moved) .tm-keep { translate: none; opacity: 1; scale: none; pointer-events: auto; height: 34px; padding: 0 12px; gap: 13px; border: 0; border-radius: 10px; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--mm-dim); font: 560 calc(15px * var(--k-fs, 1))/1 var(--mm-font); text-shadow: none; }
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) > [data-slot="glass"]:not(.ed-moved) .tm-keep:is(:hover, .on) { transform: none; color: var(--k-fg, #FFFFFF); background: var(--mm-hov); }
+html[data-mm] .tm-overlay:not(.tm-docked) > [data-slot="glass"]:not(.ed-moved) .tm-keep-box { width: 20px; height: 20px; margin: 0 1px; border-radius: 6px; background: none; box-shadow: none; }
+html[data-mm] .tm-overlay:not(.tm-docked) > [data-slot="glass"]:not(.ed-moved) .tm-keep.on .tm-keep-box { background: var(--k-acc, #E3291F); border-color: transparent; color: var(--k-on-acc, #FFFFFF); }
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) > [data-slot="glass"]:not(.ed-moved) .tm-glass { translate: none; opacity: 1; pointer-events: auto; padding: 0 6px 0 7px; gap: 8px; height: 40px; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-mm] .tm-overlay:not(.tm-docked) > [data-slot="glass"]:not(.ed-moved) .tm-glass-range { flex: 1; width: 0; min-width: 0; }
+html[data-mm] .tm-overlay:not(.tm-docked) > [data-slot="glass"]:not(.ed-moved) .tm-glass-reset { background: none; border: 0; box-shadow: none; color: var(--mm-dim); }
+@media (max-height: 1000px) { .mm-tab { min-height: 38px; } .mm-gap { margin: 6px 12px; } .mm-brand { padding-bottom: 8px; } .mm-add { height: 44px; } .mm-add-w { margin-bottom: 6px; } }
+@media (max-height: 890px) { .mm-tab { min-height: 32px; } .mm-gap { margin: 4px 12px; } .mm-brand { padding-bottom: 5px; } .mm-brand img { width: 30px; height: 30px; } .mm-add { height: 40px; } .mm-clocks { padding: 3px 12px; } }
+
+/* ---------- see through: the list floats over his other apps, so as the floor thins (the slider), or a background moves behind
+   it, a sheet of the floor stays right behind the words. It thickens exactly as much as the floor thins, so nothing jumps. ---------- */
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) { --mm-sheet: calc(min(1, (1 - min(1, var(--tm-tint, .58) * 1.72)) * 2.4) * 95%); }
+html[data-mm]:not([data-mm-edit]) .tm-overlay.tm-calm:not(.tm-docked) { --mm-sheet: 95%; }
+html[data-mm]:not([data-mm-edit]):not([data-nb]) .tm-overlay:not(.tm-docked) .tm-inner { width: min(868px, 100%); padding-left: 36px; padding-right: 36px; background: color-mix(in srgb, var(--mm-floor) var(--mm-sheet), transparent); }
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) .mm-sheet { position: fixed; z-index: 4; left: 0; top: 0; bottom: 0; width: calc(var(--mm-rail) + 44px); background: color-mix(in srgb, var(--mm-floor) var(--mm-sheet), transparent); pointer-events: none; }
+/* Hover mode: the new parts come up where the mouse is, like the rest. */
+.tm-hovermode .mm-sheet { opacity: 0; transition: opacity .28s ease; } .tm-hovermode .mm-sheet:has(+ .mm-rail:is([data-hm], :hover, :focus-within)) { opacity: 1; }
+.tm-hovermode :is(.mm-rail, .mm-top, .mm-pane, .mm-foot) { opacity: .05; transition: opacity .28s ease; }
+.tm-hovermode :is(.mm-rail, .mm-top, .mm-pane, .mm-foot):is([data-hm], :hover, :focus-within) { opacity: 1; transition-duration: .12s; }
+/* The sheet behind the list goes with it (24 Dec 2026): it stayed, a dark block over his other apps, with the words on it faded. */
+html[data-mm]:not([data-mm-edit]):not([data-nb]) .tm-overlay.tm-hovermode:not(.tm-docked) .tm-inner { transition: background-color .28s ease; }
+html[data-mm]:not([data-mm-edit]):not([data-nb]) .tm-overlay.tm-hovermode:not(.tm-docked) .tm-inner:not(:has([data-hm], :focus-visible)),
+html[data-mm]:not([data-mm-edit]):not([data-nb]) .tm-overlay.tm-hovermode[data-mouse-out]:not(.tm-docked) .tm-inner:not(:has(:focus-visible)) { background-color: transparent; }
+/* The mouse is over the app behind: the new parts go as well. */
+.tm-hovermode[data-mouse-out] :is(.mm-rail, .mm-top, .mm-pane, .mm-foot)[data-hm]:not(:focus-within) { opacity: .05; }
+.tm-hovermode[data-mouse-out] .mm-sheet:has(+ .mm-rail:not(:focus-within)) { opacity: 0; }
+
+/* New tasks and Overdue in the Inbox: rows like the rest. */
+html[data-mm][data-mm-pane="inbox"]:not([data-mm-edit]) .tm-side [data-slot="newtasks"]:not(.ed-moved) .nt-slot { align-self: stretch; width: 100%; height: auto; margin: 0; padding: 0; animation: none; }
+html[data-mm][data-mm-pane="inbox"]:not([data-mm-edit]) .tm-side [data-slot="newtasks"]:not(.ed-moved) :is(.nt-glow, .nt-b-sheen) { display: none; }
+html[data-mm][data-mm-pane="inbox"]:not([data-mm-edit]) .tm-side [data-slot="newtasks"]:not(.ed-moved) .nt-bubble { width: 100%; min-height: 60px; display: flex; align-items: center; gap: 13px; padding: 8px 0; border: solid var(--mm-line); border-width: 1px 0; border-radius: 0; background: none; box-shadow: none; color: var(--k-fg, #FFFFFF); text-align: left; transform: none; animation: none; }
+html[data-mm][data-mm-pane="inbox"] .nt-b-n { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; border: 0; background: var(--k-fg, #FFFFFF); color: var(--mm-floor); font-size: 16px; font-weight: 750; box-shadow: none; text-shadow: none; }
+html[data-mm][data-mm-pane="inbox"] .nt-b-l { font-size: calc(17px * var(--k-fs, 1)); font-weight: 650; text-shadow: none; }
+html[data-mm][data-mm-pane="inbox"] .nt-b-l small { font-size: calc(14px * var(--k-fs, 1)); font-weight: 450; color: var(--mm-dim); opacity: 1; }
+html[data-mm][data-mm-pane="inbox"] .tm-side .ed-slot:not(.ed-moved) .tm-aware:not(.od-own):not(.od-fx) { animation: none; }
+html[data-mm][data-mm-pane="inbox"] .tm-side .ed-slot:not(.ed-moved) .tm-aware:not(.od-own):not(.od-fx) li { background: none; border: 0; border-bottom: 1px solid var(--mm-line); border-radius: 0; padding: 12px 0; font-size: calc(17px * var(--k-fs, 1)); }
+html[data-mm][data-mm-pane="inbox"] .tm-side .ed-slot:not(.ed-moved) .tm-aware-h::before { display: none; }
+html[data-mm][data-mm-pane="inbox"] .tm-side .ed-slot:not(.ed-moved) .tm-aware-t { font-size: calc(17px * var(--k-fs, 1)); font-weight: 560; }
+html[data-mm][data-mm-pane="inbox"] .tm-side .tm-mail li { padding: 14px 0; margin: 0; border-radius: 0; border-bottom: 1px solid var(--mm-line); }
+html[data-mm][data-mm-pane="inbox"] .tm-side .tm-mail-who { font-size: calc(17px * var(--k-fs, 1)); } html[data-mm][data-mm-pane="inbox"] .tm-side .tm-mail-t { font-size: calc(14px * var(--k-fs, 1)); }
+html[data-mm][data-mm-pane="inbox"] .tm-side .tm-mail-s { font-size: calc(15.5px * var(--k-fs, 1)); color: var(--k-fg, #FFFFFF); } html[data-mm][data-mm-pane="inbox"] .tm-side .tm-mail li > :is(p, .tm-mail-p, .tm-mail-b, .tm-mail-x) { font-size: calc(15px * var(--k-fs, 1)); }
+html[data-mm][data-mm-pane="meetings"] .tm-side .ed-slot:not(.ed-moved) .tm-cal-upd { font-size: calc(14px * var(--k-fs, 1)); color: var(--mm-dim); }
+
+/* ---------- the big screens and Settings: the same floor, no glow, no stripe. Fitness keeps its own colours and light theme;
+   a screen's own chosen look (Clients, a Notebook look, any picked look) is left alone. ---------- */
+html[data-mm]:not([data-look]) :is(.cs-win, .dx-win, .nu-win, .gt-win, .bf-win, .nt-pop, .tm-add-win, .tl-win, .sm-win, .sm-panel, .sc-panel, .gs-pop, .tm-pop, .tm-ctx, .tm-menu-pop) { background: color-mix(in srgb, var(--mm-floor) 96%, var(--k-fg)) !important; border: 1px solid var(--mm-line); box-shadow: 0 40px 110px -30px rgba(0, 0, 0, .85); }
+html[data-mm]:not([data-look]) .cs-win::before, html[data-mm]:not([data-look]) :is(.cs-glow, .nt-pop::before) { display: none; }
+html[data-mm]:not([data-look]) .gs-win .gs-main { background: none; }
+html[data-mm]:not([data-look]) .gs-win .gs-head { background: none; border-bottom: 1px solid var(--mm-line); }
+html[data-mm]:not([data-look]) .gs-win .gs-rows { background: none; border: 0; border-radius: 0; box-shadow: none; }
+html[data-mm]:not([data-look]) .gs-win .gs-rows > * { border-color: var(--mm-line); background: none; padding-left: 2px; padding-right: 2px; }
+html[data-mm] .gs-win .cs-title { background: none; -webkit-text-fill-color: currentColor; color: var(--k-fg, #FFFFFF); }
+
+/* ---------- Undo ---------- */
+html[data-mm] .tm-overlay:not(.tm-docked) .tm-side [data-slot="undo"]:not(.ed-moved) .tm-undo { min-height: 44px; border-radius: 12px; background: color-mix(in srgb, var(--mm-floor) 90%, var(--k-fg, #FFFFFF)); border: 1px solid var(--mm-line); box-shadow: none; font-size: calc(15px * var(--k-fs, 1)); }
+
+:is(.mm-tab, .mm-add, .mm-btn, .mm-next-b, .mm-note, .mm-row, .mm-sw button, .mm-ic, .mm-keep, .mm-quiet):focus-visible { outline: 2px solid var(--k-fg, #FFFFFF); outline-offset: -2px; }
+@keyframes mm-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mm-track i, .mm-add, .mm-btn { transition: none; } .mm-pane { animation: none; } }
+
+/* ---------- Gym: its own floor, graphite and gold, also inside the dark red (as on the phone, src/fitness/gym-look.css) ---------- */
+html[data-mm]:not([data-look]) .fit-scr { background: #101311 !important; border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 40px 110px -30px rgba(0, 0, 0, .85); }
+html[data-mm]:not([data-mm-edit]) .tm-glass-wrap::before, html[data-mm]:not([data-mm-edit]) .tm-glass-wrap::after { display: none; }
+html[data-mm]:not([data-mm-edit]) .tm-overlay:not(.tm-docked) > [data-slot="glass"]:not(.ed-moved) > .tm-glass-wrap { background: none; }
+/* Its first page on the Mac: today's session and Start first, the rest as rows, no boxes, words he can read from the bench. */
+html[data-mm] .fit-desk.gym-look .fn { max-width: 820px; margin-inline: auto; gap: 4px; }
+html[data-mm] .fit-desk.gym-look .fn-hero { padding: 26px 0 30px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html[data-mm] .fit-desk.gym-look .fn-h { font-size: calc(46px * var(--k-fs, 1)); }
+html[data-mm] .fit-desk.gym-look .fn-kick { font-size: calc(16px * var(--k-fs, 1)); font-weight: 600; letter-spacing: 0; }
+html[data-mm] .fit-desk.gym-look :is(.fn-exs, .fn-sub) { font-size: calc(18px * var(--k-fs, 1)); font-weight: 520; }
+html[data-mm] .fit-desk.gym-look .fn-go { min-height: 68px; font-size: calc(21px * var(--k-fs, 1)); }
+html[data-mm] .fit-desk.gym-look .fn-link { font-size: calc(17px * var(--k-fs, 1)); min-height: 48px; }
+html[data-mm] .fit-desk.gym-look .fn-tiles { gap: 0; border: solid var(--f-line); border-width: 1px 0; }
+html[data-mm] .fit-desk.gym-look .fn-tile { border: 0; border-radius: 0; background: none; box-shadow: none; padding: 18px 18px 18px 0; }
+html[data-mm] .fit-desk.gym-look .fn-tile + .fn-tile { border-left: 1px solid var(--f-line); padding-left: 20px; }
+html[data-mm] .fit-desk.gym-look .fn-tile-k { font-size: calc(15px * var(--k-fs, 1)); font-weight: 600; }
+html[data-mm] .fit-desk.gym-look .fn-tile-m { font-size: calc(21px * var(--k-fs, 1)); font-weight: 700; }
+html[data-mm] .fit-desk.gym-look .fn-tile-s { font-size: calc(15px * var(--k-fs, 1)); font-weight: 480; }
+html[data-mm] .fit-desk.gym-look .fn-rows { gap: 0; }
+html[data-mm] .fit-desk.gym-look .fn-rows > * { border-width: 0 0 1px !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; min-height: 72px; }
+/* Settings: bigger words. */
+html[data-mm] .gs-win .gs-set-t b { font-size: calc(17px * var(--k-fs, 1)); font-weight: 620; }
+html[data-mm] .gs-win .gs-set-t span { font-size: calc(15px * var(--k-fs, 1)); }
+html[data-mm] .gs-win .gs-nav-i { font-size: calc(16px * var(--k-fs, 1)); font-weight: 560; }
+html[data-mm]:not([data-look]) .gs-win .gs-nav-i.on { box-shadow: none; background: radial-gradient(90px 46px at 0% 50%, color-mix(in srgb, var(--k-acc) 46%, transparent), transparent); }
+
+/* ---------- the switch between the new and the old design (MacSwitch.tsx): under the left column, 24 px high, 20 px from the
+   bottom edge, the same in both designs. These rules do not wait for html[data-mm]: it is there in both. ---------- */
+/* Its room in the old design: the left column ends 24 px higher (48 instead of 24 from the edge), and so does the Time zones list that
+   opens out of it when it is long. Nothing else moves; a build without the switch has no data-mm-room and is 1.94. */
+html[data-mm-room]:is(:not([data-mm]), [data-mm-edit]):not(.gos) .tm-overlay:not(.tm-docked) .tm-side.tm-left { bottom: 48px; }
+html[data-mm-room]:not([data-mm]) .tm-overlay:not(.tm-docked) .tm-left .tm-clocks { max-height: calc(100vh - 158px - var(--safe-top, 0px)); }
+.mm-switch { position: fixed; z-index: 91; bottom: 20px; height: 24px; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 0 9px 0 6px; border: 0; background: none; cursor: pointer; white-space: nowrap;
+  color: color-mix(in srgb, var(--k-fg, #FFFFFF) 86%, transparent); font: 600 13px/24px var(--k-font, "Inter Variable", Inter, system-ui, -apple-system, sans-serif); letter-spacing: 0; -webkit-user-select: none; user-select: none; }
+.mm-switch::before { content: ""; position: absolute; z-index: -1; inset: 1px 0; border-radius: 8px; background: color-mix(in srgb, var(--k-surface, #160E13) 78%, transparent); }
+.mm-switch:hover { color: var(--k-fg, #FFFFFF); }
+.mm-switch.under { z-index: 89; }
+.mm-switch-t { flex: none; position: relative; width: 28px; height: 16px; border-radius: 8px; box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 60%, transparent); transition: background-color .15s linear, border-color .15s linear; }
+.mm-switch-t i { position: absolute; left: 2px; top: 2px; width: 9px; height: 9px; border-radius: 50%; background: color-mix(in srgb, var(--k-fg, #FFFFFF) 78%, transparent); transition: transform .18s cubic-bezier(.3, 0, .2, 1); }
+.mm-switch.on .mm-switch-t { background: var(--k-acc, #E3291F); border-color: transparent; }
+.mm-switch.on .mm-switch-t i { transform: translateX(12px); background: var(--k-on-acc, #FFFFFF); }
+.mm-switch:focus-visible { outline: 2px solid var(--k-fg, #FFFFFF); outline-offset: -2px; }
+/* A big screen lies over the list, and over the switch with it. */
+html:has(.dx-layer, .clw-layer, .pc-layer, .gs-win, .sm-overlay, .nu-win) .mm-switch { z-index: 1; }
+/* The change (turn.ts). Nothing creeps from one design to the other by a transition of its own. */
+html[data-mm-turn] *:not(.mm-switch, .mm-switch *), html[data-mm-turn] *:not(.mm-switch, .mm-switch *)::before, html[data-mm-turn] *:not(.mm-switch, .mm-switch *)::after { transition: none !important; }
+@property --mm-clock { syntax: "<number>"; inherits: true; initial-value: 0; }   /* the one clock of the change (turn.ts) */
+@keyframes mm-turn { from { --mm-clock: 0; } to { --mm-clock: 1; } }
+html.mm-turning::view-transition { pointer-events: none; animation: mm-turn .2s linear both; }
+html.mm-turning::view-transition-group(*) { -webkit-backdrop-filter: none; backdrop-filter: none;   /* a picture needs no glass of its own: it left a dark box where the page dots were */
+  animation-duration: .2s; animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
+html.mm-turning::view-transition-old(*), html.mm-turning::view-transition-new(*) { animation: none; mix-blend-mode: plus-lighter; }
+@media (prefers-reduced-motion: reduce) { .mm-switch-t, .mm-switch-t i { transition: none; } }

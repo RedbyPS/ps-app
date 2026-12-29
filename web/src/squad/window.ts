@@ -55,7 +55,7 @@ export function fitnessRow(g: GymSquadView, seen: string | null): RowInfo {
 export function boardRow(v: SquadView, moneyOnly = false): RowInfo {
   // V1.43: last month's amount not added yet: a quiet line and a dot (no sound, no pop-up).
   if (v.board?.due && v.board.mine.on) return { line: `Add what you made in ${v.board.due.label}`, strong: true, time: "", count: 0, dot: true };
-  if (moneyOnly) {   // PS 1.65 (gsquad-v3): the board is money only
+  if (moneyOnly) {   // Master 1.65 (gsquad-v3): the board is money only
     const top = v.board?.money?.["1"]?.find((e) => e.state === "ok" && e.rank === 1);
     const w = top ? (top.member === v.me ? "You" : v.members.find((m) => m.id === top.member)?.name) : null;
     return { line: w ? `${w} ${w === "You" ? "lead" : "leads"} last month` : "Money made", strong: false, time: "", count: 0, dot: false };

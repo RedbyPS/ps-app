@@ -1,9 +1,9 @@
-// NO LONGER USED since PS 1.65 (Audio priority, core/audiopriority.ts, replaced Headphones mode). Kept only so the
-// synced settings an older PS saves are still cleaned on the way in (ps.ts) and old data never breaks.
+// NO LONGER USED since Master 1.65 (Audio priority, core/audiopriority.ts, replaced Headphones mode). Kept only so the
+// synced settings an older Master saves are still cleaned on the way in (master.ts) and old data never breaks.
 // Headphones mode (V1.40, G Squad): the Speakers | Headphones switch in the volume mixer. Per mode, a sound
 // output and a microphone, each with a fallback order (first choice, then the next one connected). The Mac
 // does the switching (ps-mac Sources/Headphones.swift); this file keeps the preferences, saved as
-// settings.tmAudio so they sync like other PS settings. Which mode is on is kept per Mac, not here.
+// settings.tmAudio so they sync like other Master settings. Which mode is on is kept per Mac, not here.
 // Empty lists: Speakers plays through the built in speakers, Headphones through the first headphones connected,
 // and an empty microphone list leaves the microphone as it is. The auto switch starts off on every account.
 
@@ -79,7 +79,7 @@ export function pickNow(refs: AudioRef[], devs: AudioDev[]): AudioDev | null {
   return null;
 }
 
-/** The Mac's state message, checked (it comes from PS's own shell, but the page never trusts shapes). */
+/** The Mac's state message, checked (it comes from Master's own shell, but the page never trusts shapes). */
 export function cleanAudioState(v: unknown): AudioState | null {
   if (!v || typeof v !== "object") return null;
   const o = v as Record<string, unknown>;

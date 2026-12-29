@@ -1,4 +1,4 @@
-/* Tab list, top right: the volume mixer (views/Mixer.tsx). PS 1.65: one look (the roomy one), no gear. */
+/* Tab list, top right: the volume mixer (views/Mixer.tsx). Master 1.65: one look (the roomy one), no gear. */
 .mix-wrap { position: relative; }
 .tm-pop.mix-pop { width: 380px; background: rgba(28, 20, 26, .96); max-height: min(78vh, 720px); overflow: auto; gap: calc(8px * var(--k-dn, 1)); --mix: var(--k-acc2-t, #A78BFA); }
 .mix-head { display: flex; align-items: center; justify-content: space-between; }
@@ -35,7 +35,7 @@
 .mix-meter { height: 3px; border-radius: calc(2px * var(--k-rd, 1)); background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(8% * var(--k-ia, 1))), transparent); overflow: hidden; }
 .mix-meter i { display: block; height: 100%; background: var(--mix); transition: width .12s linear; }
 .mix-hint { font-size: calc(11.5px * var(--k-fs, 1)); line-height: 1.35; color: var(--k-warn-t, #FDE68A); }
-/* the sliders: one thin look (PS 1.65) */
+/* the sliders: one thin look (Master 1.65) */
 .mix-range { -webkit-appearance: none; appearance: none; flex: 1; height: 4px; border-radius: calc(4px * var(--k-rd, 1)); cursor: pointer;
   background: linear-gradient(90deg, var(--mix) var(--pct, 50%), color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(14% * var(--k-ia, 1))), transparent) var(--pct, 50%)); }
 .mix-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--k-fg, #FFFFFF); box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }

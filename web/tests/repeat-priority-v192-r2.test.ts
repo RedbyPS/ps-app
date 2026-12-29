@@ -1,4 +1,4 @@
-// PS 1.92 review round 1 (Astra, NO GO on 8d86c578): one regression check per blocker, run on the REAL app modules bundled with
+// Master 1.92 review round 1 (Astra, NO GO on 8d86c578): one regression check per blocker, run on the REAL app modules bundled with
 // tests/fakevault-bundle.ts (only the vault's storage is an in memory stand in; its put runs the real write normaliser, core/repeat.ts
 // writeDailyPriority, as core/vault.ts put does). The editor checks render the real views/TaskMap.tsx Editor to HTML.
 // FICTIONAL data only, no network. Run: node --experimental-strip-types tests/repeat-priority-v192-r2.test.ts

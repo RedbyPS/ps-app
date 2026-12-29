@@ -54,7 +54,7 @@ export function applyMacLook(st: Partial<Settings>, l: MacLook, now: string): { 
   return { patch, layout: { ...cleanLayout(l.layout), at: now } };
 }
 
-/** PS's default layout: every panel at its usual place and size on the main page, no copies, no pages of panels, lists
+/** Master's default layout: every panel at its usual place and size on the main page, no copies, no pages of panels, lists
  *  without a background or look of their own. The main page's look stays (Settings, Appearance has its own resets). */
 export function macDefault(st: Partial<Settings>, now: string): { patch: Partial<Settings>; layout: TabLayout } {
   const tmPages = (st.tmPages ?? []).filter((p) => p.kind !== "panels").map((p) => { const q = { ...p }; delete q.bg; delete q.look; return q; });

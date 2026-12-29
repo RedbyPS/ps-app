@@ -1,4 +1,4 @@
-/* PS Fitness "Set up your training" (V1.47, Setup.tsx). Tokens only (var(--f-...)), so all three looks in light and dark
+/* Master Fitness "Set up your training" (V1.47, Setup.tsx). Tokens only (var(--f-...)), so all three looks in light and dark
    draw it. Big targets for the phone, a sticky dock at the bottom. Only transform and opacity animate. Prefix fsu-. */
 
 .fsu { display: flex; flex-direction: column; min-height: 100%; color: var(--f-ink); }

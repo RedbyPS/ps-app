@@ -3,7 +3,7 @@ import { saveResumeContext } from "../core/actions";
 import { ACTION_MAX, SOURCE_MAX, openPrivateTodo, resumeContext, type ResumeContext } from "../core/resumecontext";
 import { productivityOn } from "../core/productivity";
 import { settingsData } from "../core/select";
-import { psInOverlay, psPost, psSleepAccountNow } from "../ps";
+import { masterInOverlay, masterPost, masterSleepAccountNow } from "../master";
 import { useVault } from "../ui/kit";
 
 function relay(account: string, task: string, value: ResumeContext | null, before: ResumeContext | null) {
@@ -11,16 +11,16 @@ function relay(account: string, task: string, value: ResumeContext | null, befor
   return new Promise<void>((resolve, reject) => {
     const finish = (ok: boolean) => {
       window.clearTimeout(timer);
-      window.removeEventListener("ps-resume-context-saved", receive);
-      if (ok && psSleepAccountNow() === account) resolve(); else reject();
+      window.removeEventListener("master-resume-context-saved", receive);
+      if (ok && masterSleepAccountNow() === account) resolve(); else reject();
     };
     const receive = (e: Event) => {
       const result = (e as CustomEvent).detail;
       if (result?.id === id) finish(result.ok === true);
     };
     const timer = window.setTimeout(() => finish(false), 15_000);
-    window.addEventListener("ps-resume-context-saved", receive);
-    psPost({ type: "resumeContextWrite", id, account, task, value, before });
+    window.addEventListener("master-resume-context-saved", receive);
+    masterPost({ type: "resumeContextWrite", id, account, task, value, before });
   });
 }
 
@@ -30,7 +30,7 @@ export function ResumeContextEditor({ task }: { task: string }) {
   if (s.status !== "unlocked" || s.role !== "owner" || !openPrivateTodo(doc)) return null;
   const st = settingsData(s);
   if (!productivityOn(st, "resume-context") || st.privateMode) return null;
-  const account = psInOverlay() ? psSleepAccountNow() : s.userId;
+  const account = masterInOverlay() ? masterSleepAccountNow() : s.userId;
   return account ? <Fields key={JSON.stringify([account, task])} account={account} task={task} saved={resumeContext(doc.data.resumeContext)} /> : null;
 }
 
@@ -50,7 +50,7 @@ function Fields({ account, task, saved }: { account: string; task: string; saved
     if (!empty && !value) { setStatus("Enter a next action and, optionally, a valid HTTPS link without sign-in details."); return; }
     setSaving(true);
     try {
-      if (psInOverlay()) await relay(account, task, value, before);
+      if (masterInOverlay()) await relay(account, task, value, before);
       else await saveResumeContext(account, task, value, before);
       setDraft(null);
       setStatus(value ? "Context saved." : "Context removed.");

@@ -62,7 +62,7 @@ export interface Reminder {
   // Reminders ON tasks (V1.55, the developer 12 Nov 2026: "So it blends tasks with the reminders, so I get reminders ON my tasks").
   task?: string;        // the task's id: the pop-up shows its name (text empty), Done ticks it, Open task opens it
   date?: string;        // "YYYY-MM-DD": once, on that day only (its window starts that day). None: on the days picked
-  // Alarms (V1.57, the developer 13 Nov 2026: "PS can ring the phone like an alarm at any time I pick, like today's 07:44 gym ring").
+  // Alarms (V1.57, the developer 13 Nov 2026: "Master can ring the phone like an alarm at any time I pick, like today's 07:44 gym ring").
   // `at` is the time it rings, `until` always 10 minutes later (the Mac card's window; the phone rings up to 10 minutes),
   // `label` the ring screen's title, `text` its words, `yes` the stop button. Later is always 5 minutes, one click.
   alarm?: boolean;
@@ -71,12 +71,12 @@ export interface Reminder {
 export interface RemState { done?: string; snoozeUntil?: number; at: number; by?: "mac" | "phone" | "web" }
 export interface RemindRec {
   v: 1; list: Reminder[]; state: Record<string, RemState>; gone: Record<string, number>; at: number;
-  /** PS 1.73 (core/duealerts.ts): the settings of the nag for tasks due today and of the Priority 1 alarm. Unset = the defaults. */
+  /** Master 1.73 (core/duealerts.ts): the settings of the nag for tasks due today and of the Priority 1 alarm. Unset = the defaults. */
   due?: DueCfg;
-  /** PS 1.73: the answers to those (Done, Remind me in, I acknowledge), keyed by their worked out ids (core/duealerts.ts autoId). */
+  /** Master 1.73: the answers to those (Done, Remind me in, I acknowledge), keyed by their worked out ids (core/duealerts.ts autoId). */
   auto?: Record<string, RemState>;
 }
-/** PS 1.73 (the developer, 21 Nov 2026): the Annoying reminder for every task due today, and the alarm for a Priority 1 task whose 24 hours
+/** Master 1.73 (the developer, 21 Nov 2026): the Annoying reminder for every task due today, and the alarm for a Priority 1 task whose 24 hours
  *  are nearly up. Both are made from your tasks on every device (core/duealerts.ts); only these settings and the answers are saved.
  *  nag and p1 are ordinary reminders so the same editor, cards, notifications and rules serve them (their times are unused). */
 export interface DueCfg {
@@ -462,7 +462,7 @@ export function applyAct(rec: RemindRec, a: unknown): RemindRec | null {
   const o = (a && typeof a === "object" ? a : {}) as Record<string, unknown>;
   if (typeof o.id !== "string") return null;
   const auto = !rec.list.some((r) => r.id === o.id);
-  if (auto && !AUTO_ID.test(o.id)) return null;   // PS 1.73: a nag or P1 alarm worked out from a task (core/duealerts.ts)
+  if (auto && !AUTO_ID.test(o.id)) return null;   // Master 1.73: a nag or P1 alarm worked out from a task (core/duealerts.ts)
   const at = typeof o.at === "number" && Number.isFinite(o.at) ? o.at : 0;
   const old = auto ? rec.auto?.[o.id] : rec.state[o.id];
   if (old && old.at >= at) return null;
@@ -556,7 +556,7 @@ export function mergeRemind(a: RemindRec, b: RemindRec): RemindRec {
     if (s) state[r.id] = s;
   }
   const out: RemindRec = { v: 1, list, state, gone, at: Math.max(a.at, b.at) };
-  // PS 1.73: the newer due settings, and each worked out item's newer answer.
+  // Master 1.73: the newer due settings, and each worked out item's newer answer.
   const due = !a.due ? b.due : !b.due ? a.due : b.due.edited >= a.due.edited ? b.due : a.due;
   if (due) out.due = due;
   const ids = new Set([...Object.keys(a.auto ?? {}), ...Object.keys(b.auto ?? {})]);
@@ -584,7 +584,7 @@ export interface PlanItem {
   sound: RemSound; vol: number; done: string; snoozeUntil: number; stateAt: number;
   // V1.55, reminders on tasks ("" on the list's own): the task's id, the one day of a once reminder, the third button's words.
   task: string; date: string; open: string;
-  // PS 1.73 (optional, older shells ignore them): one = only the confirm button (no snooze), ring = the Mac card's sound loops
+  // Master 1.73 (optional, older shells ignore them): one = only the confirm button (no snooze), ring = the Mac card's sound loops
   // until it is answered or ALARM_RING_MIN is up (the Priority 1 alarm).
   one?: boolean; ring?: boolean;
 }
@@ -710,7 +710,7 @@ export function addTaskReminder(rec: RemindRec, r: Reminder, now: number): Remin
   const gone = { ...rec.gone }; delete gone[c.id];
   return { ...rec, list: [...rec.list, { ...c, edited: Math.max(now, c.edited) }], gone, at: Math.max(now, rec.at) };
 }
-/** PS 1.68 (Jan, 18 Nov 2026: adding a task offers the annoying reminder too, like its Edit): a reminder set up in the Add a
+/** Master 1.68 (Jan, 18 Nov 2026: adding a task offers the annoying reminder too, like its Edit): a reminder set up in the Add a
  *  task window before the task existed joins the record once the task has its id. It gets a fresh id here (the one it was
  *  drafted with may be taken by now) and the new task's id; everything else is cleaned like any reminder. */
 export function addDraftTaskReminder(rec: RemindRec, draft: unknown, task: string, now: number): RemindRec {
@@ -769,10 +769,10 @@ export function taskInfos(list: { id: string; data: { title?: unknown; done?: un
 }
 
 // ---------- alarms (V1.57) ----------
-// The developer, 13 Nov 2026: "Besides the 15 min reminders, PS can ring/alarm the phone at any time he picks, like today's 07:44 gym
+// The developer, 13 Nov 2026: "Besides the 15 min reminders, Master can ring/alarm the phone at any time he picks, like today's 07:44 gym
 // ring. He can customise that screen and the times it goes off, just like the 15 min reminders."
 // An alarm is a reminder with `alarm` set, in the same record (same sync, same encryption, same Settings tab):
-//  - the phone RINGS with the gym ring (ps-gos Gym.kt): full screen, on the alarm volume, through PS Do Not Disturb,
+//  - the phone RINGS with the gym ring (ps-gos Gym.kt): full screen, on the alarm volume, through Master Do Not Disturb,
 //    up to 10 minutes then a missed notice, Later rings again in 5. Its words, title and colours are the alarm's own.
 //    The page hands the rings over with the gym plan (gymwatch.ts, alarmRings below), never in the reminders' plan;
 //  - the Mac shows the matching card: the reminder card (ps-mac Reminders.swift) with the alarm's colours and words,

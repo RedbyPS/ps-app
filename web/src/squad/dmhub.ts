@@ -1,4 +1,4 @@
-// G Squad v3 (PS 1.65): the only code that talks to the hub's `dm` function (direct messages, group chats, pictures).
+// G Squad v3 (Master 1.65): the only code that talks to the hub's `dm` function (direct messages, group chats, pictures).
 // Signed exactly like the chat (core/squadcrypto.ts signRequest, the member's own key); nothing here seals or opens
 // anything. A hub that has not deployed `dm` answers 404: the callers treat that as "not there yet" and stay quiet.
 import { signRequest } from "../core/squadcrypto.ts";
@@ -9,7 +9,7 @@ type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 const LIMIT_MS = 20_000;
 
 export async function dmCall<T = unknown>(who: HubIdent, act: string, args: unknown, fetcher: Fetcher = (u, i) => fetch(u, i)): Promise<T> {
-  hubAwake(act);   // PS 1.65 Low power mode: no hub call while G Squad sleeps, except a message sent by hand
+  hubAwake(act);   // Master 1.65 Low power mode: no hub call while G Squad sleeps, except a message sent by hand
   const req = await signRequest(who.priv, act, who.member, args);
   const body = JSON.stringify(req);
   const init: RequestInit = { method: "POST", headers: { "Content-Type": "application/json" }, body };

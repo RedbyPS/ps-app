@@ -1,11 +1,11 @@
 import AppKit
 import WebKit
 
-// PS 1.87 release gate (verify): the four productivity features in the Mac's Tab list (web src/core/productivity.ts,
+// Master 1.87 release gate (verify): the four productivity features in the Mac's Tab list (web src/core/productivity.ts,
 // views/TaskViews.tsx, views/SettingsGroups.tsx, core/tablayout.ts plantoday and smartviews). PS_SELFTEST_ONLY=productivity,
 // with PS_SELFTEST_RED=1 (the developer's account) and =0 (a stranger's, the public G Squad rules). FICTIONAL data, the test copy's own
 // state only (no vault, no network). The main page's part (saving a choice with its 1.87 stamp, saving an Edit mode layout) is
-// stood in for here exactly as the real main page answers the overlay (ps.ts productivityOp, layoutOp); the stamp rule itself
+// stood in for here exactly as the real main page answers the overlay (master.ts productivityOp, layoutOp); the stamp rule itself
 // is the web unit tests' job (tests/productivity.test.ts, tests/productivity-v187-verify.test.ts).
 // STATES: fresh (no choice, no layout), untouched 1.86 (no productivity key), On 1.86 (all four true, no stamp), Off 1.86 (all
 // four false). Each: the list's buttons, nothing popping up, Settings > Productivity (four rows, explainer, On or Off, the demo
@@ -92,7 +92,7 @@ extension SelfTest {
         // welcome is the existing setup menu, not one of the four features, so it is kept out of the pop up checks.
         d["welcomeDone"] = iso
         docs[i]["data"] = d
-        // Every account PS 1.80 or later has seen holds its Tab layout record with the Travel mode button's first look
+        // Every account Master 1.80 or later has seen holds its Tab layout record with the Travel mode button's first look
         // written down (views/Travel.tsx TravelFirstLook, core/travel.ts firstLook: "row" for a default layout). A fresh
         // account gets the same on its first load. Without it, the first Edit mode save would show the 1.80 Travel card.
         if name != "fresh" {
@@ -103,7 +103,7 @@ extension SelfTest {
     }
     var served = a.testRaw.count
     var ops: [String] = []
-    /// The main page's answer to what the overlay sent since last time (ps.ts): a productivity choice is saved with the
+    /// The main page's answer to what the overlay sent since last time (master.ts): a productivity choice is saved with the
     /// 1.87 stamp (core/productivity.ts choicePatch) and acknowledged; an Edit mode layout is saved as the record.
     func serveMain() {
       let raws = Array(a.testRaw.suffix(from: min(served, a.testRaw.count)))
@@ -382,7 +382,7 @@ extension SelfTest {
     }
 
     // ---------- WHATSNEW: an update to this build from 1.87, 1.86 and 1.85 ----------
-    // PS 1.88 (ps-version.json listFrom "1.88"): an update from 1.85, 1.86 or 1.87 lists ONLY this build's own approved
+    // Master 1.88 (ps-version.json listFrom "1.88"): an update from 1.85, 1.86 or 1.87 lists ONLY this build's own approved
     // notes, never an older version's lines. Whether those notes are approved yet is read from the web files this test
     // copy runs (the What's new record vite.config.ts bundles: its notes stay empty until the developer approves the words), so the
     // checks hold before and after approval. Approved: the panel shows those lines and nothing older, and Got it records

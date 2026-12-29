@@ -1,16 +1,16 @@
-// Reply from PS (V1.44): the Mac's half. The developer's permission (8 Nov 2026): "I give PS permission to send emails for me",
-// ONLY for replies he types and sends or schedules himself in PS. PS never sends by itself: a job exists only because
+// Reply from Master (V1.44): the Mac's half. The developer's permission (8 Nov 2026): "I give Master permission to send emails for me",
+// ONLY for replies he types and sends or schedules himself in Master. Master never sends by itself: a job exists only because
 // the compose window (ReplyWindow.swift, page /reply-window) handed one over after his click on Send or Schedule.
 //
 //  - Sign ins: Gmail through Google's own consent page in the developer's browser (loopback and PKCE, with the Google Cloud OAuth
 //    client file the developer picks for that account), scopes gmail.send and gmail.metadata (the thread's headers, to answer in
-//    the same thread) plus his name and email. The Instantly API key is typed by the developer into a small PS window. All of it
+//    the same thread) plus his name and email. The Instantly API key is typed by the developer into a small Master window. All of it
 //    lives in this Mac's Keychain only (this device, never synced), is handed to the next build on an update like the
 //    sign in (UpdateHandoff.swift), and is never logged, never shown, never in a page or the vault.
 //  - The queue (MailSendCore.swift Outbox) is in the Keychain too, so a scheduled reply survives a quit, a restart or
 //    an update. A send that may have gone half way is never sent again by itself.
-//  - Asleep: macOS wakes PS late, so a reply due while the Mac slept goes on wake (up to 6 hours late; later than that
-//    it waits for the developer). While a reply is due within 45 minutes and the Mac is plugged in, PS keeps it from idle sleep.
+//  - Asleep: macOS wakes Master late, so a reply due while the Mac slept goes on wake (up to 6 hours late; later than that
+//    it waits for the developer). While a reply is due within 45 minutes and the Mac is plugged in, Master keeps it from idle sleep.
 //  - Each send is logged (time, account, to, subject; never the words) in ~/Library/Logs/PS/ps.log.
 //  - Test copies (PS_SELFTEST) never touch the Keychain, the browser or the network: a fake answers.
 // Keychain and network work never runs on the main thread.
@@ -75,7 +75,7 @@ enum MailKeychain {
     q[kSecValueData as String] = data
     q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly   // a scheduled reply still goes while the screen is locked
     q[kSecAttrSynchronizable as String] = false
-    q[kSecAttrLabel as String] = kind == "secrets" ? "PS reply sign ins (this Mac only)" : "PS replies waiting to send (this Mac only)"
+    q[kSecAttrLabel as String] = kind == "secrets" ? "Master reply sign ins (this Mac only)" : "Master replies waiting to send (this Mac only)"
     return quietly { SecItemAdd(q as CFDictionary, nil) } == errSecSuccess
   }
   static func delete(_ kind: String) { quietly { SecItemDelete(base(kind) as CFDictionary) } }
@@ -120,7 +120,7 @@ final class MailSend {
       box.afterRestart(now: nowMs())
       box.prune(now: nowMs())
       saveBox()
-      psLog("PS reply: ready (gmail accounts \(secrets.gmail.count), instantly key \(secrets.instantly == nil ? 0 : 1), waiting \(box.waiting))")
+      masterLog("Master reply: ready (gmail accounts \(secrets.gmail.count), instantly key \(secrets.instantly == nil ? 0 : 1), waiting \(box.waiting))")
       tick()
     }
     for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
@@ -185,10 +185,10 @@ final class MailSend {
   /// Send (undo true: the 10 second window) or Schedule. False when the job does not check out.
   func queue(_ o: [String: Any], undo: Bool) {
     q.async { [self] in
-      guard let j = OutJob.from(o, undo: undo, now: nowMs()) else { psLog("PS reply: a job from the compose window did not check out, not queued"); return }
-      guard box.add(j) else { psLog("PS reply: not queued (already sent, or too many waiting)"); return }
+      guard let j = OutJob.from(o, undo: undo, now: nowMs()) else { masterLog("Master reply: a job from the compose window did not check out, not queued"); return }
+      guard box.add(j) else { masterLog("Master reply: not queued (already sent, or too many waiting)"); return }
       saveBox()
-      psLog("PS reply: \(undo ? "send in 10 s" : "scheduled for \(MailMime.hhmm(j.sendAt))") \(j.logLine)")
+      masterLog("Master reply: \(undo ? "send in 10 s" : "scheduled for \(MailMime.hhmm(j.sendAt))") \(j.logLine)")
       tick()
     }
   }
@@ -196,14 +196,14 @@ final class MailSend {
   func takeBack(_ id: String, why: String, _ done: @escaping ([String: Any]?) -> Void) {
     q.async { [self] in
       let j = box.takeBack(id, now: nowMs())
-      if j != nil { saveBox(); psLog("PS reply: \(why), not sent \(j!.logLine)") }
+      if j != nil { saveBox(); masterLog("Master reply: \(why), not sent \(j!.logLine)") }
       tick()
       let p = j?.page
       DispatchQueue.main.async { done(p) }
     }
   }
   func cancel(_ id: String) { takeBack(id, why: "cancelled") { _ in } }
-  func sendNow(_ id: String) { q.async { [self] in if box.sendNow(id, now: nowMs()) { saveBox(); psLog("PS reply: send now"); tick() } } }
+  func sendNow(_ id: String) { q.async { [self] in if box.sendNow(id, now: nowMs()) { saveBox(); masterLog("Master reply: send now"); tick() } } }
   func dismiss(_ id: String) { q.async { [self] in box.dismiss(id); saveBox(); publish() } }
 
   // MARK: sending (q)
@@ -214,7 +214,7 @@ final class MailSend {
     var changed = !due.isEmpty
     for j in due where box.markSending(j.id) {
       saveBox()   // saved as "sending" before anything leaves
-      psLog("PS reply: sending \(j.logLine)")
+      masterLog("Master reply: sending \(j.logLine)")
       send(j)
     }
     let before = box.rows.count
@@ -228,7 +228,7 @@ final class MailSend {
   private func send(_ j: OutJob) {
     let finish: (SendResult) -> Void = { [weak self] r in self?.q.async { self?.finished(j, r) } }
     if j.via == "proton" {
-      // Proton (PS 1.65): through Bridge on this Mac. Anything that goes wrong waits for the person (never sent again by itself).
+      // Proton (Master 1.65): through Bridge on this Mac. Anything that goes wrong waits for the person (never sent again by itself).
       ProtonBridge.shared.sendReply(key: String(j.cardId.dropFirst(2)), text: j.text) { code in
         finish(code == nil ? .sent(nil) : .failed("Proton: \(code!)", retry: false))
       }
@@ -247,12 +247,12 @@ final class MailSend {
     case .sent:
       box.markSent(j.id, now: nowMs())
       if j.via != "proton" { problems[j.via == "gmail" ? j.account : "instantly"] = nil }
-      psLog("PS reply: SENT \(j.logLine)")
+      masterLog("Master reply: SENT \(j.logLine)")
       let card = j.cardId
       DispatchQueue.main.async { [weak self] in self?.onSent?(card) }
     case .failed(let why, let retry):
       box.markFailed(j.id, error: why, retry: retry, now: nowMs())
-      psLog("PS reply: not sent (\(retry ? "tries again later" : "waits for you")): \(why.prefix(160)) \(j.logLine)")
+      masterLog("Master reply: not sent (\(retry ? "tries again later" : "waits for you")): \(why.prefix(160)) \(j.logLine)")
     }
     saveBox()
     tick()
@@ -275,8 +275,8 @@ final class MailSend {
     let want = soon && !test && onAC()
     if want && assertion == 0 {
       var id: IOPMAssertionID = 0
-      if IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), "PS sends a scheduled reply" as CFString, &id) == kIOReturnSuccess {
-        assertion = id; psLog("PS reply: keeping the Mac awake for a scheduled reply (plugged in)")
+      if IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), "Master sends a scheduled reply" as CFString, &id) == kIOReturnSuccess {
+        assertion = id; masterLog("Master reply: keeping the Mac awake for a scheduled reply (plugged in)")
       }
     } else if !want && assertion != 0 {
       IOPMAssertionRelease(assertion); assertion = 0
@@ -291,7 +291,7 @@ final class MailSend {
 
   private func accessToken(_ account: String, _ done: @escaping (Result<String, MailTokenError>) -> Void) {
     if let a = access[account], a.until > Date().addingTimeInterval(60) { done(.success(a.token)); return }
-    guard let c = secrets.gmail[account] else { done(.failure(MailTokenError(text: "Connect \(account) for sending first (Settings, Reply from Vogel).", retry: false))); return }
+    guard let c = secrets.gmail[account] else { done(.failure(MailTokenError(text: "Connect \(account) for sending first (Settings, Reply from Master).", retry: false))); return }
     if test { done(.success("test")); return }
     var r = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!)
     r.httpMethod = "POST"; r.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -306,13 +306,13 @@ final class MailSend {
           done(.success(t)); return
         }
         if (j?["error"] as? String) == "invalid_grant" {
-          // Google signed PS out (password change, access removed, a test app's 7 day limit): ask the developer to connect again.
+          // Google signed Master out (password change, access removed, a test app's 7 day limit): ask the developer to connect again.
           self.secrets.gmail[account] = nil; self.saveSecrets()
-          self.problems[account] = "Google signed Vogel out of this account. Connect it again."
+          self.problems[account] = "Google signed Master out of this account. Connect it again."
           self.publish()
-          done(.failure(MailTokenError(text: "Google signed Vogel out of \(account). Connect it again in Settings, Reply from Vogel.", retry: false))); return
+          done(.failure(MailTokenError(text: "Google signed Master out of \(account). Connect it again in Settings, Reply from Master.", retry: false))); return
         }
-        done(.failure(MailTokenError(text: "Google did not give Vogel a sign in (\(st)).", retry: st >= 500 || st == 429)))
+        done(.failure(MailTokenError(text: "Google did not give Master a sign in (\(st)).", retry: st >= 500 || st == 429)))
       }
     }
   }
@@ -327,14 +327,14 @@ final class MailSend {
   func connectGmail(_ account: String) {
     let a = account.lowercased()
     guard MailMime.validEmail(a), !oauthBusy.contains(a) else { return }
-    if test { psLog("PS reply: (test copy) would connect \(a)"); return }
+    if test { masterLog("Master reply: (test copy) would connect \(a)"); return }
     q.async { [self] in
       let have = secrets.clients[a]
       DispatchQueue.main.async { [self] in
         if let c = have, let id = c["id"], let sec = c["secret"] { startOAuth(a, id, sec); return }
         let p = NSOpenPanel()
         p.title = "Google sign in for \(a)"
-        p.message = "Pick the Google Cloud OAuth client file (a .json, Desktop app type) for \(a). Vogel keeps it in this Mac's Keychain."
+        p.message = "Pick the Google Cloud OAuth client file (a .json, Desktop app type) for \(a). Master keeps it in this Mac's Keychain."
         p.allowedContentTypes = [.json]; p.allowsMultipleSelection = false; p.canChooseDirectories = false
         if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
         p.begin { [weak self] r in
@@ -356,10 +356,10 @@ final class MailSend {
     let verifier = MailMime.base64url(Data((0..<32).map { _ in UInt8.random(in: 0...255) }))
     let challenge = MailMime.base64url(Data(SHA256.hash(data: Data(verifier.utf8))))
     let state = MailMime.base64url(Data((0..<16).map { _ in UInt8.random(in: 0...255) }))
-    guard let srv = LoopbackOnce.start(state: state, account: account) else { oauthBusy.remove(account); fail(account, "Vogel could not open its sign in listener."); return }
+    guard let srv = LoopbackOnce.start(state: state, account: account) else { oauthBusy.remove(account); fail(account, "Master could not open its sign in listener."); return }
     let redirect = "http://127.0.0.1:\(srv.port)/cb"
     guard let url = GmailOAuth.authURL(clientId: clientId, redirect: redirect, challenge: challenge, state: state, account: account) else { oauthBusy.remove(account); return }
-    psLog("PS reply: Google sign in opened in the browser for \(account)")
+    masterLog("Master reply: Google sign in opened in the browser for \(account)")
     NSWorkspace.shared.open(url)
     srv.wait { [weak self] code, err in
       guard let self else { return }
@@ -378,36 +378,36 @@ final class MailSend {
             self.fail(account, "You signed in as \(who.email). This email came to \(account): sign in with that account."); return
           }
           let scope = j?["scope"] as? String ?? ""
-          guard scope.contains("gmail.send") else { self.fail(account, "Google did not give Vogel the right to send. Tick it on Google's page."); return }
+          guard scope.contains("gmail.send") else { self.fail(account, "Google did not give Master the right to send. Tick it on Google's page."); return }
           self.secrets.gmail[account] = GmailCred(clientId: clientId, clientSecret: secret, refresh: refresh, name: who.name)
           if let t = j?["access_token"] as? String { self.access[account] = (t, Date().addingTimeInterval(Double(j?["expires_in"] as? Int ?? 3000))) }
           self.problems[account] = nil
           self.saveSecrets()
-          psLog("PS reply: Gmail connected for sending: \(account)")
+          masterLog("Master reply: Gmail connected for sending: \(account)")
           self.publish()
         }
       }
     }
   }
   private func fail(_ account: String, _ why: String) {
-    q.async { [self] in problems[account] = why; psLog("PS reply: connect \(account): \(why.prefix(160))"); publish() }
+    q.async { [self] in problems[account] = why; masterLog("Master reply: connect \(account): \(why.prefix(160))"); publish() }
   }
 
-  /// Instantly: the developer types the key into a small PS window (never into a page).
+  /// Instantly: the developer types the key into a small Master window (never into a page).
   func connectInstantly() {
-    if test { psLog("PS reply: (test copy) would ask for the Instantly key"); return }
+    if test { masterLog("Master reply: (test copy) would ask for the Instantly key"); return }
     InstantlyKeyWindow.shared.ask { [weak self] key in
       guard let self, let key else { return }
       self.q.async {
         self.secrets.instantly = key; self.problems["instantly"] = nil
-        self.saveSecrets(); psLog("PS reply: Instantly key saved"); self.publish()
+        self.saveSecrets(); masterLog("Master reply: Instantly key saved"); self.publish()
       }
     }
   }
   func forget(_ via: String, _ account: String?) {
     q.async { [self] in
-      if via == "instantly" { secrets.instantly = nil; problems["instantly"] = nil; psLog("PS reply: Instantly key removed") }
-      else if let a = account?.lowercased() { secrets.gmail[a] = nil; access[a] = nil; problems[a] = nil; psLog("PS reply: Gmail sign in forgotten for \(a)") }
+      if via == "instantly" { secrets.instantly = nil; problems["instantly"] = nil; masterLog("Master reply: Instantly key removed") }
+      else if let a = account?.lowercased() { secrets.gmail[a] = nil; access[a] = nil; problems[a] = nil; masterLog("Master reply: Gmail sign in forgotten for \(a)") }
       saveSecrets(); publish()
     }
   }
@@ -459,7 +459,7 @@ final class LoopbackOnce {
         let code = qi.first { $0.name == "code" }?.value, st = qi.first { $0.name == "state" }?.value, err = qi.first { $0.name == "error" }?.value
         let good = code != nil && st == state
         let msg = good ? (doneText ?? "Connected for sending: \(account)") : err == "access_denied" ? "Not connected: the sign in was cancelled" : "Not connected"
-        let html = "<!doctype html><meta charset=utf-8><body style=\"font:16px -apple-system,system-ui;padding:40px;color:#1B1A1D\"><h2 style=\"color:#C8366B\">\(msg)</h2><p>You can close this tab and go back to Vogel.</p></body>"
+        let html = "<!doctype html><meta charset=utf-8><body style=\"font:16px -apple-system,system-ui;padding:40px;color:#1B1A1D\"><h2 style=\"color:#C8366B\">\(msg)</h2><p>You can close this tab and go back to Master.</p></body>"
         let resp = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(html.utf8.count)\r\nConnection: close\r\n\r\n" + html
         _ = resp.withCString { write(c, $0, strlen($0)) }
         close(c)
@@ -471,7 +471,7 @@ final class LoopbackOnce {
   }
 }
 
-/// A small PS window where the developer pastes his Instantly API key (a secure field: never shown, never in a page).
+/// A small Master window where the developer pastes his Instantly API key (a secure field: never shown, never in a page).
 /// Esc closes it (EscAlways.swift: a titled, closable window).
 final class InstantlyKeyWindow: NSObject, NSWindowDelegate {
   static let shared = InstantlyKeyWindow()
@@ -486,7 +486,7 @@ final class InstantlyKeyWindow: NSObject, NSWindowDelegate {
       let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 170), styleMask: [.titled, .closable], backing: .buffered, defer: false)
       w.title = "Instantly API key"; w.isReleasedWhenClosed = false; w.delegate = self
       let v = NSView(frame: w.contentView!.bounds)
-      let label = NSTextField(wrappingLabelWithString: "Paste your Instantly API key (Instantly, Settings, Integrations, API keys; it needs the right to send replies). Vogel keeps it in this Mac's Keychain and never shows it again.")
+      let label = NSTextField(wrappingLabelWithString: "Paste your Instantly API key (Instantly, Settings, Integrations, API keys; it needs the right to send replies). Master keeps it in this Mac's Keychain and never shows it again.")
       label.frame = NSRect(x: 20, y: 92, width: 400, height: 58)
       let f = NSSecureTextField(frame: NSRect(x: 20, y: 58, width: 400, height: 24))
       f.placeholderString = "API key"

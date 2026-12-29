@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-bits.test.ts
-// PS Fitness V1.59 (the developer): the "Abs cable crunch" exercise (found by "abs", "cable", "crunch", with its own kneeling
+// Master Fitness V1.59 (the developer): the "Abs cable crunch" exercise (found by "abs", "cable", "crunch", with its own kneeling
 // picture) and a comment on a done set (saved with the set, merged by the newer copy, sealed with the workout, shown
 // in the gym and in History). FICTIONAL data.
 import assert from "node:assert/strict";

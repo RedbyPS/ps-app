@@ -12,6 +12,7 @@
 // thread id, and a minute later from the feed with it. Keyed by thread, the card changed id in between, so
 // the phone took the first notification away and posted a second one for the same email. Dismissed and
 // reminded stay keyed by thread (one card per thread) and are also honoured under the email id.
+import { plainText } from "./plaintext.ts";
 import type { LeadCardState } from "./model";
 import { firstSentences } from "./mail.ts";
 import { QUIET_DAYS, englishAuto, leadKind, rulesKind, type KindLookup, type MailKind, type MailKindBy, type MailKindState } from "./mailkind.ts";
@@ -23,13 +24,13 @@ export interface IRep {
 export interface LeadCard { id: string; key: string; email: string; rev: string; title: string; sub: string; body: string; url: string; at: string; fresh: boolean;
   /** For the Tab list's email panel (core/overlaymail.ts): the first name, the company domain and the subject on their own. */
   name?: string; company?: string; subject?: string;
-  /** PS 1.89 human or automated (core/mailkind.ts): who wrote it and who decided; check: the Mac's check is still to come;
+  /** Master 1.89 human or automated (core/mailkind.ts): who wrote it and who decided; check: the Mac's check is still to come;
    *  from and opening: what that check reads (the sender and the opening already in the vault); rules: the rules' own answer. */
   kind?: MailKind; kindBy?: MailKindBy; kindAt?: number; check?: boolean; from?: string; opening?: string; rules?: MailKind;
   /** Review Astra H6: both identities as the feed gave them, for the client test before any cloud check (core/mailkindscan.ts):
    *  the actual sender and the campaign's lead. Empty when the feed had none: an unknown identity keeps the email on the Mac. */
   sender?: string; lead?: string }
-/** PS 1.89: whose list to make. mk and on: settings.mailKind and the switch (core/mailkind.ts); want: the people (as always)
+/** Master 1.89: whose list to make. mk and on: settings.mailKind and the switch (core/mailkind.ts); want: the people (as always)
  *  or the quieter list; local: the Mac's own answers of this run. */
 export interface LeadOpts { mk?: MailKindState; on?: boolean; want?: MailKind; local?: KindLookup }
 /** The options from the settings, for every reader: `leadCards(feed, st.leadCards, now, max, kindOpts(st))`. */
@@ -41,7 +42,7 @@ export const LEAD_REMIND = { start: 15, step: 5, min: 5, max: 240 } as const;
 const UNIBOX = "https://app.instantly.ai/app/unibox";
 const FREE = /^(gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|icloud|me|mac|aol|proton|protonmail|pm|gmx|mail|yandex|zoho)\./i;
 
-// Auto replies: the patterns live in core/mailkind.ts now (PS 1.89), with the other rules.
+// Auto replies: the patterns live in core/mailkind.ts now (Master 1.89), with the other rules.
 /** An auto reply, not a person: out of office, automated acknowledgements, bounces, ticket systems. */
 export function isAutoReply(r: IRep): boolean { return englishAuto(r); }
 
@@ -88,7 +89,7 @@ function companyOf(r: IRep) {
 export function leadCards(feed: { replies?: IRep[]; sent?: IRep[] } | null | undefined, st: LeadCardState | undefined, now = Date.now(), max = 20, o: LeadOpts = {}): LeadCard[] {
   if (!feed || !st?.since) return [];
   const hand = new Set((feed.sent || []).map((s) => s.threadId).filter((t): t is string => !!t));
-  // PS 1.89 (core/mailkind.ts): people as always; the quieter list holds what a machine sent, for a week.
+  // Master 1.89 (core/mailkind.ts): people as always; the quieter list holds what a machine sent, for a week.
   const want = o.want ?? "human", on = o.on !== false;
   const oldest = want === "auto" ? new Date(now - QUIET_DAYS * 864e5).toISOString() : "";
   const kinds = new Map<IRep, ReturnType<typeof leadKind>>();
@@ -123,7 +124,7 @@ export function leadCards(feed: { replies?: IRep[]; sent?: IRep[] } | null | und
         // and the feed's can differ for the same email. Only a remind coming due makes a new one.
         id: `n:${e || k}`.slice(0, 40), key: k, email: e, rev: m ? m.at : "", title: `${nameOf(r)} replied in Instantly`,
         sub: [companyOf(r), (r.subject || "").trim()].filter(Boolean).join(" · ").slice(0, 200),
-        body: firstSentences(r.opening || "", 4).slice(0, 600),
+        body: firstSentences(plainText(r.opening), 4).slice(0, 600),
         url: r.url && /^https:\/\/app\.instantly\.ai\//.test(r.url) ? r.url : UNIBOX, at: r.at!,
         fresh: now - shownAt < 180_000,
         name: nameOf(r), company: companyOf(r), subject: (r.subject || "").trim().slice(0, 200),
@@ -150,7 +151,7 @@ export function feedFloor(feed: { replies?: IRep[] } | null | undefined): string
 }
 
 /** Dismiss, or Remind me in N minutes, on one card. Returns the new state, or null when nothing changes.
- *  keepFrom: the oldest reply in the feed (feedFloor). PS 1.90 (the developer: a dismissed Instantly reply kept coming back): a Dismiss
+ *  keepFrom: the oldest reply in the feed (feedFloor). Master 1.90 (the developer: a dismissed Instantly reply kept coming back): a Dismiss
  *  mark is only dropped once it is over 30 days old AND older than every reply the feed still carries (a day's margin). It
  *  used to be dropped after 30 days by the reply's time alone, while the feed still held that reply: each Dismiss of any card
  *  then brought back every dismissed card over 30 days old. Without keepFrom no Dismiss mark is dropped. Size: over SEEN_MAX
@@ -170,7 +171,7 @@ export function leadAnswer(st: LeadCardState, cards: LeadCard[], id: string, act
   const seen = Object.fromEntries(marks.filter(([k]) => !drop.has(k)));
   const remind = Object.fromEntries(Object.entries(st.remind || {}).filter(([, v]) => Date.parse(v.at) > now - 864e5));
   // Under the thread and under the email too: the webhook's and the feed's reply time can differ for the same email.
-  // PS 1.89: a quiet (automated) email is cleared under its own id only, so it never takes a person's reply in the thread with it.
+  // Master 1.89: a quiet (automated) email is cleared under its own id only, so it never takes a person's reply in the thread with it.
   const quiet = (c as { kind?: MailKind }).kind === "auto" && !!c.email;
   const keys = quiet ? [c.email] : [c.key, ...(c.email && c.email !== c.key ? [c.email] : [])];
   if (action === "dismiss") for (const k of keys) { seen[k] = c.at; delete remind[k]; }

@@ -1,14 +1,15 @@
-// Reply to a client email from inside PS (the developer, 8 Nov 2026: "when I click Reply I want the email to come up with an
+// Reply to a client email from inside Master (the developer, 8 Nov 2026: "when I click Reply I want the email to come up with an
 // animation in the middle of my screen, type a reply, a full email screen with my email signature that I can save.
 // Save different responses... and schedule send: in 3 minutes, 5 minutes, and scroll the mouse wheel on the time").
-// The developer's permission (8 Nov 2026): "I give PS permission to send emails for me", ONLY for replies HE types and sends or
-// schedules himself. PS never sends by itself: no auto replies, nothing written for him and sent. The send is always
+// The developer's permission (8 Nov 2026): "I give Master permission to send emails for me", ONLY for replies HE types and sends or
+// schedules himself. Master never sends by itself: no auto replies, nothing written for him and sent. The send is always
 // his click on Send, or the time he picked for a scheduled send.
 //
 // This file is pure (no DOM, no network): what the compose screen fills in, the saved responses and signatures kept
-// in settings.mailReply (encrypted with the rest of the settings, so the website, PS and the phone share them), the
+// in settings.mailReply (encrypted with the rest of the settings, so the website, Master and the phone share them), the
 // schedule times, and the job handed to the Mac (ps-mac MailSend.swift sends it from the right account in the same
 // thread; the tokens and the Instantly key live only in the Mac's Keychain, never here or in the vault).
+import { plainText } from "./plaintext.ts";
 import type { ClientRec, Reply } from "./model";
 import { cleanReplyFrom, FREE_DOMAINS, domainOf, firstName, parseMatchEntry, replierName } from "./mail.ts";
 import { protonProblemWords } from "./protonmail.ts";
@@ -157,7 +158,7 @@ export function ctxFromGmail(cardId: string, r: Reply, c: ClientRec | undefined)
   return {
     cardId, via: "gmail", account: r.account.toLowerCase(), replyFrom: cleanReplyFrom(r.replyFrom, r.account), to: r.from.trim(), toName: r.fromName ? oneLine(r.fromName, 120) : null,
     first: firstName(first) || first, name: full, company, subject: r.subject || "", threadId: r.threadId, emailId: null, clientIds: r.clientId ? [r.clientId] : [],
-    quote: { at: r.date, who: r.fromName ? `${oneLine(r.fromName, 120)} <${r.from}>` : r.from, text: r.opening || r.snippet || "" },
+    quote: { at: r.date, who: r.fromName ? `${oneLine(r.fromName, 120)} <${r.from}>` : r.from, text: plainText(r.opening || r.snippet) },
   };
 }
 
@@ -170,11 +171,11 @@ export function ctxFromLead(cardId: string, r: { id?: string; threadId?: string 
   return {
     cardId, via: "instantly", account: r.account.toLowerCase(), to, toName: n || null, first, name: n || first, company: domainCompany(to),
     subject: r.subject || "", threadId: r.threadId || null, emailId: r.id, clientIds: [],
-    quote: { at: r.at || "", who: n ? `${n} <${to}>` : to, text: r.opening || "" },
+    quote: { at: r.at || "", who: n ? `${n} <${to}>` : to, text: plainText(r.opening) },
   };
 }
 
-/** A Proton email (PS 1.65, core/protonmail.ts): the same reply panel as Gmail and Instantly. The Mac finds who it goes to, the
+/** A Proton email (Master 1.65, core/protonmail.ts): the same reply panel as Gmail and Instantly. The Mac finds who it goes to, the
  *  subject and the thread from its own copy of the email, so nothing here decides that; the panel only shows them.
  *  Null when the address of the linked Proton account is not known. */
 export function ctxFromProton(cardId: string, r: { from: string; fromName: string | null; subject: string; snippet: string; date: string }, account: string, c?: ClientRec): ReplyCtx | null {
@@ -185,7 +186,7 @@ export function ctxFromProton(cardId: string, r: { from: string; fromName: strin
   return {
     cardId, via: "proton", account: account.toLowerCase(), to: r.from.trim(), toName: r.fromName ? oneLine(r.fromName, 120) : null,
     first: firstName(first) || first, name: full, company, subject: r.subject || "", threadId: null, emailId: null, clientIds: [],
-    quote: { at: r.date, who: r.fromName ? `${oneLine(r.fromName, 120)} <${r.from}>` : r.from, text: r.snippet || "" },
+    quote: { at: r.date, who: r.fromName ? `${oneLine(r.fromName, 120)} <${r.from}>` : r.from, text: plainText(r.snippet) },
   };
 }
 
@@ -328,7 +329,7 @@ export function responsesFor(list: SavedResponse[], clientIds: string[], names: 
 }
 
 // ---------- send behaviour ----------
-/** What the Mac says about sending (ps.ts MailSendStatus, the same shape, kept here so this file needs no page code).
+/** What the Mac says about sending (master.ts MailSendStatus, the same shape, kept here so this file needs no page code).
  *  proton: since 1.65, the Bridge link on this Mac (a code for any problem, never a password). */
 export interface SendStatusIn {
   gmail: { account: string; connected: boolean; problem?: string }[];
@@ -359,8 +360,8 @@ export function sendSetupHint(via: Via, ready: boolean, statusKnown: boolean, pr
   if (ready || !statusKnown || problem) return "";
   if (via === "proton") return "Proton Mail is not linked on this Mac yet. Link it in Settings, Client emails, then Send works from here.";
   return via === "gmail"
-    ? "Sending is not set up for this Gmail account yet. Click Connect Gmail for sending once: Google's own sign in opens in your browser and Vogel keeps it in this Mac's Keychain. After that, Send works from here."
-    : "Sending through Instantly is not set up yet. Click Add Instantly key once and paste your Instantly API key: Vogel keeps it in this Mac's Keychain. After that, Send works from here.";
+    ? "Sending is not set up for this Gmail account yet. Click Connect Gmail for sending once: Google's own sign in opens in your browser and Master keeps it in this Mac's Keychain. After that, Send works from here."
+    : "Sending through Instantly is not set up yet. Click Add Instantly key once and paste your Instantly API key: Master keeps it in this Mac's Keychain. After that, Send works from here.";
 }
 
 export const SEND_RANGE = { min: 1, max: 240, defMin: 2, defMax: 15 } as const;
@@ -391,7 +392,7 @@ export function stepRange(m: SendMode, end: "min" | "max", dir: number): SendMod
 
 // ---------- schedule ----------
 const pad = (n: number) => String(n).padStart(2, "0");
-/** "04:17" on this Mac's clock (24 hour, as the rest of PS). */
+/** "04:17" on this Mac's clock (24 hour, as the rest of Master). */
 export const hhmm = (ms: number) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 export const clampMins = (m: number) => Math.max(SCHED.min, Math.min(SCHED.max, Math.round(m)));
 /** One wheel notch on the time: a minute (Shift: 5 minutes, snapping to a multiple of 5). */
@@ -436,9 +437,9 @@ export function makeJob(ctx: ReplyCtx, d: { message: string; sig: string; quote:
   const to = (d.to ?? ctx.to).trim();
   if (!validEmail(to)) throw new Error("The To address does not look like an email address.");
   if (!tidy(d.message)) throw new Error("Type a reply first.");
-  if (!validEmail(ctx.account)) throw new Error("Vogel does not know which account this email came to.");
-  if (ctx.via === "instantly" && !ctx.emailId) throw new Error("Vogel does not know which Instantly email this answers.");
-  if (ctx.via === "gmail" && !ctx.threadId) throw new Error("Vogel does not know which Gmail thread this is in.");
+  if (!validEmail(ctx.account)) throw new Error("Master does not know which account this email came to.");
+  if (ctx.via === "instantly" && !ctx.emailId) throw new Error("Master does not know which Instantly email this answers.");
+  if (ctx.via === "gmail" && !ctx.threadId) throw new Error("Master does not know which Gmail thread this is in.");
   const { text, html } = buildBodies(d.message, d.sig, d.quote ? ctx.quote : null);
   return {
     id, cardId: ctx.cardId, via: ctx.via, account: ctx.account, ...(ctx.via === "gmail" && cleanReplyFrom(ctx.replyFrom, ctx.account) ? { replyFrom: cleanReplyFrom(ctx.replyFrom, ctx.account) } : {}), to, toName: to === ctx.to ? ctx.toName : null,

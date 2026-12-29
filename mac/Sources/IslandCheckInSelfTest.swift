@@ -3,7 +3,7 @@ import SwiftUI
 import ImageIO
 import UniformTypeIdentifiers
 
-// PS 1.87 self test of the check-ins out of the island (island area, called at the end of Island.selfTest). Two parts:
+// Master 1.87 self test of the check-ins out of the island (island area, called at the end of Island.selfTest). Two parts:
 //  1. The frames: every frame of the morph is a pure function of t (IslandCheckInCore), so this draws the very frames the
 //     animation shows, at 60 a second, over a fictional desktop (gradient, menu bar, a window with lines of text) on a fictional
 //     1512x982 screen: out of a notch island, out of a floating pill, and the bedtime card out of the stand-in pill. Each frame is
@@ -45,7 +45,7 @@ struct TestDesk: View {
       }.frame(width: 700, alignment: .leading).offset(x: 406, y: 220)
       Color(white: 0.96).frame(width: W, height: place.menuBar)
       HStack {
-        Text("PS   File   Edit   View   Window   Help").font(.system(size: 13, weight: .medium)).foregroundColor(.black.opacity(0.85))
+        Text("Master   File   Edit   View   Window   Help").font(.system(size: 13, weight: .medium)).foregroundColor(.black.opacity(0.85))
         Spacer()
         Text("Wed 9 Dec  22:41").font(.system(size: 12.5, weight: .medium)).foregroundColor(.black.opacity(0.85))
       }.padding(.horizontal, 18).frame(width: W, height: place.menuBar)
@@ -382,7 +382,7 @@ extension IslandCheckIn {
         }
       }
     }
-    // d. PS 1.88 (review finding 3): the card belongs to one unlock of one owner
+    // d. Master 1.88 (review finding 3): the card belongs to one unlock of one owner
     func sessionPart() {
       let bc = BedCheck.shared
       let key3 = "2026-12-11T22:30:00.000Z", key4 = "2026-12-12T22:30:00.000Z"
@@ -416,7 +416,7 @@ extension IslandCheckIn {
     func bedPart() {
       guard Features.on(DayCore.feature) else { info.append("bed-live=skipped-day-countdown-feature-off"); finishAll(); return }
       let bc = BedCheck.shared
-      bc.testHold = true   // PS 1.88: the test plays the page; the test copy's page's own resend each minute waits
+      bc.testHold = true   // Master 1.88: the test plays the page; the test copy's page's own resend each minute waits
       let key1 = "2026-12-09T22:30:00.000Z", key2 = "2026-12-10T22:30:00.000Z"
       func cardDict(_ k: String) -> [String: Any] { ["key": k, "title": "You've been going to bed late", "line": "42 minutes past your bedtime on average, the last 4 nights",
                                                      "know": "I know what I'm doing", "bed": "I will go to bed right now", "type": "Type yes to carry on", "hint": "yes"] }

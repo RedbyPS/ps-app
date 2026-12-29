@@ -24,7 +24,7 @@ export function startDnd(post: Post, device: "mac" | "phone") {
     if (s.status !== "unlocked" || s.role !== "owner") return;
     const d = settingsData(s).dnd;
     const now = Date.now();
-    // PS 1.80: the island's moon choice rides along to the Mac (core/dndisland.ts, ps-mac IslandDndMoon.swift).
+    // Master 1.80: the island's moon choice rides along to the Mac (core/dndisland.ts, ps-mac IslandDndMoon.swift).
     const state = device === "mac" ? { ...dndNative(d, now, device), moon: dndMoonNative(settingsData(s).dndIsland) } : dndNative(d, now, device);
     clearTimeout(endTimer);
     const end = dndEndsAt(d, now);
@@ -47,6 +47,6 @@ export function startDnd(post: Post, device: "mac" | "phone") {
   };
   let t = 0;
   vaultStore.subscribe(() => { clearTimeout(t); t = window.setTimeout(() => sync(), 150); });
-  lpInterval("checks", () => sync(true), 60_000);   // PS 1.65: asleep in Low power mode, one catch up on wake (core/lowpower.ts)
+  lpInterval("checks", () => sync(true), 60_000);   // Master 1.65: asleep in Low power mode, one catch up on wake (core/lowpower.ts)
   sync();
 }

@@ -1,4 +1,4 @@
-// PS 1.80 the Do Not Disturb moon (the developer, 1 Dec 2026: "so you KNOW you're in DND").
+// Master 1.80 the Do Not Disturb moon (the developer, 1 Dec 2026: "so you KNOW you're in DND").
 // 1. The Tab list: a purple moon that floats at the top right, just left of Screen time, while Do Not Disturb is on.
 //    A click opens the Do Not Disturb settings (views/DndSettings.tsx). It comes in and goes out with a soft sound.
 // 2. The Dynamic Island (ps-mac IslandDndMoon.swift): the same moon at the island's far left, before the task, on by default

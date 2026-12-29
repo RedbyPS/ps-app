@@ -1,7 +1,7 @@
 #!/bin/bash
 # Unit tests for the Dynamic Orb's island side (Sources/OrbitIslandCore.swift): the prototype's springs, where the orb docks, the
 # bubble beside the island, the orb going in, the ways out, the settings bloom, the colours, the layouts and the sounds.
-# Pure values only: no window opens, no sound plays, PS is never started.
+# Pure values only: no window opens, no sound plays, Master is never started.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

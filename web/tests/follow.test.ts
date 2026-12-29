@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/follow.test.ts
-// PS 1.71 (three releases never blended): a developer's own copy of every new version (core tools/follow.mjs), and
+// Master 1.71 (three releases never blended): a developer's own copy of every new version (core tools/follow.mjs), and
 // the build tool's stop for an own build without a channel of its own (core tools/assemble.mjs channelProblem). The
 // pure parts, then `check` and a dry run on FICTIONAL repos in a temp folder. Nothing goes online, nothing is built,
 // signed or installed, launchctl is never called.
@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 
 Object.assign(process.env, { GIT_AUTHOR_NAME: "Test", GIT_AUTHOR_EMAIL: "test@example.invalid", GIT_COMMITTER_NAME: "Test",
   GIT_COMMITTER_EMAIL: "test@example.invalid", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" });
-const tmp = mkdtempSync(join(tmpdir(), "ps-follow-test-"));
+const tmp = mkdtempSync(join(tmpdir(), "master-follow-test-"));
 const HOME = join(tmp, "home"), STATE = join(tmp, "state");
 Object.assign(process.env, { PS_FOLLOW_HOME: HOME, PS_FOLLOW_STATE: STATE, PS_FOLLOW_LOG: join(tmp, "follow.log") });
 const privateCore = join(import.meta.dirname, "../core-root");

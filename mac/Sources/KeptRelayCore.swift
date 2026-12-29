@@ -1,10 +1,10 @@
 import Foundation
 
 // 1.93 Grace (recovery-1.93-design.md section 4, the Kept versions screen): the Tab list asks the main page, which holds
-// the vault, for the screen's rows, and the main page answers. PS only passes the text on, like the Clients relay
+// the vault, for the screen's rows, and the main page answers. Master only passes the text on, like the Clients relay
 // (crm:request and crm:reply in main.swift): Tab list to main page, main page to Tab list, only while the vault is
 // unlocked, never in a test copy, at most 64 KB each. The pages send projections only (titles, reasons, dates), never
-// keys or sealed text; PS does not read or keep what passes. Nothing here looks at 1Password or Signal.
+// keys or sealed text; Master does not read or keep what passes. Nothing here looks at 1Password or Signal.
 enum KeptRelayCore {
   static let maxBytes = 64 * 1024
   enum Route: Equatable { case toMain, toOverlay }

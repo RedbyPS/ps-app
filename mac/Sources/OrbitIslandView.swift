@@ -646,7 +646,7 @@ struct OrbitSlider: View {
   var range: ClosedRange<Double>
   var track: Track
   var label: String
-  /// The knob is held (it grows a little). Kept by the panel's model: PS is built without SwiftUI's macros, so no @State.
+  /// The knob is held (it grows a little). Kept by the panel's model: Master is built without SwiftUI's macros, so no @State.
   var held = false
   var hold: (Bool) -> Void = { _ in }
   var set: (Double) -> Void

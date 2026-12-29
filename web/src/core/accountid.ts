@@ -1,7 +1,7 @@
-// Which account a sign in means (V1.49, the developer 12 Nov 2026: "eliminate the full name and username part of the PS app
+// Which account a sign in means (V1.49, the developer 12 Nov 2026: "eliminate the full name and username part of the Master app
 // setup process ... all it needs is the passphrase really").
 //
-// Accounts made in PS on a Supabase project of the person's own from V1.49 on have no username. Inside the app
+// Accounts made in Master on a Supabase project of the person's own from V1.49 on have no username. Inside the app
 // they are carried by a fixed handle, "ps-project:<project ref>", wherever a username used to go (the last
 // username on this device, Remember me in the Keychain, the unlocked state). The handle is never shown and never
 // typed. Only that exact handle, and only on that same linked project, turns into the project derivation

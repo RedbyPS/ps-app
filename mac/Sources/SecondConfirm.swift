@@ -3,11 +3,11 @@ import AppKit
 // Second Computer's questions ("Let your primary Mac run jobs here?", Pair, Trust, Unpair) in a small
 // panel of their own (the developer, 1 Nov 2026: on the M1, picking "This is my second Mac" froze everything).
 // They used to be an NSAlert run with runModal: an app modal alert sits at the modal panel level, BELOW
-// the Tab list (status bar level), so it opened hidden under the list while every PS window refused
-// clicks until it was answered. This panel never runs a modal loop (PS keeps working while it is up),
+// the Tab list (status bar level), so it opened hidden under the list while every Master window refused
+// clicks until it was answered. This panel never runs a modal loop (Master keeps working while it is up),
 // floats above the Tab list, and the Tab list is put away before it shows (`beforeShow`). One question
 // at a time; another waits its turn. Return answers yes, Esc no. A test copy's panel is invisible,
-// click-through and far off screen, and never activates PS.
+// click-through and far off screen, and never activates Master.
 final class SecondConfirmPanel: NSPanel {
   var onKey: ((Bool) -> Void)?
   override var canBecomeKey: Bool { true }
@@ -24,7 +24,7 @@ final class SecondConfirmPanel: NSPanel {
   }
 }
 
-/// The first click on Allow or Cancel counts even while PS is not the active app.
+/// The first click on Allow or Cancel counts even while Master is not the active app.
 final class SecondConfirmButton: NSButton {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
@@ -35,7 +35,7 @@ final class SecondConfirm {
   static let level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 2)
   /// Runs before a question shows: main.swift puts the Tab list away.
   var beforeShow: () -> Void = {}
-  /// A test copy or a unit test: invisible, click-through, off screen, never activates PS.
+  /// A test copy or a unit test: invisible, click-through, off screen, never activates Master.
   var test = ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil
 
   private struct Ask { let title: String; let text: String; let ok: String; let done: (Bool) -> Void }

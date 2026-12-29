@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/reset-overlap.test.ts
-// PS 1.74 check: two Resets at once (the auto reset at your reset time and a click, the Tab list's sunset button and the main
+// Master 1.74 check: two Resets at once (the auto reset at your reset time and a click, the Tab list's sunset button and the main
 // window's Reset, two quick clicks). Since 1.74 each Reset skips a task that changed after it read the list, so the two runs
 // split the tasks between them, and the Undo you get (the one that finished last) put back only its own share: the rest stayed
 // reset. Before 1.74 both runs wrote every task and either Undo put the whole list back. Now a Reset asked for while one runs

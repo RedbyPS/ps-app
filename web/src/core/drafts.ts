@@ -154,7 +154,7 @@ export async function runDraft(op: DraftOp): Promise<void> {
 
 // ---------- where a draft goes, and in which unlock it is tried again ----------
 let relay: ((op: DraftOp, sid: string | null) => Promise<unknown>) | null = null, relaySid: () => string | null = () => null;
-/** Tab list only (ps.ts startPsOverlay): drafts go to the main page through the kept relay, named by the account they were
+/** Tab list only (master.ts startMasterOverlay): drafts go to the main page through the kept relay, named by the account they were
  *  typed in (the account the list mirrors; a covered or locked vault mirrors none, and the draft waits). */
 export function setDraftRelay(send: ((op: DraftOp, sid: string | null) => Promise<unknown>) | null, sid: () => string | null) { relay = send; relaySid = sid; }
 /** The account a draft belongs to: this page's, or on the Tab list the main page's account it mirrors. */

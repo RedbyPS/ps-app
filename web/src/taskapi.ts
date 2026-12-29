@@ -1,12 +1,12 @@
 // The Task API, the part that runs (rules: core/taskapi.ts; the Mac's listener: ps-mac TaskApi.swift; Settings:
 // views/TaskApi.tsx; the instructions for an AI: core/taskapidoc.ts).
 //
-// Main page only (the one that holds the vault keys). PS on the Mac sends each checked request as
+// Main page only (the one that holds the vault keys). Master on the Mac sends each checked request as
 // {type:"api:req", id, method, path, query, body, scopes}; this answers {type:"api:res", id, status, body}.
 // Requests run one at a time, in the order they came, so two quick writes never start from the same old copy.
-// The Tab list's Settings shows the key only when asked: PS sends {type:"api:key"} to that page alone (apiOverlayMessage).
+// The Tab list's Settings shows the key only when asked: Master sends {type:"api:key"} to that page alone (apiOverlayMessage).
 import { useSyncExternalStore } from "react";
-import { psPost } from "./ps";
+import { masterPost } from "./master";
 import { pokeCardsAfterSave, vaultStore } from "./core/vault";
 import { remindRec, settingsData, todos } from "./core/select";
 import { addTodo, deleteTodo, saveRemind, saveSettings, setTodoDone, updateTodo } from "./core/actions";
@@ -29,11 +29,11 @@ const store: ApiStore = {
   settings: () => settingsData(vaultStore.get()),
   remind: () => remindRec(vaultStore.get()),
   today: () => todayISO(),
-  land: () => landDayNow(vaultStore.get()),   // Clients (PS 1.73): the day client tasks land on, as the Tab list and the island use it
+  land: () => landDayNow(vaultStore.get()),   // Clients (Master 1.73): the day client tasks land on, as the Tab list and the island use it
   now: () => Date.now(),
   deviceTz: () => DEVICE_TZ,
   red: () => isRedAccount(vaultStore.get()),
-  version: () => __PS_VERSION__.name,
+  version: () => __MASTER_VERSION__.name,
   add: (t) => addTodo(t),
   update: (id, patch) => updateTodo(id, patch),
   setDone: (id, done) => setTodoDone(id, done),
@@ -46,17 +46,17 @@ const store: ApiStore = {
   setFocus: (ids) => setFocus(ids),
 };
 
-/** PS 1.91: the same store for the Claude widget connector (src/widgetconn.ts), which binds its writes to one account. */
+/** Master 1.91: the same store for the Claude widget connector (src/widgetconn.ts), which binds its writes to one account. */
 export const taskApiStore = store;
 
-/** PUT /v1/focus (PS 1.74): these tasks, in order, are the ones being worked on, as clicks on them in the Tab list would make
+/** PUT /v1/focus (Master 1.74): these tasks, in order, are the ones being worked on, as clicks on them in the Tab list would make
  *  them (the island shows the first, core/timesave.ts clocks start for new ones and stop for the ones taken off). core/taskapi.ts
  *  always keeps the working tasks outside the AI's reach in `ids`, so their clocks are never touched (no clockStopAll). */
 async function setFocus(ids: string[]): Promise<void> {
   const was = workingIdsOf(settingsData(vaultStore.get()));
   if (was.length === ids.length && was.every((x, i) => x === ids[i])) return;   // already so: nothing to save
   for (const x of was) if (!ids.includes(x)) void clockStop(x);
-  for (const x of ids) if (!was.includes(x)) void clockStart(x, undefined, undefined, undefined, "a");   // PS 1.91: the Task API started it
+  for (const x of ids) if (!was.includes(x)) void clockStart(x, undefined, undefined, undefined, "a");   // Master 1.91: the Task API started it
   await saveSettings({ workingIds: ids, workingOn: ids[0] ?? null });
 }
 
@@ -72,10 +72,10 @@ export function apiMessage(m: { type?: string; [k: string]: unknown }): boolean 
   const req = { method: String(m.method || ""), path: String(m.path || "").slice(0, 400), query, body: m.body };
   const run = async () => {
     const res = await handleApi(req, m.scopes, store);
-    psPost({ type: "api:res", id, status: res.status, body: res.body });
+    masterPost({ type: "api:res", id, status: res.status, body: res.body });
   };
   const p = lane.then(run, run);
-  lane = p.catch(() => psPost({ type: "api:res", id, status: 500, body: { error: { code: "internal", message: "PS could not answer." } } }));
+  lane = p.catch(() => masterPost({ type: "api:res", id, status: 500, body: { error: { code: "internal", message: "Master could not answer." } } }));
   return true;
 }
 
@@ -97,13 +97,13 @@ export function hideApiKey() { clearTimeout(hideT); shown = null; subs.forEach((
 export const useShownApiKey = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => shown);
 
 /** Copy for AI, the one place that does it (Settings, AI task API and the "new in this version" pop-up both call this):
- *  asks PS on the Mac to put the instructions for an AI on the clipboard with the key filled in. The page never has the key.
- *  `api` is psSettings.taskApi as PS last sent it. */
+ *  asks Master on the Mac to put the instructions for an AI on the clipboard with the key filled in. The page never has the key.
+ *  `api` is psSettings.taskApi as Master last sent it. */
 export function copyAiGuide(api: { scopes?: Record<string, boolean>; port?: number }) {
-  psPost({ type: "api:copyGuide", text: aiGuide({ scopes: cleanScopes(api.scopes), port: api.port || API_PORT, today: todayISO() }) });
+  masterPost({ type: "api:copyGuide", text: aiGuide({ scopes: cleanScopes(api.scopes), port: api.port || API_PORT, today: todayISO() }) });
 }
 /** Connect your AI (V1.58, views/AiMessage.tsx): the short rule that has an AI message the island at the end of every task.
- *  The same way as Copy for AI: PS on the Mac fills the key in as it copies. */
+ *  The same way as Copy for AI: Master on the Mac fills the key in as it copies. */
 export function copyAiConnect(api: { port?: number }) {
-  psPost({ type: "api:copyGuide", text: aiConnect({ port: api.port || API_PORT }) });
+  masterPost({ type: "api:copyGuide", text: aiConnect({ port: api.port || API_PORT }) });
 }

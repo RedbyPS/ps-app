@@ -1,8 +1,8 @@
 // Run: node --experimental-strip-types tests/gsquad-auto.test.ts
 // V1.49 one squad, everyone in. The developer, 11 Nov 2026: "I want to make it there's automatically one squad already and
-// we're all automatically in it." These tests run the very code PS runs (core/squadauto.ts, squad/autoflows.ts)
+// we're all automatically in it." These tests run the very code Master runs (core/squadauto.ts, squad/autoflows.ts)
 // against an in-memory hub that follows the rules of supabase/hub/migrations/auto_001_one_squad.sql: it checks every
-// signature, gives a member id at once, lets only the first PS make the key, lists people waiting for it, and takes
+// signature, gives a member id at once, lets only the first Master make the key, lists people waiting for it, and takes
 // a key drop only for someone still waiting. No network. Names are fictional.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -146,7 +146,7 @@ ok("plain words for each refusal", () => {
 });
 
 // ---------- the whole way in, against the in-memory hub ----------
-ok("the first PS in makes the key; its card goes up; the name opens as The G Squad", async () => {
+ok("the first Master in makes the key; its card goes up; the name opens as The G Squad", async () => {
   const h = memHub();
   const p = await join(h, "Alex");
   assert.equal(p.squadId, h.sq.id);
@@ -159,7 +159,7 @@ ok("the first PS in makes the key; its card goes up; the name opens as The G Squ
   assert.equal((await openCard(out.rec, row.id, row.card_ct, row.card_gen))?.n, "Alex");
   assert.deepEqual(h.acts, ["auto_join", "auto_key", "auto_start", "card"]);
 });
-ok("the next PS waits, a member's PS hands it the key, then it is in with the same key; no approval anywhere", async () => {
+ok("the next Master waits, a member's Master hands it the key, then it is in with the same key; no approval anywhere", async () => {
   const h = memHub();
   const a = await autoCheck(await join(h, "Alex"), h.fetcher);
   assert.equal(a.state, "in");
@@ -187,7 +187,7 @@ ok("a key drop opens only for the person it was sealed to (the hub cannot hand i
   await assert.rejects(S.openKeyDrop(sam.box.priv, d.drops[0].sealed, S.sqAad.drop(a.rec.squadId, kit.memberId!, d.gen)), "moved onto another member: refused");
   assert.equal(await S.openKeyDrop(sam.box.priv, d.drops[0].sealed, S.sqAad.drop(a.rec.squadId, sam.memberId!, d.gen)), a.rec.keys[0].k);
 });
-ok("two PS joining an empty squad at once: one makes the key, the other waits for it (never two keys)", async () => {
+ok("two Master joining an empty squad at once: one makes the key, the other waits for it (never two keys)", async () => {
   const h = memHub();
   const p1 = await join(h, "Alex"), p2 = await join(h, "Sam");
   const [o1, o2] = [await autoCheck(p1, h.fetcher), await autoCheck(p2, h.fetcher)];
@@ -204,7 +204,7 @@ ok("a retry with the same keys is the same member; your other device joining a m
   await assert.rejects(autoJoin(who, await newPending("Alex"), h.fetcher), (e) => e instanceof HubError && e.status === 409 && /already in/.test(e.message));
   assert.equal([...h.rows.values()].length, 1);
 });
-ok("Take out keeps them out: their PS cannot join again by itself", async () => {
+ok("Take out keeps them out: their Master cannot join again by itself", async () => {
   const h = memHub();
   const a = await autoCheck(await join(h, "Alex"), h.fetcher);
   if (a.state !== "in") throw new Error("not in");
@@ -224,7 +224,7 @@ ok("someone still getting in (no card) never holds up a re-key, and is never sea
   const plan = await planRekey(a.rec, rows.filter(hasCard), "The G Squad");
   assert.deepEqual(plan!.drops.map((d) => d.member), [a.rec.memberId]);
 });
-ok("The G Squad's id comes with the directory answer (a PS in an older squad knows to move)", async () => {
+ok("The G Squad's id comes with the directory answer (a Master in an older squad knows to move)", async () => {
   const h = memHub();
   assert.equal(await theSquadId(null, h.fetcher), h.sq.id);
 });
@@ -264,7 +264,7 @@ ok("only the verified developer can claim admin and only the shared vault suppli
   const g = read("src/squad/engine.ts");
   assert.match(g, /case "leave": return;/);
   const hub = read("supabase/hub/functions/squad/index.ts");
-  assert.match(hub, /args\.request !== true \? "resume" : who && await isPsAccount\(args\.vault, args\.anon, who\)/);
+  assert.match(hub, /args\.request !== true \? "resume" : who && await isMasterAccount\(args\.vault, args\.anon, who\)/);
   assert.match(hub, /role !== "owner" && role !== "red"/, "only an account that owns its vault");
   assert.match(hub, /await sha256hex[\s\S]+=== who/, "the join id must be that account's own");
   assert.match(g, /autoPulse\(p\.k\);/);

@@ -4,7 +4,7 @@
 // the website, the iPhone web app and the phone, from the state each old version left behind.
 //   Mac, website, iPhone web app: V1.36 to V1.52 kept localStorage "ps.whatsNewSeen" and the synced setting
 //   whatsNewSeen (core/whatsnew.ts, views/WhatsNew.tsx). Before V1.36 nothing. The phone never had the panel, so it kept
-//   nothing. The device marker "ps.deviceRan" (written by V1.53's first unlock) says whether the device ran PS before.
+//   nothing. The device marker "ps.deviceRan" (written by V1.53's first unlock) says whether the device ran Master before.
 // The history here is the REAL approved notes (ps-public-approvals.json, read only) run through the real gate, plus one
 // made up block for 1.53 itself, so the table below is what the build will really list.
 import assert from "node:assert/strict";
@@ -77,7 +77,7 @@ ok("a brand new install shows nothing old, even on an account that ran older ver
   assert.deepEqual(show({ ran: false, synced: "1.52", older: true }), { step: "record", versions: [] });
 });
 
-ok("a device that ran PS before but kept no record (before 1.36, the phone, cleared storage): the last five", () => {
+ok("a device that ran Master before but kept no record (before 1.36, the phone, cleared storage): the last five", () => {
   const five = ["1.53", "1.52", "1.51", "1.50", "1.49"];
   assert.deepEqual(show({ ran: true }).versions, five);
   assert.deepEqual(show({ ran: true, synced: "1.52" }).versions, five);          // another device is on 1.52: this one still lists them

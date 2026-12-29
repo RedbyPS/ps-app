@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/meeting-dismiss-sync.test.ts
-// PS 1.90 Nebula, Builder B: a deliberate Dismiss on the phone (the GrapheneOS linked alarm, its new two minute heads-up
+// Master 1.90 Nebula, Builder B: a deliberate Dismiss on the phone (the GrapheneOS linked alarm, its new two minute heads-up
 // Dismiss, or the iPhone or browser card's X) reaches the Mac as one dismissal of exactly that meeting occurrence, through
 // the existing encrypted `meetdismiss` record and the `meetingReminderDismiss` bridge message. No new field or kind.
 // FICTIONAL data only. Nothing here touches a network, a vault or a device, and nothing makes a sound.
@@ -131,7 +131,7 @@ test("the existing path is wired: record, outbox, Realtime poke, handed once, re
   assert.match(vault, /kOut\(/);
   // Both native bridges route the messages.
   assert.match(src("src/gos/bridge.ts"), /if \(meetingReminderMessage\(m\)\)/);
-  assert.match(src("src/ps.ts"), /if \(meetingReminderMessage\(m as unknown as Record<string, unknown>\)\) return;/);
+  assert.match(src("src/master.ts"), /if \(meetingReminderMessage\(m as unknown as Record<string, unknown>\)\) return;/);
 });
 
 test("on the web card, only the X dismisses: Join and Copy link never write a dismissal", () => {

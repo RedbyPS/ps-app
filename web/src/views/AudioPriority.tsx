@@ -1,11 +1,11 @@
-// Audio priority (PS 1.65, feature "audio-priority"): the volume mixer's two ordered lists, Speakers and Microphones
+// Audio priority (Master 1.65, feature "audio-priority"): the volume mixer's two ordered lists, Speakers and Microphones
 // (core/audiopriority.ts holds the rules and the words, ps-mac Sources/AudioPriority.swift does the switching).
 // Grab a row and drag it: the other rows glide out of the way on springs, the row settles into its place with a soft
 // sound, and the new order goes to the Mac at once. A click on a connected row uses it now. A remembered row that is
 // not connected shows dimmed with a Forget button. Reduced motion: no springs and no lift, rows just move.
 // Never takes focus (pointer down is kept from focusing anything), Esc closes the mixer as before (views/Mixer.tsx).
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { psPost } from "../ps";
+import { masterPost } from "../master";
 import { sfx } from "../ui/sfx";
 import { AP_SIDES, AP_WORDS, cleanAPState, dropIndex, isDrag, moveItem, noteFor, orderOf, shiftFor, springAtRest, springStep,
   type APKind, type APRow, type APSide, type APState, type Spring } from "../core/audiopriority";
@@ -21,7 +21,7 @@ if (typeof window !== "undefined") {
     listeners.forEach((l) => l());
   };
 }
-const send = (m: Record<string, unknown>) => psPost({ type: "audioprio", ...m });
+const send = (m: Record<string, unknown>) => masterPost({ type: "audioprio", ...m });
 export const useAudioPrio = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => state);
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 

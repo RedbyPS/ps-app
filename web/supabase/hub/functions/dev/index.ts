@@ -1,4 +1,4 @@
-// The developer channel's hub function `dev` (PS V1.62), project zxhvchchfrkfqxuyorqo only. Its own function next to
+// The developer channel's hub function `dev` (Master V1.62), project zxhvchchfrkfqxuyorqo only. Its own function next to
 // `squad`, `chat`, `board`, `gym` and `sb`, so none can overwrite another. The rules are in logic.ts (the unit tests run
 // the same file); this file only answers HTTP and maps the Store onto the dev_ tables with the service role.
 // verify_jwt is off on purpose: the signature is the only credential, there are no cookies or ambient auth.

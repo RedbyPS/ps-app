@@ -1,7 +1,7 @@
-// Which calendars PS works with (the developer's friend, 15 Nov 2026: "some of those entries are real events and some are routines,
+// Which calendars Master works with (the developer's friend, 15 Nov 2026: "some of those entries are real events and some are routines,
 // not meetings. I keep them separated by calendar"). Everyone but the developer gets their events from the Mac's Calendar app
 // (core/localcal.ts), which can have several calendars. Each calendar gets one choice:
-//   "meeting"  shown, and counts as a meeting everywhere (the default, also for a calendar PS has never seen)
+//   "meeting"  shown, and counts as a meeting everywhere (the default, also for a calendar Master has never seen)
 //   "show"     shown in the calendar and the Meetings panel, never treated as a meeting (no alert, no private mode ask,
 //              not the island's next meeting, not the AFK or Do Not Disturb "in a meeting", not busy in the time converter)
 //   "off"      not shown and not used at all
@@ -61,7 +61,7 @@ export const hasOff = (choices: unknown) => !!choices && typeof choices === "obj
 export const hasAny = (choices: unknown) => !!choices && typeof choices === "object" && Object.keys(choices).length > 0;
 
 type Ev = Pick<CalEvent, "cal">;
-/** The events PS shows: everything but the calendars set to Off. */
+/** The events Master shows: everything but the calendars set to Off. */
 export function shownEvents<E extends Ev>(events: E[], choices: unknown): E[] {
   if (!hasOff(choices)) return events;
   return events.filter((e) => calUse(choices, e.cal) !== "off");
@@ -108,9 +108,9 @@ export function groupCals(cals: CalInfo[], choices: unknown): { acct: string; ca
 /** Words on screen. */
 export const CAL_PICK_WORDS = {
   title: "Calendars",
-  line: "Choose which calendars Vogel works with.",
+  line: "Choose which calendars Master works with.",
   button: "Choose calendars",
   meeting: "Meetings", show: "Show only", off: "Off",
   hint: { meeting: "Shown, and counts as a meeting", show: "Shown, never a meeting", off: "Not shown, not used" },
-  none: "Your calendars show here once Vogel has read your Calendar.",
+  none: "Your calendars show here once Master has read your Calendar.",
 } as const;

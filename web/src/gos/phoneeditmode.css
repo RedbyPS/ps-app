@@ -1,4 +1,4 @@
-/* V1.56 the phone's own Edit mode (gos/PhoneEditMode.tsx), PS GOS and the iPhone web app. Above everything on the
+/* V1.56 the phone's own Edit mode (gos/PhoneEditMode.tsx), Master GOS and the iPhone web app. Above everything on the
    phone; the Looks panel and its toasts sit above this (views/phonelooks.css). The pages themselves are drawn by the
    Mac's phone canvas pieces (views/phoneeditor.css), made touch sized here. */
 .pm-edit-open { display: none; }

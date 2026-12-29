@@ -2,8 +2,8 @@
 // The developer, 8 Nov 2026: a "Wake me up in" timer with suggested sleep cycles, and creative wake up options (red or coloured
 // light, a really loud sound, the screen going white and flashing). "Be creative and come up with a few different
 // examples." Also more fonts and letter styles: the clock loads the very same font files the web page bundles (in
-// the web folder PS already has), so the Mac clock looks like the preview. Nothing is downloaded.
-// Safety, always: Esc leaves (and locks PS), Stop is big and needs no Touch ID, Strobe flash only rings once switched
+// the web folder Master already has), so the Mac clock looks like the preview. Nothing is downloaded.
+// Safety, always: Esc leaves (and locks Master), Stop is big and needs no Touch ID, Strobe flash only rings once switched
 // on behind its warning (the page sends it) and never flashes faster than 3 times a second, and Loud and Bright white
 // put the volume and the brightness back the moment the alarm stops.
 import Cocoa
@@ -99,7 +99,7 @@ enum WakeRules {
     ([10, 20, 90].map { ("Nap", $0 + 5, $0) }) + ([270, 360, 450, 540].map { m in (m <= 360 ? "Short sleep" : "\(m / 90) sleep loops", m + 15, m) })
 }
 
-/// The clock's fonts (V1.43): the twelve the page offers. Most come from the web folder PS already has (the same
+/// The clock's fonts (V1.43): the twelve the page offers. Most come from the web folder Master already has (the same
 /// files the page bundles, found by name), the rest are the Mac's own. A file that is missing falls back to the
 /// nearest system font, never to nothing.
 enum SleepFonts {
@@ -172,7 +172,7 @@ enum SleepFonts {
 final class SleepDial: NSView {
   var look = SleepPlanN.Look()
   var dark = false, ringing = false, calm = false
-  /// PS 1.88: a fixed moment to draw (the Lullaby chooser's preview in the self test's frames); nil: the real time.
+  /// Master 1.88: a fixed moment to draw (the Lullaby chooser's preview in the self test's frames); nil: the real time.
   var at: Date?
   var fontFor: (CGFloat) -> NSFont = { NSFont.systemFont(ofSize: $0) }
   override var isFlipped: Bool { false }

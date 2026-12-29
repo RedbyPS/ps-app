@@ -99,7 +99,7 @@ ok("blending is exact at the ends and halfway between", () => {
   assert.deepEqual(blend(a, b, 0.5).arm, [0, 75]);
 });
 
-ok("names PS does not know: a close library exercise, then a key word guess, else the placeholder", () => {
+ok("names Master does not know: a close library exercise, then a key word guess, else the placeholder", () => {
   const p = (name: string) => picFor(null, name);
   assert.equal(p("incline DB press")?.exercise.id, "incline-dumbbell-press");
   assert.equal(p("Lat Pull-Down")?.exercise.id, "lat-pulldown");

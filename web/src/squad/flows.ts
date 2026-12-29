@@ -97,7 +97,7 @@ export async function squadName(rec: SquadRec, sq: HubPull["squad"]): Promise<st
 /** Someone left: make the next key gen for everyone still in (or do nothing if another member got there first). */
 export async function rekeyIfNeeded(rec: SquadRec, api: HubApi, pull: HubPull, members: HubMemberRow[], name: string): Promise<SquadRec> {
   if (!pull.squad.rekey || currentKey(rec).gen !== pull.squad.gen) return rec;
-  // V1.49: only members with a card (anyone still getting in is handed the new key by a member's PS instead).
+  // V1.49: only members with a card (anyone still getting in is handed the new key by a member's Master instead).
   const plan = await planRekey(rec, members.filter((m) => !m.left_at && !!m.card_ct).map((m) => ({ ...m })), name);
   if (!plan) return rec;
   try {

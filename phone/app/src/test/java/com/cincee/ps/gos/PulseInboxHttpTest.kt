@@ -14,7 +14,7 @@ import java.io.InputStreamReader
 import java.util.concurrent.TimeUnit
 
 /**
- * PS 1.89 gospush, review fixes 2 (Astra High 7 and Medium 8), end to end: an inbox read that fails over HTTP, through the
+ * Master 1.89 gospush, review fixes 2 (Astra High 7 and Medium 8), end to end: an inbox read that fails over HTTP, through the
  * phone's own wake selection.
  *
  * The page is the REAL one (web: vault, GOS bridge, supabase-js), run by Node with

@@ -1,4 +1,4 @@
-// The Clients workspace (PS 1.73, the developer 21 Nov 2026), its pure rules: no React, no DOM, no clock of its own, so
+// The Clients workspace (Master 1.73, the developer 21 Nov 2026), its pure rules: no React, no DOM, no clock of its own, so
 // tests/clientwork.test.ts checks every one. The screen is src/clients/, the saves are core/clientsact.ts.
 //
 // The developer's scheduling rules (spec: ps-handover-notes/clients-designs.md, 'Task scheduling'):
@@ -14,7 +14,7 @@
 //  4. A deadline and a separate do date: `deadline` (the day it is due, maybe a Google Calendar call) and `doOn` (the
 //     day it lands, the deadline day unless he picks another, never after it). Moving the deadline keeps the gap.
 // Nothing here reads or sends anything about 1Password or Signal.
-import type { Stage, Todo } from "./model";
+import type { Pipeline, Project, Stage, Todo } from "./model";
 import { prevEnd, nextEnd, okHm, type CdPrefs } from "./daycount.ts";
 import { cleanRepeat, isDueNow, isISO, nextAfter, plusDays, ruleDays, type Repeat } from "./repeat.ts";
 import { waitsForDay } from "./scheduled.ts";
@@ -69,7 +69,7 @@ export function landDayAt(now: number, r: DayRule): string { return nameOf(daySt
 
 // ---------- landing ----------
 
-/** A task that waits for its do date (a one day client task before its day), or (PS 1.75, core/scheduled.ts, while the
+/** A task that waits for its do date (a one day client task before its day), or (Master 1.75, core/scheduled.ts, while the
  *  "scheduled-tasks" switch is on) a one-off scheduled for a later day. Everything else shows as before. */
 export function waitsToLand(t: Pick<Todo, "type" | "done"> & { doOn?: string | null; due?: string | null }, day: string): boolean {
   if (t.type === "once" && !t.done && isISO(t.doOn) && t.doOn > day) return true;
@@ -105,7 +105,7 @@ export const CHIPS: { d: number; label: string; name: string }[] = [
 ];
 export const dowOf = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
 
-/** The rule for these weekdays: every day is no rule at all (so an older PS reads it right too); otherwise a weekly rule on
+/** The rule for these weekdays: every day is no rule at all (so an older Master reads it right too); otherwise a weekly rule on
  *  those days starting on the first lit day from `from`. */
 export function repeatFor(days: number[], from: string): Repeat | null {
   const set = [...new Set(days.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))].sort();
@@ -173,7 +173,7 @@ export function clampDoOn(doOn: string, deadline: string): string { return doOn 
 export function moveDeadline(t: { doOn?: string | null; deadline?: Deadline | null }, next: Deadline): { deadline: Deadline; doOn: string } {
   return { deadline: next, doOn: doOnFor(next.date, gapOf(t)) };
 }
-/** A deadline that is a calendar call, against the events PS can see: the save when the call moved or was cancelled, else
+/** A deadline that is a calendar call, against the events Master can see: the save when the call moved or was cancelled, else
  *  null. `seen`: the calendar covers the call's day (a call outside what was fetched is never called cancelled). */
 export function followCall(t: { doOn?: string | null; deadline?: Deadline | null; done?: boolean },
   ev: { start: string; title?: string | null } | null, seen: boolean): { deadline: Deadline; doOn?: string } | null {
@@ -259,7 +259,7 @@ export function projectTasks<T extends { id: string; data: Todo }>(list: T[], pr
 }
 
 /**
- * The hook for the due today nag (PS 1.73, p1-alarms-173: 3 hours before the day end, a 15 minute Annoying reminder): the client
+ * The hook for the due today nag (Master 1.73, p1-alarms-173: 3 hours before the day end, a 15 minute Annoying reminder): the client
  * tasks that are in the list on `day` and still open, each with why. A one day task is due today when its do date or its
  * deadline is today (or a do date already past and still open); a repeating one when today is one of its lit days.
  */
@@ -279,7 +279,7 @@ export function clientDueToday<T extends { id: string; data: Todo }>(list: T[], 
 
 // ---------- the stage line ----------
 
-// PS 1.77 (the developer, 23 Nov 2026): a new project starts with no stages (the Kickoff, Build, Launch starter is gone); a template
+// Master 1.77 (the developer, 23 Nov 2026): a new project starts with no stages (the Kickoff, Build, Launch starter is gone); a template
 // still lays out its own (layStages).
 /** How many days a stage spans (both ends counted); 1 without dates. */
 export function stageDays(s: Pick<Stage, "start" | "due">): number {
@@ -333,6 +333,12 @@ export function percentDone(stages: Pick<Stage, "start" | "due">[], done: number
 export function setDone<S extends Stage>(stages: S[], k: number, today: string): { stages: S[]; current: number } {
   const n = Math.max(0, Math.min(k, stages.length));
   return { stages: stages.map((s, i) => ({ ...s, doneAt: i < n ? s.doneAt || today : null })), current: n };
+}
+/** The project's phase once `current` stages are done (2.00, one rule for the project page and the Clients screen): with every stage done it is
+ *  live, a retainer goes on as CRO, and a finished project stays finished. Before that, and with no stages at all, nothing changes. */
+export function pipelineAfter(p: Pick<Project, "type" | "pipeline">, stages: number, current: number): Pipeline {
+  if (!stages || current < stages || p.pipeline === "finished") return p.pipeline;
+  return p.type === "cro_retainer" || p.pipeline === "cro" ? "cro" : "live";
 }
 /** + at the end: a stage of three days starting the day after the last one ends (today with no stages). */
 export function addStage(stages: Stage[], name: string, today: string, key: () => string): Stage[] {
@@ -438,7 +444,7 @@ export function fromTemplate(tpl: ProjectTpl, client: string, today: string, key
 // ---------- clients ----------
 
 /** The tab colours, given in turn to clients that have none. */
-/** PS 1.77: how long an Undo (Archive, Delete) stays on screen; a Delete waits this long before it happens. */
+/** Master 1.77: how long an Undo (Archive, Delete) stays on screen; a Delete waits this long before it happens. */
 export const undoWindow = 8000;
 export const CLIENT_COLOURS = ["#F28B6B", "#7FB7F5", "#8FD19E", "#E7B35A", "#C49BF0", "#F27BA8", "#5FC9C2", "#B8C26A"];
 export function colourOf(c: { colour?: string | null }, index: number): string {

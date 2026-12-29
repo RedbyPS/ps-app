@@ -86,7 +86,7 @@ ok("touch sized: handles about 40 px on screen at any zoom, nothing scrolls the 
   assert.match(css, /\.pm-tool \{[^}]*min-height: 52px/);
   assert.match(css, /prefers-reduced-motion/);
 });
-ok("the iPhone's silent switch mutes the sounds while Edit mode is open, PS GOS asks the shell", () => {
+ok("the iPhone's silent switch mutes the sounds while Edit mode is open, Master GOS asks the shell", () => {
   const src = read("src/gos/editsfx.ts");
   assert.match(src, /s\.type = "ambient"/);
   assert.match(src, /gosPost\(\{ type: "ringer:get" \}\)/);

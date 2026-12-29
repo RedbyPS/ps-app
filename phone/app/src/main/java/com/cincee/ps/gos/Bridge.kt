@@ -12,7 +12,7 @@ import java.util.concurrent.locks.ReentrantLock
  * Keystore there (Cipher.init, a call into keystore2). At the same moment five WebView threads were
  * decrypting background video pieces in the Keystore, two of them only because SequenceInputStream's
  * close() decrypts every piece it has not read yet. keystore2 was busy, the main thread waited over
- * 5 seconds, GrapheneOS said PS was not responding. The pieces below make that impossible:
+ * 5 seconds, GrapheneOS said Master was not responding. The pieces below make that impossible:
  *  - BridgeDispatcher: the main thread only hands a page message over; it is read and handled on the
  *    bridge thread, and only the few that need the screen go back to the main thread.
  *  - KeyGate: every Keystore use goes through one gate, one at a time, and debug builds throw when the
@@ -36,6 +36,7 @@ object BridgeRoutes {
      */
     val MAIN = setOf(
         "haptic", "perm", "back:none", "kb:show",
+        "snow",   // the start-up scene is on screen, so Android's start screen can go (SnowStart.kt)
         "remember:save", "remember:unlock", "cmd:sign",
         "gymPlan",
         "sleep:start", "sleep:plan", "sleep:stop", "sleep:get", "sleep:wokeSaved", "sleep:customiseSeen", "sleep:settingsSeen", "sleep:alarms", "sleep:break", "sleep:breakEnd", "sleep:breakSeen", "sleep:wakeInSeen",
@@ -51,7 +52,7 @@ object BridgeRoutes {
 /**
  * The WebMessageListener calls [onRaw] on the main thread. It only queues the text on the bridge thread
  * (one thread, so messages keep their order) and returns at once; reading the JSON and the work itself
- * happen there. A failed message is logged by type and never takes PS down.
+ * happen there. A failed message is logged by type and never takes Master down.
  */
 class BridgeDispatcher(
     private val main: Executor,
@@ -95,7 +96,7 @@ class KeyGate(private val isMain: () -> Boolean, private val strict: Boolean, pr
  * One background video as a single stream of its sealed pieces. A piece is opened (decrypted) only when
  * the player reads into it, and [close] opens nothing. java.io.SequenceInputStream must not be used for
  * this: its close() opens every piece it has not reached yet just to close it, so each time the player
- * let go of a video, PS decrypted the rest of it.
+ * let go of a video, Master decrypted the rest of it.
  * A byte range (V1.33): start at piece [first], skip [skip] bytes of it, and stop after [limit] bytes.
  */
 class PieceStream(

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// PS 1.90 Timeline widgets: the Island reminder (task_3eef71ca57a6, interface.md 4 to 7). At the local time the person chose,
+// Master 1.90 Timeline widgets: the Island reminder (task_3eef71ca57a6, interface.md 4 to 7). At the local time the person chose,
 // the real Dynamic Island squeezes in a breath, then grows into the countdown card on the same stage as the other check-ins
 // (IslandCheckIn.swift): "4 months until Sam and Alex's wedding", the number breathing gently, then it folds back into the island
 // on its own. A click on the card or Escape folds it back at once with the soft bounce back sound.
@@ -18,7 +18,7 @@ import SwiftUI
 //  - Wake, a time zone change or a clock change: asks the page for a fresh list ({type:"tlw:get"}) and looks again.
 //  - The chime: once per card as it starts to grow, only where the island's own sounds may play (its sound switch, Do Not
 //    Disturb, Sleep quiet, private mode); a test copy only writes the name down (Sfx.testOnly) and otherwise never plays it.
-// Never takes the keyboard, never activates PS, the mouse only over the card, and the stage is ordered out and tucked to 1x1
+// Never takes the keyboard, never activates Master, the mouse only over the card, and the stage is ordered out and tucked to 1x1
 // when it closes (IslandCheckIn, ScreenGuard): nothing invisible is left over the screen.
 
 final class TimelineReminder {
@@ -109,7 +109,7 @@ final class TimelineReminder {
   // ---------- from the page ----------
   /** {type:"tlw:next"} from the main vault window. Anything malformed is ignored whole. */
   func fromPage(_ msg: [String: Any]) {
-    guard let n = TlwCore.next(msg) else { psLog("PS timeline reminder: a list was ignored (not well formed)"); return }
+    guard let n = TlwCore.next(msg) else { masterLog("Master timeline reminder: a list was ignored (not well formed)"); return }
     run(engine.receive(n, now: nowMs, env: env()))
   }
 
@@ -143,7 +143,7 @@ final class TimelineReminder {
       case .wakeAt(let ms): arm(ms)
       case .retryIn(let s): later(s)
       case .ask: ask()
-      case .log(let s): psLog("PS timeline reminder: \(s)")
+      case .log(let s): masterLog("Master timeline reminder: \(s)")
       }
     }
   }

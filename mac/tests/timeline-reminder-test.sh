@@ -1,8 +1,8 @@
 #!/bin/bash
-# Unit tests for PS 1.90 Timeline widgets on the Mac (Sources/TimelineReminderCore.swift): the page's tlw:next and tlw:desk
+# Unit tests for Master 1.90 Timeline widgets on the Mac (Sources/TimelineReminderCore.swift): the page's tlw:next and tlw:desk
 # messages, the shown ledger (dedupe), the reminder state machine (shown versus queued, restart, edits, clock and time zone, sleep
 # and wake, every gate, calm), the chime's intent, the card's layout and the desktop card's rules. Pure values only: no window
-# opens, no sound plays, PS is never started.
+# opens, no sound plays, Master is never started.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

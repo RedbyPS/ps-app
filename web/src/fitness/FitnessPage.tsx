@@ -1,4 +1,4 @@
-// PS Fitness on the website (#/fitness) and in PS's main window: the side by side layout on a wide
+// Master Fitness on the website (#/fitness) and in Master's main window: the side by side layout on a wide
 // screen, the phone layout on a narrow one (the website on a phone).
 import { useEffect, useSyncExternalStore } from "react";
 import { useVault } from "../ui/kit";
@@ -13,7 +13,7 @@ export function FitnessPage({ onBack }: { onBack?: () => void }) {
   return <div className={`fit-page${desk ? " wide" : ""}`}><FitnessApp desk={desk} onBack={onBack} /></div>;
 }
 
-/** PS self test only (ps://app/client/fitview): the Fitness screens over the fictional data the test hands in
+/** Master self test only (ps://app/client/fitview): the Fitness screens over the fictional data the test hands in
  *  (window.__psOverlay.load, no keys, nothing saved). ?tab= picks the screen, the test's own page size the layout. */
 export function FitnessTestView() {
   const s = useVault();

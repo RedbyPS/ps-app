@@ -4,10 +4,10 @@
    no pictures. Shared rules below read the --nb-* tokens; each look sets its tokens and adds its own artwork.
    The handwriting fonts are bundled (src/assets/fonts/notebook, SIL Open Font License). */
 
-@font-face { font-family: "PS Gochi Hand"; src: url("../assets/fonts/notebook/GochiHand-Regular.ttf") format("truetype"); font-display: swap; }
-@font-face { font-family: "PS Patrick Hand"; src: url("../assets/fonts/notebook/PatrickHand-Regular.woff2") format("woff2"); font-display: swap; }
-@font-face { font-family: "PS Architects Daughter"; src: url("../assets/fonts/notebook/ArchitectsDaughter-Regular.woff2") format("woff2"); font-display: swap; }
-@font-face { font-family: "PS Caveat"; src: url("../assets/fonts/notebook/Caveat-Variable.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Master Gochi Hand"; src: url("../assets/fonts/notebook/GochiHand-Regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Master Patrick Hand"; src: url("../assets/fonts/notebook/PatrickHand-Regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Master Architects Daughter"; src: url("../assets/fonts/notebook/ArchitectsDaughter-Regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Master Caveat"; src: url("../assets/fonts/notebook/Caveat-Variable.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 
 /* ---------- the looks: tokens ---------- */
 html[data-nb] {
@@ -22,8 +22,8 @@ html[data-nb] {
   --nb-good: #2F7D45; --nb-bad: #C2312C; --nb-claude: #6A43C9; --nb-gold: #9A6B00;
 }
 html[data-nb="legal"] {
-  --nb-hand: "Marker Felt", "PS Gochi Hand", "PS Patrick Hand", cursive;
-  --nb-small: "PS Patrick Hand", "Marker Felt", cursive;
+  --nb-hand: "Marker Felt", "Master Gochi Hand", "Master Patrick Hand", cursive;
+  --nb-small: "Master Patrick Hand", "Marker Felt", cursive;
   --nb-desk: 46, 31, 21;
   --nb-paper: #FBEC9E; --nb-paper-2: #F6E287; --nb-card: #FFF4B8; --nb-btn: #FFF6C9;
   --nb-rule: rgba(92, 128, 170, .42); --nb-margin: rgba(214, 64, 58, .78); --nb-gap: 34px;
@@ -35,8 +35,8 @@ html[data-nb="legal"] {
   --nb-strike: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='10' viewBox='0 0 44 10'%3E%3Cpath d='M0 5.5C7 3.2 13 7.2 22 5s15-2.6 22 .4' fill='none' stroke='%23C8312E' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 html[data-nb="composition"] {
-  --nb-hand: "PS Patrick Hand", "Noteworthy", cursive;
-  --nb-small: "PS Patrick Hand", cursive;
+  --nb-hand: "Master Patrick Hand", "Noteworthy", cursive;
+  --nb-small: "Master Patrick Hand", cursive;
   --nb-fz: 1.04;
   --nb-desk: 22, 26, 36;
   --nb-paper: #FDFDFB; --nb-paper-2: #F2F3F0; --nb-card: #FFFFFF; --nb-btn: #FFFFFF;
@@ -49,8 +49,8 @@ html[data-nb="composition"] {
   --nb-strike: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='10' viewBox='0 0 44 10'%3E%3Cpath d='M0 5.5C7 3.2 13 7.2 22 5s15-2.6 22 .4' fill='none' stroke='%23D0353F' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 html[data-nb="graph"] {
-  --nb-hand: "PS Architects Daughter", "PS Patrick Hand", cursive;
-  --nb-small: "PS Architects Daughter", cursive;
+  --nb-hand: "Master Architects Daughter", "Master Patrick Hand", cursive;
+  --nb-small: "Master Architects Daughter", cursive;
   --nb-fz: .92;
   --nb-label-case: uppercase; --nb-label-space: .12em;
   --nb-desk: 30, 44, 38;
@@ -65,8 +65,8 @@ html[data-nb="graph"] {
   --nb-strike: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='10' viewBox='0 0 44 10'%3E%3Cpath d='M0 5.2L44 4.6' fill='none' stroke='%23E2621B' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 html[data-nb="kraft"] {
-  --nb-hand: "PS Caveat", "PS Patrick Hand", cursive;
-  --nb-small: "PS Patrick Hand", cursive;
+  --nb-hand: "Master Caveat", "Master Patrick Hand", cursive;
+  --nb-small: "Master Patrick Hand", cursive;
   --nb-fz: 1.22;
   --nb-desk: 52, 38, 26;
   --nb-paper: #F5EEDC; --nb-paper-2: #ECE2C8; --nb-card: #F8F2E4; --nb-btn: #FBF6EA;
@@ -80,8 +80,8 @@ html[data-nb="kraft"] {
   --nb-strike: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='10' viewBox='0 0 44 10'%3E%3Cpath d='M0 6C9 4 15 5.6 23 4.6S36 3.4 44 5' fill='none' stroke='%239E2B2B' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 html[data-nb="chalk"] {
-  --nb-hand: "Chalkboard SE", "PS Patrick Hand", cursive;
-  --nb-small: "PS Patrick Hand", "Chalkboard SE", cursive;
+  --nb-hand: "Chalkboard SE", "Master Patrick Hand", cursive;
+  --nb-small: "Master Patrick Hand", "Chalkboard SE", cursive;
   --nb-desk: 12, 12, 12;
   --nb-paper: #2D3B35; --nb-paper-2: #26332E; --nb-card: #33433C; --nb-btn: #3A4A43;
   --nb-rule: rgba(236, 240, 232, .1); --nb-margin: rgba(236, 240, 232, .16); --nb-gap: 40px;
@@ -94,7 +94,7 @@ html[data-nb="chalk"] {
   --nb-strike: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='10' viewBox='0 0 44 10'%3E%3Cpath d='M0 5.5C7 3.2 13 7.2 22 5s15-2.6 22 .4' fill='none' stroke='%23F6A7C3' stroke-width='2.6' stroke-linecap='round' opacity='.92'/%3E%3C/svg%3E");
 }
 
-/* The inks come from the look engine (core/looks.ts, src/looks/engine.ts): the same colours every other PS screen
+/* The inks come from the look engine (core/looks.ts, src/looks/engine.ts): the same colours every other Master screen
    uses in this look, with the developer's accent if he picked one, all checked for contrast. The literals above stay as the
    fallback (and the paper art keeps them). */
 html[data-nb] {
@@ -139,7 +139,7 @@ html[data-nb] .tm-overlay {
 }
 html[data-nb] .tm-overlay.tm-light img, html[data-nb] .tm-overlay.tm-light video, html[data-nb] .tm-overlay.tm-light picture,
 html[data-nb] .tm-light .tm-bgvideo, html[data-nb] .tm-overlay.tm-light .p1c-dot,
-html[data-nb].tm-light-on .ps-ovl-ctl:not(.inline), html[data-nb].tm-light-on .tm-ghost, html[data-nb].tm-light-on .tm-newgroup, html[data-nb].tm-light-on .dx-ghost { filter: none; }
+html[data-nb].tm-light-on .master-ovl-ctl:not(.inline), html[data-nb].tm-light-on .tm-ghost, html[data-nb].tm-light-on .tm-newgroup, html[data-nb].tm-light-on .dx-ghost { filter: none; }
 html[data-nb] .tm-overlay :is(button, input, textarea, select) { font-family: inherit; }
 html[data-nb] .tm-overlay * { scrollbar-color: var(--nb-ink-3) transparent; }
 html[data-nb] .tm-overlay ::-webkit-scrollbar { width: 9px; height: 9px; background: transparent; }
@@ -310,17 +310,17 @@ html[data-nb] .tm-isl-opt.sel { background: var(--nb-hi); box-shadow: inset 0 0 
 html[data-nb] .tm-overlay input[type="range"] { accent-color: var(--nb-accent); }
 
 /* ---------- buttons, pills, fields ---------- */
-html[data-nb] .tm-overlay :is(.tm-pill-btn, .ps-ovl-btn, .dnd-btn, .cs-dock > button, .dx-dock > button, .rb-dock > button, .fit-tab-btn, .tm-undo button, .tm-undo,
+html[data-nb] .tm-overlay :is(.tm-pill-btn, .master-ovl-btn, .dnd-btn, .cs-dock > button, .dx-dock > button, .rb-dock > button, .fit-tab-btn, .tm-undo button, .tm-undo,
   .tm-ckpill, .tm-tl > button, .sp > button, .nu > button, .tm-cal-ref, .tm-isl-btn, .tm-mask, .nt-bubble, .tm-add-chip, .tm-grp-btn) {
   background: var(--nb-btn); color: var(--nb-ink); border: 1.5px solid var(--nb-ink-3); box-shadow: 0 2px 0 var(--nb-ink-4);
   border-radius: var(--nb-radius); font-family: var(--nb-small); font-weight: 400; filter: none; text-shadow: none;
   -webkit-backdrop-filter: none; backdrop-filter: none;
 }
-html[data-nb] .tm-overlay :is(.tm-pill-btn, .ps-ovl-btn, .dnd-btn, .cs-dock > button, .dx-dock > button, .rb-dock > button, .fit-tab-btn, .tm-cal-ref, .tm-isl-btn, .tm-mask, .nt-bubble, .tm-grp-btn):hover {
+html[data-nb] .tm-overlay :is(.tm-pill-btn, .master-ovl-btn, .dnd-btn, .cs-dock > button, .dx-dock > button, .rb-dock > button, .fit-tab-btn, .tm-cal-ref, .tm-isl-btn, .tm-mask, .nt-bubble, .tm-grp-btn):hover {
   background: linear-gradient(var(--nb-hi), var(--nb-hi)), var(--nb-btn); border-color: var(--nb-ink-2); color: var(--nb-ink);
 }
-html[data-nb] .tm-overlay :is(.tm-pill-btn, .ps-ovl-btn, .dnd-btn):active { transform: translateY(1px) scale(.97); box-shadow: 0 1px 0 var(--nb-ink-4); }
-html[data-nb] .tm-overlay :is(.tm-pill-btn.on, .ps-ovl-btn.on, .tm-isl-btn.on, .tm-mask.on, .dnd-btn.on) {
+html[data-nb] .tm-overlay :is(.tm-pill-btn, .master-ovl-btn, .dnd-btn):active { transform: translateY(1px) scale(.97); box-shadow: 0 1px 0 var(--nb-ink-4); }
+html[data-nb] .tm-overlay :is(.tm-pill-btn.on, .master-ovl-btn.on, .tm-isl-btn.on, .tm-mask.on, .dnd-btn.on) {
   background: linear-gradient(var(--nb-hi-2), var(--nb-hi-2)), var(--nb-btn); border-color: var(--nb-ink); color: var(--nb-ink); box-shadow: 0 2px 0 var(--nb-ink-3);
 }
 html[data-nb] .tm-overlay .tm-side [class*="pill"]:not(.tm-pill-btn):not([class*="pill-"]) ,
@@ -331,13 +331,13 @@ html[data-nb] .tm-overlay .tm-tl.open .tm-tl-pill { background: linear-gradient(
 html[data-nb] .tm-overlay .tm-tl-pill span { color: var(--nb-ink-2); }
 html[data-nb] .tm-overlay .tm-pill-btn.off { color: var(--nb-bad); border-color: var(--nb-bad); }
 html[data-nb] .tm-overlay .tm-pill-btn.ok { background: var(--nb-good); border-color: var(--nb-good); color: #fff; }
-html[data-nb] .tm-overlay :is(.tm-pill-btn, .ps-ovl-btn, .dnd-btn) svg { color: currentColor; filter: none; }
+html[data-nb] .tm-overlay :is(.tm-pill-btn, .master-ovl-btn, .dnd-btn) svg { color: currentColor; filter: none; }
 html[data-nb] .tm-overlay .tm-add .tm-pill-btn {   /* the + next to the title: circled in pen */
   background: transparent; color: var(--nb-accent); border: 2.2px solid var(--nb-accent); border-radius: 50% 46% 52% 48%; box-shadow: none;
 }
 html[data-nb] .tm-overlay .tm-add .tm-pill-btn:hover { background: var(--nb-hi); }
 html[data-nb] .tm-overlay :is(.bf-new, .nt-count, .tm-badge, .mu-dot) { background: var(--nb-accent); color: var(--nb-on-accent); box-shadow: none; filter: none; }
-html[data-nb] .tm-overlay :is(.ps-ovl-ctl, .ps-ovl-ctl.inline) { background: transparent; box-shadow: none; filter: none; }
+html[data-nb] .tm-overlay :is(.master-ovl-ctl, .master-ovl-ctl.inline) { background: transparent; box-shadow: none; filter: none; }
 
 html[data-nb] .tm-overlay :is(.btn, .tab, .tm-ed-seg > button, .dwell, .ms-peek-btn) {
   background: var(--nb-btn); color: var(--nb-ink); border: 1.5px solid var(--nb-ink-3); border-radius: var(--nb-radius);
@@ -729,7 +729,7 @@ html[data-nb="chalk"] .cs-win::before { display: none; }
 html[data-nb="chalk"] .tm-overlay :is(.tm-meet, .tm-mn, .tm-aware) { box-shadow: 0 0 0 5px #7A4D2B, 0 0 0 6px rgba(0, 0, 0, .4), 0 18px 36px -14px rgba(0, 0, 0, .8); }
 html[data-nb="chalk"] .tm-overlay input[type="checkbox"]:not(.mt-check):checked { box-shadow: inset 0 0 0 3px var(--nb-card); }
 
-/* ---------- the phone (PS GOS): the page fills the screen, the top of the pad sits behind the top buttons ---------- */
+/* ---------- the phone (Master GOS): the page fills the screen, the top of the pad sits behind the top buttons ---------- */
 html.gos[data-nb] { --nb-gos-pad: 52px; }
 html.gos[data-nb] .gos-home .tm-inner {
   width: 100%; margin: 0; border-radius: 0; min-height: 100%; border-left-width: 0; border-right-width: 0;
@@ -837,17 +837,17 @@ html.gos[data-nb] .nt-pop .nt-title { color: var(--nb-ink); }
 .nb-sample .nbs-box.on { border-color: var(--s-ink); background: linear-gradient(135deg, transparent 40%, var(--s-acc) 40% 60%, transparent 60%); }
 .nb-sample .nbs-box.on + em { text-decoration: line-through; text-decoration-color: var(--s-acc); text-decoration-thickness: 1.5px; }
 .nb-sample::after { content: ""; position: absolute; top: 11px; bottom: 0; left: 12px; width: 1px; background: var(--s-margin, transparent); }
-.nbs-legal { background: #FBEC9E; --s-rule: rgba(92, 128, 170, .45); --s-ink: #2E2219; --s-acc: #C8312E; --s-margin: rgba(214, 64, 58, .8); font-family: "Marker Felt", "PS Gochi Hand", cursive; }
+.nbs-legal { background: #FBEC9E; --s-rule: rgba(92, 128, 170, .45); --s-ink: #2E2219; --s-acc: #C8312E; --s-margin: rgba(214, 64, 58, .8); font-family: "Marker Felt", "Master Gochi Hand", cursive; }
 .nbs-legal .nbs-top { background: linear-gradient(90deg, transparent 4px, rgba(250, 226, 176, .9) 4px) 0 7px / 8px 1px repeat-x, linear-gradient(180deg, #7A4B2C, #4A2D19); }
-.nbs-composition { background: #FDFDFB; --s-rule: rgba(84, 140, 214, .55); --s-ink: #1F2C66; --s-acc: #D0353F; --s-margin: rgba(232, 96, 112, .8); font-family: "PS Patrick Hand", cursive; }
+.nbs-composition { background: #FDFDFB; --s-rule: rgba(84, 140, 214, .55); --s-ink: #1F2C66; --s-acc: #D0353F; --s-margin: rgba(232, 96, 112, .8); font-family: "Master Patrick Hand", cursive; }
 .nbs-composition .nbs-top { background: radial-gradient(circle at 20% 40%, #111 3px, transparent 4px), radial-gradient(circle at 55% 70%, #111 4px, transparent 5px), radial-gradient(circle at 85% 30%, #111 3px, transparent 4px), radial-gradient(circle at 40% 10%, #111 2px, transparent 3px), #F4F2EC; background-size: 26px 11px; }
-.nbs-graph { background-color: #F3F8EE; --s-rule: transparent; --s-ink: #34383E; --s-acc: #E2621B; --s-margin: rgba(64, 150, 104, .6); font-family: "PS Architects Daughter", cursive; font-size: 10px;
+.nbs-graph { background-color: #F3F8EE; --s-rule: transparent; --s-ink: #34383E; --s-acc: #E2621B; --s-margin: rgba(64, 150, 104, .6); font-family: "Master Architects Daughter", cursive; font-size: 10px;
   background-image: linear-gradient(90deg, rgba(64, 150, 104, .25) 1px, transparent 1px), linear-gradient(180deg, rgba(64, 150, 104, .25) 1px, transparent 1px); background-size: 7px 7px; }
 .nbs-graph .nbs-top { background: #2C5A43; height: 7px; }
-.nbs-kraft { background-color: #F5EEDC; --s-rule: transparent; --s-ink: #1D2440; --s-acc: #9E2B2B; font-family: "PS Caveat", cursive; font-size: 13px;
+.nbs-kraft { background-color: #F5EEDC; --s-rule: transparent; --s-ink: #1D2440; --s-acc: #9E2B2B; font-family: "Master Caveat", cursive; font-size: 13px;
   background-image: radial-gradient(circle at 1px 1px, rgba(92, 72, 48, .35) .9px, transparent 1.2px); background-size: 8px 8px; box-shadow: inset 0 0 0 3px #B88A55; }
 .nbs-kraft .nbs-top { background: linear-gradient(180deg, #C69866, #A97A46); }
 .nbs-kraft::before { content: ""; position: absolute; top: 0; bottom: 0; right: 12px; width: 5px; background: #1C1C1E; z-index: 1; }
-.nbs-chalk { background-color: #2D3B35; --s-rule: rgba(236, 240, 232, .12); --s-ink: #F2F1EA; --s-acc: #F6A7C3; font-family: "Chalkboard SE", "PS Patrick Hand", cursive; box-shadow: inset 0 0 0 4px #8A5A34; }
+.nbs-chalk { background-color: #2D3B35; --s-rule: rgba(236, 240, 232, .12); --s-ink: #F2F1EA; --s-acc: #F6A7C3; font-family: "Chalkboard SE", "Master Patrick Hand", cursive; box-shadow: inset 0 0 0 4px #8A5A34; }
 .nbs-chalk .nbs-top { display: none; }
 .nbs-chalk { padding-top: 10px; }

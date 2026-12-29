@@ -1,6 +1,6 @@
 import Foundation
 
-// PS 1.87 (the developer): rain, snow and lightning inside the Dynamic Island, off unless picked (web src/core/lookfx.ts
+// Master 1.87 (the developer): rain, snow and lightning inside the Dynamic Island, off unless picked (web src/core/lookfx.ts
 // says which effect and colour; Settings, Dynamic Island, Look). Pure numbers: no window, no clock, no drawing.
 // IslandFx.swift draws them; tests/island-fx-test.sh checks them against the page's own numbers.
 //
@@ -133,7 +133,7 @@ enum IslandFxCore {
   }
 
   /// Whether the effect moves now: one is picked, the island is on screen (not away, not hidden by its grab line, not in
-  /// the black bar over a full screen app), Low Power Mode is off (PS's own and the Mac's) and Reduce motion is off.
+  /// the black bar over a full screen app), Low Power Mode is off (Master's own and the Mac's) and Reduce motion is off.
   static func runs(kind: IslandFxKind, onScreen: Bool, inBar: Bool, lowPower: Bool, reduceMotion: Bool) -> Bool {
     kind != .none && onScreen && !inBar && !lowPower && !reduceMotion
   }

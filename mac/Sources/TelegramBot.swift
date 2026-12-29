@@ -1,15 +1,15 @@
 // Add Telegram Bot (V1.47, the developer 10 Nov 2026: "Make it so other people can add a Telegram bot as well. Add that in the
-// Settings menu as a tab called Add Telegram Bot."). For everyone, the public PS too. The Mac's half:
-//  - The bot's key (the token BotFather gives): pasted into a small PS window (TelegramKeyWindow below, like the
+// Settings menu as a tab called Add Telegram Bot."). For everyone, the public Master too. The Mac's half:
+//  - The bot's key (the token BotFather gives): pasted into a small Master window (TelegramKeyWindow below, like the
 //    Instantly key), kept in this Mac's Keychain only (this device, never synced), handed to the next build on an
 //    update (UpdateHandoff.swift), never logged, never shown again, never in a page or the vault.
 //  - The relay: the main page (web src/tgbot.ts) reads the bot with getUpdates long polling and answers
-//    messages; for each call it sends {type:"tg:call"}, PS adds the key (TelegramBotCore.swift checks the method and
+//    messages; for each call it sends {type:"tg:call"}, Master adds the key (TelegramBotCore.swift checks the method and
 //    builds the request), makes it on its own queue with an ephemeral URLSession through the system's network (no
 //    interface is ever chosen, so VPN rules apply as for everything else) and answers {type:"tg:res"}.
-//  - Status: the main page says how its reader is doing ({type:"tg:status"}); it goes into PS > Settings (sendSettings
+//  - Status: the main page says how its reader is doing ({type:"tg:status"}); it goes into Master > Settings (sendSettings
 //    tgBot) so the Tab list's Settings shows it. The Tab list's buttons come as {type:"tg:op"} and go to the main page.
-// Nothing runs without a key, and nothing runs while PS is not running. Test copies never touch the Keychain or the
+// Nothing runs without a key, and nothing runs while Master is not running. Test copies never touch the Keychain or the
 // network. Keychain and network work never runs on the main thread.
 import AppKit
 import Foundation
@@ -35,7 +35,7 @@ enum TgKeychain {
     q[kSecValueData as String] = d
     q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
     q[kSecAttrSynchronizable as String] = false
-    q[kSecAttrLabel as String] = "PS Telegram bot key (this Mac only)"
+    q[kSecAttrLabel as String] = "Master Telegram bot key (this Mac only)"
     return KeychainQuiet.run { SecItemAdd(q as CFDictionary, nil) } == errSecSuccess
   }
   static func delete() { KeychainQuiet.run { _ = SecItemDelete(base as CFDictionary) } }
@@ -101,7 +101,7 @@ final class TelegramBot {
       let ok = test ? false : TgKeychain.write(t)
       token = test ? nil : t
       loaded = true
-      psLog("PS telegram bot: key \(ok ? "saved in the Keychain" : "kept for this run only (the Keychain said no)")")
+      masterLog("Master telegram bot: key \(ok ? "saved in the Keychain" : "kept for this run only (the Keychain said no)")")
       DispatchQueue.main.async { [self] in
         saved = token != nil; page = [:]
         tellMain(["type": "tg:changed", "saved": saved, "fresh": true]); app?.sendSettings()
@@ -112,7 +112,7 @@ final class TelegramBot {
     q.async { [self] in
       if !test { TgKeychain.delete() }
       token = nil; loaded = true
-      psLog("PS telegram bot: key removed")
+      masterLog("Master telegram bot: key removed")
       DispatchQueue.main.async { [self] in
         saved = false; page = [:]
         tellMain(["type": "tg:op", "op": "remove"])
@@ -143,7 +143,7 @@ final class TelegramBot {
     app?.sendToMain(json)
   }
 
-  /// PS > Settings (main.swift sendSettings): whether a key is kept here and what the reader says. Never the key.
+  /// Master > Settings (main.swift sendSettings): whether a key is kept here and what the reader says. Never the key.
   func settingsJSON() -> [String: Any] { var d = page; d["saved"] = saved; return d }
 
   // MARK: the update hands the key to the new build (UpdateHandoff.swift)
@@ -151,7 +151,7 @@ final class TelegramBot {
   @discardableResult static func handoffSave(_ t: String?) -> Bool { guard let t, TgCore.validToken(t) else { return false }; return TgKeychain.write(t) }
 }
 
-/// A small PS window where the bot key is pasted (a secure field: never shown, never in a page). Esc closes it
+/// A small Master window where the bot key is pasted (a secure field: never shown, never in a page). Esc closes it
 /// (EscAlways.swift: a titled, closable window).
 final class TelegramKeyWindow: NSObject, NSWindowDelegate {
   static let shared = TelegramKeyWindow()
@@ -166,7 +166,7 @@ final class TelegramKeyWindow: NSObject, NSWindowDelegate {
       let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 180), styleMask: [.titled, .closable], backing: .buffered, defer: false)
       w.title = "Telegram bot key"; w.isReleasedWhenClosed = false; w.delegate = self
       let v = NSView(frame: w.contentView!.bounds)
-      let label = NSTextField(wrappingLabelWithString: "Paste the key BotFather sent you (it looks like 123456789:AAH...). Vogel keeps it in this Mac's Keychain and never shows it again.")
+      let label = NSTextField(wrappingLabelWithString: "Paste the key BotFather sent you (it looks like 123456789:AAH...). Master keeps it in this Mac's Keychain and never shows it again.")
       label.frame = NSRect(x: 20, y: 100, width: 420, height: 60)
       let f = NSSecureTextField(frame: NSRect(x: 20, y: 64, width: 420, height: 24))
       f.placeholderString = "Bot key"

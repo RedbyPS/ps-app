@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/savedmark.test.ts
-// PS 1.80 gos-perf: the phone skips re-saving the whole local vault copy on a sync check that changed nothing
+// Master 1.80 gos-perf: the phone skips re-saving the whole local vault copy on a sync check that changed nothing
 // (core/savedmark.ts, core/vault.ts persist). Measured on this Mac in headless Chromium slowed 6x with FICTIONAL rows
 // of about 1.5 kB: a full save blocked the main thread 10 ms at 1000 rows, 38 ms at 3000, 61 ms at 6000; the check
 // that replaces it took under 2 ms. Every case below asks: is anything the vault changes ever left unsaved? FICTIONAL data.
